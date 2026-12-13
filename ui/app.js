@@ -28,6 +28,7 @@
     star: '我的自选',
     plan19: '计划与风控',
     wallet: '持仓管理',
+    account37: '交割单账本',
     stress24: '压力测试',
     paper16: '模拟交易',
     replay23: '盲盘训练',

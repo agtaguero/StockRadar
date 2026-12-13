@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 from . import (
+    account37,
     alerts26,
     assets25,
     assistant29,
@@ -31,6 +32,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    account37,
     forward36,
     focus34,
     assistant29,

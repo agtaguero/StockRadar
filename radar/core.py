@@ -143,6 +143,7 @@ class Core:
         factors15.setup(self.db.connection)
         journal15.setup(self.db.connection)
         from . import (
+            account37,
             adjust17,
             alerts26,
             archive25,
@@ -207,6 +208,7 @@ class Core:
             pool32,
             replay32,
             rights33,
+            account37,
             forward36,
             cockpit35,
             focus34,

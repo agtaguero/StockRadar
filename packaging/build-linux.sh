@@ -62,9 +62,11 @@ for line in requirements.splitlines():
     if pkg.version != expected:
         raise SystemExit(f"请先安装 {name}=={expected}")
     versions.append(f"{name} {pkg.version}")
-    if name in {"pypinyin", "pyinstaller", "pyinstaller-hooks-contrib"}:
-        notice = next(p for p in pkg.files if p.name in {"LICENSE", "LICENSE.txt", "COPYING.txt"})
-        shutil.copyfile(pkg.locate_file(notice), licenses / (name + ".txt"))
+    if name in {"pypinyin", "pyinstaller", "pyinstaller-hooks-contrib","openpyxl","et-xmlfile","xlrd","defusedxml"}:
+        notices = [p for p in pkg.files if p.name in {"LICENSE", "LICENSE.txt", "COPYING.txt","LICENCE.rst","LICENCE.python"}]
+        if not notices:
+            raise SystemExit("缺少组件授权说明 "+name)
+        (licenses / (name + ".txt")).write_bytes(b"\n\n".join(pkg.locate_file(p).read_bytes() for p in notices))
 for name in ["GPL-2", "GPL-3", "LGPL-3", "LGPL-2.1", "Apache-2.0"]:
     shutil.copyfile(Path("/usr/share/common-licenses") / name, licenses / (name + ".txt"))
 psf = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"

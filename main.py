@@ -17,6 +17,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
 from radar import (
+    account37,
     alerts26,
     assistant29,
     factors15,
@@ -660,6 +661,23 @@ class Bridge(QObject):
                     raise ValueError("报告已变化，请重新选择")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="报告与依据已导出"))
+            if op in ("file37", "template37"):
+                desk = self.plus.desks[account37]
+                if op == "file37":
+                    path, _ = QFileDialog.getOpenFileName(
+                        self.window, "预览交割单", "", "本地交割单 (*.csv *.txt *.xls *.xlsx)"
+                    )
+                else:
+                    path, _ = QFileDialog.getSaveFileName(
+                        self.window, "导出合成交割单样例", "观潮-演示交割单.csv", "CSV (*.csv)"
+                    )
+                if not path:
+                    return encode(dict(cancelled=True))
+                if self.plus.desks[account37] is not desk:
+                    raise ValueError("已切换行情，请重新选择")
+                if op == "file37":
+                    return encode(desk.read(path))
+                return encode(account37.template(core.home, path))
             if op in service27.OPERATIONS:
                 return encode(self.plus.request(op, x))
             if op in ("importFormula26", "exportFormula26"):

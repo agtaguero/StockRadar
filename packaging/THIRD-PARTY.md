@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | CPython 3.12 | Python Software Foundation 及各贡献者，含标准库各自的许可 | `Python.txt`，<https://docs.python.org/3.12/license.html> |
 | pypinyin 0.55.0 | 拼音检索，MIT，© 2016 mozillazg、闲耘 | `pypinyin.txt`，<https://github.com/mozillazg/python-pinyin> |
+| openpyxl 3.1.5、et-xmlfile 2.0.0 | 读取 XLSX，MIT 及所附 Python 衍生代码声明 | `openpyxl.txt`、`et-xmlfile.txt` |
+| xlrd 2.0.2、defusedxml 0.7.1 | 读取 XLS 及限制危险 XML 内容，BSD、PSF 许可 | `xlrd.txt`、`defusedxml.txt` |
 | Qt、PySide6、Shiboken6 6.8.3 | The Qt Company Ltd. 及各贡献者，所用开源 Qt 模块及绑定按 LGPLv3 条款动态加载 | `LGPL-3.txt`、`GPL-3.txt`，<https://doc.qt.io/qtforpython-6/licenses.html> |
 | Qt WebEngine 6.8.3 | Qt 部分按 LGPLv3 使用。内含 Chromium 122.0.6261.171 及其第三方代码，分别受 BSD、LGPL 2.1 等许可约束 | `Chromium.txt`、`LGPL-2.1.txt`、`Apache-2.0.txt`，[官方组件与许可清单](https://doc.qt.io/qt-6.8/qtwebengine-licensing.html#third-party-licenses) |
 | ICU 73.2 | Unicode, Inc. 及各贡献者，Unicode 数据和软件许可及附带声明 | `ICU-73.2.txt`，[原文](https://github.com/unicode-org/icu/blob/release-73-2/icu4c/LICENSE) |

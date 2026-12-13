@@ -226,5 +226,19 @@ def request(c, op, x):
             link="核对效果",
         )
     )
+    count = db.execute("SELECT count(*) FROM fills37 WHERE active=1").fetchone()[0]
+    if count:
+        today = db.execute(
+            "SELECT count(*) FROM fills37 WHERE active=1 AND json_extract(body,'$.date')=?", (day,)
+        ).fetchone()[0]
+        result["extras"].insert(
+            0,
+            dict(
+                title="交割单账本",
+                text=f"当日 {today} 笔，累计 {count} 笔。账单与手工持仓分开估值。",
+                key="account37",
+                link="核对账单",
+            ),
+        )
     result["flags"] = sorted(flags, key=lambda r: r["level"])
     return result
