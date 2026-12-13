@@ -10,6 +10,8 @@
 
 [Windows 下载后的使用说明](docs/WINDOWS.md)　·　[Windows 4.5.0 试用版方案与验收](docs/plan-windows-4.5.md)
 
+[4.5.1 图表性能优化及对比验证](docs/plan-4.5.1.md)
+
 ### Windows 10 / 11 x64 试用
 
 免安装 ZIP 请先全部解压，然后双击 StockRadar.exe。安装程序只为当前用户安装，二者任选其一。无需另装 Python、Qt 或数据库。在不同电脑上可各自运行离线自检 StockRadarCheck.exe。默认资料留在各台电脑的当前用户目录，跨系统迁移请使用「安全与偏好 → 备份与迁移」的加密迁移包。
