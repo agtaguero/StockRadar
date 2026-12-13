@@ -22,6 +22,7 @@ from . import (
     forward36,
     funds28,
     joint30,
+    lab39,
     language29,
     model29,
     pool32,
@@ -33,6 +34,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    lab39,
     calendar38,
     account37,
     forward36,
