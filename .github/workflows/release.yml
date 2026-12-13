@@ -1,0 +1,25 @@
+name: Verify and attach release files
+on:
+  repository_dispatch:
+    types: [stockradar-attach]
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    if: github.repository == 'agtaguero/StockRadar' && github.ref == 'refs/heads/main'
+    concurrency: stockradar-attach
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check signed manifests, tag and binaries, then attach to existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 -I -B packaging/publish.py receive
