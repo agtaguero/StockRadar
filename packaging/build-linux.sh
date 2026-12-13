@@ -4,7 +4,7 @@ umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
-version=3.2.0
+version=4.1.0
 out=${1:-"$PWD/../releases/$version"}
 archive="StockRadar-$version-linux-x86_64.tar.gz"
 debian="stockradar_${version}_amd64.deb"
@@ -32,8 +32,8 @@ internal="$app/_internal"
 src="$stage/source/StockRadar"
 for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
-    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop} \
-    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2}.txt; do
+    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
+    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt; do
     [[ -f "$file" && ! -L "$file" && ! -L "${file%/*}" ]] || { echo "无效源码 $file" >&2; exit 1; }
     install -Dm644 "$file" "$src/$file"
 done
@@ -62,8 +62,10 @@ for line in requirements.splitlines():
     if pkg.version != expected:
         raise SystemExit(f"请先安装 {name}=={expected}")
     versions.append(f"{name} {pkg.version}")
-    if name in {"pypinyin", "pyinstaller", "pyinstaller-hooks-contrib","openpyxl","et-xmlfile","xlrd","defusedxml"}:
-        notices = [p for p in pkg.files if p.name in {"LICENSE", "LICENSE.txt", "COPYING.txt","LICENCE.rst","LICENCE.python"}]
+    if name in {"pypinyin", "pyinstaller", "pyinstaller-hooks-contrib","openpyxl","et-xmlfile","xlrd","defusedxml",
+                "cryptography","cffi","pycparser","sqlcipher3-binary"}:
+        notices = [p for p in pkg.files if p.name in {"LICENSE", "LICENSE.txt", "COPYING.txt","LICENCE.rst","LICENCE.python",
+                   "LICENSE.APACHE","LICENSE.BSD"}]
         if not notices:
             raise SystemExit("缺少组件授权说明 "+name)
         (licenses / (name + ".txt")).write_bytes(b"\n\n".join(pkg.locate_file(p).read_bytes() for p in notices))
@@ -98,6 +100,8 @@ done
 
 # Exercise TLS in the frozen program. A source-only check can miss runtime data.
 "$app/StockRadar" --check-https
+"$app/StockRadar" --check-guide
+"$app/StockRadar" --check-security
 
 tar --owner=0 --group=0 --numeric-owner -C "$stage/dist" -cf - StockRadar | gzip -6 > "$stage/$archive"
 deb="$stage/pkg"

@@ -12,11 +12,18 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "3.2.0"
+VERSION = "4.1.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
 DEFAULT = Path(__file__).resolve().parents[2] / "releases" / VERSION
+PAGES = "rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41".split()
+EXTRA = (
+    "broker37 channels34 engine39 ledger37 native41 portable41 safety41 sentinel34 sql41 check41".split()
+)
+TABLES = set(
+    "rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
+)
 
 
 def check(ok, message):
@@ -78,6 +85,27 @@ def check_files(folder, temp):
         "main.py",
         "AGENTS.md",
         "docs/ROADMAP.md",
+        "docs/plan-4.1.md",
+        "docs/TODO.md",
+        "docs/USER-GUIDE.md",
+        "packaging/licenses/SQLCipher.txt",
+        "tests/test_safety41.py",
+        "tests/desktop_tour41.py",
+        "tests/desktop_gate41.py",
+        "tests/desktop_switch41.py",
+        "tests/test_switch41.py",
+        "tests/package_flow41.py",
+        "tests/package_workers41.py",
+        "tests/desktop_kit.py",
+        "tests/capture_guide41.py",
+        "packaging/print-guide.py",
+        "tests/scale41.py",
+        "ui/manual41.css",
+        "ui/studio.css",
+        "ui/studio.js",
+        *(f"radar/{page}.py" for page in PAGES + EXTRA),
+        *(f"ui/{page}.js" for page in PAGES),
+        *(f"tests/{kind}_{page}.py" for page in PAGES for kind in ("test", "desktop")),
         "docs/plan-3.2.md",
         *(
             f"{folder}/{prefix}{page}32.{ext}"
@@ -286,6 +314,15 @@ def check_files(folder, temp):
         check(VERSION in (app / name).read_text(), name)
     for name in (
         "Python",
+        "openpyxl",
+        "et-xmlfile",
+        "xlrd",
+        "defusedxml",
+        "SQLCipher",
+        "sqlcipher3-binary",
+        "cryptography",
+        "cffi",
+        "pycparser",
         "pypinyin",
         "pyinstaller",
         "pyinstaller-hooks-contrib",
@@ -324,6 +361,17 @@ def smoke(app, home):
     check(tls.returncode == 0 and "HTTPS OK" in tls.stdout, f"HTTPS 初始化失败 {tls.stderr[-1500:]}")
     check(not (home / "demo.sqlite3").exists(), "HTTPS 自检不应访问行情库")
     print(f"{app.name} HTTPS 初始化与证书验证配置检查通过", flush=True)
+    for option, expected in (("guide", "GUIDE OK"), ("security", "SECURITY OK SQLCipher")):
+        result = subprocess.run(
+            [app / "StockRadar", "--check-" + option],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        check(result.returncode == 0 and expected in result.stdout, f"{option} {result.stderr[-1500:]}")
+        check(not any(home.glob("*.sqlite3")), "离线自检意外访问用户库")
+        print(f"{app.name} {result.stdout.strip()}", flush=True)
     with (home / "console.log").open("w+") as log:
         proc = subprocess.Popen([app / "StockRadar"], env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -345,6 +393,7 @@ def smoke(app, home):
                                         "SELECT name FROM sqlite_master WHERE type='table'"
                                     )
                                 }
+                                check(not TABLES - names, f"缺少个人研究数据表 {sorted(TABLES - names)}")
                                 check(
                                     {
                                         "archive_days",
@@ -430,6 +479,8 @@ def smoke(app, home):
         check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "演示库外键检查失败")
         pref = conn.execute("SELECT 1 FROM prefs17 WHERE key='schedule31'").fetchone()
         check(pref is None, "首次启动不应写入自动归档偏好")
+        for name in ("fills37", "locks37", "batches37", "collect41", "runs39", "pushed34"):
+            check(conn.execute(f"SELECT 1 FROM {name} LIMIT 1").fetchone() is None, f"不应预填 {name}")
         for table in ("schedule31", "refresh30_runs", "pool32", "replay32_runs", "replay32_rows"):
             row = conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
             check(row is None, f"首次启动意外生成记录 {table}")

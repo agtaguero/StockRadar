@@ -1,0 +1,106 @@
+"""Run both packaged workers concurrently in a fresh, encrypted profile.
+
+Offline by default. --sample requests the most recent close for a public symbol.
+No message delivery channel is present, and no user information is accessed.
+"""
+
+import argparse
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import closing
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from verify_release import DEBIAN, DEFAULT, check
+
+from radar import center17, channels34, collector41, sentinel34, sql41, timing, vault41
+from radar.core import Core
+
+
+def child(exe, home, flag):
+    proc = subprocess.Popen(
+        [exe, flag],
+        env=dict(os.environ, HOME=str(home), STOCKRADAR_HOME=str(home), XDG_DATA_HOME=str(home)),
+        stdin=subprocess.PIPE,
+    )
+    with proc.stdin as pipe:
+        pipe.write(sql41.key())
+    return proc
+
+
+def run(exe, home, sample):
+    home.mkdir(mode=0o700)
+    (home / "mode").write_text("live")
+    core = Core(home)
+    try:
+        if sample:
+            core.db.watch("600036", "自选")
+    finally:
+        core.db.close()
+    vault41.transition(home, secrets.token_urlsafe(24), enable=True)
+    now = timing.now()
+    target = center17.latest(now)
+    settings = dict(
+        collector41.DEFAULT, enabled=True, retry=False, manual=target, requested=str(now.date())
+    )
+    channels34.write(home / collector41.CONFIG, settings)
+    channels34.write(home / sentinel34.CONFIG, dict(sentinel34.DEFAULT, enabled=True, background=True))
+    procs = []
+    try:
+        for module, flag in ((sentinel34, "--monitor"), (collector41, "--archive")):
+            proc = child(exe, home, flag)
+            procs.append((proc, module))
+            until = time.monotonic() + 20
+            while proc.poll() is None and time.monotonic() < until:
+                if channels34.read(home / module.HEART).get("beat"):
+                    break
+                time.sleep(0.1)
+            check(module.running(home), "服务未能启动 " + flag)
+            check(channels34.read(home / module.HEART)["beat"], "未写入加密心跳")
+            check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
+        if sample:
+            until = time.monotonic() + 180
+            with closing(sql41.connect(home / "live.sqlite3")) as db:
+                while time.monotonic() < until:
+                    rows = db.execute(
+                        "SELECT kind,state,tries,note FROM collect41 WHERE target=? AND code='600036' ORDER BY seq",
+                        (target,),
+                    ).fetchall()
+                    if len(rows) == 5 and all(r[2] for r in rows):
+                        break
+                    check(all(p.poll() is None for p, _ in procs), "服务提前退出")
+                    time.sleep(0.5)
+                print(target, rows, flush=True)
+                check(len(rows) == 5 and all(row[2] == 1 for row in rows), "任务未完成")
+                check([r[1] for r in rows[:2]] == ["ok", "ok"], "公开报价或收盘日线未取得")
+                check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "完整性")
+    finally:
+        for proc, module in procs:
+            channels34.write(home / module.CONFIG, module.DEFAULT)
+        for proc, _ in procs:
+            try:
+                proc.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=10)
+        for proc, module in procs:
+            check(proc.returncode == 0 and not module.running(home), "服务未停止")
+            check(channels34.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
+            check(b"600036" not in (home / module.HEART).read_bytes(), "心跳披露代码")
+        sql41.activate(None)
+    print("DEB · 加密库独立监测、积累、心跳、防重入和暂停通过")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", nargs="?", type=Path, default=DEFAULT)
+    parser.add_argument("--sample", action="store_true", help="联网积累 600036 的行情、日线、资金和财务")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="stockradar-workers-") as tmp:
+        root = Path(tmp)
+        subprocess.run(["dpkg-deb", "-x", args.folder / DEBIAN, root], check=True)
+        run(root / "opt/stockradar/StockRadar", root / "profile", args.sample)

@@ -1,4 +1,4 @@
-# 观潮 StockRadar 3.2.0 · 第三方软件说明
+# 观潮 StockRadar 4.1.0 · 第三方软件说明
 
 随包文件位于程序目录下的 `licenses/`，Debian 安装后路径为 `/opt/stockradar/licenses/`。构建时记录的版本见 `licenses/VERSIONS.txt`。以下信息说明主要依赖，不授予行情、商标或其他内容的再分发权。本项目的源码压缩包不含第三方依赖的完整对应源码。提供项目源码也不代表授予本项目的开源许可。
 
@@ -10,6 +10,9 @@
 | pypinyin 0.55.0 | 拼音检索，MIT，© 2016 mozillazg、闲耘 | `pypinyin.txt`，<https://github.com/mozillazg/python-pinyin> |
 | openpyxl 3.1.5、et-xmlfile 2.0.0 | 读取 XLSX，MIT 及所附 Python 衍生代码声明 | `openpyxl.txt`、`et-xmlfile.txt` |
 | xlrd 2.0.2、defusedxml 0.7.1 | 读取 XLS 及限制危险 XML 内容，BSD、PSF 许可 | `xlrd.txt`、`defusedxml.txt` |
+| SQLCipher Community 4.12.0、sqlcipher3-binary 0.6.0 | 加密数据库，Zetetic BSD 风格许可与 Python 绑定许可 | `SQLCipher.txt`、`sqlcipher3-binary.txt`，[SQLCipher 原文](https://github.com/sqlcipher/sqlcipher/blob/v4.12.0/LICENSE.md) |
+| cryptography 51.0.1、cffi 2.1.1、pycparser 3.12 | 加密封装与接口，Apache 2.0 或 BSD，另附 MIT 和 BSD 声明 | `cryptography.txt`、`cffi.txt`、`pycparser.txt` |
+| OpenSSL | 上述二进制依赖中的 libcrypto 3.5.4 和 cryptography 绑定中的 OpenSSL 4.1.1，Apache 2.0。系统 Python TLS 模块另使用系统库 | `Apache-2.0.txt`，[OpenSSL Project](https://www.openssl.org/) |
 | Qt、PySide6、Shiboken6 6.8.3 | The Qt Company Ltd. 及各贡献者，所用开源 Qt 模块及绑定按 LGPLv3 条款动态加载 | `LGPL-3.txt`、`GPL-3.txt`，<https://doc.qt.io/qtforpython-6/licenses.html> |
 | Qt WebEngine 6.8.3 | Qt 部分按 LGPLv3 使用。内含 Chromium 122.0.6261.171 及其第三方代码，分别受 BSD、LGPL 2.1 等许可约束 | `Chromium.txt`、`LGPL-2.1.txt`、`Apache-2.0.txt`，[官方组件与许可清单](https://doc.qt.io/qt-6.8/qtwebengine-licensing.html#third-party-licenses) |
 | ICU 73.2 | Unicode, Inc. 及各贡献者，Unicode 数据和软件许可及附带声明 | `ICU-73.2.txt`，[原文](https://github.com/unicode-org/icu/blob/release-73-2/icu4c/LICENSE) |

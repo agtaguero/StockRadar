@@ -1,4 +1,4 @@
-"""用九份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用十份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -20,11 +20,12 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "3.2.0"
+TARGET = "4.1.0"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 SOURCES = {
+    "3.2.0": "1a43b7b46be7f7e3330dfd2fb8efbab50e174cf11c2ff38b464d9a7f2609550a",
     "3.1.0": "a3892e3e5336c4b3ca2fe5b05103c2d2a86909604c2544c9bf64d37c718d1cf8",
     "3.0.0": "2483f259a93b4a6a0445f2a499418e33d4e5cf40c7e22879e0471669904961f2",
     "2.9.0": "ffa6f98d26924dd14228b61fcf2b0e8d2c155451c12303b5cc2bd5cef68db210",
@@ -36,6 +37,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
+    (3, 2): "bars32 replay32_runs replay32_rows",
     (3, 1): "schedule31",
     (3, 0): "refresh30_runs refresh30_items history30 joint30_runs joint30_evidence",
     (1, 6): """quotes bars watch positions settings rules alerts records lifecycle_subscriptions
@@ -208,6 +210,13 @@ def seed(core, version):
             desk.request("saveSchedule31", PREFS31)
             desk.poll(clock)
         check(schedule31.alert(db, 2), "未生成旧版自动维护提醒")
+    if version >= (3, 2):
+        from radar import replay32, sim32
+
+        form = replay32.options(core, {"start": "2025-12-09"})["defaults"]
+        params = replay32.prepare(core, form)
+        result = sim32.compute(core.home / "demo.sqlite3", params)
+        replay32.save(db, params, replay32.archive(params, result))
 
 
 def use_core(version, prepare):
@@ -231,6 +240,15 @@ def use_core(version, prepare):
 
             db = core.db.connection
             pool = pool32.request(core, "pool32", dict(day="2025-12-15", pool="watch"))
+            if version >= (3, 2):
+                from radar import replay32
+
+                old = replay32.report(db, 1)
+                check(old["params"]["version"] == "sr-3.2", "旧版历史池参数被改写")
+                same = replay32.page(
+                    db, dict(id=1, day="2025-12-10", code="600519", filter="signalChanged")
+                )
+                check(len(same["rows"]) == 1 and same["rows"][0]["version"] == 1, "旧版逐日依据未保留")
             bars = bars32.request(core, "bars32", dict(day="2025-12-10", code="600519"))
             check(pool["source"] == "合成演示" and len(pool["versions"]) == 2, "演示股票池版本异常")
             check(
@@ -375,7 +393,11 @@ def check_archives(database, version, before, after, started, ended):
                 AND a.version=1 AND b.version=2 AND a.data<>b.data""").fetchone()[0]
             check(revisions == 1, "缺少同一报告期的原始版本和修订版")
 
-        # 历史演示样本按需生成。旧库只在升级期间建立日线基线，不能回填到行情日期。
+        if version >= (3, 2):
+            for table in ("bars32", "pool32", "replay32_runs", "replay32_rows"):
+                check(after[table] == before[table], f"原有版本或历史报告发生变化 {table}")
+            return
+        # 历史演示样本按需生成。更早的库只在升级期间建立日线基线。
         count = db.execute(
             """SELECT COUNT(*) FROM bars b JOIN bars32 v ON v.code=b.code AND v.day=b.date
                WHERE b.finalized=1 AND v.version=1 AND v.kind='baseline' AND v.close=b.close
@@ -429,7 +451,10 @@ def upgrade(args, release, folder, exe):
     changed = sorted(k for k, value in before.items() if after.get(k) != value)
     check(not changed, f"{release} 升级后原表丢失或内容有变 {changed}")
     tables = {table for names in REQUIRED.values() for table in names.split()}
-    missing = (tables | {"pool32", "bars32", "replay32_runs", "replay32_rows"}) - after.keys()
+    extra = set(
+        "pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
+    )
+    missing = (tables | extra) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
     check_archives(database, version, before, after, started, ended)
     check(original == digest(manual), "升级前的手动备份已变动")
@@ -451,6 +476,7 @@ def upgrade(args, release, folder, exe):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--releases", type=Path, default=ROOT.parent / "releases", help="可信发布目录")
+    parser.add_argument("--deb-dir", type=Path, help="带 SHA256SUMS 的目标 DEB 所在目录")
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
@@ -459,7 +485,7 @@ def main():
         root = Path(temp).resolve()
         exe = None
         if args.source is None:
-            deb = args.releases / TARGET / f"stockradar_{TARGET}_amd64.deb"
+            deb = (args.deb_dir or args.releases / TARGET) / f"stockradar_{TARGET}_amd64.deb"
             verify(deb)
             version = subprocess.check_output(["dpkg-deb", "-f", deb, "Version"], text=True).strip()
             check(version == TARGET, f"DEB 版本异常 {version}")

@@ -1,10 +1,30 @@
-# 观潮 StockRadar · Linux 桌面版 3.2.0
+# 观潮 StockRadar · Linux 桌面版 4.1.0
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
 [版本规划索引](docs/ROADMAP.md)　·　[V3.2 已定稿方案](docs/plan-3.2.md)　·　[V3.1 已定稿方案](docs/plan-3.1.md)　·　[V3.0 已定稿方案](docs/plan-3.0.md)　·　[V2.8 与 V2.9 已定稿方案](docs/plan-2.8-2.9.md)
 
 [V3.3 至 V4.1 定稿方案](docs/plan-4.1.md)　·　[开发与验收 TODO](docs/TODO.md)
+
+## 从 4.1.0 开始使用
+
+1. 安装并启动后，先用模拟行情。在「交割单账本」预览并确认演示账单，再到「交易画像」查看三轮清仓、一轮持仓和原始流水。首次演示不需要联网。
+2. 从左下角打开[用户手册](docs/USER-GUIDE.md)。按 F1 查看当前页帮助，Ctrl + K 查找功能。可在「安全与偏好」调整布局与快捷键，或在「交易驾驶舱」把它设为首页。
+3. 切换到联网行情时先刷新，再核对报价日期、来源与日线覆盖。周末可搜手册中的「上次收盘」。如需旧版升级，请先备份、暂停已授权的独立任务，再从托盘退出。沿用原数据目录。新增联网服务、推送和本机加密均默认关闭。
+
+| 版本 | 新增入口 | 个人使用场景与边界 |
+| --- | --- | --- |
+| 3.3 | 分红与送转 | 登记、应收、税前到账、送转与解冻，可在历史池回测对照当时已知和事后重建结果。 |
+| 3.4 | 重点监测 | 重点 30 只，按交易时段轮询和切换来源。独立价格提醒与企业微信、Telegram 分别授权。 |
+| 3.5 | 交易驾驶舱 | 盘前看候选与风险，盘中优先处理提醒，盘后核对操作并写明日观察。 |
+| 3.6 | 推荐跟踪 | 核对首发依据、次日开盘和 1、3、5、10、20 日跟踪表现，分开显示合成样本和真实向前记录。 |
+| 3.7 | 交割单账本 | 导入 CSV、单表 XLS 或 XLSX，预览、去重、核算费用和净值，与交易前固定的计划对照。 |
+| 3.8 | 风险日历 | 追踪公告、复查披露时间、核实事件日。分类根据标题，需查原文。 |
+| 3.9 | 分钟回测 | 用 1、5、15 分钟周期检验六类入场条件，模拟 T+1、费用和成交量限制。没有逐笔盘口。 |
+| 4.0 | 交易画像 | 从交割单按轮复盘执行，查看偏差、分组表现和计划情景，未平仓单独显示。 |
+| 4.1 | 证券沿革、后台积累、安全与偏好 | 按时间核查历史资料，独立积累，密码保护、加密迁移与备份，诊断、更新核对及快捷键。 |
+
+真实记录需从启用后积累。历史池以本机的有据成员和版本为准。未取得的数据会影响覆盖，事后更正有独立标识。费用和成交约束详见[版本验收与限制](docs/plan-4.1.md)。
 
 ## 3.2 历史股票池与行情版本追溯
 
@@ -137,8 +157,8 @@
 
 ## 启动
 
-- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_3.2.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
-- **便携版**　完整解压 `StockRadar-3.2.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
+- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_4.1.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
+- **便携版**　完整解压 `StockRadar-4.1.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
 - **源码运行**　建议 Python 3.12、常见 Linux 桌面环境、中文字体和至少 1024 × 720 的可用桌面。
 
 ```sh
@@ -187,12 +207,12 @@ python3 -m venv .venv
 
 - 报价、日线和分时默认使用腾讯与新浪，支持故障时切换。报价、日线和分钟 K 线可选东方财富为备用源。沪深市场列表仍依赖新浪。板块和资金查询另使用东方财富。详见[数据口径](docs/feeds.md)。数据服务可能延时、限流或中断，重要价格请向券商或交易所核实。
 - 交易日历按北京时间维护，内置 2024 至 2026 年交易所休市安排，可从数据中心核验并补充后续年度公告，[2016 至 2023 年](docs/history25.md)按两市历史指数推算，其余未核验年份按周一至周五估算。盘中默认每 30 秒轮询指数、关注和启动样本等。盘中提醒只处理日期完整、有成交量、时效不超过 120 秒且时间向前推进的报价。午间、收盘和上一交易日快照分别标记。见[交易日历及年度来源](docs/trading.md)。
-- 电脑关闭、休眠或完全退出软件后无法监测。支持系统托盘的桌面可在设置中开启关闭窗口时常驻。无托盘时关闭即退出。联网获取数据会发送所查股票代码，成本、持股数和笔记保存在本机。
+- 电脑关机、休眠时不能监测。可在支持托盘的桌面选择常驻。只有另行启用的独立价格监测、后台积累能按配置在桌面退出后继续。本机加密时，锁定或退出会停止这些进程。复杂策略依赖桌面运行。联网查询会发送所查代码。手机推送和云端模型需另行授权。
 - 评分与提示基于技术规则，未验证其持续获利能力。每种风格最多展示 5 条精选，可能为空。规则和统计口径见[经典选股](docs/strategy.md)和[多策略选股](docs/multi15.md)。新闻与模型解读需单独打开，不影响这些评分。程序不连接实盘交易。
 
 ## 数据与备份
 
-本地数据库默认保存在 `~/.local/share/stockradar/`，遵循 `XDG_DATA_HOME`，也可设置 `STOCKRADAR_HOME` 指定独立目录。模拟库为 `demo.sqlite3`，联网库为 `live.sqlite3`，数据库未加密。可在设置里导出当前库。扫描进度另存于 `demo.scan.sqlite3` 和 `live.scan.sqlite3`，不随单库导出。恢复旧备份后请重新扫描。恢复时先退出软件、备份原文件，再用可信的备份替换目标数据库。分发时只提供安装包，勿附带个人数据目录。
+本地数据库默认保存在 `~/.local/share/stockradar/`，遵循 `XDG_DATA_HOME`，也可设置 `STOCKRADAR_HOME` 指定独立目录。模拟库为 `demo.sqlite3`，联网库为 `live.sqlite3`，默认未加密。可在「安全与偏好」启用启动密码和 SQLCipher 加密。扫描进度另存于 `demo.scan.sqlite3` 和 `live.scan.sqlite3`。建议两库分别导出独立密码的 .srb 迁移包，另存至安全位置，保管好密码。迁移包不包含扫描进度与外部服务凭据。用内置入口核验和恢复备份，恢复后重新扫描。请勿直接混用加密库与旧版。分发时只提供安装包，勿附带个人数据目录。
 
 联网库支持导入 UTF-8 日线 CSV，首行示例如下，最后两列可省略。代码保留前导零，成交量为股，成交额为元。使用已收盘的、不复权的真实交易日数据。每股至少两日，评分至少需要 60 根有效日线。相同股票和日期的日线会更新，先备份再导入。导入本身不会触发提醒。
 
@@ -226,6 +246,13 @@ for page in data25 assets25 formula26 tester26 cycle27 funds28 finance28 ai29 ev
 do
     QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
 done
+for page in calendar31 schedule31 range31 ledger32 replay32 rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41 tour41 switch41 gate41
+do
+    QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
+done
+.venv/bin/python main.py --check-guide
+.venv/bin/python main.py --check-security
+PYTHONPATH=. .venv/bin/python tests/scale41.py
 .venv/bin/python tests/full_replay.py
 .venv/bin/python tests/scale15.py
 ```

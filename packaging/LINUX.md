@@ -1,10 +1,14 @@
-# 观潮 StockRadar 3.2.0 · Linux x86-64
+# 观潮 StockRadar 4.1.0 · Linux x86-64
 
 适用于带图形桌面的 64 位 Intel 或 AMD 电脑。目标系统为 Debian 12 及以上或 Ubuntu 22.04 及以上版本。两个程序包都包含 Python、PySide6、Qt WebEngine、拼音词典和本地界面。已有桌面依赖时，解压、启动、使用演示数据均可离线进行。更新行情需要网络。
 
 ## 从旧版升级
 
 先从托盘完全退出旧版，再备份整个用户数据目录。两种版本共用用户数据，默认位置为 `~/.local/share/stockradar/`，设置 `XDG_DATA_HOME` 或 `STOCKRADAR_HOME` 后位置会变化。保留升级前的备份。需要回退时，先退出新版，再用备份恢复旧版数据，避免用旧版直接打开升级后的库。卸载安装包会保留用户数据。
+
+4.1.0 合并 V3.3 至 V4.1。左下角「用户手册」内置[快速上手与常见问题](docs/USER-GUIDE.md)，F1 可看当前页说明。建议先在演示库体验「交割单账本 → 预览演示账单 → 交易画像」。新版默认不启用密码、加密、独立进程或手机推送，不自动上传账单或连接券商。
+
+启用加密前，先把两种行情库各自导出为独立密码的加密迁移包，保存在其他安全位置。可从「安全与偏好」设置密码、锁定时间与外部备份目录。请妥善保管密码。遗忘启动密码后无法用普通库副本找回，需使用另存且知道独立密码的迁移包。旧导出文件和外部副本不随设置变化。再升级时先暂停后台积累和独立监测，并完全退出窗口和托盘。
 
 3.2.0 首次打开旧库时为已有确认日线建立版本基线。该过程耗时和新增磁盘占用与日线数量有关，请预留足够空间并等待启动完成。升级前缺失的成员和版本无法倒推。联网库在已核验交易日 15:00 后运行时，自动留存本机范围，不额外联网。到「数据与维护 → [股票池与日线](docs/ledger-ui32.md)」查留档，到「策略分析 → [历史池回测](docs/replay32.md)」核对信号。刚升级时可先用模拟库演练。
 
@@ -27,14 +31,14 @@
 用普通用户将压缩包解压到允许执行程序的本地磁盘。选择空目录，保留 `_internal` 目录和其中的符号链接。源码包与便携包都包含 `StockRadar/` 目录，请分开解压。在下载目录执行以下命令，或解压后双击 `StockRadar` 可执行文件。
 
 ```sh
-mkdir StockRadar-3.2.0
-tar -xzf StockRadar-3.2.0-linux-x86_64.tar.gz -C StockRadar-3.2.0
-./StockRadar-3.2.0/StockRadar/StockRadar
+mkdir StockRadar-4.1.0
+tar -xzf StockRadar-4.1.0-linux-x86_64.tar.gz -C StockRadar-4.1.0
+./StockRadar-4.1.0/StockRadar/StockRadar
 ```
 
 ## 使用 Debian 安装包
 
-在下载目录执行 `sudo apt install ./stockradar_3.2.0_amd64.deb`。本版沿用 `stockradar` 包名，可升级原先安装的 1.0 至 3.1 版本。系统缺少依赖时，APT 可能需要联网。完成后从应用菜单打开“观潮 StockRadar”，也可在普通用户终端运行 `stockradar`。卸载命令为 `sudo apt remove stockradar`。
+在下载目录执行 `sudo apt install ./stockradar_4.1.0_amd64.deb`。本版沿用 `stockradar` 包名，可升级原先安装的 1.0 至 3.2 版本。系统缺少依赖时，APT 可能需要联网。完成后从应用菜单打开“观潮 StockRadar”，也可在普通用户终端运行 `stockradar`。卸载命令为 `sudo apt remove stockradar`。
 
 升级前从「数据管理」创建本地备份，再从托盘完全退出旧版。联网库和模拟库各自保存设置、交易计划、风险记录和分钟监测范围。首次打开后检查「数据中心」里的最新收盘覆盖和来源状态。
 
@@ -43,6 +47,8 @@ tar -xzf StockRadar-3.2.0-linux-x86_64.tar.gz -C StockRadar-3.2.0
 1.6.1 修复了 1.6.0 安装包缺少 HTTPS 初始化文件的问题。更新并重启后，在联网行情下点击「获取行情」或右上角的刷新图标。周末和节假日使用上一交易日收盘数据。
 
 安装版可执行 `stockradar --check-https`，便携版可在程序目录执行 `./StockRadar --check-https`。输出 `HTTPS OK` 表示能在本机建立启用证书和主机名校验的 HTTPS 客户端。自检不连接网络，不读写账户库，无法确认外部接口是否可用。
+
+也可执行 `stockradar --check-guide` 检查本地手册，或 `stockradar --check-security` 核对加密组件、Excel 读取和迁移恢复。两项自检不接触用户数据，自检密码随机生成且仅在进程内使用。便携版将命令改为 `./StockRadar`。
 
 ## 排查启动问题
 
