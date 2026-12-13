@@ -82,7 +82,8 @@ DEMO = r"""
    check(el('.help41 article h2').textContent.includes('密码'),'help target');
 """
 LIVE = r"""
-   check(RadarUI.live()&&!state().calendar.session,'requires market closure');
+   check(RadarUI.live() && state().phase==='上次收盘' && state().calendar.previousVerified
+      && state().calendar.previous==='@CLOSE@','requires verified previous close');
    await click('main [data-a=refresh]');
    await until(()=>state().quotes.length>=22,'quotes');
    await until(()=>!state().jobs.length,'finalization');
@@ -91,12 +92,16 @@ LIVE = r"""
 """
 
 
+def scenario(close):
+    return LIVE.replace("@CLOSE@", close.isoformat()) if close else DEMO
+
+
 def exercise(program, home, live):
     home.mkdir(mode=0o700)
     (home / "runtime").mkdir(mode=0o700)
     (home / "mode").write_text("live" if live else "demo")
     with (program / "_internal/ui/app.js").open("a") as handle:
-        handle.write(BEFORE.replace("@VERSION@", VERSION) + (LIVE if live else DEMO) + AFTER)
+        handle.write(BEFORE.replace("@VERSION@", VERSION) + scenario(live) + AFTER)
     env = dict(os.environ, HOME=str(home), STOCKRADAR_HOME=str(home), QT_QPA_PLATFORM="offscreen")
     for k in ("CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "STATE_HOME", "RUNTIME_DIR"):
         env["XDG_" + k] = str(home / k.split("_")[0].lower())
@@ -156,7 +161,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path, default=DEFAULT)
     parser.add_argument(
-        "--close", type=date.fromisoformat, help="仅在休市期间联网检查公开行情，指定预期的上一交易日"
+        "--close", type=date.fromisoformat, help="仅在盘前或休市时联网检查公开行情，指定预期的上一交易日"
     )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-flow-") as tmp:

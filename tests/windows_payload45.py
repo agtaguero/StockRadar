@@ -29,7 +29,7 @@ def flow(home, close):
     results = []
     script = (
         steps.BEFORE.replace("@VERSION@", VERSION)
-        + (steps.LIVE if close else steps.DEMO)
+        + steps.scenario(close)
         + """
         check(state().platform==='Windows','host');
         check(guard.windows,'Windows verifier');

@@ -72,16 +72,19 @@ class ReleaseResources(unittest.TestCase):
         self.assertTrue(any(any("(" + name in row for name in plans) for row in rows))
 
     def test_documentation_links_inside_package(self):
-        # LINUX.md is at the top level in both application distributions.
-        docs = [*ROOT.glob("*.md"), ROOT / "packaging/LINUX.md", *(ROOT / "docs").glob("*.md")]
+        # HTML-rendered repository links must work in place, as well as in the
+        # documents copied to the top level of the two desktop distributions.
+        docs = [*ROOT.glob("*.md"), *(ROOT / "packaging").glob("*.md"), *(ROOT / "docs").glob("*.md")]
         paths = {p.relative_to(ROOT).as_posix() for p in docs}
-        paths.update({"packaging/THIRD-PARTY.md", "LINUX.md", "THIRD-PARTY.md", "dependencies.txt", "packaging/README.md"})
         paths.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/images").glob("*.png"))
-        for doc in docs:
-            base = ROOT if doc.parent.name == "packaging" else doc.parent
-            for link in re.findall(r"\[[^\n\]]+\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
+        paths.add("packaging/dependencies.txt")
+        installed = paths | {"LINUX.md", "THIRD-PARTY.md", "dependencies.txt"}
+        cases = [(doc, doc.parent, paths) for doc in docs]
+        cases.extend((ROOT / "packaging" / name, ROOT, installed) for name in ("LINUX.md", "THIRD-PARTY.md"))
+        for doc, base, targets in cases:
+            for link in re.findall(r"\[[^\n\]]*\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
                 if ":" in link or link.startswith("#"):
                     continue
-                with self.subTest(name=doc.name, link=link):
+                with self.subTest(name=doc.name, link=link, base=base):
                     rel = (base / link.partition("#")[0]).resolve().relative_to(ROOT).as_posix()
-                    self.assertIn(rel, paths)
+                    self.assertIn(rel, targets)
