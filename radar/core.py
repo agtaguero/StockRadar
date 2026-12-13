@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 
 from . import archive, demo, factors15, journal15, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
-from .store import Store
+from .store import Store, advances
 from .timing import CST as CST
 from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
 from .timing import now as now
@@ -340,6 +340,7 @@ class Core:
 
     def accept(self, quotes, *, evaluate=True):
         selected = []
+        candidates = []
         alerts = []
         t = now()
         for q in quotes:
@@ -347,7 +348,7 @@ class Core:
             if q.get("time") and q["time"] > t.isoformat(" ", timespec="seconds"):
                 continue
             seen = self.q.get(code, {})
-            if seen.get("time") and q["time"] <= seen["time"]:
+            if seen.get("time") and q["time"] < seen["time"]:
                 continue
             if not q.get("sector"):
                 q["sector"] = seen.get("sector") or SECTORS.get(code, "")
@@ -358,12 +359,16 @@ class Core:
                     from pypinyin import Style, lazy_pinyin
 
                     q["initials"] = "".join(lazy_pinyin(q["name"], style=Style.FIRST_LETTER))
+            candidates.append(q)
+        for q in self.db.save_quotes(candidates) if candidates else []:
+            code = q["code"]
+            if not advances(q, self.q.get(code)):
+                continue
             self.q[code] = q
             self.cache.pop(code, None)
             selected.append(q)
             if evaluate and code in self._subscribed and not confirmed(q, t):
                 alerts.extend(self.observe(code))
-        self.db.save_quotes(selected)
         if selected:
             self.revision15 += 1
         if evaluate:
@@ -685,6 +690,7 @@ class Core:
                 int(numeric(x["cooldown"], 1440)),
                 rule_id=x.get("id"),
                 initial_price=seed,
+                initial_time=q.get("time"),
             )
             if self.mode == "demo":
                 db.evaluate([self.q[code]])

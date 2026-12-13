@@ -181,7 +181,7 @@ def schedule(db, mode, codes, first, end, clock, policy):
     if policy == "off":
         return {}, []
     symbols = set(codes)
-    for r in records(db, mode, end=end):
+    for r in records(db, mode, code=next(iter(symbols)) if len(symbols) == 1 else "", end=end):
         code, ex = r["code"], r["ex"]
         key = (code, ex)
         if code not in symbols or ex < first or key in done or r["seen"] > clock:

@@ -6,7 +6,7 @@ import time
 
 from . import channels34 as ch
 from . import sentinel34 as worker
-from . import sources17, sql41, timing, watch18
+from . import sources17, sql41, store, timing, watch18
 from .core import STOCK
 from .sentinel34 import setup as setup
 
@@ -48,7 +48,8 @@ def summary(core, t=None):
     quotes = []
     for c in targets[: worker.LIMIT]:
         q = max(
-            (core.q.get(c, {}), book.get("quotes", {}).get(c, {})), key=lambda q: q.get("time") or ""
+            (core.q.get(c, {}), book.get("quotes", {}).get(c, {})),
+            key=lambda q: (q.get("time") or "", store.usable_tick(q)),
         )
         age = worker.seconds(t, q.get("time")) if live else None
         label = timing.quality(q, t, core.mode)
@@ -156,7 +157,8 @@ class Desk:
         rows = [
             r
             for r in book.get("quotes", {}).values()
-            if worker.age_ok(r, t) and r["time"] > (c.q.get(r["code"], {}).get("time") or "")
+            if (worker.age_ok(r, t) or timing.confirmed(r, t, today=False))
+            and store.advances(r, c.q.get(r["code"]))
         ]
         alarms = c.accept(rows) if rows else []
         if rows:

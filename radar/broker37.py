@@ -242,8 +242,16 @@ def when(x):
     ts = text(tm)
     if not ts:
         return day, "00:00:00", False
-    if ts.isdigit() and len(ts) <= 6:
-        ts = ts.zfill(6)
+    # Spreadsheets lose the initial zero. 930 and 0930 mean 09:30, 93000 means 09:30:00.
+    if ts.isdigit():
+        if len(ts) in (3, 4):
+            ts = ts.zfill(4) + "00"
+        elif len(ts) in (5, 6):
+            ts = ts.zfill(6)
+        elif ts == "0":
+            ts = "000000"
+        else:
+            raise ValueError("请按 HH:MM 或 HH:MM:SS 核对成交时间")
     if re.fullmatch(r"\d{6}", ts):
         ts = ts[:2] + ":" + ts[2:4] + ":" + ts[4:]
     if re.fullmatch(r"\d{1,2}:\d\d", ts):

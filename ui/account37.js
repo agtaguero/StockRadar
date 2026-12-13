@@ -51,7 +51,7 @@
     const d=s.data;
     return block('本地文件',line(btn('file','选择交割单','primary')+btn('template','导出样例 CSV')+(d.demo?btn('sample','预览演示账单'):''))+
       note('支持 CSV（UTF-8、GB18030）、XLS、XLSX，单表最多 1 万条。字段自动识别，导入前可核对。请先补齐期初现金与持仓，现金账户不支持融资负余额。')+
-      note('无时间的记录按文件顺序，同日无时间的期初余额、入金优先，出金最后。当前每个行情库使用一个账本，请勿混入其他账户。'))+
+      note('时间可用 09:30、0930、09:30:00 或 093000。三至四位数字按时分，五至六位按时分秒。无时间的记录按文件顺序，同日无时间的期初余额、入金优先，出金最后。当前每个行情库使用一个账本，请勿混入其他账户。'))+
       block('手工登记',form('manual','<div class="sr-grid">'+
       select('side','业务类型',d.sides,s.manual?.side||'deposit')+
       field('date','日期',s.manual?.date||d.today,'date','required max="'+d.today+'"')+

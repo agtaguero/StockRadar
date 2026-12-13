@@ -5,7 +5,7 @@ import math
 from datetime import date, datetime
 from pathlib import Path
 
-from . import bars32
+from . import bars32, rights42
 from . import sql41 as sqlite3
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
@@ -13,6 +13,12 @@ _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS quotes (
     code TEXT PRIMARY KEY, time TEXT, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS conflicts42 (
+    id INTEGER PRIMARY KEY, code TEXT NOT NULL, stamp TEXT NOT NULL,
+    kept REAL NOT NULL, proposed REAL NOT NULL, origin TEXT NOT NULL, alternative TEXT NOT NULL,
+    UNIQUE(code,stamp,kept,proposed,origin,alternative)
+);
+CREATE INDEX IF NOT EXISTS conflicts42_time ON conflicts42(stamp,code);
 CREATE TABLE IF NOT EXISTS bars (
     code TEXT, date TEXT, close REAL NOT NULL, data TEXT NOT NULL,
     {_FINALIZED},
@@ -23,6 +29,12 @@ CREATE TABLE IF NOT EXISTS watch (
 );
 CREATE TABLE IF NOT EXISTS positions (
     code TEXT PRIMARY KEY, cost REAL NOT NULL, qty INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS peak_days42 (
+    owner TEXT PRIMARY KEY, day TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS adjustments42 (
+    owner TEXT,code TEXT,day TEXT,before REAL,adjusted REAL,note TEXT,PRIMARY KEY(owner,day)
 );
 CREATE TABLE IF NOT EXISTS peaks19 (
     code TEXT PRIMARY KEY, price INTEGER NOT NULL
@@ -82,6 +94,70 @@ def _trade_price(quote):
     if quote.get("suspended") or not _positive(quote.get("volume")):
         return None
     return _positive(quote.get("price"))
+
+
+def usable_tick(q):
+    """A real trade outranks an empty or suspended same-second placeholder."""
+    if not (_trade_price(q) and _positive(q.get("prev")) and _time(q)):
+        return False
+    if any(k in q for k in ("open", "high", "low")):
+        op, hi, lo = (_positive(q.get(k)) for k in ("open", "high", "low"))
+        price = float(q["price"])
+        return bool(op and hi and lo and lo <= min(op, price) <= max(op, price) <= hi)
+    return True
+
+
+def advances(q, old):
+    if not old or not old.get("time"):
+        return True
+    stamp = q.get("time") or ""
+    return stamp > old["time"] or (stamp == old["time"] and usable_tick(q) and not usable_tick(old))
+
+
+def merge_quotes(db, quotes):
+    """Single transaction shared by GUI and workers. Return the winners in feed order."""
+    winners = []
+    conflict = False
+    with db:
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        for q in quotes:
+            key = q["code"]
+            stamp = q.get("time") if _time(q) else None
+            existing = db.execute("SELECT time,data FROM quotes WHERE code=?", (key,)).fetchone()
+            if existing and existing[0] and (not stamp or stamp <= existing[0]):
+                old = json.loads(existing[1])
+                if (
+                    stamp == existing[0]
+                    and usable_tick(q)
+                    and usable_tick(old)
+                    and q["price"] != old["price"]
+                ):
+                    db.execute(
+                        """INSERT OR IGNORE INTO conflicts42(code,stamp,kept,proposed,origin,alternative)
+                    VALUES(?,?,?,?,?,?)""",
+                        (
+                            key,
+                            stamp,
+                            old["price"],
+                            q["price"],
+                            str(old.get("source") or "未注明")[:60],
+                            str(q.get("source") or "未注明")[:60],
+                        ),
+                    )
+                    conflict = True
+                if not advances(q, old) or not stamp:
+                    winners.append(old)
+                    continue
+            db.execute(
+                """INSERT INTO quotes(code,time,data) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE
+                       SET time=excluded.time,data=excluded.data""",
+                (key, stamp, _dump(q)),
+            )
+            winners.append(q)
+        if conflict:
+            db.execute("DELETE FROM conflicts42 WHERE id <= (SELECT MAX(id)-10000 FROM conflicts42)")
+    return winners
 
 
 def _message(rule, price, prev):
@@ -163,13 +239,7 @@ class Store:
         self._db.close()
 
     def save_quotes(self, quotes):
-        with self._db:
-            self._db.executemany(
-                """INSERT INTO quotes(code, time, data) VALUES (?, ?, ?)
-                   ON CONFLICT(code) DO UPDATE SET time=excluded.time, data=excluded.data
-                   WHERE quotes.time IS NULL OR excluded.time > quotes.time""",
-                ((q["code"], q.get("time") if _time(q) else None, _dump(q)) for q in quotes),
-            )
+        return merge_quotes(self._db, quotes)
 
     def quotes(self):
         rows = self._db.execute("SELECT data FROM quotes ORDER BY code")
@@ -249,6 +319,8 @@ class Store:
                     SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
                 (code, code, cost, qty),
             )
+            if not self._db.execute("SELECT 1 FROM peaks19 WHERE code=?", (code,)).fetchone():
+                self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("position:" + code,))
             if stamp:
                 old = self._db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
                 if (old and tuple(old) != (qty, cost)) or (not old and qty):
@@ -267,7 +339,9 @@ class Store:
                 (code, cost, qty),
             )
 
-    def rule(self, code, kind, value, cooldown=30, *, rule_id=None, initial_price=None):
+    def rule(
+        self, code, kind, value, cooldown=30, *, rule_id=None, initial_price=None, initial_time=None
+    ):
         if not isinstance(kind, str) or kind not in _KINDS or not _positive(value):
             raise ValueError("预警类型无效或阈值不是正数")
         if type(cooldown) is not int or not 0 <= cooldown < 2**63:
@@ -278,6 +352,9 @@ class Store:
             if rule_id is not None:
                 if type(rule_id) is not int or not 0 < rule_id < 2**63:
                     raise ValueError("监测规则编号无效")
+                current = self._db.execute(
+                    "SELECT kind FROM rules WHERE id=? AND code=?", (rule_id, code)
+                ).fetchone()
                 try:
                     changed = self._db.execute(
                         """UPDATE rules SET kind=:kind, value=:value, cooldown=:cooldown,
@@ -293,6 +370,13 @@ class Store:
                     raise ValueError("该股票已有同类型监测规则，请编辑已有规则") from exc
                 if not changed.rowcount:
                     raise ValueError("监测规则不存在或股票代码不匹配")
+                if current and current[0] != kind:
+                    self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("rule:" + str(rule_id),))
+                    if peak and initial_time:
+                        self._db.execute(
+                            "INSERT OR IGNORE INTO peak_days42 VALUES(?,?)",
+                            ("rule:" + str(rule_id), initial_time[:10]),
+                        )
                 return
             # Legacy saves by code and kind keep the existing peak and cursor.
             self._db.execute(
@@ -302,6 +386,13 @@ class Store:
                 (code, kind, value, cooldown, peak),
             )
 
+            if peak and initial_time:
+                self._db.execute(
+                    """INSERT OR IGNORE INTO peak_days42 SELECT 'rule:'||id,? FROM rules
+                                  WHERE code=? AND kind='drawdown' AND last_seen IS NULL""",
+                    (initial_time[:10], code),
+                )
+
     def toggle(self, rule_id, enabled):
         with self._db:
             self._db.execute("UPDATE rules SET enabled=? WHERE id=?", (bool(enabled), rule_id))
@@ -309,6 +400,7 @@ class Store:
     def delete_rule(self, rule_id):
         with self._db:
             self._db.execute("DELETE FROM rules WHERE id=?", (rule_id,))
+            self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("rule:" + str(rule_id),))
 
     def evaluate(self, quotes):
         """Process fresh quotes in feed order, using tick times even during replay."""
@@ -427,9 +519,12 @@ def evaluate_rules(db, quotes):
             for rule in by_code[code]:
                 if rule["last_seen"] and stamp <= rule["last_seen"]:
                     continue
-                rule["last_seen"] = stamp
                 if rule["kind"] == "drawdown":
-                    rule["peak"] = max(rule["peak"] or price, price)
+                    peak = rights42.peak(
+                        db, "rule:" + str(rule["id"]), quote, rule["peak"], rule["last_seen"] or ""
+                    )
+                    rule["peak"] = max(peak or price, price)
+                rule["last_seen"] = stamp
                 last = rule["last_alert"]
                 ready = (
                     not last

@@ -415,12 +415,13 @@
         ${more('mood','市场情绪')}${more('review20','每日复盘')}</div>`);
   }
   function home() {
-    if (live() && !stocks.length) return warn(esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。')+noData();
+    const calendarHint=live()&&D.calendar.notice?'<div class="line"><small>'+esc(D.calendar.notice)+'</small>'+more('center17','交易日历')+'</div>':'';
+    if (live() && !stocks.length) return calendarHint+warn(esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。')+noData();
 
     const intro=live()||D.preferences35?.guide41?'':panel(
       '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
       btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
-    return intro+closeNotice()+indices()+breadth() + `<div class="grid">
+    return intro+calendarHint+closeNotice()+indices()+breadth() + `<div class="grid">
  ${panel(top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+pickTable(filter('home',D.picks).slice(0,5),true),'picks')}
  ${panel(top('监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
  <div class="grid">${panel(top('板块热度',more('sector'),'grid')+heat())}

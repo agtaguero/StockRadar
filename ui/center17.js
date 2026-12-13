@@ -55,6 +55,9 @@
       ${d.diagnosis?`<div class="c17diag textselect">${esc(d.diagnosis)}</div>`:''}</section>
       <section class="panel c17rows">
       <div class="line"><div>交易日历　${esc(d.calendar.coverage)}<small>${esc(d.calendar.label)} · 下一交易日 ${esc(d.calendar.next)}${d.calendar.nextVerified?'':'（推算）'}</small></div>${button('calendar17',busy('calendar17')?'核验中…':'核验后续年度','btn','refresh',!online||busy('calendar17'))}</div>
+      ${online && d.calendar.notice?'<p class="help">'+esc(d.calendar.notice)+'</p>':''}
+      ${d.conflicts?.length?`<details class="pad"><summary>同刻报价差异 · 最近 ${d.conflicts.length} 条</summary><p class="help">同一时刻的两个有效价格不一致。保留先到的有效报价，请与交易所收盘及日线核对。</p>${d.conflicts.map(x=>`<p>${esc(x.code)}　${esc(x.stamp)}<small>保留 ${esc(x.origin)} ${fmt(x.kept,2)}　另报 ${esc(x.alternative)} ${fmt(x.proposed,2)}</small></p>`).join('')}</details>`:''}
+      ${d.adjusted?.length?`<details class="pad"><summary>峰值权益调整 · 最近 ${d.adjusted.length} 条</summary>${d.adjusted.map(x=>`<p>${esc(x.code)}　${esc(x.day)}　${x.owner.startsWith('rule:')?'回撤规则':'手工持仓'}<small>${esc(x.note)}　${fmt(x.before,2)} → ${x.adjusted==null?'待核':fmt(x.adjusted,2)}</small></p>`).join('')}</details>`:''}
       <div class="line"><div>本地维护<small>清理内存不删除日线。整理数据库前会自动备份。</small></div><div class="btns">${button('clearCache17','清理缓存')}${button('compact17',busy('compact17')?'整理中…':'整理数据库','btn','database',busy('compact17'))}</div></div>
       </section></div>`;
   };

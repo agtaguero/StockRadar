@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import fmean
 
-from . import bars32, cockpit35, demo, journal15, rights33, timing, trading
+from . import bars32, cockpit35, demo, journal15, rights33, rights42, timing, trading
 from . import execution16 as market
 from . import sql41 as sqlite3
 
@@ -214,9 +214,11 @@ def _compare(series, days, h):
     return _pct(last["close"], first["open"])
 
 
-def outcomes(pick, cohort, bars, days, asof, actions=None):
+def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, uncertain=None):
     """Buy at next open only. Mark D1 and value later exits at the chosen day's closing auction."""
     actions = actions or {}
+    schedules = schedules or {}
+    uncertain = uncertain or {}
     code = pick["code"]
     costs = cohort["costs"]
     series = bars(code)
@@ -230,6 +232,11 @@ def outcomes(pick, cohort, bars, days, asof, actions=None):
         row["reason"] = "推荐日价格已发生修订，需核对版本"
         for r in labels.values():
             r["state"] = "日线待核"
+        return row
+    if days[1] in uncertain.get(code, ()):
+        row["reason"] = "开盘前未取得有效权益方案"
+        for r in labels.values():
+            r["state"] = "权益待核"
         return row
     entryRef = (
         rights33.reference(before["close"], actions[days[1]]) if before and days[1] in actions else None
@@ -263,6 +270,14 @@ def outcomes(pick, cohort, bars, days, asof, actions=None):
         b = series.get(day)
         previous = series.get(days[i - 1])
         ref = None
+        if i > 1 and (
+            day in uncertain.get(code, ())
+            or (b and previous and not rights42.comparable(code, b, previous, actions.get(day)))
+        ):
+            for h in HORIZONS:
+                if h >= i and days[h] <= asof:
+                    labels[str(h)].update(state="权益待核", reason=day + " 缺少可比权益或价格越界")
+            break
         if i > 1 and day in actions and previous:
             a = actions[day]
             ref = rights33.reference(previous["close"], a)
@@ -328,12 +343,22 @@ def outcomes(pick, cohort, bars, days, asof, actions=None):
                 fees=round(entry["fees"] + fill["fees"], 2),
             )
         idx = _compare(bars(INDEX), days, i)
-        peers = [v for c in pick["peers"] if (v := _compare(bars(c), days, i)) is not None]
+        peers = [
+            v
+            for c in pick["peers"]
+            if (
+                v := rights42.peer_return(
+                    c, bars(c), days, i, schedules.get(c, {}), uncertain.get(c, ())
+                )
+            )
+            is not None
+        ]
         sector = round(fmean(peers), 5) if peers else None
         r.update(
             index=idx,
             sector=sector,
             peerN=len(peers),
+            peerSkipped=len(pick["peers"]) - len(peers),
             alpha=_relative(r["net"], idx),
             sectorAlpha=_relative(r["net"], sector),
         )
@@ -372,6 +397,7 @@ def summary(rows, h):
         winPct=round(100 * wins / len(valid), 2) if valid else None,
         interval=wilson(wins, len(valid)),
         pending=sum(r["state"] == "未到期" for r in observations),
+        calendarPending=sum(r["state"] == "日历待核" for r in observations),
         net=mean("net"),
         peak=mean("peak"),
         trough=mean("trough"),
@@ -451,15 +477,19 @@ def compute(path, p, cancel=None):
             latest = bars32.as_of(versions, known)
             return {day: r["bar"] for day, r in latest.items() if r.get("bar")}
 
-        schedules, _ = rights33.schedule(
+        schedules, skipped = rights33.schedule(
             db,
             p["mode"],
-            {s["code"] for c in cohorts for s in c["rows"]},
+            {symbol for c in cohorts for s in c["rows"] for symbol in (s["code"], *s["peers"])},
             first,
             asof,
             str(known),
             "known",
         )
+        uncertain = defaultdict(set)
+        for event in skipped:
+            if not event["void"] and event["ex"] not in schedules.get(event["code"], {}):
+                uncertain[event["code"]].add(event["ex"])
         rows = []
         snapshots = {}
         for cohort in cohorts:
@@ -480,7 +510,25 @@ def compute(path, p, cancel=None):
                     if pick["score"] >= 70
                     else "低于 70"
                 )
-                result = outcomes(pick, cohort, bars, dates, asof, schedules.get(code))
+                result = outcomes(
+                    pick,
+                    cohort,
+                    bars,
+                    dates,
+                    asof,
+                    schedules.get(code),
+                    schedules=schedules,
+                    uncertain=uncertain,
+                )
+                if p["track"] == "forward":
+                    for h in HORIZONS:
+                        if not trading.verified(date.fromisoformat(dates[h])):
+                            result["horizons"][str(h)] = dict(
+                                day=dates[h], net=None, state="日历待核", reason="日期仅供推算"
+                            )
+                    if not trading.verified(date.fromisoformat(dates[1])):
+                        result.pop("buy", None)
+                        result.update(entry=None, reason="核验交易日历后再判断次日开盘")
                 rows.append(dict(**pick, **result, day=day, bucket=bucket, regime=cohort["regime"]))
         totals = {str(h): summary(rows, h) for h in HORIZONS}
         return dict(

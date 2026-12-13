@@ -17,7 +17,7 @@
   function about(){
     return '<details><summary>成交、费用与统计口径</summary>'+note('每条独立使用 2 万元预算，下一交易日按开盘价尝试买入。开盘涨停、停牌、预算不足等不延后追入。可成交率的分母仅含能判断的样本，缺报及未到期另计。')+
       note('第 1 日受 T+1 限制仅按收盘价估值，扣买入费用。第 3、5、10、20 日按各自收盘价模拟卖出，计双边费用与滑点。跌停或股份冻结不假设卖出。极值使用持有期最高和最低价，含买入费用。')+
-      note('收益含已知送转及税前应收。对比基准取相同区间沪深 300 价格涨幅，与锁定行业内其他股票的平均价格涨幅（按代码取前 40 只有效候选中的可比项）。行业、指数不计交易成本。')+
+      note('收益含已知送转及税前应收。对比基准取相同区间沪深 300 价格涨幅，与锁定行业内其他股票的等权收益（前 40 只候选，次日开盘起计，含此后已知送转和税前应收，按每股连续计算）。日线缺口、疑似除权异常或方案迟到的同业不参与。行业、指数不计交易成本。')+
       note('胜率按净收益严格大于零计，区间为 95% Wilson 估计。重复个股与同日样本存在关联，结果仅供描述。分组的最近 20 条均值转负且比此前 20 条正均值低至少 2 个百分点时提示转弱。')+'</details>';
   }
   function totals(r){
@@ -27,7 +27,7 @@
       ['有效 / 全部',count(row),'未到期 '+row.pending+' 条'],
       [r.h===1?'平均估值变化':'平均净收益',delta(row.net),'扣费 · 等权'],
       ['正收益占比',pct(row.winPct),interval(row)]
-    ])+(row.mature<30?warn('有效样本少于 30 条，暂不据此判断策略稳定性。'):'')+
+    ])+(row.calendarPending?warn('有 '+row.calendarPending+' 条涉及未核验年份，请在数据中心核验交易日历。'):'')+(row.mature<30?warn('有效样本少于 30 条，暂不据此判断策略稳定性。'):'')+
       table(['持有期','有效 / 全部','均值','平均最大浮盈','平均最大浮亏','相对沪深 300','相对行业'],Object.entries(r.totals).map(([k,x])=>[k==='1'?'1 日估值':k+' 日',count(x),delta(x.net),delta(x.peak),delta(x.trough),excess(x.alpha,x.alphaN),excess(x.sectorAlpha,x.sectorN)]))+about(),
       btn('tab','查看明细','link','rows'));
   }
@@ -45,7 +45,7 @@
       note('入选价格 '+n(x.price)+' 元，'+(x.entry?'次日开盘 '+n(x.buy.open)+'，模拟成交 '+n(x.buy.price)+' 元 × '+n(x.buy.qty,0)+' 股，买入费 '+n(x.buy.fees)+' 元':x.reason||'等待次日收盘确认'))+
       table(['周期','日期','状态','扣费后','浮盈 / 浮亏','费用','退出价','同业覆盖'],Object.entries(x.horizons).map(([k,t])=>[
         k+' 日',e(t.day),e(t.state)+note(t.reason||''),delta(t.net),delta(t.peak)+' / '+delta(t.trough),
-        n(t.fees),n(t.exitPrice),t.peerN==null?'—':t.peerN+' / '+x.peerCount]))+
+        n(t.fees),n(t.exitPrice),t.peerN==null?'—':t.peerN+' / '+x.peerCount+(t.peerSkipped?note('资料待核 '+t.peerSkipped):'')]))+
       (sig.reasons||[]).slice(0,5).map(v=>note(typeof v==='string'?v:JSON.stringify(v))).join('')+
       '<details><summary>原始条件、权重与对照样本</summary><div class="sr-text">'+e(JSON.stringify({条件:meta.params,费用:meta.costs,同业:x.peers,信号:x.signal,锁定摘要:meta.digest||'无'},null,2))+'</div></details>'+go('ledger32','查看日线版本','link',{tab:'bars',code:x.code}),
       btn('back','返回样本'));

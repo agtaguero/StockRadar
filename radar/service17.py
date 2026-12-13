@@ -78,6 +78,14 @@ class Hub:
                 diagnosis=self.diagnosis,
                 progress=self.progress,
                 calendar=trading.describe(timing.now().date()),
+                conflicts=[
+                    dict(row)
+                    for row in db.execute("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
+                ],
+                adjusted=[
+                    dict(row)
+                    for row in db.execute("SELECT * FROM adjustments42 ORDER BY day DESC,owner LIMIT 30")
+                ],
                 jobs=list(b.jobs),
             )
         if op == "stop17":

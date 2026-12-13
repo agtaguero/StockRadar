@@ -78,6 +78,18 @@ class Calendar17(unittest.TestCase):
         self.assertEqual(fetch.call_count, 3)
         self.assertEqual(calendar._cache(self.home, 2026).read_bytes(), snapshot)
 
+    def test_background_calendar_reloads_after_atomic_update_and_invalidation(self):
+        worker = calendar.Watcher(self.home)
+        self.assertFalse(worker.refresh())
+        with patch.object(calendar, "_fetch", side_effect=[INDEX, ARTICLE]):
+            self.assertIn("已核验", calendar.update(self.home))
+        self.assertTrue(worker.refresh())
+        self.assertTrue(trading.automatic(date(2026, 1, 5)))
+        self.assertFalse(trading.is_session(date(2026, 1, 1)))
+        calendar._cache(self.home, 2026).write_text("{}")
+        self.assertTrue(worker.refresh())
+        self.assertFalse(trading.automatic(date(2026, 1, 5)))
+
     def test_structure_dates_weekdays_and_all_festivals_required(self):
         self.assertEqual(calendar._parse(2026, PATH, ARTICLE), self.expected)
         for old, new in (

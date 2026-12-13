@@ -218,6 +218,32 @@ def load(home):
     trading._install(_read(home))
 
 
+class Watcher:
+    """Each standalone process has separate Python caches. Read only after a local change."""
+
+    def __init__(self, home):
+        self.home = home
+        self.last = None
+        self.refresh()
+
+    def refresh(self):
+        files = []
+        for year in range(trading.BUILTIN_END + 1, timing.now().year + 2):
+            try:
+                info = _cache(self.home, year).lstat()
+            except OSError:
+                break
+            files.append((year, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+        if files == self.last:
+            return False
+        load(self.home)
+        from . import quality
+
+        quality._session.cache_clear()
+        self.last = files
+        return True
+
+
 def _save(target, path, html):
     blob = json.dumps({"path": path, "html": html}, ensure_ascii=False).encode()
     _require(len(blob) <= 2 * _MAX_BYTES)

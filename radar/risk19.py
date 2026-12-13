@@ -7,7 +7,7 @@ from decimal import Decimal
 from itertools import combinations
 from statistics import StatisticsError, correlation
 
-from . import execution16, mood, paper16, sectors, timing, trading
+from . import execution16, mood, paper16, rights42, sectors, timing, trading
 
 DEFAULTS = dict(
     equity=None,
@@ -205,8 +205,10 @@ class Account:
             q = self.quote(code)
             price = mood._fen(q.get("price"))
             peak = peaks.get(code)
-            if price and price > (peak or 0):
-                peak = price
+            if price and self.core.mode == "live":
+                peak = mood._fen(rights42.peak(self.db, "position:" + code, q, _amount(peak)))
+            if price and (price > (peak or 0) or peak != peaks.get(code)):
+                peak = max(price, peak or 0)
                 self.db.execute("INSERT OR REPLACE INTO peaks19 VALUES(?,?)", (code, peak))
             if price is None:
                 self.notes.append(f"{code} 缺有效同日报价，暂停合计市值及可用资金测算")

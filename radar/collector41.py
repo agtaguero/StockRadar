@@ -23,7 +23,7 @@ from . import (
 from . import channels34 as ch
 from . import sql41 as sqlite3
 from .core import DEFAULTS, Core
-from .store import Store
+from .store import Store, advances
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}
 JOBS = set()
@@ -229,7 +229,7 @@ def serve(home):
             return 2
         if not current(home):
             return 0
-        calendar17.load(home)
+        calendar = calendar17.Watcher(home)
         c = Context(home)
         book = dict(status="已启动", beat="", target="", version=0)
         serial = scope = None
@@ -240,6 +240,8 @@ def serve(home):
                 before = book["status"]
                 delay = 5
                 try:
+                    if calendar.refresh():
+                        serial = scope = None
                     day = target(cfg, t)
                     book["target"] = day
                     if not day:
@@ -374,7 +376,7 @@ class Desk:
             # Reconcile the GUI cache without re-evaluating alerts or writing stale quotes.
             for row in c.db.quotes():
                 code = row["code"]
-                if (row.get("time") or "") > (c.q.get(code, {}).get("time") or ""):
+                if advances(row, c.q.get(code)):
                     c.q[code] = row
             c.history.clear()
             c.cache.clear()

@@ -207,7 +207,7 @@ class Bridge(QObject):
         if (
             not core.config["auto"]
             or {"quality", "refresh30"}.intersection(self.jobs)
-            or not trading.is_session(t.date())
+            or not trading.automatic(t.date())
         ):
             return
         if core.config["auctionAuto"]:
@@ -549,6 +549,13 @@ class Bridge(QObject):
             elif event == "bars":
                 code, rows, q, closing = arg
                 t = now()
+                cached = core.q.get(code, {})
+                if (
+                    q.get("time")
+                    and cached.get("time") == q["time"]
+                    and confirmed(cached, t, today=False)
+                ):
+                    q = cached
                 series = finalize_series(rows, q, t)
                 if (
                     series
@@ -658,7 +665,7 @@ class Bridge(QObject):
                 self.ready = True
                 self.plus.attach()
                 self.capture_pool(now(), notify=False)
-                if core.mode == "live" and core.config["auto"] and trading.is_session(now().date()):
+                if core.mode == "live" and core.config["auto"] and trading.automatic(now().date()):
                     self.launch("refresh")
                 state = self.snapshot(record=core.mode == "demo")
                 self.services.daily(now())
@@ -913,7 +920,7 @@ class Bridge(QObject):
                 and core.mode == "live"
                 and core.config["auto"]
                 and "quality" not in self.jobs
-                and trading.is_session(now().date())
+                and trading.automatic(now().date())
             ):
                 self.launch("detail", x["code"])
             if op not in ("detail", "study"):

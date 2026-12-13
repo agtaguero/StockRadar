@@ -60,7 +60,7 @@ def seconds(t, then):
 
 def interval(t, setting, failures):
     """Do not strain the free endpoints at auctions, during lunch or on non-trading days."""
-    if not trading.is_session(t.date()):
+    if not trading.automatic(t.date()):
         return 0
     hm = (t.hour, t.minute)
     if (9, 30) <= hm < (11, 30) or (13, 0) <= hm < (15, 0):
@@ -148,7 +148,7 @@ def capture(book, codes, cfg, private, clock=timing.now, reader=read_provider):
         return [], ""
     rows = book.setdefault("quotes", {})
     for c, q in found.items():
-        if q["time"] >= rows.get(c, {}).get("time", ""):
+        if store.advances(q, rows.get(c)):
             rows[c] = q
     book["quotes"] = {c: rows[c] for c in codes if c in rows}
     book["checked"] = stamp(t)
@@ -175,7 +175,6 @@ def log(db, t, kind, message):
 
 def process(db, book, rows, event, private, clock):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
-    fresh = [q for q in rows if age_ok(q, clock)]
     if rows:
         from pypinyin import Style, lazy_pinyin
 
@@ -188,13 +187,9 @@ def process(db, book, rows, event, private, clock):
             q["initials"] = (last.get("initials") if last.get("name") == q["name"] else None) or "".join(
                 lazy_pinyin(q["name"], style=Style.FIRST_LETTER)
             )
-        with db:
-            db.executemany(
-                """INSERT INTO quotes(code,time,data) VALUES(?,?,?)
-                ON CONFLICT(code) DO UPDATE SET time=excluded.time,data=excluded.data
-                WHERE quotes.time IS NULL OR quotes.time<excluded.time""",
-                [(r["code"], r["time"], store._dump(r)) for r in rows],
-            )
+        rows = store.merge_quotes(db, rows)
+        book.setdefault("quotes", {}).update({r["code"]: r for r in rows})
+    fresh = [q for q in rows if age_ok(q, clock)]
     alarms = store.evaluate_rules(db, fresh)
     messages = []
     if event:
@@ -287,7 +282,8 @@ def tick(home, db, book, cfg, clock=timing.now):
         book.update(codes=codes, quotes={}, available=0, failures=0, outage=False, checked="", next="")
     delay = interval(t, cfg["interval"], book.get("failures", 0))
     if not codes or not delay:
-        book.update(status="等待添加重点股票" if not codes else "非交易时段待机", next="")
+        status = "请核验交易日历" if not trading.verified(t.date()) else "非交易时段待机"
+        book.update(status="等待添加重点股票" if not codes else status, next="")
         return
     if book.get("next", "") > stamp(t) and (seconds(t, book["next"]) or 0) >= -150:
         return
@@ -316,7 +312,7 @@ def serve(home):
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 2
-        calendar17.load(home)
+        calendar = calendar17.Watcher(home)
         db = sqlite3.connect(
             (home / "live.sqlite3").resolve().as_uri() + "?mode=rw", uri=True, timeout=2
         )
@@ -329,6 +325,8 @@ def serve(home):
             while allowed(cfg := ch.read(home / CONFIG)):
                 before = book.get("status")
                 try:
+                    if calendar.refresh():
+                        book.update(next="", failures=0, outage=False)
                     tick(home, db, book, cfg)
                     book["error"] = ""
                 except (sqlite3.Error, ValueError, OSError, KeyError, TypeError):
