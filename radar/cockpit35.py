@@ -228,6 +228,14 @@ def request(c, op, x):
     )
     count = db.execute("SELECT count(*) FROM fills37 WHERE active=1").fetchone()[0]
     if count:
+        result["extras"].append(
+            dict(
+                title="个人交易画像",
+                text="按实际清仓轮次核查计划偏差与卖后表现",
+                key="profile40",
+                link="检查执行",
+            )
+        )
         today = db.execute(
             "SELECT count(*) FROM fills37 WHERE active=1 AND json_extract(body,'$.date')=?", (day,)
         ).fetchone()[0]

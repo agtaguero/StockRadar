@@ -26,6 +26,7 @@ from . import (
     language29,
     model29,
     pool32,
+    profile40,
     refresh30,
     replay32,
     rights33,
@@ -61,6 +62,7 @@ OPERATIONS = (
     | pool32.OPERATIONS
     | bars32.OPERATIONS
     | rights33.OPERATIONS
+    | profile40.OPERATIONS
     | cockpit35.OPERATIONS
     | {"stopScreen26", "history30"}
     | set.union(*(m.OPERATIONS for m in DESKS))
@@ -130,6 +132,8 @@ class Desk:
             return pool32.request(c, op, x)
         if op in cockpit35.OPERATIONS:
             return cockpit35.request(c, op, x)
+        if op in profile40.OPERATIONS:
+            return profile40.request(c, op, x)
         if op in rights33.OPERATIONS:
             return rights33.request(c, op, x)
         if op in bars32.OPERATIONS:

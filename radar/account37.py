@@ -179,6 +179,8 @@ def preview(c, mapping, items, kind):
     version = _version(db)
     known = {r["signature"]: r["facts"] for r in before}
     history = locks(db)
+    example_plans = {}
+    example_positions = Counter()
     touched = Counter()
     errors = []
     rows = []
@@ -197,6 +199,15 @@ def preview(c, mapping, items, kind):
                 continue
             known[key] = facts
             plan = _link(row, history)
+            if c.mode == "demo" and kind == "演示样例" and row["side"] in ("buy", "sell"):
+                from .profile40 import sample_plan
+
+                if row["side"] == "buy" and row["code"] not in example_plans:
+                    example_plans[row["code"]] = sample_plan(row["code"], row["strategy"], row["date"])
+                plan = example_plans.get(row["code"])
+                example_positions[row["code"]] += row["qty"] * (1 if row["side"] == "buy" else -1)
+                if example_positions[row["code"]] == 0:
+                    example_plans.pop(row["code"], None)
             row.update(line=line, signature=key, facts=facts, plan=plan)
             rows.append(row)
         except ValueError as exc:

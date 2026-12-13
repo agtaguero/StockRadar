@@ -15,7 +15,7 @@
     return block('账户权益 · '+z.day,stats([
       ['总权益',n(z.equity),'现金 '+n(z.cash)],['净入金',n(z.flow),'含期初持仓成本'],['累计盈亏',delta(z.pnl,' 元'),'已实现 '+n(z.realized)],
       ['累计净值变化',delta(z.net),'费用合计 '+n(z.fees)],['最大回撤',z.drawdown==null?'—':n(z.drawdown)+'%','有效估值日']
-    ])+d.alerts.map(warn).join('')+chart(d.curve,'net','%','资金流调整后累计收益'),btn('tab','净值明细','link','daily'),'sr-tint')+
+    ])+d.alerts.map(warn).join('')+chart(d.curve,'net','%','资金流调整后累计收益'),go('profile40','查看交易画像','btn')+btn('tab','净值明细','link','daily'),'sr-tint')+
     block('账本当前持仓',table(['证券','数量','移动成本','收盘价','市值','权益占比','浮动盈亏','收益率'],d.positions.map(p=>[
       position(p),n(p.qty,0),n(p.cost,4),n(p.price)+note(p.priceDay),n(p.value),p.weight==null?'—':n(p.weight)+'%',delta(p.pnl,' 元'),delta(p.pct)]),'已清仓或尚无持仓。')+
       note('期末按本地已确认收盘价，非交易日使用上次收盘。仓位预警沿用手工账户设定的阈值，两个账户不合并。'),go('plan19','风险设置')+go('center17','更新日线'));
