@@ -20,9 +20,9 @@ from radar import (
     account37,
     alerts26,
     assistant29,
+    calendar38,
     factors15,
     feeds,
-    focus34,
     lab16,
     maintenance,
     paper16,
@@ -632,7 +632,7 @@ class Bridge(QObject):
                     core.switch(x["mode"])
                     self.reset_schedule()
                 self.ready = True
-                self.plus.desks[focus34].attach()
+                self.plus.attach()
                 self.capture_pool(now(), notify=False)
                 if core.mode == "live" and core.config["auto"] and trading.is_session(now().date()):
                     self.launch("refresh")
@@ -661,6 +661,23 @@ class Bridge(QObject):
                     raise ValueError("报告已变化，请重新选择")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="报告与依据已导出"))
+            if op == "file38":
+                desk = self.plus.desks[calendar38]
+                path, _ = QFileDialog.getOpenFileName(
+                    self.window, "预览事件日历", "", "事件记录 (*.csv)"
+                )
+                if not path:
+                    return encode(dict(cancelled=True))
+                if self.plus.desks[calendar38] is not desk:
+                    raise ValueError("已切换行情，请重新选择")
+                return encode(desk.prepare(path))
+            if op == "source38":
+                from PySide6.QtGui import QDesktopServices
+
+                url = calendar38.link(core.db.connection, x.get("id"))
+                if not QDesktopServices.openUrl(QUrl(url)):
+                    raise ValueError("未能打开系统浏览器，请从依据中复制原文链接")
+                return encode(dict(opened=True))
             if op in ("file37", "template37"):
                 desk = self.plus.desks[account37]
                 if op == "file37":

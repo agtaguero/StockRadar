@@ -16,6 +16,7 @@
     finance28: '基本面分析',
     history30: '历史档案',
     events29: '公告与新闻',
+    calendar38: '风险日历',
     multi: '多策略选股',
     rules21: '条件选股',
     language29: '自然语言选股',

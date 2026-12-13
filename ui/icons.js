@@ -1,5 +1,6 @@
 'use strict';
 const paths = {
+ calendar38:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M12 12v4m0 2v1',
  account37:'M5 3h14v18l-3-2-4 2-4-2-3 2ZM8 8h8m-8 4h8m-8 4h4',
  forward36:'M3 4v16h18M6 16l5-6 4 3 6-9m-5 0h5v5',
  cockpit35:'M3 3h8v10H3zM15 3h6v5h-6zM15 12h6v9h-6zM3 17h8v4H3z',

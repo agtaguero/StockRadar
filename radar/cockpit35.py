@@ -240,5 +240,26 @@ def request(c, op, x):
                 link="核对账单",
             ),
         )
+    from datetime import date
+
+    from . import calendar38
+
+    alerts = calendar38.agenda(db, date.fromisoformat(day))
+    for item in [r for r in alerts if r["near"] or (r["high"] and r["held"] and not r["seen"])][:6]:
+        flag(
+            0 if item["high"] and item["held"] else 1,
+            "风险日历",
+            item["code"] + " " + (item["event"] or "日期待查") + " · " + item["title"],
+            "calendar38",
+        )
+    result["extras"].insert(
+        0,
+        dict(
+            title="公告风险日历",
+            text=f"7 日内 {sum(r['near'] for r in alerts)} 项，未读 {sum(not r['seen'] for r in alerts)} 项",
+            key="calendar38",
+            link="核对日期",
+        ),
+    )
     result["flags"] = sorted(flags, key=lambda r: r["level"])
     return result

@@ -68,3 +68,12 @@
 .compact35 .sr-table td,.compact35 .sr-table th{padding-block:6px}
 .compact35 #nav button[data-a=nav]{height:27px}
 .compact35 .stack{gap:10px}
+
+.month38{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.month38>small{text-align:center;color:var(--muted);padding:2px}
+.month38 button{min-height:56px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 10px;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:7px}
+.month38 button.today{color:#91baff;border-color:#477abf}
+.month38 button:hover,.month38 button.chosen{background:#1a385d;border-color:#568cf5}
+.month38 button b{font-size:14px;font-weight:500}
+.month38 button .tag{font-size:11px}
+#calendar38View .sr-table td .text35{max-width:500px}
