@@ -14,8 +14,10 @@
   const actions={buy:'买入',sell:'卖出',hold:'观望'};
   const relative=day=>`T${day>0?'+':''}${day||''}`;
   const palette=[[5,'#ffc568'],[10,'#74adff'],[20,'#cb9cff']];
-  let state;
+  let state, disposeChart;
+  window.leaveReplay23=()=>{ disposeChart?.(); };
   window.resetReplay23=()=>{
+    window.leaveReplay23();
     root()?.replaceChildren();
     state={home:null,game:null,error:'',busy:false,limit:60,confirm:false,
       form:{source:'random',code:'',days:10,cash:100000,start:'',end:''},qty:100,reason:''};
@@ -87,6 +89,7 @@
   }
 
   function mountChart(){
+    window.leaveReplay23();
     const canvas=$('rpChart');
     if(!canvas||!state.game)return;
     const g=state.game, all=g.bars;
@@ -102,11 +105,11 @@
     const trades=new Map(g.decisions.filter(d=>d.fill?.ok).map(d=>[d.step,d]));
     const label=b=>g.finished?b.date:relative(b.day);
     const vol=b=>b.volume>=1e6?fmt(b.volume/1e6)+' 万手':fmt(b.volume/100,0)+' 手';
-    const ctx=canvas.getContext('2d'), w=canvas.clientWidth,h=canvas.clientHeight;
+    const plot=canvas.parentElement, w=plot.clientWidth,h=plot.clientHeight;
     if(!w||!h)return;
-    const scale=window.devicePixelRatio||1;
-    canvas.width=w*scale;canvas.height=h*scale;
-    ctx.scale(scale,scale);
+    const layer=window.StockRadarPlot.surface(canvas,paint,rescale);
+    layer.fit(w,h);
+    let ctx=layer.base;
     const right=w-66, dx=(right-10)/bars.length, width=Math.max(1,Math.floor(dx*.66));
     const prices=ma.flatMap(m=>m.values.filter(v=>v!=null));
     const high=Math.max(...bars.map(b=>b.high),...prices), low=Math.min(...bars.map(b=>b.low),...prices);
@@ -125,15 +128,27 @@
       ctx.fillStyle=color;ctx.fillRect(right,cy-10,w-right,20);
       text(s,(w+right)/2,cy,'#fff','center');
     };
-    let cursor=-1;
-    function paint(at=-1,py=0){
-      cursor=at;
-      const focus=at<0?bars.length-1:at, b=bars[focus];
-      $('rpQuote').innerHTML=`<b>${esc(label(b))}</b>${[['开',b.open],['高',b.high],['低',b.low],['收',b.close]].map(
-        ([k,p])=>`<span>${k} <strong>${fmt(p)}</strong></span>`).join('')}<span>量 <strong>${vol(b)}</strong></span>`;
-      const trade=trades.get(b.day);
-      $('rpMA').innerHTML=ma.map(m=>`<span style="color:${m.color}">MA${m.n}　${fmt(m.values[focus])}</span>`).join('')+
-        (trade?`<span>${actions[trade.action]} ${fmt(trade.fill.qty,0)} 股 @ ${fmt(trade.fill.price)}</span>`:'');
+    let cursor=-1, cursorY=0, lastFocus;
+    const last=bars.at(-1).close;
+    const info=$('rpQuote'), legend=$('rpMA'), {textSlot}=window.StockRadarPlot;
+    info.innerHTML='<b></b>'+['开','高','低','收','量'].map(
+      k=>'<span>'+k+' <strong></strong></span>').join('');
+    legend.innerHTML=ma.map(m=>'<span style="color:'+m.color+'">MA'+m.n+'　</span>').join('')+'<span hidden></span>';
+    const fields=[...info.querySelectorAll('b,strong')].map(textSlot);
+    const averages=ma.map((_,i)=>textSlot(legend.children[i]));
+    const filled=legend.lastElementChild, setFill=textSlot(filled);
+    function quote(){
+      const focus=cursor<0?bars.length-1:cursor;
+      if(focus===lastFocus)return;
+      lastFocus=focus;
+      const b=bars[focus], trade=trades.get(b.day);
+      [label(b),fmt(b.open),fmt(b.high),fmt(b.low),fmt(b.close),vol(b)].forEach((v,i)=>fields[i](v));
+      ma.forEach((m,i)=>averages[i](fmt(m.values[focus])));
+      filled.hidden=!trade;
+      setFill(trade ? actions[trade.action]+' '+fmt(trade.fill.qty,0)+' 股 @ '+fmt(trade.fill.price) : '');
+    }
+    function drawSeries(){
+      ctx=layer.base;
       ctx.clearRect(0,0,w,h);ctx.font='11px Inter, sans-serif';ctx.textBaseline='middle';
       for(let j=0;j<=4;j++){
         const price=top-(top-bottom)*j/4, sy=Math.round(y(price))+.5;
@@ -163,9 +178,7 @@
         m.values.forEach((v,i)=>{if(v!==null)ctx.lineTo(x(i),y(v));});
         ctx.stroke();ctx.lineWidth=1;
       });
-      const last=bars.at(-1).close;
       line(0,y(last),right,y(last),'#588acc',[4,4]);
-      if(at<0||Math.abs(py-y(last))>20)badge(last.toFixed(2),y(last),'#315f9a');
       ctx.font='bold 11px sans-serif';
       const marks=bars.flatMap((v,i)=>{
         const t=trades.get(v.day);
@@ -184,21 +197,54 @@
         ctx.fill();
         if(!dense)text(buy?'B':'S',x(i),cy,'#0b1422','center');
       });
+    }
+    function paint(full){
+      if(full)drawSeries();
+      else layer.clear();
+      ctx=layer.cursor;
+      ctx.font='11px Inter, sans-serif';ctx.textBaseline='middle';
+      const at=cursor,py=cursorY;
+      quote();
+      if(at<0||Math.abs(py-y(last))>20)badge(last.toFixed(2),y(last),'#315f9a');
       if(at>=0){
         line(x(at),7,x(at),base,'#9cb4d4',[4,3]);
         line(0,py,right,py,'#9cb4d4',[4,3]);
         if(py>=9&&py<=sep-9)badge((top-(py-9)*(top-bottom)/(sep-18)).toFixed(2),py,'#536781');
       }
     }
-    canvas.onpointermove=e=>paint(Math.max(0,Math.min(bars.length-1,Math.floor((e.offsetX-5)/dx))),e.offsetY);
-    canvas.onpointerleave=canvas.onblur=()=>paint();
+    function select(at=-1,py=0){
+      if(at===cursor && py===cursorY)return;
+      cursor=at;cursorY=py;
+      layer.refresh();
+    }
+    canvas.onpointermove=e=>{
+      const p=layer.point(e);
+      select(Math.max(0,Math.min(bars.length-1,Math.floor((p.x-5)/dx))),p.y);
+    };
+    canvas.onpointerleave=canvas.onblur=()=>select();
     canvas.onkeydown=e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key)||!root()||ui().here()!=='replay23')return;
       e.preventDefault();
       const i=Math.max(0,Math.min(bars.length-1,(cursor<0?bars.length-1:cursor)+(e.key==='ArrowLeft'?-1:1)));
-      paint(i,y(bars[i].close));
+      select(i,y(bars[i].close));
+      quote();
     };
-    paint();
+    const observer=new ResizeObserver(()=>{
+      if(!canvas.isConnected)return;
+      if(plot.clientWidth!==w || plot.clientHeight!==h)mountChart();
+      else rescale();
+    });
+    observer.observe(plot);
+    function rescale(){
+      if(canvas.isConnected && layer.fit(w,h))layer.refresh(true);
+    }
+    disposeChart=()=>{
+      observer.disconnect();
+      layer.dispose();
+      disposeChart=null;
+    };
+    quote();
+    layer.refresh(true);
   }
 
   function drawdown(g){
@@ -295,6 +341,7 @@
   }
   function render(){
     if(!root())return;
+    window.leaveReplay23();
     root().innerHTML=markup();
     root().inert=state.busy;
     if(state.game)mountChart();
@@ -390,5 +437,4 @@
       }
     }
   });
-  window.addEventListener('resize',()=>{if($('rpChart'))mountChart();});
 })();

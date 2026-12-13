@@ -112,10 +112,15 @@
     '"': '&quot;',
     "'": '&#39;'
   } [c]));
-  const fixed = (n, d = 2) => n == null ? '—' : Number(n).toLocaleString('en-US', {
-    minimumFractionDigits: d,
-    maximumFractionDigits: d
-  });
+  // Reuse the same precision rules in tables and in the changing chart readouts.
+  const numberFormats = new Map();
+  function fixed(n, d = 2) {
+    if (n == null) return '—';
+    if (!numberFormats.has(d)) numberFormats.set(d, new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: d, maximumFractionDigits: d
+    }));
+    return numberFormats.get(d).format(Number(n));
+  }
   const sign = n => (n > 0 ? '+' : '') + fixed(n);
   const pct = n => n == null ? '—' : sign(n) + '%';
   const ratio = q => 100 * (q.price / q.prev - 1);
@@ -228,7 +233,7 @@
     }
     $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v4.5.0</span></div>';
+      '<div class="version line">StockRadar <span>v4.5.1</span></div>';
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
@@ -272,6 +277,8 @@
 
   function navigate(k,params={}) {
     if(changingMode)return;
+    if (page === 'minute18') window.leaveMinute18();
+    if (page === 'replay23') window.leaveReplay23();
     closeModal();
     clearTimeout(noticeTimer);
     $('toast').textContent='';
@@ -720,7 +727,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 4.5.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮')+'<div class="pad help">StockRadar 4.5.1　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -732,7 +739,9 @@
  <button class="primary">保存设置</button></form>`)}</div>`;
   }
 
+  let detailRevision = 0;
   function closeModal() {
+    ++detailRevision;
     if (chartCleanup) chartCleanup();
     chartCleanup = null;
     detailCode = '';
@@ -757,6 +766,7 @@
   }
   async function detail(code, refresh = true, preference = '') {
     const need = live() && refresh;
+    const revision = ++detailRevision;
     if (!Q[code]) {
       if (!need) return toast('未找到股票');
       modal('获取行情', empty('正在查询 ' + esc(code) + '…'));
@@ -770,6 +780,11 @@
         code
       }),
       q = data.quote;
+    if (!refresh && detailCode === code) await chartCleanup?.dragEnd();
+    if (revision !== detailRevision) return;
+    const sameView = !refresh && detailCode === code;
+    const scroll = sameView && $('overlay').querySelector('.modal')?.scrollTop;
+    const focused = sameView && document.activeElement?.matches('#chart canvas');
     const isIndex = !/^\d{6}$/.test(code),
       p = D.positions.find(p => p.code === code);
     const chosen=preference||(!refresh&&detailCode===code?tabs.detail:'');
@@ -800,6 +815,8 @@
       cost: p?.cost,
       markers: D.records.filter(r => r.code === code).map(r => r.date)
     });
+    if (scroll) $('overlay').querySelector('.modal').scrollTop = scroll;
+    if (focused) $('chart').querySelector('canvas')?.focus({preventScroll:true});
     if (need) await call('load', {
       code
     });

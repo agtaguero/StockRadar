@@ -50,7 +50,7 @@
       <button data-m18-zoom="reset" title="重置图表 (双击)" aria-label="重置图表">${icon('undo')}</button>
     </div>
     <div id="m18Quote" class="m18-values"></div>
-    <canvas id="minute18Chart" tabindex="0" aria-label="分钟K线。左右键查看，滚轮缩放，拖动平移，双击复位。"></canvas>
+    <div class="m18-plot"><canvas id="minute18Chart" tabindex="0" aria-label="分钟K线。左右键查看，滚轮缩放，拖动平移，双击复位。"></canvas></div>
     <div class="m18-bottom"><div class="m18-options" role="group" aria-label="副图指标">${['KDJ','RSI','ATR','OBV'].map(toggle).join('')}</div>
     <small id="m18Readout"></small></div>`;
   }
@@ -60,62 +60,99 @@
     dispose?.();
     const canvas = $('minute18Chart');
     if (!canvas || !s.data?.rows.length) return;
-    const ctx = canvas.getContext('2d'), rows = s.data.rows, n = rows.length, z = s.zoom;
-    const minBars = Math.min(n, 12);
+    const rows = s.data.rows, n = rows.length, z = s.zoom;
+    const {surface, wheelZoom, anchoredStart, slotAt, textSlot} = window.StockRadarPlot;
+    const layer = surface(canvas, draw, resize), wheel = wheelZoom();
+    const minBars = Math.min(n, 12), times = new Map(rows.map((r,i) => [r.time,i]));
     z.size = clamp(z.size || Math.min(n, 90), minBars, n);
-    const index = () => rows.findIndex(r => r.time === z.pin);
+    const index = () => times.get(z.pin) ?? -1;
     if (!z.locked) z.start = Math.max(0, n - z.size);
     if (z.pin && index() !== -1 && (index() < z.start || index() >= z.start + z.size)) {
       z.start = clamp(index() - Math.floor(z.size / 2), 0, n - z.size);
     }
-    let w, h, dx, right, hover, drag, frame;
+    let w, h, dx, right, hover, drag, ctx, drawReadout, lastRow;
+    const font = '11px Inter, "DejaVu Sans", "Noto Sans CJK SC", sans-serif';
     const grid = '#243347', text = '#92a7bf', bg = '#101a29', left = 13;
     const indicator = series[s.indicator];
     const overlay = [...(s.VWAP ? series.VWAP : []), ...(s.BOLL ? series.BOLL : [])];
     const ink = r => r.close > r.open ? rose : r.close < r.open ? green : '#a2b5cd';
-    const metric = (r, list) => list.map(([key,name,c]) =>
-      `<span style="color:${c}">${name} ${key === 'obv' ? compact(r[key]) : fixed(r[key], key === 'atr' ? 3 : 2)}</span>`).join('');
+    // Keep the quote nodes (and their layout) between selections.
+    const quote = $('m18Quote'), readout = $('m18Readout');
+    const prices = [['开','open'],['高','high'],['低','low'],['收','close']];
+    quote.innerHTML = '<b></b><span class="gold" hidden>未完</span>' +
+      prices.map(([caption]) => '<span>'+caption+' <b></b></span>').join('');
+    const [time, ...numbers] = quote.querySelectorAll('b');
+    const setTime = textSlot(time), setPrice = numbers.map(textSlot);
+    const pending = quote.querySelector('.gold');
+    readout.innerHTML = '<span>样本不足</span>' + indicator.map(([,,color]) =>
+      '<span style="color:'+color+'"></span>').join('');
+    const [short, ...metrics] = readout.children;
+    const setMetric = metrics.map(textSlot);
+    function updateQuote(row) {
+      if (lastRow === row) return;
+      const colorChanged = !lastRow || ink(row) !== ink(lastRow);
+      lastRow = row;
+      setTime(row.time.slice(11,16));
+      pending.hidden = row.complete !== false;
+      numbers.forEach((node,i) => {
+        if (colorChanged) node.style.color = ink(row);
+        setPrice[i](fixed(row[prices[i][1]]));
+      });
+      const available = indicator.some(([key]) => Number.isFinite(row[key]));
+      short.hidden = available;
+      metrics.forEach((node,i) => {
+        node.hidden = !available;
+        const [key,name] = indicator[i];
+        if (available) setMetric[i](name+' '+(key === 'obv' ? compact(row[key]) : fixed(row[key],key === 'atr' ? 3 : 2)));
+      });
+    }
     const x = i => left + (i - z.start + .5) * dx;
-    const at = clientX => clamp(Math.floor((clientX - canvas.getBoundingClientRect().left - left) / dx) + z.start, z.start, z.start + z.size - 1);
+    const at = px => z.start + slotAt((px-left)/(right-left), z.size);
     function line(x1, y1, x2, y2, color = grid, dashed = false) {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
-      ctx.setLineDash(dashed ? [3, 4] : []);
+      if (dashed) ctx.setLineDash([3, 4]);
       ctx.beginPath();
       ctx.moveTo(x1, Math.round(y1) + .5);
       ctx.lineTo(x2, Math.round(y2) + .5);
       ctx.stroke();
-      ctx.setLineDash([]);
+      if (dashed) ctx.setLineDash([]);
     }
     function label(value, cx, cy, color = text, align = 'left') {
       ctx.fillStyle = color;
       ctx.textAlign = align;
       ctx.fillText(value, cx, cy);
     }
-    function draw() {
-      frame = null;
-      if (!canvas.isConnected) { observer.disconnect(); return; }
-      if (!canvas.clientWidth) return;
-      const ratio = window.devicePixelRatio || 1;
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-        canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
-      }
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
-      ctx.font = '11px Inter, "DejaVu Sans", "Noto Sans CJK SC", sans-serif';
-      ctx.textBaseline = 'middle';
+    function resize() {
+      if (!canvas.isConnected) return;
+      w = canvas.parentElement.clientWidth; h = canvas.parentElement.clientHeight;
+      if (!layer.fit(w,h)) return;
       right = w - 65;
-      z.start = clamp(z.start, 0, n - z.size);
-      dx = (right - left) / z.size;
+      dx = (right-left)/z.size;
+      hover = null;
+      stopDrag();
+      layer.refresh(true);
+    }
+    function draw(full) {
+      if (right <= left || h <= 50) return;
+      if (full) {
+        ctx = layer.base;
+        ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+        ctx.font = font;
+        ctx.textBaseline = 'middle';
+        drawReadout = drawSeries();
+        root().querySelector('[data-m18-zoom=all]').disabled = z.size >= n;
+        root().querySelector('[data-m18-zoom=in]').disabled = z.size <= minBars;
+        root().querySelector('[data-m18-zoom=out]').disabled = z.size >= n;
+      }
+      ctx = layer.cursor;
+      ctx.font = font;
+      ctx.textBaseline = 'middle';
+      drawReadout();
+    }
+    function drawSeries() {
       const stop = z.start + z.size, visible = rows.slice(z.start, stop);
-      const cursor = hover ?? index(), cross = cursor >= z.start && cursor < stop;
-      const row = rows[cross ? cursor : stop - 1];
-      const selected = cross || stop !== n;
-      $('m18Quote').innerHTML = `<b>${esc(row.time.slice(11,16))}</b>${row.complete === false ? '<span class="gold">未完</span>' : ''}
-        ${[['开','open'],['高','high'],['低','low'],['收','close']].map(([caption,key]) =>
-          `<span>${caption} <b style="color:${ink(row)}">${fixed(row[key])}</b></span>`).join('')}`;
-      $('m18Readout').innerHTML = indicator.some(([k]) => Number.isFinite(row[k])) ? metric(row, indicator) : '样本不足';
+      const priceTicks = [], timeTicks = [];
       const top = 27, bottom = h - 23;
       const subTop = Math.round(bottom * .79), volTop = Math.round(bottom * .60), priceBottom = volTop - 6;
       const prices = visible.flatMap(r => [r.low, r.high, ...overlay.map(([key]) => r[key])]).filter(Number.isFinite);
@@ -132,13 +169,7 @@
       for (let i=0; i<=ticks; i++) {
         const v = hi + pad - (hi - lo + 2 * pad) * i / ticks;
         line(left, y(v), right, y(v));
-        if (Math.abs(y(v) - y(row.close)) > 14) label(fixed(v, hi - lo < .04 ? 3 : 2), w - 8, y(v), text, 'right');
-      }
-      let legendX = left;
-      for (const [key,name,c] of overlay) {
-        const value = name + ' ' + fixed(row[key]);
-        label(value, legendX, 13, c);
-        legendX += ctx.measureText(value).width + 16;
+        priceTicks.push([fixed(v, hi - lo < .04 ? 3 : 2),y(v)]);
       }
       const count = Math.min(z.size, Math.max(2, Math.floor((right - left) / 78)));
       for (let t=0; t<count; t++) {
@@ -146,7 +177,7 @@
         const cx = x(i);
         line(cx, top, cx, bottom, '#203044', true);
         const tx = clamp(cx, left + 14, right - 14);
-        if (!cross || Math.abs(tx - x(cursor)) > 47) label(rows[i].time.slice(11,16), tx, h - 11, text, 'center');
+        timeTicks.push([rows[i].time.slice(11,16),tx]);
       }
       line(left,volTop,right,volTop);
       line(left,subTop,right,subTop);
@@ -161,12 +192,13 @@
         for (const a of new Set([topVal,botVal])) label(num(a), w-8, sy(a), text, 'right');
       }
       if (!values.length) label(`${s.indicator} · 当前周期样本不足`, (right+left)/2, (subTop+bottom)/2, text, 'center');
+      const width = Math.min(23, Math.max(1, 2 * Math.floor(dx * .32) + 1));
       for (let i=z.start; i<stop; i++) {
-        const r = rows[i], center = Math.round(x(i)) + .5, width = Math.min(23, Math.max(1, 2 * Math.floor(dx * .32) + 1));
-        const color = ink(r);
-        line(center, y(r.high), center, y(r.low), color);
-        ctx.fillStyle = color;
-        ctx.fillRect(center - width/2, Math.min(y(r.open), y(r.close)), width, Math.max(1, Math.abs(y(r.open)-y(r.close))));
+        const r = rows[i], center = Math.round(x(i)) + .5;
+        const open = y(r.open), close = y(r.close), high = Math.round(y(r.high)) + .5;
+        ctx.fillStyle = ink(r);
+        ctx.fillRect(center-.5, high, 1, Math.round(y(r.low))+.5-high);
+        ctx.fillRect(center - width/2, Math.min(open,close), width, Math.max(1, Math.abs(open-close)));
         if (r.volume > 0) {
           const height = Math.max(1, (subTop - volTop - 20) * r.volume / maxVolume);
           ctx.globalAlpha = .75;
@@ -187,71 +219,131 @@
         }
         ctx.stroke();
       }
-      label('成交量 ' + compact(row.volume) + ' 股     成交额 ' + compact(row.amount) + ' 元', left, volTop + 11);
-      const color = selected ? '#98c3ff' : ink(row);
-      line(left, y(row.close), right, y(row.close), color, true);
-      ctx.fillStyle = color;
-      ctx.fillRect(right + 2, y(row.close) - 9, w - right - 5, 18);
-      label(fixed(row.close), (w + right)/2, y(row.close), '#0b1725', 'center');
-      if (cross) {
-        const tx = clamp(x(cursor), left + 18, right - 18);
-        line(x(cursor), top, x(cursor), bottom, '#8ab8f2', true);
-        ctx.fillStyle = '#305486';
-        ctx.fillRect(tx - 23, h - 21, 46, 19);
-        label(row.time.slice(11,16), tx, h-11, '#fff', 'center');
-        ctx.fillStyle = '#cde1ff'; ctx.beginPath(); ctx.arc(x(cursor), y(row.close), 3.4, 0, 2*Math.PI); ctx.fill();
-      }
-      root().querySelector('[data-m18-zoom=all]').disabled = z.size >= n;
-      root().querySelector('[data-m18-zoom=in]').disabled = z.size <= minBars;
-      root().querySelector('[data-m18-zoom=out]').disabled = z.size >= n;
+      let previous;
+      return () => {
+        const cursor = hover ?? index(), cross = cursor >= z.start && cursor < stop;
+        const focus = cross ? cursor : -1;
+        if (focus === previous) return;
+        if (previous !== undefined) layer.clear();
+        previous = focus;
+        const row = rows[cross ? cursor : stop - 1], selected = cross || stop !== n;
+        updateQuote(row);
+        for (const [value,py] of priceTicks) {
+          if (Math.abs(py - y(row.close)) > 14) label(value, w-8, py, text, 'right');
+        }
+        for (const [time,tx] of timeTicks) {
+          if (!cross || Math.abs(tx - x(cursor)) > 47) label(time, tx, h-11, text, 'center');
+        }
+        let legendX = left;
+        for (const [key,name,c] of overlay) {
+          const value = name + ' ' + fixed(row[key]);
+          label(value, legendX, 13, c);
+          legendX += ctx.measureText(value).width + 16;
+        }
+        label('成交量 ' + compact(row.volume) + ' 股     成交额 ' + compact(row.amount) + ' 元', left, volTop + 11);
+        const color = selected ? '#98c3ff' : ink(row);
+        line(left, y(row.close), right, y(row.close), color, true);
+        ctx.fillStyle = color;
+        ctx.fillRect(right + 2, y(row.close) - 9, w - right - 5, 18);
+        label(fixed(row.close), (w + right)/2, y(row.close), '#0b1725', 'center');
+        if (cross) {
+          const tx = clamp(x(cursor), left + 18, right - 18);
+          line(x(cursor), top, x(cursor), bottom, '#8ab8f2', true);
+          ctx.fillStyle = '#305486';
+          ctx.fillRect(tx - 23, h - 21, 46, 19);
+          label(row.time.slice(11,16), tx, h-11, '#fff', 'center');
+          ctx.fillStyle = '#cde1ff'; ctx.beginPath(); ctx.arc(x(cursor), y(row.close), 3.4, 0, 2*Math.PI); ctx.fill();
+        }
+      };
     }
-    function redraw() { frame ??= requestAnimationFrame(draw); }
-    function zoom(action, anchor) {
+    function setRange(start, size) {
+      start = clamp(start, 0, n-size);
+      const changed = start !== z.start || size !== z.size;
+      z.start = start; z.size = size; z.locked = start + size !== n;
+      dx = (right-left)/size;
+      layer.refresh(changed);
+    }
+    function zoom(action, e) {
+      stopDrag();
+      if (!e) wheel.reset();
       if (action === 'reset') {
-        Object.assign(z, resetView(), {size:Math.min(n,90), locked:false});
-        z.start = n - z.size;
-      } else {
-        const size = action === 'all' ? n : clamp(Math.round(z.size * (action === 'in' ? .72 : 1.4)), minBars, n);
-        const f = anchor == null ? 1 : (anchor - z.start + .5) / z.size;
-        z.start = clamp(z.start + Math.round((z.size - size) * f), 0, n - size);
-        z.size = size; z.locked = z.start + size !== n;
+        z.pin = null;
+        hover = null;
+        const size = Math.min(n,90);
+        setRange(n-size, size);
+        return;
       }
-      hover = null; redraw();
+      const size = e ? wheel.size(e,z.size,minBars,n,.72) : action === 'all' ? n :
+        clamp(Math.round(z.size * (action === 'in' ? .72 : 1.4)), minBars, n);
+      const px = e ? layer.point(e).x : right;
+      const fraction = (px-left)/(right-left);
+      const start = anchoredStart(z.start, z.size, size, fraction);
+      setRange(start, size);
+      hover = e ? at(px) : null;
     }
     root().querySelectorAll('[data-m18-zoom]').forEach(b => b.onclick = () => zoom(b.dataset.m18Zoom));
-    canvas.onwheel = e => { if (n > minBars) { e.preventDefault(); zoom(e.deltaY < 0 ? 'in' : 'out', at(e.clientX)); } };
+    canvas.onwheel = e => {
+      if (n <= minBars || !e.deltaY || dx <= 0) return;
+      e.preventDefault();
+      zoom('wheel', e);
+    };
     canvas.ondblclick = () => zoom('reset');
     canvas.onpointerdown = e => {
-      drag = {start:z.start, x:e.clientX};
-      canvas.setPointerCapture(e.pointerId);
+      if (drag || e.button !== 0 || dx <= 0) return;
+      drag = layer.capture(e, {start:z.start, x:e.clientX, moved:false}, stopDrag);
     };
     canvas.onpointermove = e => {
       if (drag) {
-        z.start = clamp(drag.start - Math.round((e.clientX - drag.x) / dx), 0, n-z.size);
-        z.locked = z.start + z.size !== n;
+        if (drag.id !== e.pointerId) return;
+        const delta = e.clientX - drag.x;
+        const next = clamp(drag.start - Math.round(delta/dx), 0, n-z.size);
+        drag.moved ||= Math.abs(delta) >= 4 || next !== drag.start;
+        if (next !== z.start) setRange(next,z.size);
       }
-      hover = at(e.clientX); redraw();
+      const point = at(layer.point(e).x);
+      if (point !== hover) { hover = point; layer.refresh(); }
     };
     canvas.onpointerup = e => {
-      if (drag && Math.abs(e.clientX - drag.x) < 4) {
-        const time = rows[at(e.clientX)].time;
+      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag.moved && Math.abs(e.clientX-drag.x) < 4) {
+        const time = rows[at(layer.point(e).x)].time;
         z.pin = time === z.pin ? null : time;
       }
-      drag = null; redraw();
+      stopDrag();
+      layer.refresh();
     };
-    canvas.onpointercancel = () => { drag = null; };
-    canvas.onpointerleave = () => { hover = null; redraw(); };
+    function stopDrag(e) {
+      if (!drag || (e?.pointerId != null && drag.id !== e.pointerId)) return;
+      const gesture = drag;
+      drag = null;
+      gesture.release();
+    }
+    canvas.onpointercancel = canvas.onlostpointercapture = canvas.onblur = stopDrag;
+    canvas.onpointerleave = () => { hover = null; layer.refresh(); };
     canvas.onkeydown = e => {
-      if (['-','+','=','Escape'].includes(e.key)) return zoom(e.key === '-' ? 'out' : e.key === 'Escape' ? 'reset' : 'in');
+      if (['-','+','=','Escape'].includes(e.key)) {
+        e.preventDefault();
+        return zoom(e.key === '-' ? 'out' : e.key === 'Escape' ? 'reset' : 'in');
+      }
       if (!['ArrowRight','ArrowLeft'].includes(e.key)) return;
       e.preventDefault();
+      stopDrag();
       const i = clamp((hover ?? (index() < 0 ? z.start+z.size-1 : index())) + (e.key === 'ArrowRight' ? 1 : -1), 0, n-1);
-      z.start = clamp(z.start, i-z.size+1, i);
-      z.locked = z.start + z.size !== n; z.pin = rows[i].time; hover = null; redraw();
+      z.pin = rows[i].time;
+      hover = null;
+      setRange(clamp(z.start, i-z.size+1, i), z.size);
     };
-    const observer = new ResizeObserver(redraw);
-    observer.observe(canvas); draw();
-    dispose = () => { observer.disconnect(); cancelAnimationFrame(frame); dispose = null; };
+    z.start = clamp(z.start, 0, n-z.size);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas.parentElement);
+    resize();
+    dispose = () => {
+      stopDrag();
+      observer.disconnect();
+      layer.dispose();
+      dispose = null;
+    };
+    dispose.dragEnd = () => drag?.ended;
   }
 
   function bar() {
@@ -442,6 +534,10 @@
         result = await ui().call('minute18',{code:result.stocks[0].code,period});
         if (current !== ticket || !active()) return;
       }
+      if (keepList && result.code === s.code && period === s.period && !pin) {
+        await dispose?.dragEnd();
+        if (current !== ticket || !active()) return;
+      }
       if (result.code !== s.code || period !== s.period || pin || result.time?.slice(0,10) !== s.data?.time?.slice(0,10)) s.zoom = resetView();
       if (pin) {
         if (result.code === code && result.rows.some(r => r.time === pin)) s.zoom.pin = pin;
@@ -475,10 +571,13 @@
       render(true);
     }
   }
-  window.resetMinute18 = () => {
-    ticket++;
+  window.leaveMinute18 = () => {
     clearTimeout(ageTimer);
     dispose?.();
+  };
+  window.resetMinute18 = () => {
+    ticket++;
+    window.leaveMinute18();
     $('m18Settings')?.close();
     $('m18Guide')?.close();
     s = initial();
@@ -504,7 +603,12 @@
       read({keepList:true,code:s.focus && !s.data?.stocks.some(q=>q.code===s.focus) ? s.focus : s.code});
     } else if (typeof msg.minuteProgress === 'string') {
       s.progress = msg.minuteProgress;
-      if (!s.busy && s.data) { s.busy = true; render(true); }
+      if (!s.busy && s.data) {
+        s.busy = true;
+        const gesture = dispose?.dragEnd(), owner = s;
+        if (gesture) gesture.then(() => { if (owner === s && s.busy && active()) render(true); });
+        else render(true);
+      }
       else if ($('m18Progress')) $('m18Progress').textContent = s.progress;
     }
   };

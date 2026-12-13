@@ -19,10 +19,19 @@
 
   window.renderAdjust17 = function(container, data) {
     const code = data.quote?.code;
-    if (!/^\d{6}$/.test(code)) return window.renderChart(container, data);
     const {esc, call, toast, live} = window.RadarUI;
     const key = code + '-' + live();
     const state = (saved?.key === key ? saved : null);
+    if (!/^\d{6}$/.test(code)) {
+      const chart = window.renderChart(container, data, state?.view);
+      const dispose = () => {
+        saved = {key, view:chart.view()};
+        queueMicrotask(()=>{saved=null;});
+        chart();
+      };
+      dispose.dragEnd = chart.dragEnd;
+      return dispose;
+    }
     const root = document.createElement('section');
     root.className = 'adjust17';
     root.innerHTML = `
@@ -59,11 +68,9 @@
     container.before(root);
     const get = selector => root.querySelector(selector);
     const form = get('form'), fields = form.elements;
-    let cleanup = window.renderChart(container, data), dead = false, revision = 0;
+    let cleanup = window.renderChart(container, data, state?.view), dead = false, revision = 0;
     let mode = 'raw', requested = state?.mode || 'raw', events = [], minute = false, status = '';
     const note = get('.aj-note'), body = get('.aj-body'), sync = get('[data-aj=sync]');
-    const chartBtn = k => container.querySelector(`[data-sr-chart="${k}"]`);
-    const active = () => container.querySelector('[data-sr-chart][aria-pressed=true]')?.dataset.srChart;
 
     function controls() {
       for (const button of root.querySelectorAll('[data-adjust]')) {
@@ -97,7 +104,6 @@
       get('.aj-edit').open = state.edit;
       get('textarea').value = state.csv;
       get('.aj-edit details').open = state.batch;
-      if (state.period) chartBtn(state.period)?.click();
     }
     function describe(info) {
       const last = data.bars.at(-1)?.date || '';
@@ -127,12 +133,9 @@
     }
     function redraw(info, next) {
       if (mode === 'raw' && next === 'raw') return;
-      const period = active() || 'day';
-      const toggles = ['5','10','20','macd','avg'].map(k => [k, chartBtn(k)?.getAttribute('aria-pressed')]);
+      const view = cleanup.view();
       cleanup();
-      cleanup = window.renderChart(container, next==='raw' ? data : {...data,bars:info.bars,cost:null});
-      for (const [k,on] of toggles) if (on && (on==='true') !== (k!=='macd')) chartBtn(k).click();
-      if (period !== 'day') chartBtn(period)?.click();
+      cleanup = window.renderChart(container, next==='raw' ? data : {...data,bars:info.bars,cost:null}, view);
       mode = next;
     }
     async function refresh(next = requested) {
@@ -141,6 +144,7 @@
       controls();
       try {
         const info = await call('adjust17',{code,mode:next});
+        if (!dead) await cleanup.dragEnd();
         if (dead || id !== revision) return;
         describe(info);
         redraw(info, next);
@@ -149,6 +153,7 @@
           `${labels[next]} · 基准 ${info.anchor} · ${cache?'新浪财经 '+cache:'仅按本地记录'}${info.estimated.length?' · 推算 '+info.estimated.length+' 次':''} · 量额不变，隐藏成本线`;
         if (next!=='raw' && cache && cache.slice(0,10) < data.bars.at(-1)?.date) status += ' · 因子缓存早于最新行情，请同步';
       } catch (error) {
+        if (!dead) await cleanup.dragEnd();
         if (dead || id !== revision) return;
         requested = 'raw';
         redraw(null,'raw');
@@ -223,11 +228,11 @@
     }
     container.addEventListener('click',periodChange);
     current = {code,refresh,controls};
-    minute = state?.period==='minute' || (!data.bars.length && !!data.intraday?.length);
+    minute = cleanup.view().mode === 'minute';
     refresh();
-    return () => {
+    const dispose = () => {
       dead = true;
-      saved = {key, mode:requested, open:!body.hidden, period:active(), fields:[...new FormData(form)],
+      saved = {key, mode:requested, open:!body.hidden, view:cleanup.view(), fields:[...new FormData(form)],
         edit:get('.aj-edit').open, csv:get('textarea').value, batch:get('.aj-edit details').open};
       queueMicrotask(()=>{saved=null;});
       current = null;
@@ -235,5 +240,7 @@
       cleanup();
       root.remove();
     };
+    dispose.dragEnd = () => cleanup.dragEnd();
+    return dispose;
   };
 })();

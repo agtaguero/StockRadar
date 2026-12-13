@@ -1,4 +1,4 @@
-# 观潮 StockRadar · Linux 与 Windows 桌面版 4.5.0
+# 观潮 StockRadar · Linux 与 Windows 桌面版 4.5.1
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
@@ -6,11 +6,13 @@
 
 [V3.3 至 V4.1 定稿方案](docs/plan-4.1.md)　·　[开发与验收 TODO](docs/TODO.md)
 
-[V4.2 至 V4.5 定稿及验收](docs/plan-4.5.md)　·　[本轮 TODO](docs/TODO.md#v45)
+[V4.2 至 V4.5 定稿及验收](docs/plan-4.5.md)　·　[V4.5 TODO](docs/TODO.md#v45)
 
 [Windows 下载后的使用说明](docs/WINDOWS.md)　·　[Windows 4.5.0 试用版方案与验收](docs/plan-windows-4.5.md)
 
 [4.5.1 图表性能优化及对比验证](docs/plan-4.5.1.md)
+
+本次改进了日周 K、分时、分钟 K 和盲盘图表。把鼠标停在目标 K 线上滚动缩放，拖动平移，双击复位。切换复权时会保留当前区间和指标。Windows 本机默认自动选择图形渲染方式，遇到黑屏或闪烁可从开始菜单选择「观潮图形兼容模式」。
 
 ### Windows 10 / 11 x64 试用
 
@@ -18,9 +20,11 @@
 
 ## Linux 安装与通用上手步骤
 
-[下载 DEB](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb)　·　[配套签名](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb.sig)　·　[公钥](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-release.pem)　·　[图文手册](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-4.5.0-Guide.pdf)　·　[验收结果](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)
+本次交付为 4.5.1，使用同版 DEB 与配套签名。旧版 4.5.0 的仓库下载入口如下，供回退核对。
 
-登录有权限的账号，在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)顶部选择文件，使用文件页的下载按钮。DEB 应为 134,536,756 字节。若只有 134 字节，请按[下载分支的说明](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)获取完整的 Git LFS 文件。首次安装请核对签名，命令与公钥指纹见[安装说明](packaging/LINUX.md)。升级前暂停独立进程，保留旧版备份。
+[4.5.0 DEB](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb)　·　[配套签名](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb.sig)　·　[公钥](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-release.pem)　·　[图文手册](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-4.5.0-Guide.pdf)　·　[验收结果](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)
+
+如需 4.5.0，登录有权限的账号，在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)顶部选择文件，使用文件页的下载按钮。DEB 应为 134,536,756 字节。若只有 134 字节，请按[下载分支的说明](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)获取完整的 Git LFS 文件。首次安装请核对签名，命令与公钥指纹见[安装说明](packaging/LINUX.md)。升级前暂停独立进程，保留旧版备份。
 
 1. 安装并启动后，先用模拟行情。在「交割单账本」预览并确认演示账单，再到「交易画像」查看三轮清仓、一轮持仓和原始流水。首次演示不需要联网。
 2. 从左下角打开[用户手册](docs/USER-GUIDE.md)。按 F1 查看当前页帮助，Ctrl + K 查找功能。可在「安全与偏好」调整布局与快捷键，或在「交易驾驶舱」把它设为首页。
@@ -175,8 +179,8 @@
 
 ## 启动
 
-- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_4.5.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
-- **便携版**　完整解压 `StockRadar-4.5.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
+- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_4.5.1_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
+- **便携版**　完整解压 `StockRadar-4.5.1-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
 - **源码运行**　建议 Python 3.12、常见 Linux 桌面环境、中文字体和至少 1024 × 720 的可用桌面。
 
 ```sh

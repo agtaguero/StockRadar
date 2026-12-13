@@ -22,6 +22,39 @@ spec.loader.exec_module(release)
 
 
 class WindowsHost(unittest.TestCase):
+    def test_local_windows_can_accelerate_and_compatibility_modes_are_isolated(self):
+        spec = importlib.util.spec_from_file_location("win_boot", WIN / "launch.py")
+        boot = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(boot)
+        inherited = {
+            "QT_OPENGL": "software",
+            "QT_QUICK_BACKEND": "software",
+            "QTWEBENGINE_CHROMIUM_FLAGS": "--no-sandbox --remote-debugging-port=9011",
+            "QTWEBENGINE_DISABLE_SANDBOX": "1",
+            "QTWEBENGINE_REMOTE_DEBUGGING": "9011",
+        }
+        for mode in ("local", "wine", "remote", "fallback"):
+            dlls = SimpleNamespace(
+                ntdll=SimpleNamespace(wine_get_version=True) if mode == "wine" else SimpleNamespace(),
+                user32=SimpleNamespace(GetSystemMetrics=lambda key: key == 0x1000 and mode == "remote"),
+                shell32=SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=lambda _: None),
+            )
+            with (
+                self.subTest(mode=mode),
+                patch.dict(os.environ, inherited),
+                patch.object(boot.ctypes, "windll", dlls, create=True),
+                patch.object(Path, "is_file", return_value=True),
+            ):
+                boot.prepare(software=mode == "fallback")
+                self.assertNotIn("QTWEBENGINE_DISABLE_SANDBOX", os.environ)
+                self.assertNotIn("QTWEBENGINE_REMOTE_DEBUGGING", os.environ)
+                if mode == "local":
+                    self.assertTrue(inherited.keys().isdisjoint(os.environ))
+                else:
+                    self.assertEqual(os.environ["QT_OPENGL"], "software")
+                    self.assertEqual(os.environ["QT_QUICK_BACKEND"], "software")
+                    self.assertEqual(os.environ["QTWEBENGINE_CHROMIUM_FLAGS"], "--disable-gpu --disable-gpu-compositing")
+
     def test_profiles_keep_linux_and_windows_separate(self):
         with patch.dict(os.environ, {"LOCALAPPDATA": "/first", "XDG_DATA_HOME": "/second"}, clear=True):
             with patch.object(host45, "WINDOWS", True):

@@ -993,6 +993,18 @@ tbody tr:hover {
   backdrop-filter: blur(4px)
 }
 
+/* Keep the covered market table's layout, scroll and live data, but don't
+   rasterize it through a translucent filter during every chart interaction.
+   Leave notifications, dialogs and the foreground controls visible. */
+body:has(> #overlay #chart) > :is(aside, #shell) {
+  visibility: hidden
+}
+
+#overlay:has(#chart) {
+  backdrop-filter: none;
+  background: #050c18
+}
+
 .modal {
   max-height: 93vh;
   max-width: 94vw;

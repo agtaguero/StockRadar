@@ -14,7 +14,21 @@ def message(text, error=False):
     ctypes.windll.user32.MessageBoxW(None, text, "观潮 · StockRadar", 16 if error else 64)
 
 
-def prepare():
+def configure_graphics(software=False):
+    # Let Qt/Chromium choose the supported adapter on a local Windows desktop.
+    # Wine's virtual adapter failed during WebEngine initialization in 4.5.0.
+    # Preserve the tested software path there, on remote desktops, and on request.
+    for key in ("QT_OPENGL", "QT_QUICK_BACKEND", "QTWEBENGINE_CHROMIUM_FLAGS"):
+        os.environ.pop(key, None)
+    if software or hasattr(ctypes.windll.ntdll, "wine_get_version") or ctypes.windll.user32.GetSystemMetrics(0x1000):
+        os.environ.update(
+            QT_OPENGL="software",
+            QT_QUICK_BACKEND="software",
+            QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing",
+        )
+
+
+def prepare(software=False):
     for required in (
         ROOT / "app/main.py",
         ROOT / "app/ui/index.html",
@@ -41,19 +55,20 @@ def prepare():
         QTWEBENGINEPROCESS_PATH=str(QT / "QtWebEngineProcess.exe"),
         QTWEBENGINE_RESOURCES_PATH=str(QT / "resources"),
         QTWEBENGINE_LOCALES_PATH=str(QT / "translations/qtwebengine_locales"),
-        QT_OPENGL="software",
-        QT_QUICK_BACKEND="software",
-        QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing",
     )
+    configure_graphics(software)
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("StockRadar.Desktop")
 
 
 def launch():
+    software = sys.argv[1:2] == ["--software-rendering"]
+    if software:
+        del sys.argv[1]
     args = sys.argv[1:]
     test = args in (["--self-test"], ["--self-test-quiet"])
     stage = "启动环境"
     try:
-        prepare()
+        prepare(software)
         if test:
             from wincheck import checks
 

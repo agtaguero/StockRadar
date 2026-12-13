@@ -1,4 +1,4 @@
-# 构建和验证 StockRadar 4.5.0 · Linux x86-64 与 Windows x64
+# 构建和验证 StockRadar 4.5.1 · Linux x86-64 与 Windows x64
 
 两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
 
@@ -11,7 +11,7 @@
 ```sh
 export PYTHON=python3.12
 cache=../windows-cache
-out=../releases/4.5.0-windows-x64
+out=../releases/4.5.1-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
@@ -73,13 +73,13 @@ python3.12 -m venv .venv
 PYTHON=.venv/bin/python bash packaging/build-linux.sh
 ```
 
-默认输出到 `../releases/4.5.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/4.5.0-rebuild`。相对路径以项目根目录为准。
+默认输出到 `../releases/4.5.1/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/4.5.1-rebuild`。相对路径以项目根目录为准。
 
 | 文件 | 内容 |
 | --- | --- |
-| `StockRadar-4.5.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
-| `stockradar_4.5.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
-| `StockRadar-4.5.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
+| `StockRadar-4.5.1-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
+| `stockradar_4.5.1_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
+| `StockRadar-4.5.1-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
 | `SHA256SUMS` | 上述三个文件的 SHA-256 校验值 |
 
 脚本把列出的文件复制到空目录并从该副本构建两个程序包。若构建用 CPython 在 `ssl.py` 旁提供 `codex-rejected-cas.pem`，PyInstaller 会将该拒绝列表随包放到 `_internal/`。脚本对实际可执行文件运行 `--check-https`、`--check-guide` 和 `--check-security`。离线检查默认 SSL 上下文和证书验证设置、手册章节和页面覆盖，并在独立临时库导入示例 XLSX、加密、修改密码和迁移恢复，失败即停止。项目内的虚拟环境、数据库、编译缓存、日志和旧发行包不会打包。添加新目录、资源类型或依赖时，请同步检查脚本中的文件清单、PyInstaller 配置、系统依赖及许可。
@@ -100,9 +100,13 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ## 跨版验证
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 4.5.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0 和 4.1.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 4.5.1 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0 和 4.5.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
+
+## 4.5.1 图表交互验证
+
+在隔离的模拟资料上运行 `python -B tests/desktop_chart451.py`，覆盖十字光标、滚轮、按钮、键盘、拖动、复权和分时午休。性能重放使用 `python -B tests/chart_performance451.py`。Windows 可在解压目录用 `runtime\python.exe -I -B -X utf8` 运行该性能脚本。复制到 4.5.0 的测试目录对照时传入 `--baseline`。用 `SR_TEST_SCALE` 指定 1、1.25 或 1.5，核对结果中的 scale，`SR_FRAMES` 指定每组测量帧数。保持窗口在前台，一次运行一份。输出的脚本用时与帧间隔分别统计，仅对重绘次数及正确性设断言。详见 docs/plan-4.5.1.md。
 
 ## 4.5.0 个人工作流
 
@@ -123,7 +127,7 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 export SR_SHOTS="$(mktemp -d)"
 QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
   .venv/bin/python -B tests/capture_guide41.py
-python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/4.5.0/StockRadar-4.5.0-Guide.pdf
+python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/4.5.1/StockRadar-4.5.1-Guide.pdf
 ```
 
 生成器拒绝覆盖原文件。完成后会重开 PDF，核对章节、正文、书签、页内链接、插图像素和图文边界。PDF 独立提供，签名步骤会将其加入 SHA256SUMS。
@@ -153,7 +157,7 @@ test 核查 Python、JS、单元测试和固定提交的 4.1.0 数据升级。de
 4. 同一目录重复签名会停止。需要修订时使用新版本和空目录重建。检查通过后再推送版本标签，在指定私有仓库的发行页附上四份交付、版本清单、公钥、校验表、两份 .sig 和验收记录。下载回读验证。一般安装用户参见 [Linux 说明](LINUX.md)。
 
 ```sh
-out=../releases/4.5.0
+out=../releases/4.5.1
 "$PYTHON" packaging/release.py sign "$out" --key "$STOCKRADAR_SIGNING_KEY"
 "$PYTHON" packaging/release.py verify "$out"
 ```

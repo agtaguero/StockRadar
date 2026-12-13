@@ -59,7 +59,8 @@
 .m18-period > button:hover, .m18-options button:hover { color: var(--txt); background: #1f2e44 }
 .m18-values { gap: 15px; padding: 10px 13px 1px; color: var(--muted18); font-size: 12px; background: #101a29; white-space: nowrap }
 .m18-values b { font-weight: 550; color: #d3dff1; margin-left: 1px }
-#minute18Chart { flex: 1; width:100%; height:0; min-height:0; touch-action:none; display:block; cursor:crosshair }
+.m18-plot { position:relative; flex:1; min-height:0; contain:layout paint }
+#minute18Chart { width:100%; height:100%; touch-action:none; display:block; cursor:crosshair }
 #minute18Chart:focus-visible { outline:1px solid var(--blue); outline-offset:-1px }
 .m18-bottom { justify-content: space-between; padding: 7px 13px; border-top: 1px solid var(--line) }
 #m18Readout { display: flex; gap: 14px; padding-right: 4px }
