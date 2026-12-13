@@ -45,7 +45,8 @@ class Hub:
         b.jobs[name] = token
 
         def post(kind, value):
-            b.received.emit((name, token, kind, value))
+            if b.jobs.get(name) is token:
+                b.received.emit((name, token, kind, value))
 
         def worker():
             try:

@@ -93,6 +93,15 @@ class DesktopServices:
             if key in ("sweep", "backupLocal", "rank15", "compact17", "calendar17")
         )
 
+    def finishing(self):
+        """Local writes that must outlive cancellation, without waiting for remote data."""
+        writers = []
+        for key in ("backupLocal", "compact17", "rank15"):
+            thread = self.thread_map.get(key)
+            if thread is not None and thread.is_alive() and (key != "rank15" or not thread.daemon):
+                writers.append(thread)
+        return writers
+
     def request(self, op, x):
         b = self.bridge
         core = b.core
@@ -184,7 +193,7 @@ class DesktopServices:
         b.send(jobs=list(b.jobs))
 
         def post(kind, data):
-            if not token.is_set() or kind == "finished":
+            if b.jobs.get(name) is token and (not token.is_set() or kind == "finished"):
                 b.received.emit((name, token, kind, data))
 
         def commit(batch):

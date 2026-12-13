@@ -269,7 +269,7 @@ class Bridge(QObject):
         self.send(scan=self.scan, jobs=list(self.jobs))
 
         def emit(kind, payload):
-            if not token.is_set() or kind == "finish":
+            if self.jobs.get("sweep") is token and (not token.is_set() or kind == "finish"):
                 self.received.emit(("sweep", token, kind, payload))
 
         def commit(batch):
@@ -936,8 +936,13 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle("观潮  ·  StockRadar")
         self.setWindowIcon(QIcon(str(ASSETS / "icon.svg")))
-        self.resize(1440, 940)
-        self.setMinimumSize(1000, 660)
+        # Qt screen geometry already accounts for desktop scaling and docked panels.
+        # Leave room for the window manager's borders and title bar on first show.
+        area = self.screen().availableGeometry()
+        width = max(1, min(1440, area.width() - 16))
+        height = max(1, min(940, area.height() - 52))
+        self.setMinimumSize(min(760, width), min(500, height))
+        self.resize(width, height)
         self.view = QWebEngineView(self)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.setCentralWidget(self.view)
@@ -973,6 +978,16 @@ class Window(QMainWindow):
                 )
             )
             self.tray.show()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # The desktop layout needs at least 1000 × 660 logical pixels. Adjust only
+        # below that threshold, never zooming the desktop itself or native dialogs.
+        size = event.size()
+        scale = min(1.0, size.width() / 1000, size.height() / 660)
+        zoom = max(0.5, int(scale * 100) / 100)
+        if abs(self.view.zoomFactor() - zoom) > 0.001:
+            self.view.setZoomFactor(zoom)
 
     def notify(self, alerts):
         if self.guard.locked:
@@ -1010,6 +1025,17 @@ class Window(QMainWindow):
             self.bridge.timer.stop()
             self.guard.timer.stop()
             self.bridge.stop(switching=sql41.active())
+            writers = self.bridge.services.finishing()
+            if writers:
+                # Keep the profile lock and application alive until the atomic files
+                # have been published. The dialog pumps Qt while the workers finish.
+                self.bridge.sensitive = True
+
+                def finish():
+                    for worker in writers:
+                        worker.join()
+
+                native41.progress(self, "正在完成本地备份或归档，随后退出", finish)
             self.bridge.core.db.close()
             event.accept()
 
