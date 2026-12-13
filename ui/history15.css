@@ -1,0 +1,101 @@
+#history15View, #history15Results {
+  --h15-edge: clamp(14px, 1.4vw, 22px);
+  gap: 12px
+}
+.h15-intro {
+  padding: 15px var(--h15-edge) 11px;
+  background: radial-gradient(ellipse at left top, #1b3355, transparent 59%), var(--panel)
+}
+.h15-intro h2 {font-size: 18px}
+.h15-intro h2 small {margin-left: 4px; color: #a6bee1}
+.h15-intro .btn {padding: 6px 12px}
+.h15-intro p {color: #b3c6df; font-size: 13px; line-height: 1.8; margin-top: 6px}
+.h15-intro summary, .h15-toggle, .h15-legend, .h15-periods button>span {
+  display: flex;
+  align-items: center;
+  gap: 6px
+}
+.h15-intro summary {
+  margin-top: 8px;
+  list-style: none;
+  cursor: pointer;
+  color: #9bb1cf;
+  font-size: 12px
+}
+.h15-intro details[open] div {margin-top: 9px; border-top: 1px solid var(--line)}
+.h15-intro details p {font-size: 12px}
+.h15-toggle {margin-left: auto; color: #82b5ff}
+.h15-intro summary:hover .h15-toggle {color: #c6dfff}
+.h15-intro details[open] .h15-toggle svg {transform: rotate(180deg)}
+.h15-periods {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))}
+.h15-periods button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 14px var(--h15-edge);
+  font-size: 12px;
+  color: #9bafc9
+}
+.h15-periods button+button {border-left: 1px solid var(--line)}
+.h15-periods button>span {justify-content: space-between}
+.h15-periods strong {font-size: 14px; color: var(--txt); font-weight: 600}
+.h15-periods .num {font-size: 15px; font-weight: 500; color: var(--txt)}
+.h15-periods span.num {font-size: 17px; font-weight: 600}
+.h15-periods button:hover {background: #182639}
+.h15-periods button[aria-pressed=true] {background: #172b46; box-shadow: inset 0 2px var(--blue)}
+.h15-periods button[aria-pressed=true] strong {color: #8bc0ff}
+.h15-periods .h15-bar {
+  height: 5px;
+  border-radius: 4px;
+  overflow: hidden;
+  gap: 2px;
+  background: #283851
+}
+.h15-bar i {height: 100%; min-width: 2px}
+.h15-up {background: var(--red)}
+.h15-flat {background: var(--muted)}
+.h15-down {background: var(--green)}
+.h15-legend {
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  color: #a7bad4;
+  background: #0e1929;
+  border-top: 1px solid var(--line);
+  padding: 11px var(--h15-edge);
+  font-size: 12px
+}
+.h15-legend b {color: #8bc0ff}
+.h15-legend span:last-child.gold {margin-left: auto}
+.h15-table {max-height: clamp(230px, 100vh - 515px, 680px)}
+.h15-table th {position: sticky; top: 0; z-index: 1}
+.h15-table td {height: 46px}
+.h15-table .link {gap: 2px}
+.h15-table td.h15-selected, #history15Evidence td.h15-selected {background: #24436944}
+.h15-table th.h15-selected {background: #1d3452; color: #a7ceff}
+.h15-pager {padding: 9px var(--h15-edge); border-top: 1px solid var(--line)}
+.h15-pager .btn {padding: 4px 10px; font-size: 12px}
+#history15Evidence {padding: 0; color: var(--txt)}
+#history15Evidence::backdrop {background: #030916bb; backdrop-filter: blur(4px)}
+#history15Evidence ul {margin: 7px 0; padding-left: 20px; line-height: 1.85; color: #b9cbe2}
+#history15Evidence p {margin-top: 5px; font-size: 13px; line-height: 1.8}
+#history15Evidence td {height: 36px}
+#history15View :focus-visible {outline-offset: -1px}
+@media (max-width: 1250px) {
+  .h15-table :is(th, td) {padding-inline: 6px; font-size: 12px}
+  .h15-table :is(th, td):first-child {padding-left: var(--h15-edge)}
+  .h15-table :is(th, td):last-child {padding-right: var(--h15-edge)}
+  .h15-periods button {padding: 12px 11px}
+  .h15-periods span.num {font-size: 15px}
+  .h15-legend {column-gap: 14px}
+}
+@media (max-width: 1060px) {
+  .h15-periods .num, .h15-periods span.num {font-size: 13px}
+  .h15-periods button {padding-inline: 8px}
+  .h15-intro .line {flex-wrap: wrap}
+}
+@media (max-height: 780px) {
+  .h15-intro {padding-block: 10px 8px}
+  .h15-periods button {padding-block: 10px; gap: 5px}
+  .h15-legend {padding-block: 7px}
+  .h15-table td {height: 41px}
+}

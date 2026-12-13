@@ -1,0 +1,10 @@
+#n26Form{margin:17px 0;align-items:end}
+#n26Form label{display:grid;gap:7px;font-size:13px;color:var(--muted);min-width:0;max-width:100%}
+#n26Form select{max-width:340px;width:100%;color:var(--txt)}
+#n26Form label:first-child{flex:1 1 215px}
+.n26-rule{display:grid;grid-template-columns:minmax(95px,.8fr) minmax(135px,1.4fr) minmax(110px,1fr) auto;align-items:center;gap:12px}
+.n26-rule,.n26-history{padding:16px var(--d25-pad);border-top:1px solid var(--line);overflow-wrap:anywhere}
+.n26-rule small{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+.n26-history summary{cursor:pointer;line-height:1.6}
+.n26-history p{color:#acbdd6}
+@media(max-width:960px){.n26-rule{grid-template-columns:1fr 1fr}}

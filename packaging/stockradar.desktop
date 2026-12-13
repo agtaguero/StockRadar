@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=StockRadar
+Name[zh_CN]=观潮 StockRadar
+Comment=Monitor stocks, watchlists and alerts
+Comment[zh_CN]=查看股票行情、自选股和监测提醒
+Exec=/opt/stockradar/StockRadar
+Icon=stockradar
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=StockRadar

@@ -1,0 +1,196 @@
+#plan19View {
+  --p19-pad: clamp(15px, 1.45vw, 24px);
+  --p19-space: clamp(10px, 1.5vh, 17px);
+  container-type: inline-size;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  color: #c6d4e9;
+}
+#plan19View[aria-busy], #plan19View[aria-busy] dialog { pointer-events: none; opacity: .8 }
+#plan19View :is(h2, h3, b, input, select, textarea) { color: var(--txt) }
+#plan19View h2 { display: flex; align-items: center; gap: 8px }
+#plan19View h2 svg { color: #70adff; width: 18px; height: 18px }
+#plan19View b { font-weight: 550 }
+#plan19View small { color: #98abc5; line-height: 1.6 }
+#plan19View p { line-height: 1.75; overflow-wrap: anywhere }
+#plan19View :is(input:not([type=checkbox]), select, textarea) { font-size: 13px; padding: 7px 10px; width: 100% }
+#plan19View select { cursor: pointer; text-overflow: ellipsis }
+#plan19View textarea { resize: vertical; line-height: 1.65 }
+#plan19View :is(.btn, .primary, .danger) { padding: 7px 13px }
+#plan19View input[readonly] { color: #97accb; background: #151f30 }
+#plan19View td small { display: block; margin-top: 2px }
+#plan19View ul { padding: 0 0 0 16px; margin: 0; line-height: 1.7 }
+#plan19View li + li, #plan19View ul + ul, #plan19View p + ul { margin-top: 6px }
+.p19-pad { padding: var(--p19-pad) }
+.p19-ended { color: #a9b9d1; background: #233047 }
+.p19-bar, .p19-heading, .p19-actions { display: flex; align-items: center; gap: 12px }
+#plan19View > .p19-bar > .seg { border: 1px solid var(--line); background: #101a29 }
+#plan19View .seg button { font-size: 13px; padding: 6px 16px }
+#plan19View .seg b { color: inherit; font-size: 12px }
+#plan19View .seg b.gold { color: var(--gold) }
+#plan19View .p19-bar :is(select, input) { width: clamp(145px, 15vw, 230px) }
+.p19-bar > [data-p19=refresh] { width: 26px; height: 32px; color: #aac1df }
+.p19-bar > [data-p19=refresh]:hover { color: #73adff }
+.p19-actions { justify-content: end; margin-top: 4px }
+.p19-delete { color: #f4979d; margin-inline: 10px 0; min-height: 30px; padding-inline: 5px }
+.p19-delete:hover { color: #ffb9c1 }
+.p19-split, .p19-fields, .p19-notes, #p19Trial {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1.67fr) minmax(321px, 1fr);
+}
+.p19-split { align-items: start }
+.p19-fields, .p19-notes, #p19Trial { gap: 11px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.p19-fields { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.p19-field { display: grid; gap: 5px; color: #a9bdd8; font-size: 12px; min-width: 0 }
+.p19-field > span { position: relative }
+#plan19View input[type=number] { padding-right: 31px; font-size: 14px; font-variant-numeric: tabular-nums }
+#plan19View input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none }
+.p19-field i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #8ea2c0; font-style: normal; pointer-events: none }
+.p19-start, #p19Plan, .p19-calc, #p19Size, .p19-alerts, .p19-sectors, .p19-correlations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--p19-space);
+  align-content: start;
+  min-width: 0;
+}
+.p19-start, .p19-calc, .p19-thresholds { align-self: stretch }
+.p19-start {
+  gap: 16px;
+  background: radial-gradient(ellipse at 10% 0%, #1b3456, transparent 64%), var(--panel);
+  grid-template-rows: auto auto auto auto 1fr auto;
+}
+#plan19View .p19-start > .line > h2 { font-size: 19px }
+#p19Lookup { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr) auto; align-items: end; gap: 10px }
+#p19Lookup input, #p19Lookup select, #p19Lookup button { height: 38px }
+.p19-shortcuts, .p19-separator, .p19-market { padding-top: var(--p19-space); border-top: 1px solid #273952 }
+.p19-shortcuts > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px }
+.p19-shortcuts h3 { margin-bottom: 13px; font-weight: 550; font-size: 14px }
+.p19-quick { padding: 11px 12px; background: #111c2ce0; color: #d8e4f7; border: 1px solid #2a3b54; border-radius: 8px; justify-content: space-between }
+.p19-quick:hover { background: #1b2d49; border-color: #39619a }
+.p19-quick > span { text-align: left; text-overflow: ellipsis; overflow: hidden }
+.p19-quick small { display: block; font-size: 11px }
+.p19-quick > small { display: flex; align-items: center; gap: 5px }
+.p19-quick:hover svg { color: var(--blue) }
+.p19-heading { flex-wrap: wrap; gap: 10px }
+#p19Plan h2 { font-size: 20px; letter-spacing: .4px; overflow-wrap: anywhere }
+#p19Plan .p19-heading > span.num { color: #a7b9d2; font-size: 14px }
+#plan19View .p19-heading select { width: auto; padding-block: 5px }
+.p19-source { margin-top: -6px; overflow-wrap: anywhere }
+#p19Rail { background: #0d1624; padding: 12px 15px 17px; border-radius: 8px; font-size: 12px }
+#p19Rail > small:only-child { display: block; padding-top: 3px; text-align: center }
+.p19-rail { height: 5px; background: #d85869; position: relative; margin-top: 13px; border-radius: 3px }
+.p19-rail > * { position: absolute; border-radius: 3px }
+.p19-rail i { inset: 0 auto 0 0; background: #25b891 }
+.p19-rail span { inset-block: -3px; background: #598de7; box-shadow: 0 0 0 2px #101f39 }
+.p19-rail b { width: 3px; top: -5px; bottom: -5px; background: #fff; margin-left: -1.5px }
+.p19-error { color: #ffb595; overflow-wrap: anywhere; font-size: 13px }
+.p19-error:empty { display: none }
+.p19-highlight {
+  padding: 14px 16px;
+  border-radius: 9px;
+  background: linear-gradient(105deg, #19345a 0%, #152a46 85%);
+  border: 1px solid #29466b;
+  color: #a5c6f9;
+  font-size: 12px;
+}
+.p19-highlight strong, .p19-kpis strong {
+  display: block;
+  font-size: clamp(21px, 1.9vw, 34px);
+  letter-spacing: -.5px;
+  color: var(--txt);
+  margin: 4px 0;
+  font-weight: 620;
+}
+#plan19View .p19-highlight small { color: #b6cdef }
+#p19Trial { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) }
+.p19-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #a6b8d3 }
+.p19-line b { text-align: right; overflow-wrap: anywhere }
+#plan19View .p19-line .blue { color: #79afff }
+.p19-calc, #p19Size { gap: 10px }
+.p19-calc:not(:has(#p19Size)) { gap: 13px; align-content: space-between }
+#p19Size small { overflow-wrap: anywhere }
+.p19-warn { padding: 9px 12px; border-radius: 6px; color: #ffcd7e; background: #2c2925; font-size: 12px; overflow: auto; max-height: 106px }
+.p19-risk-link { border-top: 1px solid var(--line); padding-top: 10px; justify-content: space-between }
+.p19-fees { color: #9cb0cb; font-size: 12px }
+.p19-fees summary { cursor: pointer; width: fit-content; color: #9db9df }
+.p19-fees p { padding-top: 5px }
+.p19-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block: var(--p19-pad); background: linear-gradient(104deg,#182f4e,transparent 60%), var(--panel) }
+.p19-kpis > div { padding-inline: var(--p19-pad); min-width: 0 }
+.p19-kpis > div + div { border-left: 1px solid #30425b }
+.p19-kpis strong { margin-bottom: 0; font-size: clamp(17px, 1.6vw, 26px); overflow-wrap: anywhere }
+.p19-thresholds { display: flex; flex-direction: column; gap: 17px }
+.p19-thresholds > div:nth-child(2) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; flex: 1; align-content: space-between }
+.p19-meter { font-size: 12px }
+.p19-meter .line { flex-wrap: wrap; row-gap: 1px }
+.p19-meter .line > span { overflow-wrap: anywhere }
+.p19-meter .meter { margin-top: 8px; height: 5px }
+.p19-meter.p19-hit .meter i { background: var(--gold) }
+#plan19View .p19-hit b { color: var(--gold) }
+.p19-meter.p19-missing .meter { background: repeating-linear-gradient(-45deg, #27374d 0 4px, #182639 4px 8px) }
+.p19-market { display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap; font-size: 12px }
+.p19-market small { margin-left: auto }
+.p19-alerts { align-self: stretch; grid-template-rows: auto 1fr auto }
+.p19-log { max-height: 174px; overflow: auto; padding-right: 6px; color: #aabed9; overflow-wrap: anywhere; font-size: 12px; user-select: text }
+.p19-alerts button { justify-self: start }
+.p19-history summary { cursor: pointer; color: #a8ceff; width: fit-content }
+#plan19View .p19-history > :not(summary) { margin-top: 14px; color: #aabed9; max-height: 290px; overflow: auto; overflow-wrap: anywhere; user-select: text }
+.p19-sectors { align-content: start; gap: 16px }
+.p19-notes > .panel { max-height: 380px; overflow: auto }
+.p19-notes th { position: sticky; top: 0 }
+#p19Dialog { padding: 0; color: var(--txt) }
+#p19Dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
+#p19Dialog .p19-actions { margin-top: 12px }
+#p19Settings { gap: 12px }
+#p19Settings h3 { border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px }
+#p19Settings p { color: #a5bad6 }
+@container (max-width: 1000px) {
+  #plan19View .seg button { padding-inline: 11px }
+  #plan19View .p19-bar { gap: 9px }
+  #plan19View .p19-bar :is(.btn, .primary) { padding-inline: 10px }
+  #plan19View .p19-bar select { width: 145px }
+  .p19-split { grid-template-columns: minmax(0, 1.56fr) minmax(306px, 1fr) }
+  .p19-thresholds > div:nth-child(2) { column-gap: 12px }
+  .p19-meter .line { column-gap: 4px }
+  .p19-fields, .p19-notes, #p19Trial { column-gap: 9px }
+  .p19-kpis > div { padding-inline: 12px }
+  .p19-quick { padding-inline: 9px }
+}
+@container (max-width: 875px) {
+  #plan19View .seg button { padding-inline: 9px }
+  #plan19View .p19-bar :is(.btn, .primary) { padding-inline: 8px }
+  #plan19View .p19-bar select { width: 128px }
+  .p19-market { column-gap: 12px }
+  .p19-line { font-size: 12px }
+  .p19-thresholds .p19-meter .line { font-size: 11.5px }
+  .p19-thresholds .p19-meter small { font-size: 11px }
+  #plan19View .p19-start > .line > h2 { font-size: 16px }
+}
+@container (max-width: 770px) {
+  #plan19View .p19-bar { flex-wrap: wrap }
+  .p19-split { grid-template-columns: minmax(0, 1fr) }
+  .p19-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px }
+}
+@media (max-height: 780px) {
+  #plan19View { --p19-pad: 14px; --p19-space: 9px }
+  #p19Rail { padding: 9px 13px 13px }
+  #p19Plan textarea { line-height: 1.5 }
+  #p19Plan .p19-notes textarea { min-height: 95px }
+  .p19-calc, #p19Size { gap: 7px }
+  .p19-highlight { padding-block: 10px }
+  #p19Size .p19-highlight { padding: 9px 12px; display: grid; grid-template-columns: auto 1fr; align-items: center }
+  #p19Size .p19-highlight .line { grid-column: 1 / -1 }
+  #p19Size .p19-highlight > span { text-align: right }
+  #p19Size .p19-highlight strong { margin: 0 6px 0 0 }
+  #p19Size .p19-warn { max-height: 83px; padding: 6px 9px }
+  .p19-calc:has(#p19Size) { position: relative; row-gap: 6px }
+  .p19-calc:has(#p19Size) .p19-risk-link { position: absolute; top: calc(100% - var(--p19-pad) - 19px); right: var(--p19-pad); border: 0; padding: 0; font-size: 12px }
+  .p19-calc:has(#p19Size) details[open] { padding-bottom: 24px }
+  #p19Settings { gap: 9px }
+}
+@media (min-height: 850px) {
+  #p19Plan .p19-notes textarea { min-height: 125px }
+  #p19Plan [name=note] { min-height: 66px }
+}

@@ -1,0 +1,120 @@
+"""Dispatch V2.5–2.7 work on the Qt owner thread and its existing worker hub."""
+
+import os
+import tempfile
+from pathlib import Path
+
+from . import alerts26, assets25, cycle27, data25, formula26, tester26
+from .services import BLOCKING
+
+DESKS = (assets25, cycle27, data25, tester26)
+SCREEN = "screen26"
+OPERATIONS = (
+    formula26.OPERATIONS
+    | alerts26.OPERATIONS
+    | {"stopScreen26"}
+    | set.union(*(m.OPERATIONS for m in DESKS))
+)
+JOBS = {SCREEN} | set.union(*(m.JOBS for m in DESKS))
+
+
+def transfer(core, op, x, path):
+    p = Path(path)
+    if p.suffix.lower() != ".json" or p.resolve().is_relative_to(core.home.resolve()):
+        raise ValueError("请选择软件数据目录外的 JSON 文件")
+    if op == "importFormula26":
+        if not p.is_file():
+            raise ValueError("请选择普通策略文件")
+        with p.open("rb") as f:
+            return dict(rule=formula26.import_json(f.read(65537)))
+    if op != "exportFormula26":
+        raise ValueError("未知策略文件操作")
+    text = formula26.export_json(x.get("rule"))
+    with tempfile.NamedTemporaryFile(dir=p.parent, mode="w", encoding="utf-8", delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+            f.close()
+            os.replace(tmp, p)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return dict(message="策略模板已导出", path=str(p))
+
+
+class Desk:
+    def __init__(self, b):
+        self.b = b
+        self.desks = {m: m.Desk(b) for m in DESKS}
+        self.task = None
+
+    def poll(self, t):
+        self.desks[data25].poll(t)
+
+    def observe(self, codes):
+        b = self.b
+        try:
+            notices = alerts26.observe(b.core, set(codes))
+            if notices:
+                b.notify(notices)
+        except Exception as exc:
+            b.services.record_error(f"自定义策略提醒未完成 · {exc}")
+
+    def request(self, op, x):
+        b = self.b
+        c = b.core
+        if not isinstance(x, dict):
+            raise ValueError("请核对参数")
+        for m, desk in self.desks.items():
+            if op in m.OPERATIONS:
+                return desk.request(op, x)
+        if op in alerts26.OPERATIONS:
+            return alerts26.request(c, op, x)
+        if op == "stopScreen26":
+            if SCREEN in b.jobs:
+                b.jobs[SCREEN].set()
+            return dict(jobs=list(b.jobs))
+        if op != SCREEN:
+            return formula26.request(c, op, x)
+        if (BLOCKING | {SCREEN, "backtest16"}).intersection(b.jobs):
+            raise ValueError("行情更新或研究计算中，请稍后再试")
+        page, task = formula26.prepare(c, x)
+        if page is not None:
+            return page
+        self.task = task
+        path = c.home / f"{c.mode}.sqlite3"
+        b.hub.run(
+            SCREEN,
+            lambda cancel, post: formula26.compute(
+                path, task, cancel, lambda text: post("progress", text)
+            ),
+        )
+        return dict(screenPending26=True)
+
+    def receive(self, name, event, arg, token):
+        b = self.b
+        if token is not b.jobs.get(name):
+            return
+        for m, desk in self.desks.items():
+            if name in m.JOBS:
+                desk.receive(name, event, arg, token)
+                if name == data25.JOB and event == "done" and not token.is_set():
+                    self.observe(alerts26.codes(b.core))
+                return
+        if event == "progress":
+            if not token.is_set():
+                b.send(screenProgress26=arg)
+            return
+        del b.jobs[name]
+        task, self.task = self.task, None
+        if token.is_set():
+            result = dict(error="已取消筛选")
+        elif event != "done":
+            result = dict(error=str(arg))
+        else:
+            try:
+                result = formula26.finish(b.core, task, arg)
+            except Exception as exc:
+                result = dict(error=str(exc))
+        b.send(jobs=list(b.jobs), screenResult26=result)

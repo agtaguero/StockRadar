@@ -1,0 +1,77 @@
+/* The three navigation groups can be folded independently on short displays. */
+#nav button{margin:0;height:clamp(26px,calc((100vh - 278px)/25),43px)}
+#nav button.nav-heading{height:23px;letter-spacing:1px;font-size:11px;color:var(--quiet);justify-content:space-between}
+#nav button.nav-heading:hover{color:#afc7e9}
+#nav .nav-heading[aria-expanded=false] svg{transform:rotate(-90deg)}
+@media(max-height:855px){
+ #nav button{height:26px}
+ #nav button.nav-heading{height:21px}
+}
+.p19-bar,.p15-head,.p15-toolbar{flex-wrap:wrap}
+#study22View{--sp:18px;display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+#study22View .panel{min-width:0}
+#study22View .s22-pad{padding:var(--sp)}
+.s22-row,#study22View .line,.s22-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.s22-row{justify-content:space-between}
+.s22-columns{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);align-items:stretch}
+.s22-stack{display:grid;align-content:start;gap:16px;min-width:0}
+#study22View h2{margin:0;display:flex;align-items:center;gap:9px;font-size:16px}
+#study22View h2 svg{color:var(--blue)}
+#study22View small{line-height:1.65}
+#study22View input:not([type=checkbox]),#study22View select{min-width:0;width:100%;height:38px}
+#study22View .s22-fields{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.s22-fields label,.s22-form label.s22-field{display:grid;gap:7px;color:#a2b2ca;min-width:0}
+.s22-check{display:flex;align-items:center;gap:9px}
+.s22-check input{accent-color:#367fff}
+.s22-filter,.s22-criterion{display:flex;align-items:center;gap:12px}
+.s22-criterion{padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.s22-criterion b{margin-left:auto;color:#b5d5ff}
+.s22-criterion i{color:#7cadff;border-radius:6px;background:#193354;min-width:26px;line-height:26px;text-align:center;font-style:normal}
+.s22-intro{background:linear-gradient(115deg,#172f51 0%,var(--panel) 68%);padding:var(--sp);display:grid;gap:16px}
+.s22-intro .s22-caption{font-size:16px;font-weight:650}
+.s22-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));font-variant-numeric:tabular-nums}
+.s22-metrics>div{display:grid;gap:6px;min-width:0;padding:0 14px;border-left:1px solid #2b3d55}
+.s22-metrics>div:first-child{padding-left:0;border:0}
+.s22-metrics strong{font-size:clamp(18px,1.6vw,24px)}
+#study22View .s22-metrics small{font-size:12px}
+.s22-horizons{display:flex;border-top:1px solid var(--line);padding-top:14px;align-items:center;gap:8px}
+.s22-horizons>button{border-radius:8px;flex:1;min-width:0;height:auto;display:grid;gap:5px;justify-items:center;background:#0c1728;padding:9px 6px;border:1px solid #243750}
+.s22-horizons button:hover,.s22-horizons button.on{background:#1b365c;border-color:#387adb}
+.s22-horizons button.on small{color:#91bfff}
+.s22-horizons b{font-size:15px}
+.s22-histogram{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;height:158px;gap:8px;text-align:center}
+.s22-histogram>div{min-width:0}
+.s22-histogram i{display:block;border-radius:4px 4px 0 0;width:65%;margin:7px auto 0;background:var(--muted)}
+.s22-histogram .up i{background:var(--red)}
+.s22-histogram .dn i{background:var(--green)}
+.s22-histogram small{display:block;border-top:1px solid #384965;padding-top:5px;font-size:11px;white-space:nowrap}
+#study22View .s22-range{background:#0c1523;border-radius:8px;padding:11px 14px}
+.s22-months{max-height:223px;overflow:auto}
+.s22-table{overflow:auto}
+#study22View table{min-width:0;width:100%;white-space:nowrap;border-collapse:collapse}
+#study22View :is(td,th){padding:10px 12px;text-align:right;font-size:13px}
+#study22View :is(td,th):first-child{text-align:left}
+#study22View .s22-months :is(td,th){padding:7px 6px;font-size:12px}
+#study22View tr.s22-active td{background:#1c3251}
+#study22View tr.s22-detail td{text-align:left;white-space:normal;padding:15px;line-height:1.9;background:#0c1728}
+.s22-detail .line{margin-top:9px}
+#study22View .s22-filter input{width:165px}
+.s22-run{padding:26px}
+.s22-bottom{padding:12px var(--sp);border-top:1px solid var(--line)}
+.s22-notes{line-height:1.85;color:#a6b9d5;overflow-wrap:anywhere}
+.s22-notes summary{cursor:pointer;color:#bfd2ed}
+#study22View .s22-history{display:grid;grid-template-columns:minmax(130px,1.1fr) minmax(180px,1.2fr) .8fr .8fr auto;align-items:center;gap:12px;padding:15px var(--sp);border-top:1px solid var(--line)}
+.s22-history b{overflow-wrap:anywhere}
+#study22View .s22-error{color:#ffc286}
+@media(max-width:1170px){
+ #study22View{--sp:13px}
+ #study22View .s22-columns{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+ .s22-histogram{gap:1px}
+ .s22-metrics>div{padding:0 8px}
+ #study22View :is(td,th){font-size:12px;padding:10px 7px}
+ #study22View .s22-history{grid-template-columns:1fr 1.2fr .65fr .72fr auto;gap:7px;font-size:12px}
+}
+@media(max-width:965px){
+ #study22View .s22-columns{grid-template-columns:minmax(0,1fr)}
+}
+

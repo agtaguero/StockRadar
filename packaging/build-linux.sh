@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd "$here/.."
+python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
+version=2.7.0
+out=${1:-"$PWD/../releases/$version"}
+archive="StockRadar-$version-linux-x86_64.tar.gz"
+debian="stockradar_${version}_amd64.deb"
+source_archive="StockRadar-$version-source.tar.gz"
+outputs=("$archive" "$debian" "$source_archive" SHA256SUMS)
+for file in "${outputs[@]}"; do
+    if [[ -e "$out/$file" || -L "$out/$file" ]]; then
+        echo "保留已有文件 $out/$file，请指定新的输出目录。" >&2
+        exit 1
+    fi
+done
+for file in main.py ui/index.html ui/icon.svg ui/app.js README.md tests/verify_release.py; do
+    [[ -s "$file" ]] || { echo "缺少 $file" >&2; exit 1; }
+done
+[[ $(uname -sm) == "Linux x86_64" ]] || { echo '请使用 x86-64 Linux 构建。' >&2; exit 1; }
+command -v dpkg-deb >/dev/null
+stage=$(mktemp -d "$(realpath "${TMPDIR:-/tmp}")/stockradar.XXXXXXXX")
+trap 'rm -r -- "$stage"' EXIT
+export PYINSTALLER_CONFIG_DIR="$stage/cache" PYTHONDONTWRITEBYTECODE=1
+app="$stage/dist/StockRadar"
+internal="$app/_internal"
+
+# Freeze the exact source distributed to the user. Never recursively copy the
+# checkout, which may contain local settings, databases, caches or old builds.
+src="$stage/source/StockRadar"
+for file in .gitignore README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh \
+    radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
+    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop} \
+    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2}.txt; do
+    [[ -f "$file" && ! -L "$file" && ! -L "${file%/*}" ]] || { echo "无效源码 $file" >&2; exit 1; }
+    install -Dm644 "$file" "$src/$file"
+done
+here="$src/packaging"
+chmod 755 "$here/build-linux.sh"
+tar --owner=0 --group=0 --numeric-owner -C "$stage/source" -cf - StockRadar | gzip -n -6 > "$stage/$source_archive"
+
+(
+cd "$src"
+"$python" - "$stage/licenses" "$version" <<'PY'
+from importlib.metadata import distribution
+from pathlib import Path
+import platform, shutil, sys, sysconfig
+
+if sys.version_info[:2] != (3, 12):
+    raise SystemExit("请使用 Python 3.12。")
+licenses = Path(sys.argv[1])
+shutil.copytree("packaging/licenses", licenses)
+versions = ["StockRadar " + sys.argv[2], "CPython " + platform.python_version()]
+requirements = Path("requirements.txt").read_text() + "\n" + Path("packaging/requirements-build.txt").read_text()
+for line in requirements.splitlines():
+    if "==" not in line:
+        continue
+    name, expected = line.strip().split("==")
+    pkg = distribution(name)
+    if pkg.version != expected:
+        raise SystemExit(f"请先安装 {name}=={expected}")
+    versions.append(f"{name} {pkg.version}")
+    if name in {"pypinyin", "pyinstaller", "pyinstaller-hooks-contrib"}:
+        notice = next(p for p in pkg.files if p.name in {"LICENSE", "LICENSE.txt", "COPYING.txt"})
+        shutil.copyfile(pkg.locate_file(notice), licenses / (name + ".txt"))
+for name in ["GPL-2", "GPL-3", "LGPL-3", "LGPL-2.1", "Apache-2.0"]:
+    shutil.copyfile(Path("/usr/share/common-licenses") / name, licenses / (name + ".txt"))
+psf = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+if not psf.is_file():
+    psf = Path("/usr/share/doc/python3.12/copyright")
+shutil.copyfile(psf, licenses / "Python.txt")
+(licenses / "VERSIONS.txt").write_text("\n".join(versions) + "\n")
+PY
+
+"$python" -m PyInstaller --log-level WARN --workpath "$stage/build" --distpath "$stage/dist" "$here/StockRadar.spec"
+)
+mv "$stage/licenses" "$app/"
+cp "$here/"{THIRD-PARTY.md,LINUX.md,dependencies.txt} "$app/"
+cp -R "$src/README.md" "$src/docs" "$app/"
+chmod -R a+rX "$app"
+qt="$internal/PySide6/Qt"
+# Chromium otherwise tries to create this directory on first launch under /opt.
+install -d "$qt/resources/locales"
+[[ -x "$app/StockRadar" && -x "$qt/libexec/QtWebEngineProcess" ]]
+for file in "$internal"/ui/{index.html,icon.svg} "$internal"/pypinyin/{phrases,pinyin}_dict.json \
+    "$qt"/resources/{icudtl.dat,qtwebengine_resources.pak} "$qt"/translations/qtwebengine_locales/zh-CN.pak; do
+    [[ -s "$file" ]] || { echo "打包缺少 $file" >&2; exit 1; }
+done
+[[ -z "$(find "$app" -xtype l -print)" ]] || { echo '应用中存在失效的符号链接。' >&2; exit 1; }
+for bin in "$qt/libexec/QtWebEngineProcess" "$qt/plugins/platforms/libqxcb.so"; do
+    LC_ALL=C LD_LIBRARY_PATH="$internal" ldd "$bin" > "$stage/ldd"
+    if grep 'not found' "$stage/ldd"; then exit 1; fi
+done
+
+# Exercise TLS in the frozen program. A source-only check can miss runtime data.
+"$app/StockRadar" --check-https
+
+tar --owner=0 --group=0 --numeric-owner -C "$stage/dist" -cf - StockRadar | gzip -6 > "$stage/$archive"
+deb="$stage/pkg"
+install -d "$deb/DEBIAN" "$deb/opt" "$deb/usr/bin"
+install -Dm644 "$here/stockradar.desktop" "$deb/usr/share/applications/stockradar.desktop"
+install -Dm644 "$src/ui/icon.svg" "$deb/usr/share/icons/hicolor/scalable/apps/stockradar.svg"
+install -Dm644 "$here/THIRD-PARTY.md" "$deb/usr/share/doc/stockradar/copyright"
+ln -s /opt/stockradar/StockRadar "$deb/usr/bin/stockradar"
+mv "$app" "$deb/opt/stockradar"
+cat > "$deb/DEBIAN/control" <<EOF
+Package: stockradar
+Version: $version
+Section: office
+Priority: optional
+Architecture: amd64
+Maintainer: StockRadar <stockradar@localhost.invalid>
+Installed-Size: $(du -sk "$deb" | cut -f1)
+Depends: $(paste -sd ' ' "$here/dependencies.txt")
+Recommends: fonts-noto-cjk
+Suggests: libgtk-3-0t64 | libgtk-3-0, libcups2t64 | libcups2
+Description: StockRadar desktop stock monitor
+ Local watchlists, stock charts and monitoring rules.
+EOF
+# xz is supported by pre-zstd APT/dpkg. Older dpkg-deb lacks --threads-max.
+DPKG_DEB_THREADS_MAX=2 dpkg-deb --build --root-owner-group -Zxz -z2 "$deb" "$stage/$debian"
+(cd "$stage" && sha256sum "$archive" "$debian" "$source_archive" > SHA256SUMS)
+mkdir -p "$out"
+for file in "${outputs[@]}"; do
+    mv -n -- "$stage/$file" "$out/"
+    [[ ! -e "$stage/$file" ]] || { echo "输出文件已存在 $out/$file" >&2; exit 1; }
+done
+(cd "$out" && sha256sum -c SHA256SUMS)

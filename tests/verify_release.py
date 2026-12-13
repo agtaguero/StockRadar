@@ -1,0 +1,364 @@
+"""Check our Linux release in temporary directories, without installing it."""
+
+import argparse
+import hashlib
+import os
+import shutil
+import sqlite3
+import subprocess
+import tarfile
+import time
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+VERSION = "2.7.0"
+PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
+SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
+DEBIAN = f"stockradar_{VERSION}_amd64.deb"
+DEFAULT = Path(__file__).resolve().parents[2] / "releases" / VERSION
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def check_hashes(folder):
+    expected = []
+    for name in (DEBIAN, PORTABLE, SOURCE):
+        with (folder / name).open("rb") as f:
+            expected.append(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}")
+    actual = (folder / "SHA256SUMS").read_text().splitlines()
+    check(sorted(expected) == sorted(actual), "SHA256SUMS 文件不匹配")
+    print("SHA256SUMS OK", flush=True)
+
+
+def unpack(tarball, target):
+    with tarfile.open(tarball, "r:gz") as tar:
+        for item in tar:
+            path = Path(item.name)
+            check(path.parts[:1] == ("StockRadar",) and ".." not in path.parts, item.name)
+            if tarball.name == SOURCE:
+                check(item.isdir() or item.isfile(), item.name)
+            check(
+                not any(s in path.parts for s in (".venv", ".git", "__pycache__", ".ruff_cache")),
+                item.name,
+            )
+            check(not path.name.endswith((".pyc", ".pyo", ".log", ".db")), item.name)
+            check(".sqlite" not in path.name, item.name)
+        tar.extractall(target, filter="data")
+    return target / "StockRadar"
+
+
+def check_files(folder, temp):
+    source = unpack(folder / SOURCE, temp / "source")
+    app = unpack(folder / PORTABLE, temp / "portable")
+    deb = folder / DEBIAN
+    root = temp / "debian"
+    for field, value in (("Package", "stockradar"), ("Version", VERSION), ("Architecture", "amd64")):
+        check(subprocess.check_output(["dpkg-deb", "-f", deb, field], text=True).strip() == value, field)
+    subprocess.run(["dpkg-deb", "-x", deb, root], check=True)
+    installed = root / "opt/stockradar"
+    subprocess.run(["diff", "-qr", "--no-dereference", app, installed], check=True)
+    check(os.readlink(root / "usr/bin/stockradar") == "/opt/stockradar/StockRadar", "启动链接")
+    desktop = root / "usr/share/applications/stockradar.desktop"
+    if shutil.which("desktop-file-validate"):
+        subprocess.run(["desktop-file-validate", desktop], check=True)
+    check(desktop.read_bytes() == (source / "packaging/stockradar.desktop").read_bytes(), desktop)
+    icon = root / "usr/share/icons/hicolor/scalable/apps/stockradar.svg"
+    check(icon.read_bytes() == (source / "ui/icon.svg").read_bytes(), icon)
+    for path in (app, installed):
+        check(os.access(path / "StockRadar", os.X_OK), path)
+        check(os.access(path / "_internal/PySide6/Qt/libexec/QtWebEngineProcess", os.X_OK), path)
+        for link in path.rglob("*"):
+            if link.is_symlink():
+                check(link.resolve(strict=True).is_relative_to(path), link)
+    for name in (
+        "main.py",
+        "radar/core.py",
+        "radar/service27.py",
+        "radar/archive25.py",
+        "radar/history25.py",
+        "radar/health25.py",
+        "radar/indicators26.py",
+        "radar/sim26.py",
+        "radar/ladder27.py",
+        "radar/alerts26.py",
+        "ui/alerts26.js",
+        "ui/alerts26.css",
+        "docs/alerts26.md",
+        "docs/history25.md",
+        "docs/health25.md",
+        "tests/test_health25.py",
+        "tests/test_alerts26.py",
+        "radar/service24.py",
+        "tests/test_service24.py",
+        *(
+            f"{folder}/{prefix}{key}.{ext}"
+            for key in (
+                "rules21",
+                "study22",
+                "replay23",
+                "stress24",
+                "data25",
+                "assets25",
+                "formula26",
+                "tester26",
+                "cycle27",
+            )
+            for folder, prefix, ext in (
+                ("radar", "", "py"),
+                ("ui", "", "js"),
+                ("ui", "", "css"),
+                ("docs", "", "md"),
+                ("tests", "test_", "py"),
+                ("tests", "desktop_", "py"),
+            )
+        ),
+        "radar/review20.py",
+        "radar/brief20.py",
+        "radar/service20.py",
+        "radar/validation20.py",
+        "radar/diary20.py",
+        "radar/attribution20.py",
+        "radar/local20.py",
+        "ui/diary20.js",
+        "ui/validation20.js",
+        "ui/review20.js",
+        "docs/review20.md",
+        "ui/review20.css",
+        "ui/diary20.css",
+        "ui/validation20.css",
+        "docs/brief20.md",
+        "docs/local20.md",
+        "docs/diary20.md",
+        "docs/validation20.md",
+        "tests/desktop20.py",
+        "tests/desktop_diary20.py",
+        "tests/desktop_validation20.py",
+        "tests/test_review20.py",
+        "tests/test_local20.py",
+        "tests/test_diary20.py",
+        "tests/test_brief20.py",
+        "tests/test_validation20.py",
+        "radar/plan19.py",
+        "radar/risk19.py",
+        "ui/plan19.js",
+        "ui/plan19.css",
+        "docs/plan19.md",
+        "tests/desktop17.py",
+        "tests/desktop18.py",
+        "tests/desktop19.py",
+        "radar/minute18.py",
+        "radar/metric18.py",
+        "radar/watch18.py",
+        "radar/service18.py",
+        "ui/minute18.js",
+        "ui/minute18.css",
+        "radar/center17.py",
+        "radar/calendar17.py",
+        "radar/service17.py",
+        "radar/adjust17.py",
+        "radar/sources17.py",
+        "ui/center17.js",
+        "ui/adjust17.js",
+        "docs/center17.md",
+        "radar/mood.py",
+        "radar/panorama.py",
+        "radar/services.py",
+        "radar/quality.py",
+        "radar/archive.py",
+        "radar/trading.py",
+        "radar/maintenance.py",
+        "radar/crosscheck.py",
+        "radar/sectors.py",
+        "tests/verify_release.py",
+        "tests/desktop14.py",
+        "tests/desktop15.py",
+        "docs/execution16.md",
+        "docs/paper16.md",
+        "docs/portfolio16.md",
+        "docs/signals16.md",
+        "radar/execution16.py",
+        "radar/lab16.py",
+        "radar/paper16.py",
+        "radar/portfolio16.py",
+        "radar/service16.py",
+        "radar/signals16.py",
+        "tests/desktop16.py",
+        "tests/test_execution16.py",
+        "tests/test_paper16.py",
+        "tests/test_portfolio16.py",
+        "tests/test_signals16.py",
+        "ui/lab16.css",
+        "ui/lab16.js",
+        "ui/paper16.css",
+        "ui/paper16.js",
+        "ui/report16.css",
+        "ui/report16.js",
+        "tests/test_lab16.py",
+        "docs/lab16.md",
+        "tests/scale15.py",
+        "docs/multi15.md",
+        "radar/screen15.py",
+        "radar/multi15.py",
+        "radar/workbench15.py",
+        "radar/factors15.py",
+        "radar/history15.py",
+        "radar/journal15.py",
+        "radar/short15.py",
+        "radar/swing15.py",
+        "ui/picks15.js",
+        "ui/workbench15.js",
+        "ui/history15.js",
+        "ui/journal15.js",
+        "packaging/build-linux.sh",
+        "docs/sectors.md",
+        "docs/maintenance.md",
+    ):
+        check((source / name).is_file(), name)
+    for name in ("LINUX.md", "THIRD-PARTY.md", "dependencies.txt"):
+        check((source / "packaging" / name).read_bytes() == (app / name).read_bytes(), name)
+    for name in ("README.md", "LINUX.md", "licenses/VERSIONS.txt"):
+        check(VERSION in (app / name).read_text(), name)
+    for name in (
+        "Python",
+        "pypinyin",
+        "pyinstaller",
+        "pyinstaller-hooks-contrib",
+        "Chromium",
+        "ICU-73.2",
+        "GPL-2",
+        "GPL-3",
+        "LGPL-3",
+        "LGPL-2.1",
+        "Apache-2.0",
+    ):
+        check((app / "licenses" / f"{name}.txt").stat().st_size > 0, name)
+    for first, second in ((source / "ui", app / "_internal/ui"), (source / "docs", app / "docs")):
+        subprocess.run(["diff", "-qr", "--no-dereference", first, second], check=True)
+    print("源码、便携包、Debian 包及启动入口检查通过", flush=True)
+    return app, installed
+
+
+def smoke(app, home):
+    """Only run explicitly trusted builds. The web channel writes the latest demo records."""
+    home.mkdir()
+    env = dict(
+        os.environ,
+        HOME=str(home),
+        STOCKRADAR_HOME=str(home),
+        QT_QPA_PLATFORM="offscreen",
+        XDG_CONFIG_HOME=str(home / "config"),
+        XDG_DATA_HOME=str(home / "data"),
+        XDG_CACHE_HOME=str(home / "cache"),
+    )
+    tls = subprocess.run(
+        [app / "StockRadar", "--check-https"], env=env, capture_output=True, text=True, timeout=20
+    )
+    check(tls.returncode == 0 and "HTTPS OK" in tls.stdout, f"HTTPS 初始化失败 {tls.stderr[-1500:]}")
+    check(not (home / "demo.sqlite3").exists(), "HTTPS 自检不应访问行情库")
+    print(f"{app.name} HTTPS 初始化与证书验证配置检查通过", flush=True)
+    with (home / "console.log").open("w+") as log:
+        proc = subprocess.Popen([app / "StockRadar"], env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            db = home / "demo.sqlite3"
+            deadline = time.monotonic() + 20
+            ready = False
+            while time.monotonic() < deadline and proc.poll() is None:
+                time.sleep(0.25)
+                if db.exists():
+                    try:
+                        with closing(sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)) as conn:
+                            row = conn.execute(
+                                "SELECT count(*) FROM records WHERE date='2025-12-17'"
+                            ).fetchone()
+                            if row[0] > 0:
+                                names = {
+                                    r[0]
+                                    for r in conn.execute(
+                                        "SELECT name FROM sqlite_master WHERE type='table'"
+                                    )
+                                }
+                                check(
+                                    {
+                                        "archive_days",
+                                        "archive_members",
+                                        "archive_signals",
+                                        "journal15_days",
+                                        "journal15_signals",
+                                        "journal15_blocks",
+                                        "journal15_members",
+                                        "auctions15",
+                                        "lab16_runs",
+                                        "lab16_results",
+                                        "paper16_accounts",
+                                        "paper16_daily",
+                                        "paper16_orders",
+                                        "paper16_trades",
+                                        "actions17",
+                                        "minute25",
+                                        "states25",
+                                        "assets25",
+                                        "asset_ticks25",
+                                        "asset_bars25",
+                                        "formulas26",
+                                        "tester26_runs",
+                                        "alert_rules26",
+                                        "alert_events26",
+                                        "recipes21",
+                                        "study22_runs",
+                                        "replay23_runs",
+                                        "reviews20",
+                                        "diary20_manual",
+                                        "diary20_notes",
+                                        "validation20_runs",
+                                        "plans19",
+                                        "risk19",
+                                        "notices19",
+                                        "peaks19",
+                                        "watch18_subscriptions",
+                                        "minute18_notices",
+                                        "prefs17",
+                                    }
+                                    <= names,
+                                    db,
+                                )
+                                check(conn.execute("PRAGMA integrity_check").fetchone() == ("ok",), db)
+                                ready = True
+                                break
+                    except sqlite3.OperationalError:
+                        continue  # still creating the database
+            if ready:
+                time.sleep(0.5)
+            running = proc.poll() is None
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        log.seek(0)
+        output = log.read()
+    check(
+        ready and running and "Traceback" not in output and "Uncaught" not in output,
+        f"{app} 离屏启动或模拟复盘检查失败\n{output[-2000:]}",
+    )
+    print(f"{app.name} 离屏启动、模拟复盘、SQLite 完整性检查通过", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, nargs="?", default=DEFAULT)
+    parser.add_argument("--smoke", action="store_true", help="离屏启动两份本机可信程序并检查模拟库")
+    args = parser.parse_args()
+    check_hashes(args.folder)
+    with TemporaryDirectory() as directory:
+        temp = Path(directory).resolve()
+        apps = check_files(args.folder, temp)
+        if args.smoke:
+            for index, bundle in enumerate(apps):
+                smoke(bundle, temp / f"home{index}")

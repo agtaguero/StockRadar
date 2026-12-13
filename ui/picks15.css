@@ -1,0 +1,339 @@
+/* 固定筛选和翻页操作，让信号表独立滚动。 */
+#main > .stack:has(> #p15-page) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#main > .stack:has(> #p15-page) > :not(#p15-page) { flex: none }
+#p15-page, .p15-results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+#p15-page {
+  --edge: 19px;
+  gap: var(--gap);
+  min-height: 430px;
+  container-type: inline-size;
+}
+.p15-short { --tone: #7ab2ff; --tint: #1a3459; --accent: #467cbd }
+.p15-swing { --tone: #bda6ff; --tint: #302c52; --accent: #7d6ab3 }
+.p15-catalog, #p15-filters, .p15-pager { flex: none }
+.p15-catalog {
+  padding: 0 var(--edge) 17px;
+  background: radial-gradient(ellipse at 0 10%, #192d49 0, transparent 49%), var(--panel);
+}
+.p15-heading, .p15-heading h2, .p15-pager, .p15-pager label,
+.p15-title, .p15-signal, .p15-evidence h3, .p15-disclaimer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.p15-heading { height: 52px; gap: 15px }
+.p15-heading h2 { gap: 8px }
+.p15-heading h2 svg { color: var(--blue) }
+.p15-heading small { color: #9bafca }
+.p15-heading button { font-size: 12px; padding: 5px 9px; border-radius: 5px }
+.p15-heading button[aria-pressed=true] { background: #1d385d; color: #8dbdff }
+.p15-group {
+  display: grid;
+  grid-template-columns: 77px repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.p15-group + .p15-group { margin-top: 9px }
+.p15-group button {
+  min-width: 0;
+  height: 40px;
+  padding: 0 clamp(10px, 1vw, 24px);
+  justify-content: space-between;
+  color: #d1ddf0;
+  background: #0c1625a6;
+  border: 1px solid #293b54;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.p15-group button:first-child {
+  color: var(--tone);
+  font-weight: 600;
+  background: var(--tint);
+  border-color: transparent;
+  justify-content: center;
+  padding-inline: 0;
+}
+.p15-group b { font-size: 15px; color: var(--tone); font-weight: 600 }
+.p15-group b.dim { color: #788ca8; font-weight: 400 }
+.p15-group button:hover, .p15-group button[aria-pressed=true] {
+  color: var(--txt);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.p15-group button[aria-pressed=true] {
+  box-shadow: inset 3px 0 var(--tone);
+  border-color: var(--tone);
+}
+#p15-filters {
+  grid-template-columns: auto minmax(110px, 1fr) auto minmax(140px, 1.7fr) auto auto;
+  align-items: center;
+  padding: 14px var(--edge);
+  gap: 15px;
+  font-size: 13px;
+}
+#p15-filters label {
+  color: #a1b1cb;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+#p15-filters :is(input, select, .primary) { height: 35px; padding: 7px 11px }
+#p15-filters input[type=number] { width: 73px; color: var(--txt) }
+#p15-filters select { cursor: pointer }
+#p15-filters .seg button { height: 29px; padding-inline: 16px; font-size: 13px }
+#p15-filters .link { padding-inline: 5px }
+.p15-table { scrollbar-gutter: stable; scroll-padding-top: 36px; min-height: 0; flex: 1 }
+.p15-table:focus-visible, .p15-details:focus-visible { outline: 1px solid var(--blue); outline-offset: -2px }
+.p15-table th { position: sticky; top: 0; z-index: 1 }
+.p15-table :is(th, td) { padding-inline: 11px }
+.p15-table :is(th, td):first-child { padding-left: var(--edge) }
+.p15-table :is(th, td):last-child { padding-right: calc(var(--edge) - 7px) }
+.p15-table tr { cursor: pointer }
+.p15-table tbody tr:hover { box-shadow: inset 3px 0 #579dff }
+.p15-table td { height: 58px; font-size: 13px }
+.p15-table td small { display: block; margin-top: 1px }
+.p15-table td .link { gap: 2px }
+.p15-stock { display: block; text-align: left; max-width: 10em }
+.p15-stock .stockcode { margin-top: 0 }
+.p15-why span, .p15-issue span, .p15-stock .stockname {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.p15-table td.p15-why, .p15-table td.p15-issue { font-size: 12px; color: #a7b8d0 }
+.p15-table .p15-why { width: 24% }
+.p15-table .p15-why span { width: 0; min-width: 100% }
+.p15-table .p15-issue::after { content: '—' }
+.p15-table .p15-issue span { display: none; max-width: 200px; margin-left: auto; color: #d2ac75 }
+.p15-table .p15-type, .p15-signal h2, .p15-compare-group b { color: var(--tone) }
+.p15-selected { color: #edbc71 }
+.tag.p15-watch { color: #aac3e3; background: #223249 }
+.tag.p15-unknown { color: #a6b2c8; background: #262e3e }
+.p15-results .empty { flex: 1; justify-items: center }
+.p15-pager {
+  border-top: 1px solid var(--line);
+  padding: 11px var(--edge);
+  font-size: 12px;
+  color: var(--muted);
+}
+.p15-caption { margin-left: 12px }
+.p15-pager .btn { font-size: 12px; padding: 5px 11px }
+.p15-pager label { gap: 5px }
+.p15-pager input { width: 50px; padding: 5px 3px; text-align: center; color: var(--txt) }
+.p15-pager input::-webkit-inner-spin-button { appearance: none }
+
+/* 弹窗只在查看实时信号时显示对照栏。 */
+.p15-dialog {
+  --edge: 22px;
+  width: 1160px;
+  padding: 0;
+  color: var(--txt);
+  overflow: hidden;
+}
+.p15-dialog[open] { display: flex; flex-direction: column }
+.p15-dialog:not(.p15-archived) { height: min(93vh, 748px) }
+.p15-dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
+.p15-dialog.p15-archived { width: 860px }
+.p15-title {
+  flex: none;
+  gap: 19px;
+  padding: 15px var(--edge);
+  background: #162337;
+  border-bottom: 1px solid #2b3b54;
+}
+.p15-title h2 { font-size: 18px; line-height: 1.4; outline: none }
+.p15-title h2 small { margin-left: 6px; letter-spacing: .5px }
+.p15-title small { color: #a0b3ce; font-weight: 400 }
+.p15-title button { padding: 4px }
+.p15-body { flex: 1; display: flex; align-items: stretch; min-height: 0 }
+.p15-compare {
+  width: 26%;
+  min-width: 250px;
+  padding: 17px 12px;
+  background: #0d1726;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.p15-compare > :is(h3, small) { margin-inline: 9px }
+.p15-compare > small { display: block; margin-top: 3px }
+.p15-compare-group, .p15-compare button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px 70px;
+  align-items: center;
+  text-align: right;
+  gap: 0;
+  padding: 0 10px;
+  width: 100%;
+  font-size: 13px;
+}
+.p15-compare-group { margin-top: 12px; height: 29px }
+.p15-compare-group > :first-child, .p15-compare button > :first-child { text-align: left }
+.p15-compare button { height: clamp(30px, 4.1vh, 43px); border-radius: 5px; color: #c9d6e9 }
+.p15-compare button > :last-child { font-size: 12px; color: #92a7c6 }
+.p15-compare button .good { color: #46d4ae }
+.p15-compare button .wait { color: var(--gold) }
+.p15-compare button .bad { color: #ff8790 }
+.p15-compare button:hover { background: #18273d }
+.p15-compare button[aria-pressed=true] { background: #1c3558; box-shadow: inset 3px 0 #64a8ff; color: white }
+.p15-details {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 14px var(--edge) 0;
+  font-size: 13px;
+}
+.p15-details > * { flex: none }
+.p15-details .notice .link { margin-left: 10px }
+.p15-signal { margin-bottom: 12px }
+.p15-signal strong { font-size: 23px; font-weight: 600 }
+.p15-signal span.dim { font-size: 12px }
+.p15-map {
+  padding: 14px 17px 11px;
+  background: #0d1828;
+  border: 1px solid #253956;
+  border-radius: 8px;
+}
+.p15-prices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: right;
+  gap: 9px;
+}
+.p15-prices small { color: #9aadc9; white-space: nowrap }
+.p15-prices strong { display: block; margin-top: 2px; font-size: 16px; font-weight: 600 }
+.p15-prices > :first-child { text-align: left }
+.p15-prices > :first-child strong { color: #80b7ff }
+.p15-prices > :last-child strong { color: #ffca76 }
+.p15-prices i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+.p15-stop { background: #ff7987 }
+.p15-support { background: #37c4af }
+.p15-price { background: white }
+.p15-resistance { background: var(--gold) }
+.p15-prices .p15-zone { border-radius: 2px; width: 12px; background: #5393ee }
+.p15-rail { position: relative; height: 5px; margin: 14px 0 12px; border-radius: 4px; background: #2a3c57 }
+.p15-rail > i { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 9px; height: 9px; border-radius: 50% }
+.p15-rail .p15-band {
+  border-radius: 2px;
+  height: 11px;
+  min-width: 2px;
+  background: #4580d1ad;
+  border-inline: 1px solid #78aeff;
+  transform: translateY(-50%);
+}
+.p15-rail .p15-price { z-index: 1; border-radius: 1px; width: 3px; height: 17px; box-shadow: 0 0 0 1px #0d182880 }
+.p15-formula { display: block; color: #9aadc9 }
+.p15-trigger {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-block: 14px;
+  line-height: 1.7;
+  color: #cbd9ec;
+}
+.p15-trigger b, .p15-trigger .tag { flex: none }
+.p15-trigger b { color: #8bb7f6 }
+.p15-trigger .tag { margin-left: auto }
+.p15-evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 23px;
+  padding: 14px 0 15px;
+  border-block: 1px solid var(--line);
+}
+.p15-evidence h3 { font-size: 14px; gap: 6px; min-height: 24px }
+.p15-evidence > :first-child { --accent: #57cdb6 }
+.p15-evidence > :last-child { --accent: #efb76c }
+.p15-evidence svg, .p15-evidence li::marker { color: var(--accent) }
+.p15-evidence ul { padding-left: 16px; margin: 5px 0 0; line-height: 1.65; color: #b8c9e1 }
+.p15-evidence li + li { margin-top: 4px }
+.p15-factors { padding-block: 13px }
+.p15-factors h3 { font-size: 14px }
+.p15-scores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin-block: 9px }
+.p15-scores small { color: #b8c9e1 }
+.p15-scores .flex { margin-top: 3px }
+.p15-scores .meter { height: 5px }
+.p15-scores b { font-weight: 500 }
+.p15-disclaimer {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  justify-content: space-between;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--edge));
+  padding: 11px var(--edge);
+  border-top: 1px solid var(--line);
+  z-index: 2;
+}
+.p15-disclaimer button { padding: 6px 10px }
+
+@container (max-width: 1120px) {
+  .p15-why { display: none }
+  .p15-table .p15-issue::after { content: none }
+  .p15-table .p15-issue span { display: block }
+  .p15-table :is(th, td) { padding-inline: 8px }
+  .p15-stock { max-width: 8em }
+  .p15-group { grid-template-columns: 67px repeat(6, minmax(0, 1fr)); gap: 8px }
+  .p15-group button { padding-inline: 10px }
+  #p15-filters { gap: 12px }
+}
+@container (max-width: 940px) {
+  #p15-page > * { --edge: 13px }
+  .p15-heading { gap: 12px }
+  .p15-group { grid-template-columns: 63px repeat(6, minmax(0, 1fr)); gap: 6px }
+  .p15-group button { font-size: 12px; padding-inline: 7px; gap: 3px }
+  .p15-group b { font-size: 13px }
+  #p15-filters { gap: 9px }
+  #p15-filters .seg button { padding-inline: 10px; font-size: 12px }
+  #p15-filters input[type=number] { width: 63px; padding-inline: 6px }
+  .p15-table :is(th, td) { padding-inline: 5px }
+  .p15-table td, .p15-table .link, .p15-table .stockname { font-size: 12px }
+  .p15-table .link { gap: 0 }
+  .p15-table .score { font-size: 14px }
+  .p15-table .flag { padding: 4px }
+  .p15-stock { max-width: 6.5em }
+  .p15-caption { margin-left: 2px }
+  .p15-table .p15-issue span { max-width: 160px }
+}
+@media (max-width: 1150px) {
+  .p15-dialog { --edge: 16px }
+  .p15-compare { padding: 13px 8px }
+  .p15-map { padding-inline: 12px }
+  .p15-prices strong { font-size: 14px }
+  .p15-scores { gap: 16px }
+  .p15-evidence { gap: 15px }
+}
+@media (max-height: 800px) {
+  .p15-catalog { padding-bottom: 12px }
+  .p15-heading { height: 43px }
+  .p15-group + .p15-group { margin-top: 6px }
+  .p15-group button { height: 34px }
+  #p15-filters { padding-block: 10px }
+  .p15-pager { padding-block: 8px }
+  .p15-table td { height: 48px }
+  .p15-title { padding-block: 10px }
+  .p15-compare-group { margin-top: 7px }
+  .p15-details { padding-top: 8px }
+  .p15-signal { margin-bottom: 7px }
+  .p15-trigger, .p15-evidence, .p15-factors, .p15-map { padding-block: 10px }
+  .p15-disclaimer { padding-block: 8px }
+}

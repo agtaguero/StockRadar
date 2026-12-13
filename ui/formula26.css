@@ -1,0 +1,155 @@
+#formula26View{--fp:18px;--fs:10px;font-variant-numeric:tabular-nums}
+#formula26View[aria-busy]{cursor:progress}
+#formula26View,.f26-body,.f26-layout,.f26-stack{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--gap)}
+.f26-layout{grid-template-columns:clamp(485px,54%,780px) minmax(0,1fr)}
+#formula26View .panelTop{min-height:55px;padding-inline:var(--fp);gap:var(--fs)}
+#formula26View .panelTop h2{white-space:nowrap}
+.f26-stack,.f26-row>*,.f26-line>*,.f26-grid>*{min-width:0}
+.f26-stack{container-type:inline-size}
+.f26-content{padding:0 var(--fp) var(--fp)}
+.f26-row,.f26-tools{display:flex;align-items:center;gap:var(--fs)}
+.f26-tools{padding:13px var(--fp);gap:13px;flex-wrap:wrap}
+.f26-tools select{width:clamp(175px,22vw,320px);background:#182d4c;border-color:#375784;font-weight:500;color:#e2ecff;padding:8px 12px}
+.f26-tools button{font-size:13px}
+.f26-tools button[data-f26=export] svg{transform:rotate(180deg)}
+.f26-tools .f26-save{color:#9dc6ff;border-color:#355c99;background:#19345b}
+.f26-delete,.f26-remove{color:#a0afc5;font-size:12px}
+.f26-delete:hover,.f26-remove:enabled:hover{color:#ff8e9b}
+.f26-remove{width:20px;height:30px}
+.f26-editor .panelTop{border-bottom:1px solid var(--line);margin-bottom:14px}
+.f26-editor .panelTop .seg button{font-size:14px;font-weight:500}
+.f26-group{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--fs)}
+.f26-group .f26-group{padding:10px 0 10px 12px;background:linear-gradient(90deg,#172941,#121c2b);border-left:2px solid #477cc2;border-radius:4px}
+.f26-group .f26-group .f26-group{border-left-color:#50b4b0;background:linear-gradient(90deg,#163140,#121c2b)}
+.f26-group .f26-group .f26-group .f26-group{border-left-color:#9071bf;background:linear-gradient(90deg,#262845,#121c2b)}
+.f26-group .link{padding:3px 5px;gap:3px;color:#87b9ff}
+.f26-group .link:enabled:hover{color:#d4e7ff}
+.f26-line{display:grid;grid-template-columns:minmax(110px,1.8fr) minmax(63px,.84fr) minmax(46px,.67fr) 54px minmax(81px,1.24fr) minmax(57px,.75fr) 20px;align-items:center;gap:8px;text-align:center;font-size:13px}
+.f26-head{font-size:12px;color:#94a9c8;margin-bottom:-4px}
+.f26-head span:first-child{text-align:left;padding-left:6px}
+.f26-line select,.f26-number{height:36px;padding:4px 7px}
+.f26-line select[name=op]{text-align:center;color:#aad1ff}
+.f26-line select[name=period]{color:#b9cce5}
+.f26-number{background:var(--in);border-radius:7px;border:1px solid #2d3d55;display:flex;align-items:center;padding-left:3px;gap:2px}
+.f26-number:focus-within{outline:1px solid var(--blue)}
+.f26-number input{padding:2px;text-align:center;background:none;outline:0;border:0;width:100%;font-size:13px}
+.f26-number input::-webkit-inner-spin-button{appearance:none}
+.f26-number small{flex:none}
+.f26-number:has(input:invalid){border-color:#bb6e45}
+.f26-note{justify-content:space-between;padding:13px 0}
+.f26-risk{border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:#bdcde5}
+.f26-risk .f26-number{width:92px;color:var(--txt)}
+.f26-risk small{margin-left:auto}
+.f26-scope .field{flex:1}
+.f26-scope :is(select,input){height:37px;padding:6px 9px}
+#f26Codes{display:block;width:100%;font-size:13px;resize:vertical;margin-top:12px}
+.f26-cta button{height:40px;padding-inline:15px}
+.f26-cta .primary{flex:1;font-size:14px;font-weight:500}
+#f26Error,#f26Stale{color:var(--gold);overflow-wrap:anywhere}
+#f26Error{background:#30281f;border-color:#54412b}
+.f26-progress{position:sticky;top:0;z-index:3;justify-content:space-between;box-shadow:0 5px 16px #080f1c99}
+.f26-summary{background:linear-gradient(118deg,#172f4c,#142338 75%)}
+.f26-summary .f26-content{padding-bottom:13px}
+.f26-summary .panelTop small{overflow-wrap:anywhere;text-align:right}
+#f26Preview>div{display:flex;gap:12px;padding-block:9px;align-items:baseline;line-height:1.9}
+#f26Preview>div+div{border-top:1px solid #2d4565}
+#f26Preview b{flex:none;font-weight:500;color:#90bcff}
+#f26Preview p{font-size:13px;color:#d2e1f8;overflow-wrap:anywhere;user-select:text}
+.f26-rule{font-size:13px;color:#b8d4fb;overflow-wrap:anywhere}
+.f26-stats{display:flex;justify-content:space-between;margin:14px 0 11px}
+.f26-stats small,.f26-info summary{color:#a1b6d3}
+.f26-stats b{display:block;font-size:23px;font-weight:600;margin-top:2px;line-height:1.35}
+.f26-stats>div:first-child b{color:#73b0ff}
+.f26-meter{height:5px;border-radius:4px;background:#283f5e;overflow:hidden}
+.f26-meter i{display:block;height:100%;border-radius:inherit;background:#549dff}
+.f26-info{font-size:12px;color:var(--muted);margin-top:11px;line-height:1.7}
+.f26-info summary{cursor:pointer}
+.f26-info summary:hover{color:#d1e4ff}
+.f26-filters{justify-content:space-between;padding:12px var(--fp)}
+.f26-grid{display:grid;grid-template-columns:minmax(74px,1.3fr) 1fr 1.1fr 1fr .84fr 58px 14px;gap:9px;align-items:center;padding-inline:var(--fp);text-align:right;font-size:13px}
+.f26-grid>*:first-child{text-align:left}
+.f26-cols{color:var(--muted);background:#0f1826;min-height:35px;font-size:12px}
+.f26-cols button{display:block;text-align:right;height:30px}
+.f26-cols button:first-child{text-align:left}
+.f26-stock+.f26-stock{border-top:1px solid var(--line)}
+.f26-stock summary{list-style:none;cursor:pointer;min-height:55px;padding-block:7px}
+.f26-stock summary:hover,.f26-stock[open] summary{background:#192c47}
+.f26-stock summary svg{color:var(--muted)}
+.f26-stock[open] summary svg{transform:rotate(180deg)}
+.f26-grid b,.f26-grid small{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f26-grid b{font-size:14px}
+.f26-count{color:#a2c6f9}
+.f26-evidence{padding:6px var(--fp) 12px;background:#0e1826;user-select:text;overflow-wrap:anywhere}
+.f26-evidence .f26-row{margin-top:9px}
+.f26-evidence .btn{padding:5px 10px}
+.f26-check{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding-block:8px;font-size:13px;color:#b8cce8}
+.f26-check+.f26-check{border-top:1px solid #203047}
+.f26-check>:nth-child(even){text-align:right}
+.f26-check small:nth-child(n+5){grid-column:1/-1;text-align:left}
+.f26-check em{display:inline-block;width:55px;font-style:normal}
+.f26-check b{font-weight:500;color:#edf3ff}
+.f26-met{color:#4dd6b9}
+#f26Dialog{padding:0;color:var(--txt);overflow-wrap:anywhere}
+#f26Dialog::backdrop{background:#050b16bb;backdrop-filter:blur(3px)}
+#f26Dialog .f26-row input{flex:1}
+#f26Dialog .pad>p{margin:12px 0;font-size:13px;color:#a9bfdd}
+.f26-catalog{max-height:53vh;overflow:auto;user-select:text}
+.f26-catalog>div{border-top:1px solid var(--line);padding:10px 6px}
+.f26-catalog b{font-weight:500;margin-right:12px}
+.f26-catalog p{font-size:13px;color:#adc1dd;margin-top:4px}
+@container(max-width:535px){
+  .f26-line{grid-template-columns:minmax(92px,1.8fr) 56px minmax(41px,.69fr) 43px minmax(72px,1.25fr) minmax(46px,.74fr) 16px;gap:4px;font-size:12px}
+  .f26-line select,.f26-number{padding-inline:4px}
+  .f26-number input{font-size:12px;padding:1px}
+  .f26-remove{width:16px}
+  .f26-group .f26-group{padding:7px 0 7px 7px}
+  .f26-risk .f26-number{width:75px}
+  .f26-grid{grid-template-columns:minmax(65px,1.25fr) 1fr 1.13fr .83fr 51px 13px;gap:5px;font-size:12px}
+  .f26-amount{display:none!important}
+  .f26-stats b{font-size:20px}
+  .f26-filters .seg button{padding-inline:8px}
+  .f26-evidence .btn{padding:5px 8px}
+  .f26-check{font-size:12px}
+  .f26-check em{width:45px}
+}
+@container(max-width:380px){
+  .f26-grid{grid-template-columns:minmax(65px,1.25fr) 1fr 1.1fr 52px 13px}
+  .f26-count,.f26-cols [data-val=passed]{display:none!important}
+  .f26-filters .seg button{padding-inline:6px}
+  .f26-evidence .f26-row{gap:7px}
+  .f26-evidence .btn{padding-inline:6px}
+  .f26-stats b{font-size:18px}
+}
+@media(max-width:1250px){
+  #formula26View{--fp:13px;--fs:8px}
+  .f26-tools{gap:9px;padding-block:10px}
+  .f26-tools select{width:185px;padding:6px 10px;font-size:13px}
+  .f26-tools .btn{padding:7px 10px}
+  .f26-cta button{padding-inline:11px}
+}
+@media(max-width:1110px){
+  .f26-layout{grid-template-columns:464px minmax(0,1fr)}
+  .f26-tools .btn{padding-inline:8px}
+  .f26-tools select{width:165px;flex:1}
+  .f26-tools .btn:is([data-f26=export],[data-f26=import]) svg{display:none}
+  .f26-tools .grow{display:none}
+}
+@media(max-width:993px){.f26-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:800px){
+  #formula26View{--fs:7px}
+  #formula26View .panelTop{min-height:44px}
+  .f26-editor .panelTop{margin-bottom:9px}
+  .f26-group .f26-group{padding-block:5px}
+  .f26-line[data-path]+.f26-group>.f26-head{display:none}
+  .f26-line select,.f26-number{height:32px}
+  .f26-note{padding:8px 0}
+  .f26-risk{padding-top:9px}
+  #formula26View .f26-scope .panelTop{display:none}
+  .f26-scope .f26-content{padding-block:10px}
+  .f26-scope .field{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:7px}
+  .f26-scope :is(select,input){padding-inline:6px}
+  .f26-scope :is(select,input),.f26-cta button{height:34px}
+  .f26-check{padding-block:6px}
+  .f26-filters{padding-block:9px}
+  .f26-stats{margin:9px 0}
+}

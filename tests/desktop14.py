@@ -1,0 +1,140 @@
+"""Exercise the 1.4 screens in a disposable profile, with networking disabled."""
+
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from main import QApplication, QTimer, Window
+from radar import demo
+
+SCRIPT = r"""
+(async()=>{
+  const el=q=>document.querySelector(q);
+  const check=(v,m)=>{if(!v) throw Error(m)};
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async test=>{
+    for(let n=0;n<125;n++){if(typeof test==='string'?el(test):test())return; await wait(100)}
+    throw Error('timeout '+test)
+  };
+  const click=async q=>{check(el(q),q);el(q).click();await wait(170)};
+  const nav=p=>click('aside [data-v="'+p+'"]');
+  const action=a=>click('[data-a="'+a+'"]');
+  const shot=async name=>{
+    check(el('main').scrollWidth <= el('main').clientWidth+1,'overflow '+name);
+    window.capture=name;await wait(350);
+  };
+  const main=()=>el('main').innerText;
+  try{
+    await until('.srMarketBar');
+    await shot('overview');
+    await nav('mood');await until('.mood-results');
+    check(main().includes('48 / 48'),'demo count');
+    await shot('mood');
+    await click('[data-mood=limitUp]');
+    check(main().includes('没有符合'),'empty filter');
+    await click('[data-mood=all]');
+    await click('.mood-results [data-a=detail]');
+    await until('#chart canvas');
+    check(el('.modal').innerText.includes('行业与概念'),'no concepts');
+    await action('close');
+    await nav('tools');await until('[data-a=runQuality]');
+    await action('runQuality');await until('[data-a=confirmRepair]');
+    check(main().includes('600519'),'no missing item');
+    await shot('quality');
+    await action('confirmRepair');await action('doRepair');
+    await until(()=>main().includes('修复完成'));
+    check(main().includes('修复 1 根') && main().includes('0 只待核对'),'repair readback');
+    await click('[data-v=backups]');
+    await action('localBackup');
+    await until(()=>main().includes('手动备份'));
+    await nav('settings');
+    el('[name=minScore]').value=82;
+    await click('[data-form=settings] .primary');
+    await nav('tools'); await until('[data-a=askRestore]');
+    await action('askRestore');await action('restoreBackup');
+    await until(()=>main().includes('恢复前副本'));
+    await nav('settings');
+    check(el('[name=minScore]').value==='75','restore did not revert config');
+    await nav('archive');await until('#archiveView');
+    check(main().includes('前往盘后扫描'),'archive initially empty');
+    await nav('sweep');await action('sweep');
+    await until('[data-a=reportInfo]');
+    await nav('archive');await until('[data-archive-evidence]');
+    await shot('archive');
+    await click('[data-archive-evidence]');await until('dialog[open]');
+    check(el('dialog').innerText.includes('评分依据'),'evidence');
+    await click('[data-archive-action=close]');
+    el('[data-archive-filter=code]').value='600519';
+    await click('[data-archive-action=search]');
+    check(el('#archiveView tbody')?.children.length===2,'archived both styles');
+    await nav('sector');
+    await until(()=>main().includes('行业') && !el('#srSnapshotProgress'));
+    await shot('sectors');
+    await click('[data-sec=kind][data-value=themes]');
+    await click('[data-sec=period][data-value="20"]');
+    check(el('[data-value="20"]').getAttribute('aria-pressed')==='true','rotation window');
+    await click('.sc-stock');
+    await until('#chart canvas');
+    await action('close');
+    await nav('tools');
+    await click('[data-v=health]');
+    await action('startLogin');
+    check(el('[data-a=startLogin]').getAttribute('data-v')==='off','temporary XDG startup enable');
+    await action('startLogin');
+    check(el('[data-a=startLogin]').getAttribute('data-v')==='on','temporary XDG startup disable');
+    window.outcome='OK';
+  }catch(e){
+    window.capture='problem';
+    window.outcome=e.message+' '+e.stack+' '+el('main').innerText.slice(0,520)+' '+el('#toast').innerText;
+  }
+})();
+"""
+
+if __name__ == "__main__":
+    with (
+        tempfile.TemporaryDirectory() as folder,
+        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector_feed,
+    ):
+        os.environ["XDG_CONFIG_HOME"] = folder
+        app = QApplication([])
+        win = Window(folder)
+        db = win.bridge.core.db.connection
+        with db:
+            db.execute(
+                "DELETE FROM bars WHERE code='600519' AND date=?", (demo.history("600519")[-11]["date"],)
+            )
+        win.resize(int(os.getenv("SR_TEST_WIDTH", "1440")), int(os.getenv("SR_TEST_HEIGHT", "960")))
+        win.show()
+        result = []
+        page = win.view.page()
+
+        def capture(res):
+            name, out = json.loads(res or '["",""]')
+            if name and os.getenv("SR_SHOTS"):
+                win.grab().save(str(Path(os.environ["SR_SHOTS"]) / (name + ".png")))
+            if out:
+                result.append(out)
+                win.quit()
+                return
+            QTimer.singleShot(100, poll)
+
+        def poll():
+            page.runJavaScript(
+                "(()=>{const name=window.capture||'';window.capture='';return JSON.stringify([name,window.outcome||''])})()",
+                capture,
+            )
+
+        QTimer.singleShot(900, lambda: page.runJavaScript(SCRIPT))
+        QTimer.singleShot(1100, poll)
+        QTimer.singleShot(52000, win.quit)
+        app.exec()
+        print(result)
+        assert result == ["OK"]
+        feed.assert_not_called()
+        sector_feed.assert_not_called()

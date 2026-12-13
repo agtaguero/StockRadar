@@ -1,0 +1,49 @@
+.studyFilters {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: 9px
+}
+
+.studyFilters button {
+  padding: 7px 8px;
+  gap: 9px;
+  border-radius: 6px;
+  color: #a6b4cb;
+  font-size: 13px
+}
+
+.studyFilters button:hover {
+  background: #182539;
+  color: var(--txt)
+}
+
+.studyFilters button[aria-pressed=true] {
+  background: #213e68;
+  color: #91beff;
+  font-weight: 600
+}
+
+.studyFilters .num {
+  font-size: 14px;
+  font-weight: 600
+}
+
+@media(max-width:1120px) {
+  .history :is(th, td) {
+    padding-inline: 5px;
+    font-size: 12px
+  }
+
+  .history :is(th, td):first-child {
+    padding-left: 13px
+  }
+
+  .history :is(th, td):last-child {
+    padding-right: 13px
+  }
+}

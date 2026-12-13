@@ -1,0 +1,309 @@
+#main>.stack:has(>#report16View) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#main>.stack:has(>#report16View)>:not(#report16View) {flex: none}
+#report16View {
+  --r16-edge: clamp(14px, 1.4vw, 22px);
+  --r16-gap: clamp(10px, 1.45vh, 16px);
+  --r16-accent: #67a9ff;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--r16-gap);
+  min-height: 0;
+  min-width: 0;
+}
+#report16View :focus-visible {outline-offset: -1px}
+#report16View .seg button {padding: 4px 10px}
+.r16-overview {
+  flex: none;
+  background: radial-gradient(ellipse at top left, #1a3658, transparent 60%), var(--panel);
+}
+.r16-kpis {
+  display: grid;
+  grid-template-columns: 1.05fr repeat(4, 1fr) 1.28fr;
+  padding-block: clamp(12px, 1.8vh, 21px);
+}
+.r16-kpis>div {min-width: 0; padding-inline: var(--r16-edge)}
+.r16-kpis>div+div {border-left: 1px solid #2a3c54}
+.r16-kpis small {color: #a5bad7}
+.r16-kpis strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(17px, 1.54vw, 26px);
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -.6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r16-kpis>div:first-child strong {font-size: clamp(19px, 1.7vw, 28px)}
+#r16Rules {color: #a7bdd9; font-size: 12px}
+#r16Rules summary,
+#r16Rules summary span,
+.r16-heading,
+.r16-heading h2,
+.r16-key,
+.r16-key span,
+.r16-toolbar,
+.r16-tabs,
+.r16-pager {
+  display: flex;
+  align-items: center;
+}
+#r16Rules summary {
+  padding: 10px var(--r16-edge);
+  gap: clamp(13px, 1.7vw, 28px);
+  list-style: none;
+  cursor: pointer;
+  border-top: 1px solid var(--line);
+  background: #0c162379;
+}
+#r16Rules summary span {gap: 6px}
+#r16Rules .r16-expand {color: #82b5ff}
+#r16Rules summary:hover .r16-expand {color: #c4ddff}
+#r16Rules[open] .r16-expand svg {transform: rotate(180deg)}
+.r16-notes {
+  padding: 8px var(--r16-edge) 12px;
+  max-height: 24vh;
+  line-height: 1.95;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.r16-notes b {font-weight: 500; color: var(--txt); margin-right: 6px}
+.r16-analysis {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(326px, 1fr);
+  grid-template-rows: clamp(252px, 33.5vh, 380px);
+  gap: var(--r16-gap);
+}
+#r16Plot, #r16Regimes, #r16Records {display: flex; flex-direction: column}
+.r16-heading {
+  flex: none;
+  padding-inline: var(--r16-edge);
+  height: clamp(48px, 6.2vh, 61px);
+  gap: clamp(12px, 1.5vw, 26px);
+}
+.r16-heading h2 {gap: 7px}
+.r16-heading h2 svg {color: var(--blue)}
+.r16-heading .seg, .r16-heading small {margin-left: auto}
+.r16-key {
+  font-size: 12px;
+  color: #b8c8de;
+  gap: 15px;
+}
+.r16-key span {gap: 6px}
+.r16-key span:before {content: ''; width: 17px; border-top: 2px solid var(--r16-accent)}
+.r16-key .r16-benchmark:before {border-color: var(--gold); border-top-style: dashed}
+#r16Plot:has(.r16-dd) {--r16-accent: #30ccac}
+#r16Chart {
+  position: relative;
+  flex: 1;
+  margin: 10px calc(var(--r16-edge) + 7px) 36px 78px;
+  cursor: crosshair;
+  color: var(--r16-accent);
+  touch-action: pan-y;
+}
+#r16Chart:focus-visible {outline: 1px solid #4684d6}
+#r16Chart>* {position: absolute; pointer-events: none}
+#r16Chart>svg {inset: 0; overflow: visible}
+#r16Chart .r16-benchmark {color: var(--gold)}
+.r16-gridline, .r16-dates {
+  width: 100%;
+  color: #8fa3be;
+  font: 11px Inter, 'DejaVu Sans', sans-serif;
+}
+.r16-gridline {border-top: 1px dashed #2b3c51}
+.r16-base {border-top: 1px solid #475a74}
+.r16-gridline span {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.r16-dates {bottom: -10px}
+.r16-dates span {position: absolute; white-space: nowrap; transform: translateX(-50%)}
+.r16-dates span:first-child:not(:only-child) {transform: none}
+.r16-dates span:last-child:not(:only-child) {transform: translateX(-100%)}
+.r16-point {
+  position: absolute;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid var(--panel);
+  background: currentColor;
+  box-shadow: 0 0 0 2px #7cbfff26;
+}
+#r16Cursor {height: 100%; width: 1px; border-left: 1px dashed #a8bad6}
+#r16Cursor i {border-color: #e3f0ff; width: 9px; height: 9px; left: -1px}
+#r16Tooltip {
+  z-index: 1;
+  top: 0;
+  width: max-content;
+  min-width: 182px;
+  padding: 8px 11px;
+  color: #a4b6cf;
+  background: #0c1524f2;
+  border: 1px solid #405574;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px #030c20a6;
+  font-size: 12px;
+  line-height: 1.8;
+}
+#r16Tooltip>div {display: flex; justify-content: space-between; gap: 12px}
+#r16Tooltip>div:first-child {border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px}
+#r16Tooltip b, #r16Tooltip strong {color: var(--txt); font-weight: 500}
+#r16Tooltip>div:nth-child(3) b {color: #86bcff}
+#r16Tooltip>div:nth-child(4) b {color: var(--gold)}
+.r16-chartstats {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 1.13fr 1fr;
+  gap: 5px;
+  flex: none;
+  padding: 10px var(--r16-edge) 11px;
+  border-top: 1px solid var(--line);
+  background: #0c162355;
+}
+.r16-chartstats>div {min-width: 0}
+.r16-chartstats b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  margin-top: 2px;
+}
+#r16Regimes .r16-heading {gap: 7px}
+#r16Regimes .tablewrap {flex: 1}
+#r16Regimes table {height: 100%; font-size: 12px}
+#r16Regimes :is(th, td) {padding-inline: 5px}
+#r16Regimes :is(th, td):first-child {padding-left: var(--r16-edge)}
+#r16Regimes :is(th, td):last-child {padding-right: var(--r16-edge)}
+#r16Regimes th {height: 33px}
+#r16Regimes td {height: 30px}
+#r16Regimes button {font-size: 13px; gap: 1px}
+#r16Regimes button svg {color: var(--muted)}
+#r16Regimes tr:has(button:enabled) {cursor: pointer}
+#r16Regimes tr:has(button:enabled):hover button, #r16Regimes .r16-selected button {color: #93c3ff}
+#r16Regimes tr:has(button:disabled) {color: var(--muted)}
+#r16Regimes button:disabled {opacity: 1}
+.r16-rate {
+  display: inline-block;
+  padding: 3px 0;
+  min-width: 44px;
+  background: linear-gradient(to right, var(--r16-accent) var(--r16-p), #293951 var(--r16-p)) bottom/100% 2px no-repeat;
+}
+.r16-caption {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 10px var(--r16-edge);
+  color: #a4b5cf;
+}
+#r16Records {
+  flex: 1;
+  min-height: 166px;
+}
+#r16Records>.empty {flex: 1; padding-block: 20px}
+.r16-toolbar {
+  flex: none;
+  gap: 10px;
+  padding: 0 var(--r16-edge);
+  min-height: clamp(48px, 6.2vh, 60px);
+}
+.r16-tabs {align-self: stretch; gap: clamp(12px, 1.6vw, 25px)}
+.r16-tabs button {
+  color: #a7bad5;
+  font-weight: 500;
+  align-self: stretch;
+  border-bottom: 2px solid transparent;
+  padding-top: 2px;
+}
+.r16-tabs button:hover, .r16-tabs button[aria-pressed=true] {color: #86b9ff}
+.r16-tabs button[aria-pressed=true] {border-bottom-color: var(--blue)}
+.r16-tabs small {font-size: 11px; font-weight: 400}
+.r16-toolbar .seg, .r16-toolbar .tag {margin-left: 10px}
+.r16-pager {gap: 7px; font-size: 12px; white-space: nowrap}
+.r16-pager .btn {padding: 6px; border-radius: 6px}
+.r16-pager button:first-child svg {transform: rotate(180deg)}
+.r16-pager input {padding: 4px 2px; width: 45px; text-align: center; border-radius: 6px}
+.r16-pager input::-webkit-inner-spin-button {appearance: none}
+.r16-table {flex: 1; scrollbar-gutter: stable; scroll-padding-top: 36px}
+.r16-table:focus-visible {outline: 1px solid var(--blue)}
+.r16-table th {position: sticky; top: 0; z-index: 1}
+.r16-table td {height: 51px}
+.r16-table td small, .r16-table .stockcode {display: block; margin-top: 0}
+.r16-table :is(th, td):last-child {width: 30px; padding-inline: 0 10px}
+.r16-table .link {padding: 5px; color: #7293bc}
+.r16-table tr:hover .link {color: #86baff}
+.r16-table tbody tr {cursor: pointer}
+#report16View tr.r16-selected {background: #1a3151; box-shadow: inset 2px 0 var(--blue)}
+.r16-table .stockname, .r16-reason {
+  display: block;
+  max-width: clamp(92px, 12vw, 200px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r16-reason {margin-left: auto; max-width: 23vw}
+#r16Detail {padding: 0; color: var(--txt)}
+#r16Detail::backdrop {background: #030916bb; backdrop-filter: blur(4px)}
+#r16Detail dl {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin-top: 0}
+#r16Detail dl>div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  font-size: 13px;
+  gap: 10px;
+}
+#r16Detail dt {color: var(--muted)}
+#r16Detail dd {margin: 0}
+#r16Detail .notice {margin-bottom: 7px}
+@media(max-width: 1250px) {
+  .r16-analysis {grid-template-columns: minmax(0, 1.8fr) minmax(326px, 1fr)}
+  .r16-heading h2 {font-size: 15px}
+  #r16Regimes :is(th, td) {padding-inline: 3px}
+  #r16Regimes :is(th, td):first-child {padding-left: 11px}
+  #r16Regimes :is(th, td):last-child {padding-right: 11px}
+  #r16Regimes button, .r16-table :is(th, td), .r16-table .stockname {font-size: 12px}
+  .r16-table :is(th, td) {padding-inline: 6px}
+  .r16-table :is(th, td):first-child {padding-left: 13px}
+  .r16-tabs button {font-size: 13px; gap: 4px}
+  #report16View .seg button {padding: 4px 8px}
+}
+@media(max-width: 1120px) {
+  .r16-kpis>div {padding-inline: 11px}
+  .r16-kpis>div:last-child strong {font-size: 16px}
+  .r16-key {gap: 8px}
+  .r16-key span {gap: 4px}
+  .r16-key span:before {width: 12px}
+  #r16Chart {margin-left: 67px}
+  #r16Tooltip {font-size: 11px; min-width: 163px}
+  .r16-heading {gap: 10px}
+  .r16-heading h2 {gap: 5px}
+  .r16-chartstats b {font-size: 13px}
+  .r16-toolbar, .r16-pager {gap: 5px}
+  .r16-tabs {gap: 11px}
+  .r16-toolbar .seg, .r16-toolbar .tag {margin-left: 5px}
+  .r16-reason {max-width: 17vw}
+  .r16-gridline, .r16-dates {font-size: 10px}
+  .r16-table :is(th, td) {padding-inline: 4px}
+}
+@media(max-height: 800px) {
+  .r16-kpis {padding-block: 10px}
+  .r16-kpis strong {margin-top: 3px}
+  #r16Rules summary {padding-block: 7px}
+  .r16-heading, .r16-toolbar {min-height: 44px; height: 44px}
+  .r16-chartstats {padding-block: 5px 7px}
+  .r16-chartstats b {margin-top: 0}
+  #r16Chart {margin-block: 7px 29px}
+  #r16Regimes th {height: 30px}
+  .r16-caption {padding-block: 7px}
+  .r16-table td {height: 45px}
+  .r16-table th {height: 31px}
+  #r16Tooltip {line-height: 1.6; padding-block: 6px}
+}

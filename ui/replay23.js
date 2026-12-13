@@ -1,0 +1,394 @@
+/* The bridge owns the hidden bars, fills and training account. */
+(() => {
+  'use strict';
+  const ui=()=>window.RadarUI, $=id=>document.getElementById(id);
+  const root=()=>$('replay23View'), esc=s=>ui().esc(s), fmt=(n,d=2)=>ui().fmt(n,d);
+  const icon=(name,size=16)=>ui().icon(name,size);
+  const tone=n=>n>0?'up':n<0?'dn':'dim';
+  const pct=n=>`<b class="num ${tone(n)}">${ui().pct(n)}</b>`;
+  const act=(key,text,cls='link',value='',disabled=false)=>
+    `<button type="button" data-rp23="${key}" data-val="${esc(value)}" class="${cls}" ${disabled?'disabled':''}>${text}</button>`;
+  const caption=(key,text,extra='')=>`<div class="panelTop"><h2>${icon(key,18)}${text}</h2>${extra}</div>`;
+  const meter=n=>`<div class="rp-meter"><i style="width:${Math.max(0,Math.min(100,n))}%"></i></div>`;
+  const fields=rows=>`<div class="rp-fields">${rows.map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>`;
+  const actions={buy:'买入',sell:'卖出',hold:'观望'};
+  const relative=day=>`T${day>0?'+':''}${day||''}`;
+  const palette=[[5,'#ffc568'],[10,'#74adff'],[20,'#cb9cff']];
+  let state;
+  window.resetReplay23=()=>{
+    root()?.replaceChildren();
+    state={home:null,game:null,error:'',busy:false,limit:60,confirm:false,
+      form:{source:'random',code:'',days:10,cash:100000,start:'',end:''},qty:100,reason:''};
+  };
+  window.resetReplay23();
+
+  function setup(){
+    const {home:h,form:p}=state;
+    const chosen=p.source==='stock';
+    const group=(op,selected,choices)=>`<div class="seg">${choices.map(([k,label])=>
+      act(op,label,k===selected?'on':'',k)).join('')}</div>`;
+    const source=group('source',p.source,[['random','随机盲盘'],['watch','我的自选'],['stock','指定股票']]);
+    const list=p.source==='watch'?h.watch:h.stocks;
+    const count=list.length;
+    const limit=h.demo?100:120;
+    const tip=count?`已收录 ${fmt(count,0)} 只股票的日线，随机抽取连续有效区间。`:
+      p.source==='watch'?'暂无可用自选，可切换到随机盲盘。':'暂无本地日线，请先到数据中心补齐历史。';
+    return `<section class="panel rp-setup"><div class="rp-guide">
+        <span class="rp-eyebrow">${icon('eyeoff')} K 线盲盘训练</span>
+        <h2>只看当下，逐日决策</h2>
+        <p>隐藏股票身份、交易日期和后续行情。用独立虚拟资金，检验自己的买卖判断。</p>
+        <ol><li><b>看盘</b> 从 ${fmt(h.warmup,0)} 根已收盘日线开始，看量价与均线。</li>
+          <li><b>决策</b> 记录理由，按次日开盘模拟撮合，计入费用和滑点。</li>
+          <li><b>复盘</b> 揭晓标的，对比买入持有收益，回看每笔交易。</li></ol>
+        <small>${icon('database',14)} ${h.demo?'模拟数据 · 仅供练习':'联网库 · 仅读本地日线'} ${h.first&&h.last?'　'+esc(h.first)+' 至 '+esc(h.last):''}</small>
+      </div>
+      <form id="rpSetup" autocomplete="off">
+        <div class="line"><h2>新建训练</h2>${source}</div>
+        ${chosen?`<input aria-label="股票代码" name="code" placeholder="输入六位股票代码" pattern="[0-9]{6}" list="rpStocks" maxlength="6" value="${esc(p.code)}" required>
+          <datalist id="rpStocks">${h.stocks.map(q=>`<option value="${esc(q.code)}">${esc(q.name)}</option>`).join('')}</datalist>`:
+          `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}
+        <div class="line"><label for="rpDays">交易日数</label>
+          ${group('preset',Number(p.days),[[10,'短线 · 10 日'],[60,'波段 · 60 日']])}
+          <input id="rpDays" name="days" type="number" value="${esc(p.days)}" min="5" max="${limit}" required></div>
+        <label class="line">初始资金（元）<input name="cash" type="number" value="${esc(p.cash)}" min="1000" max="100000000" step="0.01" required></label>
+        <div><small>交易区间（可选，留空随机）</small><div class="line rp-dates">
+          <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}"> 至
+          <input name="end" type="date" aria-label="最晚交易日" value="${esc(p.end)}"></div></div>
+        <button class="primary" type="submit" ${!chosen&&!count?'disabled':''}>开始训练 ${icon('right')}</button>
+      </form></section>`;
+  }
+
+  function history(){
+    const h=state.home;
+    return `<section class="panel">${caption('record','训练记录',act('refresh',icon('refresh',14)+' 刷新'))}
+      ${h.history.map(g=>`<div class="rp-history">
+        <span>${ui().tag(g.finished?'已结算':'进行中',g.finished?'':'good')}　#${esc(g.id)}</span>
+        <span>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',14)+' 匿名标的'}
+          <small>${g.finished?esc(g.start)+' 至 '+esc(g.end):'结算后揭晓'}</small></span>
+        <div>${fmt(g.step,0)} / ${fmt(g.days,0)} 日${meter(g.step*100/g.days)}</div>
+        <span>${pct(g.returnPct)}<small>训练收益</small></span>
+        <small>上次更新<br>${esc(g.updated)}</small>
+        ${act('open',g.finished?'查看复盘':'继续训练',g.finished?'btn':'primary',g.id)}
+      </div>`).join('')||'<div class="rp-blank">暂无训练记录。每次决策都会自动保存，可随时回来继续。</div>'}
+      ${h.hasMore?act('more','加载更多','rp-more link'):''}</section>`;
+  }
+
+  // Draw only the revealed sequence. Moving averages use all known bars even when zoomed.
+  function chart(g){
+    const bar=g.bars.at(-1), prev=g.bars.at(-2);
+    return `<section class="panel rp-chart">
+      <div class="line"><div class="flex"><b class="rp-price num">${fmt(bar.close)}</b>${pct(100*(bar.close/prev.close-1))}<small>收盘</small></div>
+        <div class="seg">${[[30,'30 日'],[60,'60 日'],[0,'全部']].map(([k,v])=>act('range',v,state.limit===k?'on':'',k)).join('')}</div></div>
+      <div id="rpQuote" class="rp-info"></div><div id="rpMA" class="rp-info"></div>
+      <div class="rp-plot"><canvas tabindex="0" id="rpChart" aria-label="日 K 线和成交量，移动指针或按左右方向键查看明细"></canvas></div>
+      <div class="rp-info"><small><b class="up">B</b> 买入　<b class="dn">S</b> 卖出</small>
+        <small>${g.finished?'移动光标查看日期和成交明细':'T 为决策起点，T+1 为首个执行日'}</small></div>
+      </section>`;
+  }
+
+  function mountChart(){
+    const canvas=$('rpChart');
+    if(!canvas||!state.game)return;
+    const g=state.game, all=g.bars;
+    const bars=all.slice(-state.limit), offset=all.length-bars.length;
+    const ma=palette.map(([n,color])=>{
+      let sum=0;
+      const values=all.map((b,i)=>{
+        sum+=b.close-(all[i-n]?.close||0);
+        return i>=n-1?sum/n:null;
+      }).slice(offset);
+      return {n,color,values};
+    });
+    const trades=new Map(g.decisions.filter(d=>d.fill?.ok).map(d=>[d.step,d]));
+    const label=b=>g.finished?b.date:relative(b.day);
+    const vol=b=>b.volume>=1e6?fmt(b.volume/1e6)+' 万手':fmt(b.volume/100,0)+' 手';
+    const ctx=canvas.getContext('2d'), w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const scale=window.devicePixelRatio||1;
+    canvas.width=w*scale;canvas.height=h*scale;
+    ctx.scale(scale,scale);
+    const right=w-66, dx=(right-10)/bars.length, width=Math.max(1,Math.floor(dx*.66));
+    const prices=ma.flatMap(m=>m.values.filter(v=>v!=null));
+    const high=Math.max(...bars.map(b=>b.high),...prices), low=Math.min(...bars.map(b=>b.low),...prices);
+    const pad=Math.max((high-low)*.12,.02), top=high+pad, bottom=Math.max(0,low-pad);
+    const base=h-26, sep=Math.floor(base*.76), maxVol=Math.max(1,...bars.map(b=>b.volume));
+    const x=i=>Math.floor(5+dx*(i+.5))+.5;
+    const y=v=>9+(top-v)/(top-bottom)*(sep-18);
+    const text=(t,x,y,c='#91a5bf',align='left')=>{
+      ctx.fillStyle=c;ctx.textAlign=align;ctx.fillText(t,x,y);
+    };
+    const line=(a,b,c,d,color='#28374c',dash=[])=>{
+      ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(a,b);
+      ctx.lineTo(c,d);ctx.stroke();ctx.setLineDash([]);
+    };
+    const badge=(s,cy,color)=>{
+      ctx.fillStyle=color;ctx.fillRect(right,cy-10,w-right,20);
+      text(s,(w+right)/2,cy,'#fff','center');
+    };
+    let cursor=-1;
+    function paint(at=-1,py=0){
+      cursor=at;
+      const focus=at<0?bars.length-1:at, b=bars[focus];
+      $('rpQuote').innerHTML=`<b>${esc(label(b))}</b>${[['开',b.open],['高',b.high],['低',b.low],['收',b.close]].map(
+        ([k,p])=>`<span>${k} <strong>${fmt(p)}</strong></span>`).join('')}<span>量 <strong>${vol(b)}</strong></span>`;
+      const trade=trades.get(b.day);
+      $('rpMA').innerHTML=ma.map(m=>`<span style="color:${m.color}">MA${m.n}　${fmt(m.values[focus])}</span>`).join('')+
+        (trade?`<span>${actions[trade.action]} ${fmt(trade.fill.qty,0)} 股 @ ${fmt(trade.fill.price)}</span>`:'');
+      ctx.clearRect(0,0,w,h);ctx.font='11px Inter, sans-serif';ctx.textBaseline='middle';
+      for(let j=0;j<=4;j++){
+        const price=top-(top-bottom)*j/4, sy=Math.round(y(price))+.5;
+        line(0,sy,right,sy);text(price.toFixed(2),right+8,sy);
+      }
+      const stride=Math.ceil((g.finished?86:65)/dx);
+      bars.forEach((v,i)=>{
+        const cx=x(i);
+        if((bars.length-i-1)%stride===0&&cx>=(g.finished?32:16)){
+          line(cx,8,cx,base,'#1f2e43');
+          text(label(v),cx,base+15,'#92a6bf','center');
+        }
+        if(v.day===0)line(cx,8,cx,base,'#7386a5',[3,4]);
+        const color=v.close>v.open?'#ff646f':v.close<v.open?'#22c99d':'#8fa1bd';
+        line(cx,y(v.high),cx,y(v.low),color);
+        ctx.fillStyle=color;
+        ctx.fillRect(Math.round(cx-width/2),y(Math.max(v.open,v.close)),width,Math.max(1,Math.abs(y(v.close)-y(v.open))));
+        ctx.globalAlpha=.7;
+        ctx.fillRect(Math.round(cx-width/2),base,width,-Math.max(1,(base-sep-10)*v.volume/maxVol));
+        ctx.globalAlpha=1;
+      });
+      line(0,base+.5,right,base+.5);
+      text('成交量',right+8,sep+12);
+      text(vol({volume:maxVol}),right+8,sep+29);
+      ma.forEach(m=>{
+        ctx.strokeStyle=m.color;ctx.lineWidth=1.4;ctx.beginPath();
+        m.values.forEach((v,i)=>{if(v!==null)ctx.lineTo(x(i),y(v));});
+        ctx.stroke();ctx.lineWidth=1;
+      });
+      const last=bars.at(-1).close;
+      line(0,y(last),right,y(last),'#588acc',[4,4]);
+      if(at<0||Math.abs(py-y(last))>20)badge(last.toFixed(2),y(last),'#315f9a');
+      ctx.font='bold 11px sans-serif';
+      const marks=bars.flatMap((v,i)=>{
+        const t=trades.get(v.day);
+        if(!t)return [];
+        const buy=t.action==='buy';
+        return [{buy,i,cy:buy?y(v.low)+12:y(v.high)-12}];
+      });
+      marks.forEach(({buy,i,cy})=>{
+        // Dense runs of fills use arrows, with the exact fill always in the hover legend.
+        const dense=dx<17&&marks.some(m=>m.i!==i&&Math.abs(m.i-i)*dx<17&&Math.abs(m.cy-cy)<17);
+        ctx.fillStyle=buy?'#ff7980':'#35dcad';ctx.beginPath();
+        if(dense){
+          const radius=Math.min(4,dx*.45), shift=buy?4:-4;
+          ctx.moveTo(x(i),cy-shift);ctx.lineTo(x(i)-radius,cy+shift);ctx.lineTo(x(i)+radius,cy+shift);
+        }else ctx.arc(x(i),cy,8,0,2*Math.PI);
+        ctx.fill();
+        if(!dense)text(buy?'B':'S',x(i),cy,'#0b1422','center');
+      });
+      if(at>=0){
+        line(x(at),7,x(at),base,'#9cb4d4',[4,3]);
+        line(0,py,right,py,'#9cb4d4',[4,3]);
+        if(py>=9&&py<=sep-9)badge((top-(py-9)*(top-bottom)/(sep-18)).toFixed(2),py,'#536781');
+      }
+    }
+    canvas.onpointermove=e=>paint(Math.max(0,Math.min(bars.length-1,Math.floor((e.offsetX-5)/dx))),e.offsetY);
+    canvas.onpointerleave=canvas.onblur=()=>paint();
+    canvas.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key)||!root()||ui().here()!=='replay23')return;
+      e.preventDefault();
+      const i=Math.max(0,Math.min(bars.length-1,(cursor<0?bars.length-1:cursor)+(e.key==='ArrowLeft'?-1:1)));
+      paint(i,y(bars[i].close));
+    };
+    paint();
+  }
+
+  function drawdown(g){
+    let peak=g.initial, loss=0;
+    for(const p of g.curve){
+      peak=Math.max(peak,p.equity);
+      loss=Math.max(loss,100*(1-p.equity/peak));
+    }
+    return fmt(loss)+'%';
+  }
+  function estimate(g){
+    const amount=Number(state.qty)*g.bars.at(-1).close;
+    return amount>0?`按收盘估算 ${fmt(amount)} 元${amount>g.cash?' · 超出现金':''}`:'请输入正整数股数';
+  }
+  function decide(g){
+    const position=g.equity>0?100*(g.equity-g.cash)/g.equity:0;
+    return `<section class="panel rp-side">
+      <div class="line"><small>总资产（元）</small>${pct(g.returnPct)}</div>
+      <strong class="rp-price num">${fmt(g.equity)}</strong>
+      ${fields([['可用现金',fmt(g.cash)],['持仓股数',fmt(g.shares,0)],['累计盈亏',`<span class="${tone(g.pnl)}">${fmt(g.pnl)}</span>`],['最大回撤',drawdown(g)]])}
+      <div class="line"><small>当前仓位</small>${meter(position)}<b class="${position>80?'gold':''}">${fmt(position,1)}%</b></div>
+      <div class="rp-order" ${state.confirm?'inert':''}>
+        <div class="line"><label for="rpQty">委托股数</label>
+          ${act('size','¼ 资金','link','quarter')}${act('size','½ 资金','link','half')}${act('size','全部持仓','link','all',!g.shares)}</div>
+        <input type="number" id="rpQty" min="1" max="1000000000" step="1" required value="${esc(state.qty)}">
+        <small id="rpEstimate">${estimate(g)}</small>
+        <textarea id="rpReason" rows="2" maxlength="500" aria-label="决策理由" placeholder="决策理由、止损条件（可选）">${esc(state.reason)}</textarea>
+        <div class="rp-buttons">${act('buy','买入','rp-buy')}${act('sell','卖出','rp-sell','',!g.shares)}${act('hold','观望','btn')}</div>
+        <small>主板、创业板按 100 股递增，科创板 200 股起。次日开盘撮合，未成交也推进。估算不含费用、滑点及跳空。</small>
+      </div></section>`;
+  }
+
+  function curve(g){
+    const values=g.curve;
+    const all=values.flatMap(v=>[v.returnPct,v.benchmarkPct]);
+    const max=Math.max(...all,0), min=Math.min(...all,0);
+    const y=v=>81-74*(v-min)/(max-min||1);
+    const path=(field,color)=>`<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"
+      points="${values.map(p=>`${p.step*300/Math.max(1,g.step)},${y(p[field])}`).join(' ')}"/>`;
+    return `<svg class="rp-curve" role="img" aria-label="训练收益与买入持有基准走势" viewBox="0 0 300 90" preserveAspectRatio="none">
+      <path d="M0 ${y(0)} H300" stroke="#475a77" stroke-dasharray="4 3"/>
+      ${path('benchmarkPct','#ffbd55')}${path('returnPct','#659fff')}</svg>`;
+  }
+  function settlement(g){
+    const rejected=g.decisions.filter(d=>d.fill&&!d.fill.ok).length;
+    const fills=g.decisions.filter(d=>d.fill?.ok).length;
+    return `<section class="panel rp-side">
+        <div class="line"><h2>结算复盘</h2>${ui().tag(g.step<g.days?'提前结束':'已完成','good')}</div>
+        <div class="line rp-result"><small>累计盈亏（元）</small><b class="${tone(g.pnl)}">${fmt(g.pnl)}</b></div>
+        ${fields([['期末资产',fmt(g.equity)],['最大回撤',drawdown(g)],['交易费用',fmt(g.fees)],['滑点成本',fmt(g.slippage)]])}
+        <div class="line"><span class="blue">训练收益</span>${pct(g.returnPct)}</div>
+        <div class="line"><span class="gold">买入持有</span>${pct(g.benchmarkPct)}</div>
+        ${curve(g)}
+        <div class="line"><b>超额收益</b>${pct(g.excessPct)}</div>
+        <small>基准按首日开盘买入、末日收盘估值，不计费用。剩余 ${fmt(g.shares,0)} 股按收盘价计值。</small>
+        <p>成交 ${fills} 笔，未成交 ${rejected} 笔。${rejected?'请核对下方未成交原因。':fills?'回看买卖点，核对决策理由与实际执行。':'本局全程空仓，可对照基准回看观望时机。'}</p>
+        ${act('home','再练一局','primary')}</section>`;
+  }
+  function fillText(d){
+    const f=d.fill;
+    if(!f)return '未交易';
+    if(!f.ok)return `<span class="gold">未成交 · ${esc(f.reason)}</span>`;
+    return `${fmt(f.qty,0)} 股 × ${fmt(f.price)} 元<small>费用 ${fmt(f.fees)}　滑点 ${fmt(f.slippage)}</small>`;
+  }
+  function log(g){
+    return `<section class="panel">${caption('diary20','决策记录',`<small>按执行日倒序　·　初始资金 ${fmt(g.initial)} 元</small>`)}
+      ${g.decisions.slice().reverse().map(d=>`<div class="rp-log">
+        <span>${g.finished?esc(g.bars.find(b=>b.day===d.step)?.date):relative(d.step)}
+          <small>收盘 ${fmt(d.close)}</small></span>
+        <span class="${d.action==='buy'?'up':d.action==='sell'?'dn':'dim'}">${actions[d.action]}${d.qty?' '+fmt(d.qty,0)+' 股':''}</span>
+        <span>${fillText(d)}</span>
+        <span>资产 ${fmt(d.equity)}<small>持仓 ${fmt(d.shares,0)} 股</small></span>
+        <span class="rp-note">${esc(d.reason||'未记录理由')}</span>
+      </div>`).join('')||'<div class="rp-blank">还没有决策。选择买入、卖出或观望后，将在这里记录执行结果。</div>'}</section>`;
+  }
+  function session(g){
+    const last=g.decisions.at(-1);
+    return `<div class="rp-title">
+        ${act('home',icon('undo')+' 训练记录','btn')}
+        <h2>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',18)+' 匿名标的'} <small>#${esc(g.id)}</small></h2>
+        ${g.finished?`<small>${esc(g.start)} 至 ${esc(g.end)}</small>`:ui().tag(g.demo?'模拟数据':'本地日线')}
+        <div class="grow"></div>
+        <span>已完成 <b>${fmt(g.step,0)} / ${fmt(g.days,0)}</b> 日</span>${meter(g.step*100/g.days)}
+        ${g.finished?'':act('finish','提前结算','link','',!g.step)}
+      </div>
+      ${state.confirm?`<div class="notice line">按当前收盘估值结算，之后无法继续本局。${act('cancel','取消','btn')}${act('confirm','确认结算','primary')}</div>`:''}
+      <div class="rp-grid">${chart(g)}${g.finished?settlement(g):decide(g)}</div>
+      ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${actions[last.action]}　${fillText(last)}</div>`:''}
+      ${log(g)}`;
+  }
+  function markup(){
+    return `<div id="rpError" role="alert" ${state.error?'':'hidden'}>${esc(state.error)} ${act('refresh','重新加载')}</div>`+
+      (state.game?session(state.game):state.home?setup()+history():state.error?'':'<div class="empty">正在读取本地日线…</div>');
+  }
+  function render(){
+    if(!root())return;
+    root().innerHTML=markup();
+    root().inert=state.busy;
+    if(state.game)mountChart();
+  }
+  async function request(op,args={}){
+    const s=state;
+    if(s.busy)return;
+    s.busy=true;s.error='';
+    if(root())root().inert=true;
+    try{
+      const result=await ui().call(op,{...args,mode:ui().state().mode});
+      if(s!==state)return;
+      if(op==='replayHome'){
+        if(args.before)result.history=s.home.history.concat(result.history);
+        s.home=result;s.game=null;
+      }else{
+        if(s.game?.id!==result.id){s.qty=100;s.limit=60;s.reason='';}
+        if(op==='replayStep')s.reason='';
+        if(result.finished)s.limit=0;
+        s.game=result;
+      }
+      s.confirm=false;
+      if(root()&&!args.before)$('main').scrollTop=0;
+    }catch(err){
+      if(s!==state)return;
+      s.error=err.message;
+      if(root())$('main').scrollTop=0;
+    }finally{
+      s.busy=false;
+      if(s===state)render();
+    }
+  }
+  window.replay23Page=()=>{
+    requestAnimationFrame(mountChart);
+    return `<div id="replay23View">${markup()}</div>`;
+  };
+  window.enterReplay23=({code,id}={})=>{
+    if(code){
+      window.resetReplay23();
+      Object.assign(state.form,{source:'stock',code:String(code)});
+      render();
+    }
+    if(id)return request('replayGet',{id:Number(id)});
+    if(!state.game)return request('replayHome');
+  };
+  window.receiveReplay23=msg=>{
+    if(root()&&msg.state&&!state.home&&!state.game&&!state.busy)request('replayHome');
+  };
+  document.addEventListener('input',e=>{
+    if(!root()?.contains(e.target))return;
+    const el=e.target;
+    if(el.form?.id==='rpSetup'){
+      state.form[el.name]=el.value;
+      if(el.name==='days')root().querySelectorAll('[data-rp23=preset]').forEach(
+        b=>b.classList.toggle('on',Number(el.value)===Number(b.dataset.val)));
+    }
+    if(el.id==='rpReason')state.reason=el.value;
+    if(el.id==='rpQty'){state.qty=el.value;$('rpEstimate').textContent=estimate(state.game);}
+  });
+  document.addEventListener('submit',e=>{
+    if(e.target.id!=='rpSetup'||!root())return;
+    e.preventDefault();
+    const {days,cash,code,start,end}=Object.fromEntries(new FormData(e.target));
+    const source=state.form.source;
+    request('replayStart',{days:Number(days),cash:Number(cash),code:source==='stock'?code.trim():'',
+      watch:source==='watch',start,end});
+  });
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('[data-rp23]');
+    if(!button||!root()?.contains(button)||state.busy)return;
+    const {rp23:key,val}=button.dataset, g=state.game;
+    switch(key){
+      case 'source':state.form.source=val;render();return;
+      case 'preset':state.form.days=Number(val);render();return;
+      case 'refresh':return request(g?'replayGet':'replayHome',g?{id:g.id}:{});
+      case 'home':return request('replayHome');
+      case 'more':return request('replayHome',{before:state.home.history.at(-1).id});
+      case 'open':return request('replayGet',{id:Number(val)});
+      case 'range':state.limit=Number(val);render();return;
+      case 'size':{
+        const budget=g.cash*(val==='quarter'?.25:.5);
+        const qty=Math.floor(budget/g.bars.at(-1).close/100)*100;
+        $('rpQty').value=val==='all'?g.shares:qty;
+        $('rpQty').dispatchEvent(new Event('input',{bubbles:true}));
+        return;
+      }
+      case 'finish':case 'cancel':state.confirm=key==='finish';render();return;
+      case 'confirm':return request('replayFinish',{id:g.id,step:g.step});
+      case 'buy':case 'sell':case 'hold':{
+        if(key!=='hold'&&!$('rpQty').reportValidity())return;
+        return request('replayStep',{id:g.id,step:g.step,action:key,
+          qty:key==='hold'?0:Number($('rpQty').value),reason:$('rpReason').value.trim()});
+      }
+    }
+  });
+  window.addEventListener('resize',()=>{if($('rpChart'))mountChart();});
+})();

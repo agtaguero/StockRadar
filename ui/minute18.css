@@ -1,0 +1,158 @@
+#minute18View {
+  --mx: 18px;
+  --muted18: #98abc6;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.m18-tools, .m18-head, .m18-source, .m18-speeds, .m18-price,
+.m18-options, .m18-period, .m18-values, .m18-bottom, .m18-feedtitle, .m18-list-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.m18-tools { gap: 12px; white-space: nowrap; font-size: 13px }
+.m18-tools :is(.primary,.btn) { height: 35px; padding: 6px 12px }
+.m18-tools .spin { display: inline-flex }
+#m18Progress { color: var(--muted18); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right }
+.m18-error { color: #e5ba77; overflow-wrap: anywhere; padding-block: 8px }
+.m18-error summary { cursor: pointer }
+.m18-error:not(:has(div)) summary { display: block; cursor: default }
+.m18-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(282px, 27vw, 408px);
+  display: grid;
+  gap: var(--gap);
+  height: clamp(488px, calc(100vh - 291px), 760px);
+}
+.m18-chart, .m18-feed { display: flex; flex-direction: column; min-height: 0 }
+.m18-head { padding: 15px var(--mx) 10px; gap: 17px }
+.m18-name { min-width: 80px; max-width: 23% }
+.m18-name label { display: inline-flex; align-items: center; gap: 6px; position: relative; font-size: 17px; font-weight: 650; overflow: hidden; max-width: 100%; justify-content: flex-start }
+.m18-name label:focus-within { outline: 1px solid var(--blue) }
+.m18-name label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.m18-name svg { color: var(--muted18) }
+.m18-name small { display: block; letter-spacing: .5px; margin-top: 1px }
+#m18Switch { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
+.m18-price { flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.18 }
+.m18-price strong { font-size: 23px; font-weight: 650; letter-spacing: -.7px }
+.m18-price b { font-size: 13px; font-weight: 500 }
+.m18-speeds { margin-left: auto; gap: clamp(12px,1.8vw,36px); text-align: right }
+.m18-speeds > div { display: grid; gap: 4px; white-space: nowrap }
+.m18-speeds b { font-size: 14px; font-weight: 550 }
+.m18-source { color: var(--muted18); gap: 12px; font-size: 12px; padding: 0 var(--mx) 11px; white-space: nowrap }
+.m18-source span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.m18-source span:nth-child(-n+2) { flex: none }
+.m18-source .dot { margin: 0 6px 2px 0 }
+.m18-ok { color: #41d2aa }
+.m18-period { padding: 7px calc(var(--mx) - 4px); border-block: 1px solid var(--line); gap: 3px }
+.m18-period .seg { gap: 1px }
+.m18-period .seg button { padding: 4px clamp(7px,.85vw,16px) }
+.m18-period > button { height: 26px; width: 26px; color: #a3b9d9; font-size: 17px; border-radius: 5px }
+.m18-period > [data-m18-zoom=all] { font-size: 12px; width: 34px }
+.m18-options { gap: 3px; font: 12px Inter, 'DejaVu Sans', sans-serif }
+.m18-period .m18-options { margin-left: 8px }
+.m18-options button { padding: 5px 9px; color: var(--muted18); border-radius: 5px }
+.m18-options button[aria-pressed=true] { color: #92c1ff; background: #203858 }
+.m18-period .m18-options [aria-pressed=true] { background: #332e25; color: #f5be61 }
+.m18-period .m18-options [data-m18-series=BOLL][aria-pressed=true] { color: #ceadff; background: #302646 }
+.m18-period > button:hover, .m18-options button:hover { color: var(--txt); background: #1f2e44 }
+.m18-values { gap: 15px; padding: 10px 13px 1px; color: var(--muted18); font-size: 12px; background: #101a29; white-space: nowrap }
+.m18-values b { font-weight: 550; color: #d3dff1; margin-left: 1px }
+#minute18Chart { flex: 1; width:100%; height:0; min-height:0; touch-action:none; display:block; cursor:crosshair }
+#minute18Chart:focus-visible { outline:1px solid var(--blue); outline-offset:-1px }
+.m18-bottom { justify-content: space-between; padding: 7px 13px; border-top: 1px solid var(--line) }
+#m18Readout { display: flex; gap: 14px; padding-right: 4px }
+.m18-feedtitle, .m18-list-title { padding: 0 var(--mx); min-height: 51px; gap: 8px }
+.m18-feedtitle svg, .m18-list-title svg { color: var(--blue) }
+.m18-feedtitle h2, .m18-list-title h2 { font-size: 15px }
+.m18-feedtitle b { font-size: 12px; color: #8bbaff; font-weight: 500 }
+#m18Kind { padding: 4px 6px; font-size: 12px; color: #b9c8df; max-width: 108px }
+.m18-feed > .seg { margin: 0 var(--mx) 10px }
+.m18-feed > .seg button { flex: 1; padding: 5px }
+#m18Events { flex: 1; overflow: auto; min-height: 0; border-top: 1px solid var(--line); scrollbar-gutter: stable }
+#m18Events > .link { width: 100%; padding: 12px }
+.m18-event {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 11px calc(var(--mx) - 6px) 12px var(--mx);
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  font-size: 13px;
+}
+.m18-event:hover, .m18-table tr:hover { background: #182941; color: var(--txt) }
+.m18-sel, .m18-current { box-shadow: inset 3px 0 var(--blue); background: #162b47 }
+.m18-signal { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #86b5ff }
+.m18-event time { font-size: 12px; color: #aabed8; text-align: right }
+.m18-subject { font-weight: 550 }
+.m18-event small { font-size: 11px; font-weight: 400; text-align: right; margin-left: 3px }
+.m18-detail { grid-column: 1 / -1; font-size: 12px; color: #a5b7d2; overflow-wrap: anywhere; line-height: 1.55 }
+.m18-table small { font-size: 12px }
+.m18-list-title small { margin-left: 6px }
+.m18-table th button { color: inherit; font-size: 12px }
+.m18-table th:not([aria-sort=none]), .m18-table th button:hover { color: #76afff }
+.m18-table td small { display: block; margin-top: 2px; font-size: 11px }
+.m18-table tbody tr { cursor: pointer }
+.m18-table td { font-size: 13px; height: 53px }
+.m18-blank { display: grid; place-content: center; justify-items: center; padding: 22px; gap: 9px; color: #94a9c7; font-size: 13px; text-align: center; line-height: 1.8 }
+.m18-blank h3 { color: #d3e2f7; margin-top: 6px }
+.m18-blank > svg { color: #669cf1 }
+.m18-start .m18-blank { min-height: 370px }
+.m18-blank .primary { margin-top: 12px }
+#m18Events .m18-blank { min-height: 100%; font-size: 12px }
+#m18Settings { color: var(--txt); padding: 0; width: 480px }
+#m18Settings::backdrop { background: #050c17c9 }
+#m18Settings .field[hidden], #m18Settings [role=alert]:empty { display: none }
+#m18Settings .m18-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer }
+#m18Settings .m18-check small { display: block; margin-top: 4px }
+#m18Settings .m18-check input { flex: none }
+@media (max-width: 1270px) {
+  #minute18View { --mx: 14px; gap: 12px }
+  .m18-tools { gap: 9px }
+  .m18-speeds { gap: 15px }
+  .m18-head { gap: 13px }
+  .m18-table :is(td,th) { padding-inline: 7px; font-size: 12px }
+  .m18-table :is(td,th):first-child { padding-left: 14px }
+  .m18-table :is(td,th):last-child { padding-right: 14px }
+}
+@media (max-width: 1120px) {
+  #minute18View { --mx: 12px }
+  .m18-layout { grid-template-columns: minmax(0,1fr) 272px }
+  .m18-speeds { gap: 12px }
+  .m18-speeds b { font-size: 12px }
+  .m18-speeds small { font-size: 11px }
+  .m18-price strong { font-size: 20px }
+  .m18-name label { font-size: 15px }
+  .m18-head { gap: 10px }
+  .m18-period .seg button { padding: 4px 7px }
+  .m18-options button { padding-inline: 7px }
+  .m18-values { gap: 11px }
+  .m18-source { gap: 8px }
+  #m18Readout { gap: 9px }
+  .m18-table :is(th,td) { padding-inline: 5px }
+  .m18-table th button { font-size: 11px }
+}
+@media (max-height:780px) {
+  .m18-layout { height: 465px }
+  .m18-head { padding-top: 10px; padding-bottom: 7px }
+  .m18-source { padding-bottom: 8px }
+  .m18-period, .m18-bottom { padding-block: 5px }
+  .m18-values { padding-top: 7px }
+  .m18-list-title, .m18-feedtitle { min-height: 43px }
+}
+@media (max-width: 970px) {
+  .m18-layout { height: auto; grid-template-columns: minmax(0,1fr) }
+  .m18-chart { height: 485px }
+  .m18-feed { height: 410px }
+  .m18-tools { flex-wrap: wrap }
+}
+
+#m18Guide { color: var(--txt); padding: 0; width: 565px }
+#m18Guide::backdrop { background: #050c17c9 }
+#m18Guide .help h3 { color: #d3e4fd; margin-bottom: 4px; font-size: 14px }
+#m18Guide .help p + h3 { margin-top: 12px }
+#m18Guide .help p + p { margin-top: 6px }

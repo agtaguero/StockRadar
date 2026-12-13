@@ -1,0 +1,164 @@
+#diary20View {
+  container-type: inline-size;
+  --d20-pad: clamp(14px, 1.4vw, 21px);
+  font-size: 13px;
+  color: #c6d5ea;
+}
+#diary20View[aria-busy], #diary20View[aria-busy] dialog { pointer-events: none; opacity: .85 }
+#diary20View :is(h2, h3, input, select, textarea) { color: var(--txt) }
+#diary20View h2 { display: flex; gap: 9px; align-items: center }
+#diary20View h2 svg { color: #72adff }
+#diary20View small { color: #97abc7 }
+#diary20View p { line-height: 1.85; overflow-wrap: anywhere }
+#diary20View :is(input, textarea, select) { font-size: 13px; padding: 7px 10px; min-width: 0 }
+#diary20View select { cursor: pointer; text-overflow: ellipsis }
+#diary20View :is(.btn, .primary, .danger) { padding: 7px 13px }
+#diary20View .panelTop { padding-inline: var(--d20-pad) }
+#d20Filters { gap: 11px }
+#d20Filters select { width: clamp(110px,11.5cqw,168px) }
+#d20Filters #d20Account { width: clamp(136px,16cqw,220px) }
+#d20Filters [data-d20=refresh] { width: 26px; height: 32px }
+.d20-find { position: relative; display: flex; align-items: center; width: clamp(165px,20cqw,265px); min-width: 0 }
+.d20-find svg { position: absolute; left: 10px; color: var(--muted); pointer-events: none }
+#d20Filters .d20-find input { width: 100%; padding-left: 32px }
+.d20-chips { display: flex; gap: 7px; flex-wrap: wrap }
+.d20-chips .tag { max-width: 100% }
+.d20-chips span, .d20-choice span, .d20-attribution > span, #d20Ledger td > :is(small,span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d20-grid { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1.95fr) minmax(296px,1fr) }
+.d20-start { display: grid; gap: 15px; padding: 26px; align-content: start; justify-items: start }
+.d20-start:first-child { background: radial-gradient(ellipse at top left, #1d375b, transparent 75%), var(--panel); padding: 32px; gap: 19px }
+.d20-start:first-child h2 { font-size: 19px }
+.d20-start p { max-width: 500px; color: #aebfd9 }
+.d20-choice { padding: 11px 13px; background: var(--in); width: 100%; border-radius: 7px; gap: 10px; min-width: 0 }
+.d20-choice:hover { background: #1c3050 }
+.d20-choice span { flex: 1; text-align: left }
+.d20-metrics {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr 1.22fr .86fr 1fr;
+  padding-block: var(--d20-pad);
+  background: linear-gradient(103deg, #183255, transparent 56%), var(--panel);
+}
+.d20-metrics > div { min-width: 0; padding-inline: var(--d20-pad); overflow-wrap: anywhere }
+.d20-metrics > div + div { border-left: 1px solid #2b3b52 }
+#diary20View .d20-metrics small:first-child { color: #b7cae6 }
+.d20-metrics strong {
+  display: block;
+  font-size: clamp(18px, 1.75vw, 27px);
+  color: var(--txt);
+  margin-block: 4px;
+  letter-spacing: -.5px;
+  font-weight: 600;
+}
+.d20-scroll { max-height: 195px; overflow-y: auto }
+.d20-attribution {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(72px,1fr) 42px minmax(50px,1.3fr) minmax(90px,auto) 65px 54px;
+  text-align: right;
+  gap: 15px;
+  min-height: 39px;
+  align-items: center;
+  padding-inline: var(--d20-pad);
+}
+.d20-attribution > :first-child { text-align: left }
+.d20-attribution.d20-head { font-size: 12px; color: var(--muted); min-height: 32px; background: #101927 }
+.d20-attribution.d20-head span:nth-child(3) { grid-column: 3 / 5 }
+.d20-attribution > i { position: relative; height: 10px; background: #1b2b42; border-radius: 3px }
+.d20-attribution > i::after { content: ""; position: absolute; left: 50%; inset-block: -4px; width: 1px; background: #587292 }
+.d20-attribution > i i { position: absolute; height: 100%; border-radius: 2px; background: currentColor }
+.d20-attribution b, .d20-mistake b, #d20Ledger td b { font-weight: 550; white-space: normal; overflow-wrap: anywhere }
+.d20-attribution:hover, .d20-mistake:hover { background: #192a41 }
+.d20-caption { display: block; padding: 10px var(--d20-pad) 14px; border-top: 1px solid var(--line) }
+.d20-breakdown { padding: 0 var(--d20-pad) 13px; border-bottom: 1px solid var(--line) }
+.d20-track { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin: 3px 0 12px; background: var(--line) }
+.d20-track i { background: currentColor }
+.d20-breakdown .line button { opacity: 1; font-size: 12px; gap: 5px }
+.d20-breakdown :is(.line button,.d20-track i):first-child { color: #73aaff }
+.d20-breakdown :is(.line button,.d20-track i):nth-child(2) { color: var(--gold) }
+.d20-breakdown :is(.line button,.d20-track i):last-child { color: #92a3bd }
+.d20-breakdown button:enabled:hover { text-decoration: underline }
+.d20-mistake {
+  text-align: right;
+  display: grid;
+  grid-template-columns: 1fr auto minmax(85px,auto);
+  width: 100%;
+  padding-inline: var(--d20-pad);
+  min-height: 38px;
+  gap: var(--gap);
+}
+.d20-mistake span { text-align: left }
+.d20-execution .d20-scroll { max-height: 190px }
+#d20Ledger table { table-layout: fixed }
+#d20Ledger :is(td,th) { padding-inline: 8px }
+#d20Ledger :is(td,th):first-child { padding-left: var(--d20-pad); width: 12% }
+#d20Ledger :is(td,th):nth-child(2) { width: 15% }
+#d20Ledger :is(td,th):nth-child(6) { width: 15% }
+#d20Ledger :is(td,th):nth-child(7) { width: 18%; padding-left: var(--d20-pad) }
+#d20Ledger :is(td,th):last-child { padding-right: var(--d20-pad); width: 104px }
+#d20Ledger td { height: 60px; overflow-wrap: anywhere; white-space: normal }
+#d20Ledger td small { margin-top: 3px }
+#d20Ledger td small .link { font-size: inherit }
+#d20Ledger .stockname { color: var(--txt) }
+.d20-delete { margin-left: 14px; color: #ec939b }
+.d20-delete:hover { color: #ffbfbf }
+#d20Dialog { padding: 0; color: var(--txt) }
+#d20Dialog::backdrop { background: #020815bb; backdrop-filter: blur(4px) }
+#d20Dialog.d20-wide { width: 710px }
+#d20Entry { grid-template-columns: minmax(0,1fr); gap: 13px }
+#d20Entry .field { min-width: 0; gap: 5px; font-size: 12px }
+#d20Entry input[readonly] { background: #1a293e; color: #a0b7d2 }
+#d20Entry input[type=number]::-webkit-inner-spin-button { appearance: none }
+#d20Entry textarea { resize: vertical; line-height: 1.65 }
+.d20-fields, .d20-two { display: grid; gap: 10px 14px; grid-template-columns: repeat(3,minmax(0,1fr)) }
+.d20-two { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.d20-preview, .d20-fill { padding: 12px 14px; background: #152b48; color: #b8d4fa; border-radius: 8px; overflow-wrap: anywhere }
+.d20-preview { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 12px; gap: 6px }
+.d20-fill .d20-fields { margin-block: 12px }
+#d20Error { color: #ffb596; overflow-wrap: anywhere }
+#d20Error:empty, #d20Plan:empty { display: none }
+#d20Plan { font-size: 12px; color: #aacaff; overflow-wrap: anywhere }
+#d20Plan summary { cursor: pointer; width: fit-content }
+#d20Plan p { margin-top: 5px; color: #bfd1eb }
+@container (max-width: 1020px) {
+  #d20Filters { gap: 8px }
+  #d20Filters :is(.btn,.primary) { padding-inline: 9px }
+  #d20Filters #d20Account { width: 124px }
+  #d20Filters select { width: 100px }
+  .d20-find { width: 158px }
+  .d20-metrics > div { padding-inline: 12px }
+  .d20-metrics small { font-size: 11px }
+  .d20-attribution { grid-template-columns: minmax(70px,1fr) 32px minmax(45px,1fr) minmax(78px,auto) 56px 44px; gap: 8px; font-size: 12px }
+  .d20-grid { grid-template-columns: minmax(0,1.85fr) minmax(266px,1fr) }
+  #diary20View .seg button { padding-inline: 10px }
+  #d20Ledger :is(th,td) { font-size: 12px; padding-inline: 4px }
+  #d20Ledger :is(td,th):last-child { width: 88px }
+  #d20Ledger :is(td,th):nth-child(2) { width: 13% }
+  #d20Ledger :is(td,th):nth-child(7) { width: 16%; padding-left: 10px }
+  #d20Ledger td small { font-size: 11px }
+  .d20-delete { margin-left: 8px }
+}
+@container (max-width: 780px) {
+  .d20-grid { grid-template-columns: minmax(0,1fr) }
+  .d20-source { display: none }
+  #d20Ledger table { min-width: 753px }
+  #d20Ledger { overflow-x: auto }
+}
+@media (max-height: 780px) {
+  #diary20View { --d20-pad: 13px }
+  #d20Dialog .panelTop { min-height: 45px; margin-bottom: 10px }
+  #d20Entry { gap: 9px }
+  #d20Entry :is(input, select, textarea) { padding-block: 6px }
+  #d20Entry textarea { height: 62px }
+  .d20-metrics strong { margin-block: 2px }
+  .d20-fields { row-gap: 8px }
+  .d20-scroll { max-height: 148px }
+  .d20-execution .d20-scroll { max-height: 120px }
+  #d20Ledger td { height: 51px }
+  .d20-caption { padding-block: 8px }
+  .d20-attribution { min-height: 36px }
+}

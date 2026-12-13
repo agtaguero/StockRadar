@@ -1,0 +1,20 @@
+nav button {height:clamp(32px,calc((100vh - 396px) / 16),44px)}
+@media(max-height:820px) {
+  nav button {height:clamp(31px,calc((100vh - 300px) / 16),39px);margin:2px 0}
+  nav label {padding:7px 12px 4px}
+  #local {padding:4px 13px 8px}
+  #local .version {padding-top:0}
+  .brand {height:66px}
+}
+.srBar {flex-wrap:wrap;gap:12px}
+.srHint {font-size:12px;color:#9cacc1;line-height:1.8}
+.srReason {display:inline-block;white-space:normal;max-width:31vw;font-size:12px;line-height:1.65;color:#b0c2d7;overflow-wrap:anywhere}
+.srBar .dim {font-size:13px}
+#srQuality progress {width:100%;accent-color:var(--blue)}
+.srMarketBar {display:flex;align-items:center;gap:18px;padding:13px 18px;flex-wrap:wrap}
+.srMarketBar .srMeter {display:flex;flex:1;min-width:70px;gap:3px;border-radius:4px;overflow:hidden;height:7px}
+.srMarketBar .srMeter i {border-radius:1px;min-width:2px}
+.srMarketBar>strong {font-size:14px}
+.srMarketBar .line {gap:8px}
+.srMarketBar .more {font-size:13px;color:var(--blue)}
+@media(max-width:1200px){.srMarketBar{gap:12px;padding:12px 14px;font-size:13px}.srMarketBar .srNext {display:none}}

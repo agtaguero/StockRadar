@@ -1,0 +1,12 @@
+.p15-tools {display:flex; align-items:center; flex-wrap:wrap; gap:9px}
+.p15-tools b {color:var(--txt)}
+.p15-tools button {white-space:nowrap}
+#weights15 small {line-height:1.65}
+#weights15 .weights15-fields {display:grid;gap:10px}
+.weights15-fields label {display:grid;grid-template-columns:70px 1fr 66px 14px;align-items:center;gap:12px}
+.weights15-fields input[type=range] {width:100%;padding:0;accent-color:var(--blue)}
+.weights15-fields input[type=number] {width:100%;font-variant-numeric:tabular-nums}
+.weights15-auction {display:grid;gap:7px;border-block:1px solid var(--line);padding:12px 0}
+#weights15 [type=submit]:disabled {opacity:.5;cursor:default}
+@media(max-width:1170px) {.p15-tools {gap:6px} .p15-tools button {padding:5px 9px;font-size:12px}}
+@media(max-height:760px) {nav button {height:29px}}

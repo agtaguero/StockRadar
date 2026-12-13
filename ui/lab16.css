@@ -1,0 +1,74 @@
+.l16-bar,.l16-heading,.l16-summary>div,.l16-style,.l16-loading h2{display:flex;align-items:center;gap:10px}
+.l16-bar{flex-wrap:wrap;min-height:36px}
+.l16-range{font-size:12px;color:#a0b2ca}
+.l16-choices.seg{flex:none}
+.l16-heading{justify-content:space-between;gap:6px}
+.l16-heading h2{font-size:15px;display:flex;gap:8px;align-items:center}
+.l16-heading h2 svg{color:var(--blue)}
+.l16-hint{display:block;line-height:1.65;color:#9baec8;font-size:12px;font-weight:400}
+.l16-panel,.l16-column{display:grid;align-content:start;gap:15px;min-width:0}
+.l16-panel{padding:18px 20px}
+#lab16Form{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr);gap:var(--gap);align-items:start}
+.l16-row{display:grid;gap:12px}
+.l16-row.three{grid-template-columns:1.15fr 1fr 1fr}
+.l16-row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.l16-field{min-width:0;display:flex;flex-direction:column;gap:6px;color:#a8bad5;font-size:13px}
+.l16-field span{position:relative;display:flex}
+#lab16Form :is(input,select){width:100%;height:37px;min-width:0;font-size:13px;color:var(--txt);font-variant-numeric:tabular-nums;padding:6px 10px}
+#lab16Form span:has(i) input{padding-right:34px}
+#lab16Form span:has([name=holdingDays]) input{padding-right:55px}
+.l16-field i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-style:normal;color:var(--muted);pointer-events:none}
+.l16-style{font-weight:600;align-self:stretch;flex-direction:column;justify-content:center;width:65px;gap:6px;background:#172e51;color:#7cb1ff;border-radius:7px}
+.l16-strategy-row{display:flex;gap:10px}
+.l16-strategy-row>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+.l16-strategy-row>div button{background:#0e1725;border:1px solid #273954;border-radius:7px;padding:10px 6px;gap:4px;justify-content:center;font-size:13px;color:#97abc8}
+.l16-strategy-row>div [aria-pressed=true]{color:#8bbfff;border-color:#315a8d;background:#172d49}
+.l16-strategy-row:has([data-l16-group="6"]) :is([aria-pressed=true],.l16-style){color:#c4acff;background:#272540;border-color:#4d4275}
+.l16-strategy-row>div button:hover,.l16-style:hover{filter:brightness(1.24)}
+.l16-split{border-top:1px solid var(--line);padding-top:14px}
+.l16-list{overflow:hidden}
+.l16-list small{font-size:11px;display:block;margin-top:3px;color:#8fa4be}
+.l16-list td{height:53px;font-variant-numeric:tabular-nums}
+.l16-list th button{font:inherit;display:inline-flex;white-space:nowrap;color:inherit}
+.l16-list th button.blue{color:var(--blue)}
+.l16-list th button:hover{color:#9bc4ff}
+.l16-list>.btn{margin:12px auto;display:flex}
+.l16-summary{padding:14px 19px;display:grid;gap:9px}
+.l16-summary>div{flex-wrap:wrap;gap:6px 22px;font-size:13px;color:#adbed5}
+.l16-summary strong{color:var(--txt);font-size:14px}
+.l16-summary button{margin-left:auto}
+.l16-spark{display:block;width:min(10vw,128px);height:33px}
+.l16-loading{gap:18px;min-height:330px}
+.l16-loading h2{color:var(--txt);font-size:18px}
+.l16-loading progress{width:min(380px,80%);accent-color:var(--blue)}
+.l16-note{border-left:2px solid var(--gold)}
+.paper16-shell #search{visibility:hidden;pointer-events:none}
+.p15-disclaimer .btns{flex-shrink:0}
+@media(max-width:1240px),(max-height:820px){
+ .l16-panel{padding:14px;gap:11px}
+ .l16-row{gap:9px}
+ .l16-heading h2{font-size:14px}
+ .l16-field{font-size:12px;gap:5px}
+ .l16-strategy-row>div button{padding:8px 4px;font-size:12px}
+ .l16-style{width:50px}
+ .l16-strategy-row{gap:7px}
+ .l16-strategy-row>div{gap:6px}
+ .l16-split{padding-top:10px}
+ #lab16Form :is(input,select){height:33px;font-size:12px;padding:5px 7px}
+ .l16-hint{font-size:11.5px}
+ .l16-list :is(td,th){padding-left:8px;padding-right:8px;font-size:12px}
+ .l16-list .link{font-size:12px}
+ .p15-disclaimer{flex-wrap:wrap}
+}
+@media(max-width:1090px){
+ #lab16Form{grid-template-columns:minmax(0,1fr) 300px}
+ .l16-bar{gap:7px}
+ .l16-bar .btn,.l16-choices.seg button{padding:6px 9px;font-size:12px}
+ .l16-split{flex-wrap:wrap}
+ .l16-spark{width:76px}
+ .l16-row.three{grid-template-columns:1fr 1fr 1fr}
+ #lab16Form input[type=date]{padding:4px}
+ .p15-tools .srHint{flex-basis:100%}
+}
+@media(max-height:760px){nav button{height:27px;margin:1px 0}nav label{padding-top:5px}}
+

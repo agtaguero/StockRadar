@@ -1,0 +1,375 @@
+"""逐日盲盘。只在开局时读取日线，界面永远只收到已经走过的部分。"""
+
+import json
+from datetime import date
+from random import SystemRandom
+
+from . import demo, execution16, mood, paper16, plan19, risk19, timing, trading
+
+_WARMUP = 60
+_PAGE = 30
+_PRICES = ("open", "high", "low", "close", "volume")
+_FIELDS = {
+    "replayHome": {"before"},
+    "replayStart": {"code", "watch", "start", "end", "days", "cash"},
+    "replayGet": {"id"},
+    "replayStep": {"id", "step", "action", "qty", "reason"},
+    "replayFinish": {"id", "step"},
+}
+OPERATIONS = set(_FIELDS)
+
+
+def setup(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS replay23_runs (
+        id INTEGER PRIMARY KEY, mode TEXT NOT NULL, overview TEXT NOT NULL,
+        snapshot TEXT NOT NULL, decisions TEXT NOT NULL
+    )""")
+
+
+def _integer(value, low, high, title):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"{title}须为 {low} 至 {high} 的整数")
+    return value
+
+
+def _date(value):
+    try:
+        d = date.fromisoformat(value)
+        if 1990 <= d.year < 9999 and d.isoformat() == value:
+            return value
+    except (ValueError, TypeError):
+        pass
+    raise ValueError("训练区间请填写 YYYY-MM-DD 格式的有效日期")
+
+
+def _cutoff(core, clock):
+    if core.mode == "demo":
+        return demo.AS_OF[:10]
+    today = clock.date()
+    if clock.hour < 15 or not trading.is_session(today):
+        today = trading.previous_session(today)
+    return today.isoformat()
+
+
+def _universe(core, cutoff, code="", watch=False):
+    """利用日线主键跳到下一代码和首末日，避免扫描或反序列化所有股票的多年行情。"""
+    db = core.db.connection
+    groups = dict(db.execute("SELECT code,group_name FROM watch"))
+    rows = (
+        db.execute(
+            """WITH RECURSIVE symbols(code) AS (
+            SELECT MIN(code) FROM bars
+            UNION ALL SELECT (SELECT MIN(code) FROM bars WHERE code>symbols.code)
+            FROM symbols WHERE code IS NOT NULL)
+        SELECT code,
+            (SELECT date FROM bars WHERE code=symbols.code AND finalized=1 AND date<=?
+                ORDER BY date LIMIT 1),
+            (SELECT date FROM bars WHERE code=symbols.code AND finalized=1 AND date<=?
+                ORDER BY date DESC LIMIT 1)
+        FROM symbols WHERE code IS NOT NULL""",
+            (cutoff, cutoff),
+        )
+        if not code
+        else [(code, "", cutoff)]
+    )
+    for symbol, first, last in rows:
+        if not isinstance(symbol, str) or not mood._STOCK.fullmatch(symbol) or not last:
+            continue
+        if groups.get(symbol) == "黑名单" or (watch and symbol not in groups):
+            continue
+        name = core.q.get(symbol, {}).get("name") or symbol
+        if (
+            not isinstance(name, str)
+            or not name.isprintable()
+            or len(name) > 32
+            or mood._exception(name)
+        ):
+            continue
+        yield dict(code=symbol, name=name), symbol in groups, first, last
+
+
+def _home(core, x, cutoff):
+    before = x.get("before")
+    if before is not None:
+        _integer(before, 1, 2**53 - 1, "训练编号")
+    runs = [
+        dict(json.loads(raw), id=key)
+        for key, raw in core.db.connection.execute(
+            """SELECT id,overview FROM replay23_runs WHERE mode=? AND id<?
+               ORDER BY id DESC LIMIT ?""",
+            (core.mode, before or 2**53, _PAGE + 1),
+        )
+    ]
+    stocks, watch, first, last = [], [], "", ""
+    for stock, watched, low, high in _universe(core, cutoff):
+        stocks.append(stock)
+        if watched:
+            watch.append(stock)
+        first, last = min(first or low, low), max(last, high)
+    return dict(
+        mode=core.mode,
+        demo=core.mode == "demo",
+        history=runs[:_PAGE],
+        hasMore=len(runs) > _PAGE,
+        stocks=stocks,
+        watch=watch,
+        first=first,
+        last=last,
+        warmup=_WARMUP,
+        costs=execution16.validate_costs(),
+    )
+
+
+def _sample(db, code, earliest, end, days, rng, following):
+    size = _WARMUP + days
+    bounds = (code, earliest, end)
+    if (
+        db.execute(
+            """SELECT date FROM bars WHERE code=? AND date BETWEEN ? AND ? AND finalized=1
+            LIMIT 1 OFFSET ?""",
+            (*bounds, size - 1),
+        ).fetchone()
+        is None
+    ):
+        return None
+    # 全市场历史可能在同一天断档，先只读覆盖索引，跳过没有连续窗口的股票。
+    dates = db.execute(
+        """SELECT date FROM bars WHERE code=? AND date BETWEEN ? AND ?
+           AND finalized=1 ORDER BY date""",
+        bounds,
+    )
+    expected, count = None, 0
+    for (day,) in dates:
+        if day not in following:
+            following[day] = paper16._next(day) if paper16._valid_session(day) else None
+        count = count + 1 if day == expected else 1
+        expected = following[day]
+        if count >= size and expected:
+            break
+    else:
+        return None
+
+    bars, ends = [], []
+    previous = None
+    count = 0
+    for row in db.execute(
+        """SELECT code,date,close,data FROM bars WHERE code=? AND date BETWEEN ? AND ?
+           AND finalized=1 ORDER BY date""",
+        bounds,
+    ):
+        bar = paper16._usable(row)
+        if (
+            not bar
+            or bar.get("exRight")
+            or not isinstance(bar.get("name", ""), str)
+            or (bar.get("name") and mood._exception(bar["name"]))
+        ):
+            previous = None
+            continue
+        day = bar["date"]
+        if previous is None or paper16._next(previous["date"]) != day:
+            count = 0
+        else:
+            prev = mood._fen(previous["close"])
+            upper, lower = mood._bounds(prev, 20 if code.startswith(("30", "68")) else 10)
+            if (
+                mood._fen(bar.get("prev", previous["close"])) != prev
+                or lower <= 0
+                or mood._fen(bar["low"]) < lower
+                or mood._fen(bar["high"]) > upper
+            ):
+                count = 0
+        previous = bar
+        count += 1
+        bars.append({k: bar[k] for k in (*_PRICES, "date")})
+        if count >= size:
+            ends.append(len(bars))
+    if ends:
+        i = rng.choice(ends)
+        return bars[i - size : i]
+
+
+def _start(core, x, cutoff, stamp):
+    code, watch = x.get("code", ""), x.get("watch", False)
+    if code != "":
+        execution16.minimum(code)
+    if type(watch) is not bool:
+        raise ValueError("自选范围参数无效")
+    days = _integer(x.get("days", 20), 5, 120, "训练天数")
+    initial = risk19.cents(x.get("cash", 100000), "初始资金", 100000000)
+    if initial < 100000:
+        raise ValueError("初始资金至少 1000 元")
+    start, end = x.get("start", ""), x.get("end", "")
+    start = "1990-01-01" if start == "" else _date(start)
+    end = cutoff if end == "" else min(_date(end), cutoff)
+    if start > end:
+        raise ValueError("起日不能晚于止日或最近收盘日")
+    # 开始日是最早执行日。即使它是休市日，向前数 60 个交易日也正好覆盖预热。
+    earliest = date.fromisoformat(start)
+    for _ in range(_WARMUP):
+        earliest = trading.previous_session(earliest)
+    following = {}
+    rng = SystemRandom()
+    pool = [s for s, _, _, _ in _universe(core, end, code, watch)]
+    rng.shuffle(pool)
+    db = core.db.connection
+    for stock in pool:
+        bars = _sample(db, stock["code"], earliest.isoformat(), end, days, rng, following)
+        if bars:
+            break
+    else:
+        raise ValueError(
+            f"未找到连续、有效的已收盘日线。需要此前 {_WARMUP} 根及区间内 {days} 根，"
+            "请扩大区间、缩短天数、调整股票范围或补齐本地日线。"
+        )
+    snap = dict(stock, bars=bars, costs=execution16.validate_costs())
+    info = dict(
+        mode=core.mode,
+        demo=core.mode == "demo",
+        step=0,
+        days=days,
+        finished=False,
+        created=stamp,
+        updated=stamp,
+        code="",
+        name="",
+        start="",
+        end="",
+        initial=initial / 100,
+        cash=initial / 100,
+        equity=initial / 100,
+        shares=0,
+        pnl=0,
+        fees=0,
+        slippage=0,
+        returnPct=0,
+        benchmarkPct=0,
+        excessPct=0,
+    )
+    key = db.execute(
+        "INSERT INTO replay23_runs(mode, overview, snapshot, decisions) VALUES(?,?,?,'[]')",
+        (core.mode, paper16._dump(info), paper16._dump(snap)),
+    ).lastrowid
+    return _view(key, info, snap, [])
+
+
+def _step(x, info, snap, decisions):
+    action, qty, reason = x.get("action"), x.get("qty", 0), x.get("reason", "")
+    if action not in ("buy", "sell", "hold"):
+        raise ValueError("请选择买入、卖出或观望")
+    if (
+        not isinstance(reason, str)
+        or len(reason) > 500
+        or any(not c.isprintable() and c not in "\r\n\t　" for c in reason)
+    ):
+        raise ValueError("决策理由请填写有效文本，最多 500 字")
+    if action == "hold":
+        if type(qty) is not int or qty != 0:
+            raise ValueError("观望无需填写股数")
+    else:
+        _integer(qty, 1, 10**9, "委托股数")
+    bars, i = snap["bars"], _WARMUP + info["step"]
+    bar, previous = bars[i], bars[i - 1]
+    cash, shares = round(info["cash"] * 100), info["shares"]
+    fill = None
+    if action != "hold":
+        # 每次决策只执行一笔。上一执行日买入的股票到本次开盘已过 T+1。
+        fill = execution16.match(
+            snap["code"],
+            action,
+            bar["date"],
+            bar,
+            previous,
+            costs=snap["costs"],
+            name=snap["name"],
+            qty=qty,
+            budget=cash / 100,
+            available=shares,
+        )
+        if fill["ok"]:
+            cash += round(fill["cashFlow"] * 100)
+            shares += qty if action == "buy" else -qty
+            for key in ("fees", "slippage"):
+                info[key] = (round(info[key] * 100) + round(fill[key] * 100)) / 100
+    initial = round(info["initial"] * 100)
+    equity = cash + shares * mood._fen(bar["close"])
+    gain = round((equity - initial) * 100 / initial, 6)
+    benchmark = round((bar["close"] / bars[_WARMUP]["open"] - 1) * 100, 6)
+    point = dict(
+        step=info["step"] + 1,
+        cash=cash / 100,
+        shares=shares,
+        equity=equity / 100,
+        returnPct=gain,
+        benchmarkPct=benchmark,
+    )
+    info.update(point, pnl=(equity - initial) / 100, excessPct=round(gain - benchmark, 6))
+    decisions.append(
+        dict(
+            point,
+            action=action,
+            qty=qty,
+            reason=reason.strip(),
+            fill=fill,
+            open=bar["open"],
+            close=bar["close"],
+        )
+    )
+
+
+def _view(key, info, snap, decisions):
+    # 不向前端传递原始日线对象、未执行日、抽样参数或可定位日期的元数据。
+    bars = [
+        dict({k: b[k] for k in _PRICES}, day=i, date=b["date"] if info["finished"] else "")
+        for i, b in enumerate(snap["bars"][: _WARMUP + len(decisions)], 1 - _WARMUP)
+    ]
+    curve = [dict(step=0, equity=info["initial"], returnPct=0, benchmarkPct=0)]
+    curve.extend({k: d[k] for k in curve[0]} for d in decisions)
+    return dict(info, id=key, bars=bars, curve=curve, decisions=decisions, costs=snap["costs"])
+
+
+def request(core, op, x):
+    if not isinstance(op, str) or op not in OPERATIONS or not isinstance(x, dict):
+        raise ValueError("未知盲盘操作或参数无效")
+    if x.keys() - _FIELDS[op] - {"mode"}:
+        raise ValueError("训练请求字段无效")
+    if x.get("mode", core.mode) != core.mode:
+        raise ValueError("行情模式已切换，请重新打开盲盘训练")
+    db, clock = core.db.connection, timing.now()
+    stamp = clock.isoformat(" ", timespec="seconds")
+    with plan19._atomic(db):
+        if op == "replayHome":
+            return _home(core, x, _cutoff(core, clock))
+        if op == "replayStart":
+            return _start(core, x, _cutoff(core, clock), stamp)
+        key = _integer(x.get("id"), 1, 2**53 - 1, "训练编号")
+        row = db.execute(
+            "SELECT overview,snapshot,decisions FROM replay23_runs WHERE mode=? AND id=?",
+            (core.mode, key),
+        ).fetchone()
+        if not row:
+            raise ValueError("当前行情库中没有这局训练")
+        info, snap, decisions = map(json.loads, row)
+        if op != "replayGet":
+            if info["finished"]:
+                raise ValueError("此局训练已结束，仅供复盘")
+            if _integer(x.get("step"), 0, 120, "当前进度") != info["step"]:
+                raise ValueError("训练进度已更新，请重新读取后再决策")
+            if op == "replayStep":
+                _step(x, info, snap, decisions)
+            elif not decisions:
+                raise ValueError("至少完成一个交易日后才能提前结束")
+            info["updated"] = stamp
+            if op == "replayFinish" or info["step"] == info["days"]:
+                info.update(
+                    finished=True,
+                    code=snap["code"],
+                    name=snap["name"],
+                    start=snap["bars"][_WARMUP]["date"],
+                    end=snap["bars"][_WARMUP + info["step"] - 1]["date"],
+                )
+            db.execute(
+                "UPDATE replay23_runs SET overview=?, decisions=? WHERE id=?",
+                (paper16._dump(info), paper16._dump(decisions), key),
+            )
+        return _view(key, info, snap, decisions)

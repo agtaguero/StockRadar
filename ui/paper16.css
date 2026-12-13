@@ -1,0 +1,217 @@
+#main > .stack:has(> #paper16View) { height: 100% }
+#paper16View {
+  --pm-pad: clamp(14px, 1.4vw, 24px);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 540px;
+}
+#paper16View[aria-busy], #paper16Dialog[aria-busy] { pointer-events: none; opacity: .78 }
+#paper16View :focus-visible { outline-offset: -1px }
+#paper16View select, #paper16Dialog select { cursor: pointer }
+#paper16View .btn, #paper16View .primary { padding-block: 6px }
+#paper16View .link { gap: 4px }
+#paper16View small { font-size: 12px }
+.pm-welcome {
+  margin-block: auto;
+  display: grid;
+  grid-template-columns: 1.02fr 1fr;
+  align-items: center;
+  gap: 5%;
+  padding: clamp(32px, 4vw, 68px);
+  background: radial-gradient(ellipse at left top, #1e3960, transparent 61%), var(--panel);
+}
+.pm-welcome h2 { margin: 14px 0; font-size: clamp(22px, 2vw, 32px); letter-spacing: .5px }
+.pm-welcome p { color: #b2c5df; line-height: 1.9; max-width: 32em }
+.pm-welcome .flex { margin-top: 28px; gap: 24px }
+.pm-welcome .pm-carry { color: #8cbbff; margin-top: 12px; font-size: 13px }
+.pm-steps { display: grid; gap: 28px; padding-left: 10%; border-left: 1px solid #2a3b55 }
+.pm-steps > div { display: flex; gap: 16px }
+.pm-steps span { flex: none; width: 39px; height: 39px; border-radius: 10px; background: #1b3559; color: #83b5ff; display: grid; place-content: center }
+.pm-steps p { margin-top: 4px; color: #95aac6; font-size: 13px }
+.pm-bar, .pm-day, .pm-forward, .pm-tabs, .pm-block, .pm-dialog-actions, .pm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pm-bar {
+  flex: none;
+  padding: 13px var(--pm-pad);
+  color: #afc2dd;
+  font-size: 13px;
+  gap: clamp(11px, 1.4vw, 25px);
+}
+.pm-bar select { width: clamp(151px, 18vw, 296px); padding: 6px 10px; color: var(--txt); font-size: 14px; text-overflow: ellipsis }
+.pm-bar > button, .pm-actions button { min-height: 28px; min-width: 28px }
+.pm-day { gap: 7px; white-space: nowrap }
+.pm-day svg { color: var(--blue) }
+.pm-day b { font-weight: 600; font-size: 16px; color: var(--txt) }
+.pm-forward { gap: 8px; border-left: 1px solid #30425d; padding-left: 19px }
+.pm-forward .btn, .pm-forward .primary { padding-inline: 14px }
+.pm-forward small { margin-right: 4px }
+.pm-block { justify-content: space-between; flex: none; color: #d6e2f5; font-size: 12px; padding-block: 7px }
+.pm-block b { color: var(--gold) }
+.pm-block span { overflow: auto; max-height: 70px; overflow-wrap: anywhere }
+.pm-work { display: grid; grid-template-columns: minmax(0, 1fr) clamp(335px, 29%, 430px); gap: var(--gap); flex: none }
+.pm-balances {
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 0 0, #1a3457, transparent 64%), var(--panel);
+}
+.pm-total, .pm-funds { display: flex; align-items: center; justify-content: space-between; padding: 17px var(--pm-pad) }
+.pm-total { gap: 14px }
+.pm-total small, .pm-funds small { color: #9fb5d2; display: block; margin-bottom: 4px }
+.pm-total b, .pm-funds b { font-size: clamp(14px, 1.2vw, 20px); font-weight: 600 }
+.pm-total b, .pm-total strong { display: block; line-height: 32px; white-space: nowrap }
+.pm-total strong { font-size: clamp(21px, 1.95vw, 34px); letter-spacing: -.75px; font-weight: 650 }
+.pm-total button { align-self: start; padding-top: 2px }
+.pm-funds { border-top: 1px solid var(--line); padding-block: 14px; gap: 10px }
+.pm-funds > div { flex: 1 }
+.pm-funds > div + div { border-left: 1px solid #293a53; padding-left: 6% }
+.pm-chart { flex: 1; display: flex; flex-direction: column; padding: 0 var(--pm-pad) 12px; gap: 6px }
+.pm-chart output { font-size: 12px; color: #bdd8ff }
+.pm-chart svg { color: #71abff }
+.pm-area { display: flex; flex: 1; gap: 10px }
+.pm-axis { text-align: right; color: #99aecb; font-size: 11px }
+.pm-axis span { display: block; position: relative; top: 6%; line-height: 0 }
+.pm-axis span:nth-child(2) { top: 50% }
+.pm-axis span:last-child { top: 94% }
+.pm-plot { flex: 1; position: relative; min-height: 79px; margin: 0 3px }
+.pm-plot > * { position: absolute; inset: 0 }
+.pm-plot small { place-content: center; display: grid; background: #121d2fe6; inset: 50% auto auto 50%; transform: translate(-50%, -50%); white-space: nowrap; padding: 2px 14px }
+.pm-plot i {
+  width: 8px;
+  height: 8px;
+  background: #68aaff;
+  border: 1px solid #bbdcff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #4389ec38;
+  transform: translate(-50%, -50%);
+}
+.pm-plot input { width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: crosshair }
+.pm-plot:has(:focus-visible) { outline: 1px solid var(--blue) }
+.pm-ticket {
+  position: relative;
+  align-content: space-between;
+  gap: 9px;
+  padding: 15px var(--pm-pad);
+  min-height: clamp(307px, 38vh, 392px);
+  overflow: visible;
+  font-size: 13px;
+}
+.pm-ticket .seg button { padding: 5px 19px; font-size: 13px }
+.pm-ticket [data-paper-side=buy][aria-pressed=true] { background: #472736; color: #ff8b96 }
+.pm-ticket [data-paper-side=sell][aria-pressed=true] { background: #123d37; color: #46d7b2 }
+.pm-ticket input { padding: 7px 9px; height: 36px; font-size: 13px }
+.pm-lookup { position: relative }
+.pm-lookup > svg, .pm-lookup > b { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none }
+.pm-lookup > svg { left: 11px; color: #8299bb }
+.pm-lookup > b { right: 36px; max-width: 43%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500; color: #a5bee3 }
+.pm-lookup input { width: 100%; padding-left: 34px }
+.pm-lookup input:focus + b { display: none }
+#paper16Choices {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 218px;
+  overflow: auto;
+  background: #172539;
+  border: 1px solid #324965;
+  border-radius: 7px;
+  padding: 4px;
+  box-shadow: 0 12px 28px #0006;
+}
+#paper16Choices button { width: 100%; justify-content: start; border-radius: 4px; gap: 13px; padding: 8px; text-align: left }
+#paper16Choices :is(button:hover, [aria-selected=true]) { background: #264368; color: white }
+#paper16Choices span { color: #a2b8d8 }
+#paper16Choices b { margin-left: auto; font-weight: 500 }
+#paper16Choices small { display: block; padding: 7px }
+#paper16Quote, #paper16Estimate { font-size: 12px; color: #99aecb; flex-wrap: wrap; row-gap: 0 }
+#paper16Quote b { color: var(--txt); font-size: 13px; font-weight: 500 }
+.pm-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.pm-ticket .field { gap: 4px }
+.pm-ticket > small { line-height: 1.55 }
+.pm-ticket button[type=submit] { font-size: 14px; font-weight: 500; min-height: 37px }
+.pm-ticket:has([data-paper-side=sell][aria-pressed=true]) button[type=submit] { background: #127e69; border-color: #13876d }
+.pm-ticket:has([data-paper-side=sell][aria-pressed=true]) button[type=submit]:hover { background: #168e75 }
+.pm-ledger { display: flex; flex: 1; flex-direction: column; min-height: 170px }
+.pm-tabs { flex: none; gap: clamp(18px, 2vw, 38px); border-bottom: 1px solid var(--line); padding-inline: var(--pm-pad) }
+.pm-tabs button { color: #9eb1cf; height: 51px; gap: 8px; font-size: 14px }
+.pm-tabs button[aria-pressed=true], .pm-tabs button:hover { color: #83b9ff }
+.pm-tabs button[aria-pressed=true] { box-shadow: inset 0 -2px #659ffa; font-weight: 600 }
+.pm-tabs span { color: #aac5e9; font-size: 12px; font-weight: 400; border-radius: 5px; background: #1f304a; padding: 1px 6px }
+.pm-tabs button small { color: var(--gold) }
+.pm-ledger .empty { flex: 1; padding: 12px 16px }
+.pm-table { min-height: 0; scroll-padding-top: 36px }
+.pm-table th { position: sticky; top: 0; z-index: 1 }
+.pm-table :is(th, td):first-child { padding-left: var(--pm-pad) }
+.pm-table :is(th, td):last-child { padding-right: var(--pm-pad) }
+.pm-table td { height: 55px }
+.pm-table td small { display: block; margin-top: 1px }
+.pm-table .pm-reason { width: 27%; white-space: normal; color: #afc0db; font-size: 12px; overflow-wrap: anywhere }
+.pm-table .pm-strategy, .pm-table .stockname { display: block; overflow: hidden; text-overflow: ellipsis; max-width: 10em }
+.pm-table .pm-strategy { margin-left: auto; color: #bad1f2 }
+.pm-actions { justify-content: end; gap: 14px }
+.pm-actions [data-paper-side=buy] { color: #ff8791 }
+.pm-actions [data-paper-side=sell] { color: #46d7b2 }
+#paper16Dialog { padding: 0; width: 600px; color: var(--txt) }
+#paper16Dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
+#paper16Dialog .panelTop { background: #162337 }
+#paper16Dialog .pm-fields { gap: 18px }
+#paper16Dialog .pm-fields p { font-size: 12px; line-height: 1.65; align-self: end; color: #9cb4d2 }
+.pm-dialog-actions { justify-content: end; margin-top: 5px }
+.pm-caption { padding-top: 16px; border-top: 1px solid var(--line) }
+.pm-costs, .pm-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px }
+.pm-guide { display: grid; gap: 12px; font-size: 13px; line-height: 1.7 }
+.pm-guide p { color: #b9cbe6 }
+.pm-guide h3:not(:first-child) { margin-top: 5px; padding-top: 13px; border-top: 1px solid var(--line) }
+.pm-breakdown { padding: 16px; background: #0e1827; border-radius: 8px }
+.pm-breakdown b { display: block; font-size: 14px; font-weight: 500; margin-top: 2px }
+#paper16Error:not(:empty) { margin-top: 13px; font-size: 13px }
+@container (max-width: 1040px) {
+  .pm-bar { gap: 13px }
+  .pm-bar select { width: 164px }
+  .pm-day { font-size: 12px; gap: 5px }
+  .pm-day b { font-size: 14px }
+  .pm-forward { gap: 6px; padding-left: 12px }
+  .pm-forward .btn, .pm-forward .primary { padding-inline: 10px }
+  .pm-work { grid-template-columns: minmax(0, 1fr) 314px }
+  .pm-funds > div + div { padding-left: 4% }
+  .pm-total .link { font-size: 12px; gap: 0 }
+  .pm-total b, .pm-funds b { font-size: 14px }
+  .pm-tabs { gap: 20px }
+  .pm-table :is(th, td) { padding-inline: 8px; font-size: 12px }
+  .pm-table .stockname { font-size: 13px }
+  .pm-table .pm-strategy, .pm-table .stockname { max-width: 7em }
+}
+@container (max-width: 880px) {
+  .pm-bar { gap: 11px }
+  .pm-bar select { width: 142px }
+  .pm-bar :is(.link, button) { font-size: 12px }
+  .pm-work { grid-template-columns: minmax(0, 1fr) 302px }
+  .pm-total { gap: 8px }
+  .pm-total strong { font-size: 19px }
+  .pm-total b, .pm-funds b { font-size: 13px }
+  .pm-tabs button { font-size: 13px }
+  .pm-table :is(th, td) { padding-inline: 6px }
+  .pm-table .pm-strategy, .pm-table .stockname { max-width: 6.5em }
+}
+@container (max-width: 790px) {
+  .pm-bar, .pm-tabs { flex-wrap: wrap }
+  .pm-tabs > small { display: none }
+  .pm-work { grid-template-columns: 1fr }
+  .pm-welcome { grid-template-columns: 1fr }
+}
+@media (max-height: 800px) {
+  .pm-bar { padding-block: 10px }
+  .pm-ticket { gap: 7px; padding-block: 11px; min-height: 288px }
+  .pm-total, .pm-funds { padding-block: 10px }
+  .pm-chart { padding-bottom: 9px; gap: 3px }
+  .pm-tabs button { height: 43px }
+  .pm-table td { height: 48px }
+  #paper16View:has(.pm-block) .pm-ledger { min-height: 132px }
+}

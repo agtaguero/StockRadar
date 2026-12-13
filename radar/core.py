@@ -1,0 +1,596 @@
+"""Local state. Only the GUI thread owns the primary Store connection."""
+
+import csv
+import json
+import math
+import re
+from datetime import datetime
+from pathlib import Path
+
+from . import archive, demo, factors15, journal15, multi15, strategy, trading, watch18
+from .lifecycle import Lifecycle
+from .store import Store
+from .timing import CST as CST
+from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
+from .timing import now as now
+
+INDICES = ("sh000001", "sz399001", "sz399006", "sh000300")
+DEFAULTS = dict(
+    minScore=75,
+    growth=False,
+    tech=False,
+    interval=30,
+    desktop=True,
+    sound=False,
+    tray=False,
+    auto=True,
+    autoSweep=False,
+    auctionAuto=False,
+    dailyBackup=True,
+)
+STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])\d{3}")
+POOLS = ("自选", "重点关注", "等待回调", "等待突破", "黑名单")
+
+
+# A small, local classification for the startup universe. No price data here.
+SECTORS = {
+    code: sector
+    for sector, items in {
+        "食品饮料": "600519 000858",
+        "银行": "600036 000001",
+        "医药生物": "600276 603259",
+        "非银金融": "601318 600030",
+        "通信设备": "300308 000063",
+        "电子元件": "002463 002475",
+        "汽车整车": "002594",
+        "有色金属": "601899 600547",
+        "电力设备": "300750 600580",
+        "公用事业": "600900",
+    }.items()
+    for code in items.split()
+}
+
+
+def numeric(value, high=1e9):
+    x = float(value)
+    if not math.isfinite(x) or x <= 0 or x > high:
+        raise ValueError("数值超出范围")
+    return x
+
+
+def read_csv(path):
+    """Parse completely before mutating the DB. Non-adjusted daily bars, volume in shares."""
+    rows = {}
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for i, r in enumerate(csv.DictReader(f), 2):
+            try:
+                code = r["code"].strip()
+                day = datetime.strptime(r["date"], "%Y-%m-%d")
+                name = r["name"].strip()
+                if not trading.is_session(day.date()):
+                    raise ValueError("非交易日")
+                if not (
+                    STOCK.fullmatch(code) and 1 <= len(name) <= 32 and day.replace(hour=15) <= now()
+                ):
+                    raise ValueError()
+                bar = {k: numeric(r[k], 1e14) for k in ("open", "high", "low", "close", "volume")}
+                if not (
+                    bar["low"]
+                    <= min(bar["open"], bar["close"])
+                    <= max(bar["open"], bar["close"])
+                    <= bar["high"]
+                ):
+                    raise ValueError()
+                bar.update(
+                    date=day.strftime("%Y-%m-%d"),
+                    amount=float(numeric(r["amount"], 1e16)) if r.get("amount") else 0,
+                )
+                row = rows.setdefault(code, (name, (r.get("sector") or "")[:32], {}))
+                if name != row[0] or bar["date"] in row[2]:
+                    raise ValueError()
+                row[2][bar["date"]] = bar
+                if i > 100001:
+                    raise ValueError("单次最多 10 万行")
+            except (ValueError, KeyError, AttributeError, TypeError) as exc:
+                raise ValueError(f"CSV 第 {i} 行有误，请检查表头、日期、代码、价格和重复记录") from exc
+    if not rows or any(len(r[2]) < 2 for r in rows.values()):
+        raise ValueError("每只股票至少需要 2 个不同日期的日线数据")
+    return rows
+
+
+def tick_bar(q):
+    return dict(
+        date=q["time"][:10],
+        close=q["price"],
+        **{k: q.get(k, 0) for k in ("open", "high", "low", "volume", "amount")},
+    )
+
+
+def candidates(signals, config):
+    result = []
+    for style in ("短线", "波段"):
+        ranked = [
+            s
+            for s in signals
+            if s["style"] == style
+            and s["score"] >= config["minScore"]
+            and s["status"] in ("条件满足", "等待确认")
+        ]
+        result += sorted(ranked, key=lambda s: (-s["score"], s["code"]))[:5]
+    return sorted(result, key=lambda s: -s["score"])
+
+
+class Core:
+    def __init__(self, home):
+        self.home = Path(home)
+        self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+        from . import calendar17
+
+        calendar17.load(self.home)
+        self.pref = self.home / "mode"
+        self.db = None
+        self.switch(self.pref.read_text().strip() if self.pref.exists() else "demo")
+
+    def switch(self, mode):
+        if mode not in ("demo", "live"):
+            raise ValueError("模式错误")
+        if self.db:
+            self.db.close()
+        self.mode = mode
+        self.db = Store(str(self.home / f"{mode}.sqlite3"))
+        self.lifecycle = Lifecycle(self.db.connection)
+        archive.setup(self.db.connection)
+        factors15.setup(self.db.connection)
+        journal15.setup(self.db.connection)
+        from . import (
+            adjust17,
+            alerts26,
+            archive25,
+            assets25,
+            center17,
+            diary20,
+            formula26,
+            lab16,
+            paper16,
+            plan19,
+            replay23,
+            review20,
+            rules21,
+            service18,
+            study22,
+            tester26,
+            validation20,
+        )
+
+        lab16.setup(self.db.connection)
+        paper16.setup(self.db.connection)
+        center17.setup(self.db.connection)
+        adjust17.setup(self.db.connection)
+        service18.setup(self.db.connection)
+        plan19.setup(self.db.connection)
+        review20.setup(self.db.connection)
+        diary20.setup(self.db.connection)
+        validation20.setup(self.db.connection)
+        rules21.setup(self.db.connection)
+        study22.setup(self.db.connection)
+        replay23.setup(self.db.connection)
+        for module in (archive25, assets25, formula26, alerts26, tester26):
+            module.setup(self.db.connection)
+        self.revision15 = 0
+        self.market_info = {}
+        self.pref.write_text(mode)
+        self.pending_alerts = []
+        self.scan_busy = False
+
+        self._subscribed = {r["code"] for r in self.lifecycle.subscriptions() if r["enabled"]}
+        self.intra = {}
+        self.status = ""
+        self.history = {}
+        self.cache = {}
+        self.q = {x["code"]: x for x in self.db.quotes()}
+        if mode == "demo":
+            if not self.q:
+                self.seed()
+            self.intra = {c: demo.intraday(c) for c in self.q}
+        self.config = {**DEFAULTS, "growth": mode == "demo", **self.db.settings()}
+        self.weights15 = multi15.validated(self.config.pop("weights15", None))
+        self.bars_available = set(self.history)
+        # A quote does not imply there are enough candles for screening.
+        if not self.bars_available:
+            self.bars_available = self.db.history_codes()
+
+    def seed(self):
+        qs = demo.quotes()
+        self.db.save_quotes(qs)
+        self.q = {q["code"]: q for q in qs}
+        for code in self.q:
+            bars = demo.history(code)
+            self.history[code] = bars
+            self.db.save_bars(code, bars)
+            if code in INDICES:
+                continue
+            for n in (24, 12, 6, 3):
+                b = bars[-n - 1]
+                old = {
+                    **self.q[code],
+                    **b,
+                    "price": b["close"],
+                    "prev": bars[-n - 2]["close"],
+                    "time": b["date"] + " 15:00:00",
+                }
+                for s in strategy.analyze(old, bars[:-n]):
+                    if s["score"] >= 75 and s["status"] == "条件满足":
+                        self.db.record(old, s)
+        for i, code in enumerate(
+            ("600519", "600036", "002463", "601899", "600276", "002475", "600580", "300308")
+        ):
+            if code in self.q:
+                self.db.watch(code, POOLS[i % 4])
+                if i < 3:
+                    self.db.position(
+                        code,
+                        round(self.q[code]["price"] * (0.941, 1.027, 0.897)[i], 2),
+                        (100, 1200, 500)[i],
+                    )
+        # Generate demo events from actual points in the illustrative paths.
+        for code, idx in zip(
+            ("601899", "600519", "600580", "002594", "002463"), (72, 131, 166, 214, 237)
+        ):
+            if code not in self.q:
+                continue
+            q = self.q[code]
+            p = demo.intraday(code)[idx]
+            kind = "above" if p["price"] >= q["prev"] else "below"
+            if code in ("600580", "601899"):
+                self.db.rule(code, "gain", 3 if code == "600580" else 2, 240)
+            else:
+                self.db.rule(code, kind, p["price"], 240)
+            self.db.evaluate(
+                [{**q, "time": q["time"][:11] + p["time"][:5] + ":00", "price": p["price"]}]
+            )
+
+    def save_bars(self, code, bars):
+        if bars:
+            self.db.save_bars(code, bars)
+            self.revision15 += 1
+            self.history.pop(code, None)
+            self.cache.pop(code, None)
+            self.bars_available.add(code)
+
+    def bars(self, code):
+        if code in self.history:
+            return self.history[code]
+        return self.db.bars(code)
+
+    def accept(self, quotes, *, evaluate=True):
+        selected = []
+        alerts = []
+        t = now()
+        for q in quotes:
+            code = q["code"]
+            if q.get("time") and q["time"] > t.isoformat(" ", timespec="seconds"):
+                continue
+            seen = self.q.get(code, {})
+            if seen.get("time") and q["time"] <= seen["time"]:
+                continue
+            if not q.get("sector"):
+                q["sector"] = seen.get("sector") or SECTORS.get(code, "")
+            if not q.get("initials"):
+                if q["name"] == seen.get("name") and seen.get("initials"):
+                    q["initials"] = seen["initials"]
+                else:
+                    from pypinyin import Style, lazy_pinyin
+
+                    q["initials"] = "".join(lazy_pinyin(q["name"], style=Style.FIRST_LETTER))
+            self.q[code] = q
+            self.cache.pop(code, None)
+            selected.append(q)
+            if evaluate and code in self._subscribed and not confirmed(q, t):
+                alerts.extend(self.observe(code))
+        self.db.save_quotes(selected)
+        if selected:
+            self.revision15 += 1
+        if evaluate:
+            alerts.extend(self.db.evaluate([q for q in selected if fresh(q, t)]))
+        return alerts
+
+    def observe(self, code):
+        if code not in self._subscribed or code not in self.q:
+            return []
+        q = self.q[code]
+        t = now()
+        if not q.get("time") or q.get("source") == "本地 CSV" or q.get("volume", 0) <= 0:
+            return []
+        final = confirmed(q, t)
+        if self.mode == "demo":
+            final = True
+        if not final and not fresh(q, t):
+            return []
+        signals = self.analyze(code)
+        if final and self.mode != "demo":
+            rows = self.db.bars(code, limit=1)
+            if not rows or rows[-1]["date"] != q["time"][:10] or not rows[-1].get("finalized", True):
+                return []
+        return self.lifecycle.observe(q, signals, final=final)
+
+    def commit_batch(self, batch):
+        """The scan worker waits for durable storage before moving its checkpoint."""
+        self.accept([q for q, _ in batch], evaluate=False)
+        outcomes = {}
+        for q, bars in batch:
+            c = q["code"]
+            if not self.q.get(c, {}).get("time", "").startswith(q["time"][:10]):
+                continue
+            if bars:
+                self.save_bars(c, bars)
+            outcomes[c] = bool(self.analyze(c))
+            self.pending_alerts.extend(self.observe(c))
+        return outcomes
+
+    def publish(self, summary, codes, *, universe=None, blocked=None):
+        """Publish one dated, immutable first-pass list only with confirmed coverage."""
+        if (
+            summary.get("status") != "complete"
+            or not summary.get("listed")
+            or len(codes) != summary["scored"]
+        ):
+            return False
+        day = summary["date"]
+        if any(c not in self.q or self.q[c]["time"][:10] != day or not self.analyze(c) for c in codes):
+            return False
+        config = {**self.config, **summary.get("config", {})}
+        signals = [s for c in sorted(codes) for s in self.analyze(c)]
+        ranked = candidates(signals, config)
+        report = dict(
+            date=day,
+            total=summary["total"],
+            scored=len(codes),
+            minScore=config["minScore"],
+            picks=[
+                dict(s, price=self.q[s["code"]]["price"], name=self.q[s["code"]]["name"]) for s in ranked
+            ],
+        )
+        con = self.db.connection
+        try:
+            archive.freeze(
+                con,
+                report,
+                dict(summary, config=config),
+                signals,
+                self.q,
+                universe=universe,
+                blocked=blocked,
+            )
+        except ValueError:
+            # A date or scope mismatch must never create a partial report.
+            return False
+        if day == str(now().date()) and self.mode == "live":
+            # Re-running a day cannot silently append a different ranking to the first report.
+            first = json.loads(
+                con.execute("SELECT result FROM reports WHERE day=?", (day,)).fetchone()[0]
+            )
+            for item in first["picks"]:
+                signal = dict(item)
+                price = signal.pop("price")
+                name = signal.pop("name")
+                original = self.q.get(item["code"])
+                if original and original["time"][:10] == day:
+                    self.db.record(dict(original, price=price, name=name), signal)
+        return True
+
+    def last_report(self):
+        row = self.db.connection.execute(
+            "SELECT result FROM reports ORDER BY day DESC LIMIT 1"
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def import_daily(self, path):
+        if self.mode != "live":
+            raise ValueError("请先切换至本地实盘库")
+        rows = read_csv(path)
+        quotes = []
+        for c, (name, sector, data) in rows.items():
+            bars = sorted(data.values(), key=lambda b: b["date"])
+            self.save_bars(c, bars)
+            b = bars[-1]
+            quotes.append(
+                dict(
+                    code=c,
+                    name=name,
+                    sector=sector,
+                    price=b["close"],
+                    prev=bars[-2]["close"],
+                    time=b["date"] + " 15:00:00",
+                    source="本地 CSV",
+                    **{k: b[k] for k in ("open", "high", "low", "volume", "amount")},
+                )
+            )
+        self.accept(quotes, evaluate=False)
+        return f"已导入 {len(rows)} 只股票的日线"
+
+    def analyze(self, code):
+        if code not in self.cache:
+            q = self.q[code]
+            data = self.db.bars(code, limit=60)
+            if (
+                not q.get("time")
+                or not data
+                or any(not b.get("finalized", True) and b["date"] != q["time"][:10] for b in data)
+                or code in INDICES
+                or data[-1]["date"]
+                < trading.previous_session(datetime.fromisoformat(q["time"]).date()).isoformat()
+            ):
+                return []
+            self.cache[code] = [dict(s, code=code) for s in strategy.analyze(q, data)]
+        return self.cache[code]
+
+    def detail(self, code):
+        from .sectors import classify
+
+        q = self.q[code]
+        market = self.market_info if self.market_info.get("day") == q["time"][:10] else None
+        industry, themes = classify(code, q["name"], q.get("sector", ""), market)
+        bars = list(self.bars(code))
+        if q["time"] and q.get("volume", 0) > 0 and q.get("low", 0) > 0:
+            bar = tick_bar(q)
+            if bars and bars[-1]["date"] == bar["date"]:
+                bars[-1] = bar
+            elif bars and bars[-1]["date"] < bar["date"]:
+                bars.append(bar)
+        return dict(
+            quote=dict(q, quality=quality(q, now(), self.mode)),
+            industry=industry,
+            themes=themes,
+            bars=bars,
+            intraday=self.intra.get(code, []),
+            signals=self.analyze(code),
+        )
+
+    def state(self, record=False):
+        cfg = self.config
+        data = self.db.snapshot()
+        t = now()
+        evidence = self.lifecycle.evidence([a["id"] for a in data["alerts"]])
+        for a in data["alerts"]:
+            if a["id"] in evidence:
+                a["evidence"] = evidence[a["id"]]
+        data["subscriptions"] = self.lifecycle.subscriptions()
+        data["multiWatch"] = watch18.listing(self)
+        data["strategyNames"] = multi15.STRATEGIES
+        labels = {c: quality(q, t, self.mode) for c, q in self.q.items()}
+        eligible = {c for c, label in labels.items() if label not in (STALE, UNDATED)}
+        newest = max((self.q[c]["time"][:10] for c in eligible), default="")
+        if phase(t) == PREVIOUS and self.mode == "live":
+            for c in list(eligible):
+                if self.q[c]["time"][:10] != newest:
+                    eligible.discard(c)
+                    labels[c] = STALE
+        excluded = {w["code"] for w in data["watch"] if w["group"] == "黑名单"}
+        signals = []
+        for c in sorted(self.bars_available):
+            if (
+                c not in eligible
+                or c in excluded
+                or c in INDICES
+                or (c.startswith("30") and not cfg["growth"])
+                or (c.startswith("68") and not cfg["tech"])
+            ):
+                continue
+            signals.extend(self.analyze(c))
+        latest = max((self.q[s["code"]]["time"][:10] for s in signals), default="")
+        picks = candidates([s for s in signals if self.q[s["code"]]["time"][:10] == latest], cfg)
+        if record and not self.scan_busy:
+            for s in picks:
+                q = self.q[s["code"]]
+                if (
+                    q["source"] != "本地 CSV"
+                    and (self.mode == "demo" or confirmed(q, t))
+                    and "15:00:00" <= q["time"][11:]
+                    and (
+                        self.mode == "demo"
+                        or (q["time"][:10] == now().strftime("%Y-%m-%d") and now().hour >= 15)
+                    )
+                ):
+                    self.db.record(q, s)
+            data["records"] = self.db.snapshot()["records"]
+        index = []
+        for c in INDICES:
+            if c in self.q:
+                prices = [b["price"] for b in self.intra.get(c, [])]
+                index.append(
+                    dict(
+                        **self.q[c],
+                        line=prices or [b["close"] for b in self.bars(c)[-30:]],
+                        period="分时" if prices else "日线",
+                    )
+                )
+        return dict(
+            **data,
+            config=cfg,
+            mode=self.mode,
+            quotes=[dict(q, quality=labels[c]) for c, q in self.q.items()],
+            phase=DEMO if self.mode == "demo" else phase(t),
+            stale=sum(labels[c] in (STALE, UNDATED) for c in self.q if c not in INDICES),
+            report=self.last_report(),
+            indices=index,
+            picks=picks,
+            signals=[
+                {k: s[k] for k in ("code", "score", "style", "strategy", "status", "risk")}
+                for s in signals
+            ],
+            status=self.status,
+            latest=latest,
+            path=str(self.home),
+            time=now().isoformat(" ", timespec="seconds"),
+        )
+
+    def mutate(self, op, x):
+        db = self.db
+        code = x.get("code")
+        if op in ("watch", "position", "rule", "detail", "study", "subscribe") and code not in self.q:
+            raise ValueError("请先选择或加载股票")
+        if op in ("watch", "position", "rule", "subscribe") and code in INDICES:
+            raise ValueError("请选择个股")
+        if op == "watch":
+            if x["group"] not in (*POOLS, ""):
+                raise ValueError("无效分组")
+            self.revision15 += 1
+            db.watch(code, x["group"], str(x.get("note", ""))[:300])
+            if x["group"] == "黑名单":
+                with db.connection:
+                    db.connection.execute(
+                        "UPDATE alert_rules26 SET matched=NULL,last='',note='' WHERE code=?", (code,)
+                    )
+        elif op == "position":
+            qty = float(x["qty"])
+            if not qty.is_integer() or not 0 <= qty <= 1e9:
+                raise ValueError("持股数必须是非负整数")
+            db.position(code, numeric(x["cost"]), int(qty))
+        elif op == "rule":
+            q = self.q[code]
+            seed = (
+                q["price"]
+                if self.mode == "demo" or (fresh(q, now()) and q.get("volume", 0) > 0)
+                else None
+            )
+            db.rule(
+                code,
+                x["kind"],
+                numeric(x["value"]),
+                int(numeric(x["cooldown"], 1440)),
+                rule_id=x.get("id"),
+                initial_price=seed,
+            )
+            if self.mode == "demo":
+                db.evaluate([self.q[code]])
+        elif op in ("subscribe", "toggleStrategy", "removeStrategy"):
+            if op == "subscribe":
+                self.lifecycle.subscribe(code, x["style"], close_only=bool(x.get("closeOnly")))
+            elif op == "toggleStrategy":
+                self.lifecycle.toggle(int(x["id"]), bool(x["enabled"]))
+            else:
+                self.lifecycle.remove(int(x["id"]))
+            self._subscribed = {r["code"] for r in self.lifecycle.subscriptions() if r["enabled"]}
+            if op == "subscribe":
+                self.observe(code)
+        elif op == "toggle":
+            db.toggle(int(x["id"]), bool(x["enabled"]))
+        elif op == "delete":
+            db.delete_rule(int(x["id"]))
+        elif op == "read":
+            db.read_all()
+        elif op == "settings":
+            cfg = {k: type(v)(x.get(k, self.config[k])) for k, v in DEFAULTS.items()}
+            if cfg["interval"] not in (15, 30, 60, 120) or not 50 <= cfg["minScore"] <= 100:
+                raise ValueError("设置超出范围")
+            self.revision15 += 1
+            db.configure(cfg)
+            self.config = cfg
+        elif op == "detail":
+            return self.detail(code)
+        elif op == "study":
+            bars = self.bars(code)
+            return strategy.study(self.q[code], bars, x["style"], int(x["minScore"]))
+        else:
+            raise ValueError("未知操作")
+        return self.state()

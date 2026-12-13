@@ -1,0 +1,442 @@
+"""Local, per-mode persistence. All timestamps are exchange-local wall times."""
+
+import json
+import math
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+
+_FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
+_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS quotes (
+    code TEXT PRIMARY KEY, time TEXT, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bars (
+    code TEXT, date TEXT, close REAL NOT NULL, data TEXT NOT NULL,
+    {_FINALIZED},
+    PRIMARY KEY (code, date)
+);
+CREATE TABLE IF NOT EXISTS watch (
+    code TEXT PRIMARY KEY, group_name TEXT NOT NULL, note TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS positions (
+    code TEXT PRIMARY KEY, cost REAL NOT NULL, qty INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS peaks19 (
+    code TEXT PRIMARY KEY, price INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL, kind TEXT NOT NULL, value REAL NOT NULL,
+    cooldown INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
+    peak REAL, last_seen TEXT, last_alert TEXT,
+    UNIQUE (code, kind)
+);
+CREATE TABLE IF NOT EXISTS alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL,
+    time TEXT NOT NULL, message TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS records (
+    code TEXT, date TEXT, style TEXT, name TEXT NOT NULL,
+    price REAL NOT NULL, signal TEXT NOT NULL,
+    PRIMARY KEY (code, date, style)
+);
+CREATE INDEX IF NOT EXISTS records_by_date ON records(date);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY, value TEXT NOT NULL
+);
+"""
+_HORIZONS = (1, 3, 5, 10, 20)
+_KINDS = {"above", "below", "gain", "loss", "drawdown"}
+
+
+def _dump(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def _time(quote):
+    stamp = quote.get("time")
+    if not isinstance(stamp, str) or len(stamp) != 19:
+        return None
+    try:
+        parsed = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    # Text ordering in SQLite requires the canonical, timezone-free format.
+    return parsed if parsed.isoformat(" ") == stamp else None
+
+
+def _positive(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def _trade_price(quote):
+    if quote.get("suspended") or not _positive(quote.get("volume")):
+        return None
+    return _positive(quote.get("price"))
+
+
+def _message(rule, price, prev):
+    """Return the matched condition in Chinese, or None when it did not fire."""
+    kind, value = rule["kind"], rule["value"]
+    if kind == "above":
+        return f"股价达到或高于 {value:g} 元" if price >= value else None
+    if kind == "below":
+        return f"股价达到或低于 {value:g} 元" if price <= value else None
+    if kind == "drawdown":
+        reference, label = rule["peak"], "自峰值回撤"
+    else:
+        reference, label = prev, "涨幅" if kind == "gain" else "跌幅"
+    # Remove binary float noise at inclusive percentage boundaries.
+    change = round(100 * (price / reference - 1), 8)
+    magnitude = change if kind == "gain" else -change
+    if magnitude >= value:
+        return f"{label} {magnitude:.2f}%（阈值 {value:g}%）"
+    return None
+
+
+class Store:
+    def __init__(self, path):
+        Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path)
+        self._db.row_factory = sqlite3.Row
+        # Styles on the same stock/day share one bounded price window. Quotes,
+        # alerts and other symbols' scans cannot change these historical prices.
+        self._windows = {}
+        try:
+            self._db.execute("PRAGMA foreign_keys=ON")
+            with self._db:
+                # executescript commits any prior transaction. Start inside the
+                # script so both DDL and data repairs roll back on failure.
+                self._db.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA)
+                self._migrate()
+                self._db.execute(
+                    "CREATE INDEX IF NOT EXISTS bars_for_review ON bars(code, date, finalized, close)"
+                )
+        except Exception:
+            self._db.close()
+            raise
+
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """Shared GUI-thread connection for the strategy and scan tables."""
+        return self._db
+
+    def _migrate(self):
+        if "finalized" not in {r["name"] for r in self._db.execute("PRAGMA table_info(bars)")}:
+            self._db.execute(f"ALTER TABLE bars ADD COLUMN {_FINALIZED}")
+            # 1.0 saved whole daily series, including a possibly live last
+            # candle. Its age alone cannot certify it, even after a restart.
+            latest = self._db.execute(
+                """SELECT b.code, b.date, b.close, q.data
+                   FROM (SELECT code, MAX(date) AS date FROM bars GROUP BY code) AS last
+                   JOIN bars AS b USING(code, date) LEFT JOIN quotes AS q USING(code)"""
+            ).fetchall()
+            for code, day, close, data in latest:
+                quote = json.loads(data) if data else {}
+                stamp = _time(quote)
+                if not (
+                    stamp
+                    and stamp.date().isoformat() == day
+                    and stamp.weekday() < 5
+                    and stamp.hour >= 15
+                    and quote.get("code") == code
+                    and _trade_price(quote) == close
+                ):
+                    self._db.execute("UPDATE bars SET finalized=0 WHERE code=? AND date=?", (code, day))
+        if self._db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            # 1.0 seeded these from undated or stale quotes. Never reset an
+            # observed peak, or a fresh explicit seed from a later version.
+            self._db.execute("UPDATE rules SET peak=NULL WHERE kind='drawdown' AND last_seen IS NULL")
+            self._db.execute("PRAGMA user_version=1")
+
+    def close(self):
+        self._db.close()
+
+    def save_quotes(self, quotes):
+        with self._db:
+            self._db.executemany(
+                """INSERT INTO quotes(code, time, data) VALUES (?, ?, ?)
+                   ON CONFLICT(code) DO UPDATE SET time=excluded.time, data=excluded.data
+                   WHERE quotes.time IS NULL OR excluded.time > quotes.time""",
+                ((q["code"], q.get("time") if _time(q) else None, _dump(q)) for q in quotes),
+            )
+
+    def quotes(self):
+        rows = self._db.execute("SELECT data FROM quotes ORDER BY code")
+        return [json.loads(row[0]) for row in rows]
+
+    def save_bars(self, code, bars):
+        """A live price can advance an open candle but cannot undo a confirmed close."""
+        with self._db:
+            changed = self._db.executemany(
+                """INSERT INTO bars(code, date, close, data, finalized) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(code, date) DO UPDATE SET close=excluded.close,
+                   data=excluded.data, finalized=excluded.finalized
+                   WHERE excluded.finalized > bars.finalized OR
+                         (excluded.finalized = bars.finalized AND (excluded.data <> bars.data OR excluded.close <> bars.close))""",
+                (
+                    (code, b["date"], b["close"], _dump(b), b.get("finalized", True))
+                    for b in bars
+                    if _positive(b.get("close"))
+                ),
+            )
+        if changed.rowcount:
+            self._windows.pop(code, None)
+
+    def history_codes(self):
+        return {row[0] for row in self._db.execute("SELECT DISTINCT code FROM bars")}
+
+    def history_info(self) -> dict[str, tuple[int, str]]:
+        """Return count and latest date of confirmed sessions, or (0, '') for live-only symbols."""
+        rows = self._db.execute(
+            """SELECT code, SUM(finalized), MAX(CASE WHEN finalized THEN date END)
+               FROM bars GROUP BY code"""
+        )
+        return {code: (count, day or "") for code, count, day in rows}
+
+    def bars(self, code, limit=None):
+        """Return the latest candles, including provisional ones, oldest first."""
+        if limit is not None and (type(limit) is not int or not 0 <= limit < 2**63):
+            raise ValueError("日线条数须为非负整数")
+        rows = self._db.execute(
+            "SELECT date, data, finalized FROM bars WHERE code=? ORDER BY date DESC LIMIT ?",
+            (code, -1 if limit is None else limit),
+        )
+        result = []
+        for day, data, finalized in rows:
+            try:
+                bar = json.loads(data)
+                if date.fromisoformat(day).isoformat() != day:
+                    continue
+            except (ValueError, TypeError, RecursionError):
+                # Keep the raw row available for the integrity check and repair.
+                continue
+            if not isinstance(bar, dict) or bar.get("date") != day or not _positive(bar.get("close")):
+                continue
+            if not finalized or "finalized" in bar:
+                bar["finalized"] = bool(finalized)
+            result.append(bar)
+        result.reverse()
+        return result
+
+    def watch(self, code, group, note=""):
+        with self._db:
+            if not group:
+                self._db.execute("DELETE FROM watch WHERE code=?", (code,))
+                return
+            self._db.execute(
+                """INSERT INTO watch(code, group_name, note) VALUES (?, ?, ?)
+                   ON CONFLICT(code) DO UPDATE SET group_name=excluded.group_name, note=excluded.note""",
+                (code, group, note),
+            )
+
+    def position(self, code, cost, qty):
+        with self._db:
+            # Match the same position lot and reset its trailing high atomically.
+            # Local backup validation intentionally rejects databases containing triggers.
+            self._db.execute(
+                """DELETE FROM peaks19 WHERE code=? AND NOT EXISTS(
+                    SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
+                (code, code, cost, qty),
+            )
+            if qty == 0:
+                self._db.execute("DELETE FROM positions WHERE code=?", (code,))
+                return
+            if not _positive(cost) or not _positive(qty) or int(qty) != qty:
+                raise ValueError("持仓成本须为正数，数量须为正整数")
+            self._db.execute(
+                """INSERT INTO positions(code, cost, qty) VALUES (?, ?, ?)
+                   ON CONFLICT(code) DO UPDATE SET cost=excluded.cost, qty=excluded.qty""",
+                (code, cost, qty),
+            )
+
+    def rule(self, code, kind, value, cooldown=30, *, rule_id=None, initial_price=None):
+        if not isinstance(kind, str) or kind not in _KINDS or not _positive(value):
+            raise ValueError("预警类型无效或阈值不是正数")
+        if type(cooldown) is not int or not 0 <= cooldown < 2**63:
+            raise ValueError("冷却时间须为非负整数分钟")
+        # Only the caller can attest that a quote was fresh at creation.
+        peak = _positive(initial_price) if kind == "drawdown" else None
+        with self._db:
+            if rule_id is not None:
+                if type(rule_id) is not int or not 0 < rule_id < 2**63:
+                    raise ValueError("监测规则编号无效")
+                try:
+                    changed = self._db.execute(
+                        """UPDATE rules SET kind=:kind, value=:value, cooldown=:cooldown,
+                           peak=CASE WHEN kind=:kind THEN peak ELSE :peak END,
+                           last_seen=CASE WHEN kind=:kind THEN last_seen END,
+                           last_alert=CASE WHEN kind=:kind THEN last_alert END
+                           WHERE id=:id AND code=:code""",
+                        dict(
+                            id=rule_id, code=code, kind=kind, value=value, cooldown=cooldown, peak=peak
+                        ),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError("该股票已有同类型监测规则，请编辑已有规则") from exc
+                if not changed.rowcount:
+                    raise ValueError("监测规则不存在或股票代码不匹配")
+                return
+            # Legacy saves by code and kind keep the existing peak and cursor.
+            self._db.execute(
+                """INSERT INTO rules(code, kind, value, cooldown, peak) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(code, kind) DO UPDATE SET
+                   value=excluded.value, cooldown=excluded.cooldown, enabled=1""",
+                (code, kind, value, cooldown, peak),
+            )
+
+    def toggle(self, rule_id, enabled):
+        with self._db:
+            self._db.execute("UPDATE rules SET enabled=? WHERE id=?", (bool(enabled), rule_id))
+
+    def delete_rule(self, rule_id):
+        with self._db:
+            self._db.execute("DELETE FROM rules WHERE id=?", (rule_id,))
+
+    def evaluate(self, quotes):
+        """Process fresh quotes in feed order, using tick times even during replay."""
+        by_code = {}
+        # Muting a drawdown rule pauses alerts while retaining its lifetime peak.
+        for row in self._db.execute("SELECT * FROM rules WHERE enabled=1 OR kind='drawdown'"):
+            by_code.setdefault(row["code"], []).append(dict(row))
+        alerts = []
+        if not by_code:
+            return alerts
+        with self._db:
+            for quote in quotes:
+                code = quote.get("code")
+                if code not in by_code:
+                    continue
+                price, now = _trade_price(quote), _time(quote)
+                prev = _positive(quote.get("prev"))
+                if price is None or now is None or prev is None:
+                    continue
+                stamp = quote["time"]
+                for rule in by_code[code]:
+                    if rule["last_seen"] and stamp <= rule["last_seen"]:
+                        continue
+                    rule["last_seen"] = stamp
+                    if rule["kind"] == "drawdown":
+                        rule["peak"] = max(rule["peak"] or price, price)
+                    last = rule["last_alert"]
+                    ready = (
+                        not last
+                        or (now - datetime.fromisoformat(last)).total_seconds() >= 60 * rule["cooldown"]
+                    )
+                    condition = _message(rule, price, prev) if rule["enabled"] and ready else None
+                    if condition:
+                        message = f"{quote.get('name') or code} · {condition}，现价 {price:.2f} 元"
+                        cursor = self._db.execute(
+                            "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)",
+                            (code, stamp, message),
+                        )
+                        alerts.append(
+                            dict(
+                                id=cursor.lastrowid,
+                                code=code,
+                                time=stamp,
+                                message=message,
+                                read=False,
+                            )
+                        )
+                        rule["last_alert"] = stamp
+                    # Commit cursor, peak and cooldown atomically with any alerts.
+                    self._db.execute(
+                        """UPDATE rules SET last_seen=:last_seen, peak=:peak,
+                           last_alert=:last_alert WHERE id=:id""",
+                        rule,
+                    )
+        return alerts
+
+    def read_all(self):
+        with self._db:
+            self._db.execute("UPDATE alerts SET read=1 WHERE read=0")
+
+    def record(self, quote, signal):
+        now, price = _time(quote), _trade_price(quote)
+        if now is None or price is None:
+            return
+        with self._db:
+            self._db.execute(
+                """INSERT INTO records(code, date, style, name, price, signal)
+                   VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code, date, style) DO NOTHING""",
+                (
+                    quote["code"],
+                    now.date().isoformat(),
+                    signal["style"],
+                    quote["name"],
+                    price,
+                    _dump(signal),
+                ),
+            )
+
+    def _records(self):
+        rows = self._db.execute("SELECT * FROM records ORDER BY date DESC, rowid DESC")
+        for row in rows:
+            signal = json.loads(row["signal"])
+            windows = self._windows.setdefault(row["code"], {})
+            if row["date"] not in windows:
+                prices = self._db.execute(
+                    """SELECT close, finalized FROM bars WHERE code=? AND date>?
+                       ORDER BY date LIMIT ?""",
+                    (row["code"], row["date"], _HORIZONS[-1]),
+                )
+                windows[row["date"]] = tuple(close if final else None for close, final in prices)
+            closes = windows[row["date"]]
+            # Keep a provisional session in its slot. A later confirmed day
+            # must never be silently substituted for a missing close.
+            returns = dict.fromkeys(map(str, _HORIZONS))
+            pending = []
+            for n in _HORIZONS:
+                if n > len(closes):
+                    break
+                if None in closes[:n]:
+                    pending.append(str(n))
+                else:
+                    returns[str(n)] = round(100 * (closes[n - 1] / row["price"] - 1), 2)
+            yield {
+                **row,
+                "strategy": signal["strategy"],
+                "score": signal["score"],
+                "signal": signal,
+                "returns": returns,
+                **({"pending": pending} if pending else {}),
+            }
+
+    def snapshot(self):
+        def rows(sql):
+            return [dict(row) for row in self._db.execute(sql)]
+
+        rules = rows("SELECT id, code, kind, value, cooldown, enabled FROM rules ORDER BY id")
+        alerts = rows("SELECT * FROM alerts ORDER BY id DESC LIMIT 200")
+        for rule in rules:
+            rule["enabled"] = bool(rule["enabled"])
+        for alert in alerts:
+            alert["read"] = bool(alert["read"])
+        return {
+            "watch": rows('SELECT code, group_name AS "group", note FROM watch ORDER BY rowid'),
+            "positions": rows("SELECT * FROM positions ORDER BY rowid"),
+            "rules": rules,
+            "alerts": alerts,
+            "records": list(self._records()),
+        }
+
+    def settings(self):
+        return {
+            key: json.loads(data) for key, data in self._db.execute("SELECT key, value FROM settings")
+        }
+
+    def configure(self, values):
+        with self._db:
+            self._db.executemany(
+                """INSERT INTO settings(key, value) VALUES (?, ?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                ((key, _dump(value)) for key, value in values.items()),
+            )

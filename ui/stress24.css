@@ -1,0 +1,83 @@
+#stress24View, #s24Output:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--gap);
+}
+#stress24View { --sx-pad:18px; font-variant-numeric:tabular-nums }
+#stress24View .sx-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+#stress24View .panelTop { min-height:48px; padding-inline:var(--sx-pad); flex-wrap:wrap }
+#stress24View :is(input,select) { padding:7px 10px; font-size:13px }
+#stress24View #s24Account { min-width:150px; max-width:260px }
+#stress24View .sx-top b { font-weight:500 }
+#stress24View .sx-options .seg { background:#0b1524 }
+#stress24View .sx-options .seg button { font-size:13px; padding-block:6px }
+#s24Form { display:block; padding:12px var(--sx-pad); border-color:#284263; background:linear-gradient(110deg,#172941,#111d2e 65%) }
+#s24Form .sx-input { display:flex; align-items:center; gap:9px; color:#b5c9e6; font-size:13px }
+#s24Form .sx-input span { position:relative; display:block }
+#s24Form .sx-input input { width:107px; padding-right:26px; color:var(--txt) }
+#s24Form .sx-input i { position:absolute; right:11px; top:8px; font-style:normal; color:var(--muted) }
+#s24Form .sx-rule select { min-width:135px; max-width:192px }
+#s24Form .sx-custom:not(:empty) { padding:12px 0 4px; gap:9px 24px }
+#s24Form>small { display:block; margin-top:5px; color:#a2b6d4 }
+#s24Status { color:#b3c9ea; font-size:13px }
+#stress24View .notice { color:#f1c179; background:#29231c; border-color:#4f4031 }
+#stress24View .sx-metrics {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  padding:15px 0;
+  background:linear-gradient(90deg,#16253a,#121c2b 65%);
+}
+#stress24View .sx-metrics>div { padding:0 var(--sx-pad); overflow-wrap:anywhere; user-select:text }
+#stress24View .sx-metrics>div+div { border-left:1px solid #2a3a52 }
+#stress24View .sx-metrics strong { display:block; font-size:clamp(16px,1.55vw,24px); font-weight:600; line-height:1.6 }
+#stress24View .sx-metrics small { color:#a1b3cc }
+#stress24View table { user-select:text }
+#stress24View table small { display:block; margin-top:1px; font-weight:400; color:#92a5c1 }
+#stress24View .sx-holdings { max-height:420px }
+#stress24View .sx-holdings table { border-collapse:separate }
+#stress24View .sx-holdings td { height:55px; font-size:14px }
+#stress24View .sx-holdings b { font-weight:600 }
+#stress24View .sx-share { display:flex; align-items:center; justify-content:flex-end; gap:10px }
+#stress24View .sx-share span { height:6px; width:clamp(42px,6vw,130px); border-radius:3px; background:#21314a; overflow:hidden }
+#stress24View .sx-share i { display:block; height:100%; border-radius:3px; background:#64a4ff }
+#stress24View .sx-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(288px,31%); align-items:start }
+#stress24View .sx-grid { margin:0 var(--sx-pad) 14px; max-height:385px; border-radius:7px }
+#stress24View .sx-grid table { border-collapse:separate; border-spacing:3px }
+#stress24View .sx-grid tbody tr:hover { background:none }
+#stress24View .sx-grid :is(th,td) { border-radius:4px; border:0; padding:3px 9px; text-align:center; min-width:84px }
+#stress24View thead th { position:sticky; top:0; z-index:2 }
+#stress24View .sx-grid th:first-child { position:sticky; left:0; z-index:1 }
+#stress24View .sx-grid thead th:first-child { z-index:3 }
+#stress24View .sx-grid th { background:#0f1928; color:#b7c9e0; height:33px }
+#stress24View .sx-grid td { height:48px; font-size:14px; font-weight:500 }
+#stress24View .sx-grid td small { color:#c1d5ee; font-size:11px }
+#stress24View .sx-grid td:hover { outline:1px solid #8bb5f6 }
+#stress24View .sx-diag { background:#1a283a; color:#8ea4bf }
+#stress24View .sx-guide { padding:5px var(--sx-pad) 16px; border-left:1px solid var(--line); line-height:1.65; font-size:13px }
+#stress24View .sx-guide>span { display:block; color:#9eb5ce; font-size:12px }
+#stress24View .sx-guide p { color:#b6c7df; margin:6px 0 12px }
+#stress24View .sx-scale { display:flex; flex-wrap:wrap; justify-content:space-between; margin-bottom:7px }
+#stress24View .sx-scale i { width:100%; height:6px; border-radius:3px; background:linear-gradient(90deg,#966a38,#202e43 50%,#3569a9) }
+#stress24View .sx-alerts { margin:7px 0 12px; max-height:160px; overflow:auto }
+#stress24View .sx-alerts .sx-row { justify-content:space-between; gap:7px; padding:3px 0; color:#cddbf0; overflow-wrap:anywhere }
+#stress24View .sx-alerts b { color:#8cbbff }
+#stress24View .sx-foot { color:#91a6c1; font-size:12px; line-height:1.8 }
+#stress24View .sx-foot summary { cursor:pointer; color:#9ab7dc }
+@media (max-width:1230px) {
+  #stress24View { --sx-pad:12px }
+  #stress24View .sx-row { gap:8px }
+  #stress24View .panelTop { min-height:43px; gap:8px }
+  #stress24View .sx-options .seg button { padding-inline:8px; font-size:12px }
+  #stress24View :is(.btn,.primary) { padding:7px 10px }
+  #s24Form { padding-block:10px }
+  #s24Form .sx-input input { width:90px }
+  #s24Form .sx-rule select { max-width:145px }
+  #stress24View .sx-metrics { padding-block:12px }
+  #stress24View .sx-metrics small { font-size:11px }
+  #stress24View .sx-holdings :is(td,th) { padding:0 6px; font-size:12px }
+  #stress24View .sx-holdings td { height:48px; font-size:13px }
+  #stress24View .sx-holdings :is(th,td):first-child { padding-left:12px }
+  #stress24View .sx-holdings :is(th,td):last-child { padding-right:12px }
+  #stress24View .sx-share { gap:6px }
+  #stress24View table small { font-size:11px }
+}

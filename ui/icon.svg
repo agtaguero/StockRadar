@@ -1,0 +1,7 @@
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="a" x2=".9" y2="1"><stop stop-color="#54acff"/><stop offset="1" stop-color="#2254ec"/></linearGradient></defs>
+<rect x="1" y="1" width="46" height="46" rx="13" fill="url(#a)"/>
+<path d="M5 30C13 30 15 12 24 12Q28 12 31 16C21 14 21 35 5 30Z" fill="#b0eaff"/>
+<path d="M8 35C24 35 22 10 41 13C30 16 30 42 8 35Z" fill="white"/>
+<path d="M23 36C32 34 35 23 43 22C36 26 37 38 23 36Z" fill="#99eaff"/>
+</svg>

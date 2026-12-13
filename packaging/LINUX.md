@@ -1,0 +1,50 @@
+# 观潮 StockRadar 2.7.0 · Linux x86-64
+
+适用于带图形桌面的 64 位 Intel 或 AMD 电脑。目标系统为 Debian 12 及以上或 Ubuntu 22.04 及以上版本。两个程序包都包含 Python、PySide6、Qt WebEngine、拼音词典和本地界面。已有桌面依赖时，解压、启动、使用演示数据均可离线进行。更新行情需要网络。
+
+## 从旧版升级
+
+先从托盘完全退出旧版，再备份整个用户数据目录。两种版本共用用户数据，默认位置为 `~/.local/share/stockradar/`，设置 `XDG_DATA_HOME` 或 `STOCKRADAR_HOME` 后位置会变化。保留升级前的备份。需要回退时，先退出新版，再用备份恢复旧版数据，避免用旧版直接打开升级后的库。卸载安装包会保留用户数据。
+
+2.7.0 已合并 2.5、2.6 和 2.7，无需安装中间版本。可直接使用[行情增强](docs/data25.md)、[ETF 与北交所](docs/assets25.md)、[策略工坊](docs/formula26.md)、[自定义策略提醒](docs/alerts26.md)、[自定义回测](docs/tester26.md)和[情绪周期](docs/cycle27.md)。行情增强的自动维护需要手动开启，运行时请保持软件开启和联网。
+
+2.1 至 2.4 的更新一并保留。首次打开对应行情库时增加[条件选股](docs/rules21.md)、[信号检验](docs/study22.md)和[盲盘训练](docs/replay23.md)的数据表。[压力测试](docs/stress24.md)只读已有账户。原有自选、持仓、交易日志和模拟账本继续使用。
+
+2.0 首次打开每个行情库时增加复盘快照、交易日志和样本外验证表。可先在模拟行情练习[复盘助手](docs/review20.md)、[交易日志](docs/diary20.md)和[样本外验证](docs/validation20.md)。不需要安装模型。
+
+1.6 首次打开各行情库时自动创建回测和模拟账户表。原持仓和模拟交易分别记账。初次使用可在模拟行情中打开「策略回测」或「模拟交易」。详细步骤见随包的 [1.6 使用说明](docs/lab16.md)。
+
+## 启动便携版
+
+用普通用户将压缩包解压到允许执行程序的本地磁盘。选择空目录，保留 `_internal` 目录和其中的符号链接。源码包与便携包都包含 `StockRadar/` 目录，请分开解压。在下载目录执行以下命令，或解压后双击 `StockRadar` 可执行文件。
+
+```sh
+mkdir StockRadar-2.7.0
+tar -xzf StockRadar-2.7.0-linux-x86_64.tar.gz -C StockRadar-2.7.0
+./StockRadar-2.7.0/StockRadar/StockRadar
+```
+
+## 使用 Debian 安装包
+
+在下载目录执行 `sudo apt install ./stockradar_2.7.0_amd64.deb`。本版沿用 `stockradar` 包名，可升级原先安装的 1.0 至 2.4 版本。系统缺少依赖时，APT 可能需要联网。完成后从应用菜单打开“观潮 StockRadar”，也可在普通用户终端运行 `stockradar`。卸载命令为 `sudo apt remove stockradar`。
+
+升级前从「数据管理」创建本地备份，再从托盘完全退出旧版。联网库和模拟库各自保存设置、交易计划、风险记录和分钟监测范围。首次打开后检查「数据中心」里的最新收盘覆盖和来源状态。
+
+## 联网行情自检
+
+1.6.1 修复了 1.6.0 安装包缺少 HTTPS 初始化文件的问题。更新并重启后，在联网行情下点击「获取行情」或右上角的刷新图标。周末和节假日使用上一交易日收盘数据。
+
+安装版可执行 `stockradar --check-https`，便携版可在程序目录执行 `./StockRadar --check-https`。输出 `HTTPS OK` 表示能在本机建立启用证书和主机名校验的 HTTPS 客户端。自检不连接网络，不读写账户库，无法确认外部接口是否可用。
+
+## 排查启动问题
+
+- 缺少中文字体时，可安装 `fonts-noto-cjk`。窗口和托盘显示取决于桌面环境。
+- 系统库清单见 `dependencies.txt`。提示缺少 xcb 插件时，先确认系统安装了 `libxcb-cursor0` 和 `libxkbcommon-x11-0`。在便携版程序目录可用下列命令查看缺失的库。
+- 若系统策略禁止创建用户命名空间，Qt WebEngine 的进程沙箱可能无法启动。请使用允许该沙箱的普通用户桌面环境，不要用 root 启动或关闭沙箱。
+
+```sh
+ldd _internal/PySide6/Qt/libexec/QtWebEngineProcess
+ldd _internal/PySide6/Qt/plugins/platforms/libqxcb.so
+```
+
+第三方组件和再分发注意事项见同目录的 `THIRD-PARTY.md` 和 `licenses/`。

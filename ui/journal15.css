@@ -1,0 +1,149 @@
+#main>.stack:has(>#journal15View.stack) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#main>.stack:has(>#journal15View.stack)>.p15-tools {flex: none}
+#journal15View.stack, .j15-results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+#journal15View {--j15-edge: 20px}
+.j15-overview, .j15-filters, .j15-pager {flex: none}
+.j15-overview {
+  background: radial-gradient(ellipse at top left, #193755, transparent 58%), var(--panel);
+}
+.j15-head, .j15-date small, .j15-rules summary, .j15-rules summary span:last-child,
+.j15-picked, .j15-pager {display: flex; align-items: center}
+.j15-head {padding: 17px var(--j15-edge); gap: clamp(17px, 2vw, 36px)}
+.j15-date small {gap: 6px; color: #afc9e9}
+.j15-date select {
+  cursor: pointer;
+  display: block;
+  background: transparent;
+  padding: 0 5px 0 0;
+  border: 0;
+  margin-top: 4px;
+  font: 600 20px/1.35 Inter, 'DejaVu Sans', sans-serif;
+}
+.j15-date option {background: var(--in); font-size: 14px}
+.j15-metrics {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-left: 1px solid #344967;
+  padding-left: clamp(18px, 3vw, 56px);
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.j15-metrics b {
+  font-size: 21px;
+  line-height: 1.3;
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.j15-metrics>div:nth-child(2) b {color: #93bfff}
+.j15-metrics>div:nth-child(3) b {color: #a9bbd5}
+.j15-metrics>div:last-child b {color: var(--gold)}
+.j15-rules {
+  border-top: 1px solid var(--line);
+  color: #aac0db;
+  font-size: 12px;
+}
+.j15-rules summary {
+  padding: 10px var(--j15-edge);
+  gap: 25px;
+  list-style: none;
+  background: #0a142259;
+  cursor: pointer;
+}
+.j15-rules summary:focus-visible {outline: 1px solid var(--blue); outline-offset: -2px}
+.j15-rules summary span:last-child {margin-left: auto; gap: 5px; color: #82b5ff}
+.j15-rules summary:hover span:last-child {color: #b4d5ff}
+.j15-rules[open] summary svg {transform: rotate(180deg)}
+.j15-rules .textselect {
+  line-height: 2;
+  max-height: 20vh;
+  overflow: auto;
+  padding: 9px var(--j15-edge) 13px;
+}
+.j15-filters {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.5fr) minmax(158px, 1.3fr) minmax(104px, 1fr) minmax(138px, 1.7fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px var(--j15-edge);
+}
+.j15-filters :is(input, select, .primary) {
+  padding: 7px 10px;
+  height: 35px;
+  font-size: 13px;
+}
+.j15-filters select {cursor: pointer}
+.j15-filters .link {padding: 0 6px}
+.j15-results {min-height: 190px}
+.j15-results>.empty {flex: 1; overflow: auto; padding: 15px}
+.j15-table {flex: 1; scrollbar-gutter: stable; scroll-padding-top: 36px; container-type: inline-size}
+.j15-table:focus-visible {outline: 1px solid var(--blue); outline-offset: -1px}
+.j15-table th {position: sticky; top: 0; z-index: 1}
+.j15-table td {height: 52px}
+.j15-table [data-j15-code] {display: grid; gap: 0; justify-items: start}
+.j15-table .stockname {
+  display: block;
+  max-width: clamp(96px, 12vw, 210px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.j15-table .stockcode {margin: 0}
+.j15-table .link {gap: 2px}
+.j15-strategy {display: block; color: #c7d9f1}
+.j15-table .tag.watch {color: #acbfde; background: #22334d}
+.j15-table .tag.missing {color: #a5b1c4; background: #272e3c}
+.j15-picked {color: var(--gold); justify-content: center; gap: 3px; font-size: 12px}
+.j15-why>span {
+  display: block;
+  max-width: clamp(150px, 20cqw, 450px);
+  color: #9fb3d0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.j15-pager {
+  border-top: 1px solid var(--line);
+  padding: 10px var(--j15-edge);
+  gap: 12px;
+}
+.j15-pager small:first-child {color: #bed0e8}
+.j15-pager .btn {font-size: 12px; padding: 5px 10px}
+.j15-pager input {width: 55px; text-align: center; color: var(--txt); padding: 5px 3px; margin-right: 4px}
+.j15-pager input::-webkit-inner-spin-button {appearance: none}
+.j15-empty {display: grid; justify-items: center; text-align: center; gap: 13px; padding: 66px 20px}
+.j15-empty>svg {color: #79adf4; margin-bottom: 4px}
+.j15-empty .btns {margin-top: 10px; gap: 15px}
+@container (max-width: 1130px) {
+  .j15-why {display: none}
+}
+@media (max-width: 1200px) {
+  #journal15View {--j15-edge: 15px}
+  .j15-head {gap: 15px}
+  .j15-head .btn {padding: 7px 10px}
+  .j15-metrics {padding-left: 18px}
+  .j15-metrics b, .j15-date select {font-size: 18px}
+  .j15-rules summary {gap: 16px}
+  .j15-filters, .j15-pager {gap: 8px}
+  .j15-table :is(th, td) {padding-inline: 6px; font-size: 12px}
+  .j15-table :is(th, td):first-child {padding-left: 15px}
+  .j15-table :is(th, td):last-child {padding-right: 10px}
+  .j15-table .link, .j15-table .stockname {font-size: 12px}
+}
+@media (max-height: 780px) {
+  .j15-head {padding-block: 11px}
+  .j15-rules summary, .j15-pager {padding-block: 8px}
+  .j15-filters {padding-block: 10px}
+  .j15-table td {height: 48px}
+}

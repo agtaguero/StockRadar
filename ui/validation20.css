@@ -1,0 +1,153 @@
+#validation20View {
+  --v20-pad: clamp(16px,1.4vw,24px);
+  --v20-space: clamp(12px,1.6vh,17px);
+  --v20-train: #75b4ff;
+  --v20-test: #baa4ff;
+  font-size: 13px;
+  color: #c3d2e8;
+}
+#validation20View :is(h2,b,input,select,strong) { color: var(--txt) }
+#validation20View h2 { display: flex; align-items: center; gap: 8px; font-size: 15px }
+#validation20View h2 svg { color: var(--blue); width: 18px; height: 18px }
+#validation20View small { color: #9aaec9; line-height: 1.65 }
+#validation20View .seg button { font-size: 13px; padding: 5px 14px }
+.v20-bar,.v20-caption,.v20-key,.v20-foot,.v20-foot>span { display: flex; align-items: center; gap: 12px }
+.v20-bar,.v20-foot { flex-wrap: wrap }
+.v20-bar { min-height: 36px }
+.v20-error { border-left: 3px solid var(--gold); overflow-wrap: anywhere }
+.v20-loading { min-height: 352px; justify-items: center; gap: 20px }
+.v20-loading progress { width: min(360px,80%); accent-color: var(--blue) }
+.v20-loading .btn { padding-inline: 30px }
+#validation20Form { grid-template-columns: minmax(0,1.6fr) minmax(330px,1fr); gap: var(--gap); align-items: start }
+.v20-col,.v20-pad,.v20-field,.v20-fields {
+  display: grid; align-content: start; grid-template-columns: minmax(0,1fr);
+  gap: var(--gap); min-width: 0;
+}
+.v20-pad { gap: var(--v20-space); padding: var(--v20-pad) }
+.v20-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--v20-space) }
+.v20-scope { grid-template-columns: 1.2fr 1fr 1fr }
+.v20-field { gap: 6px; color: #a7bad6 }
+.v20-field>span { position: relative }
+#validation20View :is(input,select) { height: 37px; padding: 6px 10px; font-variant-numeric: tabular-nums }
+#validation20View select { cursor: pointer }
+#validation20Form :is(input,select) { width: 100% }
+#validation20Form input[type=number] { padding-right: 42px }
+#validation20Form input[name=holdingDays] { padding-right: 56px }
+#validation20Form input::-webkit-inner-spin-button { -webkit-appearance: none }
+.v20-field i { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: #90a4c2; font-style: normal; font-size: 12px; pointer-events: none }
+.v20-split { background: linear-gradient(120deg,#162b47 0%,#121e31 50%,#1b2038 100%); border-color: #2d4260 }
+.v20-partition { display: grid; grid-template-columns: minmax(105px,24%) minmax(0,1fr); gap: 26px; align-items: center }
+.v20-key>small { display: inline-flex; align-items: center; gap: 6px }
+.v20-key>small:last-child { margin-left: auto }
+.v20-key>small:not(:last-child)::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: #ddb05c }
+#validation20View .v20-train { color: var(--v20-train) }
+#validation20View .v20-test { color: var(--v20-test) }
+#validation20View .v20-key .v20-train::before { background: var(--v20-train) }
+#validation20View .v20-key .v20-test::before { background: var(--v20-test) }
+#v20Timeline>div { display: flex; gap: 12px; align-items: center; margin-top: 4px }
+.v20-track { height: 10px; border-radius: 4px; display: flex; flex: 1; overflow: hidden; background: #2d3a55 }
+.v20-track i { background: #579cf7; border-right: 2px solid #172440 }
+.v20-track i+i { background: #a788fa }
+.v20-strategies { display: grid; grid-template-columns: 60px repeat(3,minmax(0,1fr)); gap: 9px }
+.v20-strategies button { padding: 9px 5px; gap: 5px; border: 1px solid #263951; background: #101a29; color: #9fb2cb; border-radius: 7px }
+.v20-strategies button svg { width: 14px; height: 14px }
+.v20-strategies button:hover { filter: brightness(1.3) }
+.v20-strategies .v20-group { grid-row: 1 / span 2; flex-direction: column; font-weight: 600 }
+.v20-strategies :is(.v20-group,[aria-pressed=true]) { color: #90c2ff; background: #172e4b; border-color: #315988 }
+.v20-strategies+.v20-strategies :is(.v20-group,[aria-pressed=true]) { color: #c0aafa; background: #282641; border-color: #4d4378 }
+
+/* Report */
+.v20-summary { background: linear-gradient(105deg,#172842,#121c2b 48%); padding-block: calc(var(--v20-pad) - 3px) }
+.v20-metrics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)) }
+.v20-metrics>div { display: grid; gap: 4px }
+.v20-metrics>div+div { border-left: 1px solid #293a53; padding-left: clamp(16px,2.3vw,54px) }
+.v20-metrics strong { font: 600 clamp(20px,1.6vw,27px)/1.4 Inter,'DejaVu Sans',sans-serif; letter-spacing: -.5px }
+.v20-foot { justify-content: space-between; border-top: 1px solid #2b3c55; padding-top: 10px; font-size: 12px }
+.v20-foot>span { gap: 7px }
+.v20-rounds { display: flex; gap: 10px }
+.v20-rounds button {
+  display: grid; grid-template-columns: auto 1fr auto; flex: 1; text-align: left;
+  gap: 3px 14px; border: 1px solid #26374f; padding: 12px 18px; border-radius: 10px;
+  background: #111c2e; color: #9fb5d1;
+}
+.v20-rounds button[aria-pressed=true] { background: #182f50; border-color: #477fca; color: #83bcff }
+.v20-rounds button:hover { border-color: #609df4 }
+.v20-rounds small { grid-column: 2; grid-row: 2 }
+.v20-rounds strong { grid-column: 3; grid-row: 1 / span 2; text-align: right; font-size: 15px }
+.v20-rounds b { font-weight: 550; font-size: 14px }
+.v20-rounds button:only-child { grid-template-columns: auto auto 1fr auto }
+.v20-rounds button:only-child small { grid-column: 3; grid-row: 1 }
+.v20-rounds button:only-child strong { grid-column: 4; grid-row: 1 }
+.v20-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: calc(2 * var(--v20-pad)) }
+.v20-chart { min-width: 0; display: grid; gap: 8px; position: relative }
+.v20-chart+.v20-chart::before { content: ""; position: absolute; left: calc(-1 * var(--v20-pad)); top: 0; bottom: 0; border-left: 1px solid #2b3c55 }
+.v20-caption strong { font-size: 17px }
+.v20-caption b { font-weight: 600; font-size: 14px }
+.v20-plot { display: flex; align-items: stretch; gap: 8px; height: clamp(100px,13vh,165px) }
+.v20-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right }
+.v20-line { position: relative; flex: 1; min-width: 0; cursor: crosshair }
+.v20-line:focus-visible { outline: 1px solid var(--blue) }
+.v20-line svg { display: block; width: 100%; height: 100%; pointer-events: none }
+.v20-line path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
+.v20-line path:not([fill]) { fill: none }
+.v20-line i,.v20-line output { position: absolute; pointer-events: none }
+.v20-line i { top: 0; bottom: 0; border-left: 1px dashed #95b7e4 }
+.v20-line output { top: 0; background: #0c182af5; border: 1px solid #355177; color: #d6e5ff; border-radius: 6px; padding: 6px 9px; white-space: pre; font-size: 12px; line-height: 1.65 }
+.v20-notes { font-size: 12px; line-height: 1.7; color: #a6bad7; border-top: 1px solid var(--line); padding-top: 10px }
+.v20-notes p { padding-top: 6px }
+.v20-notes summary { cursor: pointer; color: #93bfff; width: fit-content }
+.v20-notes summary:hover { color: #b9d4ff }
+.v20-notes[open] summary { margin-bottom: 8px }
+.v20-params { padding: 14px var(--v20-pad); font-size: 13px }
+#validation20View td { height: 42px }
+#validation20View td small { display: block }
+#v20History td { height: 62px }
+#v20Compare>small { display: block; padding: 10px var(--v20-pad); border-top: 1px solid var(--line) }
+#v20Compare .v20-current { background: #1a3050 }
+#v20Compare .link,#v20History .link { color: #88baff }
+#v20Compare .link:hover,#v20History .link:hover { text-decoration: underline }
+.v20-rank { min-width: 21px; display: inline-block; color: #90a2be; font-size: 12px }
+#validation20View .v20-rank.blue { color: var(--blue); font-weight: 600 }
+@media(max-width:1240px),(max-height:830px) {
+  #validation20View { --v20-pad: 14px; --v20-space: 11px; font-size: 12px }
+  #validation20View h2 { font-size: 14px }
+  #validation20View :is(input,select) { height: 33px; padding: 5px 7px }
+  #validation20View .seg button { padding: 5px 10px; font-size: 12px }
+  #validation20View .btn,#validation20View .primary { padding: 7px 10px }
+  .v20-bar,.v20-caption { gap: 8px }
+  .v20-field { gap: 4px }
+  .v20-strategies { gap: 6px; grid-template-columns: 51px repeat(3,minmax(0,1fr)) }
+  .v20-strategies button { padding: 7px 3px }
+  .v20-rounds button { padding: 10px 12px; gap: 3px 10px }
+  .v20-rounds strong,.v20-caption strong { font-size: 14px }
+  .v20-metrics>div+div { padding-left: 16px }
+  #validation20View :is(th,td,.link) { font-size: 12px }
+  #validation20View :is(th,td) { padding-inline: 7px }
+  #validation20View :is(th,td):first-child { padding-left: 12px }
+  #validation20View :is(th,td):last-child { padding-right: 12px }
+  #validation20View td { height: 38px }
+  #v20History td { height: 56px }
+}
+@media(max-width:1110px) {
+  #validation20Form { grid-template-columns: minmax(0,1fr) 304px }
+  .v20-scope { grid-template-columns: 1.1fr 1fr 1fr }
+  #validation20Form input[type=date] { padding: 4px }
+  .v20-partition { gap: 16px }
+  .v20-rounds small { grid-column: 1 / span 3 }
+  .v20-rounds strong { grid-row: 1 }
+  #validation20View :is(th,td) { padding-inline: 5px }
+  .v20-key { gap: 9px }
+}
+@media(max-height:760px) {
+  #validation20View { --v20-pad: 12px; --v20-space: 9px; gap: 10px }
+  #validation20View small { font-size: 11.5px }
+  .v20-col { gap: 10px }
+  .v20-metrics>div { gap: 1px }
+  .v20-caption { min-height: 22px }
+  .v20-foot { padding-top: 7px }
+  .v20-rounds button { padding-block: 8px }
+  .v20-chart { gap: 4px }
+  .v20-strategies button { padding-block: 6px }
+  .v20-plot { height: 94px }
+  .v20-notes { padding-top: 7px }
+}

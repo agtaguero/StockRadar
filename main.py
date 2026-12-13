@@ -1,0 +1,902 @@
+"""Linux desktop entry point. Static UI and a private Qt channel, no HTTP listener."""
+
+import json
+import os
+import sys
+import threading
+import time
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import QLockFile, QObject, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QColor, QIcon
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
+
+from radar import (
+    alerts26,
+    factors15,
+    feeds,
+    lab16,
+    maintenance,
+    paper16,
+    plan19,
+    scanner,
+    service16,
+    service17,
+    service18,
+    service20,
+    service24,
+    service27,
+    trading,
+    watch18,
+    workbench15,
+)
+from radar.core import INDICES, STOCK, Core, now, tick_bar
+from radar.services import BLOCKING, EXTRA_JOBS, OPERATIONS, DesktopServices
+from radar.timing import CLOSED, LIVE, CloseSchedule, confirmed, finalize_series, phase
+
+ASSETS = Path(__file__).resolve().parent / "ui"
+UNIVERSE = (
+    "600519",
+    "002463",
+    "601899",
+    "300750",
+    "600036",
+    "000001",
+    "600276",
+    "300308",
+    "601318",
+    "002594",
+    "002475",
+    "600900",
+    "600580",
+    "600030",
+    "600547",
+    "000858",
+    "000063",
+    "603259",
+)
+HOME = Path(
+    os.getenv("STOCKRADAR_HOME")
+    or Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "stockradar"
+)
+
+
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def active_codes(listing, tracked, config, excluded):
+    """The undated market snapshot is an independent ranking input only."""
+    eligible = {
+        q["code"]: q["amount"]
+        for q in listing
+        if STOCK.fullmatch(q["code"])
+        and not any(k in q["name"].upper() for k in ("ST", "退"))
+        and q["code"] not in excluded
+        and (config["growth"] or not q["code"].startswith("30"))
+        and (config["tech"] or not q["code"].startswith("68"))
+    }
+    priority = [c for c in tracked if c in eligible]
+    return list(dict.fromkeys(priority + sorted(eligible, key=eligible.get, reverse=True)))[:60]
+
+
+class Bridge(QObject):
+    changed = Signal(str)
+    received = Signal(object)
+
+    def __init__(self, window, home):
+        super().__init__(window)
+        self.window = window
+        self.core = Core(home)
+        self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
+        self.jobs = {}
+        self.reset_schedule()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(5000)
+        self.ready = False
+
+    def reset_schedule(self):
+        self.services = DesktopServices(self)
+        self.services.last_seen = now()
+        self.hub = service17.Hub(self, UNIVERSE)
+        self.minutes = service18.Monitor(self)
+        self.desk20 = service20.Desk(self)
+        self.workshop = service24.Workshop(self)
+        self.plus = service27.Desk(self)
+        self.last_date = str(now().date())
+        self.close_schedule = CloseSchedule()
+        self.last_tick = 0
+        self.last_phase = phase(now())
+        self.last_snapshot = 0
+        self.auto_started = ""
+        self.market_list = []
+        self.list_time = None
+        self.sweep_path = self.core.home / f"{self.core.mode}.scan.sqlite3"
+        self.scan = scanner.summary(self.sweep_path)
+        if (
+            self.scan["status"] == "complete"
+            and self.scan["date"]
+            and (self.core.last_report() or {}).get("date") != self.scan["date"]
+        ):
+            try:
+                valid = self.core.publish(
+                    self.scan,
+                    scanner.completed_codes(self.sweep_path),
+                    universe=scanner.universe(self.sweep_path),
+                )
+            except Exception as exc:
+                valid = False
+                self.services.record_error(exc)
+            if not valid:
+                self.scan.update(
+                    status="error", stage="结果待核对", message="归档数据不一致，请重新扫描"
+                )
+
+    def context(self):
+        return dict(
+            jobs=list(self.jobs),
+            hasTray=self.window.has_tray,
+            calendar=trading.describe(now().date()),
+            faults=self.services.faults,
+            scan=self.scan,
+            closing=self.close_schedule.summary(),
+            marketTime=self.list_time or "",
+        )
+
+    def snapshot(self, record=False):
+        self.last_snapshot = time.monotonic()
+        return dict(**self.core.state(record), **self.context())
+
+    def send(self, **kw):
+        self.changed.emit(encode(kw))
+
+    def poll(self):
+        core = self.core
+        if not self.ready:
+            return
+        t = now()
+        today = str(t.date())
+        if {"compact17", "calendar17"}.intersection(self.jobs):
+            return
+        self.services.daily(t)
+        woke = self.services.woke(t)
+        if today != self.last_date:
+            self.last_date = today
+            self.send(state=self.snapshot())
+        if core.mode != "live":
+            return
+        self.hub.poll(t)
+        self.plus.poll(t)
+        self.minutes.poll(t)
+        period = phase(t)
+        # Expire cached picks even if the network stalls or automatic updates are disabled.
+        if period != self.last_phase or (period == LIVE and time.monotonic() - self.last_snapshot >= 15):
+            self.last_phase = period
+            self.send(state=self.snapshot())
+        if not core.config["auto"] or "quality" in self.jobs or not trading.is_session(t.date()):
+            return
+        if core.config["auctionAuto"]:
+            self.services.multi.capture(t, UNIVERSE)
+        busy = BLOCKING.intersection(self.jobs)
+        if woke is True and not busy and period == LIVE:
+            self.services.wake = str(t)[:19]
+            self.send(message="已恢复运行，正在刷新关注行情与日线")
+            self.launch("refresh")
+            return
+        if period == LIVE and time.monotonic() - self.last_tick >= core.config["interval"]:
+            self.launch("tick")
+        if not busy and self.close_schedule.due(t):
+            self.launch("refresh", retry=self.close_schedule.day == today)
+        elif (
+            not busy
+            and core.config["autoSweep"]
+            and self.services.scanner_active() is not True
+            and self.auto_started != today
+            and period == CLOSED
+            and (t.hour, t.minute) >= (15, 30)
+            and (self.close_schedule.complete or self.close_schedule.attempts >= 3)
+            and not (
+                self.scan.get("date") == today
+                and self.scan["status"] in ("complete", "paused", "partial")
+            )
+        ):
+            self.launch_sweep()
+
+    def stop(self):
+        for token in self.jobs.values():
+            token.set()
+        if "sweep" in self.jobs:
+            self.scan.update(status="paused", stage="暂停中", message="下次继续已写入的批次")
+        self.core.scan_busy = False
+        self.jobs.clear()
+
+    def launch_sweep(self, restart=False):
+        """Throttle network work outside Qt. Acknowledge each batch only after SQLite commits."""
+        if BLOCKING.intersection(self.jobs) or self.services.scanner_active():
+            raise ValueError("正在下载行情，请稍后再开始盘后扫描")
+        core = self.core
+        simulate = core.mode == "demo"
+        if not simulate and trading.is_session(now().date()) and now().hour < 15:
+            raise ValueError("交易日 15:00 后开放全市场扫描，盘中可使用活跃股扫描")
+        token = threading.Event()
+        path = self.sweep_path
+        excluded = {w["code"] for w in core.db.snapshot()["watch"] if w["group"] == "黑名单"}
+        history = core.db.history_info()
+        index = core.q.get("sh000300", {})
+        index_day = index.get("time", "")[:10] if confirmed(index, now(), today=False) else ""
+        cfg = core.config.copy()
+        self.jobs["sweep"] = token
+        core.scan_busy = True
+        self.auto_started = str(now().date())
+        self.scan = dict(self.scan, status="running", stage="准备扫描", message="")
+        self.send(scan=self.scan, jobs=list(self.jobs))
+
+        def emit(kind, payload):
+            if not token.is_set() or kind == "finish":
+                self.received.emit(("sweep", token, kind, payload))
+
+        def commit(batch):
+            ack = threading.Event()
+            out = {}
+            emit("commit", (batch, ack, out))
+            while not ack.wait(0.1):
+                if token.is_set():
+                    raise InterruptedError("已停止，未确认批次将重新扫描")
+            if "error" in out:
+                raise RuntimeError(out["error"])
+            return out
+
+        def run():
+            try:
+                info = scanner.run(
+                    path,
+                    config=cfg,
+                    excluded=excluded,
+                    history_info=history,
+                    cancel=token,
+                    progress=lambda data: emit("scan", data),
+                    commit=commit,
+                    restart=restart,
+                    simulate=simulate,
+                )
+                universe = scanner.universe(path) if info["status"] == "complete" else {}
+                codes = {c for c, state in universe.items() if state == "scored"}
+                if (
+                    codes
+                    and not simulate
+                    and not token.is_set()
+                    and (index_day != info["date"] or history.get("sh000300", (0, ""))[0] < 21)
+                ):
+                    # An optional benchmark must not invalidate a successful stock sweep.
+                    try:
+                        emit("index15", workbench15.fetch_benchmark(info["date"]))
+                    except feeds.FeedError as exc:
+                        emit("indexWarning", str(exc))
+            except Exception as exc:
+                info = dict(status="error", stage="任务失败", message=str(exc))
+                codes = set()
+                universe = {}
+            emit("finish", (info, codes, universe, excluded))
+
+        thread = threading.Thread(target=run, daemon=True, name="market-sweep")
+        self.services.thread_map["sweep"] = thread
+        thread.start()
+
+    def notify(self, alerts):
+        if alerts:
+            self.window.notify(alerts)
+            self.send(message=alerts[0]["message"])
+
+    def check_risk(self):
+        try:
+            messages = plan19.alerts(self.core)
+            self.notify([dict(message=text) for text in messages])
+            return bool(messages)
+        except Exception as exc:
+            if self.services.record_error(exc):
+                self.send(message=f"风控检查暂不可用 · {exc}")
+            return False
+
+    def sweep_event(self, event, arg):
+        if event == "commit":
+            batch, ack, out = arg
+            try:
+                out.update(self.core.commit_batch(batch))
+            except Exception as exc:
+                out["error"] = str(exc)
+            finally:
+                ack.set()
+            if not out.get("error"):
+                self.notify(watch18.observe(self.core, [q["code"] for q, _ in batch]))
+            self.notify(self.core.pending_alerts)
+            self.core.pending_alerts.clear()
+        elif event == "index15":
+            q, bars = arg
+            self.core.accept([q], evaluate=False)
+            self.core.save_bars(q["code"], bars)
+        elif event == "indexWarning":
+            self.services.record_error(arg)
+        elif event == "scan":
+            self.scan = arg
+            self.send(scan=arg)
+        elif event == "finish":
+            self.scan, codes, universe, excluded = arg
+            self.jobs.pop("sweep", None)
+            self.core.scan_busy = False
+            self.check_risk()
+            if self.scan["status"] == "complete" and not self.core.publish(
+                self.scan, codes, universe=universe, blocked=excluded
+            ):
+                self.scan.update(
+                    status="error", stage="结果待核对", message="本地日期与扫描清单不一致，请重新扫描"
+                )
+            if self.scan["status"] == "complete":
+                self.services.multi.rank(universe, self.scan["date"], excluded)
+            if self.scan["status"] in ("error", "partial"):
+                self.services.record_error(self.scan["message"] or self.scan["stage"])
+            self.send(
+                state=self.snapshot(), message=self.scan["message"] or self.scan["stage"], progress=""
+            )
+
+    def launch(self, name, code=None, *, retry=False):
+        """One cancellable job per category. Workers never touch the primary DB or widgets."""
+        core = self.core
+        if core.mode != "live":
+            return
+        if "quality" in self.jobs:
+            raise ValueError("请先结束日线检查或修复")
+        if name in ("scan", "refresh", "market") and BLOCKING.intersection(self.jobs):
+            raise ValueError("正在更新行情，请等待完成或先暂停")
+        if name == "detail":
+            if not (code in INDICES or STOCK.fullmatch(code or "")):
+                raise ValueError("请输入沪深 A 股六位代码")
+            if name in self.jobs:
+                self.jobs.pop(name).set()
+        if name in self.jobs:
+            return
+        data = core.db.snapshot()
+        subs = core.lifecycle.subscriptions()
+        subs.extend(r for r in watch18.listing(core) if r["state"] != "黑名单暂停")
+        tracked = list(
+            dict.fromkeys(
+                r["code"]
+                for items in (data["positions"], subs, data["rules"], data["watch"])
+                for r in items
+                if r.get("group") != "黑名单" and r.get("enabled", True)
+            )
+        )
+        tracked.extend(plan19.follow_codes(core))
+        tracked.extend(alerts26.codes(core))
+        follow = (
+            [r["code"] for r in data["records"] if r["returns"]["20"] is None]
+            if name == "refresh"
+            else []
+        )
+        if name == "refresh" and core.mode == "live":
+            follow.extend(paper16.follow_codes(core.db.connection))
+        codes = list(dict.fromkeys([*INDICES, *tracked, *UNIVERSE, *follow]))
+        excluded = {w["code"] for w in data["watch"] if w["group"] == "黑名单"}
+        config = core.config.copy()
+        token = threading.Event()
+        self.jobs[name] = token
+        t = now()
+        closing = name == "refresh" and phase(t) == CLOSED
+        if closing:
+            if retry and self.close_schedule.pending:
+                codes = sorted(self.close_schedule.pending)
+            self.close_schedule.begin(t, codes)
+        if name in ("tick", "refresh"):
+            self.last_tick = time.monotonic()
+        recent_list = (
+            self.market_list
+            if self.list_time and 0 <= (t - datetime.fromisoformat(self.list_time)).total_seconds() < 300
+            else []
+        )
+        self.send(jobs=list(self.jobs))
+
+        def post(event, arg=None):
+            if not token.is_set():
+                self.received.emit((name, token, event, arg))
+
+        def work():
+            try:
+                selected = codes
+                listing = recent_list
+                if name == "market" or (name == "scan" and not listing):
+                    listing = []
+                    for batch in feeds.iter_market():
+                        if token.is_set():
+                            return
+                        batch = [q for q in batch if STOCK.fullmatch(q["code"])]
+                        listing.extend(batch)
+                        post("market", batch)
+                        if listing and len(listing) % 600 < len(batch):
+                            post("partial")
+                        post("progress", f"核对成交额 · 已接收 {len(listing)} 条沪深报价")
+                    if not listing:
+                        raise feeds.FeedError("未收到沪深列表，无法筛选")
+                    post("listing", listing)
+                    if name == "market":
+                        post("done", f"已取得 {len(listing)} 条沪深列表快照，未标日期的报价仅用于浏览")
+                        return
+                if name == "scan":
+                    selected = active_codes(listing, tracked, config, excluded)
+                    if not selected:
+                        raise ValueError("没有符合设置的活跃股")
+                    selected = ["sh000300", *selected]
+                if name == "detail":
+                    selected = [code]
+                quotes = feeds.fetch_quotes(selected)
+                post("quotes", quotes)
+                good = {q["code"]: q for q in quotes}
+                if name == "tick":
+                    missing = len(selected) - len(good)
+                    suffix = f" · {missing} 项报价缺失" if missing else ""
+                    post("done", f"已收到 {len(good)} / {len(selected)} 条报价" + suffix)
+                    return
+                todo = [c for c in selected if c in good]
+                failures = 0
+                for i, c in enumerate(todo, 1):
+                    if token.wait(0.42 if name != "detail" else 0):
+                        return
+                    post("progress", f"正在获取日线  {i} / {len(todo)}")
+                    try:
+                        rows = feeds.fetch_history(c)
+                        post("bars", (c, rows, good[c], closing))
+                    except feeds.FeedError:
+                        failures += 1
+                        if name == "detail":
+                            post("warning", "报价已载入，未取到日线")
+                    if (c in INDICES or name == "detail") and not token.is_set():
+                        try:
+                            post("intra", (c, feeds.fetch_intraday(c)))
+                        except feeds.FeedError:
+                            post("intra", (c, []))
+                    if i % 20 == 0:
+                        post("partial")
+                suffix = f" · {failures} 项日线缺失" if failures else ""
+                if len(good) < len(selected):
+                    suffix += f" · {len(selected) - len(good)} 项报价缺失"
+                post(
+                    "done",
+                    code
+                    if name == "detail"
+                    else f"已收到 {len(good)} / {len(selected)} 条报价" + suffix,
+                )
+            except Exception as e:
+                post("error", str(e) or "网络请求失败")
+
+        threading.Thread(target=work, daemon=True, name=name).start()
+
+    @Slot(object)
+    def receive(self, packet):
+        name, token, event, arg = packet
+        if token is not self.jobs.get(name):
+            return
+        core = self.core
+        try:
+            if name in service27.JOBS:
+                self.plus.receive(name, event, arg, token)
+            elif name == service24.SCREEN:
+                self.workshop.receive_screen(event, arg, token)
+            elif name == service24.JOB:
+                self.workshop.receive(event, arg, token)
+            elif name in service20.JOBS:
+                self.desk20.receive(name, event, arg, token)
+            elif name == service18.JOB:
+                self.minutes.receive(event, arg, token)
+            elif name in service17.JOBS:
+                self.hub.receive(name, event, arg, token)
+                if name == "history17" and event == "done" and not token.is_set():
+                    self.plus.observe(alerts26.codes(core))
+            elif name == service16.JOB:
+                self.services.lab.receive(event, arg, token)
+            elif name in workbench15.JOBS:
+                self.services.multi.receive(name, event, arg)
+            elif name in EXTRA_JOBS:
+                self.services.receive(name, event, arg, token)
+            elif name == "sweep":
+                self.sweep_event(event, arg)
+            elif event in ("market", "quotes"):
+                self.notify(core.accept(arg, evaluate=event == "quotes"))
+                if event == "quotes":
+                    self.check_risk()
+                    self.notify(watch18.observe(core, [q["code"] for q in arg]))
+                if event == "quotes" and name in ("refresh", "scan"):
+                    self.send(state=self.snapshot())
+            elif event == "listing":
+                self.market_list = arg
+                self.list_time = now().isoformat(" ", timespec="seconds")
+            elif event == "bars":
+                code, rows, q, closing = arg
+                t = now()
+                series = finalize_series(rows, q, t)
+                if (
+                    series
+                    and confirmed(q, t, today=False)
+                    and series[-1]["date"] <= q["time"][:10]
+                    and series[-1]["date"]
+                    >= trading.previous_session(datetime.fromisoformat(q["time"]).date()).isoformat()
+                ):
+                    # Post-close tick is authoritative even if the history server still has the partial bar.
+                    bar = tick_bar(q)
+                    if series[-1]["date"] == bar["date"]:
+                        series[-1] = bar
+                    else:
+                        series.append(bar)
+                core.save_bars(code, series)
+                self.notify(core.observe(code))
+                self.notify(watch18.observe(core, code))
+                self.plus.observe([code])
+                if (
+                    closing
+                    and series
+                    and confirmed(q, t)
+                    and q["time"][:10] == self.close_schedule.day
+                    and series[-1]["date"] == self.close_schedule.day
+                    and series[-1].get("finalized", True)
+                ):
+                    self.close_schedule.received(code)
+            elif event == "intra":
+                core.intra[arg[0]] = arg[1]
+            elif event == "partial":
+                self.send(state=self.snapshot())
+            elif event == "warning":
+                self.services.record_error(arg)
+                self.send(message=arg)
+            elif event == "progress":
+                self.send(progress=arg)
+            else:
+                del self.jobs[name]
+                if name == "refresh" and self.close_schedule.day == str(now().date()):
+                    self.close_schedule.finish(now())
+                if event == "error":
+                    self.services.record_error(arg)
+                    core.status = f"更新失败 · {arg}，可用时保留缓存"
+                    self.send(state=self.snapshot(), message=core.status, progress="")
+                elif name == "detail":
+                    self.send(state=self.snapshot(), detail=arg, progress="")
+                else:
+                    core.status = arg
+                    if "缺失" in arg:
+                        if self.services.record_error(arg):
+                            self.send(message=arg)
+                    record = name == "scan" or (
+                        name == "refresh"
+                        and self.close_schedule.complete
+                        and not core.config["autoSweep"]
+                    )
+                    self.send(state=self.snapshot(record=record), progress="")
+        except Exception as exc:
+            traceback.print_exc()
+            token.set()
+            self.jobs.pop(name, None)
+            if name == "sweep":
+                core.scan_busy = False
+                self.scan.update(status="error", stage="结果待核对", message=f"写入或归档失败 · {exc}")
+                self.send(scan=self.scan)
+            if name == "panorama":
+                self.jobs.pop("panoramaWide", None)
+            self.services.record_error(exc)
+            if name == "refresh":
+                self.close_schedule.finish(now())
+            self.send(message=f"更新失败 · {exc}", jobs=list(self.jobs), progress="")
+
+    @Slot(str, result=str)
+    def request(self, raw):
+        try:
+            op, x = json.loads(raw)
+            core = self.core
+            if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
+                "center17",
+                "detail",
+                "tools",
+            ):
+                raise ValueError("请等待数据库维护或交易日历核验结束")
+            if op == "init" or op == "mode":
+                if op == "mode":
+                    if "backupLocal" in self.jobs or self.services.has_writer():
+                        raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
+                    self.stop()
+                    core.switch(x["mode"])
+                    self.reset_schedule()
+                self.ready = True
+                if core.mode == "live" and core.config["auto"] and trading.is_session(now().date()):
+                    self.launch("refresh")
+                state = self.snapshot(record=core.mode == "demo")
+                self.services.daily(now())
+                state["jobs"] = list(self.jobs)
+                return encode(state)
+            if op in service27.OPERATIONS:
+                return encode(self.plus.request(op, x))
+            if op in ("importFormula26", "exportFormula26"):
+                owner = core.db
+                if op == "importFormula26":
+                    path, _ = QFileDialog.getOpenFileName(
+                        self.window, "导入策略模板", "", "JSON (*.json)"
+                    )
+                else:
+                    path, _ = QFileDialog.getSaveFileName(
+                        self.window,
+                        "导出策略模板",
+                        f"StockRadar-策略-{now():%Y%m%d-%H%M%S}.json",
+                        "JSON (*.json)",
+                    )
+                    if path and not Path(path).suffix:
+                        path += ".json"
+                        if Path(path).exists():
+                            raise ValueError("同名文件已存在，请另选名称")
+                if not path:
+                    return encode(dict(cancelled=True))
+                if owner is not core.db:
+                    raise ValueError("已切换行情库，请重新选择")
+                return encode(service27.transfer(core, op, x, path))
+            if op in service24.OPERATIONS:
+                return encode(self.workshop.request(op, x))
+            if op in service20.OPERATIONS:
+                return encode(self.desk20.request(op, x))
+            if op in service20.EXPORTS or op == service24.EXPORT:
+                owner = core.db
+                label, stem, ext, kind = {
+                    service24.EXPORT: ("导出历史检验", "历史信号", "csv", "CSV"),
+                    "exportDiary20": ("导出交易日志", "交易日志", "csv", "CSV"),
+                    "exportReview20": ("导出复盘和笔记", "复盘", "md", "Markdown"),
+                    "exportValidation20": ("导出验证报告", "样本外验证", "csv", "CSV"),
+                }[op]
+                path, _ = QFileDialog.getSaveFileName(
+                    self.window,
+                    label,
+                    f"StockRadar-{stem}-{core.mode}-{now():%Y%m%d-%H%M%S}.{ext}",
+                    f"{kind} (*.{ext})",
+                )
+                if not path:
+                    return encode(dict(message="已取消导出"))
+                if owner is not core.db:
+                    raise ValueError("行情库已切换，请重新选择内容")
+                if not Path(path).suffix:
+                    path += "." + ext
+                    if Path(path).exists():
+                        raise ValueError("已有同名文件，请选择另一个文件名")
+                if op == service24.EXPORT:
+                    return encode(self.workshop.export(x, path))
+                return encode(self.desk20.export(op, x, path))
+            if op in plan19.OPERATIONS:
+                result = plan19.request(core, op, x)
+                if op in ("saveRisk19", "savePlan19", "deletePlan19") and self.check_risk():
+                    result["notices"] = plan19.request(core, "plan19", {"account": result["account"]})[
+                        "notices"
+                    ]
+                    self.send(state=self.snapshot())
+                return encode(result)
+            if op in service18.OPERATIONS:
+                return encode(self.minutes.request(op, x))
+            if op in service17.OPERATIONS:
+                return encode(self.hub.request(op, x))
+            if op in service16.OPERATIONS:
+                result = self.services.lab.request(op, x)
+                if op == "stepPaper16" and self.check_risk():
+                    self.send(state=self.snapshot())
+                return encode(result)
+            if op == "export16":
+                owner = core.db
+                path, _ = QFileDialog.getSaveFileName(
+                    self.window,
+                    "导出策略回测",
+                    f"StockRadar-{core.mode}-{now():%Y%m%d-%H%M%S}.zip",
+                    "ZIP (*.zip)",
+                )
+                if not path:
+                    return encode(dict(message="已取消"))
+                if owner is not core.db:
+                    raise ValueError("行情库已切换，请重新选择报告")
+                lab16.export_zip(owner.connection, x["ids"], path)
+                return encode(dict(message="回测报告已导出，包含 CSV 明细和原始 JSON"))
+            if op in workbench15.OPERATIONS:
+                return encode(self.services.multi.request(op, x))
+            if op == "importAuction15":
+                if core.mode != "live":
+                    raise ValueError("请先切换到联网行情")
+                if {"sweep", "quality", "rank15", "auction15"}.intersection(self.jobs):
+                    raise ValueError("请在扫描或计算结束后导入竞价")
+                path, _ = QFileDialog.getOpenFileName(self.window, "导入集合竞价记录", "", "CSV (*.csv)")
+                if not path:
+                    return encode(dict(message="已取消"))
+                count = factors15.import_auctions(core.db.connection, path)
+                core.revision15 += 1
+                return encode(dict(message=f"已写入 {count} 条竞价记录", imported=True))
+            if op in OPERATIONS:
+                return encode(self.services.request(op, x))
+            if op == "refresh" and core.mode == "demo":
+                return encode(dict(message="演示行情固定在模拟收盘日，切换到联网行情可获取新数据"))
+            if op in ("refresh", "market", "scan", "load"):
+                self.launch("detail" if op == "load" else op, x.get("code"))
+                return encode(dict(jobs=list(self.jobs)))
+            if op == "sweep":
+                self.launch_sweep(bool(x.get("restart")))
+                return encode(self.context())
+            if op == "pauseSweep":
+                if "sweep" in self.jobs:
+                    self.jobs["sweep"].set()
+                    self.scan.update(stage="正在暂停", message="等待当前网络请求返回")
+                    self.send(scan=self.scan)
+                return encode(self.context())
+            if op == "stop":
+                # Footer "stop" cancels price downloads only. A backup, data repair,
+                # or signal snapshot owns its own completion and cancellation path.
+                for name in ("refresh", "tick", "scan", "market", "detail"):
+                    token = self.jobs.pop(name, None)
+                    if token:
+                        token.set()
+                if self.close_schedule.pending:
+                    self.close_schedule.finish(now())
+                return encode(self.snapshot())
+            if op == "import":
+                if {"sweep", "quality", "rank15", "history17"}.intersection(self.jobs):
+                    raise ValueError("请先结束扫描或检查，再导入日线")
+                path, _ = QFileDialog.getOpenFileName(self.window, "导入不复权日线", "", "CSV (*.csv)")
+                if path:
+                    core.status = core.import_daily(path)
+                return encode(self.snapshot())
+            if op == "backup":
+                path, _ = QFileDialog.getSaveFileName(
+                    self.window,
+                    "导出本地备份",
+                    f"stockradar-{core.mode}-{now():%Y%m%d}.sqlite3",
+                    "SQLite (*.sqlite3)",
+                )
+                if path:
+                    if Path(path).resolve().parent == core.home.resolve():
+                        raise ValueError("请选择应用数据目录以外的备份位置")
+                    maintenance.export_backup(core.home, core.mode, path)
+                return encode(dict(message="备份已保存" if path else "已取消"))
+            if op in ("settings", "watch") and {"sweep", "rank15"}.intersection(self.jobs):
+                if op == "settings" and any(
+                    k in x and type(core.config[k])(x[k]) != core.config[k]
+                    for k in ("growth", "tech", "minScore")
+                ):
+                    raise ValueError("请先暂停扫描，再调整入选范围或评分门槛")
+                if op == "watch" and (
+                    x.get("group") == "黑名单"
+                    or any(
+                        w["code"] == x.get("code") and w["group"] == "黑名单"
+                        for w in core.db.snapshot()["watch"]
+                    )
+                ):
+                    raise ValueError("请先暂停扫描，再调整黑名单")
+            result = core.mutate(op, x)
+            if op == "position" and self.check_risk():
+                result = core.state()
+            if (
+                op == "subscribe"
+                and core.mode == "live"
+                and core.config["auto"]
+                and "quality" not in self.jobs
+                and trading.is_session(now().date())
+            ):
+                self.launch("detail", x["code"])
+            if op not in ("detail", "study"):
+                result.update(self.context())
+            return encode(result)
+        except ValueError as exc:
+            return encode(dict(error=str(exc) or "请检查输入"))
+        except Exception as exc:
+            traceback.print_exc()
+            return encode(dict(error=str(exc) or "操作失败"))
+
+
+class LocalPage(QWebEnginePage):
+    def acceptNavigationRequest(self, url, nav_type, main_frame):
+        return url.isLocalFile() and Path(url.toLocalFile()) == ASSETS / "index.html"
+
+
+class Window(QMainWindow):
+    def __init__(self, home):
+        super().__init__()
+        self.setWindowTitle("观潮  ·  StockRadar")
+        self.setWindowIcon(QIcon(str(ASSETS / "icon.svg")))
+        self.resize(1440, 940)
+        self.setMinimumSize(1000, 660)
+        self.view = QWebEngineView(self)
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.setCentralWidget(self.view)
+        page = LocalPage(self.view)
+        self.view.setPage(page)
+        page.setBackgroundColor(QColor("#0b111b"))
+        for key in (
+            "LocalContentCanAccessRemoteUrls",
+            "JavascriptCanOpenWindows",
+            "LocalStorageEnabled",
+        ):
+            page.settings().setAttribute(getattr(QWebEngineSettings.WebAttribute, key), False)
+        self.has_tray = QSystemTrayIcon.isSystemTrayAvailable()
+        self.bridge = Bridge(self, home)
+        self.channel = QWebChannel(page)
+        self.channel.registerObject("radar", self.bridge)
+        page.setWebChannel(self.channel)
+        self.view.load(QUrl.fromLocalFile(str(ASSETS / "index.html")))
+        self.quitting = False
+        if self.has_tray:
+            self.tray = QSystemTrayIcon(self.windowIcon(), self)
+            self.tray.setToolTip("观潮 StockRadar")
+            menu = QMenu(self)
+            for label, handler in [("显示观潮", self.restore), ("退出", self.quit)]:
+                action = QAction(label, self)
+                action.triggered.connect(handler)
+                menu.addAction(action)
+            self.tray.setContextMenu(menu)
+            self.tray.activated.connect(
+                lambda reason: (
+                    self.restore() if reason == QSystemTrayIcon.ActivationReason.Trigger else None
+                )
+            )
+            self.tray.show()
+
+    def notify(self, alerts):
+        cfg = self.bridge.core.config
+        if cfg["sound"]:
+            QApplication.beep()
+        if cfg["desktop"] and self.has_tray:
+            lines = [a["message"] for a in alerts[:5]]
+            self.tray.showMessage("观潮 · 监测提醒", "\n".join(lines))
+
+    def test_notification(self):
+        if not self.has_tray or not QSystemTrayIcon.supportsMessages():
+            return "当前桌面不支持系统托盘通知，触发记录仍保存在应用内"
+        self.tray.showMessage("观潮 · 测试通知", "桌面通知自检，不涉及任何证券或交易。")
+        return "已向桌面发送测试通知。未看到时请检查勿扰模式和系统通知权限"
+
+    def restore(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit(self):
+        self.quitting = True
+        self.close()
+
+    def closeEvent(self, event):
+        if self.has_tray and self.bridge.core.config["tray"] and not self.quitting:
+            self.hide()
+            event.ignore()
+        else:
+            self.bridge.timer.stop()
+            self.bridge.stop()
+            self.bridge.core.db.close()
+            event.accept()
+
+
+def run():
+    if sys.argv[1:] == ["--check-https"]:
+        # Exercise the packaged HTTPS stack without contacting a provider or opening a database.
+        import ssl
+        from urllib.request import HTTPSHandler, build_opener
+
+        ctx = ssl.create_default_context()
+        if not ctx.check_hostname or ctx.verify_mode != ssl.CERT_REQUIRED:
+            raise RuntimeError("HTTPS 证书或主机名校验未开启")
+        build_opener(HTTPSHandler(context=ctx))
+        print("HTTPS OK")
+        return 0
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("StockRadar")
+    app.setDesktopFileName("stockradar")
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = QLockFile(str(HOME / "stockradar.lock"))
+    if not lock.tryLock(0):
+        from PySide6.QtWidgets import QMessageBox
+
+        QMessageBox.information(None, "观潮", "数据目录正在使用，请检查正在运行的窗口或托盘。")
+        return 1
+    window = Window(HOME)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(run())
