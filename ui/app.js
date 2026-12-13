@@ -37,6 +37,7 @@
     replay32: '历史池回测',
     rights33: '分红与送转',
     study22: '信号检验',
+    forward36: '推荐跟踪',
     record: '推荐复盘',
     study: '策略研究',
     archive: '信号档案',

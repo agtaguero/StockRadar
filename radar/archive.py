@@ -142,7 +142,7 @@ def _signals(day, signals, quotes, picks):
         yield day, code, style, s["strategy"], s["score"], s["status"], bool(pick), _dump(evidence)
 
 
-def freeze(db, report, summary, signals, quotes, *, universe=None, blocked=None):
+def freeze(db, report, summary, signals, quotes, *, universe=None, blocked=None, on_publish=None):
     """Publish the original report and its evidence atomically. False means already published."""
     day = report["date"]
     with db:
@@ -169,6 +169,8 @@ def freeze(db, report, summary, signals, quotes, *, universe=None, blocked=None)
                VALUES(?,?,?,?,?,?,?,?)""",
             _signals(day, signals, quotes, picks),
         )
+        if on_publish:
+            on_publish()
     return True
 
 

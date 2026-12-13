@@ -17,6 +17,7 @@ from . import (
     finance28,
     focus34,
     formula26,
+    forward36,
     funds28,
     joint30,
     language29,
@@ -30,6 +31,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    forward36,
     focus34,
     assistant29,
     calendar31,

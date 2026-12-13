@@ -155,6 +155,7 @@ class Core:
             finance28,
             focus34,
             formula26,
+            forward36,
             funds28,
             history30,
             joint30,
@@ -206,6 +207,7 @@ class Core:
             pool32,
             replay32,
             rights33,
+            forward36,
             cockpit35,
             focus34,
         ):
@@ -385,6 +387,8 @@ class Core:
             ],
         )
         con = self.db.connection
+        from . import forward36
+
         try:
             archive.freeze(
                 con,
@@ -394,6 +398,22 @@ class Core:
                 self.q,
                 universe=universe,
                 blocked=blocked,
+                on_publish=lambda: forward36.freeze(
+                    con,
+                    day,
+                    "sweep",
+                    report["picks"],
+                    {k: self.q[k] for k in codes},
+                    dict(
+                        minScore=config["minScore"],
+                        growth=config["growth"],
+                        tech=config["tech"],
+                        version=archive.STRATEGY_VERSION,
+                        blocked=sorted(blocked or []),
+                    ),
+                    self.mode,
+                    now(),
+                ),
             )
         except ValueError:
             # A date or scope mismatch must never create a partial report.
@@ -516,6 +536,26 @@ class Core:
         latest = max((self.q[s["code"]]["time"][:10] for s in signals), default="")
         picks = candidates([s for s in signals if self.q[s["code"]]["time"][:10] == latest], cfg)
         if record and not self.scan_busy:
+            if self.mode == "live" and t.hour >= 15 and latest == str(t.date()):
+                from . import forward36
+
+                with self.db.connection:
+                    forward36.freeze(
+                        self.db.connection,
+                        latest,
+                        "daily",
+                        picks,
+                        {k: self.q[k] for k in eligible},
+                        dict(
+                            minScore=cfg["minScore"],
+                            growth=cfg["growth"],
+                            tech=cfg["tech"],
+                            blocked=sorted(excluded),
+                            version=archive.STRATEGY_VERSION,
+                        ),
+                        self.mode,
+                        t,
+                    )
             for s in picks:
                 q = self.q[s["code"]]
                 if (

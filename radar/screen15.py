@@ -228,5 +228,24 @@ def build(
                 selection="仅限条件满足且达到门槛，按评分降序、代码升序、策略清单顺序，短线和波段各取前 5 只，同一风格每股至多 1 条",
                 blocked=sorted(blocked),
             )
-            book.info["saved"] = journal15.freeze(db, day, book.all_signals(), metadata)
+
+            def freeze_forward():
+                from . import forward36, timing
+
+                if mode == "live":
+                    first = [book._read(c)[i] for c, i in sorted(book.picks)]
+                    forward36.freeze(
+                        db,
+                        day,
+                        "multi",
+                        first,
+                        {q["code"]: q for q in sample},
+                        {k: v for k, v in metadata.items() if k != "universe"},
+                        mode,
+                        timing.now(),
+                    )
+
+            book.info["saved"] = journal15.freeze(
+                db, day, book.all_signals(), metadata, on_publish=freeze_forward
+            )
     return book

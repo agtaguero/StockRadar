@@ -215,5 +215,16 @@ def request(c, op, x):
         prefs=preferences(db),
         extras=[],
     )
+    latest = db.execute("SELECT day,origin FROM forward36 ORDER BY stamp DESC LIMIT 1").fetchone()
+    result["extras"].append(
+        dict(
+            title="推荐跟踪",
+            text=("最新锁定 " + latest[0])
+            if latest
+            else ("演示样本与向前观察分开统计" if demo else "等待当日收盘发布新名单"),
+            key="forward36",
+            link="核对效果",
+        )
+    )
     result["flags"] = sorted(flags, key=lambda r: r["level"])
     return result

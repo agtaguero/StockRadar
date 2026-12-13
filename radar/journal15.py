@@ -177,7 +177,7 @@ def _prepare(signals, info, universe):
     return rows, blocks
 
 
-def freeze(db, day, signals, metadata):
+def freeze(db, day, signals, metadata, *, on_publish=None):
     """Publish the full first scan atomically. A repeated date leaves its iterator untouched."""
     if exists(db, day):
         return False
@@ -206,6 +206,8 @@ def freeze(db, day, signals, metadata):
             db.executemany(
                 "INSERT INTO journal15_signals VALUES (?,?,?,?,?,?,?)", ((key, *r) for r in rows)
             )
+            if on_publish:
+                on_publish()
         db.execute("RELEASE journal15_publish")
     except BaseException:
         if db.in_transaction:
