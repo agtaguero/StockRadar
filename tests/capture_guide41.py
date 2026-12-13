@@ -1,8 +1,12 @@
 """Optional print illustrations. Only isolated demo data and a fresh, offline live library."""
 
 import os
+from unittest.mock import patch
 
-from desktop_kit import offline_libraries, run
+from desktop_kit import run
+from sample44 import END, prepare
+
+from radar.core import Core
 
 STEPS = r"""
 const page=async(k,params={})=>{
@@ -18,6 +22,7 @@ await click('[data-a=mode]');await capture(2);
 await click('[data-a=switch][data-v=live]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
 await capture(3);await until(()=>!RadarUI.state().jobs.length);
+await screen(19,'focus34',{tab:'delivery'});await screen(20,'focus34',{tab:'quality'});
 await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
 await screen(4,'cockpit35',{tab:'before'});
@@ -30,26 +35,38 @@ await page('calendar38');await act('example');await act('tab','month');await cap
 await screen(12,'assets25');
 await screen(13,'multi');await screen(14,'rules21');await screen(15,'formula26');
 await screen(16,'sweep');await screen(17,'radar');await screen(18,'focus34',{tab:'config'});
-await screen(19,'wallet');await screen(20,'plan19');
-await page('account37');await act('sample');await capture(21);
+await screen(21,'wallet');await screen(22,'plan19');
+await page('account37');await act('sample');await capture(23);
 enter('confirm',true);await submit('confirm');
-await screen(22,'profile40');
-await screen(23,'paper16');await screen(24,'stress24');await screen(25,'review20');
-await page('forward36');await until(()=>visible().includes('正收益占比'));await capture(26);
-await screen(27,'study22');await screen(28,'lab16');await screen(29,'joint30');
+await screen(24,'profile40');
+await screen(25,'paper16');await screen(26,'stress24');await screen(27,'review20');
+await page('forward36');await until(()=>visible().includes('正收益占比'));await capture(28);
+await screen(29,'study22');await screen(30,'lab16');await screen(31,'joint30');
 await page('replay32');await until(()=>q('[data-r32=run]'));await click('[data-r32=run]');
-await until(()=>q('#r32Detail'));await capture(30);
-await page('rights33');await act('show',0);await capture(31);
+await until(()=>q('#r32Detail'));await capture(32);
+await page('rights33');await act('show',0);await capture(33);
 await page('lab39');enter('period','5');await submit('run');
-await until(()=>visible().includes('日末权益'));await capture(32);
-await screen(33,'ai29');await screen(34,'model29');
-await screen(35,'center17');await screen(36,'quality30');await screen(37,'ledger32');
-await screen(38,'collector41');await screen(39,'tools');await screen(40,'vault41');
-await screen(41,'vault41',{tab:'backup'});await screen(42,'vault41',{tab:'check'});
-await click('[data-a=finder35]');await until(()=>q('#find35'));field('#find35','提醒');await capture(43);
+await until(()=>visible().includes('日末权益'));await capture(34);
+await screen(35,'ai29');await screen(36,'model29');
+await screen(37,'center17');await screen(38,'quality30');await screen(39,'ledger32');
+await screen(40,'collector41');await screen(41,'tools');await screen(42,'vault41');
+await screen(43,'vault41',{tab:'backup'});await page('vault41',{tab:'check'});
+q('#vault41View details').open=true;
+q('#vault41View [data-do="update41"]').closest('section').scrollIntoView({block:'start'});
+await shot('44');
+await click('[data-a=finder35]');await until(()=>q('#find35'));field('#find35','提醒');await capture(45);
 """
+
+
+def setup(folder):
+    prepare(folder)
+    core = Core(folder)
+    core.switch("demo")
+    core.db.close()
+
 
 if __name__ == "__main__":
     if not os.environ.get("SR_SHOTS"):
         raise SystemExit("请指定用于保存截图的 SR_SHOTS 目录")
-    run("guide", STEPS, prepare=offline_libraries, timeout=220000)
+    with patch("radar.timing.now", return_value=END):
+        run("guide", STEPS, prepare=setup, timeout=220000)

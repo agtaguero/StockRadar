@@ -1048,6 +1048,21 @@ class Window(QMainWindow):
 
 
 def run():
+    if sys.argv[1:2] == ["--verify-release"]:
+        from radar import safety41, signature45
+
+        try:
+            if len(sys.argv) != 3:
+                raise ValueError("用法　stockradar --verify-release 文件.deb 或 版本.json")
+            result = safety41.local(sys.argv[2])
+            if not result["signed"]:
+                raise ValueError("未找到受信任的签名，不能确认发布者")
+            print("StockRadar", result["version"], result["artifact"], "Ed25519 OK", result["result"])
+            print("SPKI SHA-256", signature45.fingerprint())
+            return 0
+        except (ValueError, OSError) as err:
+            print("核验未通过", err, file=sys.stderr)
+            return 1
     if sys.argv[1:] in (["--check-security"], ["--check-guide"]):
         from radar import check41
 

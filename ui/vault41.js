@@ -46,17 +46,32 @@
       '<h2>快速打开页面</h2><div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>'+
       line(submit('保存偏好')+btn('reset','恢复默认布局')),'stack'),btn('pins','管理星标','link'),'sr-tint');
   }
+  function verification(r){
+    if(!r)return '';
+    const isPackage=r.artifact==='deb';
+    const identity=r.signed?(isPackage?'安装包签名有效':'清单签名有效 · 尚未检查安装包'):(r.verified?'摘要一致 · 未验证发布者':'未验证发布者');
+    const suggestion=r.direction==='older'?'这是较旧的版本。不要用旧版直接打开新版数据库。需要回退时，请使用升级前备份。':
+      r.direction==='same'?'选择的版本与当前一致，无需重复安装。':
+      !isPackage?'下载对应的 DEB 和同名 .sig 文件，再选择 DEB 核验。':
+      r.signed?'安装前分别备份两个资料库，暂停独立服务并退出应用，再通过系统安装。':'请先取得配套签名或签名清单。';
+    return '<div id="releaseResult45" class="stack">'+line(status(r.result,r.direction==='older'?'wait':'')+e(r.version),status(identity,r.signed?'good':'wait'))+
+      note('DEB SHA-256　'+r.sha256)+(r.commit?note('提交　'+r.commit):'')+
+      (r.signed?'':warn('文件缺少可信签名，不能确认发布者。请勿直接安装。'))+note(suggestion)+'</div>';
+  }
   function checks(s){
     const r=s.version;
     return block('本机自检',table(['检查项','状态','说明'],(s.checks||s.data.checks).map(v=>[e(v.name),status(v.ok?'正常':'待核对',v.ok?'good':'wait'),e(v.item)]))+
       line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','详细工具'))+
       note('打开程序和此页时进行基本自检。完整检查会读取当前库并核对最新本机备份。导出的 JSON 只包含版本、日期、模式、自检状态和错误分类计数，不含证券代码、持仓、路径、报错原文、密钥或接口地址。'))+
       block('版本检查 · 当前 '+s.data.version,line(btn('update41','选择 DEB 或版本清单'))+
-        note('核对本地安装包的产品名、架构、版本和 SHA-256。同目录存在 SHA256SUMS 时会比对同名记录。请另行确认发布来源。')+
+        note('把 DEB 与同名 .deb.sig 或对应的 StockRadar-版本.json 放在同一目录，选择 DEB 核验 Ed25519 签名。仅打开清单不能验证本机安装包。')+
         form('remote',field('url','可选的 HTTPS 版本清单地址',s.url||'','url','required maxlength="512" placeholder="由可信发布方提供"')+
           toggle('consent','仅本次联网读取')+submit('检查远程版本',false,'btn'))+
         note('未指定默认更新服务器。只读取所选文件或填写的版本清单，不自动安装，也不上传本机数据。')+
-        (r?line(status(r.result,'good')+e(r.version)+note(r.verified?'与同目录清单一致':'请手动与发布者核对摘要'))+note('SHA-256　'+r.sha256):''));
+        verification(r)+
+        '<details><summary>发布公钥和升级步骤</summary><div class="sr-text">'+e('公钥指纹 SHA-256（SPKI）　'+s.data.keyFingerprint)+'</div>'+
+        note('从独立可信渠道核对指纹。先备份演示库和联网库，记录当前版本，核对文件及发布签名。退出观潮后用系统安装新版。首次启动请检查自选、持仓、提醒和最近备份。')+
+        note('如需回退，先另存当前资料，使用旧版软件和升级前的备份。不要用旧版覆盖新版数据。')+'</details>',btn('tab','备份与迁移','link','backup'));
   }
   async function reload(s){s.data=await api().call('vault41');}
   register('vault41',{
@@ -82,7 +97,7 @@
       if(key==='backupLocal'){const r=await call(key);api().state().jobs=r.jobs||[];api().toast('正在创建本机备份');return;}
       if(key==='inspect41'){s.checks=(await call(key)).checks;return;}
       if(key==='remote'||key==='update41'){
-        s.version=null;s.url=key==='remote'?v.url:'';
+        document.querySelector('#releaseResult45')?.remove();s.version=null;s.url=key==='remote'?v.url:'';
         const r=await call(key==='remote'?'checkUrl41':key,key==='remote'?v:{});
         if(!r.cancelled)s.version=r;
         return;

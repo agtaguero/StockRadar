@@ -1,4 +1,4 @@
-# 观潮 StockRadar · Linux 桌面版 4.1.0
+# 观潮 StockRadar · Linux 桌面版 4.5.0
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
@@ -8,7 +8,9 @@
 
 [V4.2 至 V4.5 定稿及验收](docs/plan-4.5.md)　·　[本轮 TODO](docs/TODO.md#v45)
 
-## 从 4.1.0 开始使用
+## 从 4.5.0 开始使用
+
+在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)下载所需文件。首次安装请核对签名，命令与公钥指纹见[安装说明](packaging/LINUX.md)。升级前暂停独立进程，保留旧版备份。
 
 1. 安装并启动后，先用模拟行情。在「交割单账本」预览并确认演示账单，再到「交易画像」查看三轮清仓、一轮持仓和原始流水。首次演示不需要联网。
 2. 从左下角打开[用户手册](docs/USER-GUIDE.md)。按 F1 查看当前页帮助，Ctrl + K 查找功能。可在「安全与偏好」调整布局与快捷键，或在「交易驾驶舱」把它设为首页。
@@ -25,6 +27,10 @@
 | 3.9 | 分钟回测 | 用 1、5、15 分钟周期检验六类入场条件，模拟 T+1、费用和成交量限制。没有逐笔盘口。 |
 | 4.0 | 交易画像 | 从交割单按轮复盘执行，查看偏差、分组表现和计划情景，未平仓单独显示。 |
 | 4.1 | 证券沿革、后台积累、安全与偏好 | 按时间核查历史资料，独立积累，密码保护、加密迁移与备份，诊断、更新核对及快捷键。 |
+| 4.2 | 行情、日历和交易口径 | 同刻收盘补正、冲突记录、年度日历热更新、除权回撤与同业收益修正、交割单时分识别。 |
+| 4.3 | 持仓联动、断报与送达记录 | 未清仓代码可分别加入重点监测和后台积累。单股持续断报、恢复、有限重试和未知回执可查。 |
+| 4.4 | 重点监测 → 20 日质量 | 按日、来源、证券核查实际采样、时延、报价、收盘差异、投递与推荐到期，未观测单列。 |
+| 4.5 | 安全与偏好 → 诊断与更新 | 固定公钥离线验签、版本比较、备份与升级说明。GitHub Actions 和本地测试共用脚本。 |
 
 真实记录需从启用后积累。历史池以本机的有据成员和版本为准。未取得的数据会影响覆盖，事后更正有独立标识。费用和成交约束详见[版本验收与限制](docs/plan-4.1.md)。
 
@@ -159,8 +165,8 @@
 
 ## 启动
 
-- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_4.1.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
-- **便携版**　完整解压 `StockRadar-4.1.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
+- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_4.5.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
+- **便携版**　完整解压 `StockRadar-4.5.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
 - **源码运行**　建议 Python 3.12、常见 Linux 桌面环境、中文字体和至少 1024 × 720 的可用桌面。
 
 ```sh
@@ -224,7 +230,7 @@ code,name,date,open,high,low,close,volume,amount,sector
 
 ## 测试、构建和分发
 
-在安装依赖的源码目录执行以下命令。离屏测试仍需要系统允许普通用户运行 Chromium 沙箱。
+GitHub Actions 使用 `packaging/ci-linux.sh` 运行 test、desktop、build 三组离线回归，签名独立在本地完成。步骤见[构建、签名和验证](packaging/README.md)。在安装依赖的源码目录执行以下命令。离屏测试仍需要系统允许普通用户运行 Chromium 沙箱。
 
 ```sh
 .venv/bin/python -m unittest discover -s tests
@@ -248,7 +254,7 @@ for page in data25 assets25 formula26 tester26 cycle27 funds28 finance28 ai29 ev
 do
     QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
 done
-for page in calendar31 schedule31 range31 ledger32 replay32 rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41 tour41 switch41 gate41
+for page in calendar31 schedule31 range31 ledger32 replay32 rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 release45 quality44 manual41 tour41 switch41 gate41
 do
     QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
 done

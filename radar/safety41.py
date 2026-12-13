@@ -1,6 +1,5 @@
 """Local diagnostics and opt-in version checks. No raw errors in exported logs."""
 
-import hashlib
 import json
 import os
 import re
@@ -20,13 +19,14 @@ from . import (
     maintenance,
     portable41,
     sentinel34,
+    signature45,
     sources17,
     sql41,
     timing,
     trading,
 )
 
-VERSION = "4.1.0"
+VERSION = "4.5.0"
 OPTIONS = ".safe41.json"
 TIMEOUTS = (0, 5, 10, 15, 30, 60)
 PLATFORM = "amd64"
@@ -160,6 +160,7 @@ def summary(b):
     c = b.core
     return dict(
         version=VERSION,
+        keyFingerprint=signature45.fingerprint(),
         mode=c.mode,
         protected=sql41.active(),
         idle=timeout(c.home),
@@ -232,21 +233,17 @@ def compare(version, sha, verified=False):
         result="有更高版本" if other > current else "版本相同" if other == current else "所选版本较旧",
         sha256=sha.lower(),
         verified=verified,
+        signed=False,
+        artifact="manifest",
+        direction="newer" if other > current else "same" if other == current else "older",
     )
 
 
 def manifest(raw):
-    try:
-        data = json.loads(raw)
-        if (
-            not isinstance(data, dict)
-            or data.get("product") != "StockRadar"
-            or data.get("arch") != PLATFORM
-        ):
-            raise ValueError
-        return compare(data["version"], data["sha256"])
-    except (TypeError, ValueError, KeyError, RecursionError):
-        raise ValueError("请提供含产品、版本、架构及摘要的观潮版本清单") from None
+    data = signature45.validate(raw, legacy=True)
+    result = compare(data["version"], data["sha256"])
+    result.update(signed="signature" in data, commit=data.get("commit", ""))
+    return result
 
 
 def remote(url):
@@ -282,9 +279,14 @@ def local(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError("请选择本地普通文件")
     if path.suffix.lower() == ".json" and path.stat().st_size <= 65536:
-        return manifest(path.read_bytes())
+        return manifest(signature45.read_small(path))
     if path.suffix.lower() != ".deb" or path.stat().st_size > 2 * 1024**3:
         raise ValueError("请选择不超过 2 GiB 的 DEB 或 64 KiB 的版本清单")
+    original = path.stat()
+    signed = False
+    if os.path.lexists(str(path) + ".sig"):
+        signature45.detached(path)
+        signed = True
     try:
         info = subprocess.run(
             [
@@ -301,20 +303,49 @@ def local(path):
             env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
         )
         name, version, arch = info.stdout.strip().split()
-        if name != "stockradar" or arch != PLATFORM:
+        if name != "stockradar" or arch != PLATFORM or not signature45.VERSION.fullmatch(version):
             raise ValueError
     except (OSError, subprocess.SubprocessError, ValueError):
         raise ValueError("无法确认观潮 amd64 安装包，请检查 dpkg-deb 与文件完整性") from None
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        while data := f.read(1024 * 1024):
-            digest.update(data)
-    verified = False
+    digest = signature45.digest(path)
+    verified = signed
+    commit = ""
+    sibling = path.parent / f"StockRadar-{version}.json"
+    if os.path.lexists(sibling):
+        package = signature45.validate(signature45.read_small(sibling), legacy=True)
+        if package["version"] != version or package["sha256"] != digest:
+            raise ValueError("安装包与版本清单不一致，请勿安装")
+        verified = True
+        if "signature" in package:
+            if package["files"][signature45.filenames(version)[0]]["bytes"] != original.st_size:
+                raise ValueError("安装包大小与签名清单不一致，请勿安装")
+            signed = True
+            commit = package["commit"]
     sums = path.parent / "SHA256SUMS"
-    if not sums.is_symlink() and sums.is_file() and sums.stat().st_size <= 65536:
-        for line in sums.read_text("utf-8").splitlines():
-            if line[66:] == path.name:
-                if digest.hexdigest() != line[:64].lower():
-                    raise ValueError("安装包与同目录 SHA256SUMS 不一致，请勿安装")
-                verified = True
-    return compare(version, digest.hexdigest(), verified)
+    signed_sums = os.path.lexists(str(sums) + ".sig")
+    if signed_sums or os.path.lexists(sums):
+        raw_sums = signature45.read_small(sums)
+        if signed_sums:
+            signature45.verify_bytes(raw_sums, signature45.read_small(str(sums) + ".sig", 64))
+        entries = [
+            line[:64].lower()
+            for line in raw_sums.decode("utf-8").splitlines()
+            if line[64:66] in ("  ", " *") and line[66:] == path.name
+        ]
+        if entries:
+            if entries != [digest]:
+                raise ValueError("安装包与同目录 SHA256SUMS 不一致，请勿安装")
+            verified = True
+            signed = signed or signed_sums
+        elif signed_sums and not signed:
+            raise ValueError("已签名的校验表缺少当前安装包，请核对文件名")
+    final = path.stat()
+    if (final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
+        original.st_dev,
+        original.st_ino,
+        original.st_size,
+        original.st_mtime_ns,
+        original.st_ctime_ns,
+    ):
+        raise ValueError("文件在检查期间发生变化，请重新核验")
+    return compare(version, digest, verified) | dict(artifact="deb", signed=signed, commit=commit)

@@ -20,6 +20,10 @@
   };
   function topic(k){
     const name=api().pages()[k];
+    const tab=document.querySelector('#'+k+'View [data-do="tab"].on')?.dataset.value;
+    const detail=({focus34:{quality:'阅读 20 日质量报告',log:'单股断报',delivery:'单股断报'},
+      vault41:{backup:'跨电脑迁移',check:'版本更新',layout:'快捷键'}})[k]?.[tab];
+    if(detail){const id=chapters.findIndex(c=>c.title.includes(detail)&&c.pages.includes(name));if(id>=0)return id;}
     if(k==='home'&&api().live())return chapters.findIndex(c=>c.title.includes('周末和节假日'));
     for(const test of [c=>topics[k]&&c.title.includes(topics[k]),c=>c.title.includes(name),c=>c.pages[0]===name,c=>c.pages.includes(name)]){
       const id=chapters.findIndex(test);if(id>=0)return id;

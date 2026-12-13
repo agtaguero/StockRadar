@@ -32,7 +32,7 @@ FAINT = (0.84, 0.88, 0.94)
 TINT = (0.93, 0.96, 1.0)
 NAMES = ("NSC", "NSCB")
 BIND = "观潮 StockRadar"
-VERSION = "4.1.0"
+VERSION = "4.5.0"
 BOOK = "观潮 StockRadar 用户手册"
 TOC = "手册目录"
 END_MARKS = "、。，；：！？）」】》”’％.,!%?"
@@ -49,6 +49,8 @@ def load_face(path):
         + "".join(chr(i) for i in range(32, 127))
     )
     options = subset.Options()
+    # Preserve CID-to-glyph mappings for PDF readers that do not remap a CFF subset.
+    options.retain_gids = True
     options.name_IDs = ["*"]
     pipeline = subset.Subsetter(options=options)
     pipeline.populate(text=glyphs)
@@ -155,7 +157,7 @@ class Book:
             [
                 ("用模拟行情熟悉选股、账本与复盘", 1),
                 ("切换联网行情，核对上次收盘时间", 3),
-                ("备份、设置密码与跨电脑迁移", 40),
+                ("备份、设置密码与跨电脑迁移", 42),
             ]
         ):
             y = 666 + i * 28
@@ -190,7 +192,7 @@ class Book:
                     self.text(left, y, title, size)
                     self.text(left + 242, y, f"{index + 2:02}", 9, SOFT, right=True)
                     self.link(left, y - 13, 246, 19, index + 1)
-                    y += 20
+                    y += 18.8
                 y += 8
             if y > 808:
                 raise ValueError("目录超出页面")

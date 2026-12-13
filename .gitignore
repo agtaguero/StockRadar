@@ -5,3 +5,14 @@ __pycache__/
 .ruff_cache/
 dist/
 build/
+# Private signing material, exported databases and authentication profiles
+*.key
+*.pem
+!packaging/StockRadar-release.pem
+*.srb
+.stockradar-signing/
+.channels34.json
+.heartbeat34.json
+.focus34.json
+.collector41.json
+.env

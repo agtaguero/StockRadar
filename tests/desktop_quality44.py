@@ -1,57 +1,13 @@
-"""Inspect monitor coverage, diagnostics, local history and wired navigation with synthetic data."""
+"""Check the two live-library opt-ins and all quality screens offline."""
 
-from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from desktop_kit import run
-from test_focus34 import C, T, quote
-
-from radar import account37, quality44
-from radar.core import Core
-
-END = T.replace(hour=18)
-
-
-def prepare(path):
-    core = Core(path)
-    core.switch("live")
-    core.db.configure(dict(auto=False, dailyBackup=False))
-    db = core.db.connection
-    days = quality44.window(END)
-    for i, day in enumerate(days):
-        if i == 4:
-            continue
-        now = datetime.fromisoformat(day + " 09:45:00")
-        codes = [C, "000001"]
-        quotes = [dict(quote(), time=str(now - timedelta(seconds=3)))]
-        if i % 3:
-            quotes.append(dict(quote(code=codes[1]), time=str(now - timedelta(seconds=5))))
-        stats = [
-            dict(source="行情源 A · 演示", asked=2, valid=len(quotes), error=False, ms=200 + i * 10)
-        ]
-        if len(quotes) < 2:
-            stats.append(dict(source="行情源 B · 演示", asked=1, valid=0, error=True, ms=520))
-        quality44.record(db, now, codes, quotes, {}, {}, stats)
-    with db:
-        db.execute(
-            """INSERT INTO delivery43(event,audience,channel,kind,code,message,created,state,attempts,last)
-        VALUES('sample','local','wechat','断报',?,'合成回执',?,'unknown',1,?)""",
-            (C, str(T), str(T)),
-        )
-    page, stage = account37.preview(
-        core,
-        {},
-        [(1, dict(side="opening", qty=100, code=C, date="2026-12-07", price=10, fee=0))],
-        "样例",
-    )
-    account37.commit(core, stage, dict(token=page["token"], confirm=True))
-    core.db.close()
-
+from sample44 import END, prepare
 
 with (
     patch("radar.timing.now", return_value=END),
     patch("radar.sentinel34.start"),
-    patch("radar.collector41.sentinel34.start"),
 ):
     run(
         "quality44",
@@ -59,6 +15,12 @@ with (
 await open('focus34',{tab:'quality'});
 check(visible().includes('19 / 20 日'),'missing sample');
 await shot('history');
+const help=async expected=>{
+ document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F1',bubbles:true,cancelable:true}));
+ await until(()=>q('.help41 article h2'));check(q('.help41 article h2').textContent.includes(expected),'context help '+expected);
+ await click('.help41 [data-a=close]');
+};
+await help('20 日质量');
 await act('part44','sources');
 check(visible().includes('行情源 A')&&visible().includes('行情源 B'),'providers');
 await shot('source');
@@ -73,7 +35,7 @@ await until(()=>visible().includes('没有到期'));
 await shot('maturity');
 await act('tab','delivery');
 check(visible().includes('回执不明'),'delivery');
-await shot('delivery');
+await shot('delivery');await help('单股断报');
 await open('account37');
 check(visible().includes('未纳入'),'ledger scope');
 await shot('ledger');

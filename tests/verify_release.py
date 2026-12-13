@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "4.1.0"
+VERSION = "4.5.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -35,6 +35,10 @@ def check_hashes(folder):
         with (folder / name).open("rb") as f:
             expected.append(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}")
     actual = (folder / "SHA256SUMS").read_text().splitlines()
+    if len(actual) == 4:
+        pdf = folder / f"StockRadar-{VERSION}-Guide.pdf"
+        with pdf.open("rb") as f:
+            expected.append(f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {pdf.name}")
     check(sorted(expected) == sorted(actual), "SHA256SUMS 文件不匹配")
     print("SHA256SUMS OK", flush=True)
 
@@ -86,6 +90,13 @@ def check_files(folder, temp):
         "docs/plan-4.1.md",
         "docs/plan-4.5.md",
         "packaging/ci-linux.sh",
+        ".github/workflows/ci.yml",
+        "packaging/release.py",
+        "packaging/StockRadar-release.pem",
+        "radar/signature45.py",
+        "tests/test_signature45.py",
+        "tests/desktop_release45.py",
+        "tests/sample44.py",
         "tests/test_reliability42.py",
         "tests/test_monitor43.py",
         "tests/test_quality44.py",
@@ -313,14 +324,10 @@ def check_files(folder, temp):
         "docs/maintenance.md",
     ):
         check((source / name).is_file(), name)
-    check(
-        any(
-            (source / path).is_file() for path in (".github/workflows/ci.yml", "packaging/github-ci.yml")
-        ),
-        "缺少自动测试流程",
-    )
     for name in ("LINUX.md", "THIRD-PARTY.md", "dependencies.txt"):
         check((source / "packaging" / name).read_bytes() == (app / name).read_bytes(), name)
+    for name in ("packaging/README.md", "packaging/LINUX.md", "packaging/StockRadar-release.pem"):
+        check((source / name).read_bytes() == (app / name).read_bytes(), name)
     for name in ("README.md", "LINUX.md", "licenses/VERSIONS.txt"):
         check(VERSION in (app / name).read_text(), name)
     for name in (

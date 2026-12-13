@@ -11,7 +11,7 @@ def guide():
 
     topics = read()["chapters"]
     pages = {p for t in topics for p in t["pages"]}
-    if len(topics) < 43 or len(pages) < 57:
+    if len(topics) < 45 or len(pages) < 57:
         raise RuntimeError("随包手册不完整")
     print(f"GUIDE OK {len(topics)} chapters {len(pages)} pages")
 

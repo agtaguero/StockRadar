@@ -1,10 +1,15 @@
 """Preflight the Linux package's local resources and release identifiers before freezing."""
 
+import os
 import re
+import subprocess
+import sys
 import unittest
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
+
+from radar.safety41 import VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "ui"
@@ -32,8 +37,12 @@ class ReleaseResources(unittest.TestCase):
         self.assertEqual(page.files[-1], "app.js")
 
     def test_same_build_version(self):
-        script = (ROOT / "packaging/build-linux.sh").read_text(encoding="utf-8")
-        version = re.search(r"(?m)^version=([0-9]+\.[0-9]+\.[0-9]+)$", script)[1]
+        version = subprocess.check_output(
+            ["bash", ROOT / "packaging/build-linux.sh", "--version"],
+            text=True,
+            env=dict(os.environ, PYTHON=sys.executable),
+        ).strip()
+        self.assertEqual(version, VERSION)
         for rel in (
             "README.md",
             "packaging/LINUX.md",
@@ -51,7 +60,7 @@ class ReleaseResources(unittest.TestCase):
 
     def test_current_plan_is_indexed_and_packaged(self):
         script = (ROOT / "packaging/build-linux.sh").read_text(encoding="utf-8")
-        version = re.search(r"(?m)^version=([0-9]+\.[0-9]+)\.", script)[1]
+        version = VERSION.rsplit(".", 1)[0]
         index = (ROOT / "docs/ROADMAP.md").read_text(encoding="utf-8")
         self.assertIn("docs/ROADMAP.md", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertIn("AGENTS.md", script)
@@ -66,7 +75,7 @@ class ReleaseResources(unittest.TestCase):
         # LINUX.md is at the top level in both application distributions.
         docs = [ROOT / "README.md", ROOT / "packaging/LINUX.md", *(ROOT / "docs").glob("*.md")]
         paths = {p.relative_to(ROOT).as_posix() for p in docs}
-        paths.update({"LINUX.md", "THIRD-PARTY.md", "dependencies.txt"})
+        paths.update({"LINUX.md", "THIRD-PARTY.md", "dependencies.txt", "packaging/README.md"})
         for doc in docs:
             base = ROOT if doc.parent.name == "packaging" else doc.parent
             for link in re.findall(r"\[[^\n\]]+\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):

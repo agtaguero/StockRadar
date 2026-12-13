@@ -4,7 +4,9 @@ umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
-version=4.1.0
+version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.signature45 import filenames; filenames(VERSION); print(VERSION)')
+grep -Fq "v$version</span>" ui/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
+if [[ ${1:-} == --version ]]; then printf "%s\n" "$version"; exit 0; fi
 out=${1:-"$PWD/../releases/$version"}
 archive="StockRadar-$version-linux-x86_64.tar.gz"
 debian="stockradar_${version}_amd64.deb"
@@ -30,9 +32,8 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
-workflow=packaging/github-ci.yml
-if [[ -f .github/workflows/ci.yml ]]; then workflow=.github/workflows/ci.yml; fi
-for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh "$workflow" \
+workflow=.github/workflows/ci.yml
+for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh packaging/release.py packaging/StockRadar-release.pem "$workflow" \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
     packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt; do
@@ -85,6 +86,8 @@ PY
 mv "$stage/licenses" "$app/"
 cp "$here/"{THIRD-PARTY.md,LINUX.md,dependencies.txt} "$app/"
 cp -R "$src/README.md" "$src/docs" "$app/"
+install -d "$app/packaging"
+cp "$here/"{README.md,LINUX.md,StockRadar-release.pem} "$app/packaging/"
 chmod -R a+rX "$app"
 qt="$internal/PySide6/Qt"
 # Chromium otherwise tries to create this directory on first launch under /opt.

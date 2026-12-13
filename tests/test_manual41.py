@@ -20,12 +20,25 @@ class OfflineGuide(unittest.TestCase):
         topics = manual41.request(None, "manual41", {"path": "not-a-user-file"})["chapters"]
         self.assertGreaterEqual(len(names), 55)
         self.assertEqual(set(names), {p for t in topics for p in t["pages"]})
-        self.assertGreaterEqual(len(topics), 43)
+        self.assertGreaterEqual(len(topics), 45)
         self.assertEqual(len(topics), len({t["title"] for t in topics}))
         for t in topics:
             self.assertGreaterEqual(len(t["lines"]), 3, t["title"])
             self.assertTrue(t["pages"])
-        for text in ("Errno 2", "Alt + 1", "导出加密迁移包", "CSV", "F1", "T+1", "Ctrl + K", "日 K"):
+        for text in (
+            "Errno 2",
+            "Alt + 1",
+            "导出加密迁移包",
+            "CSV",
+            "F1",
+            "T+1",
+            "Ctrl + K",
+            "日 K",
+            "20 日质量",
+            "送达记录",
+            "Ed25519",
+            "60 秒",
+        ):
             self.assertIn(text, str(topics))
 
     def test_frozen_path_and_missing_file_recovery(self):

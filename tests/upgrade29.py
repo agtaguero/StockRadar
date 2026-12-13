@@ -1,4 +1,4 @@
-"""用十份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用十一份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -20,7 +20,7 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "4.1.0"
+TARGET = "4.5.0"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
@@ -39,6 +39,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
+    (4, 1): "batches37 fills37",
     (3, 2): "bars32 replay32_runs replay32_rows",
     (3, 1): "schedule31",
     (3, 0): "refresh30_runs refresh30_items history30 joint30_runs joint30_evidence",
@@ -237,6 +238,13 @@ def seed(core, version):
         params = replay32.prepare(core, form)
         result = sim32.compute(core.home / "demo.sqlite3", params)
         replay32.save(db, params, replay32.archive(params, result))
+    if version >= (4, 1):
+        from radar import account37
+
+        ledger = account37.Desk(SimpleNamespace(core=core))
+        preview = ledger.request("sample37", {})
+        ledger.request("commit37", dict(confirm=True, token=preview["token"]))
+        check(account37.codes(db) == {"002463"}, "原账本未清仓样例不符")
 
 
 def use_core(version, prepare):
@@ -461,6 +469,13 @@ def upgrade(args, release, folder, exe):
         run_core(args.source, home, version, False)
     ended = datetime.now(CST).replace(tzinfo=None).isoformat(" ", timespec="microseconds")
     after = snapshot(database)
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        held = db.execute("SELECT code FROM holdings43 ORDER BY code").fetchall()
+        check(held == ([("002463",)] if version >= (4, 1) else []), "旧账本的未清仓代码迁移错误")
+    check(
+        not any((home / cfg).exists() for cfg in (".focus34.json", ".collector41.json")),
+        "不得自动开启监测或积累",
+    )
     if version >= (2, 9):
         check(
             after.get("history30", (0,))[0] >= before["funds28"][0] + before["finance28"][0],
@@ -490,7 +505,7 @@ def upgrade(args, release, folder, exe):
         f"{release} → {target} · {len(before)} 张原表摘要一致（{sum(n > 0 for n, _ in before.values())} 张非空）"
         f" · 升级日线基线 {after['bars32'][0]} · 分钟 {before.get('minute25', (0,))[0]}"
         f" · 档案 {after['history30'][0]} · 自动维护提醒 {after['schedule31'][0]}"
-        f" · 成交 {before['paper16_trades'][0]} · 订单 {before['paper16_orders'][0]}"
+        f" · 成交 {before['paper16_trades'][0]} · 订单 {before['paper16_orders'][0]} · 账本持仓 {len(held)}"
         " · 完整性、外键及备份核验通过",
         flush=True,
     )
