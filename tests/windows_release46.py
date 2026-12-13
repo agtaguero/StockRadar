@@ -85,9 +85,34 @@ def windows_test(folder, version, proof):
 
     def run(*args, cwd=folder):
         print("Testing", Path(args[0]).name, str(args[-1])[:48], flush=True)
-        subprocess.run(args, cwd=cwd, env=env, check=True, timeout=180)
+        result = subprocess.run(
+            args,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=180,
+        )
+        print(result.stdout.decode("utf-8", errors="replace")[-5000:], flush=True)
+        result.check_returncode()
 
-    run(portable / "StockRadar.exe", "--self-test-quiet")
+    try:
+        run(portable / "StockRadar.exe", "--self-test-quiet")
+    except subprocess.CalledProcessError:
+        run(
+            portable / "runtime/python.exe",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            "-c",
+            "import launch,wincheck;launch.prepare();"
+            "[(print(stage), print(check())) for stage,check in wincheck.checks(launch.ROOT)]",
+            cwd=portable,
+        )
+        raise
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
     if version != BASELINE:
