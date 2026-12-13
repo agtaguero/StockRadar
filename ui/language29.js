@@ -9,7 +9,8 @@
     ['波段回踩','近20日涨幅大于0%，缩量回踩20日均线，MACD死叉卖出，止损5%，止盈15%'],
     ['日周共振','连续2日站上5日均线，周线涨幅大于0%，RSI(14)在45到75之间，跌破10日均线卖出'],
     ['行业估值','行业为银行，PE大于0，市盈率小于30，PB不超过3，ROE大于5%'],
-    ['资金流向','主力净流入超过1000万，涨幅大于0%，成交额不低于3亿']
+    ['资金流向','主力净流入超过1000万，涨幅大于0%，成交额不低于3亿'],
+    ['联合回测','涨幅大于0%，主力净流入大于0元，ROE大于0%，跌破10日均线卖出，止损6%']
   ];
   const pools={local:'本地股票',watch:'我的自选',positions:'手动持仓'};
   const classes={matched:'入选',all:'全部',unmatched:'未入选',missing:'缺数据'};
@@ -68,10 +69,11 @@
   function plan(s){
     const d=s.draft,r=d?.rule;
     if(!d)return `<section class="panel">${heading('formula26','执行条件')}<div class="empty">输入条件后，先用本地解析检查每条规则。</div></section>`;
-    const disabled=s.model&&!s.confirmed;
+    const disabled=s.model&&!s.confirmed, joint=window.canJoint30?.(d);
     const actions=`<div class="l29-row l29-actions">${act('run',icon('select')+'确认筛选','primary','buy',disabled)}
       ${d.canTest&&r.sell?act('run','查卖出信号','btn','sell',disabled):''}
-      ${d.canTest?act('edit','策略工坊','btn','',disabled)+act('test',icon('tester26')+'带入回测','btn','',disabled):''}</div>`;
+      ${d.canTest?act('edit','策略工坊','btn','',disabled)+act('test',icon('tester26')+'带入回测','btn','',disabled):''}
+      ${joint?act('joint',icon('joint30')+(r?'联合回测':'添加技术条件后回测'),'btn','',disabled):''}</div>`;
     return `<section class="panel l29-plan">
       ${heading('formula26','执行条件',ui().tag(s.model?'AI 草稿':'本地解析',s.model?'wait':'good'))}
       ${d.issues.length?`<div class="l29-warn" role="alert"><b>请修改后重新解析</b>${d.issues.map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:''}
@@ -79,7 +81,7 @@
       ${tree(r?.buy,'买入')}${d.extra.length?tree({logic:'all',conditions:d.extra},'快照筛选'):''}
       ${tree(r?.sell,'卖出')}
       ${r?`<div class="l29-risk">止盈 ${r.takeProfit?r.takeProfit+'%':'关闭'}　止损 ${r.stopLoss?r.stopLoss+'%':'关闭'} <small>仅回测</small></div>`:''}
-      ${d.extra.length?`<div class="l29-warn">快照仅用于最新筛选，财务采用本地最新值，资金要求日期一致。缺少可验证的历史快照，无法带入策略工坊或回测。${r?.sell||r?.stopLoss||r?.takeProfit?'卖出与止盈止损不会执行。':''}</div>`:''}
+      ${d.extra.length?`<div class="l29-warn">本页按最新财务和同日资金筛选。${joint?(r?'进入联合回测后，将逐日核对当时已知的历史版本。':'可带入这些条件并添加日线收涨模板，核对后再运行。'):'联合回测需有技术买入条件，且每项数据均在支持范围内。'}</div>`:''}
       ${d.notes.map(m=>`<small class="l29-note">${esc(m)}</small>`).join('')}
       ${d.issues.length?'':`${s.model?`<label class="l29-confirm"><input id="l29Confirm" type="checkbox" ${s.confirmed?'checked':''}>我已核对 AI 生成的条件及参数</label>`:''}
         ${actions}<small>筛选仅检查所选方向。回测前请在回测页核对股票池、区间和交易成本。</small>`}
@@ -229,6 +231,9 @@
       case 'run':return screen(s,v,'matched',1);
       case 'filter':return screen(s,s.side,v,1);
       case 'page':return screen(s,s.side,s.filter,Number(v));
+      case 'joint':
+        if(!ready(s)||!window.canJoint30?.(s.draft))return;
+        return ui().navigate('joint30',{strategy:structuredClone(s.draft.rule),extra:structuredClone(s.draft.extra),pool:s.pool});
       case 'edit':case 'test':
         if(!ready(s)||!s.draft.canTest)return;
         return ui().navigate(k==='edit'?'formula26':'tester26',{strategy:structuredClone(s.draft.rule),code:v||undefined});

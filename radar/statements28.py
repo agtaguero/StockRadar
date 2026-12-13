@@ -4,7 +4,7 @@ import csv
 import io
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 from . import feeds, timing, trading
@@ -65,6 +65,40 @@ def _day(value):
     raise ValueError("日期须为 YYYY-MM-DD")
 
 
+def disclosure(value, *, public=False):
+    """Normalize an actual disclosure to Beijing time, preserving date-only precision."""
+    if value is None or value == "":
+        return None, None
+    if isinstance(value, str) and len(value) == 10:
+        return _day(value), None
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}"
+        r"(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:[0-9]{2})?",
+        value,
+    ):
+        raise ValueError("公告日须为 YYYY-MM-DD，可附加 HH:MM:SS")
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo:
+        stamp = stamp.astimezone(timing.CST).replace(tzinfo=None)
+    day = _day(str(stamp.date()))
+    # Eastmoney date columns are padded with 00:00:00, including weekends.
+    if public and not (stamp.hour or stamp.minute or stamp.second or stamp.microsecond):
+        return day, None
+    return day, stamp.isoformat(" ", timespec="auto" if value[16:17] == ":" else "minutes")
+
+
+def announcement(row, prefix="NOTICE"):
+    """Do not substitute report dates, scheduled dates or UPDATE_DATE for disclosure."""
+    value = row.get(prefix + "_DATE")
+    stamp = row.get(prefix + "_TIME")
+    if stamp and isinstance(stamp, str):
+        if re.fullmatch(r"[0-9]{2}:[0-9]{2}(?::[0-9]{2})?", stamp) and value:
+            stamp = value[:10] + " " + stamp
+        value = stamp
+    day, exact = disclosure(value, public=True)
+    return exact or day
+
+
 def _number(key, value):
     if value is None or value in ("", "-", "--"):
         return None
@@ -92,6 +126,7 @@ def _number(key, value):
 
 def _record(kind, code, name, period, notice, source, observed, fields):
     period = _day(period)
+    notice, exact = disclosure(notice)
     today = observed[:10]
     if kind != "forecast" and period > today:
         raise ValueError("数据日期不能在未来")
@@ -104,8 +139,8 @@ def _record(kind, code, name, period, notice, source, observed, fields):
             period == today and observed[11:13] < "15"
         ):
             raise ValueError("估值日须为已收盘的交易日")
-    elif kind != "institution" or notice:
-        if _day(notice) > today or (kind != "forecast" and notice < period):
+    elif notice:
+        if notice > today or (kind != "forecast" and notice < period) or (exact and exact > observed):
             raise ValueError("请检查公告日与统计日期")
     values = {k: _number(k, v) for k, v in fields.items()}
     if not any(v is not None for k, v in values.items() if k != "industry"):
@@ -115,7 +150,8 @@ def _record(kind, code, name, period, notice, source, observed, fields):
         name=_text(name, 32),
         kind=kind,
         period=period,
-        notice=notice or None,
+        notice=notice,
+        noticeAt=exact,
         source=source,
         observed=observed,
         **values,
@@ -197,8 +233,8 @@ def _public(kind, row, observed):
     if kind == "institution" and row.get("ORG_TYPE") != "00":
         raise ValueError("仅采用机构汇总")
     notice = None
-    if kind in ("forecast", "report", "holders"):
-        notice = row["HOLD_NOTICE_DATE" if kind == "holders" else "NOTICE_DATE"][:10]
+    if kind != "value":
+        notice = announcement(row, "HOLD_NOTICE" if kind == "holders" else "NOTICE")
     fields = {k: row.get(v[1]) for k, v in FIELDS[kind].items()}
     if kind == "forecast" and fields["forecast"]:
         fields["forecast"] = " ".join(fields["forecast"].split())[:600]
@@ -214,10 +250,30 @@ def _public(kind, row, observed):
     )
 
 
+def versions(rows):
+    """Keep distinct announcements in source order by period, oldest revision first."""
+    groups = {}
+    for row in rows:
+        key = row["code"], row["kind"], row["period"]
+        stamp = row.get("noticeAt") or row.get("notice") or ""
+        groups.setdefault(key, {}).setdefault(stamp, []).append(row)
+    out = []
+    for group in groups.values():
+        precise = {s[:10] for s in group if len(s) > 10}
+        for stamp, items in sorted(group.items()):
+            if stamp in precise or (not stamp and len(group) > 1):
+                continue
+            row = items[0]
+            if row["kind"] == "forecast":
+                text = " ".join(dict.fromkeys(r["forecast"] for r in items))
+                row = dict(row, forecast=text[:600])
+            out.append(row)
+    return out
+
+
 def fetch(code, token, post):
     code = code_of(code)
     base = f'(SECURITY_CODE="{code}")'
-    observed = timing.now().isoformat(" ", timespec="seconds")
     partial = []
     result = []
     board, target = "", {}
@@ -238,9 +294,11 @@ def fetch(code, token, post):
             query += '(ORG_TYPE="00")'
         elif kind == "value":
             size = 2
-        found = {}
+        found = []
         try:
-            for raw in _read(kind, query, size):
+            raw_rows = _read(kind, query, size)
+            observed = timing.now().isoformat(" ", timespec="seconds")
+            for raw in raw_rows:
                 try:
                     if peers:
                         if raw.get("BOARD_CODE") != board or raw.get("SECURITY_CODE") == code:
@@ -252,18 +310,12 @@ def fetch(code, token, post):
                         row["period"] != target["period"] or row["industry"] != target["industry"]
                     ):
                         continue
+                    found.append(row)
                     if kind == "value" and not peers:
                         target = row
                         if row["industry"] and re.fullmatch(r"[0-9]{1,12}", str(raw.get("BOARD_CODE"))):
                             board = str(raw["BOARD_CODE"])
-                        found[code, row["period"]] = row
                         break
-                    key = row["code"], row["period"]
-                    previous = found.get(key)
-                    if not previous or (row["notice"] or "") > (previous["notice"] or ""):
-                        found[key] = row
-                    elif kind == "forecast" and row["notice"] == previous["notice"]:
-                        previous["forecast"] = (previous["forecast"] + " " + row["forecast"])[:600]
                 except feeds._BAD_DATA:
                     continue
         except feeds.FeedError as exc:
@@ -279,7 +331,7 @@ def fetch(code, token, post):
             continue
         if not found:
             partial.append(f"{label}无有效记录")
-        result.extend(found.values())
+        result.extend(versions(found))
     if not result:
         raise feeds.FeedError("未更新，已保留缓存。" + " · ".join(partial))
     return dict(rows=result, partial=partial)

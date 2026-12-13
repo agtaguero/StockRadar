@@ -27,6 +27,7 @@
         ${!d||d.demo?'':action('import',s.importing?'收起导入':'导入 CSV','btn','',s.busy||s.saving)+
           (s.busy?action('stop',s.stopping?'停止中…':'停止更新','btn','',s.stopping):
           action('refresh',ui().icon('refresh',16)+'更新 '+d.code,'primary','',s.saving))}
+        ${d?action('history','历史档案','btn'):''}
         ${d?action('ai','AI 解读',d.demo?'primary':'btn'):''}
       </div></div>
       <div id="f28-status" class="${s.error?'gold':'blue'}" role="status">${esc(s.error||(s.busy?s.progress:s.note))}</div>`;
@@ -38,15 +39,15 @@
       <div class="f28-row"><h2>粘贴 CSV</h2><div class="seg">${Object.entries(d.templates).map(([key,t])=>
         action('kind',esc(t.name),k===key?'on':'',key,s.saving)).join('')}</div></div>
       <textarea id="f28-csv" aria-label="CSV 数据" maxlength="512000" rows="4" spellcheck="false">${esc(s.draft[k]??(d.templates[k].header+'\n'))}</textarea>
-      <small>保留表头，日期按 YYYY-MM-DD 填写。百分比写数字，缺项留空。${k==='institution'?'机构公告日未知可留空。':''}
-        同一股票、类别和日期会整行更新，较旧公告跳过。来源请填写实际出处。</small>
+      <small>保留表头，日期按 YYYY-MM-DD 填写。百分比写数字，缺项留空。${k==='value'?'':'公告日可附 HH:MM:SS。未知时请留空，这类记录不能用于历史信号。'}
+        当前页显示该期最新版本，修订记录见历史档案。来源请填写实际出处。</small>
       <div class="f28-row">${action('save',s.saving?'校验中…':'校验并写入','primary','',s.saving||s.busy)}
         ${action('header','选中表头','link')}</div>
     </section>`;
   }
   function dateLine(r,title='报告期'){
     if(!r?.period)return '暂无记录';
-    return `${title} ${esc(r.period)}${r.kind==='value'?'':' · 公告 '+esc(r.notice||'未提供')} · ${esc(r.source)}`;
+    return `${title} ${esc(r.period)}${r.kind==='value'?'':' · 公告 '+esc(r.noticeAt||r.notice||'未提供')} · ${esc(r.source)}`;
   }
   function stamp(r){
     return r?.observed?`<small title="北京时间">采集 / 导入 ${esc(r.observed)}</small>`:'';
@@ -175,6 +176,7 @@
     try{
       switch(k){
         case 'peer':return load(s,v);
+        case 'history':return ui().navigate('history30',{code:s.d.code,kind:'report'});
         case 'ai':return ui().navigate('ai29',{code:s.code,kind:'stock'});
         case 'import':s.importing=!s.importing;return draw();
         case 'kind':s.kind=v;return draw();

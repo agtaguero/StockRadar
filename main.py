@@ -180,7 +180,11 @@ class Bridge(QObject):
         if period != self.last_phase or (period == LIVE and time.monotonic() - self.last_snapshot >= 15):
             self.last_phase = period
             self.send(state=self.snapshot())
-        if not core.config["auto"] or "quality" in self.jobs or not trading.is_session(t.date()):
+        if (
+            not core.config["auto"]
+            or {"quality", "refresh30"}.intersection(self.jobs)
+            or not trading.is_session(t.date())
+        ):
             return
         if core.config["auctionAuto"]:
             self.services.multi.capture(t, UNIVERSE)
@@ -215,6 +219,7 @@ class Bridge(QObject):
         if "sweep" in self.jobs:
             self.scan.update(status="paused", stage="暂停中", message="下次继续已写入的批次")
         self.core.scan_busy = False
+        self.plus.detach()
         self.jobs.clear()
 
     def launch_sweep(self, restart=False):
@@ -355,6 +360,8 @@ class Bridge(QObject):
         if name in ("scan", "refresh", "market") and BLOCKING.intersection(self.jobs):
             raise ValueError("正在更新行情，请等待完成或先暂停")
         if name == "detail":
+            if "refresh30" in self.jobs:
+                raise ValueError("正在更新关注数据，请稍后再获取个股行情")
             if not (code in INDICES or STOCK.fullmatch(code or "")):
                 raise ValueError("请输入沪深 A 股六位代码")
             if name in self.jobs:
@@ -759,7 +766,9 @@ class Bridge(QObject):
                     self.close_schedule.finish(now())
                 return encode(self.snapshot())
             if op == "import":
-                if {"sweep", "quality", "rank15", "history17"}.intersection(self.jobs):
+                if {"sweep", "quality", "rank15", "history17", "refresh30", "joint30"}.intersection(
+                    self.jobs
+                ):
                     raise ValueError("请先结束扫描或检查，再导入日线")
                 path, _ = QFileDialog.getOpenFileName(self.window, "导入不复权日线", "", "CSV (*.csv)")
                 if path:

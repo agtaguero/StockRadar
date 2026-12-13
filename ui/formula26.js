@@ -132,7 +132,7 @@
         ${pool==='custom'?`<textarea id="f26Codes" rows="2" maxlength="6000" aria-label="指定股票代码" placeholder="最多 500 只，用逗号或空格分隔  600519, 000001">${esc(codes)}</textarea>`:''}
         <div class="f26-row f26-note"><small>留空取最新交易日 ${esc(d.last||'')} · 筛选仅检查当前一侧的条件</small>${day?action('latest','恢复最新'):''}</div>
         <div class="f26-row f26-cta">${action('run',icon('select',17)+'筛选'+sides[side]+'信号','primary','',active()?'':'disabled')}
-          ${action('tester',icon('lab16')+'带入回测','btn')}${action('alerts',icon('bell')+'设置提醒','btn')}</div>
+          ${action('tester',icon('lab16')+'带入回测','btn')}${action('joint',icon('joint30')+'联合回测','btn')}${action('alerts',icon('bell')+'设置提醒','btn')}</div>
       </div>
     </section>`;
   }
@@ -513,6 +513,9 @@
       case 'sort':return screen({page:1,sort:v,desc:v===s.request.sort?!s.request.desc:v!=='code'});
       case 'page':return screen({page:Number(v)});
       case 'filter':return screen({page:1,filter:v});
+      case 'joint':
+        if(!valid())return;
+        return ui().navigate('joint30',{strategy:copy(s.rule),pool:s.pool,codes:s.codes,end:s.day});
       case 'tester':case 'alerts':
         if(!v&&!valid())return;
         return ui().navigate(key+'26',{strategy:copy(v?s.result.rule:s.rule),...(v?{code:v}:{}),

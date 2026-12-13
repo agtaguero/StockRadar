@@ -1,4 +1,4 @@
-"""Dispatch V2.5–2.9 work on the Qt owner thread and its existing worker hub."""
+"""Dispatch V2.5–3.0 work on the Qt owner thread and its existing worker hub."""
 
 import os
 import tempfile
@@ -14,8 +14,10 @@ from . import (
     finance28,
     formula26,
     funds28,
+    joint30,
     language29,
     model29,
+    refresh30,
     tester26,
 )
 from .services import BLOCKING
@@ -25,8 +27,10 @@ DESKS = (
     events29,
     finance28,
     funds28,
+    joint30,
     language29,
     model29,
+    refresh30,
     assets25,
     cycle27,
     data25,
@@ -36,7 +40,7 @@ SCREEN = "screen26"
 OPERATIONS = (
     formula26.OPERATIONS
     | alerts26.OPERATIONS
-    | {"stopScreen26"}
+    | {"stopScreen26", "history30"}
     | set.union(*(m.OPERATIONS for m in DESKS))
 )
 JOBS = {SCREEN} | set.union(*(m.JOBS for m in DESKS))
@@ -73,6 +77,9 @@ class Desk:
         self.desks = {m: m.Desk(b) for m in DESKS}
         self.task = None
 
+    def detach(self):
+        self.desks[refresh30].detach()
+
     def poll(self, t):
         self.desks[data25].poll(t)
 
@@ -90,6 +97,14 @@ class Desk:
         c = b.core
         if not isinstance(x, dict):
             raise ValueError("请核对参数")
+        if op == "history30":
+            from . import history30
+
+            return history30.request(c, op, x)
+        if op in {"financeRefresh28", "financeImport28", "refreshFunds28", "importFunds28"} and (
+            refresh30.JOB in b.jobs
+        ):
+            raise ValueError("正在批量更新，请等更新完成或先停止，再单独更新或导入")
         for m, desk in self.desks.items():
             if op in m.OPERATIONS:
                 return desk.request(op, x)

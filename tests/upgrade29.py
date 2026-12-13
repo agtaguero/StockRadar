@@ -1,4 +1,4 @@
-"""用六份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用七份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -18,9 +18,10 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "2.9.0"
+TARGET = "3.0.0"
 # 运行历史代码前，同时核对原发布记录与随包清单。
 SOURCES = {
+    "2.9.0": "ffa6f98d26924dd14228b61fcf2b0e8d2c155451c12303b5cc2bd5cef68db210",
     "1.6.0": "da346705f5b643a9c428d217a651c08185d8079a0d32776091efd1758fc2ee87",
     "1.6.1": "2c0df2bdbbb65e404ae1089726faaa88503959d1ff4ba2eeec24b38adc201874",
     "1.9.0": "f5cf61afe982c1174b055d416c8e118db169242623cf6ad439f7bb96947bcd63",
@@ -29,6 +30,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
+    (3, 0): "refresh30_runs refresh30_items history30 joint30_runs joint30_evidence",
     (1, 6): """quotes bars watch positions settings rules alerts records lifecycle_subscriptions
                reports archive_days archive_members archive_signals lab16_runs lab16_results
                paper16_accounts paper16_orders paper16_trades paper16_daily""",
@@ -147,6 +149,26 @@ def seed(core, version):
             core, dict(defaults, strategy=rule, grid=[dict(key="takeProfit", values=[3, 7])])
         )
         tester26.save(db, params, compute(sim26, params))
+    if version >= (2, 9):
+        from types import SimpleNamespace
+
+        from radar import assistant29, events29, finance28, funds28, model29, reports29
+
+        finance28._save(db, [r for r in finance28._samples() if r["code"] == "600519"])
+        funds28._save(db, funds28._sample("stock", "600519")[:5], False)
+        events29.request(core, "eventSave29", dict(title="模拟资料留存测试", code="600519"))
+        b = SimpleNamespace(core=core, jobs={})
+        models = model29.Desk(b)
+        b.plus = SimpleNamespace(desks={model29: models})
+        models.request("saveModel29", dict(provider="ollama", model="demo:8b", enabled=False))
+        assistant = assistant29.Desk(b)
+        assistant.report = dict(
+            reports29.build(core, dict(kind="stock", code="600519")),
+            mode="demo",
+            code="600519",
+            created="2025-12-17 15:05:00",
+        )
+        assistant.request("saveResearch29", {})
 
 
 def use_core(version, prepare):
@@ -288,6 +310,11 @@ def upgrade(args, release, folder, exe):
     else:
         run_core(args.source, home, version, False)
     after = snapshot(database)
+    if version >= (2, 9):
+        check(
+            after.get("history30", (0,))[0] >= before["funds28"][0] + before["finance28"][0],
+            "升级后历史档案缺少 2.9 的原始快照",
+        )
     if exe:
         check(snapshot(daily) == after, "新版每日备份与升级后的数据库不符")
     changed = sorted(k for k, value in before.items() if after.get(k) != value)

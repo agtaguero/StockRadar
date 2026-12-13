@@ -154,11 +154,14 @@ class Core:
             finance28,
             formula26,
             funds28,
+            history30,
+            joint30,
             lab16,
             language29,
             model29,
             paper16,
             plan19,
+            refresh30,
             replay23,
             review20,
             rules21,
@@ -192,6 +195,9 @@ class Core:
             formula26,
             alerts26,
             tester26,
+            refresh30,
+            joint30,
+            history30,
         ):
             module.setup(self.db.connection)
         self.revision15 = 0

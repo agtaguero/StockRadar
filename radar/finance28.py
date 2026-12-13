@@ -6,7 +6,7 @@ from functools import lru_cache
 from random import Random
 from statistics import median
 
-from . import demo, sectors, timing
+from . import demo, history30, sectors, timing
 from . import statements28 as source
 
 JOB = "financeFetch28"
@@ -24,14 +24,17 @@ def setup(db):
 
 
 def _save(db, rows):
-    with db:
-        return db.executemany(
-            """INSERT INTO finance28 VALUES(?,?,?,?,?,?)
-            ON CONFLICT(code,kind,period) DO UPDATE SET notice=excluded.notice,
-                observed=excluded.observed,data=excluded.data
-            WHERE COALESCE(excluded.notice,'') >= COALESCE(finance28.notice,'')
-                AND excluded.observed>=finance28.observed""",
-            (
+    count = 0
+    with history30.write(db) as seen:
+        for r in rows:
+            saved = db.execute(
+                """INSERT INTO finance28 VALUES(?,?,?,?,?,?)
+                ON CONFLICT(code,kind,period) DO UPDATE SET notice=excluded.notice,
+                    observed=excluded.observed,data=excluded.data
+                WHERE COALESCE(json_extract(excluded.data,'$.noticeAt'),excluded.notice,'')
+                    >= COALESCE(CASE WHEN json_valid(finance28.data)
+                        THEN json_extract(finance28.data,'$.noticeAt') END,finance28.notice,'')
+                    AND excluded.observed>=finance28.observed""",
                 (
                     r["code"],
                     r["kind"],
@@ -39,10 +42,12 @@ def _save(db, rows):
                     r["notice"],
                     r["observed"],
                     json.dumps(r, ensure_ascii=False, allow_nan=False),
-                )
-                for r in rows
-            ),
-        ).rowcount
+                ),
+            )
+            if saved.rowcount:
+                history30.append(db, r, seen, r["source"].startswith("CSV · "))
+                count += 1
+    return count
 
 
 @lru_cache(maxsize=1)

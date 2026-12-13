@@ -434,7 +434,7 @@ def _raw_days(payload, provider, symbol):
     return payload["data"][symbol]["day"]
 
 
-def fetch_history(code: str, limit: int = 150) -> list[dict]:
+def fetch_history(code: str, limit: int = 150, *, include_source: bool = False) -> list[dict]:
     """Return up to limit unadjusted daily bars, oldest first."""
     symbol = _symbol(code)
     if type(limit) is not int or not 1 <= limit <= 640:
@@ -447,7 +447,11 @@ def fetch_history(code: str, limit: int = 150) -> list[dict]:
     )
 
     def parse(payload, provider):
-        return _daily(_raw_days(payload, provider, symbol), provider == 1)[-limit:]
+        rows = _daily(_raw_days(payload, provider, symbol), provider == 1)[-limit:]
+        if include_source:
+            for row in rows:
+                row["source"] = _NAMES[provider]
+        return rows
 
     return _series(code, "日线", urls, parse)
 

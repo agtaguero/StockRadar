@@ -51,6 +51,7 @@
         <button class="btn" ${s.busy?'disabled':''}>${ui().icon('search',15)}查询</button>
         ${s.day?btn('latest','最新','','link',s.busy):''}</div>
         <div class="flex wrap">
+        ${d?btn('history','历史档案'):''}
         ${type==='stock'&&d?btn('ai','AI 分析','','btn',s.busy):''}
         ${d?btn('csv',s.importing?'收起模板':live?'导入 CSV':'CSV 模板','','btn',s.busy):''}
         ${live?(s.busy?btn('stop','停止刷新'):btn('refresh',ui().icon('refresh',15)+'刷新本项','','primary',s.kind==='shares'&&d.code.startsWith('1'))):''}
@@ -61,7 +62,7 @@
     return `<section class="panel f28-import"><div class="line"><b>${tabs[d.kind]} · CSV 模板</b>
       ${d.demo?'<small>切换到联网行情后可离线导入</small>':btn('save','校验并保存','','primary')}</div>
       <textarea id="f28-text" spellcheck="false" aria-label="CSV 内容" maxlength="500000" ${d.demo?'readonly':''}>${esc(s.text)}</textarea>
-      <small>日期用 YYYY-MM-DD，金额用元，保留代码前导零。请按首行表头粘贴，英文逗号分列，最多 2,000 行。相同代码、日期和上榜原因按本次导入覆盖，优先保留导入值。</small>
+      <small>日期用 YYYY-MM-DD，金额用元，保留代码前导零。请按首行表头粘贴，英文逗号分列，最多 2,000 行。可在来源后追加「披露时间」列，按 YYYY-MM-DD HH:MM:SS 填写。同一条目优先保留导入值，修订见历史档案。</small>
     </section>`;
   }
   function graph(s,d,key){
@@ -148,7 +149,7 @@
   window.funds28Page=()=>`<div id="funds28View">${markup()}</div>`;
   window.enterFunds28=(p={})=>{
     const s=state;
-    if(p.code){const k=/^(5|15)/.test(p.code)?'etf':'stock';Object.assign(s,{kind:k,[k]:p.code,day:'',field:'',note:'',data:null,importing:false});}
+    if(p.code){const k=Object.hasOwn(tabs,p.kind)?p.kind:/^(5|15)/.test(p.code)?'etf':'stock';Object.assign(s,{kind:k,[group(k)]:p.code,day:p.day||'',field:'',note:'',data:null,importing:false});}
     load(s);
   };
   window.receiveFunds28=m=>{
@@ -172,6 +173,7 @@
         case 'board':return load(s,{...params(s),code:v});
         case 'field':s.field=v;return draw();
         case 'period':s.period=Number(v);return draw();
+        case 'history':return ui().navigate('history30',{code:s.data.code,kind:s.data.kind,day:s.data.day});
         case 'ai':return ui().navigate('ai29',{code:s.data.code,kind:'stock'});
         case 'csv':s.importing=!s.importing;s.text=s.data.header+'\n';return draw();
         case 'save':{

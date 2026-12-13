@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "2.9.0"
+VERSION = "3.0.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -78,6 +78,19 @@ def check_files(folder, temp):
         "main.py",
         "AGENTS.md",
         "docs/ROADMAP.md",
+        "docs/plan-3.0.md",
+        "radar/quality30.py",
+        "radar/refresh30.py",
+        "radar/sim30.py",
+        "radar/joint30.py",
+        "radar/history30.py",
+        "tests/test_joint30.py",
+        "tests/test_history30.py",
+        "tests/test_quality30.py",
+        "tests/test_refresh30.py",
+        *(f"ui/{page}30.{ext}" for page in ("history", "joint", "quality") for ext in ("js", "css")),
+        *(f"tests/desktop_{page}30.py" for page in ("history", "joint", "quality")),
+        *(f"docs/{page}30.md" for page in ("history", "joint", "quality", "refresh")),
         "docs/plan-2.8-2.9.md",
         "radar/flowfeeds28.py",
         "radar/statements28.py",
@@ -328,6 +341,11 @@ def smoke(app, home):
                                         "events29",
                                         "model_settings29",
                                         "research29",
+                                        "refresh30_runs",
+                                        "refresh30_items",
+                                        "history30",
+                                        "joint30_runs",
+                                        "joint30_evidence",
                                         "states25",
                                         "assets25",
                                         "asset_ticks25",

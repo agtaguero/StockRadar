@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const pages = {
     home: '市场总览',
+    quality30: '数据质量',
     ai29: 'AI 投研助手',
     review20: '复盘助手',
     market: '行情中心',
@@ -12,6 +13,7 @@
     sector: '板块与资金',
     funds28: '资金流向',
     finance28: '基本面分析',
+    history30: '历史档案',
     events29: '公告与新闻',
     multi: '多策略选股',
     rules21: '条件选股',
@@ -29,6 +31,7 @@
     replay23: '盲盘训练',
     diary20: '交易日志',
     lab16: '策略回测',
+    joint30: '联合回测',
     study22: '信号检验',
     record: '推荐复盘',
     study: '策略研究',
@@ -40,6 +43,9 @@
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
   const extensions={
+    quality30:{page:'quality30Page',enter:'enterQuality30',receive:'receiveQuality30',reset:'resetQuality30'},
+    joint30:{page:'joint30Page',enter:'enterJoint30',receive:'receiveJoint30',reset:'resetJoint30'},
+    history30:{page:'history30Page',enter:'enterHistory30',receive:'receiveHistory30',reset:'resetHistory30'},
     ai29:{page:'ai29Page',enter:'enterAI29',receive:'receiveAI29',reset:'resetAI29'},
     model29:{page:'model29Page',enter:'enterModel29',receive:'receiveModel29',reset:'resetModel29'},
     funds28:{page:'funds28Page',enter:'enterFunds28',receive:'receiveFunds28',reset:'resetFunds28'},
@@ -167,7 +173,7 @@
     stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
   }
 
-  const navGroups={home:'行情与机会',star:'我的投资',lab16:'策略分析'};
+  const navGroups={home:'行情与机会',star:'我的投资',lab16:'策略分析',center17:'数据与维护'};
   const collapsed=new Set();
   function navParent(k) {
     if(k==='model29')return 'ai29';
@@ -195,7 +201,7 @@
     }
     $('local').innerHTML = btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v2.9.0</span></div>';
+      '<div class="version line">StockRadar <span>v3.0.0</span></div>';
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
@@ -223,7 +229,7 @@
     const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
     120000;
     const status = live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示';
-    const running=D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
+    const running=D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('joint30')?'正在计算联合回测':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     $('footer').innerHTML =
       `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
    <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':'最新报价　'+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':'等待数据'))}</span>
@@ -549,7 +555,7 @@
 
   function watch() {
     const list = D.watch.filter(w => !tabs.watch || tabs.watch === '全部' || w.group === tabs.watch);
-    return `<div class="toolbar">${tab('watch',['全部',...groups])}<div class="grow"></div>${btn('watch','添加自选','primary','add')}</div>` +
+    return `<div class="toolbar">${tab('watch',['全部',...groups])}<div class="grow"></div>${btn('qualityFrom30','数据质量','btn','quality30','watch')+btn('watch','添加自选','primary','add')}</div>` +
       panel(top('我的自选', `<small>共 ${list.length} 只</small>`) + (!list.length ? empty('该分组还没有自选股') : table([
         '股票名称', '分组', '最新价', '涨跌幅', '~我的笔记', '操作'
       ], list.map(w => {
@@ -576,7 +582,7 @@
         ['浮动盈亏率', mv ? num(gain / (mv - gain) * 100) : '—']
       ]) +
       warn('当日盈亏按当前持股数量和昨收价估算，未计入日内交易、税费和分红。持仓权重按股票市值计算。') +
-      panel(top('持仓明细', btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0)+btn('position', '添加持仓', 'primary', 'add')) + (!list.length ? empty('尚未录入持仓') : table([
+      panel(top('持仓明细', btn('qualityFrom30','数据质量','link','quality30','positions')+btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0)+btn('position', '添加持仓', 'primary', 'add')) + (!list.length ? empty('尚未录入持仓') : table([
         '股票名称', '股数', '成本价', '最新价', '市值占比', '浮盈亏', '盈亏率', '操作'
       ], list.map(p => row(p.code, [named(p.q), fixed(p.qty, 0), fixed(p.cost, 3), fixed(p.q.price)+clockLabel(p.q), fixed(
         p.mv / mv * 100) + '%', num(p.gain, false), num((p.q.price / p.cost - 1) * 100), btn(
@@ -676,7 +682,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 2.9.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮')+'<div class="pad help">StockRadar 3.0.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -859,6 +865,7 @@
       case 'financeFrom28':return navigate('finance28',{code:v});
       case 'stockFrom29':return navigate('ai29',{kind:'stock',code:v});
       case 'eventsFrom29':return navigate('events29',{code:v});
+      case 'qualityFrom30':return navigate('quality30',{scope:v});
       case 'riskFrom29':return navigate('ai29',{kind:'risk'});
       case 'diaryFrom29':return navigate('ai29',{kind:'diary'});
       case 'replayFrom23':return navigate('replay23',{code:v});

@@ -8,7 +8,7 @@ from datetime import date
 from functools import lru_cache
 from random import Random
 
-from . import assets25, demo, timing, trading
+from . import assets25, demo, history30, trading
 from . import flowfeeds28 as feed
 
 JOB = "fetchFunds28"
@@ -98,21 +98,26 @@ def _parse(kind, text):
     rows = {}
     end = feed.closed()
     try:
-        if next(reader, []) != header:
+        first = next(reader, [])
+        if first == [*header, "披露时间"]:
+            header = first
+        elif first != header:
             raise ValueError("请按模板原样保留表头")
         for row in reader:
             if not row:
                 continue
             if len(row) != len(header):
                 raise ValueError("列数不符")
-            day, code, name, *fields, src = [c.strip() for c in row]
+            cells = [c.strip() for c in row]
+            notice = cells.pop() if header[-1] == "披露时间" else None
+            day, code, name, *fields, src = cells
             code = _symbol(kind, code)
             if day > end:
                 raise ValueError("仅支持已收盘日期")
             if not src or not src.isprintable() or len(src) > 48:
                 raise ValueError("请注明数据来源，最多 48 字")
             reason = fields.pop() if kind == "dragon" else ""
-            r = feed.record(kind, code, name, day, fields, "CSV · " + src, reason)
+            r = feed.record(kind, code, name, day, fields, "CSV · " + src, reason, notice=notice)
             key = code, day, reason
             if key in rows:
                 raise ValueError("日期、代码或上榜原因重复")
@@ -127,13 +132,13 @@ def _parse(kind, text):
 
 
 def _save(db, rows, imported):
-    stamp = timing.now().isoformat(" ", timespec="seconds")
-    with db:
-        return db.executemany(
-            """INSERT INTO funds28 VALUES (?,?,?,?,?,?,?)
-        ON CONFLICT(kind,code,day,reason) DO UPDATE SET imported=excluded.imported,
-          data=excluded.data,stamp=excluded.stamp WHERE excluded.imported>=funds28.imported""",
-            (
+    count = 0
+    with history30.write(db) as stamp:
+        for r in rows:
+            saved = db.execute(
+                """INSERT INTO funds28 VALUES (?,?,?,?,?,?,?)
+                ON CONFLICT(kind,code,day,reason) DO UPDATE SET imported=excluded.imported,
+                  data=excluded.data,stamp=excluded.stamp WHERE excluded.imported>=funds28.imported""",
                 (
                     r["kind"],
                     r["code"],
@@ -142,10 +147,12 @@ def _save(db, rows, imported):
                     int(imported),
                     json.dumps(r, ensure_ascii=False, allow_nan=False),
                     stamp,
-                )
-                for r in rows
-            ),
-        ).rowcount
+                ),
+            )
+            if saved.rowcount:
+                history30.append(db, r, stamp, imported)
+                count += 1
+    return count
 
 
 @lru_cache(maxsize=200)
@@ -165,7 +172,7 @@ def _sample(kind, code):
     rng = Random(kind + code)
     rows = []
     day = demo.AS_OF[:10]
-    for i in range(64):
+    for i in range(len(demo.history(code)) if kind == "stock" else 64):
         big = rng.randint(-8500, 9000) * 10000
         sup = rng.randint(-12500, 13000) * 10000
         if kind == "stock" and code == "600519" and i <= 4:

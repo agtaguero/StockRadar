@@ -92,6 +92,8 @@ class FeedTests(unittest.TestCase):
         get.return_value = json.dumps({"data": {"sh600519": {"day": rows}}})
         bars = feeds.fetch_history("600519", 2)
         self.assertTrue(get.call_args.args[0].endswith("sh600519,day,,,2,"))
+        tagged = feeds.fetch_history("600519", 2, include_source=True)
+        self.assertEqual(tagged, [dict(bar, source="腾讯证券") for bar in bars])
         self.assertEqual(bars[0]["date"], "2026-03-26")
         self.assertEqual(bars[1], dict(date="2026-03-27", open=9.9, close=10,
                                        high=11, low=9, volume=1800))

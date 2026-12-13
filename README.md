@@ -1,8 +1,23 @@
-# 观潮 StockRadar · Linux 桌面版 2.9.0
+# 观潮 StockRadar · Linux 桌面版 3.0.0
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
 [版本规划索引](docs/ROADMAP.md)　·　[V3.0 已定稿方案](docs/plan-3.0.md)　·　[V2.8 与 V2.9 已定稿方案](docs/plan-2.8-2.9.md)
+
+## 3.0 数据质量与历史验证
+
+从「数据质量」检查自选股和手动持仓，打开「历史档案」核对资料在某一天是否可用，再到「联合回测」验证策略。原有技术回测保留独立入口。
+
+| 入口 | 可执行操作 |
+| --- | --- |
+| [数据质量](docs/quality30.md) | 查看各股报价、日线、资金、估值与财报的覆盖率、数据日期、来源、缺项和过期原因。 |
+| [一键更新](docs/refresh30.md) | 在联网库选择自选、持仓或两者合并。单击「一键更新」，按股去重并跳过黑名单。可以停止，查阅更新记录，单独重试缺项。 |
+| [历史档案](docs/history30.md) | 对比资料所属期、披露时间、本机采集时间和最早可读时间。选择回看日期，检查修订前后版本的原始值。 |
+| [联合回测](docs/joint30.md) | 用资金、财务和估值条件进一步筛选技术买入信号。逐日查看数据覆盖、阈值、触发依据、模拟交易、费用和滑点。 |
+
+**先在模拟行情演练。** 打开「历史档案」，选择 600519 的财报，分别回看 2025-08-25 和 2025-09-11，核对同一份半年报的两个合成版本。再到「自然语言选股」点「联合回测」示例，检查技术条件、主力净流入和 ROE 后进入回测。或者直接打开「策略分析 → 联合回测」运行默认示例。
+
+**联网库刚升级时可能没有可用的历史信号。** 更新成功说明今天拿到了资料。旧版缓存最早从升级时开始计，刚补采的历史资金和估值不会追溯用于过去的信号。建议收盘后手动更新并持续积累。仅提供公告日期的财报最快从次日开始使用。历史股池有幸存者偏差，旧日线没有逐版修订记录。请同时查看覆盖率、缺项原因和成交明细。
 
 ## 2.8 与 2.9 合并升级
 
@@ -13,7 +28,7 @@
 | [资金流向](docs/funds28.md) | 查看主力连续净流入、大单与超大单、成交额异动、板块样本变化、龙虎榜、两融、ETF 交易和申赎估算。 |
 | [基本面分析](docs/finance28.md) | 核对盈利质量、PE 和 PB 同行对比、股东人数、机构持仓、预告和财务预警。 |
 | [AI 投研助手](docs/assistant29.md) | 生成[六类报告](docs/reports29.md)，从个股或多股对比切换到盘前、盘后、持仓风险和交易纠错。点击证据编号核对原始数据，保存或导出 Markdown。 |
-| [自然语言选股](docs/language29.md) | 输入“涨幅大于2%，量比超过1.2，站上20日均线”，检查解析结果后筛选。可让模型起草技术策略，核对后带入工坊和回测。资金与基本面快照仅用于当前筛选。 |
+| [自然语言选股](docs/language29.md) | 输入“涨幅大于2%，量比超过1.2，站上20日均线”，检查解析结果后筛选。可让模型起草技术策略，核对后带入工坊和回测。当前筛选读取最新资料，联合回测读取历史版本。 |
 | [公告与新闻](docs/events29.md) | 查巨潮资讯的近期公告标题、日期和编号。粘贴正文或新闻后摘录摘要、分类并检查潜在正反影响。 |
 | [模型设置](docs/model29.md) | 「系统设置 → AI 投研助手」中首选本机 Ollama，可选 DeepSeek、通义千问、OpenAI 和其他兼容服务。 |
 
@@ -98,8 +113,8 @@
 
 ## 启动
 
-- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_2.9.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
-- **便携版**　完整解压 `StockRadar-2.9.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
+- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_3.0.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
+- **便携版**　完整解压 `StockRadar-3.0.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
 - **源码运行**　建议 Python 3.12、常见 Linux 桌面环境、中文字体和至少 1024 × 720 的可用桌面。
 
 ```sh
@@ -183,7 +198,7 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_rules21.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_study22.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_replay23.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_stress24.py
-for page in data25 assets25 formula26 tester26 cycle27 funds28 finance28 ai29 events29 language29 model29
+for page in data25 assets25 formula26 tester26 cycle27 funds28 finance28 ai29 events29 language29 model29 history30 quality30 joint30
 do
     QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
 done

@@ -1,0 +1,106 @@
+#quality30View {
+  --q30-pad:18px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--gap);
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+#quality30View h2 {font-size:16px}
+#quality30View small {color:#9aafca}
+#quality30View .link {font-size:13px}
+.q30-row {display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; min-width:0}
+.q30-caption {margin-top:calc(6px - var(--gap))}
+.q30-alert {font-size:13px; background:#14253e; border:1px solid #23446e; border-radius:8px; padding:10px var(--q30-pad)}
+#q30Progress {font-weight:500; color:#a9cdfd; user-select:text}
+.q30-overview {background:linear-gradient(110deg,#182e4d,var(--panel) 42%)}
+.q30-rates {display:grid; grid-template-columns:1.18fr repeat(5,1fr); padding:var(--q30-pad) 0}
+.q30-metric {padding-inline:var(--q30-pad); min-width:0; color:#becde2; font-size:13px}
+.q30-metric+.q30-metric {border-left:1px solid #273851}
+.q30-metric strong {display:block; color:var(--txt); font-size:22px; font-weight:600; margin-top:3px}
+.q30-metric:first-child strong {color:#82b7ff}
+.q30-meter {background:#283b55; height:5px; border-radius:5px; margin:7px 0}
+.q30-meter i {background:#38c8ae; height:100%; border-radius:inherit; display:block}
+.q30-metric:first-child .q30-meter i {background:#65a8ff}
+.q30-totals {padding:11px var(--q30-pad); font-size:13px; gap:6px 20px; border-top:1px solid #273851}
+.q30-dates {gap:7px 20px; margin-block:-3px}
+.q30-dates b {font-weight:500; color:#d5e5fa}
+.q30-grid {display:grid; grid-template-columns:minmax(0,1.64fr) minmax(330px,1fr); gap:var(--gap); align-items:start}
+.q30-grid:has(#q30Detail[hidden]) {grid-template-columns:minmax(0,1fr)}
+.q30-filter {padding:13px var(--q30-pad); gap:6px 10px}
+.q30-filter label {display:flex; align-items:center; gap:7px; padding:0 10px; border:1px solid #2d3d55; border-radius:7px; color:var(--muted); background:var(--in)}
+.q30-filter label:focus-within {border-color:var(--blue)}
+.q30-filter input {color:var(--txt); border:0; padding:0; background:none; width:112px}
+.q30-filter input:focus {outline:none}
+.q30-filter input,.q30-filter select,.q30-log select {height:32px; font-size:13px}
+.q30-filter select,.q30-log select {max-width:100%; padding:4px 7px}
+.q30-filter .link {margin-inline:4px}
+#q30Rows table {table-layout:fixed; white-space:normal}
+#q30Rows :is(td,th) {height:36px; padding:6px; text-align:center}
+#q30Rows td {height:58px}
+#q30Rows :is(td,th):first-child {text-align:left; padding-left:var(--q30-pad); width:27%}
+#q30Rows .q30-matrix tbody tr {cursor:pointer}
+#q30Rows .q30-active {background:#182f4c; box-shadow:inset 3px 0 #629fff}
+.q30-stock {font-size:14px; max-width:100%; text-align:left; white-space:normal; font-weight:500}
+#q30Rows .q30-matrix small {display:block; margin-top:3px; font-size:11px}
+.q30-mark {display:inline-flex; border-radius:5px; padding:3px 8px; font-size:12px; white-space:nowrap}
+.q30-ok {color:#56d6b2}
+.q30-missing,.q30-failed {color:#ff919a}
+.q30-stale {color:#ffc269}
+.q30-partial {color:#c2a5ff}
+.q30-skipped,.q30-suspended,.q30-pending {color:#b0c2dd}
+.q30-mark:is(.q30-skipped,.q30-suspended,.q30-pending) {background:#26364e}
+.q30-mark:is(.q30-missing,.q30-failed) {background:#402433}
+.q30-mark.q30-stale {background:#3b3022}
+.q30-mark.q30-partial {background:#30294e}
+.q30-focus {background:#4f93fa14}
+.q30-pager,.q30-more,#quality30View .empty .q30-row {justify-content:center; gap:20px}
+.q30-pager {padding:12px 0; border-top:1px solid var(--line)}
+#q30Detail {position:sticky; top:0}
+.q30-name,.q30-more {padding:15px var(--q30-pad)}
+.q30-name {background:linear-gradient(102deg,#1a3353,#132137)}
+.q30-item {padding:12px var(--q30-pad); border-bottom:1px solid var(--line); line-height:1.55; font-size:13px; user-select:text}
+.q30-item .q30-row {gap:6px 10px}
+.q30-item .q30-mark {padding-block:1px}
+.q30-item p,.q30-source,.q30-item small {display:block; margin-top:3px}
+.q30-item time {display:inline-block; white-space:nowrap}
+.q30-source {color:#bbcce4; font-size:12px}
+.q30-item p {color:#d6e3f8}
+.q30-log {padding:var(--q30-pad); background:linear-gradient(113deg,#172c49,var(--panel) 53%)}
+.q30-log>small {display:block; margin-top:6px; user-select:text}
+.q30-summary {margin:14px 0 8px; font-size:13px; gap:7px 18px}
+.q30-summary .q30-missing,.q30-results .q30-missing {color:var(--gold)}
+.q30-results .q30-mark.q30-missing {background:#3b3022}
+#q30Rows .q30-results small {display:block; margin-top:3px}
+#q30Rows .q30-results :is(td,th) {text-align:left; width:10%; padding:9px; user-select:text}
+#q30Rows .q30-results td {font-size:13px; height:44px}
+#q30Rows .q30-results :is(td,th):first-child {padding-left:var(--q30-pad); width:11%}
+#q30Rows .q30-results :is(td,th):nth-child(4) {width:17%}
+#q30Rows .q30-results :is(td,th):nth-child(5) {width:18%}
+#q30Rows .q30-results :is(td,th):last-child {width:34%; padding-right:var(--q30-pad)}
+@media(max-width:1220px),(max-height:790px){
+  #quality30View {--q30-pad:12px; gap:10px}
+  #quality30View :is(.btn,.primary,.danger) {padding:7px 10px; font-size:12px}
+  #quality30View .link {font-size:12px}
+  #quality30View small {font-size:11px}
+  .q30-row {gap:6px 8px}
+  .q30-caption {margin-top:-5px}
+  .q30-metric strong {font-size:18px; margin-top:0}
+  .q30-meter {height:4px; margin:4px 0}
+  .q30-totals {padding-block:8px; font-size:12px; gap:6px 12px}
+  .q30-dates {margin-block:0; gap:6px 14px}
+  .q30-grid {grid-template-columns:minmax(0,1.57fr) minmax(305px,1fr); gap:10px}
+  .q30-filter {padding:10px; gap:6px}
+  .q30-filter input {width:89px}
+  .q30-filter input,.q30-filter select,.q30-log select {font-size:12px; height:30px}
+  .q30-mark {padding:2px 6px; font-size:11px}
+  .q30-stock {font-size:13px}
+  #q30Rows :is(td,th) {padding:4px; font-size:11px; height:31px}
+  #q30Rows td {height:48px}
+  #q30Rows :is(td,th):first-child {width:28%}
+  #q30Rows .q30-matrix small {margin-top:1px; font-size:10px}
+  .q30-name,.q30-more {padding-block:11px}
+  .q30-item {padding-block:8px; font-size:12px}
+  .q30-source {font-size:11px}
+  #q30Rows .q30-results :is(td,th) {padding:6px; font-size:12px}
+}

@@ -1,5 +1,8 @@
 'use strict';
 const paths = {
+ quality30:'M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM8.5 11.5l2.5 2.5 5-5',
+ history30:'M4 6v5h5M4 11a8.5 8.5 0 1 1 1.5 6M12 7v5l3 2',
+ joint30:'M3 4v16h18M6 15l5-6 4 3 6-8M6 9l4 5 6-8 5 6',
  ai29:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2-2-6ZM19 2v5m-2.5-2.5h5M19 15v6m-3-3h6',
  model29:'M3 6h8m5 0h5M3 12h3m5 0h10M3 18h10m5 0h3M11 4h5v4h-5zM6 10h5v4H6zM13 16h5v4h-5z',
  finance28:'M4 21V3h12l4 4v14H4ZM8 8h4M8 17v-4m4 4v-7m4 7v-5',
