@@ -1,5 +1,6 @@
 'use strict';
 const paths = {
+ focus34:'M2 12h4l3-8 5 16 3-8h5M16 6h5M18.5 3.5v5',
  plus:'M4 12h16M12 4v16',
  rights33:'M4 3v18m0-13h6q6 0 6 6v7m-4-4 4 4 4-4M10 8h10m-4-4 4 4-4 4',
  ledger32:'M5 6h16v15H5zM2 17V3h16M9 10v7m-1-5h2v3H8zM16 9v9m-1-7h2v5h-2z',

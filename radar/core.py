@@ -167,6 +167,7 @@ class Core:
             replay32,
             review20,
             rights33,
+            focus34,
             rules21,
             service18,
             study22,
@@ -204,6 +205,7 @@ class Core:
             pool32,
             replay32,
             rights33,
+            focus34,
         ):
             module.setup(self.db.connection)
         self.revision15 = 0

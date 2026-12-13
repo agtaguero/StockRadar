@@ -305,58 +305,7 @@ class Store:
 
     def evaluate(self, quotes):
         """Process fresh quotes in feed order, using tick times even during replay."""
-        by_code = {}
-        # Muting a drawdown rule pauses alerts while retaining its lifetime peak.
-        for row in self._db.execute("SELECT * FROM rules WHERE enabled=1 OR kind='drawdown'"):
-            by_code.setdefault(row["code"], []).append(dict(row))
-        alerts = []
-        if not by_code:
-            return alerts
-        with self._db:
-            for quote in quotes:
-                code = quote.get("code")
-                if code not in by_code:
-                    continue
-                price, now = _trade_price(quote), _time(quote)
-                prev = _positive(quote.get("prev"))
-                if price is None or now is None or prev is None:
-                    continue
-                stamp = quote["time"]
-                for rule in by_code[code]:
-                    if rule["last_seen"] and stamp <= rule["last_seen"]:
-                        continue
-                    rule["last_seen"] = stamp
-                    if rule["kind"] == "drawdown":
-                        rule["peak"] = max(rule["peak"] or price, price)
-                    last = rule["last_alert"]
-                    ready = (
-                        not last
-                        or (now - datetime.fromisoformat(last)).total_seconds() >= 60 * rule["cooldown"]
-                    )
-                    condition = _message(rule, price, prev) if rule["enabled"] and ready else None
-                    if condition:
-                        message = f"{quote.get('name') or code} · {condition}，现价 {price:.2f} 元"
-                        cursor = self._db.execute(
-                            "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)",
-                            (code, stamp, message),
-                        )
-                        alerts.append(
-                            dict(
-                                id=cursor.lastrowid,
-                                code=code,
-                                time=stamp,
-                                message=message,
-                                read=False,
-                            )
-                        )
-                        rule["last_alert"] = stamp
-                    # Commit cursor, peak and cooldown atomically with any alerts.
-                    self._db.execute(
-                        """UPDATE rules SET last_seen=:last_seen, peak=:peak,
-                           last_alert=:last_alert WHERE id=:id""",
-                        rule,
-                    )
-        return alerts
+        return evaluate_rules(self._db, quotes)
 
     def read_all(self):
         with self._db:
@@ -443,3 +392,63 @@ class Store:
                    ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
                 ((key, _dump(value)) for key, value in values.items()),
             )
+
+
+def evaluate_rules(db, quotes):
+    """Lock before reading the cooldown cursor shared with the optional worker."""
+    if not quotes:
+        return []
+    by_code = {}
+    alerts = []
+    with db:
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        # Muting a drawdown rule pauses alerts while retaining its lifetime peak.
+        for row in db.execute("SELECT * FROM rules WHERE enabled=1 OR kind='drawdown'"):
+            by_code.setdefault(row["code"], []).append(dict(row))
+        if not by_code:
+            return []
+        for quote in quotes:
+            code = quote.get("code")
+            if code not in by_code:
+                continue
+            price, now = _trade_price(quote), _time(quote)
+            prev = _positive(quote.get("prev"))
+            if price is None or now is None or prev is None:
+                continue
+            stamp = quote["time"]
+            for rule in by_code[code]:
+                if rule["last_seen"] and stamp <= rule["last_seen"]:
+                    continue
+                rule["last_seen"] = stamp
+                if rule["kind"] == "drawdown":
+                    rule["peak"] = max(rule["peak"] or price, price)
+                last = rule["last_alert"]
+                ready = (
+                    not last
+                    or (now - datetime.fromisoformat(last)).total_seconds() >= 60 * rule["cooldown"]
+                )
+                condition = _message(rule, price, prev) if rule["enabled"] and ready else None
+                if condition:
+                    message = f"{quote.get('name') or code} · {condition}，现价 {price:.2f} 元"
+                    cursor = db.execute(
+                        "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)",
+                        (code, stamp, message),
+                    )
+                    alerts.append(
+                        dict(
+                            id=cursor.lastrowid,
+                            code=code,
+                            time=stamp,
+                            message=message,
+                            read=False,
+                        )
+                    )
+                    rule["last_alert"] = stamp
+                # Commit cursor, peak and cooldown atomically with any alerts.
+                db.execute(
+                    """UPDATE rules SET last_seen=:last_seen, peak=:peak,
+                       last_alert=:last_alert WHERE id=:id""",
+                    rule,
+                )
+    return alerts

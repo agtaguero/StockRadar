@@ -23,6 +23,7 @@
     sweep: '盘后扫描',
     minute18: '盘中异动',
     radar: '监测雷达',
+    focus34: '重点监测',
     star: '我的自选',
     plan19: '计划与风控',
     wallet: '持仓管理',
@@ -315,7 +316,7 @@
     const items = D.alerts.slice(0, 5);
     if (!items.length) return empty('还没有触发记录', btn('rule', '添加监测', 'btn', 'add'));
     return `<div class="dynamic">${items.map(a=>{
-   const q=Q[a.code], msg=a.message.split(' · ').at(-1),fall=/跌幅|低于|回撤/.test(msg), percent=msg.includes('%');
+   const q=Q[a.code]||{name:a.code}, msg=a.message.split(' · ').at(-1),fall=/跌幅|低于|回撤/.test(msg), percent=msg.includes('%');
    return `<button data-code="${a.code}" class="alert" title="${esc(a.message)}">
    <span class="badge ${percent?'pulse':fall?'fall':''}">${icon(percent?'activity':fall?'drop':'up',18)}</span>
    <div class="info"><div class="line"><span class="stockname">${esc(q.name)}</span><span class="num">${a.time.slice(11,16)}</span></div>
@@ -559,7 +560,7 @@
       (events&&D.scheduleAlerts31?warn('有 '+D.scheduleAlerts31+' 条自动维护提醒待处理　'+btn('nav','查看并重试','link','schedule31','schedule31')):'')+
       warn(info)+panel(top(title,`<small>${events?'展示最近 200 条':'已启用 '+list.filter(r=>r.enabled).length+' 条'}</small>`)+
         (strategy?strategyTable():!list.length?empty(events?'尚无触发记录':'请添加第一条监测规则'):events?
-         table(['股票名称','~提醒内容','触发时间','依据','状态'],list.map(a=>row(a.code,[named(Q[a.code]),'~'+esc(a.message.startsWith(Q[a.code].name+' · ')?a.message.slice(Q[a.code].name.length+3):a.message),a.time,a.evidence?btn('evidence','信号快照','link','eye',a.id):'—',a.read?'已读':tag('未读')],a.evidence?.style))):
+         table(['股票名称','~提醒内容','触发时间','依据','状态'],list.map(a=>row(a.code,[named(Q[a.code]||{code:a.code,name:'待更新'}),'~'+esc(a.message.startsWith(Q[a.code]?.name+' · ')?a.message.slice(Q[a.code].name.length+3):a.message),a.time,a.evidence?btn('evidence','信号快照','link','eye',a.id):'—',a.read?'已读':tag('未读')],a.evidence?.style))):
          table(['股票名称','监测条件','最新价','冷却时间','状态','操作'],list.map(r=>row(r.code,[named(Q[r.code]),types[r.kind]+' '+r.value+(['above','below'].includes(r.kind)?' 元':'%'),fixed(Q[r.code].price),r.cooldown+' 分钟',tag(r.enabled?'已启用':'已暂停',r.enabled?'good':'wait'),
           `<div class="btns" style="justify-content:end">${btn('toggle',r.enabled?'暂停':'启用','link','',r.id)+btn('editRule','编辑','link','',r.id)+btn('remove','删除','link','',r.id)}</div>`])))));
   }

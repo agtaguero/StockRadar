@@ -14,6 +14,7 @@ from . import (
     data25,
     events29,
     finance28,
+    focus34,
     formula26,
     funds28,
     joint30,
@@ -28,6 +29,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    focus34,
     assistant29,
     calendar31,
     events29,
@@ -87,10 +89,12 @@ class Desk:
         self.desks = {m: m.Desk(b) for m in DESKS}
         self.task = None
 
-    def detach(self):
+    def detach(self, switch=False):
+        self.desks[focus34].detach(switch)
         self.desks[refresh30].detach()
 
     def poll(self, t):
+        self.desks[focus34].poll(t)
         self.desks[refresh30].poll(t)
         self.desks[data25].poll(t)
 

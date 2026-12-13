@@ -21,6 +21,7 @@ from radar import (
     assistant29,
     factors15,
     feeds,
+    focus34,
     lab16,
     maintenance,
     paper16,
@@ -227,14 +228,14 @@ class Bridge(QObject):
         ):
             self.launch_sweep()
 
-    def stop(self):
+    def stop(self, *, switching=False):
         self.capture_pool(now(), notify=False)
         for token in self.jobs.values():
             token.set()
         if "sweep" in self.jobs:
             self.scan.update(status="paused", stage="暂停中", message="下次继续已写入的批次")
         self.core.scan_busy = False
-        self.plus.detach()
+        self.plus.detach(switching)
         self.jobs.clear()
 
     def launch_sweep(self, restart=False):
@@ -626,10 +627,11 @@ class Bridge(QObject):
                 if op == "mode":
                     if "backupLocal" in self.jobs or self.services.has_writer():
                         raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
-                    self.stop()
+                    self.stop(switching=True)
                     core.switch(x["mode"])
                     self.reset_schedule()
                 self.ready = True
+                self.plus.desks[focus34].attach()
                 self.capture_pool(now(), notify=False)
                 if core.mode == "live" and core.config["auto"] and trading.is_session(now().date()):
                     self.launch("refresh")
@@ -927,6 +929,10 @@ class Window(QMainWindow):
 
 
 def run():
+    if sys.argv[1:] == ["--monitor"]:
+        from radar.sentinel34 import serve
+
+        return serve(HOME)
     if sys.argv[1:] == ["--check-https"]:
         # Exercise the packaged HTTPS stack without contacting a provider or opening a database.
         import ssl
