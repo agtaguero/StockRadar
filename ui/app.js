@@ -163,8 +163,9 @@
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => $('toast').textContent = '', 3800);
   }
-  let pendingScreen=null,screenProgress='';
+  let pendingScreen=null,screenProgress='',changingMode=null;
   async function call(op, data = {}) {
+    if(changingMode&&op!=='mode')throw Error('正在切换行情库，请稍候');
     // Register before calling Qt because a short task can finish before its acknowledgement.
     const screen=op==='screen21'||op==='screen26';
     if(screen&&pendingScreen)throw Error('正在筛选，请稍候');
@@ -270,6 +271,7 @@
   }
 
   function navigate(k,params={}) {
+    if(changingMode)return;
     closeModal();
     clearTimeout(noticeTimer);
     $('toast').textContent='';
@@ -957,15 +959,32 @@
         return popup(el.getBoundingClientRect(), ['demo', 'live'].map(k => btn('switch', (k === 'demo' ?
           '模拟行情 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
       case 'switch': {
-        if (v === D.mode) return;
-        progress = '';
-        tabs = {};
-        sectorFilter = '';
-        $('query').value = '';
-        setData(await call('mode', {
-          mode: v
-        }));
-        navigate(D.preferences35?.home==='cockpit35'?'cockpit35':'home');
+        if (v === D.mode||changingMode) return;
+        const transition=changingMode={next:''};
+        const shell=$('shell');
+        const main=$('main'),previous=document.createDocumentFragment();
+        previous.append(...main.childNodes);
+        main.innerHTML=empty('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…');
+        shell.inert=true;
+        shell.setAttribute('aria-busy','true');
+        const hint=setTimeout(()=>toast('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…'),250);
+        try{
+          const state=await call('mode',{mode:v});
+          progress='';
+          tabs={};
+          sectorFilter='';
+          $('query').value='';
+          setData(state);
+        }catch(error){
+          main.replaceChildren(previous);
+          throw error;
+        }finally{
+          clearTimeout(hint);
+          changingMode=null;
+          shell.inert=false;
+          shell.removeAttribute('aria-busy');
+        }
+        navigate(transition.next||(D.preferences35?.home==='cockpit35'?'cockpit35':'home'));
         return;
       }
       case 'inbox':
@@ -1076,6 +1095,15 @@
       default: return a.endsWith('16')?lab.action(a,v):a.endsWith('15')?multi.action(a,v):desk.action(a,v);
     }
   }
+  // Only a plain destination can cross the library boundary. Never replay an old form,
+  // selection, instrument or confirmation against the newly opened database.
+  for(const type of ['click','submit','keydown'])document.addEventListener(type,ev=>{
+    if(!changingMode)return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const dest=type==='click'&&ev.target.closest?.('aside [data-a=nav]')?.dataset.v;
+    if(dest&&Object.hasOwn(pages,dest))changingMode.next=dest;
+  },true);
   document.addEventListener('click', async e => {
     const el = e.target.closest('[data-a],[data-code]');
     if (!e.target.closest('#search')) $('popup').innerHTML = '';

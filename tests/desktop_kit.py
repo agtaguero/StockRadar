@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from main import QApplication, QTimer, Window
+from main import Core, QApplication, QTimer, Window
 
 PRELUDE = r"""
 (async()=>{
@@ -41,6 +41,17 @@ ENDING = r"""
 window.answer='OK';
 })().catch(e=>{window.capture='error';window.answer=String(e)+' '+e.stack+' '+document.querySelector('main').innerText.slice(0,950)});
 """
+
+
+def offline_libraries(folder):
+    """Keep a tour of the empty live library offline, including during real trading hours."""
+    core = Core(folder)
+    try:
+        core.switch("live")
+        core.db.configure({"auto": False, "dailyBackup": False})
+        core.switch("demo")
+    finally:
+        core.db.close()
 
 
 def run(name, script, prepare=None, configure=None, timeout=65000):

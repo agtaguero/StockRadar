@@ -9,6 +9,7 @@ await act('sample');enter('confirm',true);await submit('confirm');
 await click('main [data-do=go][data-value*=profile40]');
 await until(()=>visible().includes('优先复查'));
 check(visible().includes('591.42')&&visible().includes('样本较少'),'totals');await shot('review');
+check(visible().includes('含持仓中 1 轮')&&visible().includes('其中偏离 2 轮'),'scope');
 await act('flag','drift');check(visible().includes('清除筛选'),'filtered');
 await act('round');check(visible().includes('交割单依据'),'actions');
 await act('back');await act('tab','group');

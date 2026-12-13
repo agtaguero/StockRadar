@@ -1,5 +1,6 @@
 """Exercise actual QtWebChannel screens, using an independent temporary database."""
 
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -63,7 +64,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as temp:
         app = QApplication([])
         w = Window(temp)
-        w.resize(1024, 720)
+        w.resize(int(os.getenv("SR_TEST_WIDTH", "1024")), int(os.getenv("SR_TEST_HEIGHT", "720")))
         w.show()
         page = w.view.page()
         result = []

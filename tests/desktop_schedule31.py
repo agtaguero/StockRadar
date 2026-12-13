@@ -23,7 +23,10 @@ SCRIPT = r"""
   const click=async selector=>{await until(()=>q(selector)&&!q(selector).disabled);q(selector).click();await sleep(60)};
   const nav=page=>click('aside [data-v="'+page+'"]');
   const act=(key,id='')=>click('[data-s31="'+key+'"]'+(id?'[data-id="'+id+'"]':''));
-  const mode=async key=>{await click('[data-a=mode]');await click('[data-a=switch][data-v='+key+']')};
+  const mode=async key=>{
+    await click('[data-a=mode]');await click('[data-a=switch][data-v='+key+']');
+    await until(()=>RadarUI.state().mode===key&&!q('#shell').inert);
+  };
   const ready=()=>q('#schedule31View:not([aria-busy]) #s31Editor');
   const text=()=>q('#schedule31View')?.innerText||'';
   const set=(id,value)=>{

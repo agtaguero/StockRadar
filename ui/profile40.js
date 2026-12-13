@@ -15,13 +15,13 @@
     return block('执行概览',stats([
       ['已清仓',n(z.closed,0)+' 轮','持仓中 '+(z.count-z.closed)+' 轮'],
       ['已清仓盈亏',money(z.pnl),'盈利 '+z.wins+' 轮 · 胜率 '+win(z)],
-      ['有事前计划',z.planned+' 轮','其中偏离 '+z.deviations+' 轮'],
+      ['已清仓且有计划',z.planned+' 轮','其中偏离 '+z.deviations+' 轮'],
       ['情景差额',money(z.difference),'可对照 '+z.paired+' 轮']
     ])+(z.closed<20?note('已清仓不足 20 轮，样本较少。请优先逐笔核查，避免用少量样本判断策略优劣。'):'')+
       note('从空仓开仓到全部卖出计一轮，分批加减仓合并。持仓中的轮次、独立资金收支和无法归属的权益不计入已清仓盈亏。'+(d.extra?'另有未分摊事项 '+n(d.extra)+' 元。':'')),go('account37','交割单账本','btn'),'sr-tint')+
       block('优先复查',table(['观察项','涉及轮数','复查建议',''],d.guide.map(r=>[
-        status(r.label,r.count?'wait':''),n(r.count,0),'<div class="profile-guide">'+e(r.text)+'</div>',r.count?btn('flag','筛选','link',r.key):'—'
-      ]))+conditions()+note('一轮可有多条观察。缺失行情或计划时会跳过部分判断，零次提示不能证明从未发生。'),btn('tab','查看全部轮次','link','rounds'));
+        status(r.label,r.count?'wait':''),n(r.count,0)+(r.pending?note('含持仓中 '+r.pending+' 轮'):''),'<div class="profile-guide">'+e(r.text)+'</div>',r.count?btn('flag','筛选','link',r.key):'—'
+      ]))+conditions()+note('复查包含未清仓轮次，一轮可有多条观察。缺失行情或计划时会跳过部分判断，零次提示不能证明从未发生。'),btn('tab','查看全部轮次','link','rounds'));
   }
   function groups(s){
     const rows=s.data.groups.filter(g=>g.key===s.dimension);

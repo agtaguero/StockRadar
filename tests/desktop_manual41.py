@@ -1,4 +1,4 @@
-from desktop_kit import run
+from desktop_kit import offline_libraries, run
 
 run(
     "manual41",
@@ -43,4 +43,5 @@ await until(()=>q('[data-a=lastCloseHelp41]'));await shot('empty');
 await click('[data-a=lastCloseHelp41]');await ready('manual41');
 check(q('#guideBody h2').innerText.includes('周末'),'last close');
 """,
+    prepare=offline_libraries,
 )

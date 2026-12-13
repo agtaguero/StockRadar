@@ -4,8 +4,10 @@ import csv
 import json
 import math
 import re
+from copy import copy
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from . import archive, demo, factors15, journal15, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
@@ -123,6 +125,7 @@ def candidates(signals, config):
 class Core:
     def __init__(self, home):
         from . import sql41
+
         self.home = Path(home)
         if sql41.protected(self.home) and not sql41.active():
             raise ValueError("资料已加密，请先解锁")
@@ -137,8 +140,33 @@ class Core:
     def switch(self, mode):
         if mode not in ("demo", "live"):
             raise ValueError("模式错误")
+        # A locked or damaged target must never leave the previous page backed by
+        # a closed connection or a partly loaded set of quotes and preferences.
+        target = copy(self)
+        target.db = None
+        try:
+            target._load_library(mode)
+            if not self.pref.exists() or self.pref.read_text().strip() != mode:
+                with NamedTemporaryFile(
+                    dir=self.home, prefix=".mode-", mode="w", delete=False
+                ) as handle:
+                    temp = Path(handle.name)
+                    try:
+                        handle.write(mode)
+                        handle.flush()
+                        temp.replace(self.pref)
+                    finally:
+                        temp.unlink(missing_ok=True)
+        except BaseException:
+            if target.db is not None:
+                target.db.close()
+            raise
         if self.db:
             self.db.close()
+        self.__dict__.update(vars(target))
+        self._pool32_checked = None
+
+    def _load_library(self, mode):
         self.mode = mode
         self.db = Store(str(self.home / f"{mode}.sqlite3"), demo=mode == "demo")
         self.lifecycle = Lifecycle(self.db.connection)
@@ -155,8 +183,10 @@ class Core:
             calendar38,
             center17,
             cockpit35,
+            collector41,
             diary20,
             events29,
+            facts41,
             finance28,
             focus34,
             formula26,
@@ -176,8 +206,6 @@ class Core:
             replay32,
             review20,
             rights33,
-            collector41,
-            facts41,
             rules21,
             service18,
             study22,
@@ -227,7 +255,6 @@ class Core:
             module.setup(self.db.connection)
         self.revision15 = 0
         self.market_info = {}
-        self.pref.write_text(mode)
         self.pending_alerts = []
         self.scan_busy = False
 

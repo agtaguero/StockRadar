@@ -392,7 +392,7 @@ def _archive_scan(database, mode, safety, undo):
 def restore_backup(home, mode, name):
     """The caller must stop workers and close Store first. Reopen it on either outcome."""
     database = _database(home, mode)
-    if not isinstance(name, str) or not _NAME.fullmatch(name) or not name.startswith(mode+"-"):
+    if not isinstance(name, str) or not _NAME.fullmatch(name) or not name.startswith(mode + "-"):
         raise ValueError("请选择当前模式的本地备份")
     with _LOCK:
         folder = _folder(database, mode)

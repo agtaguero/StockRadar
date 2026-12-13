@@ -62,8 +62,12 @@ SCRIPT = r"""
   await click(button('repeat'));
   await until(()=>q('#study22Form'));
   await click('aside [data-v=group-home]');
-  check(!q('aside [data-v=rules21]'),'collapse');
+  check(!q('aside [data-v=home]')&&q('aside [data-v=rules21]'),'collapse only overview');
   await click('aside [data-v=group-home]');
+  check(q('aside [data-v=home]'),'expand overview');
+  await click('aside [data-v=group-multi]');
+  check(!q('aside [data-v=rules21]')&&q('aside [data-v=home]'),'collapse only selection');
+  await click('aside [data-v=group-multi]');
   check(q('aside [data-v=rules21]'),'expand');
   // Above 250 codes Qt returns an acknowledgement and delivers the result later.
   const codes=Array.from({length:300},(_,i)=>String(i+1).padStart(6,'0'));

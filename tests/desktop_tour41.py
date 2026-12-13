@@ -1,6 +1,6 @@
 """Open every public route and its context help in both isolated libraries."""
 
-from desktop_kit import run
+from desktop_kit import offline_libraries, run
 
 run(
     "tour41",
@@ -41,5 +41,6 @@ for(const mode of ['demo','live']){
  await shot(mode);
 }
 """,
+    prepare=offline_libraries,
     timeout=170000,
 )

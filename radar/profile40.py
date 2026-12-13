@@ -336,8 +336,12 @@ def build(rounds):
     overtrade(rounds)
     groups = []
     counts = Counter()
+    pending = Counter()
     for r in rounds:
-        counts.update({item["key"] for item in r["evidence"]})
+        tags = {item["key"] for item in r["evidence"]}
+        counts.update(tags)
+        if not r["closed"]:
+            pending.update(tags)
     for key, title in (
         ("strategy", "策略"),
         ("length", "持有周期"),
@@ -350,7 +354,7 @@ def build(rounds):
         for value, subset in sorted(buckets.items()):
             groups.append(dict(key=key, title=title, name=value, **summary(subset)))
     guide = [
-        dict(key=k, count=counts[k], text=GUIDE[k], label=LABELS[k])
+        dict(key=k, count=counts[k], pending=pending[k], text=GUIDE[k], label=LABELS[k])
         for k in sorted(LABELS, key=lambda k: -counts[k])
     ]
     return dict(summary=summary(rounds), groups=groups, guide=guide, rows=rounds[::-1])

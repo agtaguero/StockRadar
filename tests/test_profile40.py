@@ -67,6 +67,8 @@ class Profile(unittest.TestCase):
                 z = x["summary"]
                 self.assertEqual([z[k] for k in ("count", "closed", "planned", "paired")], [4, 3, 3, 3])
                 self.assertEqual(z["pnl"], 591.42)
+                drift = next(g for g in x["guide"] if g["key"] == "drift")
+                self.assertEqual((drift["count"], drift["pending"], z["deviations"]), (3, 1, 2))
                 first, second = [r for r in x["rows"] if r["code"] == C][::-1]
                 self.assertEqual(len(first["actions"]), 4)
                 self.assertEqual(first["scenario"]["qty"], 600)

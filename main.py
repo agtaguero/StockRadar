@@ -646,7 +646,14 @@ class Bridge(QObject):
                     if "backupLocal" in self.jobs or self.services.has_writer():
                         raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
                     self.stop(switching=True)
-                    core.switch(x["mode"])
+                    try:
+                        core.switch(x["mode"])
+                    except Exception as exc:
+                        self.plus.attach()
+                        self.send(jobs=list(self.jobs))
+                        raise ValueError(
+                            "切换失败，已保留原行情库。请检查目标库的权限、磁盘空间和完整性。"
+                        ) from exc
                     self.reset_schedule()
                 self.ready = True
                 self.plus.attach()
@@ -1008,6 +1015,14 @@ class Window(QMainWindow):
 
 
 def run():
+    if sys.argv[1:] in (["--check-security"], ["--check-guide"]):
+        from radar import check41
+
+        if sys.argv[1] == "--check-guide":
+            check41.guide()
+        else:
+            check41.security()
+        return 0
     if sys.argv[1:] in (["--archive"], ["--monitor"]) and not sql41.child_unlock(HOME):
         return 1
     if sys.argv[1:] == ["--archive"]:
@@ -1041,7 +1056,18 @@ def run():
         return 1
     if not native41.start(HOME):
         return 1
-    window = Window(HOME)
+    try:
+        window = Window(HOME)
+    except Exception:
+        from PySide6.QtWidgets import QMessageBox
+
+        QMessageBox.critical(
+            None,
+            "观潮 · 无法打开本机资料",
+            "未能加载行情库。请保留原数据目录，检查磁盘空间、文件权限及备份。"
+            "切勿删除数据库、加密密钥或恢复点。",
+        )
+        return 1
     window.show()
     return app.exec()
 

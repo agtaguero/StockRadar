@@ -27,7 +27,10 @@ SCRIPT = r"""
     el.dispatchEvent(new Event(id==='Search'?'input':'change',{bubbles:true}));
   };
   const nav=page=>click('aside [data-v="'+page+'"]');
-  const mode=async name=>{await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']')};
+  const mode=async name=>{
+    await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']');
+    await until(()=>RadarUI.state().mode===name&&!q('#shell').inert);
+  };
   const body=()=>q('#quality30View').innerText;
   const ready=()=>q('#quality30View:not([aria-busy])');
   const shot=async name=>{

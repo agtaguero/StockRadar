@@ -39,7 +39,7 @@ class Service:
             return dict(jobs=list(b.jobs))
         if op != "run16":
             raise ValueError("未知的回测请求")
-        if {JOB, "validation20", "study22","tester26","maintain25","screen26"}.intersection(b.jobs):
+        if {JOB, "validation20", "study22", "tester26", "maintain25", "screen26"}.intersection(b.jobs):
             raise ValueError("回测或样本外验证仍在运行")
         if {"quality", "scan", "sweep", "refresh", "rank15"}.intersection(b.jobs):
             raise ValueError("请等待行情、扫描或修复任务完成再回测")
