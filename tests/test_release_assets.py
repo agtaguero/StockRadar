@@ -73,9 +73,10 @@ class ReleaseResources(unittest.TestCase):
 
     def test_documentation_links_inside_package(self):
         # LINUX.md is at the top level in both application distributions.
-        docs = [ROOT / "README.md", ROOT / "packaging/LINUX.md", *(ROOT / "docs").glob("*.md")]
+        docs = [*ROOT.glob("*.md"), ROOT / "packaging/LINUX.md", *(ROOT / "docs").glob("*.md")]
         paths = {p.relative_to(ROOT).as_posix() for p in docs}
-        paths.update({"LINUX.md", "THIRD-PARTY.md", "dependencies.txt", "packaging/README.md"})
+        paths.update({"packaging/THIRD-PARTY.md", "LINUX.md", "THIRD-PARTY.md", "dependencies.txt", "packaging/README.md"})
+        paths.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/images").glob("*.png"))
         for doc in docs:
             base = ROOT if doc.parent.name == "packaging" else doc.parent
             for link in re.findall(r"\[[^\n\]]+\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):

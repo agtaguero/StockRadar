@@ -233,7 +233,8 @@
     }
     $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v4.5.1</span></div>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v4.6.0</span></button>';
+    window.updates46.sidebar();
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
@@ -727,7 +728,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 4.5.1　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 4.6.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1228,6 +1229,7 @@
     $('query').onfocus = search;
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
+      if(msg.update46){window.updates46.receive(msg.update46);return;}
       if ('progress' in msg) progress = msg.progress;
       if(msg.screenProgress21||msg.screenProgress26)screenProgress=msg.screenProgress21||msg.screenProgress26;
       if(msg.screenResult26&&pendingScreen)pendingScreen(msg.screenResult26);
@@ -1264,6 +1266,7 @@
     try {
       setData(await call('init'));
       if(D.preferences35?.home==='cockpit35')navigate('cockpit35');else render();
+      window.updates46.receive(await call('updates46',{action:'status'}));
     } catch (err) {
       toast(err.message)
     }

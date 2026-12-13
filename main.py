@@ -43,6 +43,7 @@ from radar import (
     service27,
     sql41,
     trading,
+    updater46,
     watch18,
     workbench15,
 )
@@ -639,6 +640,8 @@ class Bridge(QObject):
             guard = getattr(self.window, "guard", None)
             if self.sensitive is True or getattr(guard, "locked", False) is True:
                 raise ValueError("正在维护或窗口已锁定")
+            if op == "updates46":
+                return encode(self.window.updater.request(x))
             if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
                 "center17",
                 "detail",
@@ -969,6 +972,7 @@ class Window(QMainWindow):
         self.view.load(QUrl.fromLocalFile(str(ASSETS / "index.html")))
         self.quitting = False
         self.guard = native41.Guard(self)
+        self.updater = updater46.Updater(self, home)
         if self.has_tray:
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
             self.tray.setToolTip("观潮 StockRadar")
@@ -1032,6 +1036,8 @@ class Window(QMainWindow):
             self.guard.timer.stop()
             self.bridge.stop(switching=sql41.active())
             writers = self.bridge.services.finishing()
+            if pending := self.updater.close():
+                writers.append(pending)
             if writers:
                 # Keep the profile lock and application alive until the atomic files
                 # have been published. The dialog pumps Qt while the workers finish.
@@ -1041,7 +1047,7 @@ class Window(QMainWindow):
                     for worker in writers:
                         worker.join()
 
-                native41.progress(self, "正在完成本地备份或归档，随后退出", finish)
+                native41.progress(self, "正在安全结束写入，随后退出", finish)
             self.bridge.core.db.close()
             event.accept()
 
@@ -1053,8 +1059,21 @@ def run():
             return 1
         os.environ["STOCKRADAR_HOME"] = sys.argv[3]
         HOME = host45.profile()
+    if sys.argv[1:] == ["--check-updates"]:
+        from radar import update46
+
+        try:
+            raw = update46.latest(host45.WINDOWS, threading.Event())
+            signed = update46.read_manifest(raw, host45.WINDOWS)
+            print("StockRadar", safety41.VERSION, "GitHub", signed["version"],
+                  signed["commit"], "Ed25519 OK",
+                  "有新版本" if update46.newer(signed["version"]) else "无更高版本")
+            return 0
+        except (ValueError, OSError) as err:
+            print("检查未完成", err, file=sys.stderr)
+            return 1
     if sys.argv[1:2] == ["--verify-release"]:
-        from radar import safety41, signature45
+        from radar import signature45
 
         try:
             if len(sys.argv) != 3:
@@ -1132,6 +1151,7 @@ def run():
         )
         return 1
     window.show()
+    window.updater.start()
     return app.exec()
 
 

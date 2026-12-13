@@ -1,0 +1,48 @@
+name: 报告问题
+description: 安装、更新、行情、图表、数据或其他操作异常
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: 请先搜索已有问题。这里公开可见，请遮盖账号、代码列表、持仓金额、完整路径和密钥。安全漏洞请参考 [安全说明](https://github.com/agtaguero/StockRadar/blob/main/SECURITY.md)。
+  - type: input
+    id: version
+    attributes:
+      label: 观潮版本
+      description: 查看窗口左下角或「系统设置」中的版本。
+      placeholder: 4.6.0
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: 安装方式
+      options:
+        - Windows 安装版
+        - Windows ZIP
+        - Linux DEB
+        - Linux tar.gz
+        - 源码运行
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 系统与显示环境
+      placeholder: Windows 11 x64，缩放 150%，本地桌面
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 操作步骤
+      description: 请注明演示或联网模式，尽量用示例资料复现。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果与实际结果
+      description: 可附脱敏截图或简短错误提示。请不要上传数据库、备份或完整日志。
+    validations:
+      required: true

@@ -1,4 +1,11 @@
-观潮 StockRadar 4.5.1  /  Windows 10、11 x64
+观潮 StockRadar 4.6.0  /  Windows 10、11 x64
+
+下载与更新
+
+  https://github.com/agtaguero/StockRadar/releases/latest
+  从 4.6 起，点左下角版本号即可检查更新、下载安装包，或关闭每日检查。
+  安装前先备份并暂停独立任务。点击“退出并安装”后按向导操作。
+  免安装版请解压到新目录。请用日常登录账号启动，勿以管理员身份运行。
 
 第一次打开
 

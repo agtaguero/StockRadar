@@ -6,6 +6,7 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 !include "owned.nsh"
 !define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\StockRadar"
 !define LOGIN "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -82,6 +83,24 @@ Function .onInit
   SetShellVarContext current
   SetRegView 64
   StrCpy $INSTDIR "${DEST}"
+  ; A verified in-app update opens the installer before the UI releases its
+  ; process mutex. Wait briefly, then apply the normal installation checks.
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/WAITFORSTOCKRADAR" $R1
+  ${IfNot} ${Errors}
+    StrCpy $R2 0
+    ${DoWhile} $R2 < 120
+      System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\StockRadar.Windows.Desktop") p.r0'
+      ${If} $0 == 0
+        ${Break}
+      ${EndIf}
+      System::Call 'kernel32::CloseHandle(p r0)'
+      Sleep 250
+      IntOp $R2 $R2 + 1
+    ${Loop}
+  ${EndIf}
+  ClearErrors
   !insertmacro ensureIdle
 FunctionEnd
 

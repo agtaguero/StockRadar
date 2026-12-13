@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "4.5.1"
+VERSION = "4.6.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -89,6 +89,20 @@ def check_files(folder, temp):
         "docs/ROADMAP.md",
         "docs/plan-4.1.md",
         "docs/plan-4.5.md",
+        "docs/plan-4.6.md",
+        "docs/RELEASING.md",
+        "docs/images/overview.png",
+        "packaging/publish.py",
+        "packaging/check_tree.py",
+        ".github/workflows/windows.yml",
+        ".github/workflows/release.yml",
+        "tests/windows_release46.py",
+        "tests/test_update46.py",
+        "tests/desktop_update46.py",
+        "radar/update46.py",
+        "radar/updater46.py",
+        "ui/update46.js",
+        "ui/update46.css",
         "docs/plan-windows-4.5.md",
         "docs/WINDOWS.md",
         "radar/host45.py",

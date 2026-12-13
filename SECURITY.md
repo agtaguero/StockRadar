@@ -1,0 +1,31 @@
+# 安全说明
+
+请优先使用 [GitHub 最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)。发布页中的安装程序、免安装包和签名清单都有明确的平台标识。维护以最新版为主。
+
+## 在安装前核验
+
+4.6.0 起，程序只从指定仓库检查正式版，先核验 Ed25519 签名与当前平台，再根据清单校验文件名、长度及 SHA-256。手动填写的 HTTPS 清单只供查看，无法更改更新来源。应用不会在后台自动执行安装程序。
+
+手动下载时，请取同一版本的 `StockRadar-版本-checks.zip`，解压到安装包旁，保持原名。在已有的可信观潮中打开「安全与偏好 → 诊断与更新」，选中安装包核验。选择 JSON 只验证清单。
+
+首次安装请通过原有可信程序或其他独立渠道比对 Ed25519 公钥的 SPKI DER SHA-256。下载包中的公钥、摘要和文件如果来自同一处，无法单独证明发布者身份。
+
+```text
+e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c
+```
+
+使用 OpenSSL 3 在已解压校验包的下载目录中核验 Linux 文件。第一条命令的结果应与上面一致，第三条用于核对下载的 DEB，也可换成压缩包名称。
+
+```sh
+openssl pkey -pubin -in StockRadar-release.pem -outform DER | openssl dgst -sha256
+openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+sha256sum stockradar_4.6.0_amd64.deb
+```
+
+请将最后一条输出与**已验证签名**的 `SHA256SUMS` 中对应文件逐字比对。Windows 的 ZIP 和 EXE 另有独立签名，详见 [PowerShell 核验步骤](docs/WINDOWS.md)。项目签名与 Windows Authenticode 分开，当前未配置后者。请勿关闭系统安全防护。核验失败请停止安装，并从正式渠道重新获取。
+
+## 报告安全问题
+
+如仓库已启用 GitHub 私密漏洞报告，请在 [Security](https://github.com/agtaguero/StockRadar/security) 中选择 “Report a vulnerability”。若看不到该入口，请先在公开问题区仅申请私密联系方式，不要公开可利用的细节。
+
+只提供必要的版本、系统、触发条件与影响描述。请使用模拟数据复现。请勿发送密钥、启动密码、令牌、真实交割单、个人数据库或完整日志。如有凭据泄露，请先在相应服务撤销并更新凭据。

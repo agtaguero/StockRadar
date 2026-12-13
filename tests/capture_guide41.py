@@ -54,7 +54,10 @@ await screen(40,'collector41');await screen(41,'tools');await screen(42,'vault41
 await screen(43,'vault41',{tab:'backup'});await page('vault41',{tab:'check'});
 q('#vault41View details').open=true;
 q('#vault41View [data-do="update41"]').closest('section').scrollIntoView({block:'start'});
+await click('#openUpdate46');
+await until(()=>q('#update46[open] [data-update46=check]'));
 await shot('44');
+await click('#update46 [data-update46=close]');
 await click('[data-a=finder35]');await until(()=>q('#find35'));field('#find35','提醒');await capture(45);
 """
 

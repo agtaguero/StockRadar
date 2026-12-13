@@ -3,6 +3,20 @@ set -euo pipefail
 umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
+# One explicit list for source auditing, packaging and signature checks.
+sources=(
+    .gitattributes .gitignore AGENTS.md README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PRIVACY.md
+    .github/workflows/{ci,release,windows}.yml .github/PULL_REQUEST_TEMPLATE.md
+    .github/ISSUE_TEMPLATE/{config,bug,feature}.yml
+    pyproject.toml requirements.txt main.py radar/*.py tests/*.py ui/*.{html,js,css,svg}
+    docs/*.md docs/images/{overview,chart,screener}.png
+    packaging/{build-linux.sh,ci-linux.sh,release.py,publish.py,check_tree.py,StockRadar-release.pem}
+    packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}
+    packaging/windows/{StockRadar.manifest,StockRadar.rc,lock.json,NOTICE.txt,README.txt,system.txt}
+    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py}
+    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt
+)
+if [[ ${1:-} == --files ]]; then printf "%s\0" "${sources[@]}"; exit 0; fi
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
 version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.signature45 import filenames; filenames(VERSION); print(VERSION)')
 grep -Fq "v$version</span>" ui/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
@@ -32,11 +46,7 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
-for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh packaging/{release,publish}.py packaging/StockRadar-release.pem .github/workflows/{ci,release,windows}.yml \
-    radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
-    packaging/windows/*.{py,c,manifest,rc,nsi,json,txt} \
-    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
-    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt; do
+for file in "${sources[@]}"; do
     [[ -f "$file" && ! -L "$file" && ! -L "${file%/*}" ]] || { echo "无效源码 $file" >&2; exit 1; }
     install -Dm644 "$file" "$src/$file"
 done
@@ -85,9 +95,9 @@ PY
 )
 mv "$stage/licenses" "$app/"
 cp "$here/"{THIRD-PARTY.md,LINUX.md,dependencies.txt} "$app/"
-cp -R "$src/README.md" "$src/docs" "$app/"
+cp -R "$src/"{README,CHANGELOG,CONTRIBUTING,SECURITY,PRIVACY}.md "$src/docs" "$app/"
 install -d "$app/packaging"
-cp "$here/"{README.md,LINUX.md,StockRadar-release.pem} "$app/packaging/"
+cp "$here/"{README.md,LINUX.md,THIRD-PARTY.md,StockRadar-release.pem} "$app/packaging/"
 chmod -R a+rX "$app"
 qt="$internal/PySide6/Qt"
 # Chromium otherwise tries to create this directory on first launch under /opt.
@@ -122,7 +132,9 @@ Version: $version
 Section: office
 Priority: optional
 Architecture: amd64
-Maintainer: StockRadar <stockradar@localhost.invalid>
+Maintainer: StockRadar <agtaguero@users.noreply.github.com>
+Homepage: https://github.com/agtaguero/StockRadar
+Bugs: https://github.com/agtaguero/StockRadar/issues
 Installed-Size: $(du -sk "$deb" | cut -f1)
 Depends: $(paste -sd ' ' "$here/dependencies.txt")
 Recommends: fonts-noto-cjk

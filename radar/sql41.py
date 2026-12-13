@@ -21,6 +21,7 @@ PRIVATE_FILES = frozenset(
         ".collector41.status",
         ".storage41.json",
         ".safe41.json",
+        ".updates46.json",
     )
 )
 BOX = b"SR41-file\0"

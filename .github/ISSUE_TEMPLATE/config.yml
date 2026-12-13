@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 下载安装包
+    url: https://github.com/agtaguero/StockRadar/releases/latest
+    about: 查看 Windows、Linux 安装包和图文手册。
+  - name: 使用手册与常见问题
+    url: https://github.com/agtaguero/StockRadar/blob/main/docs/USER-GUIDE.md
+    about: 查看快速上手、行情时间、备份与更新步骤。
+  - name: 安全问题
+    url: https://github.com/agtaguero/StockRadar/blob/main/SECURITY.md
+    about: 查看私密报告方式和安装包验证方法。

@@ -63,11 +63,11 @@
     return block('本机自检',table(['检查项','状态','说明'],(s.checks||s.data.checks).map(v=>[e(v.name),status(v.ok?'正常':'待核对',v.ok?'good':'wait'),e(v.item)]))+
       line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','详细工具'))+
       note('打开程序和此页时进行基本自检。完整检查会读取当前库并核对最新本机备份。导出的 JSON 只包含版本、日期、模式、自检状态和错误分类计数，不含证券代码、持仓、路径、报错原文、密钥或接口地址。'))+
-      block('版本检查 · 当前 '+s.data.version,line(btn('update41',s.data.windows?'选择 EXE、ZIP 或版本清单':'选择 DEB 或版本清单'))+
+      block('版本检查 · 当前 '+s.data.version,line(btn('updates46','软件更新','primary')+btn('update41',s.data.windows?'选择 EXE、ZIP 或版本清单':'选择 DEB 或版本清单'))+
         note(s.data.windows?'将原名 EXE 或 ZIP 和对应的 StockRadar-版本-windows-x64.json 放在同一目录，选择 EXE 或 ZIP 核验 Ed25519 签名。只选清单无法检查已下载的文件。':'把 DEB 与同名 .deb.sig 或对应的 StockRadar-版本.json 放在同一目录，选择 DEB 核验 Ed25519 签名。仅打开清单不能验证本机安装包。')+
         form('remote',field('url','可选的 HTTPS 版本清单地址',s.url||'','url','required maxlength="512" placeholder="由可信发布方提供"')+
           toggle('consent','仅本次联网读取')+submit('检查远程版本',false,'btn'))+
-        note('未指定默认更新服务器。只读取所选文件或填写的版本清单，不自动安装，也不上传本机数据。')+
+        note('「软件更新」使用 GitHub 正式版，可关闭每日检查。自填清单只用于本次比对，不能改变下载来源。')+
         verification(r)+
         '<details><summary>发布公钥和升级步骤</summary><div class="sr-text">'+e('公钥指纹 SHA-256（SPKI）　'+s.data.keyFingerprint)+'</div>'+
         note('从独立可信渠道核对指纹。先备份演示库和联网库，记录当前版本，核对文件及发布签名。退出观潮后用系统安装新版。首次启动请检查自选、持仓、提醒和最近备份。')+
@@ -86,6 +86,7 @@
     async action(s,key,v){
       const call=api().call;
       if(key==='tab'){s.tab=v;return;}
+      if(key==='updates46'){await window.updates46.open();return false;}
       if(key==='pins'){window.openFinder35();return false;}
       if(key==='layout'||key==='reset'){
         const values=key==='reset'?{home:'home',nav:'all',finder:'k',quick:['cockpit35','star','radar','account37','calendar38','replay32'],compact:false,prioritize:false}:

@@ -1,13 +1,15 @@
-# 观潮 StockRadar 4.5.1 · Windows 试用说明
+# 观潮 StockRadar 4.6.0 · Windows 试用说明
 
 适用于 64 位 Windows 10 和 11，面向 Intel 或 AMD 电脑。可在「设置 → 系统 → 系统信息」查看系统类型。本版没有单独制作 32 位或 ARM 原生程序。
+
+[下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)　·　[安全说明](../SECURITY.md)　·　[数据与隐私](../PRIVACY.md)
 
 ## 任选一种方式
 
 | 文件 | 适合场景 | 如何启动 |
 | --- | --- | --- |
-| StockRadar-4.5.1-windows-x64.zip | 在多台电脑试用 | 右键选择「全部解压」，在新文件夹内双击 StockRadar.exe |
-| StockRadar-4.5.1-windows-x64-setup.exe | 固定在经常用的电脑上 | 双击安装到当前用户，从桌面或开始菜单打开「观潮 StockRadar」 |
+| StockRadar-4.6.0-windows-x64.zip | 在多台电脑试用 | 右键选择「全部解压」，在新文件夹内双击 StockRadar.exe |
+| StockRadar-4.6.0-windows-x64-setup.exe | 固定在经常用的电脑上 | 双击安装到当前用户，从桌面或开始菜单打开「观潮 StockRadar」 |
 
 两份文件内都有运行库、离线自检和图文手册。无需另装 Python、Qt、浏览器、数据库或本地模型。ZIP 请完整解压到较短的本机路径。已解压的整个文件夹可以移动。单独复制主程序将无法启动。
 
@@ -34,20 +36,28 @@
 3. 在新机切换到相同模式，先备份已有资料，暂停重点监测与后台积累，等待退出后点「从迁移包恢复」。恢复将替换当前库，并先创建安全副本。核对自选、交割流水和报告，再按需启用本机密码保护。
 4. Linux 和 Windows 都可用 .srb 文件。不同电脑的修改不会自动合并。建议一台电脑维护主账本，其他电脑使用不同时点的副本。模型密钥、推送授权、后台任务和扫描进度需另行配置。不要用网盘同步使用中的 SQLite 数据库。
 
+## 检查与下载更新
+
+4.5.1 及更早的版本需从 GitHub 手动更新一次。请使用日常登录的 Windows 账号运行观潮，避免用管理员身份启动。4.6.0 起默认每天检查一次 GitHub 正式版。点左下角版本号或「系统设置 → 软件更新」可立即检查或关闭自动检查。检查只取公开清单，无需输入 GitHub 令牌。
+
+1. 有新版本时选择「下载更新」，默认推荐与当前使用方式一致的 EXE 或 ZIP。下载可取消，关闭更新窗口后仍可继续。网络不通时不影响本机功能。
+2. 安装版先备份，暂停独立任务，点击「退出并安装」。确认后观潮会重新核验文件，交给安装向导并退出，安装器会等待正在运行的观潮正常结束。免安装版请点「打开文件夹」，把 ZIP 完整解压到新的空目录。
+3. 下载的程序和清单位于资料目录的 `updates\版本号` 下。升级确认无误后可清理不再需要的程序包。请勿删除数据目录或备份。
+
 ## 验证文件
 
-本试用版使用项目 Ed25519 分离签名，没有 Windows Authenticode 代码签名。SmartScreen 可能显示「未知发布者」。遇到安全警告，请先核对来源与校验结果，勿关闭保护或添加排除项。
+请在 [Releases](https://github.com/agtaguero/StockRadar/releases/latest) 获取校验包并解压到原程序旁。版本清单保留原文件名。本试用版使用项目 Ed25519 分离签名，没有 Windows Authenticode 代码签名。SmartScreen 可能显示「未知发布者」。遇到安全警告，请先核对来源与校验结果，勿关闭保护或添加排除项。
 
-- 已有可信的本版程序时，把原名 ZIP 或安装程序和 StockRadar-4.5.1-windows-x64.json 放在同一个文件夹。从「安全与偏好 → 诊断与更新」选中 ZIP 或 EXE，确认显示「安装包签名有效」。只选 JSON 无法确认所下载的文件。
+- 已有可信的本版程序时，把原名 ZIP 或安装程序和 StockRadar-4.6.0-windows-x64.json 放在同一个文件夹。从「安全与偏好 → 诊断与更新」选中 ZIP 或 EXE，确认显示「安装包签名有效」。只选 JSON 无法确认所下载的文件。
 - 第一次使用时，可以在下载目录打开 PowerShell，对所选文件执行下列对应的一行，将输出与可信来源提供的 SHA-256 逐位比较。摘要可检出下载损坏，无法单独确认发布者。
 
-    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-4.5.1-windows-x64.zip
+    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-4.6.0-windows-x64.zip
 
-    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-4.5.1-windows-x64-setup.exe
+    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-4.6.0-windows-x64-setup.exe
 
 如果已有通过其他可信渠道取得的项目发布公钥、对应 .sig 签名和 OpenSSL 3，可在运行前验证完整文件。验证安装程序时，将下例中的 ZIP 文件名和签名文件名同时换成安装程序的文件名和对应的 .exe.sig。
 
-    openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in StockRadar-4.5.1-windows-x64.zip -sigfile StockRadar-4.5.1-windows-x64.zip.sig
+    openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in StockRadar-4.6.0-windows-x64.zip -sigfile StockRadar-4.6.0-windows-x64.zip.sig
 
 固定公钥指纹（SPKI DER 的 SHA-256）为 e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c。校验失败时停止安装，保留原件并重新获取可信文件。
 

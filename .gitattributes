@@ -1,0 +1,5 @@
+# Keep signed sources byte-identical on Linux and Windows. The packager writes CRLF where needed.
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf
+*.pem text eol=lf

@@ -1,9 +1,13 @@
 """Native dialogs keep passwords out of WebEngine and bridge messages."""
 
+import shlex
+import subprocess
 import threading
 import time
+from contextlib import nullcontext
 
-from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -13,7 +17,7 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
-from . import collector41, host45, portable41, safety41, sentinel34, sql41, vault41
+from . import collector41, host45, portable41, safety41, sentinel34, sql41, update46, vault41
 
 OPS = {
     "vault41",
@@ -30,6 +34,8 @@ OPS = {
     "logs41",
     "update41",
     "checkUrl41",
+    "install46",
+    "copyApt46",
 }
 
 
@@ -163,6 +169,51 @@ def file_name(win, title, default, ext):
     return name if name.lower().endswith(ext) else name + ext
 
 
+def install_update(b, *, copy_command=False):
+    win = b.window
+    updater = win.updater
+    path, version, item = updater.ready()
+    if updater.index != 0:
+        raise ValueError("免安装版请打开下载目录，解压至新文件夹")
+    if copy_command:
+        if host45.WINDOWS or not path.name.endswith(".deb") or not str(path).isprintable():
+            raise ValueError("当前路径无法安全复制为安装命令")
+    else:
+        _quiescent(b)
+        confirm(
+            win,
+            "安装观潮 " + version,
+            "请先备份所需资料。确认后将再次核验文件，打开系统安装程序并退出观潮。\n"
+            + ("Windows 可能显示未知发布者，请确认文件来源。" if host45.WINDOWS
+               else "请按系统提示完成安装。若系统未关联 DEB，可先取消，再选择「复制安装命令」。")
+            + "\n\n" + path.name,
+        )
+    guard = nullcontext()
+    if host45.WINDOWS:
+        from . import win45
+
+        # Deny writes and renames until CreateProcess has loaded the verified executable.
+        guard = win45.reader(path, deny_rename=True)
+    with guard:
+        try:
+            progress(win, "正在重新验证安装包", lambda: update46.verify_file(path, item))
+        except (ValueError, OSError):
+            updater.phase = "idle"
+            updater.problem = "下载文件校验未通过，请重新下载"
+            updater.emit()
+            raise
+        if copy_command:
+            QApplication.clipboard().setText("sudo apt install " + shlex.quote(str(path)))
+            return {}
+        _quiescent(b)
+        if host45.WINDOWS:
+            subprocess.Popen([str(path), "/WAITFORSTOCKRADAR"], cwd=path.parent, close_fds=True)
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            raise ValueError("未能打开软件包管理器，请用「复制安装命令」或打开文件夹手动安装")
+    QTimer.singleShot(0, win.quit)
+    return {}
+
+
 def _action(b, op, x):
     c = b.core
     home = c.home
@@ -171,6 +222,8 @@ def _action(b, op, x):
     label = "联网" if mode == "live" else "演示"
     if op == "vault41":
         return safety41.summary(b)
+    if op in ("install46", "copyApt46"):
+        return install_update(b, copy_command=op == "copyApt46")
     if op == "lock41":
         if not sql41.active():
             raise ValueError("请先启用启动密码和加密")

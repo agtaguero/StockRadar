@@ -90,12 +90,12 @@ def single_link(path):
         _close(handle)
 
 
-def reader(path):
+def reader(path, *, deny_rename=False):
     if ":" in Path(path).name:
         raise ValueError("不能读取备用数据流")
     # OPEN_EXISTING and FILE_FLAG_OPEN_REPARSE_POINT. Inspect the *opened* object,
     # never the result of a separate path check followed by an ordinary open.
-    handle = _create(str(path), 0x80000000, 5, None, 3, 0x200000, None)
+    handle = _create(str(path), 0x80000000, 1 if deny_rename else 5, None, 3, 0x200000, None)
     if handle == P(-1).value:
         raise ct.WinError(ct.get_last_error())
     try:

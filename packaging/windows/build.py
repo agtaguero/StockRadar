@@ -92,7 +92,7 @@ def sources():
     """Explicit whitelist shared with the independent release checker."""
     result = {
         "app/main.py": ROOT / "main.py",
-        "app/README.md": ROOT / "README.md",
+        **{f"app/{name}.md": ROOT / f"{name}.md" for name in ("README", "CHANGELOG", "CONTRIBUTING", "SECURITY", "PRIVACY")},
         "app/launch.py": HERE / "launch.py",
         "app/wincheck.py": HERE / "wincheck.py",
         "app/packaging/README.md": ROOT / "packaging/README.md",
@@ -101,7 +101,7 @@ def sources():
         "StockRadar-release.pem": ROOT / "packaging/StockRadar-release.pem",
         "licenses/lock.json": HERE / "lock.json",
     }
-    for pattern in ("radar/*.py", "docs/*.md", "ui/*.html", "ui/*.css", "ui/*.js", "ui/*.svg"):
+    for pattern in ("radar/*.py", "docs/*.md", "docs/images/*.png", "ui/*.html", "ui/*.css", "ui/*.js", "ui/*.svg"):
         for item in sorted(ROOT.glob(pattern)):
             result["app/" + item.relative_to(ROOT).as_posix()] = item
     for name in ("Chromium", "ICU-73.2", "SQLCipher"):

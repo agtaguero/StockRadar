@@ -1,4 +1,4 @@
-# 构建和验证 StockRadar 4.5.1 · Linux x86-64 与 Windows x64
+# 构建和验证 StockRadar 4.6.0 · Linux x86-64 与 Windows x64
 
 两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
 
@@ -11,7 +11,7 @@
 ```sh
 export PYTHON=python3.12
 cache=../windows-cache
-out=../releases/4.5.1-windows-x64
+out=../releases/4.6.0-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
@@ -73,13 +73,13 @@ python3.12 -m venv .venv
 PYTHON=.venv/bin/python bash packaging/build-linux.sh
 ```
 
-默认输出到 `../releases/4.5.1/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/4.5.1-rebuild`。相对路径以项目根目录为准。
+默认输出到 `../releases/4.6.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/4.6.0-rebuild`。相对路径以项目根目录为准。
 
 | 文件 | 内容 |
 | --- | --- |
-| `StockRadar-4.5.1-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
-| `stockradar_4.5.1_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
-| `StockRadar-4.5.1-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
+| `StockRadar-4.6.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
+| `stockradar_4.6.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
+| `StockRadar-4.6.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
 | `SHA256SUMS` | 上述三个文件的 SHA-256 校验值 |
 
 脚本把列出的文件复制到空目录并从该副本构建两个程序包。若构建用 CPython 在 `ssl.py` 旁提供 `codex-rejected-cas.pem`，PyInstaller 会将该拒绝列表随包放到 `_internal/`。脚本对实际可执行文件运行 `--check-https`、`--check-guide` 和 `--check-security`。离线检查默认 SSL 上下文和证书验证设置、手册章节和页面覆盖，并在独立临时库导入示例 XLSX、加密、修改密码和迁移恢复，失败即停止。项目内的虚拟环境、数据库、编译缓存、日志和旧发行包不会打包。添加新目录、资源类型或依赖时，请同步检查脚本中的文件清单、PyInstaller 配置、系统依赖及许可。
@@ -96,11 +96,11 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 仅对可信的本机构建，可加 `--smoke` 分别执行上述三项离线自检，再离屏启动两份程序并检查临时模拟库的复盘记录和 SQLite 完整性。需使用允许 Qt WebEngine 沙箱的普通用户环境，临时目录所在磁盘须允许执行程序。完整验收还需在目标桌面验证安装、升级、中文搜索、托盘、文件导入、备份恢复和重启后持久化，并独立测试联网接口与证书校验。
 
-公开发行前请将 `build-linux.sh` 中的本地 Maintainer 占位地址改为实际维护者信息，并完成 [第三方软件说明](THIRD-PARTY.md) 中列出的检查。
+公开发行前核对 `build-linux.sh` 中的 Maintainer 和项目网址，并完成 [第三方软件说明](THIRD-PARTY.md) 中列出的检查。使用公开的项目身份，避免写入私人邮箱。
 
 ## 跨版验证
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 4.5.1 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0 和 4.5.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 4.6.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0 和 4.5.1 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 
@@ -127,7 +127,7 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 export SR_SHOTS="$(mktemp -d)"
 QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
   .venv/bin/python -B tests/capture_guide41.py
-python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/4.5.1/StockRadar-4.5.1-Guide.pdf
+python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/4.6.0/StockRadar-4.6.0-Guide.pdf
 ```
 
 生成器拒绝覆盖原文件。完成后会重开 PDF，核对章节、正文、书签、页内链接、插图像素和图文边界。PDF 独立提供，签名步骤会将其加入 SHA256SUMS。
@@ -154,26 +154,16 @@ test 核查 Python、JS、单元测试和固定提交的 4.1.0 数据升级。de
 1. 检查 Git 工作区干净、完整历史与签名公钥。正式签名使用与 `radar/signature45.py` 及 `packaging/StockRadar-release.pem` 匹配的 Ed25519 私钥。保存在源码及交付目录外、限本人访问的 0700 目录、0600 文件，使用受保护存储及离线备份。禁止提交或上传到构建系统。
 2. 从所选提交构建三个包并生成同版本图文 PDF。先执行上面的离线、升级、冒烟测试，再执行下面的命令。指定的密钥路径由发布者在本机设置。
 3. 脚本逐个文件核对源码包与提交，核对前三个构建摘要、DEB 元数据和公钥，签署 DEB 原文、含 PDF 的 SHA256SUMS 与版本清单。清单签名覆盖去掉 signature 字段后按键排序、无空白、ASCII 转义的 JSON。清单记录提交、架构、文件名、字节数、摘要与公钥指纹。
-4. 同一目录重复签名会停止。需要修订时使用新版本和空目录重建。检查通过后再推送版本标签，在指定私有仓库的发行页附上四份交付、版本清单、公钥、校验表、两份 .sig 和验收记录。下载回读验证。一般安装用户参见 [Linux 说明](LINUX.md)。
+4. 同一目录重复签名会停止。已公开版本不得覆盖。请在空目录重建新版本，再按[正式发布流程](../docs/RELEASING.md)完成标签、附件和公开回读。
 
 ```sh
-out=../releases/4.5.1
+out=../releases/4.6.0
 "$PYTHON" packaging/release.py sign "$out" --key "$STOCKRADAR_SIGNING_KEY"
 "$PYTHON" packaging/release.py verify "$out"
 ```
 
 新建独立发行身份时，用 `openssl genpkey -algorithm ED25519 -out "$STOCKRADAR_SIGNING_KEY"` 在新的受保护位置生成密钥。只在首次建立新身份时操作，避免覆盖原密钥。用 `openssl pkey -in "$STOCKRADAR_SIGNING_KEY" -pubout` 导出公钥，更新固定公钥、指纹与升级信任说明。变更签名身份后旧版将拒绝新签名，需另行核验过渡版本。
 
-## 4.5.0 私有发行物的回读
+## GitHub Releases
 
-2026-12-13 GitHub 发行附件接口未接受当前凭据。本次在同一私有仓库使用独立下载分支。DEB 和便携版走 Git LFS，拉取会使用该仓库的 LFS 带宽。仅开发源码不需要切换至下载分支。以下命令从源码项目根目录运行，假定旁边的目标目录尚不存在。
-
-```sh
-git clone --depth 1 --single-branch --branch downloads-v4.5.0 https://github.com/agtaguero/StockRadar.git ../StockRadar-download-4.5.0
-git -C ../StockRadar-download-4.5.0 lfs install --local
-git -C ../StockRadar-download-4.5.0 lfs pull
-git -C ../StockRadar-download-4.5.0 lfs fsck
-"$PYTHON" packaging/release.py verify ../StockRadar-download-4.5.0
-```
-
-安装前仍应从独立来源确认公钥，再按 [Linux 说明](LINUX.md)核验。发行文件及指纹见 [4.5.0 下载页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。保留原版本标签，后续发布单独建新版本。
+用户安装包和手册统一放在 [Releases](https://github.com/agtaguero/StockRadar/releases/latest)。本地构建与签名完成后使用 `packaging/publish.py` 和 GitHub CLI，先校验草稿再发布。[发布与回读步骤](../docs/RELEASING.md)包含常规上传、可选中转和 Windows 原生回归。历史 4.5.0 下载分支仅供追溯。请勿在主分支、标签源码或新下载分支提交安装包。
