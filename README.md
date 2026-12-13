@@ -8,6 +8,8 @@
 
 [V4.2 至 V4.5 定稿及验收](docs/plan-4.5.md)　·　[本轮 TODO](docs/TODO.md#v45)
 
+[Windows 4.5.0 试用版方案与验收](docs/plan-windows-4.5.md)
+
 ## 从 4.5.0 开始使用
 
 [下载 DEB](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb)　·　[配套签名](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb.sig)　·　[公钥](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-release.pem)　·　[图文手册](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-4.5.0-Guide.pdf)　·　[验收结果](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)
