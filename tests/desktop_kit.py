@@ -1,0 +1,85 @@
+"""Isolated Qt WebEngine interactions for the personal research pages."""
+
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from main import QApplication, QTimer, Window
+
+PRELUDE = r"""
+(async()=>{
+const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const check=(ok,why)=>{if(!ok)throw Error(why)};
+const until=async(f,label='')=>{for(let i=0;i<450;i++){if(f())return;await delay(40)}throw Error('timeout '+(label||f))};
+await until(()=>window.RadarUI&&RadarUI.state());
+const visible=()=>q('main').innerText;
+const ready=async key=>{await until(()=>q('#'+key+'View:not([aria-busy])')&&!q('#'+key+'View .sr-body .sr-empty:only-child')?.innerText.includes('正在读取'),key);await delay(70)};
+const open=async(key,params={})=>{RadarUI.navigate(key,params);await ready(key)};
+const click=async selector=>{await until(()=>q(selector)&&!q(selector).disabled,selector);q(selector).click();await delay(75)};
+const act=async(key,value)=>{await click('main [data-do="'+key+'"]'+(value===undefined?'':'[data-value="'+value+'"]'));await until(()=>!q('main .studio[aria-busy]'))};
+const field=(selector,v)=>{const t=q(selector);check(t,'field '+selector);if(t.type==='checkbox')t.checked=v;else t.value=v;
+ for(const k of ['input','change'])t.dispatchEvent(new Event(k,{bubbles:true}));};
+const enter=(name,v)=>field('main [name="'+name+'"]',v);
+const submit=async name=>{await click('main [data-submit="'+name+'"] button[type=submit]');await until(()=>!q('main .studio[aria-busy]'));};
+const shot=async(name,allowError=false)=>{
+ await delay(120);
+ document.activeElement?.blur();q('#toast').textContent='';
+ check(!/undefined|NaN|\[object Object\]/.test(visible()),'invalid content');
+ check(!q('path[d="undefined"]'),'missing icon');
+ if(!allowError)check(!q('.sr-alert')?.innerText,'unexpected error '+q('.sr-alert')?.innerText);
+ for(const el of all('main,.studio,.sr-block,.sr-grid,.sr-split,.sr-line,.sr-inline,.sr-stats,.sr-field,.sr-body,.sr-tabs')){
+   if(el.clientWidth)check(el.scrollWidth<=el.clientWidth+2,'overflow '+el.className+' '+el.scrollWidth+' / '+el.clientWidth+' '+el.innerText.slice(0,150));
+ }
+ window.capture=name;await until(()=>!window.capture);
+};
+"""
+ENDING = r"""
+window.answer='OK';
+})().catch(e=>{window.capture='error';window.answer=String(e)+' '+e.stack+' '+document.querySelector('main').innerText.slice(0,950)});
+"""
+
+
+def run(name, script, prepare=None, configure=None, timeout=65000):
+    with tempfile.TemporaryDirectory() as folder:
+        for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+            os.environ[key] = folder
+        if prepare:
+            prepare(Path(folder))
+        app = QApplication([])
+        win = Window(folder)
+        win.bridge.timer.stop()
+        if configure:
+            configure(win)
+        win.resize(int(os.getenv("SR_TEST_WIDTH", "1440")), int(os.getenv("SR_TEST_HEIGHT", "960")))
+        win.show()
+        page = win.view.page()
+        results = []
+
+        def result(raw):
+            shot, answer = json.loads(raw or '["",""]')
+            if shot and os.environ.get("SR_SHOTS"):
+                directory = Path(os.environ["SR_SHOTS"])
+                directory.mkdir(parents=True, exist_ok=True)
+                assert win.grab().save(str(directory / (name + "-" + shot + ".png")))
+            if answer:
+                results.append(answer)
+                win.quit()
+            else:
+                QTimer.singleShot(80, poll)
+
+        def poll():
+            page.runJavaScript(
+                "(()=>{const n=window.capture||'';window.capture='';return JSON.stringify([n,window.answer||''])})()",
+                result,
+            )
+
+        QTimer.singleShot(800, lambda: page.runJavaScript(PRELUDE + script + ENDING))
+        QTimer.singleShot(1000, poll)
+        QTimer.singleShot(timeout, win.quit)
+        app.exec()
+        assert results == ["OK"], results
+        print(name, "OK")

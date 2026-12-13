@@ -100,6 +100,7 @@ def _dividends(text, code):
                     bonus=bonus,
                     transfer=transfer,
                     register=values[6],
+                    notice=values[0] if re.fullmatch(r"\d{4}-\d\d-\d\d", values[0]) else "",
                     source="新浪财经 · 分红配股",
                 )
             )

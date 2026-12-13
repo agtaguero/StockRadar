@@ -97,10 +97,18 @@ class _Lot:
     days: int = 0
     pending: str = ""
     pending_date: str = ""
+    basis: float = 0
+    dividends: int = 0
+    bonus: int = 0
+    frozen: int = 0
+
+    @property
+    def quantity(self):
+        return self.entry["qty"] + self.bonus
 
     @property
     def value(self):
-        return _fen(self.price) * self.entry["qty"]
+        return _fen(self.price) * self.quantity
 
     def mark(self, day, close, loss, profit, duration):
         self.days += 1
@@ -110,7 +118,7 @@ class _Lot:
             return
         # 缺行情仍计持有天数，沿用的估值不触发新价格信号。
         if close is not None:
-            price = _fen(self.entry["price"])
+            price = _fen(self.basis or self.entry["price"])
             change = 100 * (_fen(close) - price) / price
             if loss and change <= -loss:
                 self.pending = "止损"
@@ -124,8 +132,17 @@ class _Lot:
     def report(self, sale=None):
         entry = self.entry
         cost = -_fen(entry["cashFlow"])
-        pnl = (_fen(sale["cashFlow"]) if sale else self.value) - cost
+        pnl = (_fen(sale["cashFlow"]) if sale else self.value) + self.dividends - cost
         row = {k: entry[k] for k in ("code", "name", "strategy", "score", "signalDate", "qty", "regime")}
+        if self.basis:
+            row.update(
+                entryQty=entry["qty"],
+                qty=self.quantity,
+                frozen=self.frozen,
+                dividends=self.dividends / 100,
+                adjustedBasis=self.basis,
+                unitCost=round((cost - self.dividends) / self.quantity / 100, 4),
+            )
         row.update(
             entryDate=entry["date"],
             entryPrice=entry["price"],
@@ -157,6 +174,7 @@ class _Lot:
 class _Book:
     def __init__(self, data, params):
         self.bars = data["bars"]
+        self.rights = data.get("rights")
         self.names = data.get("names", {})
         self.limit = params.get("maxPositions", 5)
         self.duration = params.get("holdingDays", 5)
@@ -176,6 +194,8 @@ class _Book:
         code = signal["code"]
         name = signal.get("name") or self.names.get(code, "")
         series = self.bars.get(code, {})
+        if self.rights:
+            limits["reference"] = self.rights.price(code, day, series.get(previous))
         fill = execution16.match(
             code, side, day, series.get(day), series.get(previous), costs=self.costs, name=name, **limits
         )
@@ -204,7 +224,7 @@ class _Book:
         for code, lot in sorted(self.lots.items()):
             if not lot.pending:
                 continue
-            qty = lot.entry["qty"]
+            qty = lot.quantity
             sale = self.order(
                 day,
                 previous,
@@ -214,8 +234,10 @@ class _Book:
                 lot.pending,
                 lot.entry["regime"],
                 qty=qty,
-                available=qty if lot.entry["date"] < day else 0,
+                available=qty - lot.frozen if lot.entry["date"] < day else 0,
             )
+            if not sale and lot.frozen:
+                self.orders[-1]["reason"] = "送转股份尚未可卖，整笔卖出顺延"
             if sale:
                 self.trades.append(lot.report(sale))
                 del self.lots[code]
@@ -265,7 +287,7 @@ class _Book:
                 self.stale[code] += 1
             lot.mark(day, close, self.loss, self.profit, self.duration)
             value += lot.value
-        self.equity = self.cash + value
+        self.equity = self.cash + value + (self.rights.receivable if self.rights else 0)
         self.peak = max(self.peak, self.equity)
         return dict(
             date=day,
@@ -351,11 +373,18 @@ def run(data, signals, params, *, cancel=None, sell_signals=None):
         before = book.equity
         if n:
             previous = days[n - 1]
+            if book.rights:
+                book.rights.apply(book, day)
             book.opening(day, previous, signals.get(previous, ()), cancel)
         close = _close(index, _INDEX, day)
         missing += close is None
         benchmark = _pct(close - base, base) if base and close else None
         curve.append(book.closing(day, initial, benchmark))
+        if book.rights:
+            curve[-1].update(
+                receivable=book.rights.receivable / 100,
+                frozen=sum(lot.frozen for lot in book.lots.values()),
+            )
         # 当日收盘才可判定。优先保留已触发的止损、止盈或等待重试的卖单。
         if sell_signals:
             for code in sell_signals.get(day, ()):

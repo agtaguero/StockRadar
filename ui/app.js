@@ -33,6 +33,7 @@
     lab16: '策略回测',
     joint30: '联合回测',
     replay32: '历史池回测',
+    rights33: '分红与送转',
     study22: '信号检验',
     record: '推荐复盘',
     study: '策略研究',
@@ -47,6 +48,7 @@
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
   const extensions={
+    ...window.Studio.pages,
     ledger32:{page:'ledger32Page',enter:'enterLedger32',receive:'receiveLedger32',reset:'resetLedger32'},
     replay32:{page:'replay32Page',enter:'enterReplay32',receive:'receiveReplay32',reset:'resetReplay32'},
     schedule31:{page:'schedule31Page',enter:'enterSchedule31',receive:'receiveSchedule31',reset:'resetSchedule31'},

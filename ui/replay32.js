@@ -65,6 +65,7 @@
     return `<div class="r32-pair">
       <section class="panel r32-card r32-tint">
         ${parameters(d,p)}
+        ${window.rightsDisplay.picker(p)}
         ${row(button('edit','修改条件与区间 '+icon('right',14)),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
       </section>
       <section class="panel r32-card">
@@ -252,6 +253,7 @@
     const warnings=[...c.warnings,...r.run.warnings];
     return `<div class="r32-pad r32-notes">
       ${parameters(d,r.params)}
+      <small>公司行动 · ${esc(window.rightsDisplay.modes[r.params.rights]||'原始口径')}</small>
       <div>佣金 ${fmt(m.commission)} 元　印花税 ${fmt(m.stamp)} 元　过户费 ${fmt(m.transfer)} 元　滑点成本 ${fmt(m.slippage)} 元<br>
         已实现盈亏 ${fmt(m.realizedPnl)} 元　浮动盈亏 ${fmt(m.unrealizedPnl)} 元　成交 ${count(m.filled)} 笔</div>
       ${heading('clock','历史时点与对照范围')}
@@ -269,7 +271,7 @@
       (c.missing?`合格成员中有 ${count(c.missing)} 个样本缺项。`:'');
     const gaps=note?`<div class="notice r32-warn">${row(note,c.total?
       button('filter','查看缺口 '+icon('right',13),'link','missing'):button('panel','核对逐日覆盖','link','days'))}</div>`:'';
-    return summary(r)+gaps+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
+    return summary(r)+gaps+window.rightsDisplay.report(r)+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
       <section class="panel" id="r32Detail">
         ${row(tabs('panel',panels,s.panel),`<small>报告 #${esc(r.id)}　·　${esc(r.created)}</small>`)}
         ${body}
@@ -396,6 +398,9 @@
     if(Object.hasOwn(keys,e.key)){e.preventDefault();cursor(keys[e.key]);}
   });
   document.addEventListener('change',e=>{
+    if(e.target.matches('#replay32View select[name=rights]')){
+      state.draft.rights=e.target.value;draw(state);return;
+    }
     const fields={r32Code:'code',r32Day:'day',r32Filter:'filter'};
     if(!state.loading&&Object.hasOwn(fields,e.target.id))return query(state,{[fields[e.target.id]]:e.target.value});
   });
@@ -429,6 +434,7 @@
       case 'view':s.view=v;return draw(s,'top');
       case 'pick':s.draft.pool=v;return draw(s);
       case 'center':return ui().navigate('center17');
+      case 'rights':return ui().navigate('rights33');
       case 'pool':{
         const [date,code,version]=v.split('|');
         return ui().navigate('ledger32',{tab:'pool',pool,date,code,version:version?Number(version):undefined});

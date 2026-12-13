@@ -1,5 +1,7 @@
 'use strict';
 const paths = {
+ plus:'M4 12h16M12 4v16',
+ rights33:'M4 3v18m0-13h6q6 0 6 6v7m-4-4 4 4 4-4M10 8h10m-4-4 4 4-4 4',
  ledger32:'M5 6h16v15H5zM2 17V3h16M9 10v7m-1-5h2v3H8zM16 9v9m-1-7h2v5h-2z',
  replay32:'M3 4v6h6M3 10a9 9 0 1 1 1 7M8 15l3-3 3 2 3-5',
  schedule31:'M3 3v6h6M3 9a9 9 0 1 1 .6 7M12 7v5l3.5 2',

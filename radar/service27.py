@@ -22,6 +22,7 @@ from . import (
     pool32,
     refresh30,
     replay32,
+    rights33,
     tester26,
 )
 from .services import BLOCKING
@@ -48,6 +49,7 @@ OPERATIONS = (
     | alerts26.OPERATIONS
     | pool32.OPERATIONS
     | bars32.OPERATIONS
+    | rights33.OPERATIONS
     | {"stopScreen26", "history30"}
     | set.union(*(m.OPERATIONS for m in DESKS))
 )
@@ -108,6 +110,8 @@ class Desk:
             raise ValueError("请核对参数")
         if op in pool32.OPERATIONS:
             return pool32.request(c, op, x)
+        if op in rights33.OPERATIONS:
+            return rights33.request(c, op, x)
         if op in bars32.OPERATIONS:
             return bars32.request(c, op, x)
         if op == "history30":

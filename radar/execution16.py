@@ -186,7 +186,20 @@ def _reject(error):
     )
 
 
-def match(code, side, day, bar, previous, *, costs=None, qty=None, budget=None, available=0, name=""):
+def match(
+    code,
+    side,
+    day,
+    bar,
+    previous,
+    *,
+    costs=None,
+    qty=None,
+    budget=None,
+    available=0,
+    name="",
+    reference=None,
+):
     """执行日开盘整单模拟撮合。调用方按 T+1 提供可卖股数、按账户余额限制买入预算。"""
     try:
         minimum(code)
@@ -197,7 +210,12 @@ def match(code, side, day, bar, previous, *, costs=None, qty=None, budget=None, 
         _check_bar(code, bar, day, "执行日")
         _check_bar(code, previous, before, "上一交易日")
         close = _fen(previous["close"])
-        if "prev" in bar and _fen(bar["prev"]) != close:
+        actual = close
+        if reference is not None:
+            close = _fen(reference)
+            if not close:
+                raise ValueError("无效的除权参考价")
+        if "prev" in bar and _fen(bar["prev"]) not in (actual, close):
             raise ValueError("昨收与上一交易日收盘不符，疑似除权或日线异常")
         # 仅将昨收和开盘价用于盘口判断，不能根据全天是否开板、盘中价差等回填成交通知。
         return _fill(code, side == "sell", _fen(bar["open"]), close, costs, qty, budget, available)

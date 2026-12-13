@@ -15,6 +15,7 @@ from . import (
     indicators26,
     pool32,
     portfolio16,
+    rights33,
     signals16,
     sim30,
     trading,
@@ -86,10 +87,11 @@ def _inputs(db, p, before, days, cancel, progress, check):
     return clock[0], snapshots, current, codes, versions, history
 
 
-def _batches(versions, days, clock):
+def _batches(versions, days, clock, actions=()):
     # 只有旧日的日线在后来的某天补齐、修订或撤销，才需重建已预热的指标。
     # 每段用段末的可见版本单向计算，段内的各日只查到自身为止的完整周期。
     cuts = {0, len(days)}
+    cuts.update(bisect_left(days, d) for d in actions)
     for day, records in versions.items():
         for r in records:
             arrival = r["available"][:10]
@@ -298,11 +300,12 @@ def _row(day, code, name, snapshot, current_member, old, latest, changes, strict
     )
 
 
-def _stock(code, name, versions, history, days, clock, snapshots, current, p, check):
+def _stock(code, name, versions, history, days, clock, snapshots, current, p, check, actions=None):
     strategy = p["strategy"]
     latest = bars32.as_of(versions, clock)
-    comparison = _locations(latest, strategy, days)
-    for batch, visible in _batches(versions, days, clock):
+    actions = actions or {}
+    baseline = _locations(latest, strategy, days)
+    for batch, visible in _batches(versions, days, clock, actions):
         check()
         changes = dict(late=[], revised=[])
         for stamp, recent in sorted(latest.items()):
@@ -312,7 +315,16 @@ def _stock(code, name, versions, history, days, clock, snapshots, current, p, ch
                 changes["late"].append(stamp)
             elif visible[stamp]["version"] != recent["version"]:
                 changes["revised"].append(stamp)
-        strict = _locations(visible, strategy, batch) if any(changes.values()) else comparison
+        raw = _locations(visible, strategy, batch) if any(changes.values()) else baseline
+        strict, comparison = raw, baseline
+        effective = [a for a in actions.values() if a["ex"] <= batch[0]]
+        if effective:
+            strict = _locations(rights33.project(visible, actions, batch[-1]), strategy, batch)
+            comparison = (
+                strict
+                if raw is baseline
+                else _locations(rights33.project(latest, actions, batch[-1]), strategy, batch)
+            )
         for day in batch:
             check()
             bar = visible.get(day, {}).get("bar")
@@ -331,6 +343,21 @@ def _stock(code, name, versions, history, days, clock, snapshots, current, p, ch
                 revised,
                 [sim30._factor(item, history.get(day, {})) for item in p["extra"]],
             )
+            if p.get("rights", "off") != "off":
+                original_raw = _explain(raw, day, strategy) if raw is not strict else original
+                row["rawMatched"] = _decision(
+                    row["member"],
+                    original_raw["buy"]["flag"],
+                    [sim30._factor(item, history.get(day, {})) for item in p["extra"]],
+                )
+                row["rawSell"] = original_raw["sell"]["flag"]
+                for a in effective:
+                    if a["ex"] >= min(original["first"], original_raw["first"]):
+                        row["details"] += (
+                            f"\n前复权 · {a['ex']} 每 10 股派 {a['cash']} 元，送转 {a['bonus'] + a['transfer']:g} 股 · 第 {a['version']} 版 · {a['source']}"
+                        )
+                if row["rawMatched"] != row["matched"]:
+                    row["details"] += "\n不复权买入判断 · " + _STATE[row["rawMatched"]]
             yield row, bar
 
 
@@ -432,9 +459,14 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
         clock, snapshots, current, codes, versions, history = _inputs(
             db, p, before, days, cancel, progress, check
         )
+        policy = p.get("rights", "off")
+        actions, skipped = rights33.schedule(
+            db, p["mode"], codes, _start(p["strategy"], days[0]), days[-1], clock, policy
+        )
     daily, benchmark = _daily(days, snapshots, versions.pop(_INDEX), clock)
     names = {s.code: s.name for s in demo._UNIVERSE} if p["mode"] == "demo" else {}
     bars, buys, sells, rows = {_INDEX: benchmark}, defaultdict(list), defaultdict(list), []
+    raw_buys, raw_sells = defaultdict(list), defaultdict(list)
     strategy = p["strategy"]
     for n, code in enumerate(codes, 1):
         progress(f"重放历史信号并核对版本 · {n} / {len(codes)} 只 · {code}")
@@ -451,6 +483,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
             current,
             p,
             check,
+            actions.get(code),
         ):
             day = row["day"]
             rows.append(row)
@@ -464,13 +497,36 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
                 )
             if row["sellTechnical"]:
                 sells[day].append(code)
+            if row.get("rawMatched"):
+                raw_buys[day].append(
+                    dict(date=day, code=code, name=row["name"], strategy=strategy["name"], score=0)
+                )
+            if row.get("rawSell"):
+                raw_sells[day].append(code)
     progress("按下一交易日开盘价模拟成交")
     check()
     book = dict(
         p, holdingDays=len(days) + 1, takeProfit=strategy["takeProfit"], stopLoss=strategy["stopLoss"]
     )
-    run = portfolio16.run(dict(days=days, bars=bars), buys, book, cancel=cancel, sell_signals=sells)
+    settlement = rights33.Settlement(actions) if policy != "off" else None
+    run = portfolio16.run(
+        dict(days=days, bars=bars, rights=settlement), buys, book, cancel=cancel, sell_signals=sells
+    )
     summary = _summary(days, list(daily.values()), codes, clock, p["mode"])
+    if settlement:
+        raw = portfolio16.run(
+            dict(days=days, bars=bars), raw_buys, book, cancel=cancel, sell_signals=raw_sells
+        )
+        run["rights"] = dict(
+            settlement.report(days, skipped, policy),
+            rawMetrics=raw["metrics"],
+            rawSignals=sum(map(len, raw_buys.values())),
+            changed=sum(r["rawMatched"] != r["matched"] for r in rows),
+        )
+        if policy == "published":
+            summary["warnings"].insert(0, "按公告重建可能使用后来补录或更正的权益记录，仅供事后研究。")
+        if skipped or not actions:
+            summary["warnings"].append("存在未纳入的权益版本或区间内没有可用方案，请检查公司行动。")
     run.update(start=days[0], end=days[-1], signals=summary["matched"])
     if not run["metrics"]["filled"]:
         summary["warnings"].append("区间内没有成交，请先核对历史资料、入场条件和拒单原因。")
