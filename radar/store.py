@@ -240,7 +240,7 @@ class Store:
                 (code, group, note),
             )
 
-    def position(self, code, cost, qty):
+    def position(self, code, cost, qty, *, stamp=None):
         with self._db:
             # Match the same position lot and reset its trailing high atomically.
             # Local backup validation intentionally rejects databases containing triggers.
@@ -249,6 +249,13 @@ class Store:
                     SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
                 (code, code, cost, qty),
             )
+            if stamp:
+                old = self._db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
+                if (old and tuple(old) != (qty, cost)) or (not old and qty):
+                    self._db.execute(
+                        "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,?,?,?)",
+                        (stamp, code, old[0] if old else 0, qty, cost),
+                    )
             if qty == 0:
                 self._db.execute("DELETE FROM positions WHERE code=?", (code,))
                 return

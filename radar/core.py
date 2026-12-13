@@ -149,9 +149,11 @@ class Core:
             assets25,
             assistant29,
             center17,
+            cockpit35,
             diary20,
             events29,
             finance28,
+            focus34,
             formula26,
             funds28,
             history30,
@@ -167,7 +169,6 @@ class Core:
             replay32,
             review20,
             rights33,
-            focus34,
             rules21,
             service18,
             study22,
@@ -205,6 +206,7 @@ class Core:
             pool32,
             replay32,
             rights33,
+            cockpit35,
             focus34,
         ):
             module.setup(self.db.connection)
@@ -479,6 +481,8 @@ class Core:
         )
 
     def state(self, record=False):
+        from . import cockpit35
+
         cfg = self.config
         data = self.db.snapshot()
         t = now()
@@ -539,6 +543,7 @@ class Core:
         return dict(
             **data,
             config=cfg,
+            preferences35=cockpit35.preferences(self.db.connection),
             mode=self.mode,
             quotes=[dict(q, quality=labels[c]) for c, q in self.q.items()],
             phase=DEMO if self.mode == "demo" else phase(t),
@@ -577,7 +582,15 @@ class Core:
             qty = float(x["qty"])
             if not qty.is_integer() or not 0 <= qty <= 1e9:
                 raise ValueError("持股数必须是非负整数")
-            db.position(code, numeric(x["cost"]), int(qty))
+            from . import cockpit35
+
+            clock = now()
+            db.position(
+                code,
+                numeric(x["cost"]),
+                int(qty),
+                stamp=cockpit35.day_of(self, clock) + " " + str(clock.time())[:8],
+            )
         elif op == "rule":
             q = self.q[code]
             seed = (

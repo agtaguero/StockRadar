@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const pages = {
     home: '市场总览',
+    cockpit35: '交易驾驶舱',
     quality30: '数据质量',
     ai29: 'AI 投研助手',
     review20: '复盘助手',
@@ -144,7 +145,7 @@
   const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
-  window.RadarUI={state:()=>D,here:()=>page,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
+  window.RadarUI={state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
 
@@ -184,7 +185,7 @@
     stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
   }
 
-  const navGroups={home:'行情与机会',star:'我的投资',lab16:'策略分析',center17:'数据与维护'};
+  const navGroups={home:'今日概览',market:'行情与研究',multi:'选股与监测',star:'我的投资',lab16:'策略分析',center17:'数据与维护'};
   const collapsed=new Set();
   function navParent(k) {
     if(k==='model29')return 'ai29';
@@ -210,9 +211,10 @@
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    $('local').innerHTML = btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
+    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口 · Ctrl+K">'+icon('search',18)+'查找功能<kbd>⌃K</kbd></button>'+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
       '<div class="version line">StockRadar <span>v3.2.0</span></div>';
+    document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
@@ -909,6 +911,7 @@
         navigate('tools');
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
+      case 'finder35':return window.openFinder35();
       case 'navGroup':{
         const group=v.slice(6);
         if(collapsed.has(group))collapsed.delete(group);
@@ -933,7 +936,7 @@
         setData(await call('mode', {
           mode: v
         }));
-        navigate('home');
+        navigate(D.preferences35?.home==='cockpit35'?'cockpit35':'home');
         return;
       }
       case 'inbox':
@@ -1178,7 +1181,7 @@
     });
     try {
       setData(await call('init'));
-      render();
+      if(D.preferences35?.home==='cockpit35')navigate('cockpit35');else render();
     } catch (err) {
       toast(err.message)
     }

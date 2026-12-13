@@ -1,0 +1,219 @@
+"""A local day view. No implicit scan, recomputed past positions or simulated brokerage trades."""
+
+import json
+import re
+from collections import defaultdict
+
+from . import attribution20, focus34, plan19, timing, trading
+
+OPERATIONS = {"cockpit35", "pref35", "note35"}
+PINS = ["star", "focus34", "plan19", "review20"]
+STALE = {timing.STALE, timing.UNDATED}
+
+
+def setup(db):
+    with db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS pref35(id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS change35(id INTEGER PRIMARY KEY, time TEXT,code TEXT,old INTEGER,qty INTEGER,cost REAL);
+            CREATE TABLE IF NOT EXISTS note35(day TEXT PRIMARY KEY,body TEXT);
+        """)
+
+
+def preferences(db):
+    row = db.execute("SELECT data FROM pref35 WHERE id=1").fetchone()
+    return dict(home="home", pins=PINS, compact=False) | (json.loads(row[0]) if row else {})
+
+
+def save(db, x):
+    p = preferences(db)
+    if "home" in x:
+        if x["home"] not in ("home", "cockpit35"):
+            raise ValueError("请选择首页")
+        p["home"] = x["home"]
+    if "pins" in x:
+        pins = x["pins"]
+        if (
+            not isinstance(pins, list)
+            or len(pins) > 8
+            or not all(isinstance(k, str) and re.fullmatch("[A-Za-z][A-Za-z0-9]{0,25}", k) for k in pins)
+        ):
+            raise ValueError("最多固定 8 个页面")
+        p["pins"] = list(dict.fromkeys(pins))
+    if "compact" in x:
+        p["compact"] = x["compact"] is True
+    with db:
+        db.execute("INSERT OR REPLACE INTO pref35 VALUES(1,?)", (json.dumps(p),))
+    return p
+
+
+def day_of(c, t):
+    return (
+        str(t.date())
+        if c.mode == "live"
+        else max((q["time"][:10] for q in c.q.values() if q.get("time")), default=str(t.date()))
+    )
+
+
+def market(quotes):
+    stocks = [
+        q
+        for q in quotes
+        if q.get("quality") not in STALE
+        and q.get("prev", 0) > 0
+        and q.get("volume", 0) > 0
+        and len(q["code"]) == 6
+    ]
+    groups = defaultdict(list)
+    ups = downs = 0
+    for q in stocks:
+        pct = 100 * (q["price"] / q["prev"] - 1)
+        ups += pct > 0
+        downs += pct < 0
+        if q.get("sector"):
+            groups[q["sector"]].append(pct)
+    hot = sorted(
+        (dict(name=k, pct=round(sum(v) / len(v), 2), count=len(v)) for k, v in groups.items()),
+        key=lambda r: (-r["pct"], r["name"]),
+    )
+    ratio = 100 * ups / len(stocks) if stocks else None
+    state = (
+        "样本不足" if len(stocks) < 5 else "偏强" if ratio >= 60 else "偏弱" if ratio <= 40 else "分化"
+    )
+    return dict(total=len(stocks), up=ups, down=downs, ratio=ratio, state=state, hot=hot[:4])
+
+
+def period(t):
+    if not trading.is_session(t.date()):
+        return "after"
+    if (t.hour, t.minute) < (9, 30):
+        return "before"
+    return "during" if t.hour < 15 else "after"
+
+
+def request(c, op, x):
+    db = c.db.connection
+    if op == "pref35":
+        return save(db, x)
+    t = timing.now()
+    day = day_of(c, t)
+    if op == "note35":
+        body = x.get("body")
+        if x.get("day") != day:
+            raise ValueError("日期已变化，请刷新驾驶舱后再保存")
+        if not isinstance(body, str) or len(body) > 1500:
+            raise ValueError("明日观察限 1500 字")
+        with db:
+            db.execute("INSERT OR REPLACE INTO note35 VALUES(?,?)", (day, body.strip()))
+        return dict(saved=True)
+    state = c.state()
+    demo = c.mode == "demo"
+    clock = timing.now()
+    tab = "after" if demo else period(clock)
+    rows = {r["code"]: r for r in state["quotes"]}
+    flags = []
+
+    def flag(level, title, text, target):
+        flags.append(dict(level=level, title=title, text=text, target=target))
+
+    if not state["quotes"]:
+        flag(0, "首次使用", "尚无行情。联网刷新或导入日线后再查看候选。", "tools")
+    elif state["stale"]:
+        flag(1, "行情缺口", f"{state['stale']} 只报价过期或没有日期，已排除出市场统计。", "quality30")
+    try:
+        with plan19._atomic(db):
+            from . import risk19
+
+            account = risk19.Account(c, 0)
+            plans = [p for p in plan19._plans(account) if p["status"] != "已结束"]
+            risk = account.evaluate(plans, detailed=False)
+        for text in risk["warnings"]:
+            flag(1 if "等待" in text or "区间" in text else 0, "手工持仓与计划", text, "plan19")
+        if not demo and risk.get("equity") is None and risk.get("positions"):
+            flag(1, "风险预算", "请填写账户总权益以核对集中度。", "plan19")
+    except (KeyError, ValueError, TypeError):
+        plans = []
+        risk = dict(positions=[])
+        flag(0, "手工持仓", "暂不能完整估值，请核对持仓与价格。", "wallet")
+    try:
+        monitor = focus34.summary(c, t)
+        if monitor["cfg"]["enabled"] and (
+            not monitor["running"] or monitor["status"] in ("心跳延迟", "连接中断")
+        ):
+            flag(0, "重点监测", monitor["status"], "focus34")
+        monitor = monitor["status"]
+    except (ValueError, OSError):
+        monitor = "检查配置"
+        flag(1, "重点监测", "配置不可读，请检查本机权限。", "focus34")
+    unread = [a for a in state["alerts"] if not a["read"] and a["time"][:10] == day]
+    for a in unread:
+        flag(
+            0 if any(k in a["message"] for k in ("跌", "低于", "回撤", "失效")) else 2,
+            "未读 " + a["time"][11:16],
+            a["message"],
+            "inbox",
+        )
+    upcoming = [
+        dict(r) for r in db.execute("SELECT code,saved,title FROM events29 ORDER BY id DESC LIMIT 4")
+    ]
+    picks = [
+        dict(s, name=rows[s["code"]]["name"], price=rows[s["code"]]["price"]) for s in state["picks"]
+    ]
+    if not picks and state["quotes"]:
+        flag(2, "暂无候选", "请核对日线、时间和筛选条件。无需为了入选而降低标准。", "select")
+    manual = []
+    try:
+        for row in attribution20.manual(db, c.mode):
+            for key, label in (("buyDate", "买入"), ("sellDate", "卖出")):
+                if row[key] == day:
+                    manual.append(
+                        dict(
+                            code=row["code"],
+                            side=label,
+                            qty=row["qty"],
+                            pnl=row["pnl"] / 100 if key == "sellDate" else None,
+                        )
+                    )
+    except (TypeError, KeyError, ValueError):
+        flag(2, "交易日志", "请检查日志记录。", "diary20")
+    changes = [
+        dict(r)
+        for r in db.execute(
+            "SELECT * FROM change35 WHERE time BETWEEN ? AND ? ORDER BY id DESC",
+            (day, day + " 23:59:59"),
+        )
+    ]
+    notes = dict(
+        db.execute("SELECT day,body FROM note35 WHERE day<=? ORDER BY day DESC LIMIT 2", (day,))
+    )
+    last = next((dict(day=k, body=v) for k, v in notes.items() if k < day), None)
+    review = db.execute(
+        "SELECT title FROM reviews20 WHERE day=? ORDER BY id DESC LIMIT 1", (day,)
+    ).fetchone()
+    result = dict(
+        day=day,
+        session=trading.is_session(t.date()) or demo,
+        tab=tab,
+        demo=demo,
+        stamp=str(t)[:19],
+        latest=state["latest"],
+        phase=state["phase"],
+        stale=state["stale"],
+        brief=market(state["quotes"]),
+        picks=picks,
+        plans=plans,
+        signals=len(state["signals"]),
+        unread=len(unread),
+        risk=risk,
+        monitor=monitor,
+        events=upcoming,
+        changes=changes,
+        manual=manual,
+        review=review[0] if review else "",
+        body=notes.get(day, ""),
+        previous=last,
+        prefs=preferences(db),
+        extras=[],
+    )
+    result["flags"] = sorted(flags, key=lambda r: r["level"])
+    return result

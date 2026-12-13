@@ -1,0 +1,63 @@
+import tempfile
+import unittest
+from datetime import datetime
+from unittest.mock import patch
+
+from radar import cockpit35 as cp
+from radar.core import Core
+
+
+class DayDesk(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.c = Core(home.name)
+        self.addCleanup(lambda: self.c.db.close())
+
+    def page(self, op="cockpit35", **params):
+        return cp.request(self.c, op, params)
+
+    def test_sessions(self):
+        for hour, expected in [(9, "before"), (10, "during"), (12, "during"), (15, "after")]:
+            self.assertEqual(cp.period(datetime(2026, 12, 11, hour)), expected)
+        self.assertEqual(cp.period(datetime(2026, 12, 12, 10)), "after")
+        self.c.switch("live")
+        p = self.page()
+        self.assertEqual(p["picks"], [])
+        self.assertEqual(p["flags"][0]["target"], "tools")
+        self.assertIsNone(p["brief"]["ratio"])
+
+    def test_valid_statistics(self):
+        p = self.page()
+        self.assertEqual({r["style"] for r in p["picks"]}, {"短线", "波段"})
+        self.assertEqual(p["brief"]["total"], 48)
+        self.assertEqual(len(p["risk"]["positions"]), 3)
+        self.assertEqual(sorted(f["level"] for f in p["flags"]), [f["level"] for f in p["flags"]])
+        self.assertTrue(p["unread"])
+        self.assertEqual(
+            cp.market([dict(code="600036", prev=1, price=2, volume=100, quality="已过期")])["total"], 0
+        )
+        with patch("radar.cockpit35.focus34.summary", side_effect=ValueError):
+            self.assertTrue(self.page()["picks"])
+
+    def test_change_only_once(self):
+        self.c.mutate("position", dict(code="600519", cost=19, qty=400))
+        self.c.mutate("position", dict(code="600519", cost=19, qty=400))
+        self.c.mutate("position", dict(code="600519", cost=19, qty=0))
+        p = self.page()
+        self.assertEqual([(r["old"], r["qty"]) for r in p["changes"]], [(400, 0), (100, 400)])
+
+    def test_separate_notes_and_home(self):
+        day = self.page()["day"]
+        self.page("note35", day=day, body="样例")
+        with self.assertRaises(ValueError):
+            self.page("note35", day="2021-01-01", body="overwritten")
+        with self.assertRaises(ValueError):
+            self.page("pref35", pins=["<script>"])
+        self.page("pref35", pins=["star", "star"], home="cockpit35")
+        self.c.switch("live")
+        self.assertEqual(self.page()["prefs"]["home"], "home")
+        self.assertFalse(self.page()["body"])
+        self.c.switch("demo")
+        self.assertEqual(self.c.state()["preferences35"]["pins"], ["star"])
+        self.assertEqual(self.page()["body"], "样例")
