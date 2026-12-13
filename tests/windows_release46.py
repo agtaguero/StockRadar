@@ -120,26 +120,22 @@ with host45.reader(file) as f:
     print('Probe regular, links, safe by path, safe by handle, safe directory',
           stat.S_ISREG(st.st_mode), st.st_nlink, host45.safe(file,file.lstat(),private=True),
           host45.safe(file,st,private=True,fd=f.fileno()),host45.safe(probe,probe.lstat(),private=True))
+from radar import win45 as w
+import ctypes as c
+owner,acl,sd = w.P(),w.P(),w.P()
+assert w._by_name(str(file),1,5,c.byref(owner),None,c.byref(acl),None,c.byref(sd))==0
+user=w.P.from_buffer(w._identity()).value
+print("User owns file", bool(w._equal(user,owner)), "Group owns file", bool(w._sid(owner,26)))
+for n in range(c.c_ushort.from_address(acl.value+4).value):
+    ace=w.P()
+    assert w._ace(acl,n,c.byref(ace))
+    kind,flags=(c.c_ubyte*2).from_address(ace.value)
+    principal=ace.value+8
+    role='user' if w._equal(principal,user) else next((k for k in range(1,115) if w._sid(principal,k)), 'unknown')
+    print('Probe ACE',role,kind,flags,hex(w.DWORD.from_address(ace.value+4).value))
+w._free(sd)
 """,
             cwd=portable,
-        )
-        run(
-            "powershell.exe",
-            "-NoProfile",
-            "-Command",
-            """
-$file = Join-Path $env:STOCKRADAR_HOME 'private/check'
-$acl = Get-Acl -LiteralPath $file
-$me = [System.Security.Principal.WindowsIdentity]::GetCurrent()
-$sid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier])
-Write-Output ('User owns file: ' + $sid.Equals($me.User))
-Write-Output ('Group owns file: ' + $sid.IsWellKnown('BuiltinAdministratorsSid'))
-foreach ($rule in $acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])) {
-  $who = $rule.IdentityReference
-  $kind = if ($who.Equals($me.User)) {'User'} elseif ($who.Value -match '^S-1-5-21-') {'Other'} else {$who.Value}
-  Write-Output ($kind + ' ' + $rule.FileSystemRights + ' ' + $rule.AccessControlType)
-}
-""",
         )
         run(
             portable / "runtime/python.exe",
