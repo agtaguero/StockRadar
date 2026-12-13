@@ -88,6 +88,8 @@ class WindowsHost(unittest.TestCase):
 
 
 class WindowsRelease(unittest.TestCase):
+    version = safety41.VERSION
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -96,14 +98,13 @@ class WindowsRelease(unittest.TestCase):
         mocked = patch.object(signature45, "PUBLIC_KEY", key.public_key().public_bytes_raw())
         mocked.start()
         self.addCleanup(mocked.stop)
-        self.version = safety41.VERSION
         self.files = [self.folder / n for n in signature45.filenames(self.version, windows=True)]
         for i, f in enumerate(self.files):
             f.write_bytes(b"fake" + bytes([i]))
         self.manifest = self.files[0].with_suffix(".json")
         self.data = release.metadata(self.folder, self.version, windows=True)
         self.commit = "a" * 40
-        self.raw = release.build_manifest(self.data, self.commit, key, windows=True)
+        self.raw = release.build_manifest(self.data, self.commit, key, self.version, windows=True)
         self.manifest.write_bytes(self.raw)
         self.key = key
 

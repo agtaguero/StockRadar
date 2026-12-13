@@ -1,5 +1,7 @@
 import json
+import os
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,16 +18,27 @@ def prepare(path):
     c.db.close()
 
 
-with tempfile.TemporaryDirectory() as h:
+with tempfile.TemporaryDirectory() as h, ExitStack() as stack:
     base = Path(h)
     folder = base / "分盘"
     folder.mkdir()
     pack = base / "one.srb"
     log = base / "diagnostics.json"
-    latest = base / "new.json"
-    latest.write_text(
-        json.dumps(dict(product="StockRadar", version="4.10.0", arch="amd64", sha256="a" * 64))
-    )
+    if os.name == "nt":
+        # Windows must reject Linux metadata, including the old unsigned
+        # manifest used to test the Linux upgrade notice below.
+        from test_windows45 import WindowsRelease
+
+        release = WindowsRelease()
+        stack.callback(release.doCleanups)
+        release.version = "4.10.0"
+        release.setUp()
+        latest = release.manifest
+    else:
+        latest = base / "new.json"
+        latest.write_text(
+            json.dumps(dict(product="StockRadar", version="4.10.0", arch="amd64", sha256="a" * 64))
+        )
 
     def save(parent, title, default, ext):
         return str(log if ext == ".json" else pack)
