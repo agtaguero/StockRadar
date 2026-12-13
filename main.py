@@ -26,6 +26,7 @@ from radar import (
     paper16,
     plan19,
     scanner,
+    schedule31,
     service16,
     service17,
     service18,
@@ -147,6 +148,7 @@ class Bridge(QObject):
             faults=self.services.faults,
             scan=self.scan,
             closing=self.close_schedule.summary(),
+            scheduleAlerts31=schedule31.alert_count(self.core.db) if self.core.mode == "live" else 0,
             marketTime=self.list_time or "",
         )
 

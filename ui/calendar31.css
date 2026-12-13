@@ -1,0 +1,102 @@
+#calendar31View {
+  --c31-pad:18px;
+  --c31-gap:var(--gap);
+  --tone:#85b8ff;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--c31-gap);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere
+}
+#calendar31View small {color:#a0b2ca}
+#calendar31View .empty {gap:10px}
+.c31-line {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
+.c31-overview {background:linear-gradient(110deg,#193453,var(--panel) 34%)}
+.c31-summary {display:grid;grid-template-columns:1.32fr repeat(4,1fr);padding:14px 0}
+.c31-summary>div {padding-inline:var(--c31-pad);display:grid;align-content:center;gap:3px}
+.c31-summary>div+div {border-left:1px solid #273851}
+.c31-summary strong {font-size:20px;font-weight:600}
+.c31-summary>div:first-child strong {color:var(--tone);font-size:25px}
+.c31-meter {height:4px;border-radius:4px;background:#283b55}
+.c31-meter i {display:block;border-radius:inherit;background:var(--tone);height:100%}
+.c31-bars {--tone:#58d4b2}
+.c31-stock {--tone:#f5bd70}
+.c31-value {--tone:#b69afe}
+.c31-report {--tone:#5dd2ea}
+.c31-scope {padding:9px var(--c31-pad);border-top:1px solid var(--line)}
+.c31-scope b {font-size:13px;font-weight:500;color:#d6e5f8}
+#c31Code {width:92px;height:35px;font-size:13px}
+.c31-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:var(--c31-gap)}
+.c31-calendar,.c31-trend {display:flex;flex-direction:column;gap:10px;padding:var(--c31-pad)}
+.c31-picker {gap:8px}
+.c31-picker select,.c31-picker .btn {height:31px;font-size:13px;padding:4px 9px}
+.c31-picker .link {margin-left:4px}
+.c31-week,.c31-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.c31-days {flex:1;grid-auto-rows:minmax(50px,1fr)}
+.c31-full {--ink:#70e1bb;--tile:#153637}
+.c31-part {--ink:#ffcd7a;--tile:#372f24}
+.c31-none {--ink:#ff98a4;--tile:#362633}
+.c31-off {--ink:#93a5be;--tile:#172235}
+.c31-cell {position:relative;flex-direction:column;gap:0;border:1px solid transparent;border-radius:7px;
+  font-size:12px;background:var(--tile);color:var(--ink);line-height:1.4}
+.c31-cell b {font-size:14px;font-weight:500;color:#ebf4ff}
+.c31-cell:disabled {opacity:1;background:#0e1826}
+.c31-cell:disabled b {color:#8ca0ba}
+.c31-cell:enabled:hover,.c31-cell[aria-pressed=true] {border-color:#87bfff;color:var(--ink)}
+.c31-cell[aria-pressed=true] {box-shadow:inset 0 0 0 1px #87bfff;background:#1d3d62}
+.c31-cell:focus-visible {outline-offset:2px}
+.c31-key {min-height:21px;gap:8px}
+.c31-key small[class]::before {content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--ink);margin-right:5px}
+.c31-trend .empty {margin:auto}
+.c31-trend .empty .c31-line,.c31-pager {justify-content:center}
+#c31Chart {flex:1;display:grid;grid-template-rows:repeat(5,1fr);gap:8px}
+#c31Chart:focus-visible {outline:1px solid var(--blue);outline-offset:4px}
+.c31-track {display:grid;align-items:center;grid-template-columns:62px minmax(0,1fr) 61px;gap:14px;min-height:42px;font-size:13px;color:#ccdaee}
+.c31-track b {text-align:right;color:var(--tone);font-weight:600;font-size:14px}
+.c31-spark {height:75%;position:relative;cursor:crosshair;color:var(--tone);background:linear-gradient(transparent 49%,#29394e 49% 51%,transparent 51%);border-block:1px solid #273750}
+.c31-spark svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.c31-spark::before,.c31-spark i {position:absolute;left:var(--c31-x);pointer-events:none}
+.c31-spark::before {content:"";border-left:1px dashed #8babbf;top:-5px;bottom:-5px}
+.c31-spark i {top:var(--c31-y);width:7px;height:7px;background:currentColor;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--panel)}
+.c31-heading,.c31-pager,.c31-help {padding:13px var(--c31-pad)}
+.c31-pager {border-top:1px solid var(--line)}
+.c31-table {table-layout:fixed;white-space:normal}
+.c31-table :is(td,th) {padding:6px;text-align:center;width:7%}
+.c31-table td {height:44px;user-select:text}
+.c31-table :is(td,th):first-child {width:12%}
+.c31-table :is(td,th):nth-child(6) {width:31%;text-align:left}
+.c31-table :is(td,th):nth-child(7) {width:18%}
+.c31-table :is(td,th):last-child {width:11%}
+.c31-table .link+.link {margin-left:12px}
+.c31-yes {color:#6fd7b4}
+.c31-no {color:#ff939a}
+.c31-help {font-size:13px;color:#b3c5dc;line-height:1.7}
+.c31-help summary {cursor:pointer;color:#8dbbff}
+.c31-help p {margin-top:7px;user-select:text}
+@media(max-width:1220px),(max-height:790px){
+  #calendar31View {--c31-pad:12px;--c31-gap:10px}
+  #calendar31View :is(.btn,.link) {font-size:12px}
+  #calendar31View .btn {padding:6px 9px}
+  #calendar31View h2 {font-size:15px}
+  #calendar31View small {font-size:11px}
+  #calendar31View .seg button {padding:4px 9px}
+  .c31-line {gap:5px 8px}
+  #c31Code {height:31px;width:80px}
+  .c31-summary {padding:9px 0}
+  .c31-summary>div {gap:1px}
+  .c31-summary strong {font-size:17px}
+  .c31-summary>div:first-child strong {font-size:21px}
+  .c31-scope {padding-block:6px}
+  .c31-scope b {font-size:12px}
+  .c31-calendar,.c31-trend {gap:7px}
+  .c31-picker {gap:5px}
+  .c31-picker select {padding:3px 5px;font-size:12px}
+  .c31-week,.c31-days {gap:4px}
+  .c31-days {grid-auto-rows:minmax(41px,1fr)}
+  .c31-cell {font-size:11px;border-radius:5px}
+  .c31-cell b,.c31-track b {font-size:13px}
+  .c31-track {font-size:12px;min-height:34px;gap:8px;grid-template-columns:50px minmax(0,1fr) 54px}
+  .c31-heading,.c31-help {padding-block:8px}
+  .c31-table :is(td,th) {font-size:12px;padding:4px;height:31px}
+  .c31-table td {height:38px}
+}

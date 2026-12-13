@@ -1,4 +1,4 @@
-"""Manual watchlist and position refresh. Only the owner thread writes to SQLite."""
+"""Watchlist and position refresh. Only the owner thread writes to SQLite."""
 
 import re
 import sqlite3
@@ -13,6 +13,7 @@ from . import (
     funds28,
     quality,
     quality30,
+    schedule31,
     statements28,
     timing,
 )
@@ -20,8 +21,9 @@ from .core import tick_bar
 
 JOB = "refresh30"
 JOBS = {JOB}
-OPERATIONS = {"quality30", JOB, "retryRefresh30", "stopRefresh30"}
+OPERATIONS = {"quality30", JOB, "retryRefresh30", "stopRefresh30"} | schedule31.OPERATIONS
 INTERVAL = 0.65
+_WRITE_ERROR = "更新中断，记录未能完整保存，请检查磁盘空间和写入权限后重新打开行情库"
 _ORDER = ("quote", "bars", "stock", "value", "report")
 _SOURCES = {
     "quote": "公开报价",
@@ -50,7 +52,8 @@ def setup(db):
             date TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
             reason TEXT NOT NULL DEFAULT '', checked TEXT NOT NULL DEFAULT '',
             PRIMARY KEY(run,code,kind))""")
-        # A restart never resumes network work without a fresh manual request.
+        schedule31.setup(db)
+        # Interrupted batches must not resume automatically after a restart.
         for (key,) in db.execute("SELECT id FROM refresh30_runs WHERE state='running'").fetchall():
             _finish(db, key, "stopped", "上次更新中断")
 
@@ -74,6 +77,7 @@ def _finish(db, key, state, reason):
             "UPDATE refresh30_runs SET state=?,note=?,ended=? WHERE id=? AND state='running'",
             (state, note, now, key),
         )
+        schedule31.finish(db, key, state, counts, now)
     return note
 
 
@@ -84,19 +88,30 @@ def _id(value):
 
 
 def _history(db, key):
+    if key is not None:
+        key = _id(key)
+    # A still-visible reminder can outlive the journal's 30-row selector.
     runs = [
         dict(r)
-        for r in db.execute("""SELECT r.*, COUNT(*) AS total,
+        for r in db.execute(
+            """WITH recent AS (
+                SELECT id FROM refresh30_runs ORDER BY id DESC LIMIT 30
+            ), selected AS (
+                SELECT id FROM recent UNION SELECT run FROM schedule31
+                WHERE run=? AND ((issue=1 AND dismissed=0) OR run=(SELECT MAX(run) FROM schedule31))
+            )
+            SELECT r.*, COUNT(*) AS total,
                 SUM(i.status IN ('ok','missing','failed')) AS completed,
                 SUM(i.status='ok') AS ok, SUM(i.status='missing') AS missing,
                 SUM(i.status='failed') AS failed, SUM(i.status='skipped') AS skipped
-            FROM (SELECT * FROM refresh30_runs ORDER BY id DESC LIMIT 30) AS r
-            JOIN refresh30_items AS i ON i.run=r.id GROUP BY r.id ORDER BY r.id DESC""")
+            FROM selected JOIN refresh30_runs AS r ON r.id=selected.id
+            JOIN refresh30_items AS i ON i.run=r.id GROUP BY r.id ORDER BY r.id DESC""",
+            (key,),
+        )
     ]
     if key is None:
         chosen = runs[0] if runs else None
     else:
-        key = _id(key)
         chosen = next((r for r in runs if r["id"] == key), None)
         if not chosen:
             raise ValueError("当前行情库最近 30 次更新中没有该批次")
@@ -111,6 +126,10 @@ def _history(db, key):
         )
     ]
     return runs, dict(chosen, items=items)
+
+
+class _EmptyPlan(ValueError):
+    pass
 
 
 def _plan(core, scope, retry):
@@ -139,8 +158,8 @@ def _plan(core, scope, retry):
     ]
     if not tasks:
         if wanted is not None:
-            raise ValueError("当前范围内没有可重试的项目")
-        raise ValueError("所选范围暂无可更新的沪深股票")
+            raise _EmptyPlan("当前范围内没有可重试的项目")
+        raise _EmptyPlan("所选范围暂无可更新的沪深股票")
     return scope, tasks
 
 
@@ -350,6 +369,8 @@ class Desk:
         self.key = None
         self.scope = self.target = ""
         self.progress = ""
+        self.automatic = self.tracked = False
+        self.poll_error = None
 
     def _close(self, state, reason):
         try:
@@ -358,22 +379,79 @@ class Desk:
         except sqlite3.Error:
             # Even a full or read-only disk must not strand the UI in a busy
             # state or prevent the application from closing the current store.
-            return "更新中断，记录未能完整保存，请检查磁盘空间和写入权限后重新打开行情库"
+            return _WRITE_ERROR
         finally:
             self.owner = self.key = None
             self.progress = ""
+            self.automatic = self.tracked = False
 
     def detach(self):
         """Bridge.stop() calls this before closing the current store."""
+        if self.owner is not None and JOB in self.b.jobs:
+            self.b.jobs[JOB].set()
         self._close("stopped", "退出或切库，更新已停止")
 
-    def request(self, op, x):
-        from .services import BLOCKING
+    def _changed(self):
+        return dict(scheduleChanged31=True, scheduleAlerts31=schedule31.alert_count(self.b.core.db))
 
+    def _outside_session(self, t):
+        return self.automatic and (self.target != str(t.date()) or t.hour < 15)
+
+    def poll(self, t):
+        b = self.b
+        if b.core.mode != "live":
+            return
+        if t.tzinfo:
+            t = t.astimezone(timing.CST).replace(tzinfo=None)
+        if self._outside_session(t) and JOB in b.jobs:
+            b.jobs[JOB].set()
+        if schedule31.busy(b):
+            return
+        db = b.core.db.connection
+        try:
+            plan = schedule31.due(db, t)
+            if not plan:
+                return
+            scope, retry, allow_retry = plan
+            try:
+                self._start(scope, retry, t, automatic=True, allow_retry=allow_retry)
+            except _EmptyPlan:
+                if retry is not None:
+                    # All failed items have left the eligible pool. Keep the
+                    # reminder but do not silently query them if they return.
+                    schedule31.cancel_retry(db, retry)
+                    b.send(**self._changed())
+                return
+            self.poll_error = None
+        except (sqlite3.Error, ValueError):
+            # Never propagate exception text from a worker, proxy or local
+            # file to the timer, toasts or persisted application logs.
+            if self.poll_error != t.date():
+                self.poll_error = t.date()
+                b.send(
+                    scheduleChanged31=True, message="收盘自动更新未能启动，请检查更新记录和本地存储权限"
+                )
+
+    def request(self, op, x):
         b = self.b
         core = b.core
         db = core.db.connection
         scope = x.get("scope", "all")
+        if op in schedule31.OPERATIONS:
+            if op != "schedule31" and core.mode != "live":
+                raise ValueError("请切换到联网行情库后操作")
+            if op == "saveSchedule31":
+                schedule31.save(db, x)
+                b.send(**self._changed())
+            elif op == "dismissSchedule31":
+                schedule31.dismiss(db, _id(x.get("id")))
+                b.send(**self._changed())
+            elif op == "retrySchedule31":
+                retry = _id(x.get("id"))
+                if not schedule31.alert(db, retry):
+                    raise ValueError("该提醒已处理，请重新检查")
+                self._start(scope, retry, timing.now())
+            return schedule31.snapshot(self)
         if op == "quality30":
             result = quality30.snapshot(core, scope)
             runs, run = _history(db, x.get("id"))
@@ -387,12 +465,23 @@ class Desk:
                 jobs=list(b.jobs),
             )
         if op == "stopRefresh30":
+            if "id" in x and _id(x["id"]) != self.key:
+                raise ValueError("该批次已结束，请重新检查")
             if JOB in b.jobs:
                 b.jobs[JOB].set()
                 self.progress = "正在停止，保留已完成项目"
             return dict(jobs=list(b.jobs), id=self.key)
         if op not in (JOB, "retryRefresh30") or core.mode != "live":
             raise ValueError("请切换到联网行情库后手动更新")
+        retry = _id(x.get("id")) if op == "retryRefresh30" else None
+        return self._start(scope, retry, timing.now())
+
+    def _start(self, scope, retry, clock, *, automatic=False, allow_retry=False):
+        from .services import BLOCKING
+
+        b = self.b
+        core = b.core
+        db = core.db.connection
         if (
             BLOCKING
             | {
@@ -408,21 +497,21 @@ class Desk:
             }
         ).intersection(b.jobs):
             raise ValueError("请等待当前行情更新或研究任务结束")
-        retry = _id(x.get("id")) if op == "retryRefresh30" else None
         scope, tasks = _plan(core, scope, retry)
-        clock = timing.now()
         target = center17.latest(clock)
         with db:
             key = db.execute(
                 "INSERT INTO refresh30_runs(scope,target,started,retry) VALUES(?,?,?,?)",
                 (scope, target, clock.isoformat(" ", timespec="seconds"), retry),
             ).lastrowid
+            tracked = schedule31.claim(db, key, target, retry, automatic, allow_retry)
             db.executemany(
                 "INSERT INTO refresh30_items(run,code,kind) VALUES(?,?,?)",
                 ((key, code, kind) for code, kind in tasks),
             )
         self.owner, self.key = core.db, key
         self.scope, self.target = scope, target
+        self.automatic, self.tracked = automatic, tracked
         self.progress = f"准备查询 {len(tasks)} 项"
         try:
             b.hub.run(JOB, lambda token, post: _work(tasks, target, token, post))
@@ -431,7 +520,12 @@ class Desk:
             if token:
                 token.set()
             self._close("failed", "更新任务未能启动")
+            if tracked:
+                b.send(**self._changed())
+                raise ValueError("收盘归档未能启动，请检查更新记录") from None
             raise
+        if tracked:
+            b.send(**self._changed())
         return dict(jobs=list(b.jobs), id=key)
 
     def _item(self, data):
@@ -462,6 +556,9 @@ class Desk:
             b.jobs.pop(name)
             self.detach()
             return
+        if self._outside_session(timing.now()):
+            token.set()
+        cancelled = token.is_set()
         try:
             if event == "check":
                 code, progress, ready, allowed = arg
@@ -482,11 +579,19 @@ class Desk:
             token.set()
             event = "error"
         del b.jobs[name]
-        if event != "done":
-            state, reason = "failed", "更新中断，已保留完成项目"
-        elif token.is_set():
+        if cancelled:
             state, reason = "stopped", "更新已停止"
+        elif event != "done":
+            state, reason = "failed", "更新中断，已保留完成项目"
         else:
             state, reason = "done", "更新结束"
+        key, tracked = self.key, self.tracked
         note = self._close(state, reason)
-        b.send(refreshDone30=True, refreshNote30=note, jobs=list(b.jobs), state=b.snapshot())
+        extra = {}
+        if tracked:
+            extra = self._changed()
+            if state != "stopped" and schedule31.alert(b.core.db.connection, key):
+                extra["message"] = f"收盘归档有未成功项，请查看更新提醒 · {note}"
+            elif note == _WRITE_ERROR:
+                extra["message"] = note
+        b.send(refreshDone30=True, refreshNote30=note, jobs=list(b.jobs), state=b.snapshot(), **extra)

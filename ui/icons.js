@@ -1,5 +1,7 @@
 'use strict';
 const paths = {
+ schedule31:'M3 3v6h6M3 9a9 9 0 1 1 .6 7M12 7v5l3.5 2',
+ calendar31:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M8 3v4m8-4v4M8 15l3 3 5-5',
  quality30:'M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM8.5 11.5l2.5 2.5 5-5',
  history30:'M4 6v5h5M4 11a8.5 8.5 0 1 1 1.5 6M12 7v5l3 2',
  joint30:'M3 4v16h18M6 15l5-6 4 3 6-8M6 9l4 5 6-8 5 6',

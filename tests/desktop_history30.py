@@ -93,12 +93,14 @@ SCRIPT = r"""
 """
 
 
-if __name__ == "__main__":
+def run_offline(script):
     with (
         tempfile.TemporaryDirectory() as folder,
         patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector,
         patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch("radar.flowfeeds28.urlopen", side_effect=AssertionError("network")) as flow,
+        patch("radar.statements28._read", side_effect=AssertionError("network")) as finance,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder
@@ -129,7 +131,7 @@ if __name__ == "__main__":
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(SCRIPT))
+        QTimer.singleShot(800, lambda: page.runJavaScript(script))
         QTimer.singleShot(1000, poll)
         QTimer.singleShot(45000, win.quit)
         app.exec()
@@ -137,4 +139,10 @@ if __name__ == "__main__":
         feed.assert_not_called()
         sector.assert_not_called()
         calendar.assert_not_called()
-        print("desktop_history30 OK")
+        flow.assert_not_called()
+        finance.assert_not_called()
+
+
+if __name__ == "__main__":
+    run_offline(SCRIPT)
+    print("desktop_history30 OK")

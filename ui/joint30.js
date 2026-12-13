@@ -23,7 +23,8 @@
   let state;
   window.resetJoint30=()=>{
     state={data:null,draft:null,report:null,view:'setup',panel:'signal',loading:false,running:false,stopping:false,
-      pending:null,progress:'',request:0,error:'',note:'',sample:null,query:null,deal:'fills',page:1,feesOpen:innerHeight>=860};
+      pending:null,progress:'',request:0,error:'',note:'',sample:null,query:null,deal:'fills',page:1,feesOpen:innerHeight>=860,
+      checking:false,preview:null};
     root()?.replaceChildren();
   };
   window.resetJoint30();
@@ -33,6 +34,7 @@
     return {start,end,pool,codes:Array.isArray(codes)?codes.join(', '):codes||'',capital,maxPositions,costs,strategy,extra};
   }
   function setScope(s,params){
+    s.preview=null;
     const x=s.draft,rule=params.strategy||params.rule,extra=params.extra;
     if(rule||extra?.length){
       if(!window.canJoint30({rule,extra:extra||[]}))throw Error('请核对技术买入条件，另选 1 至 10 条受支持的资金或基本面条件。');
@@ -71,6 +73,7 @@
     if(s.report)choices.report='报告 #'+s.report.id;
     const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('模拟库 · 虚构数据','wait');
     const actions=s.view==='setup'?act('reset','恢复默认')+
+      act('checkRange',icon('calendar31')+'检查可用区间','btn','',!s.data.last||s.data.first>=s.data.last)+
       `<button class="primary" type="submit" form="joint30Form" ${s.data.last&&s.data.first<s.data.last?'':'disabled'}>${icon('joint30')}开始联合回测</button>`:
       s.view==='report'?act('repeat',icon('undo')+'沿用参数','btn'):'';
     return row(tabs('view',choices,s.view)+badge,actions);
@@ -135,11 +138,77 @@
       <small>1 基点 = 0.01%。按持仓上限等额分配，同日按代码升序尝试买入。开盘涨停不买，跌停不卖。未成交卖单逐日重试。</small>
     </details>`;
   }
+  function spanText(p){
+    return p?esc(p.start)+(p.start===p.end?'':' 至 '+esc(p.end))+' · '+p.days+' 日':'暂无连续区间';
+  }
+  function rangeDay(point){
+    return point.date+'　'+point.available+' / '+point.total+' 只可判断';
+  }
+  function previewPanel(s){
+    const r=s.preview;
+    if(!r)return '';
+    const c=r.coverage, p=r.params, days=r.daily, best=r.suggested;
+    const same=best&&best.start===p.start&&best.end===p.end;
+    const link=g=>act('calendar',esc(g.code)+' · 首日日历'+icon('right',13),'link',g.code+'|'+g.start);
+    const blocks=[];
+    for(const d of days){
+      const type=d.available===d.total?'full':d.available?'part':'none';
+      if(blocks.at(-1)?.type===type)blocks.at(-1).length++;
+      else blocks.push({type,length:1});
+    }
+    const n=days.length-1;
+    const breakdown=(t,a)=>`<div><span>${t}</span><b>${count(a)} / ${count(c.total)}</b></div>`;
+    return `<section id="j31Preview" class="panel j30-card">
+      ${row(heading('calendar31','可用区间')+tag(p.poolName+' · '+p.codes.length+' 只')+
+        '<small>仅检查数据，不生成回测报告</small>',act('hideRange','收起结果'))}
+      <div class="j31-stats">
+        <div><small>联合覆盖率</small><strong>${pct(c.coveragePct)}</strong><small>${count(c.available)} / ${count(c.total)} 个样本</small></div>
+        <div><small>全池可判断</small><strong>${r.fullDays} 日</strong><small>所选股票均能判断</small></div>
+        <div><small>部分可判断</small><strong>${r.partialDays} 日</strong><small>部分股票缺少数据</small></div>
+        <div><small>全部缺数据</small><strong>${r.emptyDays} 日</strong><small>当天没有可用样本</small></div>
+      </div>
+      <div>
+        <div id="j31Strip" tabindex="0" role="slider" aria-label="逐日可判断股票，使用左右方向键查看" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${n}" aria-valuetext="${esc(rangeDay(days[n]))}">
+          ${blocks.map(b=>`<i class="j31-${b.type}" style="flex:${b.length}"></i>`).join('')}<b></b>
+        </div>
+        <div class="j30-row"><small>${esc(p.start)}</small><div class="grow"></div><span id="j31Point">${esc(rangeDay(days[n]))}</span><div class="grow"></div><small>${esc(p.end)}</small></div>
+      </div>
+      <div class="j31-range">
+        <div>${best?'最长全池连续区间　<b>'+spanText(best)+'</b>':'未找到连续两个交易日全池均可判断的区间'}
+          <small>${best?(same?'已覆盖所选全部交易日。':'采用后只更改起止日，仍需手动启动回测。'):
+            r.longestAny?'每天至少一只可判断的最长区间　'+spanText(r.longestAny):'请先在交易日收盘后积累档案，补采数据不能提前用于过去的信号。'}</small>
+        </div>
+        ${best&&!same?act('useRange','采用此区间','btn'):!best?act('quality','检查数据质量','btn'):tag('当前区间','good')}
+      </div>
+      <details id="j31Breakdown"><summary>${icon('down',15)}逐项覆盖与缺口　<small>${r.gaps.length?'有 '+r.gaps.length+' 段缺口':'无缺口'}</small></summary>
+        <div class="j31-factors">${breakdown('技术买入',c.technical)}${c.factors.map(f=>breakdown(term(f),f.available)).join('')}</div>
+        ${r.first?`<small>首个可用日 ${esc(r.first)}　·　最近可用日 ${esc(r.last)}　·　至少一只可判断的最长区间 ${spanText(r.longestAny)}</small>`:''}
+        ${r.gaps.length?`<div class="j31-gaps">${r.gaps.map(g=>row('<span>'+spanText(g)+'</span><small>缺 '+count(g.missing)+' 个样本</small>',link(g))).join('')}</div>`:''}
+        <small>每只股票每个交易日计一个样本。技术买入和所选附加条件均可判定才计入覆盖，未达到买入阈值也能计入。${r.gaps.length?'点击代码查看该段首日第一只缺项股票的基础资料。技术指标预热不足也可能影响判断。':''}</small>
+      </details>
+    </section>`;
+  }
+  function rangeCursor(i){
+    const days=state.preview?.daily,bar=$('j31Strip');
+    if(!bar||!days)return;
+    i=Math.min(days.length-1,Math.max(0,i));
+    const label=rangeDay(days[i]);
+    $('j31Point').textContent=label;
+    bar.setAttribute('aria-valuenow',i);
+    bar.setAttribute('aria-valuetext',label);
+    bar.lastElementChild.style.left=(i+.5)*100/days.length+'%';
+  }
+  function invalidate(s){
+    if(!s.preview)return;
+    s.preview=null;
+    $('j31Preview')?.remove();
+  }
   function setup(s){
     const empty=!s.data.last||s.data.first>=s.data.last;
     return `<form id="joint30Form">
       ${empty?`<div class="notice j30-warn">${row('需要至少两个交易日的有效收盘日线。请先更新或导入历史行情。',act('quality','检查数据质量')+act('bars','日线更新'))}</div>`:''}
       ${s.note?`<div class="notice">${esc(s.note)}</div>`:''}
+      ${previewPanel(s)}
       <div class="j30-cols">${technical(s)}${range(s)}</div>
       ${conditions(s)}${costFields(s)}
     </form>`;
@@ -387,9 +456,9 @@
     const warning=s.error?`<div class="notice j30-warn" role="alert">${row(esc(s.error),s.data?act('dismiss','关闭'):act('retry','重新读取'))}</div>`:'';
     if(!s.data)return warning||'<div class="empty">正在读取股票池和历史报告…</div>';
     if(s.running)return warning+`<section class="panel j30-card">
-      ${row(heading('joint30','联合回测进行中'),act('stop',s.stopping?'正在停止…':'停止回测','btn','',s.stopping))}
+      ${row(heading('joint30',s.checking?'正在检查可用区间':'联合回测进行中'),act('stop',s.stopping?'正在停止…':s.checking?'停止检查':'停止回测','btn','',s.stopping))}
       ${progress(s)}
-      <small>可切换页面，计算完成后自动保存。停止后不会保存未完成的报告。</small>
+      <small>${s.checking?'正在逐日核对技术买入条件和每一项附加指标。完成后保留当前设置，不生成报告。':'可切换页面，计算完成后自动保存。停止后不会保存未完成的报告。'}</small>
     </section>`;
     return `${warning}<div class="j30-body" ${s.loading?'inert':''}>${toolbar(s)}
       ${s.view==='setup'?setup(s):s.view==='history'?history(s):report(s)}</div>`;
@@ -449,7 +518,7 @@
       if(s!==state)return;
       const open=params.id&&!data.busy?await getReport(s,params.id):null;
       return ()=>{
-        s.data=data;s.running=data.busy;s.progress=data.progress||'';
+        s.data=data;s.running=data.busy;s.checking=data.checkingRange31;s.progress=data.progress||'';
         if(!s.draft)s.draft=draft(data.defaults);
         if(!s.draft.start&&!s.draft.end&&data.last)Object.assign(s.draft,{start:data.defaults.start,end:data.defaults.end});
         if(open)open();
@@ -464,21 +533,29 @@
       s.progress=msg.jointProgress30;
       if($('j30Progress'))$('j30Progress').outerHTML=progress(s);
     }
+    if(msg.refreshDone30||msg.financeDone28||msg.fundsNote28)invalidate(s);
     if(msg.jointReady30&&s.running){
-      s.running=false;s.stopping=false;
-      const params=s.pending||{id:msg.jointId30};
+      s.running=false;s.stopping=false;s.checking=false;
+      const pending=s.pending,params=pending||{id:msg.jointId30};
       s.pending=null;
+      if(msg.checkedRange31){
+        s.preview=msg.range31||null;
+        if(!pending){
+          s.error=msg.jointError30||(!msg.range31&&msg.message)||'';
+          return draw(s,'top');
+        }
+      }
       return window.enterJoint30({...params,message:msg.jointError30||(!msg.jointId30&&msg.message)});
     }
     if(msg.state&&root()&&!s.data&&!s.loading)window.enterJoint30();
   };
-  async function run(s){
-    s.error='';s.note='';s.progress='';s.running=true;s.stopping=false;
+  async function run(s,checking=false){
+    s.error='';s.note='';s.progress='';s.running=true;s.stopping=false;s.checking=checking;s.preview=null;
     draw(s,'top');
-    try{await ui().call('runJoint30',structuredClone(s.draft));}
+    try{await ui().call(checking?'checkRange31':'runJoint30',structuredClone(s.draft));}
     catch(e){
       if(s!==state||!s.running)return;
-      s.running=false;fail(s,e);
+      s.running=false;s.checking=false;fail(s,e);
     }
   }
 
@@ -491,6 +568,7 @@
   document.addEventListener('input',e=>{
     const t=e.target,s=state;
     if(!t.closest('#joint30Form')||s.running||s.loading||t.tagName==='SELECT')return;
+    invalidate(s);
     const x=s.draft,k=t.name,v=t.type==='number'&&t.value!==''?t.valueAsNumber:t.value;
     if(k==='value')x.extra[Number(t.closest('[data-index]').dataset.index)].value=v;
     else if(Object.hasOwn(fees,k))x.costs[k]=v;
@@ -503,6 +581,7 @@
     if(t.id==='j30Code')return query(s,{code:t.value});
     if(t.id==='j30Day')return query(s,{day:t.value});
     if(!t.closest('#joint30Form'))return;
+    invalidate(s);
     const x=s.draft;
     if(t.name==='strategy'){
       x.strategy=structuredClone(s.menu[Number(t.value)]);
@@ -527,12 +606,23 @@
     if(!state.running&&!state.loading)run(state);
   });
   document.addEventListener('pointermove',e=>{
+    const strip=e.target.closest('#j31Strip');
+    if(strip){
+      const r=strip.getBoundingClientRect();
+      return rangeCursor(Math.floor((e.clientX-r.left)*state.preview.daily.length/r.width));
+    }
     const svg=e.target.closest('#j30Chart');
     if(!svg)return;
     const rect=svg.getBoundingClientRect();
     cursor((e.clientX-rect.left)/rect.width*(state.report.run.curve.length-1));
   });
   document.addEventListener('keydown',e=>{
+    if(e.target.id==='j31Strip'){
+      const n=Number(e.target.getAttribute('aria-valuenow'));
+      const keys={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:state.preview.daily.length-1};
+      if(Object.hasOwn(keys,e.key)){e.preventDefault();rangeCursor(keys[e.key]);}
+      return;
+    }
     if(e.target.id!=='j30Chart')return;
     const n=Number(e.target.getAttribute('aria-valuenow'));
     const key={ArrowRight:n+1,ArrowLeft:n-1,Home:0,End:state.report.run.curve.length-1};
@@ -551,7 +641,21 @@
     if(s.running)return;
     const x=s.draft;
     s.error='';
+    if(['reset','dates','remove','add','repeat','hideRange'].includes(k))invalidate(s);
     switch(k){
+      case 'checkRange':if($('joint30Form').reportValidity())return run(s,true);return;
+      case 'hideRange':return draw(s,'top');
+      case 'useRange':{
+        const best=s.preview?.suggested;
+        if(!best)return;
+        x.start=best.start;x.end=best.end;invalidate(s);
+        s.note='已采用 '+x.start+' 至 '+x.end+'。核对其余设置后可开始联合回测。';
+        return draw(s,'top');
+      }
+      case 'calendar':{
+        const [code,day]=v.split('|');
+        return ui().navigate('calendar31',{code,day});
+      }
       case 'retry':return window.enterJoint30();
       case 'dismiss':return draw(s);
       case 'view':s.view=v;return draw(s,'top');

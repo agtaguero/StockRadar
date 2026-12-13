@@ -253,8 +253,8 @@ def _events(db, mode, code, start, warmup, end, cutoff):
     )
 
 
-def snapshots_db(db, mode, codes, days, cancel=None, *, window=True):
-    """One indexed read per stock. Omit the lookback with False or keep only net5 with 5."""
+def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None):
+    """Use one _clock(mode) result across batches. Pass False or 5 to limit the lookback."""
     if window is True:
         depth = _MAX_WINDOW
     elif window is False:
@@ -263,7 +263,7 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True):
         depth = 5
     else:
         raise ValueError("资金回看窗口无效")
-    clock, latest = _clock(mode)
+    clock, latest = as_of or _clock(mode)
     dates = sorted({statements28._day(d) for d in days})
     eligible = {d for d in dates if d <= latest and trading.is_session(date.fromisoformat(d))}
     if eligible:

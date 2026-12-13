@@ -13,7 +13,7 @@ from .statements28 import STOCK
 
 JOB = "joint30"
 JOBS = {JOB}
-OPERATIONS = {JOB, "runJoint30", "stopJoint30", "reportJoint30", "pageJoint30"}
+OPERATIONS = {JOB, "runJoint30", "checkRange31", "stopJoint30", "reportJoint30", "pageJoint30"}
 _POOLS = dict(local="本地股票", watch="我的自选", positions="手动持仓", custom="指定代码")
 _FILTERS = dict(matched="M", unmatched="U", missing="X", all="MUX")
 _PAGE = 20
@@ -301,6 +301,7 @@ class Desk:
         self.b = bridge
         self.store = self.params = None
         self.progress = ""
+        self.checking_range = False
 
     def request(self, op, x):
         if not isinstance(x, dict):
@@ -308,7 +309,12 @@ class Desk:
         b = self.b
         if op == JOB:
             busy = JOB in b.jobs
-            return dict(options(b.core), busy=busy, progress=self.progress if busy else "")
+            return dict(
+                options(b.core),
+                busy=busy,
+                checkingRange31=busy and self.checking_range,
+                progress=self.progress if busy else "",
+            )
         if op == "stopJoint30":
             if JOB in b.jobs:
                 b.jobs[JOB].set()
@@ -317,17 +323,21 @@ class Desk:
             return report(b.core.db.connection, x.get("id"))
         if op == "pageJoint30":
             return page(b.core.db.connection, x)
-        if op != "runJoint30":
+        if op not in ("runJoint30", "checkRange31"):
             raise ValueError("未知联合回测操作")
         others = {"backtest16", "detail", "financeFetch28", "fetchFunds28"}
         if (BLOCKING | JOBS | others).intersection(b.jobs) or b.services.scanner_active():
             raise ValueError("行情更新或研究任务正在进行，请稍后再回测")
         params = prepare(b.core, x)
         path = b.core.home / f"{b.core.mode}.sqlite3"
+        check_range = op == "checkRange31"
+        self.checking_range = check_range
         self.params, self.store, self.progress = params, b.core.db, "正在读取已确认日线"
         return b.hub.run(
             JOB,
-            lambda cancel, post: sim30.compute(path, params, cancel, lambda msg: post("progress", msg)),
+            lambda cancel, post: sim30.compute(
+                path, params, cancel, lambda msg: post("progress", msg), check_range=check_range
+            ),
         )
 
     def receive(self, name, event, data, token):
@@ -341,13 +351,18 @@ class Desk:
             return
         del b.jobs[name]
         params, store = self.params, self.store
+        check_range, self.checking_range = self.checking_range, False
         self.params, self.store, self.progress = None, None, ""
         reply = dict(jobs=list(b.jobs), jointReady30=True)
+        if check_range:
+            reply["checkedRange31"] = True
         if token.is_set() or store is not b.core.db or params["mode"] != b.core.mode:
-            reply["message"] = "联合回测已取消，本次未保存报告"
+            reply["message"] = "可用区间检查已取消" if check_range else "联合回测已取消，本次未保存报告"
         elif event != "done":
             reply["jointError30"] = str(data)
             b.services.record_error(data)
+        elif check_range:
+            reply["range31"] = data
         else:
             try:
                 reply["jointId30"] = save(store.connection, params, data)

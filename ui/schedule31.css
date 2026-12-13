@@ -1,0 +1,93 @@
+#schedule31View {
+  --s31-pad:20px;
+  --s31-gap:16px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--gap);
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+#schedule31View h2 {display:flex; align-items:center; gap:8px}
+#schedule31View h2 svg {color:#79afff}
+#schedule31View small {display:block; color:#9eb2ce}
+#schedule31View .gold {color:var(--gold)}
+.s31-row,.s31-switch,.s31-retry {display:flex; gap:8px 12px; align-items:center; min-width:0; flex-wrap:wrap}
+.s31-tools,.s31-applied,.s31-counts {color:#bfd0e5; font-size:13px}
+.s31-columns {display:grid; gap:var(--gap); grid-template-columns:minmax(360px, .9fr) minmax(0,1.2fr)}
+.s31-editor {padding:var(--s31-pad); display:flex; flex-direction:column; gap:var(--s31-gap)}
+.s31-switch,.s31-retry {cursor:pointer; color:#dce7fa}
+.s31-switch {gap:8px; font-size:13px}
+.s31-switch #s31Enabled {
+  appearance:none; margin:0; padding:2px; width:38px; height:22px; border:0;
+  border-radius:13px; background:#384b67; cursor:pointer;
+}
+#s31Enabled::before {content:""; display:block; background:#e8f1ff; width:18px; height:18px; border-radius:50%}
+.s31-switch #s31Enabled:checked {background:#347cf5}
+#s31Enabled:checked::before {transform:translateX(16px)}
+.s31-retry:has(input:disabled),.s31-switch:has(input:disabled) {cursor:default; color:#9eb2ce}
+.s31-editor .seg {display:flex; margin:8px 0 6px}
+.s31-editor .seg button {flex:1; padding:7px 5px; font-size:13px}
+#s31Total,.s31-clear {font-size:13px; color:#78d7c1; font-weight:500}
+#s31Pool button {font-size:inherit; margin-left:8px}
+.s31-time {gap:8px}
+.s31-time select {padding:7px 10px; width:72px; font-size:16px; font-weight:500}
+.s31-retry {flex-wrap:nowrap; align-items:start; gap:9px}
+.s31-retry input {margin:3px 0 0; flex:none}
+.s31-retry small,.s31-time small {margin-top:3px}
+.s31-actions {border-top:1px solid var(--line); padding-top:var(--s31-gap); margin-top:auto; gap:8px 16px}
+#s31Runtime {display:flex; flex-direction:column}
+.s31-status,.s31-last,.s31-none {padding:var(--s31-pad)}
+.s31-status {background:linear-gradient(110deg,#192f50,#15243a 85%); border-bottom:1px solid #293951}
+.s31-status p {margin:var(--s31-gap) 0 8px; font-size:19px; font-weight:500}
+.s31-off {background:#2b405e; color:#c4d2e7}
+.s31-applied {gap:5px 0}
+.s31-applied span+span {border-left:1px solid #3d506a; padding-left:14px; margin-left:14px}
+.s31-progress {margin-top:8px; color:#a5cbff; font-size:13px}
+.s31-last .s31-progress {background:var(--in); padding:8px 12px; border-radius:7px}
+.s31-last,.s31-none {flex:1; display:flex; flex-direction:column; justify-content:center; gap:9px}
+.s31-none {align-items:center; text-align:center; color:#c3d1e9}
+.s31-none>svg {color:#6989af}
+.s31-stats {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:4px}
+.s31-stats strong {display:block; font-weight:600; font-size:23px; line-height:1.4}
+.s31-stats span {font-size:12px; color:#bdcfe9}
+.s31-stats div+div {padding-left:20%; border-left:1px solid var(--line)}
+.s31-bar {height:5px; margin-top:6px; display:flex; background:#2c3b51; border-radius:5px; overflow:hidden}
+.s31-bar i {background:currentColor}
+.s31-ok {color:#53cfb3}
+.s31-failed {color:#ff9099}
+.s31-missing {color:#ffbf68}
+.s31-skipped {color:#afbfda}
+.s31-heading,.s31-alert {padding:var(--s31-gap) var(--s31-pad)}
+.s31-heading {gap:7px 10px}
+.s31-alert {border-top:1px solid var(--line); gap:9px 16px}
+.s31-when {min-width:23%}
+.s31-when b {font-weight:500}
+.s31-when small {margin-top:3px}
+.s31-counts {gap:5px 20px}
+.s31-counts span {white-space:nowrap}
+.s31-foot {font-size:12px; line-height:1.9; color:#9eb2ce}
+#s31Error:empty {display:none}
+#s31Error {color:#ffc27a; background:#33291f; border:1px solid #51402e; border-radius:7px; font-size:13px; padding:10px var(--s31-pad)}
+#s31Error,.s31-last,#s31Progress,.s31-alert {user-select:text}
+@media(max-width:1220px),(max-height:790px){
+  #schedule31View {--s31-pad:14px; --s31-gap:12px; font-size:13px; gap:10px}
+  #schedule31View h2 {font-size:15px}
+  #schedule31View h3 {font-size:14px}
+  #schedule31View small,.s31-foot {font-size:11px}
+  #schedule31View :is(.btn,.primary,.danger) {font-size:12px; padding:7px 10px}
+  #schedule31View .link,.s31-tools,.s31-applied,.s31-counts {font-size:12px}
+  .s31-row {gap:6px 9px}
+  .s31-columns {gap:10px}
+  .s31-editor .seg button {font-size:12px; padding:6px 4px}
+  .s31-time select {padding:5px 8px; width:64px; font-size:14px}
+  .s31-status p {font-size:16px; margin-bottom:6px}
+  .s31-applied {gap:5px 0}
+  .s31-applied span+span {padding-left:10px; margin-left:10px}
+  .s31-stats strong {font-size:20px}
+  .s31-last,.s31-none {gap:6px}
+  .s31-alert {gap:7px 12px}
+}
+@media(max-width:950px){
+  .s31-columns {grid-template-columns:minmax(0,1fr)}
+  .s31-alert .s31-counts {min-width:150px}
+}

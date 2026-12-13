@@ -1,4 +1,4 @@
-"""Dispatch V2.5–3.0 work on the Qt owner thread and its existing worker hub."""
+"""Dispatch V2.5–3.1 work on the Qt owner thread and its existing worker hub."""
 
 import os
 import tempfile
@@ -8,6 +8,7 @@ from . import (
     alerts26,
     assets25,
     assistant29,
+    calendar31,
     cycle27,
     data25,
     events29,
@@ -24,6 +25,7 @@ from .services import BLOCKING
 
 DESKS = (
     assistant29,
+    calendar31,
     events29,
     finance28,
     funds28,
@@ -81,6 +83,7 @@ class Desk:
         self.desks[refresh30].detach()
 
     def poll(self, t):
+        self.desks[refresh30].poll(t)
         self.desks[data25].poll(t)
 
     def observe(self, codes):

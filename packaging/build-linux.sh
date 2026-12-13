@@ -4,7 +4,7 @@ umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
-version=3.0.0
+version=3.1.0
 out=${1:-"$PWD/../releases/$version"}
 archive="StockRadar-$version-linux-x86_64.tar.gz"
 debian="stockradar_${version}_amd64.deb"

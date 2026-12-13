@@ -40,7 +40,8 @@
       ${action('reload',s.loading?'检查中…':'重新检查','btn','',s.loading)}${update}
     </div>
     <div class="q30-row q30-caption"><small>${info}</small><div class="grow"></div>
-      ${d?`<small>本地检查 · ${esc(d.checked)} 北京时间</small>`:''}</div>
+      ${action('calendar',ui().icon('calendar31',15)+'覆盖日历','link')}
+      ${action('schedule',ui().icon('schedule31',15)+'自动维护','link')}</div>
     ${s.error?`<div role="alert" class="q30-alert gold">${esc(s.error)}</div>`:''}
     ${s.busy?`<div class="q30-row q30-alert">${scope}<b id="q30Progress" role="status">${esc(s.progress||'正在准备更新…')}</b>
       <div class="grow"></div><small>${s.stopping?'等待当前请求结束，保留已写入的数据。':'任务在后台运行，可切换页面。'}</small></div>`:
@@ -76,7 +77,7 @@
     </section>
     <div class="q30-row q30-dates"><small>收盘核对至 <b>${esc(d.target)}</b>${d.verified?'':' · 日历估算'}</small>
       <small>财报应披露至 <b>${esc(d.reportTarget||'—')}</b></small>
-      <div class="grow"></div><small>按待核查项数排序 · 选择股票查看明细</small></div>`;
+      <div class="grow"></div><small>本地检查 · ${esc(d.checked)} 北京时间</small></div>`;
   }
   function filterBar(f,log,count){
     const labels=log?{'':'全部结果',issues:'可重试',...results}:{'':'全部状态',issues:'待核查',...quality};
@@ -255,7 +256,9 @@
   window.quality30Page=()=>`<div id="quality30View">${markup(state)}</div>`;
   window.enterQuality30=(p={})=>{
     const s=state;
-    if(p.code||Object.hasOwn(scopes,p.scope)){
+    if(Number.isSafeInteger(p.id)&&p.id>0){
+      Object.assign(s,{view:'log',log:filters(),id:p.id,data:null});
+    }else if(p.code||Object.hasOwn(scopes,p.scope)){
       const scope=Object.hasOwn(scopes,p.scope)?p.scope:'all';
       Object.assign(s,{scope,view:'check',check:{...filters(),query:p.code||''},code:p.code||'',id:null,data:null});
     }
@@ -264,6 +267,7 @@
   window.receiveQuality30=msg=>{
     if(!ui().live())return;
     const s=state;
+    if(msg.scheduleChanged31&&!msg.refreshDone30&&root()&&!s.pending)load(s);
     if(msg.refreshProgress30){
       s.progress=msg.refreshProgress30;
       if($('q30Progress'))$('q30Progress').textContent=s.progress;
@@ -280,6 +284,8 @@
     switch(key){
       case 'start':case 'retry':case 'stop':return task(s,key);
       case 'reload':return load(s);
+      case 'calendar':return ui().navigate('calendar31',{scope:s.scope});
+      case 'schedule':return ui().navigate('schedule31');
       case 'scope':return window.enterQuality30({scope:v});
       case 'locate':return window.enterQuality30({code:v});
       case 'view':s.view=v;return draw();

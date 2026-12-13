@@ -82,7 +82,8 @@
     </button>`).join('');
     return `<div class="h30-layout">${catalogue(d)}<section class="panel h30-ledger">
       <div class="h30-top h30-line"><div class="seg">${Object.entries(filters).map(([k,t])=>act('filter',t,k,k===s.filter?'on':'')).join('')}</div>
-        <div class="grow"></div>${act('source',finance(d.kind)?'查看基本面':'查看资金流向','','link')}</div>
+        <div class="grow"></div>${family(d.kind)==='stock'?act('calendar','覆盖日历','','link'):''}
+        ${act('source',finance(d.kind)?'查看基本面':'查看资金流向','','link')}</div>
       ${n?`${evidence(d.rows[s.picked],d)}
         <div class="h30-tr h30-head"><span>所属期 / 版本</span><span>指标摘要　·　点选核对依据</span><span>采集日期</span><span>当日状态</span></div>
         ${rows}<div class="h30-pager h30-line"><small>第 ${d.offset+1}–${end} 条，共 ${d.matched} 条</small><div class="grow"></div>
@@ -161,6 +162,7 @@
     const {h30:k,value:v}=target.dataset,d=s.data;
     switch(k){
       case 'quality':return ui().navigate('quality30',{scope:'all'});
+      case 'calendar':return ui().navigate('calendar31',{code:d.code,day:d.day});
       case 'joint':return ui().navigate('joint30',{code:s.codes.stock});
       case 'latest':s.day='';return load();
       case 'source':return ui().navigate(finance(s.kind)?'finance28':'funds28',{code:d.code,kind:s.kind});

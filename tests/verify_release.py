@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -78,6 +78,18 @@ def check_files(folder, temp):
         "main.py",
         "AGENTS.md",
         "docs/ROADMAP.md",
+        "docs/plan-3.1.md",
+        *(f"ui/{page}31.{ext}" for page in ("calendar", "schedule") for ext in ("js", "css")),
+        *(
+            f"{folder}/{prefix}{page}31.{ext}"
+            for page in ("calendar", "schedule", "range")
+            for folder, prefix, ext in (
+                ("radar", "", "py"),
+                ("docs", "", "md"),
+                ("tests", "test_", "py"),
+                ("tests", "desktop_", "py"),
+            )
+        ),
         "docs/plan-3.0.md",
         "radar/quality30.py",
         "radar/refresh30.py",
@@ -346,6 +358,7 @@ def smoke(app, home):
                                         "history30",
                                         "joint30_runs",
                                         "joint30_evidence",
+                                        "schedule31",
                                         "states25",
                                         "assets25",
                                         "asset_ticks25",
@@ -394,7 +407,13 @@ def smoke(app, home):
         ready and running and "Traceback" not in output and "Uncaught" not in output,
         f"{app} 离屏启动或模拟复盘检查失败\n{output[-2000:]}",
     )
-    print(f"{app.name} 离屏启动、模拟复盘、SQLite 完整性检查通过", flush=True)
+    with closing(sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)) as conn:
+        pref = conn.execute("SELECT 1 FROM prefs17 WHERE key='schedule31'").fetchone()
+        check(pref is None, "首次启动不应写入自动归档偏好")
+        for table in ("schedule31", "refresh30_runs"):
+            row = conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+            check(row is None, f"首次启动意外生成记录 {table}")
+    print(f"{app.name} 离屏启动、模拟复盘、自动归档初始状态及 SQLite 完整性检查通过", flush=True)
 
 
 if __name__ == "__main__":

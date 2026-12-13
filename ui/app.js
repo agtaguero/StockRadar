@@ -37,12 +37,16 @@
     study: '策略研究',
     archive: '信号档案',
     center17: '数据中心',
+    schedule31: '自动维护',
+    calendar31: '覆盖日历',
     data25: '行情增强',
     tools: '数据管理',
     settings: '系统设置'
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
   const extensions={
+    schedule31:{page:'schedule31Page',enter:'enterSchedule31',receive:'receiveSchedule31',reset:'resetSchedule31'},
+    calendar31:{page:'calendar31Page',enter:'enterCalendar31',receive:'receiveCalendar31',reset:'resetCalendar31'},
     quality30:{page:'quality30Page',enter:'enterQuality30',receive:'receiveQuality30',reset:'resetQuality30'},
     joint30:{page:'joint30Page',enter:'enterJoint30',receive:'receiveJoint30',reset:'resetJoint30'},
     history30:{page:'history30Page',enter:'enterHistory30',receive:'receiveHistory30',reset:'resetHistory30'},
@@ -181,7 +185,7 @@
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
   }
   function shell() {
-    const unread = D.alerts.filter(a => !a.read).length;
+    const unread = D.alerts.filter(a => !a.read).length + (D.scheduleAlerts31||0);
     let group;
     const active=navParent(page);
     const side=$('nav'), scroll=side.scrollTop;
@@ -191,7 +195,7 @@
       const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
       if(collapsed.has(group))return header;
       const badge = k === 'star' ? D.watch.length : k === 'radar' ? D.rules.filter(r => r.enabled).length + D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length :
-      0;
+      k==='schedule31'?D.scheduleAlerts31:0;
       return header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
         `<small>${badge}</small>` : ''), k===active ? 'on' : '', '', k);
     }).join('');
@@ -201,7 +205,7 @@
     }
     $('local').innerHTML = btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v3.0.0</span></div>';
+      '<div class="version line">StockRadar <span>v3.1.0</span></div>';
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
@@ -229,7 +233,7 @@
     const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
     120000;
     const status = live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示';
-    const running=D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('joint30')?'正在计算联合回测':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
+    const running=D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('calendar31')?'正在统计历史覆盖':D.jobs.includes('joint30')?'正在核对联合回测数据':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     $('footer').innerHTML =
       `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
    <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':'最新报价　'+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':'等待数据'))}</span>
@@ -546,6 +550,7 @@
     const info=strategy?'只关注状态变化。确认时锁定失效参考，首次收到数据只建立基线。进入触发记录可还原当时的价格、成交量和依据。':live()?'普通价格规则仅检查交易时间内的有效报价，过期报价不会触发提醒。':'当前为静态模拟行情。普通规则会用模拟收盘价检查一次。';
     const title=events?'触发记录':strategy?'策略跟踪':'我的监测';
     return `<div class="toolbar">${tab('radar',['监测规则','策略提醒','多策略提醒','触发记录'])}${btn('nav','自定义策略提醒','link','','alerts26')}<div class="grow"></div>${events?btn('read','全部已读','btn','check'):''}${strategy?btn('follow','添加策略提醒','primary','add'):btn('rule','添加监测','primary','add')}</div>`+
+      (events&&D.scheduleAlerts31?warn('有 '+D.scheduleAlerts31+' 条自动维护提醒待处理　'+btn('nav','查看并重试','link','schedule31','schedule31')):'')+
       warn(info)+panel(top(title,`<small>${events?'展示最近 200 条':'已启用 '+list.filter(r=>r.enabled).length+' 条'}</small>`)+
         (strategy?strategyTable():!list.length?empty(events?'尚无触发记录':'请添加第一条监测规则'):events?
          table(['股票名称','~提醒内容','触发时间','依据','状态'],list.map(a=>row(a.code,[named(Q[a.code]),'~'+esc(a.message.startsWith(Q[a.code].name+' · ')?a.message.slice(Q[a.code].name.length+3):a.message),a.time,a.evidence?btn('evidence','信号快照','link','eye',a.id):'—',a.read?'已读':tag('未读')],a.evidence?.style))):
@@ -675,14 +680,16 @@
     return `<div class="split">
  <div class="stack" style="align-content:start">
  ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'模拟行情'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
- <p class="help">联网库与模拟库分别保存数据。手动查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ <p class="help">联网库与模拟库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ <div class="line"><h3>收盘后归档</h3>${btn('nav','自动维护','btn','schedule31','schedule31')}</div>
+ <p class="help">默认关闭。开启后，运行中的联网库会在交易日收盘后更新所选范围。${btn('nav','查看覆盖日历','link','','calendar31')}</p>
  <div class="line"><h3>AI 投研助手</h3>${btn('nav','模型设置','btn','model29','model29')}</div><p class="help">云端默认关闭。调用模型前会显示请求内容和目标。持仓及日志摘要可能含个人财务数据，请核对后决定是否发送。</p>
  <div class="line"><span>已载入股票</span><span>${stocks.length} 只</span></div>
  <div class="line"><span>参与评分</span><span>${new Set(D.signals.map(s=>s.code)).size} 只</span></div>
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 3.0.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮')+'<div class="pad help">StockRadar 3.1.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1135,6 +1142,7 @@
       if(msg.screenResult21&&pendingScreen)pendingScreen(msg.screenResult21);
       if (msg.message && (page!=='sweep'||msg.state?.scan?.status!=='complete')) toast(msg.message);
       if (!D) return;
+      if(Number.isInteger(msg.scheduleAlerts31))D.scheduleAlerts31=msg.scheduleAlerts31;
       if(msg.scan) {
         D.scan=msg.scan;
         if($('sweepView'))$('sweepView').innerHTML=sweepView();
@@ -1146,6 +1154,8 @@
       } else if (msg.jobs) {
         D.jobs = msg.jobs;
         shell()
+      } else if(Number.isInteger(msg.scheduleAlerts31)){
+        if(page==='radar'&&tabs.radar==='触发记录')render();else shell();
       } else footer();
       if(msg.state&&page==='plan19')window.refreshRisk19();
       for(const ext of Object.values(extensions))window[ext.receive]?.(msg);

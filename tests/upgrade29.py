@@ -1,4 +1,4 @@
-"""用七份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用八份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -18,9 +18,10 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "3.0.0"
+TARGET = "3.1.0"
 # 运行历史代码前，同时核对原发布记录与随包清单。
 SOURCES = {
+    "3.0.0": "2483f259a93b4a6a0445f2a499418e33d4e5cf40c7e22879e0471669904961f2",
     "2.9.0": "ffa6f98d26924dd14228b61fcf2b0e8d2c155451c12303b5cc2bd5cef68db210",
     "1.6.0": "da346705f5b643a9c428d217a651c08185d8079a0d32776091efd1758fc2ee87",
     "1.6.1": "2c0df2bdbbb65e404ae1089726faaa88503959d1ff4ba2eeec24b38adc201874",
@@ -154,7 +155,8 @@ def seed(core, version):
 
         from radar import assistant29, events29, finance28, funds28, model29, reports29
 
-        finance28._save(db, [r for r in finance28._samples() if r["code"] == "600519"])
+        financials = [r for r in finance28._samples() if r["code"] == "600519"]
+        finance28._save(db, financials)
         funds28._save(db, funds28._sample("stock", "600519")[:5], False)
         events29.request(core, "eventSave29", dict(title="模拟资料留存测试", code="600519"))
         b = SimpleNamespace(core=core, jobs={})
@@ -169,6 +171,24 @@ def seed(core, version):
             created="2025-12-17 15:05:00",
         )
         assistant.request("saveResearch29", {})
+    if version >= (3, 0):
+        from radar import center17, joint30, refresh30, sim30
+
+        # 保留旧版日线自动维护的选择，核对新版归档不会继承该开关。
+        center17.write(db, "auto17", True)
+        report = next(r for r in financials if r["kind"] == "report")
+        finance28._save(db, [dict(report, roe=report["roe"] + 1)])
+
+        # 用旧版更新入口模拟中途停止的批次。空任务调度器不启动网络线程或打开联网库。
+        updater = SimpleNamespace(mode="live", db=core.db)
+        bridge = SimpleNamespace(core=updater, jobs={}, hub=SimpleNamespace(run=lambda *_: None))
+        desk = refresh30.Desk(bridge)
+        desk.request("refresh30", dict(scope="positions"))
+        desk.detach()
+
+        options = dict(joint30.options(core)["defaults"], pool="custom", codes=["600519"], capital=1e6)
+        params = joint30.prepare(core, options)
+        joint30.save(db, params, compute(sim30, params))
 
 
 def use_core(version, prepare):
@@ -188,7 +208,13 @@ def use_core(version, prepare):
         if prepare:
             maintenance.create_backup(home, "demo")
         else:
+            from radar import schedule31
+
             db = core.db.connection
+            prefs = schedule31.settings(db)
+            check(
+                prefs["enabled"] is False and prefs["autoRetry"] is False, "升级后自动归档或重试已开启"
+            )
             lab16.report(db, 1)
             if version >= (2, 0):
                 from radar import validation20
@@ -205,6 +231,16 @@ def use_core(version, prepare):
                 check(panel["rows"] and panel["rules"], "无法读取策略或提醒")
                 check(archive25.minutes(core, dict(code="600519"))["count"] == 240, "无法读取分钟归档")
                 tester26.report(db, 1)
+            if version >= (3, 0):
+                from radar import center17, joint30, refresh30
+
+                check(center17.read(db, "auto17") is True, "旧版日线维护开关有变")
+                _, run = refresh30._history(db, 1)
+                check(run["state"] == "stopped" and run["skipped"] == len(run["items"]), "更新记录异常")
+                result = joint30.report(db, 1)
+                check(result["run"]["trades"], "旧版联合回测缺少成交")
+                page = joint30.page(db, dict(id=1, filter="all", code="600519"))
+                check(page["rows"] and page["total"] == result["coverage"]["total"], "联合回测证据异常")
     finally:
         core.db.close()
 
@@ -302,6 +338,11 @@ def upgrade(args, release, folder, exe):
     check(before["bars"][0] == 8320, "演示日线数异常")
     if version >= (2, 7):
         check(before["minute25"][0] == 240, "演示分钟数异常")
+    if version >= (3, 0):
+        check(
+            before["history30"][0] == before["finance28"][0] + before["funds28"][0] + 1,
+            "旧版档案应包含原始版本和一次财报修订",
+        )
     check(before["paper16_orders"][0] == 2, "模拟订单数异常")
     (manual,) = (home / "backups/demo").glob("demo-manual-*.sqlite3")
     original = digest(manual)
@@ -310,10 +351,14 @@ def upgrade(args, release, folder, exe):
     else:
         run_core(args.source, home, version, False)
     after = snapshot(database)
+    check(after.get("schedule31", (-1,))[0] == 0, "升级后缺少自动归档表或意外产生任务")
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        pref = db.execute("SELECT value FROM prefs17 WHERE key='schedule31'").fetchone()
+        check(pref is None, "升级不应写入自动归档偏好")
     if version >= (2, 9):
         check(
             after.get("history30", (0,))[0] >= before["funds28"][0] + before["finance28"][0],
-            "升级后历史档案缺少 2.9 的原始快照",
+            "升级后历史档案缺少原始快照",
         )
     if exe:
         check(snapshot(daily) == after, "新版每日备份与升级后的数据库不符")
