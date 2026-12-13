@@ -89,7 +89,7 @@ def prepare(core, x):
         raise ValueError("请选择证券沿革口径和计算规模")
     params.update(facts=status, scale=scale)
     # Never accept a current security list or board switches supplied by a saved form.
-    params.update(version="sr-3.2", growth=bool(core.config["growth"]), tech=bool(core.config["tech"]))
+    params.update(version="sr-4.1", growth=bool(core.config["growth"]), tech=bool(core.config["tech"]))
     return params
 
 

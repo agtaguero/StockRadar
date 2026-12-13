@@ -42,6 +42,8 @@ def save(db, x):
         ):
             raise ValueError("最多固定 8 个页面")
         p["pins"] = list(dict.fromkeys(pins))
+    if "guide41" in x:
+        p["guide41"] = x["guide41"] is True
     if "compact" in x:
         p["compact"] = x["compact"] is True
     if "finder" in x:

@@ -2,7 +2,7 @@
   'use strict';
   const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,submit,form,stats,table,pageTable,register}=Studio;
   const periods={before:'盘前',during:'盘中',after:'盘后'};
-  const keys={行情:'market',新闻:'events29',选股:'multi',股票:'star',资金:'funds28',回测:'lab16',日历:'calendar31',交割:'account37',账单:'account37',成交:'account37',备份:'vault41',快捷键:'vault41',推送:'focus34',手机:'focus34',盯盘:'focus34',分红:'rights33',复权:'rights33',常用:'cockpit35',首页:'cockpit35',收盘:'sweep',模拟:'paper16'};
+  const keys={入门:'manual41',帮助:'manual41',指南:'manual41',教程:'manual41',密码:'vault41',更新:'vault41',下载:'center17',导入:'account37',画像:'profile40',提醒:'radar',行情:'market',新闻:'events29',选股:'multi',股票:'star',资金:'funds28',回测:'lab16',日历:'calendar31',交割:'account37',账单:'account37',成交:'account37',备份:'vault41',快捷键:'vault41',推送:'focus34',手机:'focus34',盯盘:'focus34',分红:'rights33',复权:'rights33',常用:'cockpit35',首页:'cockpit35',收盘:'sweep',模拟:'paper16'};
   const context=()=>api().state().preferences35;
   const pins=()=>context().pins.filter(k=>Object.hasOwn(api().pages(),k));
   const save=async x=>{const current=api().state(),prefs=await api().call('pref35',x);if(api().state().mode!==current.mode)return;api().state().preferences35=prefs;api().shell();return prefs;};

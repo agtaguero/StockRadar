@@ -30,6 +30,7 @@ from . import (
     refresh30,
     replay32,
     rights33,
+    manual41,
     collector41,
     facts41,
     tester26,
@@ -66,6 +67,7 @@ OPERATIONS = (
     | pool32.OPERATIONS
     | bars32.OPERATIONS
     | rights33.OPERATIONS
+    | manual41.OPERATIONS
     | profile40.OPERATIONS
     | cockpit35.OPERATIONS
     | {"stopScreen26", "history30"}
@@ -141,6 +143,8 @@ class Desk:
             return cockpit35.request(c, op, x)
         if op in profile40.OPERATIONS:
             return profile40.request(c, op, x)
+        if op in manual41.OPERATIONS:
+            return manual41.request(c, op, x)
         if op in rights33.OPERATIONS:
             return rights33.request(c, op, x)
         if op in bars32.OPERATIONS:

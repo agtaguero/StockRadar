@@ -54,6 +54,7 @@
     data25: '行情增强',
     tools: '数据管理',
     vault41: '安全与偏好',
+    manual41: '用户手册',
     settings: '系统设置'
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
@@ -208,9 +209,9 @@
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
     const quick=pref.nav==='pinned'&&!allPages41;
-    const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings');
+    const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings'&&k!=='manual41');
     const switching=pref.nav==='pinned'?btn('allPages41',quick?'全部功能':'仅常用功能','nav-heading','', ''):'';
-    const markup=switching+(quick?quickLinks:Object.keys(pages).slice(0, -1)).map(k => {
+    const markup=switching+(quick?quickLinks:Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
       const label=!quick&&navGroups[k];
       if(label) group=k;
       const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
@@ -224,9 +225,9 @@
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
+    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v3.2.0</span></div>';
+      '<div class="version line">StockRadar <span>v4.1.0</span></div>';
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
@@ -414,7 +415,10 @@
   function home() {
     if (live() && !stocks.length) return warn(esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。')+noData();
 
-    return closeNotice()+indices()+breadth() + `<div class="grid">
+    const intro=live()||D.preferences35?.guide41?'':panel(
+      '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
+      btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
+    return intro+closeNotice()+indices()+breadth() + `<div class="grid">
  ${panel(top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+pickTable(filter('home',D.picks).slice(0,5),true),'picks')}
  ${panel(top('监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
  <div class="grid">${panel(top('板块热度',more('sector'),'grid')+heat())}
@@ -423,7 +427,7 @@
 
   function noData() {
     return panel(empty(D.jobs.some(k=>['tick','market','refresh','scan'].includes(k)) ? '正在获取沪深行情…' : esc(D.status || '联网库中还没有报价'),
-      `<div class="btns">${btn('refresh','获取行情','primary','refresh')}${live()?btn('nav','检查行情源','btn','activity','center17'):''}${btn('import','导入日线 CSV') + btn('switch','返回演示','btn','','demo')}</div>`
+      `<div class="btns">${btn('refresh','获取行情','primary','refresh')}${live()?btn('nav','检查行情源','btn','activity','center17')+btn('lastCloseHelp41','上次收盘帮助','btn','manual41'):''}${btn('import','导入日线 CSV') + btn('switch','返回演示','btn','','demo')}</div>`
       ));
   }
 
@@ -713,7 +717,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 3.2.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮')+'<div class="pad help">StockRadar 4.1.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -934,6 +938,15 @@
         else collapsed.add(group);
         shell();
         $('nav').querySelector(`[data-v="${v}"]`)?.focus({preventScroll:true});
+        return;
+      }
+      case 'startGuide41':
+        return navigate('manual41',{chapter:0});
+      case 'lastCloseHelp41':
+        return navigate('manual41',{topic:'周末和节假日'});
+      case 'dismissGuide41': {
+        const current=D.mode,prefs=await call('pref35',{guide41:true});
+        if(D.mode===current){D.preferences35=prefs;if(page==='home')render();}
         return;
       }
       case 'nav':

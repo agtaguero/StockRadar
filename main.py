@@ -102,6 +102,7 @@ class Bridge(QObject):
     def __init__(self, window, home):
         super().__init__(window)
         self.window = window
+        self.sensitive = False
         self.core = Core(home)
         self.health41 = safety41.health(self.core.home)
         self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
@@ -629,9 +630,8 @@ class Bridge(QObject):
         try:
             op, x = json.loads(raw)
             core = self.core
-            if getattr(self, "sensitive", False) or getattr(
-                getattr(getattr(self, "window", None), "guard", None), "locked", False
-            ):
+            guard = getattr(self.window, "guard", None)
+            if self.sensitive is True or getattr(guard, "locked", False) is True:
                 raise ValueError("正在维护或窗口已锁定")
             if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
                 "center17",

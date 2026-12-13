@@ -1,0 +1,63 @@
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from radar import cockpit35, manual41
+from radar.core import Core
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class OfflineGuide(unittest.TestCase):
+    def test_all_destinations_resolve_and_all_pages_have_topics(self):
+        js = (ROOT / "ui" / "app.js").read_text()
+        names = re.findall(
+            r"\b\w+:\s*'([^']+)'", js.split("const pages = {")[1].split("const extensions=")[0]
+        )
+        topics = manual41.request(None, "manual41", {"path": "not-a-user-file"})["chapters"]
+        self.assertGreaterEqual(len(names), 55)
+        self.assertEqual(set(names), {p for t in topics for p in t["pages"]})
+        self.assertGreaterEqual(len(topics), 43)
+        self.assertEqual(len(topics), len({t["title"] for t in topics}))
+        for t in topics:
+            self.assertGreaterEqual(len(t["lines"]), 3, t["title"])
+            self.assertTrue(t["pages"])
+        for text in ("Errno 2", "Alt + 1", "导出加密迁移包", "CSV", "F1", "T+1", "Ctrl + K", "日 K"):
+            self.assertIn(text, str(topics))
+
+    def test_frozen_path_and_missing_file_recovery(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(sys, "frozen", True, create=True),
+            patch.object(sys, "executable", str(Path(folder) / "StockRadar")),
+        ):
+            with self.assertRaisesRegex(ValueError, "手册"):
+                manual41.guide()
+            path = Path(folder) / "docs" / "USER-GUIDE.md"
+            path.parent.mkdir()
+            path.write_text("缺少目录")
+            with self.assertRaisesRegex(ValueError, "手册"):
+                manual41.guide()
+            path.write_bytes((ROOT / "docs" / path.name).read_bytes())
+            self.assertEqual(manual41.guide()["chapters"][0]["title"], "第一次打开")
+
+    def test_hint_stays_dismissed_only_in_this_library(self):
+        with tempfile.TemporaryDirectory() as folder:
+            c = Core(folder)
+            try:
+                self.assertNotIn("guide41", cockpit35.preferences(c.db.connection))
+                cockpit35.save(c.db.connection, dict(guide41=True))
+                cockpit35.save(c.db.connection, dict(finder="j"))
+                c.switch("live")
+                self.assertNotIn("guide41", cockpit35.preferences(c.db.connection))
+            finally:
+                c.db.close()
+            c = Core(folder)
+            try:
+                c.switch("demo")
+                self.assertTrue(cockpit35.preferences(c.db.connection)["guide41"])
+            finally:
+                c.db.close()

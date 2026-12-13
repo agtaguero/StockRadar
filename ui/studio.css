@@ -49,8 +49,8 @@
 @media (prefers-reduced-motion:reduce){.studio[aria-busy]::before{animation:none}}
 
 #local [data-a=finder35]{font-size:13px;letter-spacing:0}
-#local [data-a=finder35] kbd{margin-left:auto;font-size:11px}
-@media(max-width:1170px){#local [data-a=finder35] kbd{display:none}}
+#local button kbd{position:static;margin-left:auto;font-size:11px;flex:none}
+@media(max-width:1170px){#local button kbd{display:none}}
 .sr-line .grow+button+button{margin-left:0}
 .sr-block .sr-line button.link{padding:3px 5px}
 #results35{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(54vh,485px);overflow:auto;gap:5px}
