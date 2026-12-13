@@ -231,7 +231,7 @@ def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
         log(db, clock, "价格", a["message"])
     phone = private.get("phone")
     if phone:
-        delivery43.enqueue(db, phone, active_codes(book), messages, clock)
+        delivery43.enqueue(db, phone, active_codes(book), messages, clock, after=book.get("after43", 0))
         deliver(db, book, phone, clock, guard)
 
 
@@ -303,6 +303,16 @@ def tick(home, db, book, cfg, clock=timing.now):
     t = clock()
     codes = resolve(db, cfg)[:LIMIT]
     phase = gaps43.session(t)
+    if cfg.get("session43") != book.get("session43"):
+        # Even a pause shorter than one worker tick invalidates the old heartbeat's episode.
+        book.update(
+            session43=cfg.get("session43"),
+            after43=cfg.get("after43", 0),
+            period=None,
+            gapSession="",
+            gaps={},
+            nextDelivery="",
+        )
     if book.get("codes") != codes or book.get("period") != phase:
         book.update(
             codes=codes,

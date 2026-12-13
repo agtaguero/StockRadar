@@ -1,6 +1,6 @@
 """Run both packaged workers concurrently in a fresh, encrypted profile.
 
-Offline by default. --sample requests the most recent close for a public symbol.
+Offline by default. --sample requests the most recent close for a public symbol from a synthetic ledger.
 No message delivery channel is present, and no user information is accessed.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verify_release import DEBIAN, DEFAULT, check
 
-from radar import center17, channels34, collector41, sentinel34, sql41, timing, vault41
+from radar import account37, center17, channels34, collector41, sentinel34, sql41, timing, vault41
 from radar.core import Core
 
 
@@ -38,7 +38,13 @@ def run(exe, home, sample, minutes=False):
     core = Core(home)
     try:
         if sample:
-            core.db.watch("600036", "自选")
+            # The only source of the public code is an isolated synthetic opening balance.
+            item = dict(side="opening", code="600036", date="2025-12-01", qty=100, price=10, fee=0)
+            preview, stage = account37.preview(core, {}, [(1, item)], "合成期初")
+            check(not preview["errors"], "合成账本预览")
+            account37.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
+            check(not sentinel34.resolve(core.db.connection, sentinel34.DEFAULT), "未授权的重点监测")
+            check(not collector41.pool(core, collector41.DEFAULT), "未授权的独立积累")
     finally:
         core.db.close()
     vault41.transition(home, secrets.token_urlsafe(24), enable=True)
@@ -47,13 +53,16 @@ def run(exe, home, sample, minutes=False):
     settings = dict(
         collector41.DEFAULT,
         enabled=True,
+        ledger=sample,
         minutes=minutes,
         retry=False,
         manual=target,
         requested=str(now.date()),
     )
     channels34.write(home / collector41.CONFIG, settings)
-    channels34.write(home / sentinel34.CONFIG, dict(sentinel34.DEFAULT, enabled=True, background=True))
+    channels34.write(
+        home / sentinel34.CONFIG, dict(sentinel34.DEFAULT, enabled=True, background=True, ledger=sample)
+    )
     procs = []
     try:
         for module, flag in ((sentinel34, "--monitor"), (collector41, "--archive")):
@@ -67,6 +76,10 @@ def run(exe, home, sample, minutes=False):
             check(module.running(home), "服务未能启动 " + flag)
             check(channels34.read(home / module.HEART)["beat"], "未写入加密心跳")
             check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
+        check(
+            channels34.read(home / sentinel34.HEART).get("codes", []) == (["600036"] if sample else []),
+            "独立进程监测范围不符",
+        )
         if sample:
             total = 6 if minutes else 5
             until = time.monotonic() + 180
@@ -81,6 +94,9 @@ def run(exe, home, sample, minutes=False):
                     check(all(p.poll() is None for p, _ in procs), "服务提前退出")
                     time.sleep(0.5)
                 print(target, rows, flush=True)
+                check(
+                    db.execute("SELECT code FROM holdings43").fetchall() == [("600036",)], "加密账本持仓"
+                )
                 check(len(rows) == total and all(row[2] == 1 for row in rows), "任务未完成")
                 check([r[1] for r in rows[:2]] == ["ok", "ok"], "公开报价或收盘日线未取得")
                 if minutes:

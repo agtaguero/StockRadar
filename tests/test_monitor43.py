@@ -110,6 +110,52 @@ class Link(Local):
 
 
 class Episodes(Local):
+    def test_library_switch_resets_episode_but_background_reattach_keeps_it(self):
+        desk = focus34.Desk(SimpleNamespace(core=self.core, jobs={}))
+        path = self.home / w.CONFIG
+        with patch.object(w, "start"):
+            desk.request("saveFocus34", dict(enabled=True, background=True, codes=C, interval=5))
+            initial = ch.read(path)
+            desk.detach()
+            desk.attach()
+            self.assertEqual(ch.read(path)["session43"], initial["session43"])
+            desk.detach(switch=True)
+            self.core.db.rule(C, "above", 9.5, 1)
+            self.assertEqual(len(w.store.evaluate_rules(self.db, [quote(30)])), 1)
+            desk.attach()
+            resumed = ch.read(path)
+            self.assertNotEqual(resumed["session43"], initial["session43"])
+            self.assertGreater(resumed["after43"], initial["after43"])
+
+    def test_rapid_resume_starts_new_observation_and_price_cursor(self):
+        desk = focus34.Desk(SimpleNamespace(core=self.core, jobs={}))
+        cfg = dict(enabled=True, codes=C + " " + B, interval=5)
+        book = {}
+        ch.set_channel(
+            self.home, dict(type="phone", kind="wechat", token="offline-test-channel", consent=True), 0
+        )
+        self.core.db.rule(C, "above", 9.5, 1)
+
+        def poll(sec):
+            with patch.object(w.feeds, "_page", return_value={"sz" + B: quote(sec, B)}):
+                w.tick(self.home, self.db, book, ch.read(self.home / w.CONFIG), lambda: at(sec))
+
+        with patch.object(w, "start"), patch.object(ch, "send") as send:
+            desk.request("saveFocus34", cfg)
+            poll(0)
+            desk.request("pauseFocus34", {})
+            # A foreground price alert can still fire while the separate monitor is paused.
+            self.assertEqual(len(w.store.evaluate_rules(self.db, [quote(30)])), 1)
+            desk.request("saveFocus34", cfg)
+            poll(70)
+            self.assertEqual(book["gaps"][C]["seconds"], 0)
+            send.assert_not_called()
+            # An ordinary interval edit must not restart the episode.
+            desk.request("saveFocus34", dict(cfg, interval=10))
+            poll(131)
+            send.assert_called_once()
+            self.assertEqual([r["kind"] for r in delivery43.summary(self.db)], ["断报"])
+
     def test_partial_missing_recovery_and_pause(self):
         book = {}
 

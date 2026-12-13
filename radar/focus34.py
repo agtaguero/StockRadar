@@ -48,6 +48,19 @@ def parse(x, enabled):
     )
 
 
+def _observation(db, previous):
+    """Keep a running session across preference edits, start fresh after a pause or library switch."""
+    if (
+        worker.allowed(previous)
+        and previous.get("session43")
+        and type(previous.get("after43")) is int
+        and previous["after43"] >= 0
+    ):
+        return dict(session43=previous["session43"], after43=previous["after43"])
+    after = db.execute("SELECT COALESCE(MAX(id),0) FROM alerts").fetchone()[0]
+    return dict(session43=time.time_ns(), after43=after)
+
+
 def summary(core, t=None):
     t = t or timing.now()
     home = core.home
@@ -69,7 +82,10 @@ def summary(core, t=None):
             label = "超出 45 秒"
         gap = (
             book.get("gaps", {}).get(c, {})
-            if active and cfg["enabled"] and book.get("gapSession") == gaps43.session(t)
+            if active
+            and cfg["enabled"]
+            and book.get("session43") == cfg.get("session43")
+            and book.get("gapSession") == gaps43.session(t)
             else {}
         )
         quotes.append(
@@ -138,6 +154,7 @@ class Desk:
         path = c.home / worker.CONFIG
         cfg = ch.read(path)
         if cfg.get("enabled"):
+            cfg.update(_observation(c.db.connection, cfg))
             cfg.update(attached=os.getpid(), suspended=False, east=sources17.enabled())
             ch.write(path, cfg)
             self.active = True
@@ -245,6 +262,8 @@ class Desk:
                 cfg["background"] = False
             if cfg["enabled"] and not worker.resolve(c.db.connection, cfg):
                 raise ValueError("没有重点股票。请填写代码或选择持仓、重点关注，黑名单将排除")
+            if cfg["enabled"]:
+                cfg.update(_observation(c.db.connection, ch.read(path, strict=True)))
             ch.write(path, cfg)
             self.active = cfg["enabled"]
             if not self.active:

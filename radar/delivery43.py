@@ -49,7 +49,7 @@ def cancel(db):
         db.execute(f"UPDATE delivery43 SET state='cancelled',due='' WHERE {PENDING}")
 
 
-def enqueue(db, phone, codes, events, clock):
+def enqueue(db, phone, codes, events, clock, *, after=0):
     """Reserve price IDs and queue their messages atomically, including those emitted by the GUI."""
     if not phone:
         return
@@ -73,7 +73,7 @@ def enqueue(db, phone, codes, events, clock):
         matched = db.execute(
             """SELECT a.id,a.time,a.code,a.message FROM price_ids43 p JOIN alerts a ON p.id=a.id
         WHERE a.id>? AND a.time BETWEEN ? AND ? AND a.id NOT IN (SELECT id FROM pushed34) ORDER BY a.id""",
-            (phone["after"], threshold, now),
+            (max(phone["after"], after), threshold, now),
         ).fetchall()
         for key, at, code, text in matched:
             if (
