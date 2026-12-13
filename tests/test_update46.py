@@ -180,6 +180,37 @@ class Channel(unittest.TestCase):
             self.download(progress=lambda total: self.stop.set())
         self.assertFalse(list(f for f in self.folder.rglob("*") if f.is_file()))
 
+    def test_interrupt_and_write_failure_close_before_cleanup(self):
+        # Enforce Windows sharing semantics on Linux too, including failed fsync.
+        opened = {}
+        original = tempfile.NamedTemporaryFile
+        unlink = Path.unlink
+
+        def create(**kwargs):
+            handle = original(**kwargs)
+            opened[Path(handle.name)] = handle
+            return handle
+
+        def remove(path, **kwargs):
+            if path in opened:
+                self.assertTrue(opened[path].closed)
+            return unlink(path, **kwargs)
+
+        with (
+            patch.object(tempfile, "NamedTemporaryFile", create),
+            patch.object(Path, "unlink", remove),
+            patch.object(u, "build_opener") as opener,
+        ):
+            opener.return_value.open.side_effect = OSError("offline")
+            with self.assertRaisesRegex(ValueError, "连接"):
+                self.download()
+            with patch.object(u.os, "fsync", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    u.atomic_write(self.folder, "manifest.json", b"test")
+            self.assertEqual(len(opened), 2)
+            self.assertFalse(any(path.exists() for path in opened))
+            self.assertFalse((self.folder / "manifest.json").exists())
+
     def test_failure_messages_do_not_echo_requests(self):
         for issue in (
             OSError("private_info"),

@@ -182,6 +182,20 @@ def windows_test(folder, version, proof):
             )
     print("ZIP / installation match", flush=True)
     run(installed / "StockRadar.exe", "--self-test-quiet")
+    if (tests / "test_update46.py").is_file():
+        # Windows denies unlink on open files. Exercise failed and cancelled transfers on NTFS.
+        run(
+            installed / "runtime/python.exe",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            tests / "windows_suite45.py",
+            "test_update46",
+            "test_publishing46",
+            cwd=installed,
+        )
     for test in ("desktop_release45", "desktop_update46", "desktop_chart451", "windows_payload45"):
         if not (tests / (test + ".py")).is_file():
             continue

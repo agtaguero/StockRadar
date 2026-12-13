@@ -196,17 +196,30 @@ def verify_file(path, item):
         )
 
 
+@contextmanager
+def staged_file(folder):
+    # A failed or cancelled Windows transfer must release its handle before
+    # removing the partial file. Otherwise WinError 32 hides the real failure.
+    handle = tempfile.NamedTemporaryFile(dir=folder, prefix=".sr-", suffix=".part", delete=False)
+    temp = Path(handle.name)
+    try:
+        with handle:
+            yield handle, temp
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def seal(handle):
+    handle.flush()
+    os.fsync(handle.fileno())
+    handle.close()
+
+
 def atomic_write(folder, name, raw):
-    with tempfile.NamedTemporaryFile(mode="wb", dir=folder, delete=False) as f:
-        temp = Path(f.name)
-        try:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-            f.close()
-            host45.replace(temp, folder / name)
-        finally:
-            temp.unlink(missing_ok=True)
+    with staged_file(folder) as (handle, temp):
+        handle.write(raw)
+        seal(handle)
+        host45.replace(temp, folder / name)
 
 
 def download(home, raw, windows, index, stop, progress):
@@ -227,30 +240,24 @@ def download(home, raw, windows, index, stop, progress):
             return path
     require(shutil.disk_usage(folder).free >= size + 16 * 1024**2, "磁盘空间不足，请清理后重试")
     route = ReleaseRedirect(path.name, version)
-    with tempfile.NamedTemporaryFile(dir=folder, prefix=".sr-", suffix=".part", delete=False) as f:
-        temp = Path(f.name)
-        try:
-            digest = hashlib.sha256()
-            total = 0
-            with stream(route, stop, size) as blocks:
-                for block in blocks:
-                    f.write(block)
-                    digest.update(block)
-                    total += len(block)
-                    progress(total)
-            f.flush()
-            os.fsync(f.fileno())
-            f.close()
-            require(
-                total == size and digest.hexdigest() == item["sha256"],
-                "校验失败，已丢弃下载内容，请重试",
-            )
-            verify_file(temp, item)
-            if stop.is_set():
-                raise Cancelled
-            atomic_write(folder, manifest, raw.encode("utf-8"))
-            host45.replace(temp, path)
-            host45.sync_directory(folder)
-        finally:
-            temp.unlink(missing_ok=True)
+    with staged_file(folder) as (f, temp):
+        digest = hashlib.sha256()
+        total = 0
+        with stream(route, stop, size) as blocks:
+            for block in blocks:
+                f.write(block)
+                digest.update(block)
+                total += len(block)
+                progress(total)
+        seal(f)
+        require(
+            total == size and digest.hexdigest() == item["sha256"],
+            "校验失败，已丢弃下载内容，请重试",
+        )
+        verify_file(temp, item)
+        if stop.is_set():
+            raise Cancelled
+        atomic_write(folder, manifest, raw.encode("utf-8"))
+        host45.replace(temp, path)
+        host45.sync_directory(folder)
     return path
