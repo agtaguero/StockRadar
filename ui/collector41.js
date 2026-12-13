@@ -8,10 +8,11 @@
     const x=d.cfg;
     return block('收盘后独立运行',form('save',
       select('scope','沪深范围',choices,x.scope)+field('time','北京时间',x.time,'time','required min="15:00" max="23:59"')+
+      toggle('ledger','另含交割单未清仓股票',x.ledger,d.demo)+
       toggle('minutes','同时积累分钟线',x.minutes,d.demo)+toggle('retry','失败后重试',x.retry,d.demo)+
       toggle('enabled','启用后台积累',x.enabled,d.demo)+toggle('consent',d.protected?'允许解锁期间独立联网':'允许联网并在退出软件后继续',false,d.demo)+
       submit('保存设置',d.demo),'sr-inline')+
-      note('只有明确启用后，独立进程才向公开来源查询范围内的证券代码。它会读取自选、手工持仓，排除黑名单。每次上限 '+d.limit+' 只。'+(d.protected?'已启用加密，锁定或退出时暂停。':'退出软件后仍可运行。')+'切换到模拟库时暂停。断电或注销后需要重新启动观潮。')+
+      note('只有明确启用后，独立进程才向公开来源查询范围内的证券代码。按设置选取自选、手工持仓，可另含交割单股票。仅请求去重后的代码，排除黑名单。每次上限 '+d.limit+' 只。'+(d.protected?'已启用加密，锁定或退出时暂停。':'退出软件后仍可运行。')+'切换到模拟库时暂停。断电或注销后需要重新启动观潮。')+
       note('在已核验的交易日收盘后核对报价、原始日线、主力资金、估值、财报和可选的分钟线。失败和缺项可在 15、45 分钟后各重试一次。按证券和项目保存进度，成功项同一目标日不重复。'),
       go('schedule31','窗口内自动维护','link'));
   }
@@ -32,14 +33,14 @@
   }
   const editor=register('collector41',{
     initial:()=>({filter:'all',tab:'status'}),
-    async load(s){await refresh(s);s.tab='status';s.pages={};},
+    async load(s,p={}){await refresh(s);s.tab=p.tab==='settings'?'settings':'status';s.pages={};},
     view(s){
       const d=s.data;
       return line(status(d.demo?'模拟库 · 不联网':'联网库 · 独立进程',d.demo?'wait':'good')+tabs('tab',{status:'进度',settings:'设置'},s.tab),
         s.tab==='status'?btn('retry','刷新状态'):'')+
         (d.demo?note('本页仅在联网行情库支持启用，默认关闭。'):d.other?warn('窗口内的收盘后更新已开启。请先到自动维护中关闭再启用后台积累。'):!d.verified?warn('交易日历未经核验，后台积累暂停。请到数据中心核验。'):'')+
         block(d.demo?'仅查看功能说明':d.status,
-          line(status(choices[d.cfg.scope]+' · '+d.count+' 只')+status('交易日 '+d.cfg.time)+status(d.cfg.minutes?'含分钟线':'日线及财务'),note('最近心跳 '+(d.beat||'—')))+
+          line(status(choices[d.cfg.scope]+(d.cfg.ledger?' + 账本':'')+' · '+d.count+' 只')+status('交易日 '+d.cfg.time)+status(d.cfg.minutes?'含分钟线':'日线及财务'),note('最近心跳 '+(d.beat||'—')))+
           (d.cfg.enabled?line(btn('retryday','补最近收盘 '+d.latest,'primary','',!d.verified)+btn('pause','暂停积累'),go('calendar31','覆盖日历'))+
             note('补最近收盘会向来源重试上次缺项，不倒填旧日的股票池成员。'):
             s.tab==='status'?line(btn('tab','查看设置','primary','settings'),note('与自动维护的定时更新只能启用其一。')):''),'','sr-tint')+

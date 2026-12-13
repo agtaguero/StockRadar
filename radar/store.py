@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL,
     time TEXT NOT NULL, message TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS alerts_time43 ON alerts(time);
+CREATE TABLE IF NOT EXISTS price_ids43(id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS records (
     code TEXT, date TEXT, style TEXT, name TEXT NOT NULL,
     price REAL NOT NULL, signal TEXT NOT NULL,
@@ -537,6 +539,7 @@ def evaluate_rules(db, quotes):
                         "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)",
                         (code, stamp, message),
                     )
+                    db.execute("INSERT OR IGNORE INTO price_ids43 VALUES(?)", (cursor.lastrowid,))
                     alerts.append(
                         dict(
                             id=cursor.lastrowid,

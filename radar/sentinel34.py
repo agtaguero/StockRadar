@@ -1,5 +1,6 @@
 """Standalone, explicitly enabled monitor. The Qt main loop is never needed for a price rule."""
 
+import copy
 import fcntl
 import json
 import os
@@ -9,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import calendar17, feeds, sources17, store, timing, trading
+from . import calendar17, coverage43, delivery43, feeds, gaps43, sources17, store, timing, trading
 from . import channels34 as ch
 from . import sql41 as sqlite3
 
@@ -23,6 +24,7 @@ DEFAULT = dict(
     codes=[],
     watch=True,
     positions=True,
+    ledger=False,
     authorizedFirst=False,
 )
 NAMES = (*sources17.NAMES, "授权接口")
@@ -31,6 +33,7 @@ LIMIT = 30
 
 def setup(db):
     with db:
+        delivery43.setup(db)
         db.execute("""CREATE TABLE IF NOT EXISTS focuslog34(
            id INTEGER PRIMARY KEY, time TEXT, kind TEXT, message TEXT, sent TEXT DEFAULT '')""")
         db.execute("CREATE TABLE IF NOT EXISTS pushed34(id INTEGER PRIMARY KEY, time TEXT)")
@@ -39,12 +42,14 @@ def setup(db):
 def resolve(db, config):
     codes = list(config.get("codes", []))
     if config.get("positions"):
-        codes.extend(r[0] for r in db.execute("SELECT code FROM positions ORDER BY rowid"))
+        codes.extend(r[0] for r in db.execute("SELECT code FROM positions WHERE qty>0 ORDER BY rowid"))
+    codes.extend(coverage43.selected(db, config))
     if config.get("watch"):
         codes.extend(
             r[0] for r in db.execute("SELECT code FROM watch WHERE group_name='重点关注' ORDER BY rowid")
         )
-    return list(dict.fromkeys(codes))
+    denied = coverage43.blocked(db)
+    return [code for code in dict.fromkeys(codes) if code not in denied]
 
 
 def stamp(t):
@@ -74,7 +79,7 @@ def interval(t, setting, failures):
 
 def age_ok(q, t):
     age = seconds(t, q.get("time"))
-    return age is not None and 0 <= age <= 45 and q.get("volume", 0) > 0 and timing.fresh(q, t)
+    return age is not None and 0 <= age <= 45 and store.usable_tick(q) and timing.fresh(q, t)
 
 
 def read_provider(i, codes, private):
@@ -106,6 +111,8 @@ def capture(book, codes, cfg, private, clock=timing.now, reader=read_provider):
     live = timing.phase(t) == timing.LIVE
     found = {}
     attempted = False
+    stats = []
+    book.pop("sample", None)
     for i in rank(book, cfg, private, t):
         missing = [c for c in codes if c not in found]
         if not missing:
@@ -128,6 +135,16 @@ def capture(book, codes, cfg, private, clock=timing.now, reader=read_provider):
             valid = []
             err = "网络、限流或接口异常"
         latency = round((time.monotonic() - before) * 1000)
+        t = clock()
+        stats.append(
+            dict(
+                source=NAMES[i],
+                ms=latency,
+                asked=len(missing),
+                valid=len(valid),
+                error=not valid and err != "报价缺失或超时",
+            )
+        )
         score = round(100 * len(valid) / len(missing) * (0.8 + 0.2 * 1000 / (1000 + latency)))
         row.update(
             latency=latency,
@@ -146,6 +163,9 @@ def capture(book, codes, cfg, private, clock=timing.now, reader=read_provider):
     if not attempted:
         # A provider cooldown is not a fresh failed request.
         return [], ""
+    if live:
+        found = {c: q for c, q in found.items() if age_ok(q, t)}
+    book["sample"] = dict(at=stamp(t), sources=stats)
     rows = book.setdefault("quotes", {})
     for c, q in found.items():
         if store.advances(q, rows.get(c)):
@@ -173,7 +193,7 @@ def log(db, t, kind, message):
         return cursor.lastrowid
 
 
-def process(db, book, rows, event, private, clock):
+def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
         from pypinyin import Style, lazy_pinyin
@@ -192,34 +212,26 @@ def process(db, book, rows, event, private, clock):
     fresh = [q for q in rows if age_ok(q, clock)]
     alarms = store.evaluate_rules(db, fresh)
     messages = []
-    if event:
-        messages.append((log(db, clock, "连接", event), event))
+    for code, kind, text in ([("", "连接", event)] if event else []) + list(notices):
+        key = log(db, clock, kind, text)
+        messages.append((f"log-{key}-{stamp(clock)}", stamp(clock), code, kind, text))
     for a in alarms:
         log(db, clock, "价格", a["message"])
     phone = private.get("phone")
-    if not phone:
-        return
-    threshold = stamp(clock - timedelta(seconds=120))
-    with db:
-        db.execute("DELETE FROM pushed34 WHERE time<?", (stamp(clock - timedelta(days=3)),))
-        matched = db.execute(
-            """SELECT id,time,code,message FROM alerts WHERE id>? AND time BETWEEN ? AND ?
-                     AND id NOT IN (SELECT id FROM pushed34) ORDER BY id""",
-            (phone["after"], threshold, stamp(clock)),
-        ).fetchall()
-        for a in matched:
-            if a["code"] not in book.get("codes", []):
-                continue
-            if db.execute("INSERT OR IGNORE INTO pushed34 VALUES(?,?)", (a["id"], a["time"])).rowcount:
-                messages.append((None, a["message"]))
-    if messages:
-        try:
-            ch.send(phone, "\n".join(m[1] for m in messages))
-            result = "已提交"
-        except ValueError:
-            result = "未送达，请检查渠道"
-        book["delivery"] = stamp(clock) + " · " + result
-        log(db, clock, "推送", str(len(messages)) + " 条 · " + result)
+    if phone:
+        delivery43.enqueue(db, phone, active_codes(book), messages, clock)
+        deliver(db, book, phone, clock, guard)
+
+
+def active_codes(book):
+    return [code for code in book.get("codes", []) if not book.get("gaps", {}).get(code, {}).get("skip")]
+
+
+def deliver(db, book, phone, t, guard):
+    message, book["nextDelivery"] = delivery43.dispatch(db, phone, active_codes(book), t, guard)
+    if message:
+        book["delivery"] = stamp(t) + " · " + message
+        log(db, t, "推送", message)
 
 
 def running(home, lock=LOCK):
@@ -278,29 +290,90 @@ def start(home, *, lock=LOCK, command_name="--monitor"):
 def tick(home, db, book, cfg, clock=timing.now):
     t = clock()
     codes = resolve(db, cfg)[:LIMIT]
-    if book.get("codes") != codes:
-        book.update(codes=codes, quotes={}, available=0, failures=0, outage=False, checked="", next="")
+    phase = gaps43.session(t)
+    if book.get("codes") != codes or book.get("period") != phase:
+        book.update(
+            codes=codes,
+            available=0,
+            failures=0,
+            outage=False,
+            checked="",
+            next="",
+            period=phase,
+            quotes={c: q for c, q in book.get("quotes", {}).items() if c in codes},
+            gaps={
+                c: r
+                for c, r in book.get("gaps", {}).items()
+                if c in codes and phase and phase == book.get("period")
+            },
+        )
     delay = interval(t, cfg["interval"], book.get("failures", 0))
     if not codes or not delay:
         status = "请核验交易日历" if not trading.verified(t.date()) else "非交易时段待机"
         book.update(status="等待添加重点股票" if not codes else status, next="")
+        if book.get("nextDelivery"):
+            delivery43.cancel(db)
+            book["nextDelivery"] = ""
         return
-    if book.get("next", "") > stamp(t) and (seconds(t, book["next"]) or 0) >= -150:
+    pending = book.get("nextDelivery")
+    wait = book.get("next", "") > stamp(t) and (seconds(t, book["next"]) or 0) >= -150
+    if wait and not (pending and pending <= stamp(t)):
+        return
+    private = ch.read(home / ch.PRIVATE, strict=True)
+
+    def authorized():
+        return (
+            allowed(cfg)
+            and ch.read(home / CONFIG) == cfg
+            and ch.read(home / ch.PRIVATE) == private
+            and resolve(db, cfg)[:LIMIT] == codes
+            and (home / "mode").read_text().strip() == "live"
+        )
+
+    def guard():
+        return bool(phase and phase == gaps43.session(clock()) and authorized())
+
+    if not authorized():
+        return
+    if wait:
+        deliver(db, book, private.get("phone"), t, guard)
         return
     book.update(status="正在获取重点行情", beat=stamp(t))
     ch.write(home / HEART, book)
-    private = ch.read(home / ch.PRIVATE, strict=True)
-    rows, event = capture(book, codes, cfg, private, clock)
-    # A pause, a channel revocation or a scope change during the request wins.
-    if not allowed(cfg) or ch.read(home / CONFIG) != cfg or ch.read(home / ch.PRIVATE) != private:
+    skip = gaps43.exclusions(db, codes, t)
+    request = [c for c in codes if c not in skip]
+    # Only publish the in-flight response if permission, range and session still match.
+    work = copy.deepcopy(book)
+    rows, event = capture(work, request, cfg, private, clock)
+    now = clock()
+    if (
+        not authorized()
+        or phase != gaps43.session(now)
+        or not interval(now, cfg["interval"], 0)
+        or t.date() != now.date()
+    ):
+        book.update(status="范围或时段已变更", next="")
         return
-    t = clock()
-    process(db, book, rows, event, private, t)
-    delay = interval(t, cfg["interval"], book.get("failures", 0))
-    book.update(
-        status="连接中断" if book.get("outage") else "监测中" if rows else "等待重试",
-        next=stamp(t + timedelta(seconds=delay)),
+    sample = work.pop("sample", None)
+    notices = []
+    if sample or not request:
+        if not request:
+            work.update(available=0, failures=0, outage=False, checked=stamp(now))
+        found = {q["code"]: q for q in rows if age_ok(q, now)}
+        notices = gaps43.observe(work, codes, found, skip, now)
+    process(db, work, rows, event if phase else "", private, now, notices=notices, guard=guard)
+    delay = interval(now, cfg["interval"], work.get("failures", 0))
+    work.update(
+        status="范围内均暂停交易"
+        if not request
+        else "连接中断"
+        if work.get("outage")
+        else "监测中"
+        if rows
+        else "等待重试",
+        next=stamp(now + timedelta(seconds=delay)),
     )
+    book.update(work)
 
 
 def serve(home):
@@ -318,8 +391,11 @@ def serve(home):
         )
         db.row_factory = sqlite3.Row
         setup(db)
+        delivery43.recover(db)
         book = ch.read(home / HEART)
-        book.update(pid=os.getpid(), next="", status="已启动", error="")
+        book.update(
+            pid=os.getpid(), next="", nextDelivery=stamp(timing.now()), status="已启动", error=""
+        )
         last = 0
         try:
             while allowed(cfg := ch.read(home / CONFIG)):
@@ -345,6 +421,7 @@ def serve(home):
                     last = time.monotonic()
                 time.sleep(0.75)
         finally:
+            delivery43.cancel(db)
             db.close()
             book.update(status="已停止", pid=0, beat=stamp(timing.now()))
             ch.write(home / HEART, book)

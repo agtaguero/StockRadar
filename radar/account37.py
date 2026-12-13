@@ -8,7 +8,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from . import broker37 as fmt
-from . import demo, ledger37, risk19, signals16, timing, trading
+from . import coverage43, demo, ledger37, risk19, signals16, timing, trading
 
 OPERATIONS = {
     "account37",
@@ -31,8 +31,11 @@ def setup(db):
         CREATE TABLE IF NOT EXISTS fills37(id INTEGER PRIMARY KEY AUTOINCREMENT,batch INTEGER REFERENCES batches37(id),signature TEXT,body TEXT,active INTEGER DEFAULT 1);
         CREATE UNIQUE INDEX IF NOT EXISTS active37 ON fills37(signature) WHERE active=1;
         CREATE TABLE IF NOT EXISTS locks37(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT,locked TEXT,body TEXT,ended TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS holdings43(code TEXT PRIMARY KEY) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS locks37_by_code ON locks37(code,locked);
         """)
+        db.execute("BEGIN IMMEDIATE")
+        coverage43.update(db, codes(db))
 
 
 def clock(c):
@@ -258,6 +261,7 @@ def commit(c, stage, x):
             "INSERT INTO fills37(batch,signature,body) VALUES(?,?,?)",
             ((key, r["signature"], dump(r)) for r in rows),
         )
+        coverage43.update(db, codes(db))
     return key
 
 
@@ -272,6 +276,7 @@ def undo(c, x):
             raise ValueError("只可按逆序撤回最新批次，请刷新账本")
         db.execute("UPDATE batches37 SET undone=? WHERE id=?", (str(clock(c))[:19], key))
         db.execute("UPDATE fills37 SET active=0 WHERE batch=?", (key,))
+        coverage43.update(db, codes(db))
 
 
 def prices(db, mode, codes, first, last):
@@ -339,6 +344,7 @@ def summary(c):
         demo=c.mode == "demo",
         sides=fmt.SIDES,
         alerts=alerts,
+        coverage=coverage43.ledger_view(c),
     )
     return data
 

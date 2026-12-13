@@ -11,6 +11,7 @@ from . import (
     archive25,
     calendar17,
     center17,
+    coverage43,
     metric18,
     pool32,
     quality30,
@@ -30,7 +31,7 @@ JOBS = set()
 CONFIG = ".collector41.json"
 LOCK = ".collector41.lock"
 HEART = ".collector41.status"
-DEFAULT = dict(enabled=False, time="16:45", scope="all", minutes=False, retry=True)
+DEFAULT = dict(enabled=False, time="16:45", scope="all", ledger=False, minutes=False, retry=True)
 KINDS = dict(
     quote="收盘报价", bars="日线", stock="资金流向", value="估值", report="财报", minutes="分钟线"
 )
@@ -56,6 +57,8 @@ def validate(x):
             enabled=x.get("enabled"), scope=x.get("scope"), time=x.get("time"), autoRetry=x.get("retry")
         )
     )
+    if type(x.get("ledger", False)) is not bool:
+        raise ValueError("请选择是否纳入交割单持仓")
     if type(x.get("minutes")) is not bool:
         raise ValueError("请选择是否纳入分钟线")
     return dict(
@@ -63,6 +66,7 @@ def validate(x):
         scope=settings["scope"],
         time=settings["time"],
         minutes=x["minutes"],
+        ledger=x.get("ledger", False),
         retry=x["retry"],
     )
 
@@ -118,11 +122,22 @@ class Context:
         setup(self.db.connection)
 
 
+def pool(c, cfg):
+    db = c.db.connection
+    normal = quality30.pool(c, cfg["scope"])
+    ledger = coverage43.selected(db, cfg)
+    return sorted((set(normal) | set(ledger)) - coverage43.blocked(db)) if ledger else normal
+
+
+def member(db, cfg, code):
+    return refresh30._member(db, cfg["scope"], code) or coverage43.includes(db, cfg, code)
+
+
 def prepare(c, cfg, day, t):
     db = c.db.connection
     if schedule31.settings(db)["enabled"]:
         raise ValueError("收盘自动维护已启用")
-    codes = quality30.pool(c, cfg["scope"])
+    codes = pool(c, cfg)
     if len(codes) > LIMIT:
         raise ValueError("核查范围超过上限")
     c.config.update(c.db.settings())
@@ -144,7 +159,7 @@ def next_item(db, day, cfg, scope, t):
         (? AND state IN ('missing','failed') AND tries<3 AND due<>'' AND due<=?))
         ORDER BY tries,seq,code"""
     for code, kind, tries in db.execute(q, (day, cfg["retry"], stamp)):
-        if code in codes and kind in kinds and refresh30._member(db, cfg["scope"], code):
+        if code in codes and kind in kinds and member(db, cfg, code):
             return code, kind, tries
     return None
 
@@ -189,7 +204,7 @@ def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now):
         return (
             current(c.home) == cfg
             and target(cfg, clock()) == day
-            and refresh30._member(db, cfg["scope"], code)
+            and member(db, cfg, code)
             and not schedule31.settings(db)["enabled"]
         )
 
@@ -322,7 +337,7 @@ def snapshot(c, x):
         kinds=KINDS,
         items=items,
         protected=sqlite3.active(),
-        count=len(quality30.pool(c, cfg["scope"])),
+        count=len(pool(c, cfg)),
         limit=LIMIT,
     )
 
@@ -403,7 +418,7 @@ class Desk:
                     raise ValueError("请确认允许独立进程联网并在退出后继续")
                 if schedule31.settings(db)["enabled"]:
                     raise ValueError("请先关闭自动维护的收盘后更新，避免重复请求")
-                if len(quality30.pool(c, prefs["scope"])) > LIMIT:
+                if len(pool(c, prefs)) > LIMIT:
                     raise ValueError("请选择较小的自选或持仓范围")
             ch.write(path, dict(prefs, serial=secrets.token_hex(8)))
             self.active = prefs["enabled"]

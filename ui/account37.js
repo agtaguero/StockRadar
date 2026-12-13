@@ -18,7 +18,10 @@
     ])+d.alerts.map(warn).join('')+chart(d.curve,'net','%','资金流调整后累计收益'),go('profile40','查看交易画像','btn')+btn('tab','净值明细','link','daily'),'sr-tint')+
     block('账本当前持仓',table(['证券','数量','移动成本','收盘价','市值','权益占比','浮动盈亏','收益率'],d.positions.map(p=>[
       position(p),n(p.qty,0),n(p.cost,4),n(p.price)+note(p.priceDay),n(p.value),p.weight==null?'—':n(p.weight)+'%',delta(p.pnl,' 元'),delta(p.pct)]),'已清仓或尚无持仓。')+
-      note('期末按本地已确认收盘价，非交易日使用上次收盘。仓位预警沿用手工账户设定的阈值，两个账户不合并。'),go('plan19','风险设置')+go('center17','更新日线'));
+      note('期末按本地已确认收盘价，非交易日使用上次收盘。仓位预警沿用手工账户设定的阈值，两个账户不合并。'),go('plan19','风险设置')+go('center17','更新日线'))+
+    (d.coverage.length?block('持仓监测范围',table(['未清仓代码','重点监测','后台积累'],d.coverage.map(r=>[e(r.code),e(r.focus),e(r.daily)]))+
+      note('两项联动分别授权，默认关闭。已通过自选或手工持仓纳入的股票仍会保留。此处显示设置范围，运行状态请到对应页面查看。'),
+      go('focus34','设置重点监测','link',{tab:'config'})+go('collector41','设置后台积累','link',{tab:'settings'})):'');
   }
   function entry(d,r){
     const b={commission:'佣金',stamp:'印花税',transfer:'过户费',other:'其他费',implied:'收付反推'};

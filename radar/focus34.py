@@ -5,8 +5,8 @@ import re
 import time
 
 from . import channels34 as ch
+from . import delivery43, gaps43, sources17, sql41, store, timing, watch18
 from . import sentinel34 as worker
-from . import sources17, sql41, store, timing, watch18
 from .core import STOCK
 from .sentinel34 import setup as setup
 
@@ -32,7 +32,10 @@ def parse(x, enabled):
         attached=os.getpid(),
         suspended=False,
         east=sources17.enabled(),
-        **{k: x.get(k) is True for k in ("watch", "positions", "background", "authorizedFirst")},
+        **{
+            k: x.get(k) is True
+            for k in ("watch", "positions", "ledger", "background", "authorizedFirst")
+        },
     )
 
 
@@ -55,6 +58,11 @@ def summary(core, t=None):
         label = timing.quality(q, t, core.mode)
         if label == timing.LIVE and not worker.age_ok(q, t):
             label = "超出 45 秒"
+        gap = (
+            book.get("gaps", {}).get(c, {})
+            if active and cfg["enabled"] and book.get("gapSession") == gaps43.session(t)
+            else {}
+        )
         quotes.append(
             dict(
                 code=c,
@@ -64,6 +72,7 @@ def summary(core, t=None):
                 age=age,
                 label=label,
                 source=q.get("source", "—"),
+                gap=gap,
             )
         )
     elapsed = worker.seconds(t, book.get("beat"))
@@ -98,6 +107,7 @@ def summary(core, t=None):
         next=book.get("next", ""),
         channel=ch.public(home) if live else dict(quote=False, phone="", detail=False),
         logs=logs,
+        receipts=delivery43.summary(db),
         protected=sql41.active(),
     )
 
@@ -133,6 +143,8 @@ class Desk:
         if cfg and cfg.get("attached") == os.getpid():
             cfg.update(attached=0, suspended=switch)
             ch.write(path, cfg)
+            if switch or not cfg.get("background"):
+                delivery43.cancel(self.b.core.db.connection)
 
     def ensure(self):
         if not self.active or time.monotonic() < self.next_attempt:
@@ -190,6 +202,8 @@ class Desk:
                 raise ValueError("请等待渠道测试结束")
             alert = c.db.connection.execute("SELECT COALESCE(MAX(id),0) FROM alerts").fetchone()[0]
             ch.set_channel(c.home, x, alert)
+            if x.get("type") == "phone":
+                delivery43.cancel(c.db.connection)
             return summary(c)
         if op == JOB:
             if x.get("confirm") is not True:
@@ -204,14 +218,17 @@ class Desk:
             cfg.update(enabled=False, attached=0, background=False)
             ch.write(path, cfg)
             self.active = False
+            delivery43.cancel(c.db.connection)
         elif op == "saveFocus34":
             cfg = parse(x, x.get("enabled") is True)
             if sql41.active():
                 cfg["background"] = False
             if cfg["enabled"] and not worker.resolve(c.db.connection, cfg):
-                raise ValueError("没有重点股票。请填写代码或先添加重点关注、持仓")
+                raise ValueError("没有可监测的股票。请填写代码或选择持仓、重点关注，黑名单将排除")
             ch.write(path, cfg)
             self.active = cfg["enabled"]
+            if not self.active:
+                delivery43.cancel(c.db.connection)
             if self.active:
                 self.next_attempt = 0
                 self.ensure()

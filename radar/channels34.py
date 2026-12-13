@@ -3,10 +3,13 @@
 import json
 import os
 import re
+import secrets
+import socket
 import stat
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -108,6 +111,7 @@ def set_channel(home, x, alert_id):
             channels["phone"] = dict(
                 valid_phone(x.get("kind"), token, str(x.get("dest", "")).strip(), x.get("detail")),
                 after=alert_id,
+                channel_id=secrets.token_hex(12),
             )
         else:
             channels["quote"] = valid_quote(str(x.get("url", "")).strip(), token)
@@ -129,6 +133,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class UncertainReceipt(ValueError):
+    """The remote endpoint might have accepted a request before the error."""
+
+
 def post(url, payload, token=None):
     """Never propagate network error strings: Telegram and WeCom URLs contain secrets."""
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -146,8 +154,14 @@ def post(url, payload, token=None):
         if not isinstance(data, dict):
             raise ValueError
         return data
-    except Exception:
-        raise ValueError("连接失败，请核对网络、接口授权及返回格式") from None
+    except Exception as exc:
+        # A lost response, redirect, proxy failure or ambiguous 5xx is unsafe to replay.
+        refused = isinstance(exc, HTTPError) and 400 <= exc.code < 500 and exc.code != 408
+        not_connected = isinstance(exc, URLError) and isinstance(
+            exc.reason, (socket.gaierror, ConnectionRefusedError)
+        )
+        error = ValueError if refused or not_connected else UncertainReceipt
+        raise error("连接失败，请核对网络、接口授权及返回格式") from None
 
 
 def licensed(config, codes):
@@ -196,13 +210,17 @@ def send(config, message=None):
             "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=" + phone["token"],
             dict(msgtype="text", text=dict(content=content)),
         )
-        ok = type(out.get("errcode")) is int and out["errcode"] == 0
+        if type(out.get("errcode")) is not int:
+            raise UncertainReceipt("未能确认平台回执")
+        ok = out["errcode"] == 0
     else:
         out = post(
             "https://api.telegram.org/bot" + phone["token"] + "/sendMessage",
             dict(chat_id=phone["dest"], text=content),
         )
-        ok = out.get("ok") is True
+        if type(out.get("ok")) is not bool:
+            raise UncertainReceipt("未能确认平台回执")
+        ok = out["ok"]
     if not ok:
         raise ValueError("渠道未接受消息，请检查机器人权限及会话设置")
     return "推送平台已接收测试，请核对手机端送达情况"
