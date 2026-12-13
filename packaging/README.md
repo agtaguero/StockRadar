@@ -98,3 +98,17 @@ out=../releases/4.5.0
 ```
 
 新建独立发行身份时，用 `openssl genpkey -algorithm ED25519 -out "$STOCKRADAR_SIGNING_KEY"` 在新的受保护位置生成密钥。只在首次建立新身份时操作，避免覆盖原密钥。用 `openssl pkey -in "$STOCKRADAR_SIGNING_KEY" -pubout` 导出公钥，更新固定公钥、指纹与升级信任说明。变更签名身份后旧版将拒绝新签名，需另行核验过渡版本。
+
+## 4.5.0 私有发行物的回读
+
+2026-12-13 GitHub 发行附件接口未接受当前凭据。本次在同一私有仓库使用独立下载分支。DEB 和便携版走 Git LFS，拉取会使用该仓库的 LFS 带宽。仅开发源码不需要切换至下载分支。以下命令从源码项目根目录运行，假定旁边的目标目录尚不存在。
+
+```sh
+git clone --depth 1 --single-branch --branch downloads-v4.5.0 https://github.com/agtaguero/StockRadar.git ../StockRadar-download-4.5.0
+git -C ../StockRadar-download-4.5.0 lfs install --local
+git -C ../StockRadar-download-4.5.0 lfs pull
+git -C ../StockRadar-download-4.5.0 lfs fsck
+"$PYTHON" packaging/release.py verify ../StockRadar-download-4.5.0
+```
+
+安装前仍应从独立来源确认公钥，再按 [Linux 说明](LINUX.md)核验。发行文件及指纹见 [4.5.0 下载页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。保留原版本标签，后续发布单独建新版本。

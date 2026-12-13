@@ -103,6 +103,6 @@
 - [x] 签名工具、密钥隔离、固定公钥和离线篡改检测。
 - [x] 升级管理、版本比较、备份引导与签名状态。
 - [x] 更新离线手册、PDF、版本方案与验收记录。
-- [ ] Linux DEB、便携包、源码、签名及私有 GitHub 版本同步和回读。
+- [x] Linux DEB、便携包、源码、签名及私有 GitHub 版本同步和回读。
 
-2026-12-13 本地检查结果和云端运行条件见[验收记录](plan-4.5.md)。发行回读须在打包、签名和上传后完成，最终状态见主分支与[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。
+2026-12-13 本地检查结果和云端运行条件见[验收记录](plan-4.5.md)。19:09 已在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)发布。四版共 18 项开发与本机验收完成。GitHub 附件接口未授权，改由[独立下载分支](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)提供全部 10 份文件，均已下载回读，Git LFS、摘要和签名检查通过。托管运行器的账户限制仍在。

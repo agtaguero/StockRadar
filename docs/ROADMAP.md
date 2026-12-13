@@ -74,3 +74,5 @@ V2.7.0 及之前的已交付内容见 [使用说明](../README.md)。旧版对�
 用户确认按上述四阶段开工。详见[定稿与验收](plan-4.5.md)及[TODO](TODO.md#v45)。真实 20 个交易日需持续观察，不从历史 K 线补造当时的延迟或提醒。
 
 2026-12-13 四版合并为 4.5.0，沿用用户数据目录。见[合并验证](plan-4.5.md)、[本轮清单](TODO.md#v45)、[用户手册](USER-GUIDE.md)与[安装验签说明](../packaging/LINUX.md)。GitHub Actions 需要可用额度，本地结果与云端状态分别记录。
+
+2026-12-13 已发布 [4.5.0 私有发行版](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。提交 `e2d9d1d` 对应版本标签和签名清单，下载文件与[验收记录](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)独立保存在 `downloads-v4.5.0`。本次回读结果追加在主分支，保留已签名源码原样。

@@ -10,7 +10,9 @@
 
 ## 从 4.5.0 开始使用
 
-在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)下载所需文件。首次安装请核对签名，命令与公钥指纹见[安装说明](packaging/LINUX.md)。升级前暂停独立进程，保留旧版备份。
+[下载 DEB](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb)　·　[配套签名](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb.sig)　·　[公钥](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-release.pem)　·　[图文手册](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-4.5.0-Guide.pdf)　·　[验收结果](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)
+
+登录有权限的账号，在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)顶部选择文件，使用文件页的下载按钮。DEB 应为 134,536,756 字节。若只有 134 字节，请按[下载分支的说明](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)获取完整的 Git LFS 文件。首次安装请核对签名，命令与公钥指纹见[安装说明](packaging/LINUX.md)。升级前暂停独立进程，保留旧版备份。
 
 1. 安装并启动后，先用模拟行情。在「交割单账本」预览并确认演示账单，再到「交易画像」查看三轮清仓、一轮持仓和原始流水。首次演示不需要联网。
 2. 从左下角打开[用户手册](docs/USER-GUIDE.md)。按 F1 查看当前页帮助，Ctrl + K 查找功能。可在「安全与偏好」调整布局与快捷键，或在「交易驾驶舱」把它设为首页。
