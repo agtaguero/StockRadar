@@ -175,6 +175,7 @@ class _Book:
     def __init__(self, data, params):
         self.bars = data["bars"]
         self.rights = data.get("rights")
+        self.unavailable = data.get("unavailable", {})
         self.names = data.get("names", {})
         self.limit = params.get("maxPositions", 5)
         self.duration = params.get("holdingDays", 5)
@@ -196,8 +197,20 @@ class _Book:
         series = self.bars.get(code, {})
         if self.rights:
             limits["reference"] = self.rights.price(code, day, series.get(previous))
-        fill = execution16.match(
-            code, side, day, series.get(day), series.get(previous), costs=self.costs, name=name, **limits
+        blocked = self.unavailable.get((code, day))
+        fill = (
+            execution16._reject(blocked)
+            if blocked
+            else execution16.match(
+                code,
+                side,
+                day,
+                series.get(day),
+                series.get(previous),
+                costs=self.costs,
+                name=name,
+                **limits,
+            )
         )
         row = dict(
             fill,

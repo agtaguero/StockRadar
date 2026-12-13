@@ -28,7 +28,7 @@
     return block('按已清仓轮次统计',line(tabs('dim',dimensions,s.dimension))+
       pageTable(s,'groups',[dimensions[s.dimension],'已清仓 / 全部','胜率','平均收益率','合计盈亏','偏离 / 有计划','情景差额',''],rows,(r,i)=>[
         e(r.name)+(r.closed<20?note('样本较少'):''),r.closed+' / '+r.count,win(r),delta(r.avg),money(r.pnl),r.deviations+' / '+r.planned,money(r.difference)+note(r.paired+' 轮'),btn('group','查看','link',i)
-      ])+note('收益率为本轮已实现盈亏除以累计买入成本，按轮等权。行业依本机分类。市场按入场前一交易日沪深 300 的 20 日变化，上下 5% 为界。'));
+      ])+note('收益率为本轮已实现盈亏除以累计买入成本，按轮等权。行业优先用开仓当时的档案，缺失时标记当前分类。市场按入场前一交易日沪深 300 的 20 日变化，上下 5% 为界。'));
   }
   function rounds(s){
     const d=s.data,pairs=s.tab==='pairs',items=d.rows.map((r,i)=>({r,i})).filter(({r})=>{

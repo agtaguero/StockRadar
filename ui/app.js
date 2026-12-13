@@ -15,6 +15,7 @@
     funds28: '资金流向',
     finance28: '基本面分析',
     history30: '历史档案',
+    facts41: '证券沿革',
     events29: '公告与新闻',
     calendar38: '风险日历',
     multi: '多策略选股',

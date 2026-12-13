@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import fmean
 
-from . import account37, demo, execution16, ledger37, portfolio16, sectors, signals16, trading
+from . import account37, demo, execution16, facts41, ledger37, portfolio16, sectors, signals16, trading
 
 OPERATIONS = {"profile40"}
 LABELS = {
@@ -387,8 +387,16 @@ def request(c, op, x):
         by_code[rows[0]["code"]].append(rows)
     for code, groups in by_code.items():
         stock = series(db, c.mode, code, prev(first), end)
+        facts = facts41.records(db, c.mode, code, after.isoformat(" "), execution=True)
         for rows in groups:
-            industry = sectors.classify(code, "", c.q.get(code, {}).get("sector", ""))[0]
+            entry = rows[0]
+            at = entry["date"] + " " + entry["time"]
+            prior = facts41.active(facts, entry["date"], at).get("industry")
+            industry = (
+                prior["value"]
+                if prior
+                else sectors.classify(code, "", c.q.get(code, {}).get("sector", ""))[0] + "（当前）"
+            )
             items.append(analyze(rows, stock, index, industry, end))
     items.sort(key=lambda r: ledger37.sort_key(r["actions"][-1]))
     return dict(

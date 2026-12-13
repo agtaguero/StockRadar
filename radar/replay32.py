@@ -55,7 +55,14 @@ def options(core, x):
         oldest = pools[pool]["first"]
         if oldest and oldest < last:
             start = max(start, oldest)
-    default.update(pool=pool, start=x.get("start") or start, end=x.get("end") or last, rights="off")
+    default.update(
+        pool=pool,
+        start=x.get("start") or start,
+        end=x.get("end") or last,
+        rights="off",
+        facts="off",
+        scale="normal",
+    )
     return dict(
         demo=core.mode == "demo",
         first=first,
@@ -72,11 +79,15 @@ def prepare(core, x):
     if not isinstance(x, dict) or x.get("pool") not in POOLS:
         raise ValueError("请选择有每日成员记录的自选、手动持仓或本地股票池")
     params = joint30.parameters(core, x, *_bounds(core))
-    from . import rights33
+    from . import facts41, rights33
 
     if x.get("rights", "off") not in rights33.MODES:
         raise ValueError("请选择公司行动口径")
     params["rights"] = x.get("rights", "off")
+    status, scale = x.get("facts", "off"), x.get("scale", "normal")
+    if not isinstance(status, str) or status not in facts41.MODES or scale not in ("normal", "wide"):
+        raise ValueError("请选择证券沿革口径和计算规模")
+    params.update(facts=status, scale=scale)
     # Never accept a current security list or board switches supplied by a saved form.
     params.update(version="sr-3.2", growth=bool(core.config["growth"]), tech=bool(core.config["tech"]))
     return params

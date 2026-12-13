@@ -25,6 +25,7 @@ from radar import (
     feeds,
     lab16,
     lab39,
+    facts41,
     maintenance,
     paper16,
     plan19,
@@ -662,6 +663,14 @@ class Bridge(QObject):
                     raise ValueError("报告已变化，请重新选择")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="报告与依据已导出"))
+            if op == "fileFacts41":
+                desk = self.plus.desks[facts41]
+                path, _ = QFileDialog.getOpenFileName(self.window, "预览证券沿革文件", "", "证券沿革 (*.csv)")
+                if not path:
+                    return encode(dict(cancelled=True))
+                if self.plus.desks[facts41] is not desk:
+                    raise ValueError("已切换行情，请重新选择")
+                return encode(desk.stage_csv(path))
             if op == "file39":
                 desk = self.plus.desks[lab39]
                 path, _ = QFileDialog.getOpenFileName(self.window, "预览分钟数据", "", "分钟线 (*.csv)")

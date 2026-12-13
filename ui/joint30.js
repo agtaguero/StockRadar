@@ -30,8 +30,8 @@
   window.resetJoint30();
 
   function draft(params){
-    const {start,end,pool,codes,capital,maxPositions,costs,strategy,extra,rights}=structuredClone(params);
-    return {start,end,pool,codes:Array.isArray(codes)?codes.join(', '):codes||'',capital,maxPositions,costs,strategy,extra,...(rights?{rights}:{})};
+    const {start,end,pool,codes,capital,maxPositions,costs,strategy,extra,rights,facts,scale}=structuredClone(params);
+    return {start,end,pool,codes:Array.isArray(codes)?codes.join(', '):codes||'',capital,maxPositions,costs,strategy,extra,...(rights?{rights}:{}),...(facts?{facts}:{}),...(scale?{scale}:{})};
   }
   function setScope(s,params){
     s.preview=null;

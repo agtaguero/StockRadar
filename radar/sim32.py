@@ -10,6 +10,7 @@ from pathlib import Path
 from . import (
     bars32,
     demo,
+    facts41,
     formula26,
     history30,
     indicators26,
@@ -58,13 +59,21 @@ def _inputs(db, p, before, days, cancel, progress, check):
     progress("核对股票池快照和当时的过滤条件")
     check()
     current = pool32.current_db(db, pool, p["growth"], p["tech"])
-    snapshots = pool32.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=200)
+    wide = p.get("scale") == "wide"
+    max_codes, max_rows, max_versions = (
+        (600, 120_000, 600_000) if wide else (200, _MAX_ROWS, _MAX_VERSIONS)
+    )
+    snapshots = pool32.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes)
     check()
     codes = sorted(current.union(*(s["codes"] for s in snapshots.values())))
-    if len(codes) > 200 or len(codes) * len(days) > _MAX_ROWS:
+    if len(codes) > max_codes or len(codes) * len(days) > max_rows:
         raise ValueError(
             f"历史与当前合格成员并集 {len(codes)} 只，共 {len(days)} 个交易日。"
-            "最多 200 只，股票数乘交易日数最多 3 万，请缩短区间或换较小的股票池"
+            + (
+                "扩展模式最多 600 只，股票数乘交易日数最多 12 万，请缩短区间或换较小的股票池"
+                if wide
+                else "最多 200 只，股票数乘交易日数最多 3 万，请缩短区间、换较小的股票池或启用扩展模式"
+            )
         )
     start = _start(p["strategy"], days[0])
     versions, count = {}, 0
@@ -76,8 +85,12 @@ def _inputs(db, p, before, days, cancel, progress, check):
             db, mode, code, days[-1], start=before[-20] if code == _INDEX else start
         )
         count += sum(map(len, versions[code].values()))
-        if count > _MAX_VERSIONS:
-            raise ValueError("含预热与沪深 300 的日线版本超过 40 万条，请缩短区间或换较小的股票池")
+        if count > max_versions:
+            raise ValueError(
+                "含预热与沪深 300 的日线版本超过 "
+                + ("60" if wide else "40")
+                + " 万条，请缩短区间或换较小的股票池"
+            )
     progress("核对资金、财报与估值的可用时间")
     check()
     keys = {c["metric"] for c in p["extra"]}
@@ -300,7 +313,9 @@ def _row(day, code, name, snapshot, current_member, old, latest, changes, strict
     )
 
 
-def _stock(code, name, versions, history, days, clock, snapshots, current, p, check, actions=None):
+def _stock(
+    code, name, versions, history, days, clock, snapshots, current, p, check, actions=None, facts=None
+):
     strategy = p["strategy"]
     latest = bars32.as_of(versions, clock)
     actions = actions or {}
@@ -330,10 +345,17 @@ def _stock(code, name, versions, history, days, clock, snapshots, current, p, ch
             bar = visible.get(day, {}).get("bar")
             original = _explain(strict, day, strategy)
             revised = original if strict is comparison else _explain(comparison, day, strategy)
+            extra = [sim30._factor(item, history.get(day, {})) for item in p["extra"]]
+            display = (bar or {}).get("name") or name
+            if facts is not None:
+                selected, condition = facts41.point(facts, day, clock, p["facts"])
+                extra.append(condition)
+                if "name" in selected:
+                    display = selected["name"]["value"]
             row = _row(
                 day,
                 code,
-                (bar or {}).get("name") or name,
+                display,
                 snapshots.get(day),
                 code in current,
                 visible,
@@ -341,14 +363,19 @@ def _stock(code, name, versions, history, days, clock, snapshots, current, p, ch
                 changes,
                 original,
                 revised,
-                [sim30._factor(item, history.get(day, {})) for item in p["extra"]],
+                extra,
             )
+            if facts is not None:
+                row["statusComplete"] = all(k in selected for k in facts41.REQUIRED)
+                row["statusBlocked"] = condition["passed"] is False
+                if row["statusBlocked"]:
+                    row["reason"] = condition["reason"] + " · " + row["reason"]
             if p.get("rights", "off") != "off":
                 original_raw = _explain(raw, day, strategy) if raw is not strict else original
                 row["rawMatched"] = _decision(
                     row["member"],
                     original_raw["buy"]["flag"],
-                    [sim30._factor(item, history.get(day, {})) for item in p["extra"]],
+                    extra,
                 )
                 row["rawSell"] = original_raw["sell"]["flag"]
                 for a in effective:
@@ -463,10 +490,18 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
         actions, skipped = rights33.schedule(
             db, p["mode"], codes, _start(p["strategy"], days[0]), days[-1], clock, policy
         )
+        method = p.get("facts", "off")
+        facts = {}
+        if method != "off":
+            progress("核对证券沿革披露时间和采集版本")
+            for code in codes:
+                check()
+                facts[code] = facts41.records(db, p["mode"], code, clock, execution=True)
     daily, benchmark = _daily(days, snapshots, versions.pop(_INDEX), clock)
     names = {s.code: s.name for s in demo._UNIVERSE} if p["mode"] == "demo" else {}
     bars, buys, sells, rows = {_INDEX: benchmark}, defaultdict(list), defaultdict(list), []
     raw_buys, raw_sells = defaultdict(list), defaultdict(list)
+    unavailable = {}
     strategy = p["strategy"]
     for n, code in enumerate(codes, 1):
         progress(f"重放历史信号并核对版本 · {n} / {len(codes)} 只 · {code}")
@@ -484,9 +519,17 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
             p,
             check,
             actions.get(code),
+            facts.get(code),
         ):
             day = row["day"]
             rows.append(row)
+            if code in facts:
+                cutoff = min(clock, day + " 09:25:00")
+                opening = facts41.active(facts[code], day, cutoff, method)
+                eligible, why = facts41.restriction(opening, method)
+                if not eligible:
+                    unavailable[code, day] = why
+                    row["details"] += "\n当日开盘限制 · 09:25 · " + why
             _count(daily[day], row)
             # 每个交易日自己的日线只写一次，之后的修订不能倒改开盘撮合、持仓估值或基准。
             if bar:
@@ -510,12 +553,33 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
     )
     settlement = rights33.Settlement(actions) if policy != "off" else None
     run = portfolio16.run(
-        dict(days=days, bars=bars, rights=settlement), buys, book, cancel=cancel, sell_signals=sells
+        dict(days=days, bars=bars, rights=settlement, unavailable=unavailable),
+        buys,
+        book,
+        cancel=cancel,
+        sell_signals=sells,
     )
     summary = _summary(days, list(daily.values()), codes, clock, p["mode"])
+    if method != "off":
+        summary["facts"] = dict(
+            mode=facts41.MODES[method],
+            complete=sum(r["statusComplete"] for r in rows),
+            blocked=sum(r["statusBlocked"] for r in rows),
+            openings=len(unavailable),
+        )
+        if method == "published":
+            summary["warnings"].insert(0, "证券沿革按对外披露日事后重建，包含后来采集的版本。")
+        if summary["facts"]["complete"] < len(rows):
+            summary["warnings"].append(
+                "部分上市、ST 或交易状态无可用证据。三项齐全模式跳过缺项，其余口径仅排除已知限制。"
+            )
     if settlement:
         raw = portfolio16.run(
-            dict(days=days, bars=bars), raw_buys, book, cancel=cancel, sell_signals=raw_sells
+            dict(days=days, bars=bars, unavailable=unavailable),
+            raw_buys,
+            book,
+            cancel=cancel,
+            sell_signals=raw_sells,
         )
         run["rights"] = dict(
             settlement.report(days, skipped, policy),

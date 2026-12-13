@@ -14,6 +14,7 @@
   const table=(headers,rows)=>`<div class="tablewrap"><table><thead><tr>${headers.map(t=>'<th>'+t+'</th>').join('')}</tr></thead>
     <tbody>${rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
   const span=p=>p.start&&p.end?esc(p.start)+' 至 '+esc(p.end):'暂无可用区间';
+  const factModes={off:'沿用原回测',known:'仅排除当时已知限制',strict:'当时三项齐全',published:'事后按披露重建'};
   const pools={watch:'我的自选',local:'本地股票',positions:'手动持仓'};
   const filters={signalChanged:'信号变化',memberChanged:'成员变化',revised:'日线修订',late:'日线迟到',missing:'缺档或缺项',matched:'历史买入',all:'全部'};
   const panels={signals:'信号对比',days:'逐日覆盖',deals:'成交明细',params:'参数与口径'};
@@ -66,13 +67,16 @@
       <section class="panel r32-card r32-tint">
         ${parameters(d,p)}
         ${window.rightsDisplay.picker(p)}
+        ${row('<label>证券沿革　<select name="facts">'+Object.entries(factModes).map(([k,t])=>option(k,t,p.facts||'off')).join('')+'</select></label>',button('facts','核查沿革'))}
+        <small>当时三项齐全要求上市、风险标记与交易状态均已知。信号日查至当晚，成交日查至 09:25。已知退市、ST、停牌时暂停撮合。</small>
         ${row(button('edit','修改条件与区间 '+icon('right',14)),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
       </section>
       <section class="panel r32-card">
         ${row(heading('calendar31','股票池留档范围'),'<small>点击切换股票池</small>')}
         <div class="r32-pools">${list}</div>
         ${warn?`<div class="notice r32-warn">${esc(warn)}</div>`:''}
-        <small>本库首末留档日之间可能缺档。运行后可逐日核对成员、日线与条件覆盖。历史和当前可选股票的并集最多 200 只，股票数乘交易日数不超过 3 万。</small>
+        <small>本库首末留档日之间可能缺档。运行后可逐日核对成员、日线与条件覆盖。普通模式限 200 只、3 万个股票交易日。扩展模式限 600 只、12 万个股票交易日。扩展模式占用更多内存。</small>
+        <label>计算规模　<select name="scale">${option('normal','普通',p.scale||'normal')}${option('wide','扩展',p.scale)}</select></label>
         ${row(button('pool','查成员档案 '+icon('right',14)),noBars?button('center','更新日线','btn'):button('refresh',icon('refresh',14)+'刷新范围'))}
       </section>
     </div>
@@ -253,6 +257,7 @@
     const warnings=[...c.warnings,...r.run.warnings];
     return `<div class="r32-pad r32-notes">
       ${parameters(d,r.params)}
+      <small>计算规模 · ${r.params.scale==='wide'?'扩展':'普通'}　证券沿革 · ${esc(factModes[r.params.facts]||'沿用原回测')}</small>
       <small>公司行动 · ${esc(window.rightsDisplay.modes[r.params.rights]||'原始口径')}</small>
       <div>佣金 ${fmt(m.commission)} 元　印花税 ${fmt(m.stamp)} 元　过户费 ${fmt(m.transfer)} 元　滑点成本 ${fmt(m.slippage)} 元<br>
         已实现盈亏 ${fmt(m.realizedPnl)} 元　浮动盈亏 ${fmt(m.unrealizedPnl)} 元　成交 ${count(m.filled)} 笔</div>
@@ -271,7 +276,8 @@
       (c.missing?`合格成员中有 ${count(c.missing)} 个样本缺项。`:'');
     const gaps=note?`<div class="notice r32-warn">${row(note,c.total?
       button('filter','查看缺口 '+icon('right',13),'link','missing'):button('panel','核对逐日覆盖','link','days'))}</div>`:'';
-    return summary(r)+gaps+window.rightsDisplay.report(r)+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
+    const facts=c.facts?`<div class="notice">${esc(c.facts.mode)}　关键状态齐全 ${count(c.facts.complete)} / ${count(c.total)}　已知限制 ${count(c.facts.blocked)}　开盘限制 ${count(c.facts.openings)} 个股票交易日</div>`:'';
+    return summary(r)+gaps+facts+window.rightsDisplay.report(r)+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
       <section class="panel" id="r32Detail">
         ${row(tabs('panel',panels,s.panel),`<small>报告 #${esc(r.id)}　·　${esc(r.created)}</small>`)}
         ${body}
@@ -398,8 +404,8 @@
     if(Object.hasOwn(keys,e.key)){e.preventDefault();cursor(keys[e.key]);}
   });
   document.addEventListener('change',e=>{
-    if(e.target.matches('#replay32View select[name=rights]')){
-      state.draft.rights=e.target.value;draw(state);return;
+    if(e.target.matches('#replay32View select:is([name=rights],[name=facts],[name=scale])')){
+      state.draft[e.target.name]=e.target.value;draw(state);return;
     }
     const fields={r32Code:'code',r32Day:'day',r32Filter:'filter'};
     if(!state.loading&&Object.hasOwn(fields,e.target.id))return query(state,{[fields[e.target.id]]:e.target.value});
@@ -434,6 +440,7 @@
       case 'view':s.view=v;return draw(s,'top');
       case 'pick':s.draft.pool=v;return draw(s);
       case 'center':return ui().navigate('center17');
+      case 'facts':return ui().navigate('facts41');
       case 'rights':return ui().navigate('rights33');
       case 'pool':{
         const [date,code,version]=v.split('|');

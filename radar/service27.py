@@ -30,11 +30,13 @@ from . import (
     refresh30,
     replay32,
     rights33,
+    facts41,
     tester26,
 )
 from .services import BLOCKING
 
 DESKS = (
+    facts41,
     lab39,
     calendar38,
     account37,
