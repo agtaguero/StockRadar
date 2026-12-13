@@ -5,14 +5,23 @@ import re
 import time
 
 from . import channels34 as ch
-from . import delivery43, gaps43, sources17, sql41, store, timing, watch18
+from . import delivery43, gaps43, quality44, sources17, sql41, store, timing, watch18
 from . import sentinel34 as worker
 from .core import STOCK
 from .sentinel34 import setup as setup
 
 JOB = "tryChannel34"
-OPERATIONS = {"focus34", "saveFocus34", "pauseFocus34", "channel34", JOB}
-JOBS = {JOB}
+OPERATIONS = {
+    "focus34",
+    "saveFocus34",
+    "pauseFocus34",
+    "channel34",
+    "report44",
+    "stop44",
+    quality44.JOB,
+    JOB,
+}
+JOBS = {JOB, quality44.JOB}
 
 
 def parse(x, enabled):
@@ -194,9 +203,20 @@ class Desk:
         c = b.core
         if op == "focus34":
             return summary(c)
+        if op == "report44":
+            return dict(quality44.report(c, x), busy=quality44.JOB in b.jobs)
+        if op == "stop44":
+            if quality44.JOB in b.jobs:
+                b.jobs[quality44.JOB].set()
+            return dict(stopping=True)
         if c.mode != "live":
             raise ValueError("模拟行情不会开启本机后台服务或推送，请先切换到联网行情")
         path = c.home / worker.CONFIG
+        if op == quality44.JOB:
+            file = c.home / "live.sqlite3"
+            t = timing.now()
+            b.hub.run(quality44.JOB, lambda token, post: quality44.maturities(file, t, token))
+            return dict(busy=True)
         if op == "channel34":
             if JOB in b.jobs:
                 raise ValueError("请等待渠道测试结束")
@@ -224,7 +244,7 @@ class Desk:
             if sql41.active():
                 cfg["background"] = False
             if cfg["enabled"] and not worker.resolve(c.db.connection, cfg):
-                raise ValueError("没有可监测的股票。请填写代码或选择持仓、重点关注，黑名单将排除")
+                raise ValueError("没有重点股票。请填写代码或选择持仓、重点关注，黑名单将排除")
             ch.write(path, cfg)
             self.active = cfg["enabled"]
             if not self.active:
@@ -235,9 +255,19 @@ class Desk:
         return summary(c)
 
     def receive(self, name, event, arg, token):
-        if name != JOB or token is not self.b.jobs.get(name) or event == "progress":
+        if name not in JOBS or token is not self.b.jobs.get(name) or event == "progress":
             return
         del self.b.jobs[name]
+        if name == quality44.JOB:
+            self.b.send(
+                jobs=list(self.b.jobs),
+                outcomes44=dict(fault="已停止核验")
+                if token.is_set()
+                else dict(fault=arg)
+                if event == "error"
+                else arg,
+            )
+            return
         self.b.send(
             jobs=list(self.b.jobs),
             testChannel34=arg if event == "done" else "测试未通过，请检查网络或机器人权限",

@@ -238,9 +238,17 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
         for r in labels.values():
             r["state"] = "权益待核"
         return row
-    entryRef = (
-        rights33.reference(before["close"], actions[days[1]]) if before and days[1] in actions else None
-    )
+    try:
+        entryRef = (
+            rights33.reference(before["close"], actions[days[1]])
+            if before and days[1] in actions
+            else None
+        )
+    except (ValueError, ArithmeticError, KeyError):
+        row["reason"] = "开盘除权参考价无效，请核对方案"
+        for r in labels.values():
+            r["state"] = "权益待核"
+        return row
     entry = market.match(
         code,
         "buy",

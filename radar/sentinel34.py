@@ -10,7 +10,18 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import calendar17, coverage43, delivery43, feeds, gaps43, sources17, store, timing, trading
+from . import (
+    calendar17,
+    coverage43,
+    delivery43,
+    feeds,
+    gaps43,
+    quality44,
+    sources17,
+    store,
+    timing,
+    trading,
+)
 from . import channels34 as ch
 from . import sql41 as sqlite3
 
@@ -34,6 +45,7 @@ LIMIT = 30
 def setup(db):
     with db:
         delivery43.setup(db)
+        quality44.setup(db)
         db.execute("""CREATE TABLE IF NOT EXISTS focuslog34(
            id INTEGER PRIMARY KEY, time TEXT, kind TEXT, message TEXT, sent TEXT DEFAULT '')""")
         db.execute("CREATE TABLE IF NOT EXISTS pushed34(id INTEGER PRIMARY KEY, time TEXT)")
@@ -361,6 +373,17 @@ def tick(home, db, book, cfg, clock=timing.now):
             work.update(available=0, failures=0, outage=False, checked=stamp(now))
         found = {q["code"]: q for q in rows if age_ok(q, now)}
         notices = gaps43.observe(work, codes, found, skip, now)
+        quality44.record(
+            db,
+            now,
+            codes,
+            rows,
+            skip,
+            work,
+            sample["sources"] if sample else [],
+            notices,
+            outage=bool(event and work.get("outage")),
+        )
     process(db, work, rows, event if phase else "", private, now, notices=notices, guard=guard)
     delay = interval(now, cfg["interval"], work.get("failures", 0))
     work.update(

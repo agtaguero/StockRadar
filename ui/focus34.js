@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,toggle,submit,form,stats,table,pageTable,register}=Studio;
-  const choices={board:'监测状态',config:'范围与频率',phone:'手机推送',quote:'授权行情',delivery:'送达记录',log:'运行记录'};
+  const choices={board:'监测状态',quality:'20 日质量',config:'范围与频率',phone:'手机推送',quote:'授权行情',delivery:'送达记录',log:'运行记录'};
   const providers={wechat:'企业微信群机器人',telegram:'Telegram 机器人'};
   function gap(q){
     const g=q.gap;
@@ -67,17 +67,19 @@
   }
   register('focus34',{
     initial:()=>({tab:'board'}),
-    load:async(s,p)=>{s.tab=p.tab&&choices[p.tab]?p.tab:'board';s.data=await api().call('focus34');s.preview=false;},
+    load:async(s,p)=>{s.tab=p.tab&&choices[p.tab]?p.tab:'board';s.data=await api().call('focus34');s.preview=false;if(s.tab==='quality')await Quality44.load(s);},
     view(s){
       const d=s.data;
       return line(tabs('tab',choices,s.tab),status(d.status,d.running?'good':'')+btn('refresh','刷新','btn','',false,'refresh')+
       (d.cfg.enabled?btn('pause','暂停监测'):s.tab!=='config'?btn('tab','设置监测','primary','config'):'') )+
         (d.demo?note('当前为离线演示。切换到联网行情后才可启用后台监测、授权行情及推送。'):'')+
-        (s.tab==='board'?viewBoard(d):s.tab==='config'?config(d):s.tab==='delivery'?receipts(s):s.tab==='log'?block('最近 100 条运行记录',pageTable(s,'logs',['时间','类型','内容'],d.logs,r=>[e(r.time),e(r.kind),e(r.message)],'尚无连接变更或提醒。')):channel(s,s.tab==='phone'));
+        (s.tab==='board'?viewBoard(d):s.tab==='quality'?Quality44.view(s):s.tab==='config'?config(d):s.tab==='delivery'?receipts(s):s.tab==='log'?block('最近 100 条运行记录',pageTable(s,'logs',['时间','类型','内容'],d.logs,r=>[e(r.time),e(r.kind),e(r.message)],'尚无连接变更或提醒。')):channel(s,s.tab==='phone'));
     },
     async action(s,key,v){
       s.preview=false;s.result='';
-      if(key==='tab'){s.tab=v;return;}
+      if(key==='tab'){if(v==='quality')await Quality44.load(s);s.tab=v;return;}
+      if(key.endsWith('44'))return Quality44.action(s,key,v);
+      if(key==='refresh'&&s.tab==='quality')await Quality44.load(s,s.report?.selected);
       if(key==='preview'){s.preview=true;return;}
       if(key==='cancel')return;
       if(key==='send'){s.pending=true;s.result='平台正在处理…';try{await api().call('tryChannel34',{confirm:true});}catch(err){s.pending=false;throw err;}return;}
@@ -90,6 +92,7 @@
       else s.data=await api().call(key==='pause'?'pauseFocus34':'focus34');
     },
     receive(s,msg,draw,work,root){
+      if(msg.outcomes44){s.measuring=false;s.maturity=msg.outcomes44;if(root()&&s.tab==='quality')draw();}
       if(msg.testChannel34){s.result=msg.testChannel34;s.pending=false;if(root()&&s.tab==='phone')draw();}
       if(root()&&msg.focusTick34&&!s.busy&&['board','log','delivery'].includes(s.tab))work(async owner=>{owner.data=await api().call('focus34');});
     }

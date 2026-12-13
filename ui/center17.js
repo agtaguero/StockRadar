@@ -47,7 +47,7 @@
       <div class="grow"></div>${btn('nav','盘后扫描','link','right','sweep')}</div>
       <div id="c17progress">${esc(d.progress||d.report||(online?'选择范围后开始补充，已确认日线不会被覆盖。':'模拟库仅供试用，联网后可批量下载真实历史数据。'))}</div>
       <small>自选与持仓为空时使用内置样本。跳过黑名单，暂停后可按原范围继续。全市场更新可能需要数十分钟。</small></div></section>
-      <section class="panel"><div class="panelTop"><h2>${icon('activity',18)}行情源状态</h2><div class="grow"></div>
+      <section class="panel"><div class="panelTop"><h2>${icon('activity',18)}行情源状态</h2><div class="grow"></div>${button('quality44','20 日质量','link')}
       ${online?button('east17',east?'停用东方财富':'启用东方财富','link')+button('diagnose17',busy('diagnose17')?'正在检测…':'检测三源','btn','activity',busy('diagnose17')):tag('联网后可检测')}</div>
       <div class="c17feeds">${d.sources.map((r,i)=>`<div><div class="line"><strong>${esc(r.source)}</strong>${tag(!r.enabled?'备用关闭':r.state,r.error?'bad':r.successes?'good':'')}</div>
       <div class="line"><span>${r.latency_ms==null?'—':fmt(r.latency_ms,0)+' ms'}</span><small>成功 ${r.successes}　失败 ${r.failures}</small></div>
@@ -69,6 +69,7 @@
     const target=e.target.closest('[data-c17]');
     if(!target||!data||!at())return;
     const key=target.dataset.c17;
+    if(key==='quality44')return window.RadarUI.navigate('focus34',{tab:'quality'});
     const {call,toast,modal,closeModal}=window.RadarUI;
     let op=key,arg={};
     if(key==='reload')return window.enterCenter17();
