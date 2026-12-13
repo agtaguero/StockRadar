@@ -254,6 +254,7 @@ done
 .venv/bin/python main.py --check-security
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_exit41.py
 .venv/bin/python tests/desktop_fit41.py
+PYTHONPATH=. .venv/bin/python tests/scale37.py
 PYTHONPATH=. .venv/bin/python tests/scale41.py
 .venv/bin/python tests/full_replay.py
 .venv/bin/python tests/scale15.py

@@ -35,6 +35,16 @@ def contiguous(start, end, size, penultimate):
     return size == end - start + 1 or (penultimate == 237 and end == 240 and size == end - start - 1)
 
 
+def coverage(stamps):
+    """Inspect a single trading day without inventing closing auction samples."""
+    slots = {slot(stamp) for stamp in stamps}
+    missing = set(range(1, 241)) - slots
+    auction = 237 in slots and 240 in slots and {238, 239}.isdisjoint(slots)
+    if auction:
+        missing.difference_update((238, 239))
+    return sorted(missing), auction
+
+
 def candles(rows, period):
     """不会把半根 K 的结束时间推到未来，也不会把断档后的数据挪到前面的空槽。"""
     if type(period) is not int or period not in PERIODS:

@@ -11,6 +11,7 @@ from . import (
     archive25,
     calendar17,
     center17,
+    metric18,
     pool32,
     quality30,
     refresh30,
@@ -162,10 +163,20 @@ def save(c, code, kind, rows, day):
             if p.get("code") == code and p.get("rows") and all(r["time"][:10] <= day for r in p["rows"])
         ]
         count = archive25.record_minutes(c, valid)
-        seen = c.db.connection.execute(
-            "SELECT count(*) FROM minute25 WHERE code=? AND day=?", (code, day)
-        ).fetchone()[0]
-        return ("ok" if seen >= 240 else "missing", f"归档 {count} 条，目标日 {seen} 分钟")
+        stamps = [
+            stamp
+            for (stamp,) in c.db.connection.execute(
+                "SELECT stamp FROM minute25 WHERE code=? AND day=?", (code, day)
+            )
+            if stamp[:10] == day
+        ]
+        missing, auction = metric18.coverage(stamps)
+        note = f"归档 {count} 条，目标日 {len(stamps)} 分钟"
+        if auction:
+            note += "，收盘集合竞价合并记录"
+        if missing:
+            return "missing", note + f"，仍缺 {len(missing)} 分钟"
+        return "ok", note
     state, last, source, note = refresh30._save(c, code, kind, rows, day)
     return state, " · ".join(filter(None, (last, source, note)))
 

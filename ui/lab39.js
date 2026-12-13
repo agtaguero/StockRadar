@@ -20,7 +20,7 @@
     return block('分钟质量 · '+r.params.period+' 分钟',line(status(r.count+' 条原始分钟'),status('缺 '+r.missing+' 分钟',r.missing?'wait':'good'))+
       pageTable(s,'cov',['交易日','首尾时间','原始 / 完整周期','昨收','缺分钟','缺金额','来源'],r.coverage,x=>[
         e(x.day),x.first?e(x.first+' – '+x.last):'—',x.raw+' / '+x.complete,n(x.prev),x.missing+note(x.gaps.join(' ')),x.noAmount,e(x.sources.join('、')||'—')
-      ])+note('每个交易日应有 240 个分钟。若收盘集合竞价只记录 15:00，不补造 14:58 和 14:59。无成交额时依赖均价的策略可能无信号。昨收缺失或来源冲突当日不成交。'));
+      ])+note('通常每天 240 条，收盘集合竞价从 14:57 直接到 15:00 时，完整日可为 238 条。无成交额时依赖均价的策略可能无信号。昨收缺失或来源冲突当日不成交。'));
   }
   function setup(s){
     const d=s.data,p=s.params,dates=d.dates;

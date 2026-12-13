@@ -21,11 +21,7 @@ def slot(r):
 
 
 def grade(day, rows, period, prev):
-    slots = {slot(r) for r in rows}
-    missing = sorted(set(range(1, 241)) - slots)
-    auction = 237 in slots and 240 in slots and {238, 239}.isdisjoint(slots)
-    if auction:
-        missing = [s for s in missing if s not in (238, 239)]
+    missing, auction = metric18.coverage(r["time"] for r in rows)
     return dict(
         day=day,
         raw=len(rows),

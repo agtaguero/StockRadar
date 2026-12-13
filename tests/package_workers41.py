@@ -32,7 +32,7 @@ def child(exe, home, flag):
     return proc
 
 
-def run(exe, home, sample):
+def run(exe, home, sample, minutes=False):
     home.mkdir(mode=0o700)
     (home / "mode").write_text("live")
     core = Core(home)
@@ -45,7 +45,12 @@ def run(exe, home, sample):
     now = timing.now()
     target = center17.latest(now)
     settings = dict(
-        collector41.DEFAULT, enabled=True, retry=False, manual=target, requested=str(now.date())
+        collector41.DEFAULT,
+        enabled=True,
+        minutes=minutes,
+        retry=False,
+        manual=target,
+        requested=str(now.date()),
     )
     channels34.write(home / collector41.CONFIG, settings)
     channels34.write(home / sentinel34.CONFIG, dict(sentinel34.DEFAULT, enabled=True, background=True))
@@ -63,6 +68,7 @@ def run(exe, home, sample):
             check(channels34.read(home / module.HEART)["beat"], "未写入加密心跳")
             check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
         if sample:
+            total = 6 if minutes else 5
             until = time.monotonic() + 180
             with closing(sql41.connect(home / "live.sqlite3")) as db:
                 while time.monotonic() < until:
@@ -70,13 +76,28 @@ def run(exe, home, sample):
                         "SELECT kind,state,tries,note FROM collect41 WHERE target=? AND code='600036' ORDER BY seq",
                         (target,),
                     ).fetchall()
-                    if len(rows) == 5 and all(r[2] for r in rows):
+                    if len(rows) == total and all(r[2] for r in rows):
                         break
                     check(all(p.poll() is None for p, _ in procs), "服务提前退出")
                     time.sleep(0.5)
                 print(target, rows, flush=True)
-                check(len(rows) == 5 and all(row[2] == 1 for row in rows), "任务未完成")
+                check(len(rows) == total and all(row[2] == 1 for row in rows), "任务未完成")
                 check([r[1] for r in rows[:2]] == ["ok", "ok"], "公开报价或收盘日线未取得")
+                if minutes:
+                    check(rows[-1][:2] == ("minutes", "ok"), "公开分钟线不完整")
+                    stamps = [
+                        r[0][11:16]
+                        for r in db.execute(
+                            "SELECT stamp FROM minute25 WHERE code='600036' AND day=? ORDER BY stamp",
+                            (target,),
+                        )
+                    ]
+                    check(
+                        len(stamps) in (238, 240) and stamps[0] == "09:31" and stamps[-1] == "15:00",
+                        "分钟记录时间",
+                    )
+                    if len(stamps) == 238:
+                        check(stamps[-2] == "14:57", "集合竞价之外的缺口")
                 check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "完整性")
     finally:
         for proc, module in procs:
@@ -99,8 +120,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path, default=DEFAULT)
     parser.add_argument("--sample", action="store_true", help="联网积累 600036 的行情、日线、资金和财务")
+    parser.add_argument("--minutes", action="store_true", help="配合 --sample 另行下载并检查分钟线")
     args = parser.parse_args()
+    if args.minutes and not args.sample:
+        parser.error("--minutes 需要明确启用 --sample")
     with tempfile.TemporaryDirectory(prefix="stockradar-workers-") as tmp:
         root = Path(tmp)
         subprocess.run(["dpkg-deb", "-x", args.folder / DEBIAN, root], check=True)
-        run(root / "opt/stockradar/StockRadar", root / "profile", args.sample)
+        run(root / "opt/stockradar/StockRadar", root / "profile", args.sample, args.minutes)

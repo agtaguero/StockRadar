@@ -64,6 +64,78 @@ class Collect(unittest.TestCase):
         self.assertEqual(w.target(dict(CFG, manual=D, requested=str(sat.date())), sat), D)
         self.assertFalse(w.target(dict(CFG, manual=D, requested=D), sat))
 
+    def minutes(self, omit=()):
+        from tests.test_lab39 import minute
+
+        return [
+            dict(
+                code=C,
+                mode="live",
+                source="测试",
+                rows=[minute(i, day=D) for i in range(1, 241) if i not in omit],
+            )
+        ]
+
+    def test_combined_close_is_complete_and_skips_retry(self):
+        self.prepare()
+        cfg = dict(CFG, minutes=True)
+        ch.write(self.cfg, cfg)
+        w.prepare(self.x, cfg, D, T)
+        rows = self.minutes({238, 239})
+        with patch("radar.timing.now", return_value=T):
+            self.assertTrue(
+                w.work(self.x, cfg, D, (C, "minutes", 0), clock=lambda: T, reader=lambda *args: rows)
+            )
+        state, note, due = self.db.execute(
+            "SELECT state,note,due FROM collect41 WHERE kind='minutes'"
+        ).fetchone()
+        self.assertEqual((state, due), ("ok", ""))
+        self.assertIn("238 分钟", note)
+        self.assertIn("集合竞价", note)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM minute25").fetchone()[0], 238)
+        self.assertIsNone(w.next_item(self.db, D, cfg, ({C}, {"minutes"}), T + timedelta(hours=1)))
+
+    def test_one_true_gap_and_later_patch(self):
+        with patch("radar.timing.now", return_value=T):
+            status, note = w.save(self.c, C, "minutes", self.minutes({45, 238, 239}), D)
+            self.assertEqual(status, "missing")
+            self.assertIn("仍缺 1 分钟", note)
+            row = self.minutes()
+            row[0]["rows"] = row[0]["rows"][44:45]
+            status, note = w.save(self.c, C, "minutes", row, D)
+            self.assertEqual(status, "ok")
+            self.assertIn("归档 1 条", note)
+
+    def test_full_day_and_incomplete_closes(self):
+        from radar.engine39 import grade
+
+        with patch("radar.timing.now", return_value=T):
+            for absent in (set(), {239}, {238}, {237, 239}, {237, 238, 239}, {238, 239, 240}, {1, 120}):
+                with self.subTest(absent=absent):
+                    with self.db:
+                        self.db.execute("DELETE FROM minute25")
+                    data = self.minutes(absent)
+                    status, note = w.save(self.c, C, "minutes", data, D)
+                    self.assertEqual(status, "missing" if absent else "ok", note)
+                    self.assertNotIn("集合竞价", note)
+                    self.assertEqual(grade(D, data[0]["rows"], 5, 10)["missing"], len(absent))
+
+    def test_gap_still_schedules_retry(self):
+        self.prepare()
+        cfg = dict(CFG, minutes=True)
+        ch.write(self.cfg, cfg)
+        w.prepare(self.x, cfg, D, T)
+        data = self.minutes({10, 238, 239})
+        with patch("radar.timing.now", return_value=T):
+            self.assertTrue(
+                w.work(self.x, cfg, D, (C, "minutes", 0), clock=lambda: T, reader=lambda *args: data)
+            )
+        scope = ({C}, {"minutes"})
+        self.assertIsNone(w.next_item(self.db, D, cfg, scope, T + timedelta(minutes=14)))
+        self.assertEqual(
+            w.next_item(self.db, D, cfg, scope, T + timedelta(minutes=15)), (C, "minutes", 1)
+        )
+
     def test_schedule_exclusive(self):
         schedule31.save(self.db, dict(schedule31.DEFAULT, enabled=True))
         with self.assertRaisesRegex(ValueError, "自动维护"):
