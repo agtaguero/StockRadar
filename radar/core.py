@@ -147,10 +147,16 @@ class Core:
             alerts26,
             archive25,
             assets25,
+            assistant29,
             center17,
             diary20,
+            events29,
+            finance28,
             formula26,
+            funds28,
             lab16,
+            language29,
+            model29,
             paper16,
             plan19,
             replay23,
@@ -174,7 +180,19 @@ class Core:
         rules21.setup(self.db.connection)
         study22.setup(self.db.connection)
         replay23.setup(self.db.connection)
-        for module in (archive25, assets25, formula26, alerts26, tester26):
+        for module in (
+            assistant29,
+            events29,
+            finance28,
+            funds28,
+            language29,
+            model29,
+            archive25,
+            assets25,
+            formula26,
+            alerts26,
+            tester26,
+        ):
             module.setup(self.db.connection)
         self.revision15 = 0
         self.market_info = {}

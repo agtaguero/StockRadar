@@ -46,6 +46,7 @@
       .filter(([key]) => filters[key]).map(([key, title]) =>
         button('clear', `<span>${title} · ${esc(filters[key])}</span>${icon('close', 13)}`, 'tag', '', key));
     return `<form class="toolbar" id="d20Filters" autocomplete="off">
+      <button type="button" class="btn" data-a="diaryFrom29">行为分析</button>
       <select id="d20Account" aria-label="选择日志账户" title="${esc(data.accounts.find(a => a.id === data.account)?.name)}">${accounts.join('')}</select>
       ${filter('month', '全部月份', data.months)}${filter('strategy', '全部策略', data.strategies)}
       <label class="d20-find">${icon('search')}<input type="search" name="query" value="${esc(filters.query)}" maxlength="60"

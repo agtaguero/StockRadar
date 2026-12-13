@@ -1,5 +1,11 @@
 'use strict';
 const paths = {
+ ai29:'M10 3 8 9l-6 2 6 2 2 7 2-7 6-2-6-2-2-6ZM19 2v5m-2.5-2.5h5M19 15v6m-3-3h6',
+ model29:'M3 6h8m5 0h5M3 12h3m5 0h10M3 18h10m5 0h3M11 4h5v4h-5zM6 10h5v4H6zM13 16h5v4h-5z',
+ finance28:'M4 21V3h12l4 4v14H4ZM8 8h4M8 17v-4m4 4v-7m4 7v-5',
+ funds28:'M3 7h17l-3-3M21 17H4l3 3M5 12h3l2-2 3 4 3-2h3',
+ language29:'M15 13H9l-5 4V4h16v5M8 8h7M20 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-1 3 3 2',
+ events29:'M4 6H2v12q0 3 3 3h14q2 0 2-2V3H6v16q0 2-2 2M10 8h7M10 12h7M10 16h5',
  data25:'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12c0 2 5 3 9 3M3 12c0 2 4 3 8 3M21 6v5M16 17h6m-3-3v6',
  assets25:'M3 7h13v14H3zM8 7V3h13v14h-5M6 14h7M6 11h7M6 17h4',
  cycle27:'M3 10a9 9 0 0 1 16-4l2 2V3M21 14a9 9 0 0 1-16 4l-2-2v5M3 12h5l2-4 4 8 2-4h5',

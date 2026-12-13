@@ -4,7 +4,7 @@ umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
-version=2.7.0
+version=2.9.0
 out=${1:-"$PWD/../releases/$version"}
 archive="StockRadar-$version-linux-x86_64.tar.gz"
 debian="stockradar_${version}_amd64.deb"
@@ -30,7 +30,7 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
-for file in .gitignore README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh \
+for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
     packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop} \
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2}.txt; do

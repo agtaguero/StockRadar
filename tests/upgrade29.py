@@ -1,0 +1,335 @@
+"""用六份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+
+python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
+python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
+"""
+
+import argparse
+import hashlib
+import os
+import sqlite3
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from contextlib import closing
+from pathlib import Path
+from threading import Event
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = "2.9.0"
+# 运行历史代码前，同时核对原发布记录与随包清单。
+SOURCES = {
+    "1.6.0": "da346705f5b643a9c428d217a651c08185d8079a0d32776091efd1758fc2ee87",
+    "1.6.1": "2c0df2bdbbb65e404ae1089726faaa88503959d1ff4ba2eeec24b38adc201874",
+    "1.9.0": "f5cf61afe982c1174b055d416c8e118db169242623cf6ad439f7bb96947bcd63",
+    "2.0.0": "429e3c7ef70446d90c8232b881d43878dd6d5a09f7599be491d739c87a1d523f",
+    "2.4.0": "19dcd60af1b7cee3ade794d737a1ac4a0d3a5fcdbe9b71dfd1d6c1905f18ee5c",
+    "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
+}
+REQUIRED = {
+    (1, 6): """quotes bars watch positions settings rules alerts records lifecycle_subscriptions
+               reports archive_days archive_members archive_signals lab16_runs lab16_results
+               paper16_accounts paper16_orders paper16_trades paper16_daily""",
+    (1, 9): "watch18_subscriptions plans19",
+    (2, 0): "diary20_manual reviews20 validation20_runs",
+    (2, 4): "recipes21 study22_runs replay23_runs",
+    (2, 9): "funds28 finance28 events29 model_settings29 research29",
+    (2, 7): "minute25 states25 assets25 formulas26 alert_rules26 tester26_runs",
+}
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def verify(path, expected=None):
+    actual = digest(path)
+    lines = (path.parent / "SHA256SUMS").read_text().splitlines()
+    check(
+        f"{actual}  {path.name}" in lines and (expected is None or actual == expected),
+        f"SHA256 校验失败 {path}",
+    )
+
+
+def unpack(releases, version, folder):
+    path = releases / version / f"StockRadar-{version}-source.tar.gz"
+    verify(path, SOURCES[version])
+    with tarfile.open(path, "r:gz") as archive:
+        for item in archive:
+            parts = Path(item.name).parts
+            check(parts[:1] == ("StockRadar",) and ".." not in parts, item.name)
+            check(item.isdir() or item.isfile(), item.name)
+        archive.extractall(folder, filter="data")
+    return folder / "StockRadar"
+
+
+def seed(core, version):
+    """只在历史版本的隔离子进程内导入对应模块，所有数据通过该版接口写入。"""
+    from radar import demo, lab16, paper16
+
+    db = core.db.connection
+    core.mutate("settings", dict(interval=60, dailyBackup=True, auto=False))
+    core.db.watch("600519", "等待回调", "升级验证")
+    core.db.position("600519", 210.4, 1100)
+    core.mutate("subscribe", dict(code="600276", style="短线", closeOnly=True))
+    scan = dict(date=demo.AS_OF[:10], status="complete", listed=True, total=2, scored=2)
+    check(core.publish(scan, {"600519", "600276"}), "旧版扫描归档失败")
+
+    def paper(op, **params):
+        return paper16.request(db, "demo", op, params)
+
+    paper("openPaper16", name="升级验证账户", capital=150000)
+    paper("orderPaper16", account=1, side="buy", code="000001", qty=200)
+    paper("stepPaper16", account=1, days=1)
+    paper("orderPaper16", account=1, side="sell", code="000001", qty=100)
+
+    def compute(module, params):
+        return module.compute(core.home / "demo.sqlite3", params, Event(), lambda message: None)
+
+    custom = dict(pool="custom", codes=["000001"])
+    options = dict(lab16.options(core)["defaults"], strategies=["放量突破"], **custom)
+    params = lab16.parameters(core, options)
+    lab16.save(db, params, compute(lab16, params))
+    if version >= (1, 9):
+        from radar import plan19, watch18
+
+        watch18.save(core, dict(code="600519", strategy="放量突破", closeOnly=True))
+        plan = plan19.request(core, "draft19", dict(code="600519"))["plan"]
+        plan19.request(core, "savePlan19", dict(plan=plan))
+    if version >= (2, 0):
+        from radar import brief20, diary20, review20, validation20
+
+        entry = dict(
+            code="000001",
+            name="平安银行",
+            qty=100,
+            buyPrice=10,
+            sellPrice=11,
+            buyDate="2025-12-01",
+            sellDate="2025-12-03",
+            buyFees=5,
+            sellFees=5.50,
+            strategy="放量突破",
+            note="存档检验",
+        )
+        diary20.request(core, "saveDiary20", dict(entry=entry))
+        review = review20.stocks(core, [brief20.stock(core, "600519")])
+        review20.save(db, review20.annotated(review, "升级前存档"))
+        params = validation20.prepare(core, options)
+        validation20.save(db, params, compute(validation20, params))
+    if version >= (2, 4):
+        from radar import replay23, rules21, study22
+
+        defaults = study22.options(core)["defaults"]
+        rules21.request(core, "saveRule21", dict(rule=defaults["rule"]))
+        params = study22.prepare(core, dict(defaults, **custom))
+        study22.save(db, params, compute(study22, params))
+        replay23.request(core, "replayStart", dict(code="600519", days=5, cash=100000))
+    if version >= (2, 7):
+        from radar import alerts26, archive25, assets25, formula26, minute18, sim26, tester26
+
+        assets25.request(core, "assetAdd25", dict(code="510300"))
+        archive25.change_state(core, dict(code="600519", day="2001-08-27", kind="上市", source="演示"))
+        archive25.record_minutes(core, [minute18.fetch("600519", {}, [], "demo")])
+        rule = dict(formula26.TEMPLATES[0], name="升级验证策略")
+        formula26.request(core, "saveFormula26", dict(rule=rule))
+        alerts26.request(core, "addAlert26", dict(code="600276", rule=rule, side="buy"))
+        defaults = tester26.options(core)["defaults"]
+        params = tester26.prepare(
+            core, dict(defaults, strategy=rule, grid=[dict(key="takeProfit", values=[3, 7])])
+        )
+        tester26.save(db, params, compute(sim26, params))
+
+
+def use_core(version, prepare):
+    sys.path.insert(0, str(Path.cwd()))
+    from radar import lab16, maintenance
+    from radar.core import Core
+
+    home = Path(os.environ["STOCKRADAR_HOME"])
+    check(prepare == (not (home / "demo.sqlite3").exists()), "测试库状态异常")
+    core = Core(home)
+    try:
+        check(core.mode == "demo", "应使用演示库")
+        if prepare:
+            seed(core, version)
+        state = core.state(record=True)
+        check(state["records"] and state["subscriptions"], "未加载历史记录或订阅")
+        if prepare:
+            maintenance.create_backup(home, "demo")
+        else:
+            db = core.db.connection
+            lab16.report(db, 1)
+            if version >= (2, 0):
+                from radar import validation20
+
+                validation20.report(db, 1)
+            if version >= (2, 4):
+                from radar import study22
+
+                study22.report(db, 1)
+            if version >= (2, 7):
+                from radar import alerts26, archive25, tester26
+
+                panel = alerts26.panel(core)
+                check(panel["rows"] and panel["rules"], "无法读取策略或提醒")
+                check(archive25.minutes(core, dict(code="600519"))["count"] == 240, "无法读取分钟归档")
+                tester26.report(db, 1)
+    finally:
+        core.db.close()
+
+
+def environment(home):
+    return dict(
+        os.environ,
+        HOME=str(home),
+        STOCKRADAR_HOME=str(home),
+        QT_QPA_PLATFORM="offscreen",
+        XDG_CONFIG_HOME=str(home / "config"),
+        XDG_DATA_HOME=str(home / "data"),
+        XDG_CACHE_HOME=str(home / "cache"),
+        XDG_STATE_HOME=str(home / "state"),
+        XDG_RUNTIME_DIR=str(home / "runtime"),
+    )
+
+
+def run_core(source, home, version, prepare):
+    check((source / "radar/core.py").is_file(), source)
+    program = f"import runpy, sys; runpy.run_path(sys.argv[1])['use_core']({version!r}, {prepare!r})"
+    subprocess.run(
+        [sys.executable, "-I", "-B", "-c", program, Path(__file__).resolve()],
+        env=environment(home),
+        cwd=source,
+        check=True,
+        timeout=90,
+    )
+
+
+def snapshot(path):
+    """核对完整性与外键。逐表摘要包含列名、类型可区分的行值、重复行及二进制报告。"""
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("BEGIN")
+        check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"完整性检查失败 {path}")
+        check(not db.execute("PRAGMA foreign_key_check").fetchall(), f"外键检查失败 {path}")
+        tables = db.execute(
+            "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'"
+        )
+        result = {}
+        for (name,) in tables:
+            cursor = db.execute('SELECT * FROM "' + name.replace('"', '""') + '"')
+            columns = tuple(item[0] for item in cursor.description)
+            rows = sorted(cursor, key=repr)
+            result[name] = len(rows), hashlib.sha256(repr((columns, rows)).encode()).hexdigest()
+        return result
+
+
+def launch(exe, home):
+    # init() 完成演示库快照后才启动每日备份。2.7 的库已经包含大部分表，单看表名不足以证明已启动。
+    backups = home / "backups/demo"
+    check(not list(backups.glob("demo-daily-*.sqlite3")), "不应预先存在每日备份")
+    daily = None
+    with (home / "startup.log").open("w+") as log:
+        proc = subprocess.Popen(
+            [exe], cwd=home, env=environment(home), stdout=log, stderr=subprocess.STDOUT
+        )
+        try:
+            deadline = time.monotonic() + 30
+            while proc.poll() is None and time.monotonic() < deadline:
+                daily = next(backups.glob("demo-daily-*.sqlite3"), None)
+                if daily:
+                    time.sleep(0.5)
+                    break
+                time.sleep(0.1)
+            ready = proc.poll() is None and daily is not None
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        log.seek(0)
+        output = log.read()
+    check(
+        ready and "Traceback" not in output and "Uncaught" not in output,
+        f"离屏启动失败\n{output[-2000:]}",
+    )
+    return daily
+
+
+def upgrade(args, release, folder, exe):
+    version = tuple(map(int, release.split(".")))
+    source = unpack(args.releases, release, folder)
+    home = folder / "home"
+    (home / "runtime").mkdir(mode=0o700, parents=True)
+    run_core(source, home, version, True)
+    database = home / "demo.sqlite3"
+    before = snapshot(database)
+    required = {table for v, names in REQUIRED.items() if version >= v for table in names.split()}
+    empty = sorted(k for k in required if k not in before or not before[k][0])
+    check(not empty, f"{release} 演示库缺少非空样例 {empty}")
+    check(before["bars"][0] == 8320, "演示日线数异常")
+    if version >= (2, 7):
+        check(before["minute25"][0] == 240, "演示分钟数异常")
+    check(before["paper16_orders"][0] == 2, "模拟订单数异常")
+    (manual,) = (home / "backups/demo").glob("demo-manual-*.sqlite3")
+    original = digest(manual)
+    if exe:
+        daily = launch(exe, home)
+    else:
+        run_core(args.source, home, version, False)
+    after = snapshot(database)
+    if exe:
+        check(snapshot(daily) == after, "新版每日备份与升级后的数据库不符")
+    changed = sorted(k for k, value in before.items() if after.get(k) != value)
+    check(not changed, f"{release} 升级后原表丢失或内容有变 {changed}")
+    missing = {table for names in REQUIRED.values() for table in names.split()} - after.keys()
+    check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
+    check(original == digest(manual), "升级前的手动备份已变动")
+    check(
+        (home / "mode").read_text().strip() == "demo" and not (home / "live.sqlite3").exists(),
+        "演示库隔离失败",
+    )
+    target = TARGET if exe else "当前源码"
+    print(
+        f"{release} → {target} · {len(before)} 张原表摘要一致（{sum(n > 0 for n, _ in before.values())} 张非空）"
+        f" · 日线 {before['bars'][0]} · 分钟 {before.get('minute25', (0,))[0]}"
+        f" · 成交 {before['paper16_trades'][0]} · 订单 {before['paper16_orders'][0]}"
+        " · 完整性、外键及备份核验通过",
+        flush=True,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--releases", type=Path, default=ROOT.parent / "releases", help="可信发布目录")
+    parser.add_argument(
+        "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
+    )
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
+        root = Path(temp).resolve()
+        exe = None
+        if args.source is None:
+            deb = args.releases / TARGET / f"stockradar_{TARGET}_amd64.deb"
+            verify(deb)
+            version = subprocess.check_output(["dpkg-deb", "-f", deb, "Version"], text=True).strip()
+            check(version == TARGET, f"DEB 版本异常 {version}")
+            subprocess.run(["dpkg-deb", "-x", deb, root / "debian"], check=True)
+            exe = root / "debian/opt/stockradar/StockRadar"
+        print(f"升级目标 {exe or args.source}", flush=True)
+        for release in SOURCES:
+            upgrade(args, release, root / release, exe)
+
+
+if __name__ == "__main__":
+    main()

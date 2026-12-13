@@ -1,12 +1,27 @@
-# 观潮 StockRadar · Linux 桌面版 2.7.0
+# 观潮 StockRadar · Linux 桌面版 2.9.0
 
-面向沪深 A 股短线与波段研究的本地软件。无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
+面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
 [版本规划索引](docs/ROADMAP.md)　·　[V2.8 与 V2.9 已定稿方案](docs/plan-2.8-2.9.md)
 
+## 2.8 与 2.9 合并升级
+
+2.9.0 包含两版功能，直接升级即可。推荐先在「模拟行情」试用，所有演示数字均为合成样本。
+
+| 入口 | 用法 |
+| --- | --- |
+| [资金流向](docs/funds28.md) | 查看主力连续净流入、大单与超大单、成交额异动、板块样本变化、龙虎榜、两融、ETF 交易和申赎估算。 |
+| [基本面分析](docs/finance28.md) | 核对盈利质量、PE 和 PB 同行对比、股东人数、机构持仓、预告和财务预警。 |
+| [AI 投研助手](docs/assistant29.md) | 生成[六类报告](docs/reports29.md)，从个股或多股对比切换到盘前、盘后、持仓风险和交易纠错。点击证据编号核对原始数据，保存或导出 Markdown。 |
+| [自然语言选股](docs/language29.md) | 输入“涨幅大于2%，量比超过1.2，站上20日均线”，检查解析结果后筛选。可让模型起草技术策略，核对后带入工坊和回测。资金与基本面快照仅用于当前筛选。 |
+| [公告与新闻](docs/events29.md) | 查巨潮资讯的近期公告标题、日期和编号。粘贴正文或新闻后摘录摘要、分类并检查潜在正反影响。 |
+| [模型设置](docs/model29.md) | 「系统设置 → AI 投研助手」中首选本机 Ollama，可选 DeepSeek、通义千问、OpenAI 和其他兼容服务。 |
+
+联网时，资金与财务需手动更新，公开源可能延迟或限流。先核对每项的统计日、样本范围与来源，缺少资料可导入 CSV。本地报告和规则选股无需模型。云端默认关闭，授权仅限本次会话，发送前先预览并逐次确认。持仓、交易和公告材料可能包含私人信息。模型回复需要人工复核，不能保证内容准确。
+
 ## 2.5 至 2.7 合并升级
 
-安装一次 2.7.0 即可使用下列功能。原有沪深选股、模拟交易和研究记录继续保留。
+自 2.7.0 起即可使用下列功能。原有沪深选股、模拟交易和研究记录继续保留。
 
 | 版本 | 在哪里打开 | 可以做什么 |
 | --- | --- | --- |
@@ -83,8 +98,8 @@
 
 ## 启动
 
-- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_2.7.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
-- **便携版**　完整解压 `StockRadar-2.7.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
+- **Debian / Ubuntu x86-64**　下载 .deb 后在下载目录执行 `sudo apt install ./stockradar_2.9.0_amd64.deb`，从应用菜单启动“观潮 StockRadar”或在普通用户终端运行 `stockradar`。
+- **便携版**　完整解压 `StockRadar-2.9.0-linux-x86_64.tar.gz`，执行 `./StockRadar/StockRadar`。保留同目录的 `_internal` 和符号链接。两种包均已包含 Python 及 Qt。系统依赖见安装说明 LINUX.md，源码中位于 packaging/。
 - **源码运行**　建议 Python 3.12、常见 Linux 桌面环境、中文字体和至少 1024 × 720 的可用桌面。
 
 ```sh
@@ -134,7 +149,7 @@ python3 -m venv .venv
 - 报价、日线和分时默认使用腾讯与新浪，支持故障时切换。报价、日线和分钟 K 线可选东方财富为备用源。沪深市场列表仍依赖新浪。板块和资金查询另使用东方财富。详见[数据口径](docs/feeds.md)。数据服务可能延时、限流或中断，重要价格请向券商或交易所核实。
 - 交易日历按北京时间维护，内置 2024 至 2026 年交易所休市安排，可从数据中心核验并补充后续年度公告，[2016 至 2023 年](docs/history25.md)按两市历史指数推算，其余未核验年份按周一至周五估算。盘中默认每 30 秒轮询指数、关注和启动样本等。盘中提醒只处理日期完整、有成交量、时效不超过 120 秒且时间向前推进的报价。午间、收盘和上一交易日快照分别标记。见[交易日历及年度来源](docs/trading.md)。
 - 电脑关闭、休眠或完全退出软件后无法监测。支持系统托盘的桌面可在设置中开启关闭窗口时常驻。无托盘时关闭即退出。联网获取数据会发送所查股票代码，成本、持股数和笔记保存在本机。
-- 评分与提示基于技术规则，未验证其持续获利能力。每种风格最多展示 5 条精选，可能为空。规则和统计口径见[经典选股](docs/strategy.md)和[多策略选股](docs/multi15.md)。程序不接入云端模型、消息面分析或实盘交易。
+- 评分与提示基于技术规则，未验证其持续获利能力。每种风格最多展示 5 条精选，可能为空。规则和统计口径见[经典选股](docs/strategy.md)和[多策略选股](docs/multi15.md)。新闻与模型解读需单独打开，不影响这些评分。程序不连接实盘交易。
 
 ## 数据与备份
 
@@ -168,6 +183,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_rules21.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_study22.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_replay23.py
 QT_QPA_PLATFORM=offscreen .venv/bin/python tests/desktop_stress24.py
+for page in data25 assets25 formula26 tester26 cycle27 funds28 finance28 ai29 events29 language29 model29
+do
+    QT_QPA_PLATFORM=offscreen .venv/bin/python "tests/desktop_${page}.py" || exit 1
+done
 .venv/bin/python tests/full_replay.py
 .venv/bin/python tests/scale15.py
 ```

@@ -3,14 +3,19 @@
   const $ = id => document.getElementById(id);
   const pages = {
     home: '市场总览',
+    ai29: 'AI 投研助手',
     review20: '复盘助手',
     market: '行情中心',
     assets25: 'ETF 与北交所',
     mood: '市场情绪',
     cycle27: '情绪周期',
     sector: '板块与资金',
+    funds28: '资金流向',
+    finance28: '基本面分析',
+    events29: '公告与新闻',
     multi: '多策略选股',
     rules21: '条件选股',
+    language29: '自然语言选股',
     formula26: '策略工坊',
     select: '经典选股',
     sweep: '盘后扫描',
@@ -33,8 +38,14 @@
     tools: '数据管理',
     settings: '系统设置'
   };
-  const secondaryTitles={tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
+  const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
   const extensions={
+    ai29:{page:'ai29Page',enter:'enterAI29',receive:'receiveAI29',reset:'resetAI29'},
+    model29:{page:'model29Page',enter:'enterModel29',receive:'receiveModel29',reset:'resetModel29'},
+    funds28:{page:'funds28Page',enter:'enterFunds28',receive:'receiveFunds28',reset:'resetFunds28'},
+    finance28:{page:'finance28Page',enter:'enterFinance28',receive:'receiveFinance28',reset:'resetFinance28'},
+    language29:{page:'language29Page',enter:'enterLanguage29',receive:'receiveLanguage29',reset:'resetLanguage29'},
+    events29:{page:'events29Page',enter:'enterEvents29',receive:'receiveEvents29',reset:'resetEvents29'},
     data25: {page:'data25Page',enter:'enterData25',receive:'receiveData25',reset:'resetData25'},
     assets25: {page:'assets25Page',enter:'enterAssets25',receive:'receiveAssets25',reset:'resetAssets25'},
     formula26: {page:'formula26Page',enter:'enterFormula26',receive:'receiveFormula26',reset:'resetFormula26'},
@@ -159,6 +170,7 @@
   const navGroups={home:'行情与机会',star:'我的投资',lab16:'策略分析'};
   const collapsed=new Set();
   function navParent(k) {
+    if(k==='model29')return 'ai29';
     if(secondaryTitles[k])return 'formula26';
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
   }
@@ -183,7 +195,7 @@
     }
     $('local').innerHTML = btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<div class="version line">StockRadar <span>v2.7.0</span></div>';
+      '<div class="version line">StockRadar <span>v2.9.0</span></div>';
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
@@ -211,7 +223,7 @@
     const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
     120000;
     const status = live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示';
-    const running=D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
+    const running=D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     $('footer').innerHTML =
       `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
    <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':'最新报价　'+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':'等待数据'))}</span>
@@ -564,7 +576,7 @@
         ['浮动盈亏率', mv ? num(gain / (mv - gain) * 100) : '—']
       ]) +
       warn('当日盈亏按当前持股数量和昨收价估算，未计入日内交易、税费和分红。持仓权重按股票市值计算。') +
-      panel(top('持仓明细', btn('stressFrom24','压力测试','link','stress24',0)+btn('position', '添加持仓', 'primary', 'add')) + (!list.length ? empty('尚未录入持仓') : table([
+      panel(top('持仓明细', btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0)+btn('position', '添加持仓', 'primary', 'add')) + (!list.length ? empty('尚未录入持仓') : table([
         '股票名称', '股数', '成本价', '最新价', '市值占比', '浮盈亏', '盈亏率', '操作'
       ], list.map(p => row(p.code, [named(p.q), fixed(p.qty, 0), fixed(p.cost, 3), fixed(p.q.price)+clockLabel(p.q), fixed(
         p.mv / mv * 100) + '%', num(p.gain, false), num((p.q.price / p.cost - 1) * 100), btn(
@@ -657,13 +669,14 @@
     return `<div class="split">
  <div class="stack" style="align-content:start">
  ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'模拟行情'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
- <p class="help">两个模式分别保存自选、持仓、设置和记录。联网后向腾讯或新浪查询证券代码。手动更新资金与分类时向东方财富查询部分样本代码。不会上传成本、笔记和持仓数量。公开接口可能延迟或中断。</p>
+ <p class="help">联网库与模拟库分别保存数据。手动查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ <div class="line"><h3>AI 投研助手</h3>${btn('nav','模型设置','btn','model29','model29')}</div><p class="help">云端默认关闭。调用模型前会显示请求内容和目标。持仓及日志摘要可能含个人财务数据，请核对后决定是否发送。</p>
  <div class="line"><span>已载入股票</span><span>${stocks.length} 只</span></div>
  <div class="line"><span>参与评分</span><span>${new Set(D.signals.map(s=>s.code)).size} 只</span></div>
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮')+'<div class="pad help">StockRadar 2.7.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮')+'<div class="pad help">StockRadar 2.9.0　·　Linux 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -728,7 +741,7 @@
     tabs.detail = style;
     modal(title, `<div class="stack">${info}<div class="${isIndex?'':'detailGrid'}">
  <div class="stack" style="align-content:start"><div id="chart"></div>
- ${isIndex?'':`<div class="btns wrap">${btn('reviewFrom20','个股诊断','btn','review20',code)}${btn('replayFrom23','盲盘训练','btn','replay23',code)}${btn('minuteFrom18','分钟 K','btn','minute18',code)}${btn('subscribe18','多策略提醒','btn','bell',code)}${btn('planFrom19','制定计划','btn','plan19',code)}</div>`}
+ ${isIndex?'':`<div class="btns wrap">${btn('stockFrom29','AI 投研','btn','ai29',code)}${btn('fundsFrom28','资金','btn','funds28',code)}${btn('financeFrom28','财务','btn','finance28',code)}${btn('eventsFrom29','公告','btn','events29',code)}${btn('reviewFrom20','个股诊断','btn','review20',code)}${btn('replayFrom23','盲盘训练','btn','replay23',code)}${btn('minuteFrom18','分钟 K','btn','minute18',code)}${btn('subscribe18','多策略提醒','btn','bell',code)}${btn('planFrom19','制定计划','btn','plan19',code)}</div>`}
  <small>日线按已有交易日显示。参考价和评分由技术规则计算，不代表上涨概率。</small>
  ${isIndex?'':`<div class="flex wrap smallGap"><small>行业与概念</small>${tag(data.industry||'未分类')}${(data.themes||[]).map(t=>tag(t,'violet')).join('')}${!data.themes?.length?'<small>暂无概念资料</small>':''}</div>`}
  ${starred(code)?.note?warn('我的笔记　'+esc(starred(code).note)):''}</div>
@@ -842,6 +855,12 @@
         return modal('触发快照 · '+esc(Q[alert.code].name),`<div class="stack"><div class="line"><small>${esc(alert.time)}　${ev.final?'收盘确认':'盘中观察'}</small>${tag(ev.event)}</div>
           <div class="notice">${esc(ev.reason)}<br>价格 ${fixed(ev.price)} 元　成交量 ${fixed(ev.volume/10000)} 万股　锁定的失效参考 ${fixed(ev.stop)} 元</div>${signalInfo(ev.signal)}</div>`,'md');
       }
+      case 'fundsFrom28':return navigate('funds28',{code:v});
+      case 'financeFrom28':return navigate('finance28',{code:v});
+      case 'stockFrom29':return navigate('ai29',{kind:'stock',code:v});
+      case 'eventsFrom29':return navigate('events29',{code:v});
+      case 'riskFrom29':return navigate('ai29',{kind:'risk'});
+      case 'diaryFrom29':return navigate('ai29',{kind:'diary'});
       case 'replayFrom23':return navigate('replay23',{code:v});
       case 'stressFrom24':return navigate('stress24',{account:Number(v)});
       case 'reviewFrom20':return navigate('review20',{code:v});

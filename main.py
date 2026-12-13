@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSy
 
 from radar import (
     alerts26,
+    assistant29,
     factors15,
     feeds,
     lab16,
@@ -613,6 +614,27 @@ class Bridge(QObject):
                 self.services.daily(now())
                 state["jobs"] = list(self.jobs)
                 return encode(state)
+            if op == "exportResearch29":
+                owner = self.plus.desks[assistant29]
+                report = owner.report
+                if not report:
+                    raise ValueError("请先生成报告")
+                path, _ = QFileDialog.getSaveFileName(
+                    self.window,
+                    "导出投研报告",
+                    f"StockRadar-投研-{now():%Y%m%d-%H%M%S}.md",
+                    "Markdown (*.md)",
+                )
+                if not path:
+                    return encode(dict(cancelled=True))
+                if not Path(path).suffix:
+                    path += ".md"
+                    if Path(path).exists():
+                        raise ValueError("同名文件已存在，请另选名称")
+                if self.plus.desks[assistant29] is not owner or report is not owner.report:
+                    raise ValueError("报告已变化，请重新选择")
+                assistant29.write_file(core.home, path, report)
+                return encode(dict(message="报告与依据已导出"))
             if op in service27.OPERATIONS:
                 return encode(self.plus.request(op, x))
             if op in ("importFormula26", "exportFormula26"):

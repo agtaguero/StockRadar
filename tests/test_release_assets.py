@@ -1,0 +1,77 @@
+"""Preflight the Linux package's local resources and release identifiers before freezing."""
+
+import re
+import unittest
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / "ui"
+
+
+class Resources(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.files = []
+
+    def handle_starttag(self, tag, attrs):
+        props = dict(attrs)
+        if tag == "link" and props.get("rel") == "stylesheet":
+            self.files.append(props["href"])
+        if tag == "script" and props.get("src") != "qrc:///qtwebchannel/qwebchannel.js":
+            self.files.append(props["src"])
+
+
+class ReleaseResources(unittest.TestCase):
+    def test_complete_local_assets(self):
+        page = Resources()
+        page.feed((UI / "index.html").read_text(encoding="utf-8"))
+        expected = [f.name for f in UI.iterdir() if f.suffix in (".css", ".js")]
+        self.assertEqual(Counter(page.files), Counter(expected))
+        self.assertEqual(page.files[-1], "app.js")
+
+    def test_same_build_version(self):
+        script = (ROOT / "packaging/build-linux.sh").read_text(encoding="utf-8")
+        version = re.search(r"(?m)^version=([0-9]+\.[0-9]+\.[0-9]+)$", script)[1]
+        for rel in (
+            "README.md",
+            "packaging/LINUX.md",
+            "packaging/README.md",
+            "packaging/THIRD-PARTY.md",
+        ):
+            with self.subTest(name=rel):
+                self.assertIn(version, (ROOT / rel).read_text(encoding="utf-8").splitlines()[0])
+        code = (UI / "app.js").read_text(encoding="utf-8")
+        self.assertIn(f"v{version}</span>", code)
+        self.assertIn(f"StockRadar {version}", code)
+        self.assertIn(
+            f'VERSION = "{version}"', (ROOT / "tests/verify_release.py").read_text(encoding="utf-8")
+        )
+
+    def test_current_plan_is_indexed_and_packaged(self):
+        script = (ROOT / "packaging/build-linux.sh").read_text(encoding="utf-8")
+        version = re.search(r"(?m)^version=([0-9]+\.[0-9]+)\.", script)[1]
+        index = (ROOT / "docs/ROADMAP.md").read_text(encoding="utf-8")
+        self.assertIn("docs/ROADMAP.md", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("AGENTS.md", script)
+        self.assertIn("docs/*.md", script)
+        plans = {p.name for p in (ROOT / "docs").glob("plan-*.md")}
+        for name in plans:
+            self.assertIn("(" + name, index)
+        rows = [row for row in index.splitlines() if f"| V{version} |" in row]
+        self.assertTrue(any(any("(" + name in row for name in plans) for row in rows))
+
+    def test_documentation_links_inside_package(self):
+        # LINUX.md is at the top level in both application distributions.
+        docs = [ROOT / "README.md", ROOT / "packaging/LINUX.md", *(ROOT / "docs").glob("*.md")]
+        paths = {p.relative_to(ROOT).as_posix() for p in docs}
+        paths.update({"LINUX.md", "THIRD-PARTY.md", "dependencies.txt"})
+        for doc in docs:
+            base = ROOT if doc.parent.name == "packaging" else doc.parent
+            for link in re.findall(r"\[[^\n\]]+\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
+                if ":" in link or link.startswith("#"):
+                    continue
+                with self.subTest(name=doc.name, link=link):
+                    rel = (base / link.partition("#")[0]).resolve().relative_to(ROOT).as_posix()
+                    self.assertIn(rel, paths)

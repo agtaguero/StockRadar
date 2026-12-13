@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "2.7.0"
+VERSION = "2.9.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -76,6 +76,25 @@ def check_files(folder, temp):
                 check(link.resolve(strict=True).is_relative_to(path), link)
     for name in (
         "main.py",
+        "AGENTS.md",
+        "docs/ROADMAP.md",
+        "docs/plan-2.8-2.9.md",
+        "radar/flowfeeds28.py",
+        "radar/statements28.py",
+        "radar/parse29.py",
+        "radar/news29.py",
+        "radar/transport29.py",
+        "radar/assistant29.py",
+        "radar/reports29.py",
+        "ui/ai29.js",
+        "ui/ai29.css",
+        "docs/reports29.md",
+        "docs/assistant29.md",
+        "tests/upgrade29.py",
+        "tests/test_assistant29.py",
+        "tests/test_reports29.py",
+        "tests/test_release_assets.py",
+        "tests/desktop_ai29.py",
         "radar/core.py",
         "radar/service27.py",
         "radar/archive25.py",
@@ -106,6 +125,11 @@ def check_files(folder, temp):
                 "formula26",
                 "tester26",
                 "cycle27",
+                "funds28",
+                "finance28",
+                "events29",
+                "language29",
+                "model29",
             )
             for folder, prefix, ext in (
                 ("radar", "", "py"),
@@ -299,6 +323,11 @@ def smoke(app, home):
                                         "paper16_trades",
                                         "actions17",
                                         "minute25",
+                                        "funds28",
+                                        "finance28",
+                                        "events29",
+                                        "model_settings29",
+                                        "research29",
                                         "states25",
                                         "assets25",
                                         "asset_ticks25",

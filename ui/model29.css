@@ -1,0 +1,57 @@
+#m29-root {
+  display:grid;
+  gap:16px;
+  max-width:1260px;
+  width:100%;
+  margin-inline:auto;
+  font-size:13px;
+}
+.m29-head,.m29-actions,.m29-service,#m29-root h2,.m29-choices {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.m29-head,.m29-service {justify-content:space-between}
+.m29-columns {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:var(--gap);align-items:start}
+.m29-side,#m29-root .panel,#m29-root label,.m29-credentials {display:grid;gap:14px;min-width:0}
+#m29-root .panel {padding:20px;align-content:start;overflow-wrap:anywhere}
+#m29-root h2 svg {color:var(--blue)}
+.m29-choices {gap:7px}
+.m29-choices button {
+  border:1px solid #30425c;
+  padding:8px 10px;
+  font-size:13px;
+  color:#aabed9;
+  border-radius:7px;
+  flex:auto;
+}
+.m29-choices button[aria-pressed=true] {background:#18335a;border-color:var(--blue);color:#daebff}
+#m29-root label {gap:7px}
+#m29-root input:not([type=checkbox]),#m29-root select {display:block;width:100%;font-size:14px}
+#m29-root small,.m29-policy p {font-size:12px;color:#9db0cc;line-height:1.8}
+#m29-root p {margin:0}
+#m29-root code,.m29-service {
+  padding:9px 12px;
+  border-radius:7px;
+  background:var(--in);
+  color:#bed5f7;
+  overflow-wrap:anywhere;
+  user-select:text;
+}
+#m29-root code {display:block;margin-top:6px;font-size:12px}
+.m29-credentials {grid-template-columns:minmax(140px,.63fr) minmax(0,1.37fr);align-items:end}
+#m29-root .m29-check {display:flex;align-items:center;gap:9px;cursor:pointer;color:#ccdaee;padding:4px 0}
+#m29-enabled {margin:0;flex:none;width:16px;height:16px;accent-color:var(--blue)}
+.m29-service span {min-width:0}
+.m29-test p {color:#c8daf1;padding:5px 0;user-select:text}
+#m29-status:empty {display:none}
+#m29-status {line-height:1.7}
+@media (max-width:1110px) {
+  #m29-root code {font-size:11.5px;padding-inline:9px}
+  .m29-columns {grid-template-columns:minmax(0,1.35fr) minmax(275px,1fr)}
+  #m29-root .panel {padding:15px;gap:12px}
+}
+@media (max-width:930px) {
+  .m29-columns {grid-template-columns:minmax(0,1fr)}
+}

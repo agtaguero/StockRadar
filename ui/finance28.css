@@ -1,0 +1,57 @@
+#finance28View {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap);
+  min-width:0; overflow-wrap:anywhere;
+}
+#finance28View .panel {padding:16px 20px; min-width:0}
+#finance28View .panel>small, #finance28View details small {display:block; margin-top:6px}
+#finance28View p {margin:8px 0 0; user-select:text}
+#finance28View .seg {flex-wrap:wrap}
+.f28-row {display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-width:0}
+.f28-tools, .f28-between {justify-content:space-between}
+#f28-query label {display:flex; align-items:center; gap:9px; padding:7px 10px; border:1px solid var(--line); background:var(--in); border-radius:7px; color:var(--muted)}
+#f28-query input {color:var(--txt); background:none; border:0; padding:0; outline:none; width:106px; font-variant-numeric:tabular-nums}
+#f28-query label:focus-within, #f28-csv:focus {border-color:var(--blue)}
+#f28-status:empty {display:none}
+.f28-editor {display:grid; gap:10px; grid-template-columns:minmax(0,1fr)}
+#f28-csv {width:100%; resize:vertical; background:var(--in); border:1px solid var(--line); border-radius:6px; padding:10px; font-size:13px}
+.f28-empty {display:grid; align-content:center; justify-items:center; min-height:280px; gap:12px; text-align:center}
+.f28-overview {background:linear-gradient(116deg,#172c49,var(--panel) 55%)}
+.f28-overview h2 {font-size:20px}
+.f28-kpis {display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:12px; margin:18px 0 14px}
+.f28-kpis small {display:block; color:#a3b6d2; font-size:12px}
+.f28-owner strong,.f28-kpis strong {display:block; font-weight:600; font-size:clamp(16px,1.35vw,22px); margin-top:3px}
+.f28-kpis>div:nth-child(n+7) strong {font-size:clamp(15px,1.16vw,19px)}
+.f28-alert {display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:12px 0 0; border-top:1px solid #2b3f5c; font-size:13px}
+.f28-overview summary {cursor:pointer; color:#90add4; font-size:12px; margin-top:8px; width:max-content}
+.f28-pair {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap)}
+.f28-series,.f28-owner {margin:12px 0; font-size:13px}
+.f28-bar {display:flex; align-items:center; gap:12px; margin-top:6px}
+.f28-bar small {min-width:58px}
+.f28-bar>div {flex:1; background:#203148; border-radius:4px; overflow:hidden}
+.f28-bar i {display:block; height:7px; border-radius:4px}
+.f28-bar .self {background:#6ba7ff}
+.f28-bar .peer {background:#35baaf}
+.f28-bar b {min-width:74px; text-align:right; font-weight:500}
+.f28-peers {margin:8px 0; gap:6px 14px}
+#finance28View .link {font-size:12px; min-width:0; overflow-wrap:anywhere}
+.f28-owner {padding-top:12px; border-top:1px solid var(--line)}
+.f28-owner svg {width:120px; height:36px; margin-left:auto; min-width:0; flex-shrink:1}
+.f28-owner small {display:block; margin-top:4px}
+.f28-owner span {color:#b5c9e4}
+.f28-table {width:100%; overflow:auto; margin-top:14px; user-select:text}
+.f28-table td,.f28-table th {height:38px; padding:5px 9px; font-size:12px; white-space:normal; min-width:max-content}
+.f28-table td {white-space:nowrap}
+.f28-table td:nth-last-child(2),.f28-table tr:has(td:nth-child(5):last-child) td:nth-child(3) {white-space:normal; max-width:560px}
+@media(max-width:1460px){
+  .f28-kpis {grid-template-columns:repeat(5,minmax(0,1fr)); margin-block:12px; gap:8px}
+  .f28-kpis>div:last-child {grid-column:span 2}
+}
+@media(max-width:1190px),(max-height:790px){
+  #finance28View {gap:10px}
+  #finance28View .panel {padding:12px 14px}
+  #finance28View small {font-size:11px}
+  .f28-kpis strong,.f28-owner strong {font-size:16px}
+  .f28-row {gap:6px 9px}
+  .f28-owner svg {width:88px; height:28px}
+  #finance28View .btn,#finance28View .primary {padding-inline:10px; font-size:12px}
+}

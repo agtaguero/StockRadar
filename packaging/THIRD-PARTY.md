@@ -1,4 +1,4 @@
-# 观潮 StockRadar 2.7.0 · 第三方软件说明
+# 观潮 StockRadar 2.9.0 · 第三方软件说明
 
 随包文件位于程序目录下的 `licenses/`，Debian 安装后路径为 `/opt/stockradar/licenses/`。构建时记录的版本见 `licenses/VERSIONS.txt`。以下信息说明主要依赖，不授予行情、商标或其他内容的再分发权。本项目的源码压缩包不含第三方依赖的完整对应源码。提供项目源码也不代表授予本项目的开源许可。
 
@@ -22,3 +22,5 @@ Qt WebChannel 客户端脚本由 Qt 自带的 `qrc:///qtwebchannel/qwebchannel.j
 1. 按实际发布物核对每个动态库、插件、嵌入代码和数据文件的许可。保留版权声明，补齐适用的完整第三方通知和许可文本。特别核对 [Qt 许可说明](https://doc.qt.io/qt-6.8/licensing.html)、[Qt WebEngine](https://doc.qt.io/qt-6.8/qtwebengine-licensing.html)、[Chromium 声明](https://doc.qt.io/qt-6.8/qtwebengine-3rdparty-chromium-global.html) 与拼音词典的数据来源。上游网页可能更新，须以实际版本及配置为准。
 2. 随二进制按相应许可提供完整对应源代码、修改、构建脚本及必要的安装信息，或采用许可允许的等效方式。下载分发时在同一发布处提供可免费取得对应源码的明确入口。源码线索包括 [Qt 6.8.3](https://download.qt.io/archive/qt/6.8/6.8.3/submodules/) 和 [Qt for Python 6.8.3](https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.8.3)。本包未附全部第三方对应源码或 Chromium 各子组件通知，以上链接供核对使用。
 3. 向接收者显著说明 LGPL 库的使用和替换方式，保留其修改、替换和调试权。发布前还应复查 Qt WebEngine 安全更新、行情服务条款及数据使用授权。
+
+4. 公开查询涉及东方财富、天天基金、上交所、巨潮资讯等服务。公开可访问不等于允许批量转发或再分发。请核对授权范围和访问频率。应用不附带模型权重、模型账号或 API 密钥，使用者需自行确认模型及服务条款。

@@ -1,0 +1,42 @@
+#funds28View{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;--f28-pad:18px}
+#funds28View .panel{min-width:0}
+.f28-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#funds28View .seg{flex-wrap:wrap}
+#funds28View .seg button{font-size:13px;padding:6px 14px}
+#f28-form label{display:flex;align-items:center;gap:9px;color:#a6bad6;font-size:13px}
+#f28-form input{color:var(--txt);padding-block:8px}
+#f28-code{width:108px}
+#f28-status{font-size:13px;overflow-wrap:anywhere}
+.f28-hero,.f28-import,.f28-pad{padding:14px var(--f28-pad)}
+.f28-hero{background:linear-gradient(165deg,#182942,var(--panel) 46%)}
+.f28-hero h2{font-size:18px}
+.f28-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin:14px 0 18px}
+.f28-stats button{display:block;white-space:normal;padding:10px 13px;text-align:left;border:1px solid #2a3d58;background:#111c2d;border-radius:8px}
+.f28-stats button:not(:disabled):hover{background:#162a47}
+.f28-stats button.active{border-color:#4779c1;background:#192f4e}
+.f28-stats button.active small{color:#a7caff}
+.f28-stats button:disabled{opacity:1;cursor:default}
+.f28-stats small{color:#acbdd6}
+.f28-stats b{display:block;font-size:clamp(16px,1.45vw,23px);font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+#f28-chart{width:100%;display:block;height:clamp(154px,20vh,225px);cursor:crosshair;margin:4px 0 7px}
+#f28-chart text{fill:#9fb3d0;font-size:12px}
+#f28-point{color:#b7cbe8}
+.f28-caption{display:block;line-height:1.7;color:#9aaccc}
+.f28-scroll{overflow:auto;max-height:420px}
+.f28-scroll th{position:sticky;top:0;z-index:1}
+.f28-scroll td{height:39px;user-select:text}
+.f28-reason{max-width:360px;white-space:normal;overflow-wrap:anywhere;text-align:left;padding-block:6px}
+.f28-source{max-width:184px;text-overflow:ellipsis;overflow:hidden;color:#9bafcf;font-size:12px}
+.f28-import textarea{width:100%;resize:vertical;min-height:110px;user-select:text;margin:12px 0 6px;font-size:13px}
+.f28-gauge{position:relative;min-width:120px;height:8px;background:#22324b;border-radius:3px}
+.f28-gauge:before{content:"";position:absolute;left:50%;bottom:-2px;height:12px;width:1px;background:#9eb2cd}
+.f28-gauge i{position:absolute;height:100%;top:0}
+@media(max-width:1230px),(max-height:800px){
+  #funds28View{gap:10px;--f28-pad:13px}
+  #funds28View .seg button{font-size:12px;padding:5px 10px}
+  .f28-stats{gap:7px;margin:10px 0 12px}
+  .f28-stats button{padding:8px}
+  #f28-form .btn,#f28-form .primary{font-size:12px;padding-inline:9px}
+  .f28-hero,.f28-pad{padding-block:10px}
+  .f28-scroll td,.f28-scroll th{font-size:12px;padding-inline:10px}
+}

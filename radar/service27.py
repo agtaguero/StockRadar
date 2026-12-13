@@ -1,13 +1,37 @@
-"""Dispatch V2.5–2.7 work on the Qt owner thread and its existing worker hub."""
+"""Dispatch V2.5–2.9 work on the Qt owner thread and its existing worker hub."""
 
 import os
 import tempfile
 from pathlib import Path
 
-from . import alerts26, assets25, cycle27, data25, formula26, tester26
+from . import (
+    alerts26,
+    assets25,
+    assistant29,
+    cycle27,
+    data25,
+    events29,
+    finance28,
+    formula26,
+    funds28,
+    language29,
+    model29,
+    tester26,
+)
 from .services import BLOCKING
 
-DESKS = (assets25, cycle27, data25, tester26)
+DESKS = (
+    assistant29,
+    events29,
+    finance28,
+    funds28,
+    language29,
+    model29,
+    assets25,
+    cycle27,
+    data25,
+    tester26,
+)
 SCREEN = "screen26"
 OPERATIONS = (
     formula26.OPERATIONS
