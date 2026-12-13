@@ -1,5 +1,6 @@
 'use strict';
 const paths = {
+ collector41:'M3 5c0-4 18-4 18 0s-18 4-18 0v13c0 2 5 3 9 3M21 5v6M3 12c1 2 5 3 8 3m7-2v8m-4-4 4 4 4-4',
  facts41:'M4 4h16v16H4zM8 8h8M8 12h6M8 16h4',
  profile40:'M15 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM2 21c0-7 10-8 13-5m1 5v-4m4 4V10',
  lab39:'M4 19h16M5 15V5m0 4h2v3H3V9h2m7 6V3m-2 3h4v5h-4zM19 16V8m-2 3h4v3h-4z',

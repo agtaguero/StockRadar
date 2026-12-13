@@ -982,6 +982,10 @@ class Window(QMainWindow):
 
 
 def run():
+    if sys.argv[1:] == ["--archive"]:
+        from radar.collector41 import serve
+
+        return serve(HOME)
     if sys.argv[1:] == ["--monitor"]:
         from radar.sentinel34 import serve
 

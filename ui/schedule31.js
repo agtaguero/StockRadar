@@ -26,7 +26,7 @@
   }
   function editor(){
     return `<section class="panel s31-editor" id="s31Editor">
-      <div class="s31-row"><h2>${icon('clock')}收盘后更新</h2><div class="grow"></div>
+      <div class="s31-row"><h2>${icon('clock')}收盘后更新</h2>${button('collector','后台积累','link')}<div class="grow"></div>
         <label class="s31-switch">启用<input id="s31Enabled" type="checkbox" role="switch" aria-label="启用收盘后更新"></label>
       </div>
       <div>
@@ -228,6 +228,7 @@
     if(!el||el.disabled)return;
     const s=state,d=s.data,{s31:key,id}=el.dataset;
     if(key==='reload')return request();
+    if(key==='collector')return ui().navigate('collector41');
     if(!d)return;
     if(key==='log')return ui().navigate('quality30',{id:Number(id)});
     if(key==='quality')return ui().navigate('quality30',{scope:d.scope});

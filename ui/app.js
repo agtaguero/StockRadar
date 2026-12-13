@@ -48,6 +48,7 @@
     archive: '信号档案',
     center17: '数据中心',
     schedule31: '自动维护',
+    collector41: '后台积累',
     calendar31: '覆盖日历',
     ledger32: '股票池与日线',
     data25: '行情增强',

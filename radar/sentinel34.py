@@ -227,8 +227,8 @@ def process(db, book, rows, event, private, clock):
         log(db, clock, "推送", str(len(messages)) + " 条 · " + result)
 
 
-def running(home):
-    path = home / LOCK
+def running(home, lock=LOCK):
+    path = home / lock
     if not path.exists():
         return False
     try:
@@ -256,8 +256,8 @@ def allowed(cfg):
     )
 
 
-def start(home):
-    if running(home):
+def start(home, *, lock=LOCK, command_name="--monitor"):
+    if running(home, lock):
         return None
     command = (
         [sys.executable]
@@ -265,7 +265,7 @@ def start(home):
         else [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "main.py")]
     )
     return subprocess.Popen(
-        command + ["--monitor"],
+        command + [command_name],
         env=dict(os.environ, STOCKRADAR_HOME=str(home), PYINSTALLER_RESET_ENVIRONMENT="1"),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
