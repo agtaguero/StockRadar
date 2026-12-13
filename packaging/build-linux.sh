@@ -30,7 +30,9 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
-for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh \
+workflow=packaging/github-ci.yml
+if [[ -f .github/workflows/ci.yml ]]; then workflow=.github/workflows/ci.yml; fi
+for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh "$workflow" \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
     packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt; do
@@ -38,7 +40,7 @@ for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.
     install -Dm644 "$file" "$src/$file"
 done
 here="$src/packaging"
-chmod 755 "$here/build-linux.sh"
+chmod 755 "$here/build-linux.sh" "$here/ci-linux.sh"
 tar --owner=0 --group=0 --numeric-owner -C "$stage/source" -cf - StockRadar | gzip -n -6 > "$stage/$source_archive"
 
 (

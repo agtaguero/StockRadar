@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run in a clean checkout with the pinned 4.1.0 baseline tag and an isolated Python 3.12 installation.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. QT_QPA_PLATFORM=offscreen
+python="${PYTHON:-python3}"
+case "${1:-test}" in
+  test)
+    "${RUFF:-ruff}" check --no-cache .
+    for script in ui/*.js; do node --check "$script"; done
+    "$python" -B -m unittest discover -s tests -q
+    "$python" -B tests/upgrade29.py --source --baseline
+    ;;
+  desktop)
+    for resolution in 1024x720 1440x960; do
+      export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
+      for page in tour41 quality44 focus34 collector41 vault41 manual41; do
+        "$python" -B "tests/desktop_${page}.py"
+      done
+    done
+    ;;
+  build)
+    out=$(mktemp -d "${TMPDIR:-/tmp}/stockradar-ci.XXXXXXXX")
+    echo "Build directory $out"
+    PYTHON="$python" bash packaging/build-linux.sh "$out"
+    "$python" -B tests/verify_release.py "$out" --smoke
+    "$python" -B tests/package_flow41.py "$out"
+    "$python" -B tests/package_workers41.py "$out"
+    "$python" -B tests/upgrade29.py --baseline --deb-dir "$out"
+    ;;
+  *) echo 'Expected test, desktop or build' >&2; exit 2 ;;
+esac

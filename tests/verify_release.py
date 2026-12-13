@@ -18,11 +18,9 @@ SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
 DEFAULT = Path(__file__).resolve().parents[2] / "releases" / VERSION
 PAGES = "rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41".split()
-EXTRA = (
-    "broker37 channels34 engine39 ledger37 native41 portable41 safety41 sentinel34 sql41 check41".split()
-)
+EXTRA = "rights42 coverage43 gaps43 delivery43 quality44 broker37 channels34 engine39 ledger37 native41 portable41 safety41 sentinel34 sql41 check41".split()
 TABLES = set(
-    "rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
+    "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
 )
 
 
@@ -86,6 +84,13 @@ def check_files(folder, temp):
         "AGENTS.md",
         "docs/ROADMAP.md",
         "docs/plan-4.1.md",
+        "docs/plan-4.5.md",
+        "packaging/ci-linux.sh",
+        "tests/test_reliability42.py",
+        "tests/test_monitor43.py",
+        "tests/test_quality44.py",
+        "tests/desktop_quality44.py",
+        "ui/quality44.js",
         "docs/TODO.md",
         "docs/USER-GUIDE.md",
         "packaging/licenses/SQLCipher.txt",
@@ -308,6 +313,12 @@ def check_files(folder, temp):
         "docs/maintenance.md",
     ):
         check((source / name).is_file(), name)
+    check(
+        any(
+            (source / path).is_file() for path in (".github/workflows/ci.yml", "packaging/github-ci.yml")
+        ),
+        "缺少自动测试流程",
+    )
     for name in ("LINUX.md", "THIRD-PARTY.md", "dependencies.txt"):
         check((source / "packaging" / name).read_bytes() == (app / name).read_bytes(), name)
     for name in ("README.md", "LINUX.md", "licenses/VERSIONS.txt"):

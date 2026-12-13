@@ -24,7 +24,9 @@ TARGET = "4.1.0"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
+BASELINE = "74039a2e5842b26d5f6d6bc7df1565140250fad5"
 SOURCES = {
+    "4.1.0": "ecd58e11c9952de7df5b403441c3d2082c2a8370d075bfe25992ed3360c02b0b",
     "3.2.0": "1a43b7b46be7f7e3330dfd2fb8efbab50e174cf11c2ff38b464d9a7f2609550a",
     "3.1.0": "a3892e3e5336c4b3ca2fe5b05103c2d2a86909604c2544c9bf64d37c718d1cf8",
     "3.0.0": "2483f259a93b4a6a0445f2a499418e33d4e5cf40c7e22879e0471669904961f2",
@@ -70,9 +72,27 @@ def verify(path, expected=None):
     )
 
 
-def unpack(releases, version, folder):
-    path = releases / version / f"StockRadar-{version}-source.tar.gz"
-    verify(path, SOURCES[version])
+def unpack(releases, version, folder, baseline=False):
+    if baseline:
+        # CI has the pinned Git tree. Local release checks use the immutable published archives.
+        folder.mkdir(parents=True)
+        path = folder / "prior.tar.gz"
+        check(
+            version == "4.1.0"
+            and subprocess.check_output(
+                ["git", "rev-parse", "v4.1.0^{commit}"], cwd=ROOT, text=True
+            ).strip()
+            == BASELINE,
+            "基线标签不符",
+        )
+        subprocess.run(
+            ["git", "archive", "--format=tar.gz", "--prefix=StockRadar/", "--output", path, BASELINE],
+            cwd=ROOT,
+            check=True,
+        )
+    else:
+        path = releases / version / f"StockRadar-{version}-source.tar.gz"
+        verify(path, SOURCES[version])
     with tarfile.open(path, "r:gz") as archive:
         for item in archive:
             parts = Path(item.name).parts
@@ -188,7 +208,7 @@ def seed(core, version):
         finance28._save(db, [dict(report, roe=report["roe"] + 1)])
 
         # 用旧版更新入口模拟中途停止的批次。空任务调度器不启动网络线程或打开联网库。
-        updater = SimpleNamespace(mode="live", db=core.db)
+        updater = SimpleNamespace(mode="live", db=core.db, home=core.home)
         bridge = SimpleNamespace(core=updater, jobs={}, hub=SimpleNamespace(run=lambda *_: None))
         desk = refresh30.Desk(bridge)
         desk.request("refresh30", dict(scope="positions"))
@@ -244,7 +264,10 @@ def use_core(version, prepare):
                 from radar import replay32
 
                 old = replay32.report(db, 1)
-                check(old["params"]["version"] == "sr-3.2", "旧版历史池参数被改写")
+                check(
+                    old["params"]["version"] == ("sr-4.1" if version >= (4, 1) else "sr-3.2"),
+                    "旧版历史池参数被改写",
+                )
                 same = replay32.page(
                     db, dict(id=1, day="2025-12-10", code="600519", filter="signalChanged")
                 )
@@ -411,7 +434,7 @@ def check_archives(database, version, before, after, started, ended):
 
 def upgrade(args, release, folder, exe):
     version = tuple(map(int, release.split(".")))
-    source = unpack(args.releases, release, folder)
+    source = unpack(args.releases, release, folder, args.baseline)
     home = folder / "home"
     (home / "runtime").mkdir(mode=0o700, parents=True)
     run_core(source, home, version, True)
@@ -452,7 +475,7 @@ def upgrade(args, release, folder, exe):
     check(not changed, f"{release} 升级后原表丢失或内容有变 {changed}")
     tables = {table for names in REQUIRED.values() for table in names.split()}
     extra = set(
-        "pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
+        "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
     )
     missing = (tables | extra) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
@@ -480,6 +503,7 @@ def main():
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
+    parser.add_argument("--baseline", action="store_true", help="仅检查已固定提交的仓库 v4.1.0 基线")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
         root = Path(temp).resolve()
@@ -492,7 +516,7 @@ def main():
             subprocess.run(["dpkg-deb", "-x", deb, root / "debian"], check=True)
             exe = root / "debian/opt/stockradar/StockRadar"
         print(f"升级目标 {exe or args.source}", flush=True)
-        for release in SOURCES:
+        for release in ["4.1.0"] if args.baseline else SOURCES:
             upgrade(args, release, root / release, exe)
 
 
