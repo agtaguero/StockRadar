@@ -35,6 +35,7 @@ src="$stage/source/StockRadar"
 workflow=.github/workflows/ci.yml
 for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh packaging/release.py packaging/StockRadar-release.pem "$workflow" \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
+    packaging/windows/*.{py,c,manifest,rc,nsi,json,txt} \
     packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt; do
     [[ -f "$file" && ! -L "$file" && ! -L "${file%/*}" ]] || { echo "无效源码 $file" >&2; exit 1; }

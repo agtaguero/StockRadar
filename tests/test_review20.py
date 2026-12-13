@@ -7,6 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from file_permissions45 import assert_private
+
 from radar import review20, service20, validation20, workbench15
 from radar.core import Core
 
@@ -73,7 +75,7 @@ class Review(unittest.TestCase):
         self.assertIn("我的笔记", text)
         self.assertNotIn("<img", text)
         self.assertNotIn("![link]", text)
-        self.assertFalse(dest.stat().st_mode & 0o077)
+        assert_private(self, dest)
         for path in (self.c.home / "report.md", self.root / "out.txt"):
             with self.assertRaises(ValueError):
                 self.desk.export("exportReview20", params, path)

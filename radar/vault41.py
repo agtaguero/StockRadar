@@ -10,10 +10,10 @@ import os
 import re
 import secrets
 import shutil
-import stat
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from . import host45
 from . import maintenance as m
 from . import sql41 as sql
 
@@ -62,11 +62,7 @@ def unwrap(password, data, context=b"profile"):
 
 
 def sync(parent):
-    fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    host45.sync_directory(parent)
 
 
 def write(path, data):
@@ -76,7 +72,8 @@ def write(path, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-            os.replace(temp, path)
+            f.close()
+            host45.replace(temp, path)
             sync(path.parent)
         finally:
             temp.unlink(missing_ok=True)
@@ -87,7 +84,7 @@ def verify(home, password):
     if not sql.protected(home):
         raise ValueError("尚未启用启动密码")
     info = m._owned(file)
-    if info.st_size != BOX_SIZE or stat.S_IMODE(info.st_mode) & 0o077:
+    if info.st_size != BOX_SIZE or not host45.safe(file, info, private=True):
         raise ValueError(UNSAFE)
     return unwrap(password, file.read_bytes())
 
@@ -207,7 +204,7 @@ def recover(home):
             if os.path.lexists(dst) and dst != src:
                 m._owned(dst)
                 dst.unlink()
-            os.replace(saved, src)
+            host45.replace(saved, src)
             sync(src.parent)
         else:
             m._owned(src)
@@ -219,15 +216,15 @@ def _install(home, folder, items, was):
         src, dst = home / old, home / new
         if old != new and os.path.lexists(dst):
             raise ValueError("目标名称已存在，请检查备份目录")
-        os.replace(src, folder / f"{i}.old")
+        host45.replace(src, folder / f"{i}.old")
         sync(folder)
-        os.replace(folder / f"{i}.new", dst)
+        host45.replace(folder / f"{i}.new", dst)
         sync(dst.parent)
     sync(folder)
     if was:
-        os.replace(home / sql.MARKER, folder / "key")
+        host45.replace(home / sql.MARKER, folder / "key")
     else:
-        os.replace(folder / "key", home / sql.MARKER)
+        host45.replace(folder / "key", home / sql.MARKER)
     sync(home)
 
 
@@ -264,7 +261,8 @@ def transition(home, password, *, enable):
             dst = folder / f"{i}.new"
             mode = path.name[:4]
             if kind == "settings":
-                if path.stat().st_size > 1024 * 1024 or path.stat().st_mode & 0o077:
+                info = path.stat()
+                if info.st_size > 1024 * 1024 or not host45.safe(path, info, private=True):
                     raise ValueError(UNSAFE)
                 raw = sql.private(path.read_bytes(), path.name, old, decrypt=True)
                 if not isinstance(json.loads(raw), dict):

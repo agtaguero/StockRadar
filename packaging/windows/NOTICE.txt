@@ -1,0 +1,36 @@
+StockRadar 4.5.0  /  Windows x64 个人试用包
+
+本机使用的第三方组件、原始下载地址和 SHA-256 见 lock.json。
+其中 pefile 仅在构建时读取 PE 文件，未随软件安装。发行包未包含模型权重。
+
+CPython 3.13.17 embeddable x64 与内置 OpenSSL、SQLite、libffi、zlib 等许可
+见 runtime\LICENSE.txt。所用 MSVC 运行库随上游 CPython 与 Qt 轮子提供。
+程序使用 MinGW-w64 编译的启动器，安装版使用 NSIS 创建。
+https://www.mingw-w64.org/  https://nsis.sourceforge.io/License
+
+PySide6、Qt、Shiboken6 6.8.3 及 Qt WebEngine 使用 LGPLv3 开源版。
+许可见 LGPL-3.txt、GPL-3.txt。动态库及插件位于 runtime\site-packages 下
+的 PySide6 和 shiboken6。可以在程序副本中使用接口兼容的替代版本，
+并可为调试此类修改进行逆向工程。替换后离线完整性检查将报告文件差异。
+组件清单与对应源代码
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/
+https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.8.3
+https://doc.qt.io/qt-6.8/qtwebengine-licensing.html
+https://doc.qt.io/qt-6.8/qtwebengine-3rdparty-chromium-global.html
+Qt WebEngine 中的 Chromium、ICU 与各第三方组件适用各自的许可，另见
+Chromium.txt、ICU-73.2.txt、LGPL-2.1.txt、Apache-2.0.txt。
+
+SQLCipher Community 4.20.0 使用 Zetetic BSD 风格许可，见 SQLCipher.txt。
+绑定 sqlcipher3 0.6.5 以及 cryptography、cffi、pycparser、pypinyin、
+openpyxl、et_xmlfile、defusedxml 和 xlrd 的原始版权及许可文本保存在
+runtime\site-packages 的相应 .dist-info 目录。OpenSSL 适用 Apache-2.0。
+拼音数据来自 pinyin-data、phrase-pinyin-data。
+https://github.com/sqlcipher/sqlcipher/tree/v4.20.0
+https://github.com/mozillazg/pinyin-data
+https://github.com/mozillazg/phrase-pinyin-data
+
+手册嵌入 Noto Sans CJK SC 字体子集，许可见 OFL-1.1.txt。
+https://github.com/notofonts/noto-cjk
+
+本包面向个人试用，未附完整上游对应源码或全部 Chromium 第三方通知。
+如要再分发，需另行核对各组件许可、对应源码提供方式、行情和数据的使用授权。

@@ -1,4 +1,65 @@
-# 构建和验证 StockRadar 4.5.0 · Linux x86-64
+# 构建和验证 StockRadar 4.5.0 · Linux x86-64 与 Windows x64
+
+两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
+
+## Windows x64 交叉构建
+
+在 Linux x86-64 上安装 Python 3.12 和 cryptography、Git、MinGW-w64 的 x86-64 GCC 和 windres、支持 `Target amd64-unicode` 的 NSIS（实测 3.11）、Inkscape、ImageMagick 以及 Debian common-licenses。手册生成另用 PyMuPDF 1.26.6、fontTools 4.61.1 和 Noto CJK 字体。打包的 Windows Python 与 SQLCipher 均来自固定的上游二进制归档，清单见 `packaging/windows/lock.json`。不复用 Linux 虚拟环境里的二进制模块，也不执行依赖的安装脚本。
+
+以下命令从项目根目录执行。选用全新的输出目录。已有合格的当版 Windows 手册时可直接执行第二次构建，首次下载时加 `--download`。缺少归档、SHA-256 不匹配、PE 架构错误或出现未确认的系统动态库依赖都会中止构建。
+
+```sh
+export PYTHON=python3.12
+cache=../windows-cache
+out=../releases/4.5.0-windows-x64
+"$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
+```
+
+在隔离 Windows 桌面上用测试目录中的解释器制作 1024 × 720 插图。下面的 PowerShell 在源码根目录运行，应用本身从发行目录加载。仅使用测试资料，不选用已有的个人资料目录。
+
+```powershell
+$python = "..\windows-stage\StockRadar\runtime\python.exe"
+$env:SR_SHOTS = [IO.Path]::GetFullPath((Join-Path $PWD "..\windows-shots"))
+$env:SR_TEST_WIDTH = "1024"
+$env:SR_TEST_HEIGHT = "720"
+$env:SR_TESTS = (Resolve-Path .\tests).Path
+& $python -I -B -X utf8 -c "import os,sys,runpy,launch; launch.prepare(); sys.path.insert(0,os.environ['SR_TESTS']); runpy.run_module('capture_guide41',run_name='__main__')"
+```
+
+将插图交回 Linux 构建机。检查慢速渲染页面，逐章核对图文和索引。验证器还会检查页数、字体、重复截图、书签与内部链接。
+
+```sh
+python3 packaging/print-guide.py ../windows-shots ../StockRadar-Guide.pdf --platform Windows
+"$PYTHON" packaging/windows/build.py "$out" --cache "$cache" --guide ../StockRadar-Guide.pdf
+"$PYTHON" packaging/windows/distribute.py audit "$out"
+```
+
+在独立测试用户下分别试用 ZIP 和安装程序。核对安装前后当前用户目录与登录项，升级、占用拦截和卸载必须保留测试资料。下面的 PowerShell 从源码根目录调用已解压目录里的程序，所有子进程限于测试用户。需要真实联网时，另用 `flow --close YYYY-MM-DD` 核实休市日对应的上次收盘。
+
+```powershell
+$app = (Resolve-Path ..\StockRadar).Path
+$python = Join-Path $app 'runtime\python.exe'
+$result = Start-Process (Join-Path $app 'StockRadar.exe') -ArgumentList '--self-test-quiet' -Wait -PassThru
+if ($result.ExitCode -ne 0) { throw "应用自检失败" }
+& $python -I -B -X utf8 tests\windows_suite45.py
+if ($LASTEXITCODE) { throw "业务回归失败" }
+foreach ($item in 'login','duplicate','partial','selfcheck','flow','workers') {
+    & $python -I -B -X utf8 tests\windows_payload45.py $item
+    if ($LASTEXITCODE) { throw $item }
+}
+```
+
+Windows 的离线套件排除由 Linux 主机完成的 DEB 打包和发行工具测试。XDG 登录项由 Linux 覆盖。符号链接需要当前系统允许实际创建。测试旧式 XLS 写入样本时可单独提供测试用 xlwt，应用只需 xlrd 读取。跨平台验收按顺序分别用 Linux、Windows、Linux 的解释器执行 `tests/migrate_windows45.py` 的 `send`、`exchange` 和 `receive`，每步最后一个参数指向同一临时交换目录。该目录包含临时测试口令，不得打包。
+
+发布前在干净提交上比对安装目录与 ZIP 的每个文件。下例的 `installed` 是测试安装目录在构建机上的路径。签名私钥保存在仓库与输出目录之外。核验无需私钥。此过程只在本机写入项目 Ed25519 签名、清单、公钥和校验表，不创建 Authenticode 代码签名，也不上传发行文件。
+
+```sh
+"$PYTHON" packaging/windows/distribute.py audit "$out" --installed "$installed"
+"$PYTHON" packaging/windows/distribute.py sign "$out" --installed "$installed" --key "$STOCKRADAR_SIGNING_KEY"
+"$PYTHON" packaging/windows/distribute.py verify "$out" --installed "$installed"
+```
+
+## Linux x86-64 环境
 
 在 Debian 或 Ubuntu 桌面系统上使用带共享库的 CPython 3.12、Bash、GNU coreutils、GNU tar、gzip、binutils、dpkg、base-files、diffutils 和 `dependencies.txt` 中的运行库。建议在最旧的目标系统上构建，随后逐个版本验证。构建和验证都会使用临时目录，建议预留 2 GB 可用空间。
 

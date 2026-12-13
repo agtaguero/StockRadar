@@ -1,4 +1,4 @@
-"""Linux desktop entry point. Static UI and a private Qt channel, no HTTP listener."""
+"""Desktop entry point. Static UI and a private Qt channel, no HTTP listener."""
 
 import json
 import os
@@ -24,6 +24,7 @@ from radar import (
     factors15,
     facts41,
     feeds,
+    host45,
     lab16,
     lab39,
     maintenance,
@@ -70,10 +71,7 @@ UNIVERSE = (
     "000063",
     "603259",
 )
-HOME = Path(
-    os.getenv("STOCKRADAR_HOME")
-    or Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "stockradar"
-)
+HOME = host45.profile()
 
 
 def encode(data):
@@ -154,6 +152,7 @@ class Bridge(QObject):
         return dict(
             jobs=list(self.jobs),
             hasTray=self.window.has_tray,
+            platform="Windows" if host45.WINDOWS else "Linux",
             calendar=trading.describe(now().date()),
             faults=self.services.faults,
             scan=self.scan,
@@ -1048,12 +1047,18 @@ class Window(QMainWindow):
 
 
 def run():
+    global HOME
+    if host45.WINDOWS and sys.argv[1:3] == ["--login", "--profile"]:
+        if len(sys.argv) != 4 or not Path(sys.argv[3]).is_absolute():
+            return 1
+        os.environ["STOCKRADAR_HOME"] = sys.argv[3]
+        HOME = host45.profile()
     if sys.argv[1:2] == ["--verify-release"]:
         from radar import safety41, signature45
 
         try:
             if len(sys.argv) != 3:
-                raise ValueError("用法　stockradar --verify-release 文件.deb 或 版本.json")
+                raise ValueError("用法　stockradar --verify-release 安装包或版本清单")
             result = safety41.local(sys.argv[2])
             if not result["signed"]:
                 raise ValueError("未找到受信任的签名，不能确认发布者")
@@ -1095,6 +1100,16 @@ def run():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("StockRadar")
     app.setDesktopFileName("stockradar")
+    if host45.WINDOWS:
+        from PySide6.QtCore import QLibraryInfo, QTranslator
+
+        # Keep native Qt buttons consistent with the Chinese desktop, including
+        # on machines using a non-Chinese Windows display language.
+        translator = QTranslator(app)
+        if translator.load(
+            "qtbase_zh_CN", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        ):
+            app.installTranslator(translator)
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = QLockFile(str(HOME / "stockradar.lock"))
     if not lock.tryLock(0):

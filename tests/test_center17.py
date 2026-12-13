@@ -25,7 +25,7 @@ class Center(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.core = Core(folder.name)
         self.core.switch("live")
-        self.addCleanup(self.core.db.close)
+        self.addCleanup(lambda: self.core.db.close())
         self.addCleanup(sources17.set_enabled, False)
 
     def fetch(self, rows, quotes, clock=SAT):

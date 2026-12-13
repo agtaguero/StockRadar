@@ -122,6 +122,7 @@ def exercise(program, home, live):
 
 
 def validate(home, close):
+    platform = "Windows" if os.name == "nt" else "DEB"
     path = home / ("live.sqlite3" if close else "demo.sqlite3")
     check(not (home / ("demo.sqlite3" if close else "live.sqlite3")).exists(), "library isolation")
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
@@ -139,7 +140,7 @@ def validate(home, close):
                     (q["code"], q["time"]),
                 )
                 check(row and row[1] and abs(row[0] - q["price"]) <= 1e-5, q["code"])
-            print(f"DEB {close} · 22 只股票与指数的时间、报价和确认日线均匹配")
+            print(f"{platform} {close} · 22 只股票与指数的时间、报价和确认日线均匹配")
         else:
             for table, count in (
                 ("fills37", 10),
@@ -148,7 +149,7 @@ def validate(home, close):
                 ("replay32_rows", 120),
             ):
                 check(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == count, table)
-            print("DEB · 离线引导、默认权限、个人账本、日历、推荐、分钟及历史池回测通过")
+            print(platform, "· 离线引导、默认权限、个人账本、日历、推荐、分钟及历史池回测通过")
 
 
 if __name__ == "__main__":

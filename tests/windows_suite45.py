@@ -1,0 +1,48 @@
+"""Exercise the packaged Windows runtime and the shared offline business logic."""
+
+import argparse
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+def run():
+    import launch
+
+    import radar
+
+    launch.prepare()
+    app = Path(sys.executable).resolve().parents[1] / "app"
+    if os.name != "nt" or not Path(radar.__file__).resolve().is_relative_to(app):
+        raise RuntimeError("请用可信 Windows 发行包的 runtime/python.exe 运行")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test-libs", type=Path, help="可选，仅供测试的 xlwt 所在目录")
+    parser.add_argument("tests", nargs="*", help="用例或模块名，默认运行全部共享的离线模块")
+    args = parser.parse_args()
+    base = Path(__file__).resolve().parent
+    # The embedded interpreter uses an isolated ._pth. Make both test import
+    # forms work, after importing radar from the release, never from checkout.
+    sys.path.insert(0, str(base))
+    sys.path.append(str(base.parent))
+    if args.test_libs:
+        if not (args.test_libs / "xlwt" / "__init__.py").is_file():
+            parser.error("--test-libs 目录下缺少 xlwt")
+        sys.path.append(str(args.test_libs.resolve()))
+    linux_release = {"test_release_assets", "test_signature45"}
+    names = args.tests or sorted(
+        file.stem for file in base.glob("test_*.py") if file.stem not in linux_release
+    )
+    with tempfile.TemporaryDirectory(prefix="sr-suite-") as tmp:
+        os.environ["STOCKRADAR_HOME"] = tmp
+        suite = unittest.defaultTestLoader.loadTestsFromNames(names)
+        print(sys.version, "Windows tests", suite.countTestCases(), flush=True)
+        result = unittest.TextTestRunner(verbosity=2).run(suite)
+        if not Path(radar.__file__).resolve().is_relative_to(app):
+            raise RuntimeError("加载的不是发行包中的 radar")
+        return int(not result.wasSuccessful())
+
+
+if __name__ == "__main__":
+    sys.exit(run())

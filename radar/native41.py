@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
-from . import collector41, portable41, safety41, sentinel34, sql41, vault41
+from . import collector41, host45, portable41, safety41, sentinel34, sql41, vault41
 
 OPS = {
     "vault41",
@@ -252,7 +252,11 @@ def _action(b, op, x):
         return dict(message="已保存脱敏诊断，仅写入所选本地文件")
     if op == "update41":
         path, _ = QFileDialog.getOpenFileName(
-            win, "选择观潮安装包或版本清单", "", "DEB 或 JSON (*.deb *.json)"
+            win,
+            "选择观潮安装包或版本清单",
+            "",
+            "Windows 发行文件 (*.exe *.zip *.json)" if host45.WINDOWS
+            else "观潮发行文件 (*.deb *.json *.zip *.exe)",
         )
         if not path:
             raise Cancel

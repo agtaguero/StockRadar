@@ -61,12 +61,13 @@ def load_face(path):
 
 
 class Book:
-    def __init__(self, folder, fonts):
+    def __init__(self, folder, fonts, platform="Linux"):
         self.folder = folder
+        self.platform = platform
         self.faces = [load_face(fonts / f"NotoSansCJK-{weight}.ttc") for weight in ("Regular", "Bold")]
         self.document = pdf.open()
         self.document.set_metadata(
-            dict(title=BOOK + " " + VERSION, author=BIND, subject="Linux 桌面版操作指南")
+            dict(title=BOOK + " " + VERSION, author=BIND, subject=platform + " 桌面版操作指南")
         )
         self.urls = []
         self.toc = [[1, "封面", 1], [1, TOC, 2]]
@@ -130,7 +131,7 @@ class Book:
         self.text(W - M, 36, where, 9, SOFT, right=True)
         self.box(M, 53, SPAN, 0.8, FAINT)
         self.box(M, 798, SPAN, 0.8, FAINT)
-        self.text(M, 818, "观潮  /  Linux 桌面版 " + VERSION, 9, SOFT)
+        self.text(M, 818, "观潮  /  " + self.platform + " 桌面版 " + VERSION, 9, SOFT)
         if self.p.number > 1:
             self.text(276, 818, "返回目录", 9.5, BLUE, True)
             self.link(261, 803, 65, 25, 1)
@@ -148,7 +149,7 @@ class Book:
         self.box(0, 0, W, 404, TINT)
         self.p.show_pdf_page(pdf.Rect(M, 45, M + 41, 86), self.icon, 0)
         self.text(M + 53, 72, BIND, 19, DARK, True)
-        self.text(W - M, 70, "Linux   /   " + VERSION, 12, BLUE, True, right=True)
+        self.text(W - M, 70, self.platform + "   /   " + VERSION, 12, BLUE, True, right=True)
         self.text(M, 155, "用户手册", 39, DARK, True)
         self.text(M, 189, "沪深 A 股短线与波段研究", 17, BLUE)
         self.screen(1, 225, SPAN)
@@ -323,6 +324,7 @@ class Book:
         with pdf.open(out) as doc:
             if len(doc) != len(CHAPTERS) + 2 or doc.get_toc() != self.toc:
                 raise ValueError("书签或页数不一致")
+            illustrations = {}
             for page in doc:
                 links = page.get_links()
                 expected = sorted(dest for n, _, dest in self.urls if n == page.number)
@@ -345,6 +347,10 @@ class Book:
                 pixels = pdf.Pixmap(self.folder / f"guide-{page.number - 1:02}.png")
                 if (pdf.Pixmap(pixels, 0) if pixels.alpha else pixels).digest != images[0]["digest"]:
                     raise ValueError(("插图与原图不符", page.number + 1))
+                digest = images[0]["digest"]
+                if digest in illustrations:
+                    raise ValueError(("章节插图重复，请检查页面加载", illustrations[digest], page.number + 1))
+                illustrations[digest] = page.number + 1
                 rect = pdf.Rect(images[0]["bbox"])
                 if rect not in page.rect or any(
                     rect.intersects(pdf.Rect(*block[:4]))
@@ -359,7 +365,8 @@ if __name__ == "__main__":
     p.add_argument("pictures", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--fonts", type=Path, default=Path("/usr/share/fonts/opentype/noto"))
+    p.add_argument("--platform", choices=("Linux", "Windows"), default="Linux")
     args = p.parse_args()
     if args.output.exists():
         raise SystemExit("请选择新的输出文件")
-    Book(args.pictures, args.fonts).save(args.output)
+    Book(args.pictures, args.fonts, args.platform).save(args.output)

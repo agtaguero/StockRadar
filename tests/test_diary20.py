@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from file_permissions45 import assert_private
+
 from radar import core, diary20, paper16, plan19
 
 CODE = "000001"
@@ -377,7 +379,7 @@ class Diary(unittest.TestCase):
         self.manual(strategy="B", note="不导出")
         n = diary20.export_csv(self.core, dict(filters=dict(strategy="A")), path)
         self.assertEqual(n, 1)
-        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        assert_private(self, path)
         with path.open(encoding="utf-8-sig", newline="") as stream:
             rows = list(csv.DictReader(stream))
         self.assertEqual(len(rows), 1)

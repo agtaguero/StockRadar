@@ -14,6 +14,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from file_permissions45 import assert_private, symbolic
+
 from radar import maintenance as m
 from radar.core import Core
 from radar.store import Store
@@ -31,13 +33,14 @@ class PrivateDirectory(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.home = self.root / "行情 100% #1?"
+        self.home = self.root / ("行情 100% #1？" if os.name == "nt" else "行情 100% #1?")
         self.config = self.root / "配置"
         env = patch.dict(os.environ, HOME=tmp.name, XDG_CONFIG_HOME=str(self.config))
         env.start()
         self.addCleanup(env.stop)
 
 
+@unittest.skipIf(os.name == "nt", "仅 XDG 桌面，Windows 登录项由 windows_payload45 验证")
 class LoginTests(PrivateDirectory):
     def setUp(self):
         super().setUp()
@@ -142,8 +145,8 @@ class SnapshotTests(PrivateDirectory):
         backup = next(path for path in results if path)
         self.assertEqual(watch(backup), {"600000": "已提交"})
         self.assertEqual(list(backup.parent.iterdir()), [backup])
-        self.assertEqual(stat.S_IMODE(backup.stat().st_mode), 0o600)
-        self.assertEqual(stat.S_IMODE(backup.parent.stat().st_mode), 0o700)
+        assert_private(self, backup)
+        assert_private(self, backup.parent)
         self.assertEqual(con.execute("SELECT note FROM watch").fetchone()[0], "未提交")
         con.rollback()
 
@@ -333,28 +336,42 @@ class SnapshotTests(PrivateDirectory):
     def test_no_external_links_or_non_database_paths(self):
         backup = self.prepare_restore()
         outside = backup.rename(self.root / "outside")
-        for kind in ("symlink_to", "hardlink_to"):
-            getattr(backup, kind)(outside)
-            self.assertEqual(m.list_backups(self.home, "live"), [])
-            with self.assertRaises(ValueError):
-                m.restore_backup(self.home, "live", backup.name)
-            backup.unlink()
-        outside.rename(backup)
-        Path(str(self.scan) + "-wal").symlink_to(self.root / "absent")
-        with self.assertRaises(ValueError):
-            m.restore_backup(self.home, "live", backup.name)
-        self.assert_preserved()
-        hidden = backup.parent.rename(self.root / "moved")
-        backup.parent.symlink_to(hidden)
+        backup.hardlink_to(outside)
         self.assertEqual(m.list_backups(self.home, "live"), [])
         with self.assertRaises(ValueError):
-            self.local()
+            m.restore_backup(self.home, "live", backup.name)
         self.assert_preserved()
         with self.assertRaises(ValueError):
             m.create_backup(self.home, "../other")
         with self.assertRaises(FileNotFoundError):
             m.create_backup(self.home, "demo")
         self.assertFalse((self.home / "demo.sqlite3").exists())
+
+    def test_symbolic_paths_rejected_for_restore_and_export(self):
+        backup = self.prepare_restore()
+        outside = backup.rename(self.root / "outside")
+        symbolic(backup, outside)
+        self.assertEqual(m.list_backups(self.home, "live"), [])
+        with self.assertRaises(ValueError):
+            m.restore_backup(self.home, "live", backup.name)
+        backup.unlink()
+        outside.rename(backup)
+        symbolic(Path(str(self.scan) + "-wal"), self.root / "absent")
+        with self.assertRaises(ValueError):
+            m.restore_backup(self.home, "live", backup.name)
+        self.assert_preserved()
+        hidden = backup.parent.rename(self.root / "moved")
+        symbolic(backup.parent, hidden)
+        self.assertEqual(m.list_backups(self.home, "live"), [])
+        with self.assertRaises(ValueError):
+            self.local()
+        self.assert_preserved()
+        target = self.root / "导出"
+        target.touch(mode=0o600)
+        link = self.root / "链接"
+        symbolic(link, target)
+        with self.assertRaises(ValueError):
+            m.export_backup(self.home, "live", link)
 
     def test_export_includes_wal_and_preserves_destination_on_failure(self):
         self.store.connection.execute("PRAGMA journal_mode=WAL")
@@ -369,10 +386,11 @@ class SnapshotTests(PrivateDirectory):
         self.assertEqual(m.export_backup(self.home, "live", target), target)
         self.assertEqual(watch(target), {"600000": "已提交"})
         link = self.root / "链接"
-        link.symlink_to(target)
+        link.hardlink_to(target)
         for path in (self.db, self.home / "demo.sqlite3", self.local(), link):
             with self.assertRaises(ValueError):
                 m.export_backup(self.home, "live", path)
+        link.unlink()
         Path(str(target) + "-wal").touch()
         with self.assertRaises(ValueError):
             m.export_backup(self.home, "live", target)

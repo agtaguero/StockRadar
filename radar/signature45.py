@@ -30,9 +30,12 @@ def fingerprint():
     return hashlib.sha256(der).hexdigest()
 
 
-def filenames(version):
+def filenames(version, *, windows=False):
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise ValueError("版本号须为三段数字")
+    if windows:
+        prefix = f"StockRadar-{version}-windows-x64"
+        return (f"{prefix}.zip", f"{prefix}-setup.exe")
     return (
         f"stockradar_{version}_amd64.deb",
         f"StockRadar-{version}-linux-x86_64.tar.gz",
@@ -69,13 +72,14 @@ def validate(raw, *, legacy=False):
             or data.get("arch") != "amd64"
         ):
             raise ValueError
-        names = filenames(data["version"])
+        windows = data.get("platform") == "windows"
+        names = filenames(data["version"], windows=windows)
         if not SHA.fullmatch(data["sha256"]):
             raise ValueError
         if legacy and set(data) == LEGACY:
             return data
         if (
-            set(data) != FIELDS
+            set(data) != (FIELDS | {"platform"} if windows else FIELDS)
             or data["format"] != FORMAT
             or data["fingerprint"] != fingerprint()
             or not re.fullmatch("[a-f0-9]{40}", data["commit"])

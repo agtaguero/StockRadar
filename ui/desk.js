@@ -136,9 +136,9 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
     const running=busy('quality');
     return `<div class="split">${calendar(c)}
       ${panel(top('桌面与后台',btn('testNotify','测试通知','link','bell'),'settings')+
-        `<div class="pad stack"><div class="line"><span>登录 Linux 时启动</span>${btn('startLogin',tools.autostart?'已开启 · 关闭':'开启自启','btn','',tools.autostart?'off':'on')}</div>
+        `<div class="pad stack"><div class="line"><span>登录 ${state().platform==='Windows'?'Windows':'Linux'} 时启动</span>${btn('startLogin',tools.autostart?'已开启 · 关闭':'开启自启','btn','',tools.autostart?'off':'on')}</div>
         <div class="line"><span>系统托盘</span>${tag(state().hasTray?'可用':'当前桌面不支持',state().hasTray?'good':'wait')}</div>
-        <small>${live()&&state().config.auto?'交易时段唤醒后会刷新关注行情。':'联网模式开启自动刷新后，交易时段唤醒会重新取数。'}${tools.wake?'最近恢复于 '+esc(tools.wake):''} 自启仅对当前 Linux 用户生效。</small></div>`)}
+        <small>${live()&&state().config.auto?'交易时段唤醒后会刷新关注行情。':'联网模式开启自动刷新后，交易时段唤醒会重新取数。'}${tools.wake?'最近恢复于 '+esc(tools.wake):''} 自启仅对当前系统用户生效。</small></div>`)}
       </div>`+
       panel(top('日线完整性',`<div class="btns">${running?btn('cancelTool','停止','btn','close','quality'):
         btn('runQuality','检查数据','primary','check')+(quality?.issues?btn('confirmRepair','修复日线','btn','refresh'):'')}</div>`,'database')+

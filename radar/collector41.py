@@ -1,6 +1,5 @@
 """Opt-in independent daily accumulation with durable per-day, per-symbol checkpoints."""
 
-import fcntl
 import os
 import secrets
 import time
@@ -12,6 +11,7 @@ from . import (
     calendar17,
     center17,
     coverage43,
+    host45,
     metric18,
     pool32,
     quality30,
@@ -237,9 +237,9 @@ def serve(home):
     os.umask(0o077)
     if not current(home):
         return 0
-    with (home / LOCK).open("a") as lock:
+    with (home / LOCK).open("a+b") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            host45.exclusive(lock)
         except BlockingIOError:
             return 2
         if not current(home):

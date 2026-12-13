@@ -1,21 +1,31 @@
-"""Verify a disposable signed DEB with the actual desktop dialogs and reject a damaged copy."""
+"""Verify a disposable signed package in the desktop and reject a damaged copy."""
 
+import os
 from unittest.mock import patch
 
 from desktop_kit import run
-from test_signature45 import Authenticity
 
 from radar import native41
+
+if os.name == "nt":
+    from test_windows45 import WindowsRelease as Authenticity
+else:
+    from test_signature45 import Authenticity
 
 case = Authenticity()
 try:
     case.setUp()
-    case.manifest.write_bytes(case.raw)
-    case.sidecar.write_bytes(case.key.sign(case.deb.read_bytes()))
-    broken = case.dir / "changed.deb"
-    broken.write_bytes(case.deb.read_bytes() + b"X")
-    (case.dir / "changed.deb.sig").write_bytes(case.sidecar.read_bytes())
-    selected = iter([case.manifest, case.deb, broken])
+    if os.name == "nt":
+        payload, broken = case.files
+        broken.with_name(broken.name + ".sig").write_bytes(case.key.sign(b"different"))
+    else:
+        case.manifest.write_bytes(case.raw)
+        payload = case.deb
+        case.sidecar.write_bytes(case.key.sign(payload.read_bytes()))
+        broken = case.dir / "changed.deb"
+        broken.write_bytes(payload.read_bytes() + b"X")
+        (case.dir / "changed.deb.sig").write_bytes(case.sidecar.read_bytes())
+    selected = iter([case.manifest, payload, broken])
     with patch.object(
         native41.QFileDialog, "getOpenFileName", side_effect=lambda *_: (str(next(selected)), "")
     ):

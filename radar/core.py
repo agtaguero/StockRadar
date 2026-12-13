@@ -154,6 +154,7 @@ class Core:
                     try:
                         handle.write(mode)
                         handle.flush()
+                        handle.close()
                         temp.replace(self.pref)
                     finally:
                         temp.unlink(missing_ok=True)

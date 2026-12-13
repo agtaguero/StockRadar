@@ -12,7 +12,7 @@ class Service(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.core = Core(tmp.name)
-        self.addCleanup(self.core.db.close)
+        self.addCleanup(lambda: self.core.db.close())
         self.b = Mock(core=self.core, jobs={})
         self.m = service18.Monitor(self.b)
 

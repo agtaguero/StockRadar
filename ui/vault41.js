@@ -48,14 +48,14 @@
   }
   function verification(r){
     if(!r)return '';
-    const isPackage=r.artifact==='deb';
+    const isPackage=['deb','zip','exe'].includes(r.artifact),win=r.platform==='windows';
     const identity=r.signed?(isPackage?'安装包签名有效':'清单签名有效 · 尚未检查安装包'):(r.verified?'摘要一致 · 未验证发布者':'未验证发布者');
     const suggestion=r.direction==='older'?'这是较旧的版本。不要用旧版直接打开新版数据库。需要回退时，请使用升级前备份。':
       r.direction==='same'?'选择的版本与当前一致，无需重复安装。':
-      !isPackage?'下载对应的 DEB 和同名 .sig 文件，再选择 DEB 核验。':
+      !isPackage?(win?'把同版本的 EXE 或 ZIP 与 Windows 签名清单放在一起，再选择该文件核验。':'下载对应的 DEB 和同名 .sig 文件，再选择 DEB 核验。'):
       r.signed?'安装前分别备份两个资料库，暂停独立服务并退出应用，再通过系统安装。':'请先取得配套签名或签名清单。';
     return '<div id="releaseResult45" class="stack">'+line(status(r.result,r.direction==='older'?'wait':'')+e(r.version),status(identity,r.signed?'good':'wait'))+
-      note('DEB SHA-256　'+r.sha256)+(r.commit?note('提交　'+r.commit):'')+
+      note((win?(r.artifact==='exe'?'EXE':'ZIP'):'DEB')+' SHA-256　'+r.sha256)+(r.commit?note('提交　'+r.commit):'')+
       (r.signed?'':warn('文件缺少可信签名，不能确认发布者。请勿直接安装。'))+note(suggestion)+'</div>';
   }
   function checks(s){
@@ -63,8 +63,8 @@
     return block('本机自检',table(['检查项','状态','说明'],(s.checks||s.data.checks).map(v=>[e(v.name),status(v.ok?'正常':'待核对',v.ok?'good':'wait'),e(v.item)]))+
       line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','详细工具'))+
       note('打开程序和此页时进行基本自检。完整检查会读取当前库并核对最新本机备份。导出的 JSON 只包含版本、日期、模式、自检状态和错误分类计数，不含证券代码、持仓、路径、报错原文、密钥或接口地址。'))+
-      block('版本检查 · 当前 '+s.data.version,line(btn('update41','选择 DEB 或版本清单'))+
-        note('把 DEB 与同名 .deb.sig 或对应的 StockRadar-版本.json 放在同一目录，选择 DEB 核验 Ed25519 签名。仅打开清单不能验证本机安装包。')+
+      block('版本检查 · 当前 '+s.data.version,line(btn('update41',s.data.windows?'选择 EXE、ZIP 或版本清单':'选择 DEB 或版本清单'))+
+        note(s.data.windows?'将原名 EXE 或 ZIP 和对应的 StockRadar-版本-windows-x64.json 放在同一目录，选择 EXE 或 ZIP 核验 Ed25519 签名。只选清单无法检查已下载的文件。':'把 DEB 与同名 .deb.sig 或对应的 StockRadar-版本.json 放在同一目录，选择 DEB 核验 Ed25519 签名。仅打开清单不能验证本机安装包。')+
         form('remote',field('url','可选的 HTTPS 版本清单地址',s.url||'','url','required maxlength="512" placeholder="由可信发布方提供"')+
           toggle('consent','仅本次联网读取')+submit('检查远程版本',false,'btn'))+
         note('未指定默认更新服务器。只读取所选文件或填写的版本清单，不自动安装，也不上传本机数据。')+

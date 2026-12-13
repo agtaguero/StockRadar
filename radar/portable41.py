@@ -14,6 +14,7 @@ from secrets import token_hex
 from tempfile import TemporaryDirectory
 
 from . import channels34 as ch
+from . import host45
 from . import maintenance as m
 from . import sql41 as sql
 from . import vault41 as vault
@@ -113,7 +114,7 @@ def export(home, mode, path, password):
 def unpack(home, mode, path, password, output):
     private, _ = _types()
     source = _path(home, path)
-    with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+    with host45.reader(source) as f:
         statinfo = os.fstat(f.fileno())
         if not stat.S_ISREG(statinfo.st_mode):
             raise ValueError(INVALID)

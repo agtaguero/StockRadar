@@ -16,6 +16,7 @@ from urllib.request import Request, build_opener
 from . import channels34 as ch
 from . import (
     collector41,
+    host45,
     maintenance,
     portable41,
     sentinel34,
@@ -160,6 +161,7 @@ def summary(b):
     c = b.core
     return dict(
         version=VERSION,
+        windows=host45.WINDOWS,
         keyFingerprint=signature45.fingerprint(),
         mode=c.mode,
         protected=sql41.active(),
@@ -181,7 +183,7 @@ def reduced(b):
         product="StockRadar",
         version=VERSION,
         python=".".join(map(str, sys.version_info[:2])),
-        system="Linux",
+        system="Windows" if host45.WINDOWS else "Linux",
         mode=c.mode,
         encrypted=sql41.active(),
         day=str(timing.now().date()),
@@ -213,6 +215,7 @@ def export(path, home, report):
             json.dump(report, out, ensure_ascii=False, allow_nan=False, indent=2)
             out.flush()
             os.fsync(out.fileno())
+            out.close()
             maintenance._publish(tmp, path)
         finally:
             tmp.unlink(missing_ok=True)
@@ -241,8 +244,12 @@ def compare(version, sha, verified=False):
 
 def manifest(raw):
     data = signature45.validate(raw, legacy=True)
+    if host45.WINDOWS and data.get("platform") != "windows":
+        raise ValueError("当前是 Windows 版，请选择文件名以 -windows-x64.json 结尾的签名清单")
     result = compare(data["version"], data["sha256"])
-    result.update(signed="signature" in data, commit=data.get("commit", ""))
+    result.update(
+        signed="signature" in data, commit=data.get("commit", ""), platform=data.get("platform", "linux")
+    )
     return result
 
 
@@ -274,12 +281,43 @@ def remote(url):
     return manifest(raw)
 
 
+def _windows(path):
+    """Verify a ZIP or EXE without opening it as code or trusting a PE version string."""
+    match = re.fullmatch(r"StockRadar-([0-9.]+)-windows-x64(?:-setup\.exe|\.zip)", path.name)
+    if not match:
+        raise ValueError("请保留 Windows 安装包或 ZIP 的原文件名")
+    version = match[1]
+    names = signature45.filenames(version, windows=True)
+    original = path.stat()
+    if not 0 < original.st_size <= 2 * 1024**3 or path.name not in names:
+        raise ValueError("Windows 发行文件名或大小无效")
+    sibling = path.with_name(Path(names[0]).with_suffix(".json").name)
+    if not os.path.lexists(sibling):
+        raise ValueError(f"请将签名清单 {sibling.name} 和所选文件放在同一目录后再核验")
+    data = signature45.validate(signature45.read_small(sibling))
+    if data.get("platform") != "windows" or data["version"] != version:
+        raise ValueError("清单不属于该 Windows 版本，请勿安装")
+    digest = signature45.digest(path)
+    if data["files"][path.name] != {"bytes": original.st_size, "sha256": digest}:
+        raise ValueError("Windows 发行文件与签名清单不一致，请勿安装")
+    if os.path.lexists(str(path) + ".sig"):
+        signature45.detached(path)
+    _unchanged(path, original)
+    return compare(version, digest, True) | dict(
+        artifact=path.suffix[1:], signed=True, commit=data["commit"], platform="windows"
+    )
+
+
 def local(path):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
         raise ValueError("请选择本地普通文件")
     if path.suffix.lower() == ".json" and path.stat().st_size <= 65536:
         return manifest(signature45.read_small(path))
+    if path.suffix.lower() in {".zip", ".exe"}:
+        return _windows(path)
+    if host45.WINDOWS:
+        raise ValueError("请选择 Windows 安装程序、免安装 ZIP 或签名清单")
     if path.suffix.lower() != ".deb" or path.stat().st_size > 2 * 1024**3:
         raise ValueError("请选择不超过 2 GiB 的 DEB 或 64 KiB 的版本清单")
     original = path.stat()
@@ -313,7 +351,7 @@ def local(path):
     sibling = path.parent / f"StockRadar-{version}.json"
     if os.path.lexists(sibling):
         package = signature45.validate(signature45.read_small(sibling), legacy=True)
-        if package["version"] != version or package["sha256"] != digest:
+        if "platform" in package or package["version"] != version or package["sha256"] != digest:
             raise ValueError("安装包与版本清单不一致，请勿安装")
         verified = True
         if "signature" in package:
@@ -339,6 +377,11 @@ def local(path):
             signed = signed or signed_sums
         elif signed_sums and not signed:
             raise ValueError("已签名的校验表缺少当前安装包，请核对文件名")
+    _unchanged(path, original)
+    return compare(version, digest, verified) | dict(artifact="deb", signed=signed, commit=commit)
+
+
+def _unchanged(path, original):
     final = path.stat()
     if (final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
         original.st_dev,
@@ -348,4 +391,3 @@ def local(path):
         original.st_ctime_ns,
     ):
         raise ValueError("文件在检查期间发生变化，请重新核验")
-    return compare(version, digest, verified) | dict(artifact="deb", signed=signed, commit=commit)

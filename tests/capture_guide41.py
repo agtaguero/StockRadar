@@ -17,6 +17,7 @@ const page=async(k,params={})=>{
 const capture=async i=>{q('main').scrollTop=0;await shot(String(i).padStart(2,'0'))};
 const screen=async(i,k,p={})=>{await page(k,p);await capture(i)};
 await until(()=>!RadarUI.state().jobs.length);
+await until(()=>visible().includes('上证指数'));
 await capture(1);
 await click('[data-a=mode]');await capture(2);
 await click('[data-a=switch][data-v=live]');

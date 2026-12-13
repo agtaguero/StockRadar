@@ -82,9 +82,9 @@ def check_source(archive):
     return revision
 
 
-def metadata(folder, version):
+def metadata(folder, version, *, windows=False):
     files = {}
-    for name in sig.filenames(version):
+    for name in sig.filenames(version, windows=windows):
         file = folder / name
         require(
             not file.is_symlink() and file.is_file() and 0 < file.stat().st_size <= 2 * 1024**3,
@@ -94,8 +94,8 @@ def metadata(folder, version):
     return files
 
 
-def build_manifest(files, commit, key, version=VERSION):
-    deb = sig.filenames(version)[0]
+def build_manifest(files, commit, key, version=VERSION, *, windows=False):
+    primary = sig.filenames(version, windows=windows)[0]
     payload = dict(
         product="StockRadar",
         arch="amd64",
@@ -103,9 +103,11 @@ def build_manifest(files, commit, key, version=VERSION):
         format=sig.FORMAT,
         fingerprint=sig.fingerprint(),
         files=files,
-        sha256=files[deb]["sha256"],
+        sha256=files[primary]["sha256"],
         commit=commit,
     )
+    if windows:
+        payload["platform"] = "windows"
     payload["signature"] = base64.b64encode(key.sign(sig.canonical(payload))).decode()
     raw = (json.dumps(payload, sort_keys=True, indent=2) + "\n").encode()
     sig.validate(raw)

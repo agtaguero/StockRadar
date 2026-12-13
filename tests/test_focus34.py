@@ -11,6 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from file_permissions45 import assert_private
+
 from radar import channels34 as ch
 from radar import focus34, store
 from radar import sentinel34 as w
@@ -109,7 +111,7 @@ class Standalone(unittest.TestCase):
         self.home = Path(self.folder.name)
         (self.home / "mode").write_text("live")
         self.c = Core(self.home)
-        self.addCleanup(self.c.db.close)
+        self.addCleanup(lambda: self.c.db.close())
         self.db = self.c.db.connection
         self.desk = focus34.Desk(SimpleNamespace(core=self.c, jobs={}))
 
@@ -152,12 +154,16 @@ class Standalone(unittest.TestCase):
         ch.set_channel(self.home, dict(phone, consent=True), 12)
         self.assertNotIn(secret, json.dumps(focus34.summary(self.c)))
         path = self.home / ch.PRIVATE
-        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        assert_private(self, path)
         self.assertNotIn(secret, "".join(self.db.iterdump()))
-        path.chmod(0o644)
-        with self.assertRaises(ValueError):
-            ch.public(self.home)
-        path.chmod(0o600)
+        if ch.host45.WINDOWS:
+            with patch("radar.win45.owned", return_value=False), self.assertRaises(ValueError):
+                ch.public(self.home)
+        else:
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                ch.public(self.home)
+            path.chmod(0o600)
         ch.set_channel(self.home, dict(type="phone", remove=True), 13)
         self.assertFalse(path.exists())
 

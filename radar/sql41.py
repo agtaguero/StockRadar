@@ -7,6 +7,8 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from . import host45
+
 _key = None
 _parent = None
 MARKER = ".vault41"
@@ -30,7 +32,7 @@ def cipher():
 
         return sqlcipher3
     except (ImportError, OSError):
-        raise ValueError("本机缺少 SQLCipher，请使用完整的 Linux 安装包") from None
+        raise ValueError("本机缺少 SQLCipher，请使用完整的观潮发行包") from None
 
 
 def active():
@@ -116,7 +118,7 @@ def convert(source, target, old, new, *, mode="", mark=None, validate_source=Fal
                 raise ValueError("扫描资料校验失败")
             if check.execute("PRAGMA user_version").fetchone()[0] != user:
                 raise ValueError("资料版本校验失败")
-        with target.open("rb") as handle:
+        with target.open("r+b") as handle:
             os.fsync(handle.fileno())
     except cipher().Error:
         raise ValueError("数据库转换或校验失败，请检查原库状态和剩余空间") from None
@@ -161,4 +163,6 @@ def child_unlock(home):
 
 
 def parent_alive():
-    return _parent is None or os.getppid() == _parent
+    return _parent is None or (
+        os.getppid() == _parent and (not host45.WINDOWS or host45.alive(_parent))
+    )

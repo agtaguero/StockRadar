@@ -1,4 +1,4 @@
-"""Linux login entry and per-mode SQLite snapshots. No startup side effects."""
+"""Login entry and per-mode SQLite snapshots. No startup side effects."""
 
 import hashlib
 import json
@@ -14,6 +14,7 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
+from . import host45
 from . import sql41 as sqlite3
 from .core import CST
 
@@ -41,9 +42,11 @@ _COLUMNS = {
 def _owned(path, *, directory=False):
     info = path.lstat()
     valid = (
-        stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        stat.S_ISDIR(info.st_mode)
+        if directory
+        else stat.S_ISREG(info.st_mode) and host45.single_link(path, info)
     )
-    if not valid or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+    if not valid or not host45.safe(path, info):
         raise ValueError(f"路径类型、所有者或权限不安全，已取消操作：{path}")
     return info
 
@@ -65,13 +68,13 @@ def _stage(folder):
 
 
 def _publish(path, target):
+    if host45.WINDOWS:
+        from . import win45
+
+        return win45.move(path, target)
     os.link(path, target)  # An existing file, even a dangling symlink, is never replaced.
     path.unlink()
-    fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    host45.sync_directory(target.parent)
 
 
 def _desktop_path(create=False):
@@ -127,15 +130,23 @@ def _managed_entry(path):
 def autostart_enabled():
     """Only report entries that this application can manage. Never create a directory here."""
     try:
+        if host45.WINDOWS:
+            from . import win45
+
+            return win45.autostart()
         return bool(_managed_entry(_desktop_path()))
     except (ValueError, OSError):
         return False
 
 
 def set_autostart(enabled, *, home=None):
-    """Call only after an explicit choice in settings. The entry is global to this Linux user."""
+    """Call only after an explicit choice in settings. The entry is per OS user."""
     if type(enabled) is not bool:
         raise ValueError("请选择是否登录启动")
+    if host45.WINDOWS:
+        from . import win45
+
+        return win45.autostart(enabled, home)
     entry = _desktop_entry(home) if enabled else None
     try:
         path = _desktop_path(create=enabled)

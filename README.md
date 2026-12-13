@@ -1,4 +1,4 @@
-# 观潮 StockRadar · Linux 桌面版 4.5.0
+# 观潮 StockRadar · Linux 与 Windows 桌面版 4.5.0
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
@@ -8,9 +8,13 @@
 
 [V4.2 至 V4.5 定稿及验收](docs/plan-4.5.md)　·　[本轮 TODO](docs/TODO.md#v45)
 
-[Windows 4.5.0 试用版方案与验收](docs/plan-windows-4.5.md)
+[Windows 下载后的使用说明](docs/WINDOWS.md)　·　[Windows 4.5.0 试用版方案与验收](docs/plan-windows-4.5.md)
 
-## 从 4.5.0 开始使用
+### Windows 10 / 11 x64 试用
+
+免安装 ZIP 请先全部解压，然后双击 StockRadar.exe。安装程序只为当前用户安装，二者任选其一。无需另装 Python、Qt 或数据库。在不同电脑上可各自运行离线自检 StockRadarCheck.exe。默认资料留在各台电脑的当前用户目录，跨系统迁移请使用「安全与偏好 → 备份与迁移」的加密迁移包。
+
+## Linux 安装与通用上手步骤
 
 [下载 DEB](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb)　·　[配套签名](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/stockradar_4.5.0_amd64.deb.sig)　·　[公钥](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-release.pem)　·　[图文手册](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/StockRadar-4.5.0-Guide.pdf)　·　[验收结果](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)
 

@@ -129,7 +129,7 @@ def run(exe, home, sample, minutes=False):
             check(channels34.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
             check(b"600036" not in (home / module.HEART).read_bytes(), "心跳披露代码")
         sql41.activate(None)
-    print("DEB · 加密库独立监测、积累、心跳、防重入和暂停通过")
+    print("Windows" if os.name == "nt" else "DEB", "· 加密库独立监测、积累、心跳、防重入和暂停通过")
 
 
 if __name__ == "__main__":

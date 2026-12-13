@@ -89,6 +89,23 @@ def check_files(folder, temp):
         "docs/ROADMAP.md",
         "docs/plan-4.1.md",
         "docs/plan-4.5.md",
+        "docs/plan-windows-4.5.md",
+        "docs/WINDOWS.md",
+        "radar/host45.py",
+        "radar/win45.py",
+        "tests/test_windows45.py",
+        "tests/windows_suite45.py",
+        "tests/windows_payload45.py",
+        "tests/migrate_windows45.py",
+        "tests/file_permissions45.py",
+        *(
+            f"packaging/windows/{name}"
+            for name in (
+                "build.py", "distribute.py", "runtime.py", "launch.py", "wincheck.py",
+                "launcher.c", "StockRadar.rc", "StockRadar.manifest", "system.txt",
+                "setup.nsi", "lock.json", "README.txt", "NOTICE.txt",
+            )
+        ),
         "packaging/ci-linux.sh",
         ".github/workflows/ci.yml",
         "packaging/release.py",

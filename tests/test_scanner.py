@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
+from file_permissions45 import assert_private
+
 from radar import demo, feeds, scanner, trading
 
 DAY = "2026-12-11"
@@ -106,7 +108,7 @@ class ScannerTests(unittest.TestCase):
         self.assertTrue(result["listed"])
         self.assertEqual((result["total"], result["excluded"], result["scored"]), (6, 5, 1))
         self.assertEqual(result["date"], DAY)
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        assert_private(self, self.path)
         self.assertEqual(scanner.completed_codes(self.path), {"600001"})
         self.assertEqual(
             scanner.universe(self.path),

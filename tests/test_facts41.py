@@ -42,7 +42,7 @@ class Facts(unittest.TestCase):
         self.home = Path(folder.name)
         (self.home / "mode").write_text("live")
         self.c = core.Core(self.home)
-        self.addCleanup(self.c.db.close)
+        self.addCleanup(lambda: self.c.db.close())
         self.db = self.c.db.connection
         self.desk = f.Desk(SimpleNamespace(core=self.c))
         self.now = patch("radar.timing.now", return_value=datetime.fromisoformat(STAMP))

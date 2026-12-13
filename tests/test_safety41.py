@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from file_permissions45 import assert_private
+
 from radar import cockpit35, core, maintenance
 from radar import safety41 as s
 
@@ -18,6 +20,7 @@ def manifest(**kwargs):
     ).encode()
 
 
+@patch.object(s.host45, "WINDOWS", False)  # These fixtures model legacy Linux releases.
 class Update(unittest.TestCase):
     def test_version_order(self):
         self.assertIn("更高", s.manifest(manifest())["result"])
@@ -84,7 +87,7 @@ class LocalHealth(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name) / "private-dir"
         self.c = core.Core(self.home)
-        self.addCleanup(self.c.db.close)
+        self.addCleanup(lambda: self.c.db.close())
         self.b = SimpleNamespace(
             core=self.c,
             jobs={},
@@ -105,7 +108,7 @@ class LocalHealth(unittest.TestCase):
         for v in ("private-dir", "600036", "credential", "abc", "invalid", "私密", "/home/user"):
             self.assertNotIn(v, raw)
         self.assertEqual(json.loads(raw)["issues"], {"网络与证书": 1})
-        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        assert_private(self, target)
         with self.assertRaises(ValueError):
             s.export(target, self.home, r)
         with self.assertRaises(ValueError):

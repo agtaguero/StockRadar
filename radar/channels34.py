@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import feeds, sql41
+from . import feeds, host45, sql41
 
 PRIVATE = ".channels34.json"
 MAX_SIZE = 1024 * 1024
@@ -28,20 +28,20 @@ def write(path, data):
             f.write(raw)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(name, path)
+        host45.replace(name, path)
     finally:
         Path(name).unlink(missing_ok=True)
 
 
 def read(path, *, strict=False):
     try:
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        with host45.reader(path) as f:
             st = os.fstat(f.fileno())
             if (
                 not stat.S_ISREG(st.st_mode)
                 or st.st_size > MAX_SIZE
-                or st.st_uid != os.getuid()
-                or st.st_mode & 0o077
+                or st.st_nlink != 1
+                or not host45.safe(path, st, private=True, fd=f.fileno())
             ):
                 raise ValueError
             data = json.loads(sql41.private(f.read(MAX_SIZE + 1), path.name, sql41.key(), decrypt=True))
@@ -52,6 +52,8 @@ def read(path, *, strict=False):
         return {}
     except (ValueError, RecursionError, OSError):
         if strict:
+            if host45.WINDOWS:
+                raise ValueError("本机配置损坏或权限不安全，请检查当前用户的资料目录权限") from None
             raise ValueError("本机配置损坏或权限不安全，请检查文件归属及 0600 权限") from None
         return {}
 

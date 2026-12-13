@@ -31,7 +31,7 @@ class Collect(unittest.TestCase):
         self.c.switch("live")
         self.home = self.c.home
         self.db = self.c.db.connection
-        self.addCleanup(self.c.db.close)
+        self.addCleanup(lambda: self.c.db.close())
         self.cfg = self.home / w.CONFIG
         self.b = SimpleNamespace(core=self.c, send=lambda **kw: None, jobs={})
         self.desk = w.Desk(self.b)

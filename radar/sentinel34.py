@@ -1,14 +1,11 @@
 """Standalone, explicitly enabled monitor. The Qt main loop is never needed for a price rule."""
 
 import copy
-import fcntl
 import json
 import os
 import subprocess
-import sys
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from . import (
     calendar17,
@@ -16,6 +13,7 @@ from . import (
     delivery43,
     feeds,
     gaps43,
+    host45,
     quality44,
     sources17,
     store,
@@ -252,7 +250,7 @@ def running(home, lock=LOCK):
         return False
     try:
         with path.open("rb") as f:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            host45.exclusive(f)
         return False
     except BlockingIOError:
         return True
@@ -262,8 +260,8 @@ def running(home, lock=LOCK):
 
 def attached(cfg):
     try:
-        return cfg.get("attached", 0) > 0 and Path(f"/proc/{int(cfg['attached'])}").exists()
-    except (ValueError, TypeError):
+        return cfg.get("attached", 0) > 0 and host45.alive(int(cfg["attached"]))
+    except (ValueError, TypeError, OverflowError):
         return False
 
 
@@ -279,18 +277,14 @@ def allowed(cfg):
 def start(home, *, lock=LOCK, command_name="--monitor"):
     if running(home, lock):
         return None
-    command = (
-        [sys.executable]
-        if getattr(sys, "frozen", False)
-        else [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "main.py")]
-    )
     child = subprocess.Popen(
-        command + [command_name],
+        [*host45.command(), command_name],
         env=dict(os.environ, STOCKRADAR_HOME=str(home), PYINSTALLER_RESET_ENVIRONMENT="1"),
         stdin=subprocess.PIPE if sqlite3.active() else subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=True,
+        start_new_session=not host45.WINDOWS,
+        creationflags=subprocess.CREATE_NO_WINDOW if host45.WINDOWS else 0,
         close_fds=True,
     )
     if sqlite3.active():
@@ -413,9 +407,9 @@ def serve(home):
     os.umask(0o077)
     if not home.is_dir() or not allowed(ch.read(home / CONFIG)):
         return 0
-    with (home / LOCK).open("a") as f:
+    with (home / LOCK).open("a+b") as f:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            host45.exclusive(f)
         except BlockingIOError:
             return 2
         calendar = calendar17.Watcher(home)

@@ -6,8 +6,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Embedded Windows Python already knows the distribution's app directory.
+# Keep it ahead of the checkout and use the checkout only for test fixtures.
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
 from main import Core, QApplication, QTimer, Window
+
+if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():
+    root = Path(sys.executable).resolve().parents[1] / "app"
+    for module in ("radar", "main"):
+        assert Path(sys.modules[module].__file__).resolve().is_relative_to(root)
 
 PRELUDE = r"""
 (async()=>{
@@ -70,21 +77,32 @@ def run(name, script, prepare=None, configure=None, timeout=65000):
         page = win.view.page()
         results = []
 
-        def result(raw):
-            shot, answer = json.loads(raw or '["",""]')
-            if shot and os.environ.get("SR_SHOTS"):
-                directory = Path(os.environ["SR_SHOTS"])
-                directory.mkdir(parents=True, exist_ok=True)
-                assert win.grab().save(str(directory / (name + "-" + shot + ".png")))
+        def advance(answer):
             if answer:
                 results.append(answer)
                 win.quit()
             else:
                 QTimer.singleShot(80, poll)
 
+        def result(raw):
+            shot, answer = json.loads(raw or '["",""]')
+            if not shot:
+                return advance(answer)
+
+            def take():
+                if os.environ.get("SR_SHOTS"):
+                    directory = Path(os.environ["SR_SHOTS"])
+                    directory.mkdir(parents=True, exist_ok=True)
+                    assert win.grab().save(str(directory / (name + "-" + shot + ".png")))
+                page.runJavaScript("window.capture=''", lambda _: advance(answer))
+
+            # On a software compositor the DOM can be ahead of the visible page.
+            # Acknowledge the request only after the intended frame was captured.
+            QTimer.singleShot(520 if name == "guide" else 0, take)
+
         def poll():
             page.runJavaScript(
-                "(()=>{const n=window.capture||'';window.capture='';return JSON.stringify([n,window.answer||''])})()",
+                "JSON.stringify([window.capture||'',window.answer||''])",
                 result,
             )
 

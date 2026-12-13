@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from file_permissions45 import assert_private, symbolic
+
 from radar import channels34 as ch
 from radar import (
     collector41,
@@ -61,7 +63,7 @@ class Vault(unittest.TestCase):
         self.assertNotIn("私人样例".encode(), self.db.read_bytes())
         self.assertNotIn(b"synthetic-token", self.channel.read_bytes())
         self.assertEqual(ch.read(self.channel)["sample"], "synthetic-token")
-        self.assertEqual(self.box.stat().st_mode & 0o777, 0o600)
+        assert_private(self, self.box)
         self.assertNotIn(PASS.encode(), self.box.read_bytes())
         db = sqlite3.connect(self.db)
         try:
@@ -120,14 +122,14 @@ class Vault(unittest.TestCase):
 
     def test_rollback_between_replacements(self):
         original = self.db.read_bytes()
-        replace = os.replace
+        replace = v.host45.replace
 
         def fault(a, b):
             if str(a).endswith(".new") and Path(b) == self.db:
                 raise OSError("interrupted")
             return replace(a, b)
 
-        with patch("radar.vault41.os.replace", side_effect=fault), self.assertRaises(OSError):
+        with patch.object(v.host45, "replace", side_effect=fault), self.assertRaises(OSError):
             v.transition(self.home, PASS, enable=True)
         self.assertFalse(driver.active())
         self.assertEqual(original, self.db.read_bytes())
@@ -145,7 +147,7 @@ class Vault(unittest.TestCase):
                     raise InterruptedError("offline")
                 return actual(home)
 
-            replace = os.replace
+            replace = v.host45.replace
 
             def fault(src, dst):
                 if dst == self.box and not after:
@@ -154,7 +156,7 @@ class Vault(unittest.TestCase):
 
             with (
                 patch.object(v, "recover", side_effect=interrupted),
-                patch.object(os, "replace", side_effect=fault),
+                patch.object(v.host45, "replace", side_effect=fault),
                 self.assertRaises(InterruptedError),
             ):
                 v.transition(self.home, PASS, enable=True)
@@ -166,18 +168,24 @@ class Vault(unittest.TestCase):
             self.assertEqual(self.symbol()[0], C)
             self.assertFalse((self.home / v.TX).exists())
 
-    def test_low_space_and_symlinks(self):
+    def test_low_space_and_hardlinks(self):
         with (
             patch("radar.vault41.shutil.disk_usage", return_value=type("Fake", (), dict(free=1))()),
             self.assertRaisesRegex(ValueError, "空间"),
         ):
             v.transition(self.home, PASS, enable=True)
-        (self.home / "demo.sqlite3").symlink_to(self.db)
+        (self.home / "demo.sqlite3").hardlink_to(self.db)
         with self.assertRaises(ValueError):
             v.transition(self.home, PASS, enable=True)
         self.assertTrue(self.db.read_bytes().startswith(b"SQLite format"))
         with self.assertRaises(ValueError):
             v.wrap("123", os.urandom(32))
+
+    def test_symlink_in_profile(self):
+        symbolic(self.home / "demo.sqlite3", self.db)
+        with self.assertRaises(ValueError):
+            v.transition(self.home, PASS, enable=True)
+        self.assertTrue(self.db.read_bytes().startswith(b"SQLite format"))
 
     def test_tampered_settings_and_marker(self):
         v.transition(self.home, PASS, enable=True)
