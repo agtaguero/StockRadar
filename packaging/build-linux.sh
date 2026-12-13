@@ -32,7 +32,7 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
-for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh packaging/{release,publish}.py packaging/StockRadar-release.pem .github/workflows/{ci,release}.yml \
+for file in .gitignore AGENTS.md README.md pyproject.toml requirements.txt main.py packaging/build-linux.sh packaging/ci-linux.sh packaging/{release,publish}.py packaging/StockRadar-release.pem .github/workflows/{ci,release,windows}.yml \
     radar/*.py tests/*.py docs/*.md ui/*.{html,js,css,svg} \
     packaging/windows/*.{py,c,manifest,rc,nsi,json,txt} \
     packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py} \
