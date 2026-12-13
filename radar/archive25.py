@@ -280,7 +280,7 @@ def verified_history(code, missing, q, clock, token=None):
     if q.get("code") != code or q.get("suspended"):
         q = {}
     wanted = set(missing)
-    data = feeds.fetch_history_range(code, min(wanted), max(wanted), cancel=token)
+    data = feeds.fetch_history_range(code, min(wanted), max(wanted), cancel=token, include_source=True)
     if not isinstance(data, list):
         raise ValueError("历史数据格式异常")
     usable = [
@@ -292,5 +292,5 @@ def verified_history(code, missing, q, clock, token=None):
 
         bar = tick_bar(q)
         if quality.valid_bar(bar, code):
-            clean[bar["date"]] = dict(bar, finalized=True)
+            clean[bar["date"]] = dict(bar, finalized=True, source=q.get("source") or "收盘报价")
     return [clean[d] for d in sorted(clean)]

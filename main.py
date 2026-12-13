@@ -25,6 +25,7 @@ from radar import (
     maintenance,
     paper16,
     plan19,
+    pool32,
     scanner,
     schedule31,
     service16,
@@ -159,6 +160,16 @@ class Bridge(QObject):
     def send(self, **kw):
         self.changed.emit(encode(kw))
 
+    def capture_pool(self, t, *, notify=True):
+        if self.core.mode != "live" or t.hour < 15:
+            return
+        try:
+            if pool32.capture(self.core, t) and notify:
+                self.send(poolChanged32=True)
+        except Exception as exc:
+            if self.services.record_error(exc) and notify:
+                self.send(message="股票池留档失败，请检查本地存储后在「股票池与日线」重试")
+
     def poll(self):
         core = self.core
         if not self.ready:
@@ -174,6 +185,7 @@ class Bridge(QObject):
             self.send(state=self.snapshot())
         if core.mode != "live":
             return
+        self.capture_pool(t)
         self.hub.poll(t)
         self.plus.poll(t)
         self.minutes.poll(t)
@@ -216,6 +228,7 @@ class Bridge(QObject):
             self.launch_sweep()
 
     def stop(self):
+        self.capture_pool(now(), notify=False)
         for token in self.jobs.values():
             token.set()
         if "sweep" in self.jobs:
@@ -457,7 +470,7 @@ class Bridge(QObject):
                         return
                     post("progress", f"正在获取日线  {i} / {len(todo)}")
                     try:
-                        rows = feeds.fetch_history(c)
+                        rows = feeds.fetch_history(c, include_source=True)
                         post("bars", (c, rows, good[c], closing))
                     except feeds.FeedError:
                         failures += 1
@@ -535,7 +548,7 @@ class Bridge(QObject):
                     >= trading.previous_session(datetime.fromisoformat(q["time"]).date()).isoformat()
                 ):
                     # Post-close tick is authoritative even if the history server still has the partial bar.
-                    bar = tick_bar(q)
+                    bar = dict(tick_bar(q), source=q.get("source") or "收盘报价")
                     if series[-1]["date"] == bar["date"]:
                         series[-1] = bar
                     else:
@@ -617,6 +630,7 @@ class Bridge(QObject):
                     core.switch(x["mode"])
                     self.reset_schedule()
                 self.ready = True
+                self.capture_pool(now(), notify=False)
                 if core.mode == "live" and core.config["auto"] and trading.is_session(now().date()):
                     self.launch("refresh")
                 state = self.snapshot(record=core.mode == "demo")
@@ -768,9 +782,15 @@ class Bridge(QObject):
                     self.close_schedule.finish(now())
                 return encode(self.snapshot())
             if op == "import":
-                if {"sweep", "quality", "rank15", "history17", "refresh30", "joint30"}.intersection(
-                    self.jobs
-                ):
+                if {
+                    "sweep",
+                    "quality",
+                    "rank15",
+                    "history17",
+                    "refresh30",
+                    "joint30",
+                    "replay32",
+                }.intersection(self.jobs):
                     raise ValueError("请先结束扫描或检查，再导入日线")
                 path, _ = QFileDialog.getOpenFileName(self.window, "导入不复权日线", "", "CSV (*.csv)")
                 if path:
@@ -803,6 +823,8 @@ class Bridge(QObject):
                 ):
                     raise ValueError("请先暂停扫描，再调整黑名单")
             result = core.mutate(op, x)
+            if op in ("watch", "settings", "position"):
+                self.capture_pool(now())
             if op == "position" and self.check_risk():
                 result = core.state()
             if (

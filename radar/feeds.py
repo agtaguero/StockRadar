@@ -491,7 +491,9 @@ def _range_page(symbol, provider, first, last):
     return bars
 
 
-def fetch_history_range(code: str, start, end, *, cancel=None) -> list[dict]:
+def fetch_history_range(
+    code: str, start, end, *, cancel=None, include_source: bool = False
+) -> list[dict]:
     """Explicit inclusive historical download. Never merge pages from different sources."""
     symbol = _symbol(code)
     start, end = _iso_day(start), _iso_day(end)
@@ -526,6 +528,9 @@ def fetch_history_range(code: str, start, end, *, cancel=None) -> list[dict]:
                 bars.extend(batch)
                 last = first - timedelta(days=1)
             if bars:
+                if include_source:
+                    for bar in bars:
+                        bar["source"] = _NAMES[provider]
                 return sorted(bars, key=lambda b: b["date"])
             errors.append(f"{_NAMES[provider]}无区间数据")
         except FeedError as exc:

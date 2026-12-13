@@ -92,7 +92,8 @@ def options(core):
     )
 
 
-def prepare(core, x):
+def parameters(core, x, first, last):
+    """Validate shared simulation settings before choosing the membership timeline."""
     if not isinstance(x, dict) or x.get("grid"):
         raise ValueError("请核对联合回测参数，本页只支持单次回测")
     strategy = formula26.normalize(x.get("strategy"))
@@ -106,12 +107,6 @@ def prepare(core, x):
     pool = x.get("pool", "local")
     if not isinstance(pool, str) or pool not in _POOLS:
         raise ValueError("请选择有效的股票池")
-    pools, blocked = rules21._members(core)
-    members = rules21._custom(x.get("codes")) if pool == "custom" else pools[pool]
-    codes = _codes(core, members, blocked)
-    if not 1 <= len(codes) <= 200:
-        raise ValueError("请选择 1 至 200 只沪深股票，或核对黑名单和板块设置")
-    first, last = _bounds(core)
     if not last:
         raise ValueError("当前库暂无已确认的日线，请先采集或导入")
     start, end = lab16._day(x.get("start")), lab16._day(x.get("end"))
@@ -129,13 +124,23 @@ def prepare(core, x):
         dayCount=len(days),
         pool=pool,
         poolName=_POOLS[pool],
-        codes=codes,
         strategy=strategy,
         extra=extra,
         capital=capital,
         maxPositions=limit,
         costs=costs,
     )
+
+
+def prepare(core, x):
+    params = parameters(core, x, *_bounds(core))
+    pool = params["pool"]
+    pools, blocked = rules21._members(core)
+    members = rules21._custom(x.get("codes")) if pool == "custom" else pools[pool]
+    codes = _codes(core, members, blocked)
+    if not 1 <= len(codes) <= 200:
+        raise ValueError("请选择 1 至 200 只沪深股票，或核对黑名单和板块设置")
+    return dict(params, codes=codes)
 
 
 def _complete(result, days, states):

@@ -1,4 +1,4 @@
-"""用八份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用九份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -6,6 +6,7 @@ python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行�
 
 import argparse
 import hashlib
+import json
 import os
 import sqlite3
 import subprocess
@@ -14,13 +15,17 @@ import tarfile
 import tempfile
 import time
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "3.1.0"
+TARGET = "3.2.0"
+CST = timezone(timedelta(hours=8))
+PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 SOURCES = {
+    "3.1.0": "a3892e3e5336c4b3ca2fe5b05103c2d2a86909604c2544c9bf64d37c718d1cf8",
     "3.0.0": "2483f259a93b4a6a0445f2a499418e33d4e5cf40c7e22879e0471669904961f2",
     "2.9.0": "ffa6f98d26924dd14228b61fcf2b0e8d2c155451c12303b5cc2bd5cef68db210",
     "1.6.0": "da346705f5b643a9c428d217a651c08185d8079a0d32776091efd1758fc2ee87",
@@ -31,6 +36,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
+    (3, 1): "schedule31",
     (3, 0): "refresh30_runs refresh30_items history30 joint30_runs joint30_evidence",
     (1, 6): """quotes bars watch positions settings rules alerts records lifecycle_subscriptions
                reports archive_days archive_members archive_signals lab16_runs lab16_results
@@ -189,6 +195,19 @@ def seed(core, version):
         options = dict(joint30.options(core)["defaults"], pool="custom", codes=["600519"], capital=1e6)
         params = joint30.prepare(core, options)
         joint30.save(db, params, compute(sim30, params))
+    if version >= (3, 1):
+        from unittest.mock import Mock, patch
+
+        from radar import schedule31, timing
+
+        # 借用同一演示库，模拟已授权的定时批次启动失败。保留提醒及待重试时刻。
+        clock = datetime.fromisoformat("2025-12-17 16:42:00")
+        bridge.send = Mock()
+        bridge.hub.run = Mock(side_effect=RuntimeError("离线演练"))
+        with patch.object(timing, "now", return_value=clock):
+            desk.request("saveSchedule31", PREFS31)
+            desk.poll(clock)
+        check(schedule31.alert(db, 2), "未生成旧版自动维护提醒")
 
 
 def use_core(version, prepare):
@@ -208,13 +227,25 @@ def use_core(version, prepare):
         if prepare:
             maintenance.create_backup(home, "demo")
         else:
-            from radar import schedule31
+            from radar import bars32, pool32, schedule31
 
             db = core.db.connection
-            prefs = schedule31.settings(db)
+            pool = pool32.request(core, "pool32", dict(day="2025-12-15", pool="watch"))
+            bars = bars32.request(core, "bars32", dict(day="2025-12-10", code="600519"))
+            check(pool["source"] == "合成演示" and len(pool["versions"]) == 2, "演示股票池版本异常")
             check(
-                prefs["enabled"] is False and prefs["autoRetry"] is False, "升级后自动归档或重试已开启"
+                bars["total"] == 2 and [v["source"] for v in bars["rows"]] == ["合成演示"] * 2,
+                "演示日线修订未与升级基线隔离",
             )
+            prefs = schedule31.settings(db)
+            if version >= (3, 1):
+                check(prefs == PREFS31, "自动维护设置有变")
+                check(schedule31.alert_count(db) == 1 and schedule31.alert(db, 2), "未读提醒有变")
+            else:
+                check(
+                    prefs["enabled"] is False and prefs["autoRetry"] is False,
+                    "升级后自动归档或重试已开启",
+                )
             lab16.report(db, 1)
             if version >= (2, 0):
                 from radar import validation20
@@ -324,6 +355,38 @@ def launch(exe, home):
     return daily
 
 
+def check_archives(database, version, before, after, started, ended):
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        pref = db.execute("SELECT value FROM prefs17 WHERE key='schedule31'").fetchone()
+        if version >= (3, 1):
+            check(pref and json.loads(pref[0]) == PREFS31, "自动维护偏好未保留")
+            alerts = db.execute("""SELECT day, run, attempt, state, allow_retry, retry_at FROM schedule31
+                JOIN refresh30_runs ON id=run WHERE issue=1 AND dismissed=0""").fetchall()
+            check(
+                alerts == [("2025-12-17", 2, "auto", "failed", 1, "2025-12-17 17:12:00")],
+                "自动维护提醒或重试时刻有变",
+            )
+        else:
+            check(pref is None, "升级不应写入自动归档偏好")
+            check(after["schedule31"][0] == 0, "升级意外产生自动归档任务")
+        if version >= (3, 0):
+            revisions = db.execute("""SELECT COUNT(*) FROM history30 a JOIN history30 b
+                USING(code,kind,period,reason) WHERE a.code='600519' AND a.kind='report'
+                AND a.version=1 AND b.version=2 AND a.data<>b.data""").fetchone()[0]
+            check(revisions == 1, "缺少同一报告期的原始版本和修订版")
+
+        # 历史演示样本按需生成。旧库只在升级期间建立日线基线，不能回填到行情日期。
+        count = db.execute(
+            """SELECT COUNT(*) FROM bars b JOIN bars32 v ON v.code=b.code AND v.day=b.date
+               WHERE b.finalized=1 AND v.version=1 AND v.kind='baseline' AND v.close=b.close
+               AND v.data=b.data AND trim(v.source)<>'' AND v.seen BETWEEN ? AND ?""",
+            (started, ended),
+        ).fetchone()[0]
+        check(count == after["bars32"][0] == before["bars"][0], f"升级日线基线异常，仅匹配 {count} 根")
+        for table in ("pool32", "replay32_runs", "replay32_rows"):
+            check(after[table][0] == 0, f"升级不应填充 {table}")
+
+
 def upgrade(args, release, folder, exe):
     version = tuple(map(int, release.split(".")))
     source = unpack(args.releases, release, folder)
@@ -346,15 +409,13 @@ def upgrade(args, release, folder, exe):
     check(before["paper16_orders"][0] == 2, "模拟订单数异常")
     (manual,) = (home / "backups/demo").glob("demo-manual-*.sqlite3")
     original = digest(manual)
+    started = datetime.now(CST).replace(tzinfo=None).isoformat(" ", timespec="microseconds")
     if exe:
         daily = launch(exe, home)
     else:
         run_core(args.source, home, version, False)
+    ended = datetime.now(CST).replace(tzinfo=None).isoformat(" ", timespec="microseconds")
     after = snapshot(database)
-    check(after.get("schedule31", (-1,))[0] == 0, "升级后缺少自动归档表或意外产生任务")
-    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
-        pref = db.execute("SELECT value FROM prefs17 WHERE key='schedule31'").fetchone()
-        check(pref is None, "升级不应写入自动归档偏好")
     if version >= (2, 9):
         check(
             after.get("history30", (0,))[0] >= before["funds28"][0] + before["finance28"][0],
@@ -362,10 +423,15 @@ def upgrade(args, release, folder, exe):
         )
     if exe:
         check(snapshot(daily) == after, "新版每日备份与升级后的数据库不符")
+    else:
+        run_core(args.source, home, version, False)
+        check(snapshot(database) == after, f"{release} 升级后重启改变了数据库内容")
     changed = sorted(k for k, value in before.items() if after.get(k) != value)
     check(not changed, f"{release} 升级后原表丢失或内容有变 {changed}")
-    missing = {table for names in REQUIRED.values() for table in names.split()} - after.keys()
+    tables = {table for names in REQUIRED.values() for table in names.split()}
+    missing = (tables | {"pool32", "bars32", "replay32_runs", "replay32_rows"}) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
+    check_archives(database, version, before, after, started, ended)
     check(original == digest(manual), "升级前的手动备份已变动")
     check(
         (home / "mode").read_text().strip() == "demo" and not (home / "live.sqlite3").exists(),
@@ -374,7 +440,8 @@ def upgrade(args, release, folder, exe):
     target = TARGET if exe else "当前源码"
     print(
         f"{release} → {target} · {len(before)} 张原表摘要一致（{sum(n > 0 for n, _ in before.values())} 张非空）"
-        f" · 日线 {before['bars'][0]} · 分钟 {before.get('minute25', (0,))[0]}"
+        f" · 升级日线基线 {after['bars32'][0]} · 分钟 {before.get('minute25', (0,))[0]}"
+        f" · 档案 {after['history30'][0]} · 自动维护提醒 {after['schedule31'][0]}"
         f" · 成交 {before['paper16_trades'][0]} · 订单 {before['paper16_orders'][0]}"
         " · 完整性、外键及备份核验通过",
         flush=True,

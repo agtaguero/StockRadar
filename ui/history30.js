@@ -35,7 +35,7 @@
       <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')} 查询</button>
       ${s.day&&s.day!==d?.latest?act('latest','最近收盘','','link'):''}
       <div class="grow"></div>${act('quality',icon('quality30')+' 数据质量')}
-      ${f==='stock'?act('joint',icon('joint30')+' 联合回测'):''}
+      ${f==='stock'?act('ledger',icon('ledger32')+' 日线版本')+act('joint',icon('joint30')+' 联合回测'):''}
     </form>`;
   }
   function catalogue(d){
@@ -164,6 +164,7 @@
       case 'quality':return ui().navigate('quality30',{scope:'all'});
       case 'calendar':return ui().navigate('calendar31',{code:d.code,day:d.day});
       case 'joint':return ui().navigate('joint30',{code:s.codes.stock});
+      case 'ledger':return ui().navigate('ledger32',{tab:'bars',code:s.codes.stock,date:s.day});
       case 'latest':s.day='';return load();
       case 'source':return ui().navigate(finance(s.kind)?'finance28':'funds28',{code:d.code,kind:s.kind});
       case 'filter':s.filter=v;return load();

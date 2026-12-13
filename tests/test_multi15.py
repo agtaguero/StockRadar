@@ -226,10 +226,11 @@ class Screening(unittest.TestCase):
         index = self.app.q["sh000300"]
         with (
             patch.object(feeds, "fetch_quotes", return_value=[index]),
-            patch.object(feeds, "fetch_history", return_value=self.app.bars("sh000300")),
+            patch.object(feeds, "fetch_history", return_value=self.app.bars("sh000300")) as history,
         ):
             with self.assertRaises(feeds.FeedError):
                 workbench15.fetch_benchmark("2025-12-16")
             q, series = workbench15.fetch_benchmark(DAY)
+            history.assert_called_once_with("sh000300", include_source=True)
             self.assertEqual(q, index)
             self.assertTrue(series[-1]["finalized"])

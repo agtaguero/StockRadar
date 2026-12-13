@@ -204,6 +204,7 @@ class Range(Offline):
             [r["date"] for r in rows], ["2023-01-03", "2023-05-04", "2024-03-11", "2025-12-31"]
         )
         self.assertEqual(rows[0]["volume"], 1200)
+        self.assertNotIn("source", rows[0])
         self.assertTrue(
             get.call_args_list[0].args[0].endswith("sh600519,day,2024-01-02,2025-12-31,640,")
         )
@@ -219,7 +220,8 @@ class Range(Offline):
             feeds.FeedError("离线"),
             backup("2022-12-30", "2023-01-03", "2025-12-31", "2026-01-05"),
         ]
-        rows = feeds.fetch_history_range("600519", "2023-01-03", "2025-12-31")
+        rows = feeds.fetch_history_range("600519", "2023-01-03", "2025-12-31", include_source=True)
+        self.assertEqual({row["source"] for row in rows}, {"新浪财经"})
         self.assertEqual(
             [(r["date"], r["volume"]) for r in rows], [("2023-01-03", 99), ("2025-12-31", 99)]
         )

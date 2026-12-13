@@ -1,4 +1,4 @@
-#nav button[data-a=nav]{height:clamp(25px,calc((100vh - 265px)/39),41px)}
+#nav button[data-a=nav]{height:clamp(25px,calc((100vh - 265px)/41),41px)}
 @media(max-height:990px){
   .brand{height:68px}
   #local{padding:6px 13px 9px}

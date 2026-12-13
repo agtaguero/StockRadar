@@ -133,7 +133,7 @@ class Data25(unittest.TestCase):
     def test_history_requests_only_missing_and_confirms_close(self, fetch):
         first = "2026-03-23"
         fetch.return_value = [
-            candle(first),
+            candle(first, source="日线来源"),
             candle("2026-03-24", adjusted=True),
             candle("2026-03-25", volume=0),
             candle("2026-03-26", code="000001"),
@@ -152,13 +152,15 @@ class Data25(unittest.TestCase):
             volume=1500,
             amount=15300,
             time=DAY + " 15:00:03",
+            source="收盘来源",
         )
         prior = archive25.verified_history(CODE, gaps, q, NOW.replace(hour=14))
         self.assertEqual([r["date"] for r in prior], [first])
         token = Event()
         final = archive25.verified_history(CODE, gaps, q, NOW, token)
-        fetch.assert_called_with(CODE, first, DAY, cancel=token)
+        fetch.assert_called_with(CODE, first, DAY, cancel=token, include_source=True)
         self.assertEqual([r["date"] for r in final], [first, DAY])
+        self.assertEqual([r["source"] for r in final], ["日线来源", "收盘来源"])
         self.assertEqual(final[-1]["close"], 10.6)
         other = dict(q, code="600036", price=10.3)
         self.assertEqual(archive25.verified_history(CODE, [DAY], other, NOW), [])

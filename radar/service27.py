@@ -1,4 +1,4 @@
-"""Dispatch V2.5–3.1 work on the Qt owner thread and its existing worker hub."""
+"""Dispatch V2.5–3.2 work on the Qt owner thread and its existing worker hub."""
 
 import os
 import tempfile
@@ -8,6 +8,7 @@ from . import (
     alerts26,
     assets25,
     assistant29,
+    bars32,
     calendar31,
     cycle27,
     data25,
@@ -18,7 +19,9 @@ from . import (
     joint30,
     language29,
     model29,
+    pool32,
     refresh30,
+    replay32,
     tester26,
 )
 from .services import BLOCKING
@@ -33,6 +36,7 @@ DESKS = (
     language29,
     model29,
     refresh30,
+    replay32,
     assets25,
     cycle27,
     data25,
@@ -42,6 +46,8 @@ SCREEN = "screen26"
 OPERATIONS = (
     formula26.OPERATIONS
     | alerts26.OPERATIONS
+    | pool32.OPERATIONS
+    | bars32.OPERATIONS
     | {"stopScreen26", "history30"}
     | set.union(*(m.OPERATIONS for m in DESKS))
 )
@@ -100,6 +106,10 @@ class Desk:
         c = b.core
         if not isinstance(x, dict):
             raise ValueError("请核对参数")
+        if op in pool32.OPERATIONS:
+            return pool32.request(c, op, x)
+        if op in bars32.OPERATIONS:
+            return bars32.request(c, op, x)
         if op == "history30":
             from . import history30
 

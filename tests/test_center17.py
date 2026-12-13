@@ -48,6 +48,7 @@ class Center(unittest.TestCase):
         self.core.save_bars(CODE, [bar("2026-12-10", 13)])
         self.fetch([bar("2026-12-10"), bar(), bar("2026-12-14")], [quote()])
         self.assertEqual([r["close"] for r in self.core.bars(CODE)], [13, 12])
+        self.assertEqual(self.core.bars(CODE)[-1]["source"], "测试")
         self.assertEqual(self.core.q[CODE]["price"], 12)
 
     def test_intraday_never_becomes_a_close(self):
@@ -78,7 +79,7 @@ class Center(unittest.TestCase):
             history.assert_not_called()
         with patch.object(self.core.db, "history_info", return_value={CODE: (150, "2026-12-10")}):
             _, history = self.fetch([bar()], [quote()])
-            history.assert_called_once_with(CODE, 5)
+            history.assert_called_once_with(CODE, 5, include_source=True)
 
     def test_pool_and_pause(self):
         self.core.db.watch(CODE, "黑名单")

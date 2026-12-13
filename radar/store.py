@@ -6,6 +6,8 @@ import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
+from . import bars32
+
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
 _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS quotes (
@@ -102,7 +104,7 @@ def _message(rule, price, prev):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, *, demo=False):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._db = sqlite3.connect(path)
         self._db.row_factory = sqlite3.Row
@@ -119,6 +121,7 @@ class Store:
                 self._db.execute(
                     "CREATE INDEX IF NOT EXISTS bars_for_review ON bars(code, date, finalized, close)"
                 )
+                self._bars32 = bars32.setup(self._db, check_clock=not demo)
         except Exception:
             self._db.close()
             raise
@@ -172,9 +175,9 @@ class Store:
         rows = self._db.execute("SELECT data FROM quotes ORDER BY code")
         return [json.loads(row[0]) for row in rows]
 
-    def save_bars(self, code, bars):
+    def save_bars(self, code, bars, *, source=None):
         """A live price can advance an open candle but cannot undo a confirmed close."""
-        with self._db:
+        with self._bars32.batch(self._db, source):
             changed = self._db.executemany(
                 """INSERT INTO bars(code, date, close, data, finalized) VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(code, date) DO UPDATE SET close=excluded.close,

@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -78,6 +78,19 @@ def check_files(folder, temp):
         "main.py",
         "AGENTS.md",
         "docs/ROADMAP.md",
+        "docs/plan-3.2.md",
+        *(
+            f"{folder}/{prefix}{page}32.{ext}"
+            for page in ("bars", "pool", "sim", "replay")
+            for folder, prefix, ext in (
+                ("radar", "", "py"),
+                ("docs", "", "md"),
+                ("tests", "test_", "py"),
+            )
+        ),
+        *(f"ui/{page}32.{ext}" for page in ("ledger", "replay") for ext in ("js", "css")),
+        *(f"docs/{page}-ui32.md" for page in ("ledger", "replay")),
+        *(f"tests/desktop_{page}32.py" for page in ("ledger", "replay")),
         "docs/plan-3.1.md",
         *(f"ui/{page}31.{ext}" for page in ("calendar", "schedule") for ext in ("js", "css")),
         *(
@@ -293,7 +306,7 @@ def check_files(folder, temp):
 
 def smoke(app, home):
     """Only run explicitly trusted builds. The web channel writes the latest demo records."""
-    home.mkdir()
+    (home / "runtime").mkdir(mode=0o700, parents=True)
     env = dict(
         os.environ,
         HOME=str(home),
@@ -302,6 +315,8 @@ def smoke(app, home):
         XDG_CONFIG_HOME=str(home / "config"),
         XDG_DATA_HOME=str(home / "data"),
         XDG_CACHE_HOME=str(home / "cache"),
+        XDG_STATE_HOME=str(home / "state"),
+        XDG_RUNTIME_DIR=str(home / "runtime"),
     )
     tls = subprocess.run(
         [app / "StockRadar", "--check-https"], env=env, capture_output=True, text=True, timeout=20
@@ -359,6 +374,10 @@ def smoke(app, home):
                                         "joint30_runs",
                                         "joint30_evidence",
                                         "schedule31",
+                                        "bars32",
+                                        "pool32",
+                                        "replay32_runs",
+                                        "replay32_rows",
                                         "states25",
                                         "assets25",
                                         "asset_ticks25",
@@ -408,12 +427,21 @@ def smoke(app, home):
         f"{app} 离屏启动或模拟复盘检查失败\n{output[-2000:]}",
     )
     with closing(sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)) as conn:
+        check(not conn.execute("PRAGMA foreign_key_check").fetchall(), "演示库外键检查失败")
         pref = conn.execute("SELECT 1 FROM prefs17 WHERE key='schedule31'").fetchone()
         check(pref is None, "首次启动不应写入自动归档偏好")
-        for table in ("schedule31", "refresh30_runs"):
+        for table in ("schedule31", "refresh30_runs", "pool32", "replay32_runs", "replay32_rows"):
             row = conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
             check(row is None, f"首次启动意外生成记录 {table}")
-    print(f"{app.name} 离屏启动、模拟复盘、自动归档初始状态及 SQLite 完整性检查通过", flush=True)
+        count = conn.execute("""SELECT COUNT(*) FROM bars b JOIN bars32 v ON v.code=b.code AND v.day=b.date
+            WHERE b.finalized=1 AND v.version=1 AND v.kind='first' AND v.close=b.close
+            AND v.data=b.data AND trim(v.source)<>''""").fetchone()[0]
+        check(
+            count == 8320 == conn.execute("SELECT COUNT(*) FROM bars32").fetchone()[0],
+            "演示日线版本异常",
+        )
+    check(not (home / "live.sqlite3").exists(), "首次启动意外访问联网库")
+    print(f"{app.name} 离屏启动、模拟复盘、日线版本、自动归档及 SQLite 完整性检查通过", flush=True)
 
 
 if __name__ == "__main__":

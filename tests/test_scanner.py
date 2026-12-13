@@ -88,6 +88,8 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(scanner.universe(self.path), {})
         self.assertFalse(self.path.exists())
         eligible = quote("600001", time="", price=42)
+        self.quotes.side_effect = lambda codes: [quote(code, source="收盘来源") for code in codes]
+        self.history.return_value = [dict(bar, source="历史来源") for bar in candles()]
         self.market.return_value = [
             [eligible, quote("600002", name="*ＳＴ样本"), quote("000001", name="退市样本")],
             [
@@ -114,8 +116,9 @@ class ScannerTests(unittest.TestCase):
             },
         )
         self.assertEqual(self.quotes.call_args_list, [call(["sh000001"]), call(["600001"])])
-        self.history.assert_called_once_with("600001", limit=150)
+        self.history.assert_called_once_with("600001", limit=150, include_source=True)
         q, bars = self.commit.call_args.args[0][0]
+        self.assertEqual((bars[0]["source"], bars[-1]["source"]), ("历史来源", "收盘来源"))
         self.assertEqual(
             (q["price"], len(bars), bars[-1]["close"], bars[-1]["date"]), (11, 150, 11, DAY)
         )
@@ -262,7 +265,11 @@ class ScannerTests(unittest.TestCase):
             }
         )
         self.assertEqual(
-            self.history.call_args_list, [call(codes[2], limit=6), call(codes[3], limit=150)]
+            self.history.call_args_list,
+            [
+                call(codes[2], limit=6, include_source=True),
+                call(codes[3], limit=150, include_source=True),
+            ],
         )
         self.assertEqual([len(bars) for _, bars in self.commit.call_args.args[0]], [1, 1, 4, 12])
         self.assertEqual(self.commit.call_args.args[0][2][1][0]["date"], "2026-12-08")

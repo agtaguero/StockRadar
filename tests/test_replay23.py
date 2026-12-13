@@ -36,10 +36,11 @@ class Replay(unittest.TestCase):
         self.switch("live")
         self.bars = series()
         self.core.q[CODE] = dict(code=CODE, name="测试股票")
-        self.core.save_bars(CODE, self.bars)
         clock = patch.object(replay23.timing, "now", return_value=datetime(2026, 1, 5, 12))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
+        # 首版与后续更正都使用同一模拟时钟，避免首版落在更正之后。
+        self.core.save_bars(CODE, self.bars)
 
     def switch(self, mode):
         self.core.switch(mode)
@@ -259,11 +260,13 @@ class Replay(unittest.TestCase):
                     self.start()
                 finally:
                     self.db.rollback()
+        write_time = self.clock.return_value
         self.clock.return_value = datetime.fromisoformat(DAYS[-1] + " 14:59:59")
         with self.assertRaises(ValueError):
             self.start()
         self.clock.return_value = datetime.fromisoformat(DAYS[-1] + " 15:00:00")
         self.assertTrue(self.start()["id"])
+        self.clock.return_value = write_time
         with self.db:
             self.db.execute("UPDATE bars SET finalized=0 WHERE date=?", (DAYS[61],))
         earlier = demo.history(CODE)[-66]["date"]

@@ -63,9 +63,13 @@ class Replay:
         self.quotes.update(c for c in codes if c != self.index["code"])
         return [self.quote(c) for c in codes]
 
-    def fetch_history(self, code, limit=150):
+    def fetch_history(self, code, limit=150, *, include_source=False):
         self.histories[code] += 1
-        return demo.history(self.templates[code]["code"])[-limit:]
+        bars = demo.history(self.templates[code]["code"])[-limit:]
+        if include_source:
+            for bar in bars:
+                bar["source"] = "离线回放"
+        return bars
 
 
 def check_state(state, done, pause):
@@ -167,6 +171,14 @@ def run_phase(home, phase):
             assert db.execute("SELECT count(*) FROM archive_signals").fetchone()[0] == len(CODES) * 2
             assert db.execute("SELECT count(*) FROM archive_signals WHERE picked").fetchone()[0] == 10
         assert app.db.history_info() == dict.fromkeys(done, (150, DAY))
+        # The final scan reuses the same closes. It must not add a second version.
+        assert (
+            app.db.connection.execute(
+                "SELECT count(*) FROM bars32 WHERE version=1 AND source='离线回放'"
+            ).fetchone()[0]
+            == len(done) * 150
+        )
+        assert not app.db.connection.execute("SELECT 1 FROM bars32 WHERE version>1 LIMIT 1").fetchone()
         check_state(state, done, pause)
         if rescan:
             assert state["report"] == old_report and state["records"] == old_records

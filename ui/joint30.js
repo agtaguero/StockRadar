@@ -108,6 +108,8 @@
       <div class="j30-pair">${date('start','开始日期')}${date('end','结束日期')}</div>
       <div class="j30-pair">${num('capital','初始资金（元）',x.capital,1,1e9,'.01')}${num('maxPositions','最多持仓（只）',x.maxPositions,1,50,1)}</div>
       <small>${d.last?'本地日线 '+esc(d.first)+' 至 '+esc(d.last)+'。':''}最多 200 只、650 个交易日。</small>
+      ${row(`<small>${x.pool==='custom'?'指定代码不含历史成员，请选择本地、自选或手动持仓。':'要核对当日成员与当时日线，可带入当前设置。'}</small>`,
+        act('replay',icon('replay32')+'按历史池回测','btn','',x.pool==='custom'||!d.last||d.first>=d.last))}
     </section>`;
   }
   function factor(s,c,i){
@@ -522,6 +524,10 @@
         if(!s.draft)s.draft=draft(data.defaults);
         if(!s.draft.start&&!s.draft.end&&data.last)Object.assign(s.draft,{start:data.defaults.start,end:data.defaults.end});
         if(open)open();
+        else if(params.draft){
+          s.draft=draft(params.draft);s.preview=null;s.view='setup';
+          s.note='已带入历史池回测的参数。此页默认使用当前成员和日线，按当时资料验证请点击「按历史池回测」。';
+        }
         else if(params.strategy||params.rule||params.extra?.length||params.code||params.pool)setScope(s,params);
         if(params.message)s.error=params.message;
       };
@@ -644,6 +650,11 @@
     if(['reset','dates','remove','add','repeat','hideRange'].includes(k))invalidate(s);
     switch(k){
       case 'checkRange':if($('joint30Form').reportValidity())return run(s,true);return;
+      case 'replay':
+        if(x.pool!=='custom'&&$('joint30Form').reportValidity()){
+          return ui().navigate('replay32',{draft:{...structuredClone(x),codes:[]}});
+        }
+        return;
       case 'hideRange':return draw(s,'top');
       case 'useRange':{
         const best=s.preview?.suggested;
@@ -707,4 +718,5 @@
     draw(s,'detail');
   });
 
+  window.joint30Display={ruleSummary,term,deals,fees,exitSummary};
 })();

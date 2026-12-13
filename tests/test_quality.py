@@ -135,7 +135,7 @@ class QualityTests(unittest.TestCase):
         self.assertIn(days[-4], before["rows"][0]["reason"])
         info = self.check(repair=True)
         self.assertEqual((info["status"], info["repaired"], info["issues"]), ("complete", 6, 0))
-        self.history.assert_called_once_with(CODE, limit=9)
+        self.history.assert_called_once_with(CODE, limit=9, include_source=True)
         self.quotes.assert_called_once_with([CODE])
         self.assertEqual(info["rows"][0]["count"], 70)
         changed = self.commit.call_args.args[0][0][1]
@@ -143,6 +143,7 @@ class QualityTests(unittest.TestCase):
         stored = self.store.bars(CODE)
         self.assertEqual(stored[-5]["amount"], 2000)
         self.assertEqual((stored[-1]["close"], stored[-1]["amount"]), (11, 5500))
+        self.assertEqual(stored[-1]["source"], "收盘报价")
         self.assertEqual(self.check(repair=True)["rows"], [])
         for mock in (self.commit, self.quotes, self.history):
             self.assertEqual(mock.call_count, 1)

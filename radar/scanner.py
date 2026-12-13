@@ -170,7 +170,7 @@ class _Demo:
     def iter_market(self):
         yield self.rows.values()
 
-    def fetch_history(self, code, limit):
+    def fetch_history(self, code, limit, *, include_source=False):
         return demo.history(code)[-limit:]
 
 
@@ -297,6 +297,8 @@ class _Scan:
         if last > day:
             raise feeds.FeedError("本地已有更晚日线")
         tick = tick_bar(q)
+        if not self.simulate:
+            tick["source"] = q.get("source") or "收盘报价"
         # 评分只需最近 60 根。已有足量历史的次新股也能逐日追加，避免每天全量重取。
         if (n >= _MINIMUM and last == day) or (n >= _MINIMUM - 1 and last == previous):
             if self.simulate:
@@ -311,7 +313,9 @@ class _Scan:
         def fetch():
             bars = {
                 b["date"]: b
-                for b in self.source.fetch_history(q["code"], limit=limit)
+                for b in self.source.fetch_history(
+                    q["code"], limit=limit, include_source=not self.simulate
+                )
                 if valid_bar(b, q["code"]) and b.get("finalized", True) is True and b["date"] <= day
             }
             if not bars or max(bars) < previous:

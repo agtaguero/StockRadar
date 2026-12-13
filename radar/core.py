@@ -137,7 +137,7 @@ class Core:
         if self.db:
             self.db.close()
         self.mode = mode
-        self.db = Store(str(self.home / f"{mode}.sqlite3"))
+        self.db = Store(str(self.home / f"{mode}.sqlite3"), demo=mode == "demo")
         self.lifecycle = Lifecycle(self.db.connection)
         archive.setup(self.db.connection)
         factors15.setup(self.db.connection)
@@ -161,8 +161,10 @@ class Core:
             model29,
             paper16,
             plan19,
+            pool32,
             refresh30,
             replay23,
+            replay32,
             review20,
             rules21,
             service18,
@@ -198,6 +200,8 @@ class Core:
             refresh30,
             joint30,
             history30,
+            pool32,
+            replay32,
         ):
             module.setup(self.db.connection)
         self.revision15 = 0
@@ -273,9 +277,9 @@ class Core:
                 [{**q, "time": q["time"][:11] + p["time"][:5] + ":00", "price": p["price"]}]
             )
 
-    def save_bars(self, code, bars):
+    def save_bars(self, code, bars, *, source=None):
         if bars:
-            self.db.save_bars(code, bars)
+            self.db.save_bars(code, bars, source=source)
             self.revision15 += 1
             self.history.pop(code, None)
             self.cache.pop(code, None)
@@ -415,7 +419,7 @@ class Core:
         quotes = []
         for c, (name, sector, data) in rows.items():
             bars = sorted(data.values(), key=lambda b: b["date"])
-            self.save_bars(c, bars)
+            self.save_bars(c, bars, source="本地 CSV")
             b = bars[-1]
             quotes.append(
                 dict(

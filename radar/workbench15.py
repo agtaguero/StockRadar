@@ -26,7 +26,7 @@ def fetch_benchmark(day):
     )
     if not q:
         raise feeds.FeedError("沪深300收盘日期不符，相对强度须另行核对")
-    return q, finalize_series(feeds.fetch_history(code), q, t)
+    return q, finalize_series(feeds.fetch_history(code, include_source=True), q, t)
 
 
 class Workbench:

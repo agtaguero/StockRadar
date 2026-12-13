@@ -115,7 +115,7 @@ def download(codes, excluded, scope, limit, info, clock, token, post):
                 depth = min(depth, max(5, (date.fromisoformat(day) - date.fromisoformat(last)).days + 3))
             q = quotes.get(c, {})
             try:
-                rows = feeds.fetch_history(c, depth)
+                rows = feeds.fetch_history(c, depth, include_source=True)
                 # A full sweep can take an hour. Keep its target date fixed but
                 # validate quote timestamps against the actual receipt time.
                 received = timing.now()
@@ -128,7 +128,7 @@ def download(codes, excluded, scope, limit, info, clock, token, post):
                 if timing.confirmed(q, check_at, today=False) and q["time"][:10] == day:
                     bar = tick_bar(q)
                     if quality.valid_bar(bar, c):
-                        clean[day] = dict(bar, finalized=True)
+                        clean[day] = dict(bar, finalized=True, source=q.get("source") or "收盘报价")
                 if clean:
                     post("store", (c, q, [clean[d] for d in sorted(clean)[-limit:]]))
                 if day not in clean or not q:

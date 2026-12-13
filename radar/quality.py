@@ -222,6 +222,8 @@ class _Job:
             elif quote.get("suspended") or quote.get("volume") == 0:
                 item.suspended = True
             elif "price" in quote and valid_bar(bar := tick_bar(quote), code):
+                if self.demo_quotes is None:
+                    bar["source"] = quote.get("source") or "收盘报价"
                 changes[self.today] = bar
             else:
                 errors.append("收盘量价异常")
@@ -234,7 +236,7 @@ class _Job:
                 bars = demo.history(code)[-limit:]
             else:
                 self.check(_INTERVAL)
-                bars = feeds.fetch_history(code, limit=limit)
+                bars = feeds.fetch_history(code, limit=limit, include_source=True)
             usable = False
             for bar in bars:
                 if not valid_bar(bar, code) or bar.get("finalized", True) is not True:
