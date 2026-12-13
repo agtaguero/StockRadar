@@ -6,7 +6,6 @@ import json
 import math
 import os
 import re
-import sqlite3
 import tempfile
 import zlib
 from contextlib import closing
@@ -15,6 +14,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from . import execution16, multi15, portfolio16, signals16, trading
+from . import sql41 as sqlite3
 from .core import STOCK, now
 from .strategy import _excluded
 

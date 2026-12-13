@@ -3,7 +3,6 @@
 import json
 import operator
 import re
-import sqlite3
 from contextlib import closing
 from copy import deepcopy
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from pathlib import Path
 from weakref import ref
 
 from . import demo, mood, signals16, strategy, timing, trading
+from . import sql41 as sqlite3
 
 OPERATIONS = {"rules21", "saveRule21", "deleteRule21", "screen21"}
 _COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "=": operator.eq}

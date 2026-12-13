@@ -1,12 +1,12 @@
 """收盘后的短线梯队和情绪周期。桌面与直接查询共用一个只读快照。"""
 
 import json
-import sqlite3
 from contextlib import closing
 from datetime import date
 from pathlib import Path
 
 from . import demo, ladder27, mood, rules21, trading
+from . import sql41 as sqlite3
 from .ladder27 import mean, ratio
 
 OPERATIONS = {"cycle27"}

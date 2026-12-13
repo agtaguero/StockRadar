@@ -1,0 +1,102 @@
+/* Passwords live exclusively in native dialogs. Never request them via JS. */
+(()=>{
+  'use strict';
+  const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,form,toggle,submit,stats,pageTable,table,register}=Studio;
+  const sections={guard:'密码与锁定',backup:'备份与迁移',layout:'布局与快捷键',check:'诊断与更新'};
+  const periods={0:'关闭',5:'5 分钟',10:'10 分钟',15:'15 分钟',30:'30 分钟',60:'60 分钟'};
+  const types={daily:'每日备份',manual:'手动及导入',safety:'安全副本'};
+  const size=x=>x>=2**30?n(x/2**30,2)+' GiB':x>=2**20?n(x/2**20,1)+' MiB':n(x/1024,0)+' KiB';
+  const busy=d=>d.active?warn('独立服务正在运行。转换或恢复前请暂停重点监测与后台积累，等进程退出后再刷新。')+line(go('focus34','重点监测')+go('collector41','后台积累')):'';
+  function space(d){
+    const s=d.space;
+    return block('本机空间',stats([['资料库合计',size(s.data),'演示与联网'],['扫描进度',size(s.scan)],['本机备份',size(s.backups)],['合计占用',size(s.total),'含目录内设置'],['磁盘可用',size(s.free)]])+
+      note('以上不包含额外目录、另存的迁移包与系统缓存。'),go('center17','数据维护'));
+  }
+  function guard(s){
+    const d=s.data;
+    return block('启动密码与数据库加密',line(status(d.protected?'已加密 · SQLCipher 4':'当前数据库未加密',d.protected?'good':'wait'),
+      d.protected?btn('lock41','立即锁定','primary')+btn('rotate41','更换密码')+btn('unprotect41','关闭保护'):btn('protect41','启用密码与加密','primary'))+
+      note('保护演示与联网数据库、扫描文件、本机备份和私有渠道配置。已另存的文件、系统缓存和截图不受保护。转换期间会先生成临时副本，确认空间充足并避免突然断电。')+
+      warn('遗忘密码无法重置。建议先导出独立密码的加密迁移包，并将密码另行保管。')+busy(d)+
+      (d.protected?form('idle',select('idle','无操作后锁定',periods,String(d.idle))+submit('保存')):'')+
+      note('开启保护后，锁定窗口或退出时独立进程暂停，解锁后继续。锁定保留当前会话，密码错误无法查看页面，取消解锁将退出。请同时使用系统锁屏。'),
+      btn('tab','先做加密备份','link','backup'),'sr-tint')+space(d);
+  }
+  function backup(s){
+    const d=s.data,x=d.external;
+    return block('跨电脑迁移 · '+(d.mode==='live'?'联网库':'演示库'),line(btn('portable41','导出加密迁移包','primary')+btn('restore41','从迁移包恢复'))+
+      note('每个 .srb 文件保存当前行情库的数据库，包括自选、计划、交割单和研究档案，不含独立服务授权、推送密钥、模型凭据或全市场扫描进度。另一台电脑先切到相同模式，再选择文件并输入迁移密码。')+
+      note('恢复将替换当前库，程序先验证内容并保存原库安全副本。仅导入本人可信备份。迁移密码与启动密码分别管理。')+busy(d),'','sr-tint')+
+      block('额外加密备份目录',(x.folder?'<div class="sr-text">'+e(x.folder)+'</div>'+note((x.last||'尚无副本')+'　'+(x.state||'下一次本机备份时保存'))+
+        (x.lastFile?note('最近成功文件　'+x.lastFile):''):note('尚未设置。可选另一个本地目录或已挂载的外置磁盘。'))+
+        line(btn('directory41',x.folder?'更换目录或密码':'选择备份目录')+(x.folder?btn('forget41','停用额外目录'):'')+
+        btn('backupLocal','立即备份','btn','',api().state().jobs?.includes('backupLocal')))+
+        note('本机备份始终保留。设置目录时指定独立密码，此后每次创建本机备份都会额外生成 .srb。修改密码只影响新文件。外部副本不自动删除，须自行管理空间。'),
+        go('settings','每日备份开关'))+
+      block('当前库的本机恢复点',pageTable(s,'copies',['类型','创建时间','存储方式','大小'],d.copies,r=>[e(types[r.kind]),e(r.time),status(r.encrypted?'已加密':'普通 SQLite',r.encrypted?'good':''),size(r.size)],'暂无本机恢复点，可点击立即备份。'),go('tools','数据管理与恢复','btn'))+space(d);
+  }
+  function layout(){
+    const p=api().state().preferences35,choices={'':'不绑定',...api().pages()};
+    return block('当前行情库的工作区',form('layout',
+      '<div class="sr-grid">'+select('home','启动首页',{home:'市场总览',cockpit35:'交易驾驶舱'},p.home)+
+      select('nav','左侧导航',{all:'显示所有功能',pinned:'常用优先'},p.nav)+
+      select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
+      line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
+      note('常用优先只列出首页、驾驶舱、星标与安全设置。左侧顶部可临时展开全部。输入文字时页面快捷键不跳转。')+
+      '<h2>快速打开页面</h2><div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>'+
+      line(submit('保存偏好')+btn('reset','恢复默认布局')),'stack'),btn('pins','管理星标','link'),'sr-tint');
+  }
+  function checks(s){
+    const r=s.version;
+    return block('本机自检',table(['检查项','状态','说明'],(s.checks||s.data.checks).map(v=>[e(v.name),status(v.ok?'正常':'待核对',v.ok?'good':'wait'),e(v.item)]))+
+      line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','详细工具'))+
+      note('打开程序和此页时进行基本自检。完整检查会读取当前库并核对最新本机备份。导出的 JSON 只包含版本、日期、模式、自检状态和错误分类计数，不含证券代码、持仓、路径、报错原文、密钥或接口地址。'))+
+      block('版本检查 · 当前 '+s.data.version,line(btn('update41','选择 DEB 或版本清单'))+
+        note('核对本地安装包的产品名、架构、版本和 SHA-256。同目录存在 SHA256SUMS 时会比对同名记录。请另行确认发布来源。')+
+        form('remote',field('url','可选的 HTTPS 版本清单地址',s.url||'','url','required maxlength="512" placeholder="由可信发布方提供"')+
+          toggle('consent','仅本次联网读取')+submit('检查远程版本',false,'btn'))+
+        note('未指定默认更新服务器。只读取所选文件或填写的版本清单，不自动安装，也不上传本机数据。')+
+        (r?line(status(r.result,'good')+e(r.version)+note(r.verified?'与同目录清单一致':'请手动与发布者核对摘要'))+note('SHA-256　'+r.sha256):''));
+  }
+  async function reload(s){s.data=await api().call('vault41');}
+  register('vault41',{
+    initial:()=>({tab:'guard'}),
+    async load(s,p){s.tab=Object.hasOwn(sections,p.tab)?p.tab:'guard';s.checks=null;await reload(s);},
+    view(s){
+      const d=s.data;
+      return line(tabs('tab',sections,s.tab),btn('refresh','刷新','btn','',false,'refresh'))+
+        line(status(d.mode==='demo'?'当前 · 演示库':'当前 · 联网库',d.mode==='demo'?'wait':'good')+note('密码保护与额外目录适用于本机两个库，布局按库保存。'))+
+        ({guard,backup,layout,check:checks}[s.tab])(s);
+    },
+    async action(s,key,v){
+      const call=api().call;
+      if(key==='tab'){s.tab=v;return;}
+      if(key==='pins'){window.openFinder35();return false;}
+      if(key==='layout'||key==='reset'){
+        const values=key==='reset'?{home:'home',nav:'all',finder:'k',quick:['cockpit35','star','radar','account37','calendar38','replay32'],compact:false,prioritize:false}:
+          {...v,quick:Array.from({length:6},(_,i)=>v['quick'+i])};
+        const state=api().state(),prefs=await call('pref35',values);
+        if(state.mode!==api().state().mode)return false;
+        api().state().preferences35=prefs;api().refreshLayout();api().toast('工作区偏好已保存');return;
+      }
+      if(key==='backupLocal'){const r=await call(key);api().state().jobs=r.jobs||[];api().toast('正在创建本机备份');return;}
+      if(key==='inspect41'){s.checks=(await call(key)).checks;return;}
+      if(key==='remote'||key==='update41'){
+        s.version=null;s.url=key==='remote'?v.url:'';
+        const r=await call(key==='remote'?'checkUrl41':key,key==='remote'?v:{});
+        if(!r.cancelled)s.version=r;
+        return;
+      }
+      if(key==='refresh'){s.checks=null;return reload(s);}
+      const result=key==='idle'?await call('idle41',{minutes:Number(v.idle)}):await call(key);
+      if(result.cancelled||key==='lock41')return false;
+      if(result.restored){
+        api().resetTools();api().navigate('vault41',{tab:'backup'});api().toast(result.message);return false;
+      }
+      await reload(s);
+    },
+    receive(s,msg,draw,work,root){
+      if(root()&&s.data&&s.tab==='backup'&&!s.busy&&msg.tool?.name==='backupLocal')work(reload);
+    }
+  });
+})();

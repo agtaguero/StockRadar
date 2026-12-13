@@ -1,6 +1,5 @@
 """在同一只读事务内对齐行情和时点版本，逐日记录入场依据，再交由组合引擎撮合。"""
 
-import sqlite3
 import zlib
 from collections import defaultdict
 from contextlib import closing
@@ -20,6 +19,7 @@ from . import (
     signals16,
     trading,
 )
+from . import sql41 as sqlite3
 
 BLOCK_SIZE = 32
 _FIELDS = {

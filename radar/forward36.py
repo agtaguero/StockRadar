@@ -3,7 +3,6 @@
 import hashlib
 import json
 import math
-import sqlite3
 from collections import defaultdict
 from contextlib import closing
 from datetime import date, datetime
@@ -13,6 +12,7 @@ from statistics import fmean
 
 from . import bars32, cockpit35, demo, journal15, rights33, timing, trading
 from . import execution16 as market
+from . import sql41 as sqlite3
 
 ORIGINS = {"daily": "关注行情收盘", "sweep": "全市场首轮", "multi": "多策略首轮"}
 HORIZONS = (1, 3, 5, 10, 20)

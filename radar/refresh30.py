@@ -1,7 +1,6 @@
 """Watchlist and position refresh. Only the owner thread writes to SQLite."""
 
 import re
-import sqlite3
 from threading import Event
 
 from . import (
@@ -17,6 +16,7 @@ from . import (
     statements28,
     timing,
 )
+from . import sql41 as sqlite3
 from .core import tick_bar
 
 JOB = "refresh30"

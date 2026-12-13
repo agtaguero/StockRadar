@@ -2,13 +2,13 @@
 
 import json
 import re
-import sqlite3
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 from . import account37, broker37, channels34, news29, timing
+from . import sql41 as sqlite3
 from .core import STOCK
 
 JOB = "notices38"

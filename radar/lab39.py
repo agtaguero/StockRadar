@@ -3,7 +3,6 @@
 import hashlib
 import json
 import math
-import sqlite3
 from collections import defaultdict
 from contextlib import closing
 from datetime import date, datetime, timedelta
@@ -22,6 +21,7 @@ from . import (
     trading,
 )
 from . import execution16 as market
+from . import sql41 as sqlite3
 
 JOB = "run39"
 OPERATIONS = {JOB, "lab39", "inspect39", "stop39", "report39", "applyMinutes39"}

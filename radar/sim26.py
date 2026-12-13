@@ -1,6 +1,5 @@
 """自定义交易回测。候选策略只接触训练段及其之前的历史。"""
 
-import sqlite3
 from collections import defaultdict
 from contextlib import closing
 from copy import deepcopy
@@ -10,6 +9,7 @@ from pathlib import Path
 from statistics import fmean
 
 from . import formula26, portfolio16, signals16, trading
+from . import sql41 as sqlite3
 
 
 def _targets(strategy):

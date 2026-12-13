@@ -1,13 +1,13 @@
 """按一次固定的行情截面评分，压缩逐条证据，翻页不必再次评分。"""
 
 import json
-import sqlite3
 import zlib
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
 from . import factors15, journal15, multi15, panorama, scanner
+from . import sql41 as sqlite3
 from .timing import STALE, UNDATED, quality
 
 _STATUS = ("条件满足", "等待确认", "持续观察", "风险升高", "数据不足")

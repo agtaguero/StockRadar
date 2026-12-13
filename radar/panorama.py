@@ -1,11 +1,11 @@
 """Read-only, dated market snapshots. Never mutate signals or fire alerts."""
 
 import json
-import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 from . import feeds, mood, sectors, trading
+from . import sql41 as sqlite3
 from .core import SECTORS, STOCK, now
 from .timing import PREVIOUS, STALE, UNDATED, phase, quality
 

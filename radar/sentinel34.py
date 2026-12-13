@@ -3,7 +3,6 @@
 import fcntl
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import time
@@ -12,6 +11,7 @@ from pathlib import Path
 
 from . import calendar17, feeds, sources17, store, timing, trading
 from . import channels34 as ch
+from . import sql41 as sqlite3
 
 CONFIG = ".focus34.json"
 HEART = ".heartbeat34.json"
@@ -250,7 +250,8 @@ def attached(cfg):
 
 def allowed(cfg):
     return (
-        cfg.get("enabled") is True
+        sqlite3.parent_alive()
+        and cfg.get("enabled") is True
         and not cfg.get("suspended")
         and (cfg.get("background") is True or attached(cfg))
     )
@@ -264,15 +265,19 @@ def start(home, *, lock=LOCK, command_name="--monitor"):
         if getattr(sys, "frozen", False)
         else [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "main.py")]
     )
-    return subprocess.Popen(
+    child = subprocess.Popen(
         command + [command_name],
         env=dict(os.environ, STOCKRADAR_HOME=str(home), PYINSTALLER_RESET_ENVIRONMENT="1"),
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.PIPE if sqlite3.active() else subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
         close_fds=True,
     )
+    if sqlite3.active():
+        with child.stdin as pipe:
+            pipe.write(sqlite3.key())
+    return child
 
 
 def tick(home, db, book, cfg, clock=timing.now):
@@ -291,7 +296,7 @@ def tick(home, db, book, cfg, clock=timing.now):
     private = ch.read(home / ch.PRIVATE, strict=True)
     rows, event = capture(book, codes, cfg, private, clock)
     # A pause, a channel revocation or a scope change during the request wins.
-    if ch.read(home / CONFIG) != cfg or ch.read(home / ch.PRIVATE) != private:
+    if not allowed(cfg) or ch.read(home / CONFIG) != cfg or ch.read(home / ch.PRIVATE) != private:
         return
     t = clock()
     process(db, book, rows, event, private, t)

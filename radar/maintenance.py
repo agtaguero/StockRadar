@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import sqlite3
 import stat
 import sys
 import threading
@@ -15,6 +14,7 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
+from . import sql41 as sqlite3
 from .core import CST
 
 _ENTRY_MARK = b"X-StockRadar-Managed="
@@ -184,6 +184,27 @@ def _describe(path, mode):
         header = file.read(72)
     page_size = int.from_bytes(header[16:18], "big")
     page_count = int.from_bytes(header[28:32], "big")
+    if sqlite3.active():
+        if (
+            size < 4096
+            or size % 4096
+            or header.startswith(b"SQLite format 3\x00")
+            or any(os.path.lexists(str(path) + s) for s in _SIDECARS)
+        ):
+            raise ValueError("加密备份格式不匹配")
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                if db.execute("PRAGMA application_id").fetchone()[0] != _MODE_IDS[mode]:
+                    raise ValueError("加密备份的行情库不匹配")
+        except sqlite3.Error:
+            raise ValueError("加密备份校验失败") from None
+        return dict(
+            name=path.name,
+            kind=match[2],
+            time=str(stamp.replace(microsecond=0)),
+            size=size,
+            encrypted=True,
+        )
     if (
         size < 512
         or not header.startswith(b"SQLite format 3\x00")
@@ -308,6 +329,8 @@ def _save(database, mode, folder, kind, stamp):
 
 def create_backup(home, mode, *, daily=False, keep=7, now=None):
     """Return the new Path, or None if today's automatic backup already exists."""
+    from . import portable41
+
     if type(daily) is not bool or type(keep) is not int or keep < 1:
         raise ValueError("备份参数无效")
     database = _database(home, mode)
@@ -315,12 +338,18 @@ def create_backup(home, mode, *, daily=False, keep=7, now=None):
     with _LOCK:
         folder = _folder(database, mode, create=True)
         if not daily:
-            return _save(database, mode, folder, "manual", stamp)
+            backup = _save(database, mode, folder, "manual", stamp)
+            portable41.mirror(home, mode, backup)
+            return backup
         rows = [r for r in list_backups(home, mode) if r["kind"] == "daily"]
         today = str(stamp.date())
-        if any(row["time"][:10] == today and _matches(folder / row["name"]) for row in rows):
-            return None
+        for row in rows:
+            if row["time"][:10] == today and _matches(folder / row["name"]):
+                if portable41.info(home)["state"].endswith("写入失败"):
+                    portable41.mirror(home, mode, folder / row["name"])
+                return None
         backup = _save(database, mode, folder, "daily", stamp)
+        portable41.mirror(home, mode, backup)
         for row in rows[keep - 1 :]:
             old = folder / row["name"]
             if _matches(old):
@@ -363,7 +392,7 @@ def _archive_scan(database, mode, safety, undo):
 def restore_backup(home, mode, name):
     """The caller must stop workers and close Store first. Reopen it on either outcome."""
     database = _database(home, mode)
-    if not isinstance(name, str) or not _NAME.fullmatch(name):
+    if not isinstance(name, str) or not _NAME.fullmatch(name) or not name.startswith(mode+"-"):
         raise ValueError("请选择当前模式的本地备份")
     with _LOCK:
         folder = _folder(database, mode)

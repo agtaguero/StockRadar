@@ -2,7 +2,6 @@
 
 import json
 import os
-import sqlite3
 import tempfile
 import zlib
 from collections import Counter, defaultdict
@@ -11,6 +10,7 @@ from pathlib import Path
 from statistics import mean
 
 from . import lab16, portfolio16, signals16
+from . import sql41 as sqlite3
 from .core import now
 
 _MIN_DAYS = 20

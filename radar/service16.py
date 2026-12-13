@@ -1,9 +1,9 @@
 """Desktop integration for local backtests and independent paper accounts."""
 
-import sqlite3
 import threading
 
 from . import lab16, paper16
+from . import sql41 as sqlite3
 
 PAPER = {"paper16", "openPaper16", "orderPaper16", "cancelPaper16", "stepPaper16"}
 OPERATIONS = PAPER | {"lab16", "run16", "cancel16", "batch16", "report16", "runs16"}

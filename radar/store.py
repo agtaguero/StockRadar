@@ -2,11 +2,11 @@
 
 import json
 import math
-import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
 from . import bars32
+from . import sql41 as sqlite3
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
 _SCHEMA = f"""

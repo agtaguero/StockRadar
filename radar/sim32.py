@@ -1,6 +1,5 @@
 """按信号日可见版本重放联合策略。两个后见对照只记录信号，不进入组合账户。"""
 
-import sqlite3
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from contextlib import closing
@@ -21,6 +20,7 @@ from . import (
     sim30,
     trading,
 )
+from . import sql41 as sqlite3
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000

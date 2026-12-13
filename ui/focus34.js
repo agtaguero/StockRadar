@@ -27,7 +27,7 @@
         note('按指定代码、手工持仓、重点关注组的顺序取前 30 只沪深 A 股。自选分组或持仓改变后自动更新。')+
         line(select('interval','连续交易时轮询',{3:'3 秒',5:'5 秒',10:'10 秒',15:'15 秒',30:'30 秒'},a.interval)+
         toggle('authorizedFirst','已授权接口优先',a.authorizedFirst,!d.channel.quote))+
-        line(toggle('enabled','启用重点监测',a.enabled)+toggle('background','退出软件后继续运行',a.background))+
+        line(toggle('enabled','启用重点监测',a.enabled)+toggle('background',d.protected?'已加密，锁定或退出时暂停':'退出软件后继续运行',a.background&&!d.protected,d.protected))+
         warn('启用后会向行情源发送所选证券代码。单独进程只负责价格规则和连接提醒。切换到模拟库时暂停，回到联网库时恢复。电脑关机或注销可能中断，重开软件后自动恢复。')+
         line(submit('保存监测设置',d.demo)+btn('tab','返回状态','btn','board')),'stack'),go('radar','查看价格规则'))+
       block('交易时段',note('连续交易按设定间隔检查，午间及收盘边界放慢至 30 秒。休市待机，连续失败时延长间隔，最长 150 秒。陈旧价格不触发新提醒。普通行情更新与重点监测开关相互独立。'));

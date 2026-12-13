@@ -53,6 +53,7 @@
     ledger32: '股票池与日线',
     data25: '行情增强',
     tools: '数据管理',
+    vault41: '安全与偏好',
     settings: '系统设置'
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
@@ -152,7 +153,7 @@
   const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
-  window.RadarUI={state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
+  window.RadarUI={refreshLayout:()=>{allPages41=false;shell();},state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
 
@@ -187,13 +188,14 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
     stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
   }
 
   const navGroups={home:'今日概览',market:'行情与研究',multi:'选股与监测',star:'我的投资',lab16:'策略分析',center17:'数据与维护'};
   const collapsed=new Set();
+  let allPages41=false;
   function navParent(k) {
     if(k==='model29')return 'ai29';
     if(secondaryTitles[k])return 'formula26';
@@ -204,8 +206,12 @@
     let group;
     const active=navParent(page);
     const side=$('nav'), scroll=side.scrollTop;
-    const markup=Object.keys(pages).slice(0, -1).map(k => {
-      const label=navGroups[k];
+    const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
+    const quick=pref.nav==='pinned'&&!allPages41;
+    const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings');
+    const switching=pref.nav==='pinned'?btn('allPages41',quick?'全部功能':'仅常用功能','nav-heading','', ''):'';
+    const markup=switching+(quick?quickLinks:Object.keys(pages).slice(0, -1)).map(k => {
+      const label=!quick&&navGroups[k];
       if(label) group=k;
       const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
       if(collapsed.has(group))return header;
@@ -218,7 +224,7 @@
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口 · Ctrl+K">'+icon('search',18)+'查找功能<kbd>⌃K</kbd></button>'+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
+    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
       '<div class="version line">StockRadar <span>v3.2.0</span></div>';
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
@@ -697,6 +703,8 @@
  <div class="stack" style="align-content:start">
  ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'模拟行情'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
  <p class="help">联网库与模拟库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ <div class="line"><h3>密码、备份与快捷键</h3>${btn('nav','安全与偏好','btn','vault41','vault41')}</div>
+ ${(D.health41||[]).filter(r=>!r.ok).map(r=>warn(esc(r.name+' · '+r.item))).join('')}
  <div class="line"><h3>收盘后归档</h3>${btn('nav','自动维护','btn','schedule31','schedule31')}</div>
  <p class="help">默认关闭。开启后，运行中的联网库会在交易日收盘后更新所选范围。${btn('nav','查看覆盖日历','link','','calendar31')}</p>
  <div class="line"><h3>AI 投研助手</h3>${btn('nav','模型设置','btn','model29','model29')}</div><p class="help">云端默认关闭。调用模型前会显示请求内容和目标。持仓及日志摘要可能含个人财务数据，请核对后决定是否发送。</p>
@@ -919,6 +927,7 @@
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
       case 'finder35':return window.openFinder35();
+      case 'allPages41':allPages41=!allPages41;return shell();
       case 'navGroup':{
         const group=v.slice(6);
         if(collapsed.has(group))collapsed.delete(group);
@@ -1147,6 +1156,13 @@
   });
   async function startup(bridge) {
     api = bridge;
+    let activity=0;
+    const touch=ev=>{
+      if(!ev.isTrusted||Date.now()-activity<3000)return;
+      activity=Date.now();
+      bridge.activity41?.();
+    };
+    for(const name of ['pointerdown','pointermove','keydown','wheel','touchstart'])document.addEventListener(name,touch,{capture:true,passive:true});
     $('search').innerHTML = icon('search', 17) +
       '<input id="query" autocomplete="off" placeholder="搜索名称、代码或首字母" aria-label="搜索股票"><kbd>/</kbd>';
     $('query').oninput = search;

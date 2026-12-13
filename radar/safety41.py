@@ -1,0 +1,320 @@
+"""Local diagnostics and opt-in version checks. No raw errors in exported logs."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.parse import urlsplit
+from urllib.request import Request, build_opener
+
+from . import channels34 as ch
+from . import (
+    collector41,
+    maintenance,
+    portable41,
+    sentinel34,
+    sources17,
+    sql41,
+    timing,
+    trading,
+)
+
+VERSION = "4.1.0"
+OPTIONS = ".safe41.json"
+TIMEOUTS = (0, 5, 10, 15, 30, 60)
+PLATFORM = "amd64"
+RELEASE = re.compile(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}")
+DIGEST = re.compile("[a-fA-F0-9]{64}")
+
+
+def timeout(home):
+    x = ch.read(Path(home) / OPTIONS).get("idle")
+    return x if type(x) is int and x in TIMEOUTS else 15
+
+
+def idle(home, minutes):
+    if type(minutes) is not int or minutes not in TIMEOUTS:
+        raise ValueError("请选择自动锁定时间")
+    ch.write(Path(home) / OPTIONS, dict(idle=minutes))
+
+
+def sizes(home):
+    home = Path(home)
+    db = scan = backups = others = 0
+    for f in home.iterdir():
+        if f.is_symlink():
+            continue
+        if f.is_file():
+            size = f.stat().st_size
+            if ".scan.sqlite3" in f.name:
+                scan += size
+            elif ".sqlite3" in f.name:
+                db += size
+            else:
+                others += size
+        elif f.name == "backups" and f.is_dir():
+            for folder in f.iterdir():
+                if folder.is_symlink() or not folder.is_dir():
+                    continue
+                backups += sum(
+                    p.stat().st_size for p in folder.iterdir() if not p.is_symlink() and p.is_file()
+                )
+    free = shutil.disk_usage(home).free
+    return dict(
+        data=db, scan=scan, backups=backups, other=others, total=db + scan + backups + others, free=free
+    )
+
+
+def health(home):
+    result = []
+
+    def test(label, ok, yes, no):
+        result.append(dict(name=label, ok=bool(ok), item=yes if ok else no))
+
+    t = timing.now()
+    test("交易日历", trading.verified(t.date()), "已核验本年度", "当前按工作日估算，请核验日历")
+    try:
+        ctx = ssl.create_default_context()
+        trusted = (
+            ctx.check_hostname
+            and ctx.verify_mode == ssl.CERT_REQUIRED
+            and (ctx.cert_store_stats().get("x509_ca", 0) > 0 or ssl.get_default_verify_paths().capath)
+        )
+    except (ssl.SSLError, OSError, ValueError):
+        trusted = False
+    test("HTTPS 信任链配置", trusted, "已启用证书与主机名验证", "请检查系统 CA 证书与安装包")
+    try:
+        storage = sizes(home)
+        free = storage["free"] > max(128 * 1024**2, storage["data"] + storage["scan"])
+    except OSError:
+        free = False
+    test("本机可用空间", free, "可容纳当前库的副本", "请先检查磁盘空间和目录权限")
+    test("本机数据目录", os.access(home, os.W_OK | os.X_OK), "有写入权限", "请检查当前用户权限")
+    test("密钥状态", sql41.active() == sql41.protected(home), "与本机设置一致", "请退出并重新解锁")
+    return result
+
+
+def inspect(home, mode):
+    rows = health(home)
+    path = maintenance._database(home, mode)
+    try:
+        db = sql41.connect(path.as_uri() + "?mode=ro", uri=True, timeout=4)
+        try:
+            db.execute("PRAGMA trusted_schema=OFF")
+            check = (
+                db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",)
+                and not db.execute("PRAGMA foreign_key_check").fetchone()
+            )
+            if sql41.active():
+                check = check and not db.execute("PRAGMA cipher_integrity_check").fetchone()
+        finally:
+            db.close()
+    except sql41.Error:
+        check = False
+    rows.append(
+        dict(
+            name="当前库完整性",
+            ok=check,
+            item="页与关联检查通过" if check else "未通过，请保留原件并检查备份",
+        )
+    )
+    copies = maintenance.list_backups(home, mode)
+    valid = False
+    if copies:
+        folder = maintenance._folder(path, mode)
+        try:
+            valid = maintenance._matches(folder / copies[0]["name"])
+        except OSError:
+            pass
+    rows.append(
+        dict(
+            name="最新本机备份",
+            ok=valid,
+            item="文件摘要一致" if valid else "没有可校验的备份，请新建一份",
+        )
+    )
+    return rows
+
+
+def category(message):
+    for name, keys in (
+        ("网络与证书", ("联网", "网络", "DNS", "TLS", "HTTPS", "SSL", "证书", "超时", "请求")),
+        ("存储与备份", ("磁盘", "备份", "目录", "权限", "存储", "数据库")),
+        ("历史资料", ("档案", "日线", "资料", "股票池")),
+        ("报价", ("行情", "报价")),
+        ("策略计算", ("策略", "回测", "筛选")),
+    ):
+        if any(v in message for v in keys):
+            return name
+    return "其他"
+
+
+def summary(b):
+    c = b.core
+    return dict(
+        version=VERSION,
+        mode=c.mode,
+        protected=sql41.active(),
+        idle=timeout(c.home),
+        space=sizes(c.home),
+        copies=maintenance.list_backups(c.home, c.mode),
+        external=portable41.info(c.home),
+        checks=health(c.home),
+        active=sentinel34.running(c.home) or collector41.running(c.home),
+        jobs=len(b.jobs),
+    )
+
+
+def reduced(b):
+    """Positive allowlist. No original exception, query, endpoint, file name or security code."""
+    counts = Counter(category(str(item.get("detail", ""))) for item in b.services.faults)
+    c = b.core
+    return dict(
+        product="StockRadar",
+        version=VERSION,
+        python=".".join(map(str, sys.version_info[:2])),
+        system="Linux",
+        mode=c.mode,
+        encrypted=sql41.active(),
+        day=str(timing.now().date()),
+        checks=[dict(name=r["name"], ok=r["ok"]) for r in inspect(c.home, c.mode)],
+        issues=dict(counts),
+        sources=[
+            dict(
+                provider=i + 1,
+                success=int(r["successes"]),
+                failure=int(r["failures"]),
+                retry=int(r["retries"]),
+            )
+            for i, r in enumerate(sources17.status())
+        ],
+    )
+
+
+def export(path, home, report):
+    path = Path(path)
+    if (
+        path.suffix.lower() != ".json"
+        or path.resolve().is_relative_to(home.resolve())
+        or os.path.lexists(path)
+    ):
+        raise ValueError("请选择数据目录以外的新 JSON 文件名")
+    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as out:
+        tmp = Path(out.name)
+        try:
+            json.dump(report, out, ensure_ascii=False, allow_nan=False, indent=2)
+            out.flush()
+            os.fsync(out.fileno())
+            maintenance._publish(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _version(text):
+    if not isinstance(text, str) or not RELEASE.fullmatch(text):
+        raise ValueError("版本号需要三段数字")
+    return tuple(map(int, text.split(".")))
+
+
+def compare(version, sha, verified=False):
+    other, current = _version(version), _version(VERSION)
+    if not isinstance(sha, str) or not DIGEST.fullmatch(sha):
+        raise ValueError("缺少有效的安装包 SHA-256 校验值")
+    return dict(
+        version=version,
+        result="有更高版本" if other > current else "版本相同" if other == current else "所选版本较旧",
+        sha256=sha.lower(),
+        verified=verified,
+    )
+
+
+def manifest(raw):
+    try:
+        data = json.loads(raw)
+        if (
+            not isinstance(data, dict)
+            or data.get("product") != "StockRadar"
+            or data.get("arch") != PLATFORM
+        ):
+            raise ValueError
+        return compare(data["version"], data["sha256"])
+    except (TypeError, ValueError, KeyError, RecursionError):
+        raise ValueError("请提供含产品、版本、架构及摘要的观潮版本清单") from None
+
+
+def remote(url):
+    try:
+        parsed = urlsplit(url)
+        if not (
+            isinstance(url, str)
+            and len(url) <= 512
+            and url.isascii()
+            and parsed.scheme == "https"
+            and parsed.hostname
+            and not (parsed.username or parsed.password or parsed.query or parsed.fragment)
+            and not any(ch.isspace() for ch in url)
+            and "\\" not in url
+            and parsed.port in (None, 443)
+        ):
+            raise ValueError
+        req = Request(url, headers={"Accept": "application/json", "User-Agent": "StockRadar-Update"})
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError("请提供可信的 HTTPS 清单地址，不要包含账号、密钥或查询参数") from None
+    try:
+        with build_opener(ch.NoRedirect()).open(req, timeout=8) as reply:
+            raw = reply.read(65537)
+        if len(raw) > 65536:
+            raise ValueError
+    except Exception:
+        raise ValueError("无法读取版本清单，请检查来源、证书、网络和大小") from None
+    return manifest(raw)
+
+
+def local(path):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("请选择本地普通文件")
+    if path.suffix.lower() == ".json" and path.stat().st_size <= 65536:
+        return manifest(path.read_bytes())
+    if path.suffix.lower() != ".deb" or path.stat().st_size > 2 * 1024**3:
+        raise ValueError("请选择不超过 2 GiB 的 DEB 或 64 KiB 的版本清单")
+    try:
+        info = subprocess.run(
+            [
+                "/usr/bin/dpkg-deb",
+                "--show",
+                "--showformat=${Package} ${Version} ${Architecture}",
+                str(path.resolve()),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=15,
+            text=True,
+            env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
+        )
+        name, version, arch = info.stdout.strip().split()
+        if name != "stockradar" or arch != PLATFORM:
+            raise ValueError
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise ValueError("无法确认观潮 amd64 安装包，请检查 dpkg-deb 与文件完整性") from None
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while data := f.read(1024 * 1024):
+            digest.update(data)
+    verified = False
+    sums = path.parent / "SHA256SUMS"
+    if not sums.is_symlink() and sums.is_file() and sums.stat().st_size <= 65536:
+        for line in sums.read_text("utf-8").splitlines():
+            if line[66:] == path.name:
+                if digest.hexdigest() != line[:64].lower():
+                    raise ValueError("安装包与同目录 SHA256SUMS 不一致，请勿安装")
+                verified = True
+    return compare(version, digest.hexdigest(), verified)

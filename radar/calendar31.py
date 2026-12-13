@@ -1,7 +1,6 @@
 """按当时可见的版本统计交易日覆盖。只读本地资料，不计算信号。"""
 
 import re
-import sqlite3
 from calendar import monthrange
 from contextlib import closing
 from datetime import date
@@ -9,6 +8,7 @@ from itertools import islice
 from pathlib import Path
 
 from . import flowfeeds28, history30, quality30, signals16, sim30, statements28, trading
+from . import sql41 as sqlite3
 
 JOB = "calendar31"
 JOBS = {JOB}

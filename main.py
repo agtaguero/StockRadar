@@ -22,14 +22,16 @@ from radar import (
     assistant29,
     calendar38,
     factors15,
+    facts41,
     feeds,
     lab16,
     lab39,
-    facts41,
     maintenance,
+    native41,
     paper16,
     plan19,
     pool32,
+    safety41,
     scanner,
     schedule31,
     service16,
@@ -38,6 +40,7 @@ from radar import (
     service20,
     service24,
     service27,
+    sql41,
     trading,
     watch18,
     workbench15,
@@ -100,6 +103,7 @@ class Bridge(QObject):
         super().__init__(window)
         self.window = window
         self.core = Core(home)
+        self.health41 = safety41.health(self.core.home)
         self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
         self.jobs = {}
         self.reset_schedule()
@@ -155,6 +159,7 @@ class Bridge(QObject):
             closing=self.close_schedule.summary(),
             scheduleAlerts31=schedule31.alert_count(self.core.db) if self.core.mode == "live" else 0,
             marketTime=self.list_time or "",
+            health41=getattr(self, "health41", []),
         )
 
     def snapshot(self, record=False):
@@ -615,17 +620,27 @@ class Bridge(QObject):
                 self.close_schedule.finish(now())
             self.send(message=f"更新失败 · {exc}", jobs=list(self.jobs), progress="")
 
+    @Slot()
+    def activity41(self):
+        self.window.guard.touch()
+
     @Slot(str, result=str)
     def request(self, raw):
         try:
             op, x = json.loads(raw)
             core = self.core
+            if getattr(self, "sensitive", False) or getattr(
+                getattr(getattr(self, "window", None), "guard", None), "locked", False
+            ):
+                raise ValueError("正在维护或窗口已锁定")
             if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
                 "center17",
                 "detail",
                 "tools",
             ):
                 raise ValueError("请等待数据库维护或交易日历核验结束")
+            if op in native41.OPS:
+                return encode(native41.request(self, op, x))
             if op == "init" or op == "mode":
                 if op == "mode":
                     if "backupLocal" in self.jobs or self.services.has_writer():
@@ -665,7 +680,9 @@ class Bridge(QObject):
                 return encode(dict(message="报告与依据已导出"))
             if op == "fileFacts41":
                 desk = self.plus.desks[facts41]
-                path, _ = QFileDialog.getOpenFileName(self.window, "预览证券沿革文件", "", "证券沿革 (*.csv)")
+                path, _ = QFileDialog.getOpenFileName(
+                    self.window, "预览证券沿革文件", "", "证券沿革 (*.csv)"
+                )
                 if not path:
                     return encode(dict(cancelled=True))
                 if self.plus.desks[facts41] is not desk:
@@ -852,6 +869,8 @@ class Bridge(QObject):
                     core.status = core.import_daily(path)
                 return encode(self.snapshot())
             if op == "backup":
+                if sql41.active():
+                    return encode(native41.request(self, "portable41", {}))
                 path, _ = QFileDialog.getSaveFileName(
                     self.window,
                     "导出本地备份",
@@ -931,6 +950,7 @@ class Window(QMainWindow):
         page.setWebChannel(self.channel)
         self.view.load(QUrl.fromLocalFile(str(ASSETS / "index.html")))
         self.quitting = False
+        self.guard = native41.Guard(self)
         if self.has_tray:
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
             self.tray.setToolTip("观潮 StockRadar")
@@ -948,6 +968,8 @@ class Window(QMainWindow):
             self.tray.show()
 
     def notify(self, alerts):
+        if self.guard.locked:
+            return
         cfg = self.bridge.core.config
         if cfg["sound"]:
             QApplication.beep()
@@ -971,17 +993,23 @@ class Window(QMainWindow):
         self.close()
 
     def closeEvent(self, event):
+        if getattr(self.bridge, "sensitive", False) or self.guard.locked:
+            event.ignore()
+            return
         if self.has_tray and self.bridge.core.config["tray"] and not self.quitting:
             self.hide()
             event.ignore()
         else:
             self.bridge.timer.stop()
-            self.bridge.stop()
+            self.guard.timer.stop()
+            self.bridge.stop(switching=sql41.active())
             self.bridge.core.db.close()
             event.accept()
 
 
 def run():
+    if sys.argv[1:] in (["--archive"], ["--monitor"]) and not sql41.child_unlock(HOME):
+        return 1
     if sys.argv[1:] == ["--archive"]:
         from radar.collector41 import serve
 
@@ -1010,6 +1038,8 @@ def run():
         from PySide6.QtWidgets import QMessageBox
 
         QMessageBox.information(None, "观潮", "数据目录正在使用，请检查正在运行的窗口或托盘。")
+        return 1
+    if not native41.start(HOME):
         return 1
     window = Window(HOME)
     window.show()

@@ -122,7 +122,10 @@ def candidates(signals, config):
 
 class Core:
     def __init__(self, home):
+        from . import sql41
         self.home = Path(home)
+        if sql41.protected(self.home) and not sql41.active():
+            raise ValueError("资料已加密，请先解锁")
         self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
         from . import calendar17
 

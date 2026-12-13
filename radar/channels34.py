@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import feeds
+from . import feeds, sql41
 
 PRIVATE = ".channels34.json"
 MAX_SIZE = 1024 * 1024
@@ -18,6 +18,7 @@ MAX_SIZE = 1024 * 1024
 
 def write(path, data):
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    raw = sql41.private(raw, path.name, sql41.key())
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=".sr-")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -40,7 +41,7 @@ def read(path, *, strict=False):
                 or st.st_mode & 0o077
             ):
                 raise ValueError
-            data = json.load(f)
+            data = json.loads(sql41.private(f.read(MAX_SIZE + 1), path.name, sql41.key(), decrypt=True))
         if not isinstance(data, dict):
             raise ValueError
         return data

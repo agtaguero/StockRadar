@@ -9,9 +9,9 @@
     return block('收盘后独立运行',form('save',
       select('scope','沪深范围',choices,x.scope)+field('time','北京时间',x.time,'time','required min="15:00" max="23:59"')+
       toggle('minutes','同时积累分钟线',x.minutes,d.demo)+toggle('retry','失败后重试',x.retry,d.demo)+
-      toggle('enabled','启用后台积累',x.enabled,d.demo)+toggle('consent','允许联网并在退出软件后继续',false,d.demo)+
+      toggle('enabled','启用后台积累',x.enabled,d.demo)+toggle('consent',d.protected?'允许解锁期间独立联网':'允许联网并在退出软件后继续',false,d.demo)+
       submit('保存设置',d.demo),'sr-inline')+
-      note('只有明确启用后，独立进程才向公开来源查询范围内的证券代码。它会读取自选、手工持仓，排除黑名单。每次上限 '+d.limit+' 只。关闭主窗口后仍可运行，切换到模拟库时暂停。断电或注销后需要重新启动观潮。')+
+      note('只有明确启用后，独立进程才向公开来源查询范围内的证券代码。它会读取自选、手工持仓，排除黑名单。每次上限 '+d.limit+' 只。'+(d.protected?'已启用加密，锁定或退出时暂停。':'退出软件后仍可运行。')+'切换到模拟库时暂停。断电或注销后需要重新启动观潮。')+
       note('在已核验的交易日收盘后核对报价、原始日线、主力资金、估值、财报和可选的分钟线。失败和缺项可在 15、45 分钟后各重试一次。按证券和项目保存进度，成功项同一目标日不重复。'),
       go('schedule31','窗口内自动维护','link'));
   }

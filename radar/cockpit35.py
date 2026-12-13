@@ -8,6 +8,8 @@ from . import attribution20, focus34, plan19, timing, trading
 
 OPERATIONS = {"cockpit35", "pref35", "note35"}
 PINS = ["star", "focus34", "plan19", "review20"]
+QUICK = ["cockpit35", "star", "radar", "account37", "calendar38", "replay32"]
+LAYOUT = dict(finder="k", nav="all", prioritize=False, quick=QUICK)
 STALE = {timing.STALE, timing.UNDATED}
 
 
@@ -22,7 +24,7 @@ def setup(db):
 
 def preferences(db):
     row = db.execute("SELECT data FROM pref35 WHERE id=1").fetchone()
-    return dict(home="home", pins=PINS, compact=False) | (json.loads(row[0]) if row else {})
+    return dict(home="home", pins=PINS, compact=False, **LAYOUT) | (json.loads(row[0]) if row else {})
 
 
 def save(db, x):
@@ -42,6 +44,27 @@ def save(db, x):
         p["pins"] = list(dict.fromkeys(pins))
     if "compact" in x:
         p["compact"] = x["compact"] is True
+    if "finder" in x:
+        if x["finder"] not in ("k", "j", "g", "off"):
+            raise ValueError("请选择查找功能的组合键")
+        p["finder"] = x["finder"]
+    if "nav" in x:
+        if x["nav"] not in ("all", "pinned"):
+            raise ValueError("请选择导航方式")
+        p["nav"] = x["nav"]
+    if "prioritize" in x:
+        p["prioritize"] = x["prioritize"] is True
+    if "quick" in x:
+        quick = x["quick"]
+        if (
+            not isinstance(quick, list)
+            or len(quick) != 6
+            or not all(
+                isinstance(k, str) and re.fullmatch("[A-Za-z][A-Za-z0-9]{0,25}|", k) for k in quick
+            )
+        ):
+            raise ValueError("快捷页面无效")
+        p["quick"] = quick
     with db:
         db.execute("INSERT OR REPLACE INTO pref35 VALUES(1,?)", (json.dumps(p),))
     return p

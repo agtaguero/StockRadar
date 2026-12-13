@@ -1,7 +1,6 @@
 """按交易日检查主库日线。在工作线程只读，通过回调提交已核实的变更。"""
 
 import json
-import sqlite3
 import threading
 from contextlib import closing
 from dataclasses import dataclass
@@ -10,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import demo, feeds, trading
+from . import sql41 as sqlite3
 from .core import STOCK, now, tick_bar
 
 _INTERVAL = 0.5

@@ -33,7 +33,12 @@
   document.addEventListener('keydown',ev=>{
     if(!window.RadarUI?.state()||ev.isComposing||ev.defaultPrevented||document.querySelector('dialog[open]'))return;
     if(ev.target.id==='find35'&&ev.key==='Enter'){ev.preventDefault();document.querySelector('[data-find35]')?.click();return;}
-    if(ev.ctrlKey&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()==='k'&&!document.querySelector('#overlay>*')){
+    if(document.querySelector('#overlay>*')||ev.repeat)return;
+    if(ev.altKey&&!ev.ctrlKey&&!ev.shiftKey&&!ev.metaKey&&/^Digit[1-6]$/.test(ev.code)&&!ev.target.matches('input,textarea,select,[contenteditable=true]')){
+      const key=context().quick?.[Number(ev.code.slice(-1))-1];
+      if(key&&Object.hasOwn(api().pages(),key)){ev.preventDefault();api().navigate(key);}
+    }
+    if(ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()===(context().finder||'k')){
       ev.preventDefault();window.openFinder35();
     }
   });
@@ -86,7 +91,8 @@
       const prior=d.previous?block('上次观察 · '+d.previous.day,'<div class="sr-text">'+e(d.previous.body)+'</div>'):'';
       const risk='<div class="sr-split">'+plans(d)+events(d)+'</div>';
       const extras=d.extras.map(x=>block(x.title,note(x.text),go(x.key,x.link))).join('');
-      return toolbar+banner(d)+(s.tab==='before'?prior+flags(s)+picks+risk+extras:
+      return toolbar+banner(d)+(context().prioritize?flags(s)+risk+(s.tab==='before'?prior:s.tab==='after'?after(s):'')+picks+extras:
+           s.tab==='before'?prior+flags(s)+picks+risk+extras:
            s.tab==='during'?flags(s)+risk+extras+picks:flags(s)+after(s)+extras+picks+risk)+
            note('仅使用本机已载入的有效样本，行业表现与涨跌家数不代表全市场。模拟、手工和交割单账户各自独立。');
     },

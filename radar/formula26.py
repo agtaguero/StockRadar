@@ -1,7 +1,6 @@
 """策略工坊。编辑器、收盘筛选、历史回测和提醒共用同一套结构化条件。"""
 
 import json
-import sqlite3
 from bisect import bisect_left, bisect_right
 from contextlib import closing
 from copy import deepcopy
@@ -14,6 +13,7 @@ from weakref import ref
 
 from . import indicators26 as indicators
 from . import mood, rules21, signals16, trading
+from . import sql41 as sqlite3
 
 OPERATIONS = {"formula26", "saveFormula26", "deleteFormula26", "screen26"}
 METRICS = indicators.METRICS

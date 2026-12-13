@@ -3,7 +3,6 @@
 import fcntl
 import os
 import secrets
-import sqlite3
 import time
 from datetime import timedelta
 from threading import Event
@@ -21,6 +20,7 @@ from . import (
     trading,
 )
 from . import channels34 as ch
+from . import sql41 as sqlite3
 from .core import DEFAULTS, Core
 from .store import Store
 
@@ -71,6 +71,8 @@ def configured(home):
 
 
 def current(home):
+    if not sqlite3.parent_alive():
+        return {}
     cfg = ch.read(home / CONFIG)
     try:
         if (
@@ -306,6 +308,7 @@ def snapshot(c, x):
         beat=book.get("beat", ""),
         kinds=KINDS,
         items=items,
+        protected=sqlite3.active(),
         count=len(quality30.pool(c, cfg["scope"])),
         limit=LIMIT,
     )

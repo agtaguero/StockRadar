@@ -1,11 +1,11 @@
 """Local history coverage, incremental downloads and nondestructive maintenance."""
 
 import json
-import sqlite3
 from contextlib import closing
 from datetime import date
 
 from . import feeds, maintenance, quality, timing, trading
+from . import sql41 as sqlite3
 from .core import STOCK, tick_bar
 
 

@@ -2,7 +2,6 @@
 
 import json
 import os
-import sqlite3
 import tempfile
 import zlib
 from collections import defaultdict, deque
@@ -13,6 +12,7 @@ from pathlib import Path
 from statistics import median
 
 from . import lab16, rules21, signals16, trading
+from . import sql41 as sqlite3
 from .core import now
 
 _PERIODS = (1, 3, 5, 10, 20)

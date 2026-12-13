@@ -1,8 +1,8 @@
 """按股票和策略跟踪一次确认及其失效。数据时效与收盘判定由调用方负责。"""
 
 import json
-import sqlite3
 
+from . import sql41 as sqlite3
 from .store import _dump, _positive, _time, _trade_price
 
 _STATES = ("持续观察", "等待确认", "条件满足", "风险升高")

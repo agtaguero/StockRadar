@@ -6,7 +6,7 @@ import time
 
 from . import channels34 as ch
 from . import sentinel34 as worker
-from . import sources17, timing, watch18
+from . import sources17, sql41, timing, watch18
 from .core import STOCK
 from .sentinel34 import setup as setup
 
@@ -97,6 +97,7 @@ def summary(core, t=None):
         next=book.get("next", ""),
         channel=ch.public(home) if live else dict(quote=False, phone="", detail=False),
         logs=logs,
+        protected=sql41.active(),
     )
 
 
@@ -203,6 +204,8 @@ class Desk:
             self.active = False
         elif op == "saveFocus34":
             cfg = parse(x, x.get("enabled") is True)
+            if sql41.active():
+                cfg["background"] = False
             if cfg["enabled"] and not worker.resolve(c.db.connection, cfg):
                 raise ValueError("没有重点股票。请填写代码或先添加重点关注、持仓")
             ch.write(path, cfg)

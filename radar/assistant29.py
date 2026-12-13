@@ -4,7 +4,6 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import tempfile
 import time
 import unicodedata
@@ -13,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import local20, signals16, timing
+from . import sql41 as sqlite3
 
 OPERATIONS = {
     "ai29",
