@@ -104,6 +104,47 @@ def windows_test(folder, version, proof):
             portable / "runtime/python.exe",
             "-I",
             "-B",
+            "-X",
+            "utf8",
+            "-c",
+            """
+from pathlib import Path
+import os, stat
+from radar import host45, channels34
+probe = Path(os.environ['STOCKRADAR_HOME']) / 'private'
+probe.mkdir(mode=0o700)
+file = probe / 'check'
+channels34.write(file, {'ok': True})
+with host45.reader(file) as f:
+    st = os.fstat(f.fileno())
+    print('Probe regular, links, safe by path, safe by handle, safe directory',
+          stat.S_ISREG(st.st_mode), st.st_nlink, host45.safe(file,file.lstat(),private=True),
+          host45.safe(file,st,private=True,fd=f.fileno()),host45.safe(probe,probe.lstat(),private=True))
+""",
+            cwd=portable,
+        )
+        run(
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            """
+$file = Join-Path $env:STOCKRADAR_HOME 'private/check'
+$acl = Get-Acl -LiteralPath $file
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+$sid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier])
+Write-Output ('User owns file: ' + $sid.Equals($me.User))
+Write-Output ('Group owns file: ' + $sid.IsWellKnown('BuiltinAdministratorsSid'))
+foreach ($rule in $acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])) {
+  $who = $rule.IdentityReference
+  $kind = if ($who.Equals($me.User)) {'User'} elseif ($who.Value -match '^S-1-5-21-') {'Other'} else {$who.Value}
+  Write-Output ($kind + ' ' + $rule.FileSystemRights + ' ' + $rule.AccessControlType)
+}
+""",
+        )
+        run(
+            portable / "runtime/python.exe",
+            "-I",
+            "-B",
             "-u",
             "-X",
             "utf8",
