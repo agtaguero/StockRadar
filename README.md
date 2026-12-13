@@ -2,7 +2,7 @@
 
 面向沪深 A 股短线与波段研究的本地软件。核心功能无需账号或 API 密钥。使用 Python、Qt 6、Qt WebEngine 和 SQLite，界面资源随包提供，不开启 HTTP 服务。软件不连接券商，所有委托仅在本机模拟。
 
-[版本规划索引](docs/ROADMAP.md)　·　[V2.8 与 V2.9 已定稿方案](docs/plan-2.8-2.9.md)
+[版本规划索引](docs/ROADMAP.md)　·　[V3.0 已定稿方案](docs/plan-3.0.md)　·　[V2.8 与 V2.9 已定稿方案](docs/plan-2.8-2.9.md)
 
 ## 2.8 与 2.9 合并升级
 
