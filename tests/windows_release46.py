@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
@@ -60,6 +61,52 @@ def fetch(version, folder, proof=None, *, installer_only=False):
     return tuple(folder / name for name in names)
 
 
+@contextmanager
+def runner_file_owner():
+    """Only on the disposable runner. Use the current user as owner for newly created files.
+
+    The elevated hosted runner defaults to the local Administrators group. StockRadar
+    rejects group-owned private data. Preserve that rule and restore the original
+    default on exit. No existing file, ACL, group membership or privilege is changed.
+    """
+    from ctypes import byref, c_void_p, create_string_buffer, sizeof
+    from ctypes.wintypes import DWORD, HANDLE
+
+    security = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    token = HANDLE()
+    if not security.OpenProcessToken(HANDLE(-1), 0x8 | 0x80, byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    def query(kind):
+        size = DWORD()
+        security.GetTokenInformation(token, kind, None, 0, byref(size))
+        data = create_string_buffer(size.value)
+        if not security.GetTokenInformation(token, kind, data, size, byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return data, c_void_p.from_buffer(data)
+
+    def default_owner(sid):
+        if not security.SetTokenInformation(token, 4, byref(sid), sizeof(sid)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    try:
+        user_data, user = query(1)  # TokenUser
+        owner_data, owner = query(4)  # TokenOwner
+        if security.EqualSid(user, owner):
+            yield
+            return
+        check(security.IsWellKnownSid(owner, 26), "Unexpected default owner on Windows runner")
+        default_owner(user)
+        try:
+            print("Hosted runner: new files owned by current user", flush=True)
+            yield
+        finally:
+            default_owner(owner)
+    finally:
+        kernel.CloseHandle(token)
+
+
 def windows_test(folder, version, proof):
     archive, installer = fetch(version, folder, proof)
     tests = folder / "source" / "tests"
@@ -97,59 +144,7 @@ def windows_test(folder, version, proof):
         print(result.stdout.decode("utf-8", errors="replace")[-5000:], flush=True)
         result.check_returncode()
 
-    try:
-        run(portable / "StockRadar.exe", "--self-test-quiet")
-    except subprocess.CalledProcessError:
-        run(
-            portable / "runtime/python.exe",
-            "-I",
-            "-B",
-            "-X",
-            "utf8",
-            "-c",
-            """
-from pathlib import Path
-import os, stat
-from radar import host45, channels34
-probe = Path(os.environ['STOCKRADAR_HOME']) / 'private'
-probe.mkdir(mode=0o700)
-file = probe / 'check'
-channels34.write(file, {'ok': True})
-with host45.reader(file) as f:
-    st = os.fstat(f.fileno())
-    print('Probe regular, links, safe by path, safe by handle, safe directory',
-          stat.S_ISREG(st.st_mode), st.st_nlink, host45.safe(file,file.lstat(),private=True),
-          host45.safe(file,st,private=True,fd=f.fileno()),host45.safe(probe,probe.lstat(),private=True))
-from radar import win45 as w
-import ctypes as c
-owner,acl,sd = w.P(),w.P(),w.P()
-assert w._by_name(str(file),1,5,c.byref(owner),None,c.byref(acl),None,c.byref(sd))==0
-user=w.P.from_buffer(w._identity()).value
-print("User owns file", bool(w._equal(user,owner)), "Group owns file", bool(w._sid(owner,26)))
-for n in range(c.c_ushort.from_address(acl.value+4).value):
-    ace=w.P()
-    assert w._ace(acl,n,c.byref(ace))
-    kind,flags=(c.c_ubyte*2).from_address(ace.value)
-    principal=ace.value+8
-    role='user' if w._equal(principal,user) else next((k for k in range(1,115) if w._sid(principal,k)), 'unknown')
-    print('Probe ACE',role,kind,flags,hex(w.DWORD.from_address(ace.value+4).value))
-w._free(sd)
-""",
-            cwd=portable,
-        )
-        run(
-            portable / "runtime/python.exe",
-            "-I",
-            "-B",
-            "-u",
-            "-X",
-            "utf8",
-            "-c",
-            "import launch,wincheck;launch.prepare();"
-            "[(print(stage), print(check())) for stage,check in wincheck.checks(launch.ROOT)]",
-            cwd=portable,
-        )
-        raise
+    run(portable / "StockRadar.exe", "--self-test-quiet")
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
     if version != BASELINE:
@@ -226,7 +221,7 @@ def main():
     else:
         version = (event.get("client_payload") or event["inputs"])["version"]
     sig.filenames(version)
-    with TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
+    with runner_file_owner(), TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
         windows_test(Path(tmp), version, proof)
 
 
