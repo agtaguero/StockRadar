@@ -9,7 +9,7 @@
 - 开启联网自动刷新时，进入连续竞价后同步报价和日线，缺项有限补查。手动模式保留「获取行情」入口。
 - 数据中心区分盘前参考、时效不符、数据缺失和连接错误。可选东方财富单证券报价遇部分网关错误时，使用原有重试次数向批量接口核对。
 
-[版本设计与验证](docs/plan-4.6.1.md) · [升级说明](docs/UPGRADING.md)
+[下载 4.6.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.6.1) · [版本设计与验收](docs/plan-4.6.1.md#results461) · [升级说明](docs/UPGRADING.md)
 
 ## 4.6.0 · 2026-12-14
 
