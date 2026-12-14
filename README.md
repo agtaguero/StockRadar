@@ -55,7 +55,7 @@
 
 ## 项目与反馈
 
-[完整功能速查](docs/FEATURES.md) · [规划与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md) · [4.6.1 盘前行情](docs/plan-4.6.1.md) · [4.6 公开发行](docs/plan-4.6.md)
+[完整功能速查](docs/FEATURES.md) · [规划与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md) · [4.7 自动模拟交易](docs/plan-4.7.md) · [4.6.1 盘前行情](docs/plan-4.6.1.md)
 
 [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 
