@@ -96,7 +96,6 @@
 .ar-pager input {width: 49px; text-align: center; color: var(--txt); padding: 5px 3px; margin-right: 4px}
 .ar-pager input::-webkit-inner-spin-button {appearance: none}
 #archiveEvidence {color: var(--txt); padding: 0}
-#archiveEvidence::backdrop {background: #030916bb; backdrop-filter: blur(4px)}
 .ar-empty {display: grid; justify-items: center; text-align: center; gap: 12px; padding: 65px 18px}
 .ar-empty>svg {color: var(--blue); margin-bottom: 4px}
 .ar-empty .btns {margin-top: 11px}

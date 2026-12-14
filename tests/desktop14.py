@@ -69,7 +69,10 @@ SCRIPT = r"""
     await click('[data-archive-evidence]');await until('dialog[open]');
     check(el('dialog').innerText.includes('评分依据'),'evidence');
     await click('[data-archive-action=close]');
-    el('[data-archive-filter=code]').value='600519';
+    const ticker=el('[data-archive-filter=code]');
+    ticker.focus();ticker.value='贵州';ticker.dispatchEvent(new Event('input',{bubbles:true}));
+    await click('.stock-menu [role=option]');
+    check(ticker.value==='600519','pick archive code by name');
     await click('[data-archive-action=search]');
     check(el('#archiveView tbody')?.children.length===2,'archived both styles');
     await nav('sector');

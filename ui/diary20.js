@@ -207,11 +207,10 @@
       input(key + 'Price', title + '价（元）', 'type="number" min="0.01" step="0.01" required') +
       input(key + 'Fees', title + '税费（元）', 'type="number" min="0" step="0.01" required');
     return `<div class="d20-fields">
-      ${input('code', '股票代码', 'inputmode="numeric" list="d20Codes" required maxlength="6" pattern="[0-9]{6}" placeholder="六位代码"')}
+      ${input('code', '股票代码', StockInput.attrs('stock')+' required pattern="[0-9]{6}" placeholder="代码或名称"')}
       ${input('name', '股票名称', 'maxlength="32" placeholder="选填"')}
       ${input('qty', '成交股数', 'type="number" min="1" max="1000000000" required')}
       ${side('buy', '买入')}${side('sell', '卖出')}</div>
-      <datalist id="d20Codes"></datalist>
       <output class="d20-preview" id="d20Preview"></output>`;
   }
 
@@ -280,11 +279,10 @@
   function symbols() {
     const f = $('d20Entry').elements;
     const code = f.code.value;
-    const quotes = ui().state().quotes.filter(q => /^\d{6}$/.test(q.code) && q.code.startsWith(code));
-    $('d20Codes').innerHTML = quotes.slice(0, 18).map(q => option(q.code, q.name)).join('');
+    const quote = code.length === 6 && ui().state().quotes.find(q => q.code === code);
     if (f.name.value === f.name.dataset.auto) f.name.value = '';
-    if (code.length === 6 && quotes.length) {
-      f.name.value = quotes[0].name;
+    if (quote) {
+      f.name.value = quote.name;
       f.name.dataset.auto = f.name.value;
     }
   }

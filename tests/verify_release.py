@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "4.7.0"
+VERSION = "4.7.1"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -80,6 +80,9 @@ def check_files(folder, temp):
     for path in (app, installed):
         check(os.access(path / "StockRadar", os.X_OK), path)
         check(os.access(path / "_internal/PySide6/Qt/libexec/QtWebEngineProcess", os.X_OK), path)
+        contexts = path / "_internal/PySide6/Qt/plugins/platforminputcontexts"
+        plugin = contexts / "libibusplatforminputcontextplugin.so"
+        check(plugin.is_file(), plugin)
         for link in path.rglob("*"):
             if link.is_symlink():
                 check(link.resolve(strict=True).is_relative_to(path), link)
@@ -92,6 +95,12 @@ def check_files(folder, temp):
         "docs/plan-4.6.md",
         "docs/plan-4.6.1.md",
         "docs/plan-4.7.md",
+        "docs/plan-4.7.1.md",
+        "ui/input471.js",
+        "ui/input471.css",
+        "tests/test_input471.py",
+        "tests/desktop_input471.py",
+        "tests/input_performance471.py",
         "docs/quant47.md",
         "tests/soak_quant47.py",
         "radar/session47.py",
@@ -108,6 +117,7 @@ def check_files(folder, temp):
         "tests/opening_samples461.py",
         "docs/RELEASING.md",
         "docs/images/overview.png",
+        "docs/images/picker.png",
         "packaging/publish.py",
         "packaging/check_tree.py",
         ".github/workflows/windows.yml",

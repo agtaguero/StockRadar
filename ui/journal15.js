@@ -71,8 +71,8 @@
       ${select('strategy', '归档策略', day.strategies.map(s => [s, s]), '全部策略')}
       ${select('status', '状态与当日条数', states, '全部状态')}
       ${select('picked', '是否入选', [['1', '仅入选'], ['0', '未入选']], '全部信号')}
-      <input data-j15-filter="code" inputmode="numeric" autocomplete="off" aria-label="股票代码或前缀"
-        maxlength="6" placeholder="股票代码或前缀" value="${esc(current.filters.code)}">
+      <input data-j15-filter="code" ${StockInput.attrs('prefix')} aria-label="股票名称、代码或前缀"
+        placeholder="名称或代码前缀" value="${esc(current.filters.code)}">
       <button class="primary" data-j15-action="search">${icon('search', 15)} 查询</button>
       <button class="link" data-j15-action="reset">重置</button>
     </div>`;
@@ -164,6 +164,7 @@
     document.querySelectorAll('#journal15View [data-j15-filter]').forEach(el => {
       params[el.dataset.j15Filter] = el.value;
     });
+    if (!StockInput.prefix(params.code)) return;
     window.RadarUI.loadJournal({ ...params, ...changes });
   }
 
@@ -190,10 +191,6 @@
       const page = Math.max(1, Math.min(current.pages, Math.trunc(el.valueAsNumber || 1)));
       apply({ page });
     }
-  });
-  document.addEventListener('input', e => {
-    const el = e.target;
-    if (el.matches('[data-j15-filter=code]')) el.value = el.value.replace(/\D/g, '');
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing) return;

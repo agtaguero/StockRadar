@@ -107,7 +107,6 @@
 .d20-delete { margin-left: 14px; color: #ec939b }
 .d20-delete:hover { color: #ffbfbf }
 #d20Dialog { padding: 0; color: var(--txt) }
-#d20Dialog::backdrop { background: #020815bb; backdrop-filter: blur(4px) }
 #d20Dialog.d20-wide { width: 710px }
 #d20Entry { grid-template-columns: minmax(0,1fr); gap: 13px }
 #d20Entry .field { min-width: 0; gap: 5px; font-size: 12px }

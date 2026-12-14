@@ -229,7 +229,7 @@
     box.hidden = !show;
     if (!show) return;
     const text = input.value.trim().toLowerCase();
-    const items = symbols.filter(q => q.code.includes(text) || q.name.toLowerCase().includes(text)).slice(0, 8);
+    const items = StockInput.find(symbols,text,null,8);
     box.innerHTML = items.map((q, i) => `<button type="button" role="option" tabindex="-1" data-paper-symbol="${esc(q.code)}"
       id="paper16Opt${i}" aria-selected="false"><span class="num">${esc(q.code)}</span>${esc(q.name)}<b class="num">${fmt(q.price)}</b></button>`).join('') ||
       '<small>账户日没有匹配的收盘数据</small>';

@@ -250,7 +250,6 @@
 }
 .r16-reason {margin-left: auto; max-width: 23vw}
 #r16Detail {padding: 0; color: var(--txt)}
-#r16Detail::backdrop {background: #030916bb; backdrop-filter: blur(4px)}
 #r16Detail dl {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin-top: 0}
 #r16Detail dl>div {
   display: flex;

@@ -78,7 +78,7 @@
     const quotes=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code));
     const which=s.tab;
     let field='';
-    if(which==='stock')field=`<label>股票</label><input aria-label="股票代码" id="a29Code" list="a29Symbols" inputmode="numeric" maxlength="6" placeholder="输入六位代码" value="${esc(s.code)}"><datalist id="a29Symbols">${quotes.map(q=>`<option value="${esc(q.code)}">${esc(q.name)}</option>`).join('')}</datalist>
+    if(which==='stock')field=`<label>股票</label><input aria-label="股票代码" id="a29Code" ${StockInput.attrs('stock')} placeholder="代码或名称" value="${esc(s.code)}">
     <span class="a29-dim" id="a29StockName">${esc(quotes.find(q=>q.code===s.code)?.name)}</span>`;
     else if(which==='compare')field=`<input aria-label="对比代码" id="a29Codes" placeholder="输入 2 至 5 只股票代码，以空格分开" value="${esc(s.codes)}" maxlength="100">`;
     else field=`<span class="a29-dim">${esc({before:'从上次有效收盘提取开盘观察项',after:'从本地已确认日线复盘当日样本',risk:'按手动持仓与当前可核验收盘估算',diary:'核对已平仓交易与记录的执行偏差'}[which])}</span>`;

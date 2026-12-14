@@ -142,7 +142,6 @@
 }
 .p15-dialog[open] { display: flex; flex-direction: column }
 .p15-dialog:not(.p15-archived) { height: min(93vh, 748px) }
-.p15-dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
 .p15-dialog.p15-archived { width: 860px }
 .p15-title {
   flex: none;

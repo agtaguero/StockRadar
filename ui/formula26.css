@@ -90,7 +90,6 @@
 .f26-check b{font-weight:500;color:#edf3ff}
 .f26-met{color:#4dd6b9}
 #f26Dialog{padding:0;color:var(--txt);overflow-wrap:anywhere}
-#f26Dialog::backdrop{background:#050b16bb;backdrop-filter:blur(3px)}
 #f26Dialog .f26-row input{flex:1}
 #f26Dialog .pad>p{margin:12px 0;font-size:13px;color:#a9bfdd}
 .f26-catalog{max-height:53vh;overflow:auto;user-select:text}

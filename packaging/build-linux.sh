@@ -9,7 +9,7 @@ sources=(
     .github/workflows/{ci,release,windows}.yml .github/PULL_REQUEST_TEMPLATE.md
     .github/ISSUE_TEMPLATE/{config,bug,feature}.yml
     pyproject.toml requirements.txt main.py radar/*.py tests/*.py ui/*.{html,js,css,svg}
-    docs/*.md docs/images/{overview,chart,screener}.png
+    docs/*.md docs/images/{overview,chart,screener,picker}.png
     packaging/{build-linux.sh,ci-linux.sh,release.py,publish.py,check_tree.py,StockRadar-release.pem}
     packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}
     packaging/windows/{StockRadar.manifest,StockRadar.rc,lock.json,NOTICE.txt,README.txt,system.txt}
@@ -108,7 +108,9 @@ for file in "$internal"/ui/{index.html,icon.svg} "$internal"/pypinyin/{phrases,p
     [[ -s "$file" ]] || { echo "打包缺少 $file" >&2; exit 1; }
 done
 [[ -z "$(find "$app" -xtype l -print)" ]] || { echo '应用中存在失效的符号链接。' >&2; exit 1; }
-for bin in "$qt/libexec/QtWebEngineProcess" "$qt/plugins/platforms/libqxcb.so"; do
+for bin in "$qt/libexec/QtWebEngineProcess" "$qt/plugins/platforms/libqxcb.so" \
+        "$qt/plugins/platforminputcontexts/libibusplatforminputcontextplugin.so"; do
+    [[ -f "$bin" ]] || { echo "打包缺少 $bin" >&2; exit 1; }
     LC_ALL=C LD_LIBRARY_PATH="$internal" ldd "$bin" > "$stage/ldd"
     if grep 'not found' "$stage/ldd"; then exit 1; fi
 done

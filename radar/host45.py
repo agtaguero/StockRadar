@@ -8,6 +8,30 @@ from pathlib import Path
 WINDOWS = os.name == "nt"
 
 
+def configure_input_method():
+    """Select Qt input contexts for this process before QApplication starts."""
+    env = os.environ
+    if sys.platform != "linux" or env.get("QT_IM_MODULES"):
+        return
+    module = env.get("QT_IM_MODULE", "").strip().lower()
+    if not module:
+        # Let the Wayland compositor handle its own text-input protocol.
+        platform = env.get("QT_QPA_PLATFORM", "").split(":")[0]
+        if platform.startswith("wayland") or (
+            not platform and (env.get("WAYLAND_DISPLAY") or env.get("XDG_SESSION_TYPE") == "wayland")
+        ):
+            return
+        xim = env.get("XMODIFIERS", "").lower()
+        module = xim[4:] if xim.startswith("@im=") else env.get("GTK_IM_MODULE", "").lower()
+    if module in ("fcitx", "fcitx5"):
+        # The PySide6 wheel includes IBus but not Fcitx. Fcitx 5 provides
+        # an IBus frontend too. Keep a working native Qt plugin first and
+        # never load a different distribution's private Qt ABI by path.
+        env["QT_IM_MODULES"] = "fcitx;ibus"
+    elif module == "ibus" and not env.get("QT_IM_MODULE"):
+        env["QT_IM_MODULES"] = "ibus"
+
+
 def profile():
     if override := os.getenv("STOCKRADAR_HOME"):
         return Path(override).absolute()

@@ -2,6 +2,14 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
+## 4.7.1 · 2026-12-14
+
+- 改进 Linux 输入法兼容性。优先使用可用的原生 Fcitx 插件，缺少时可通过 Fcitx 5 的 IBus 前端输入。中文组词期间保留选字键，修复搜索漏字、误开条目与 Esc 误关窗口。
+- 市场总览在已有记录时也能添加监测和持仓。股票框支持名称、代码和首字母，最多显示 12 条候选，可翻页。修复自选、策略提醒、研究与历史筛选等同类入口。
+- 减少弹窗与行情刷新的重复绘制。编辑时暂缓更新被覆盖的页面，保存前重新核对已载入的股票。保留原有账户与交易规则。
+
+[下载 4.7.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.7.1) · [Linux 输入法排查](packaging/LINUX.md#ime) · [设计与验收](docs/plan-4.7.1.md)
+
 ## 4.7.0 · 2026-12-14
 
 - 新增「我的投资 → AI 自动交易」。预览后启动，默认虚拟资金 10 万元。按五个已核验交易日选股、模拟成交和复盘。

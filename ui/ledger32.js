@@ -27,7 +27,6 @@
     const options=Object.entries(pools).map(([v,label])=>option(v,label,x.pool)).join('');
     const day=x.day||d?.day||'';
     const codeLabel=pool?'股票代码':'证券代码';
-    const symbols=s.busy?[]:ui().state().quotes.filter(q=>stock(q.code)||(!pool&&/^(sh|sz)\d{6}$/.test(q.code)));
     const capture=`<span title="${esc(d?.captureHint)}">${action('capture',icon('save')+'今日留档','','btn',!d?.canCapture)}</span>`;
     return `<div class="l32-line l32-tools">
       ${tabs('tab',{pool:'股票池成员',bars:'日线版本'},s.tab)}
@@ -38,9 +37,8 @@
     </div>
     <form class="l32-line" id="l32Form">
       ${pool?`<select id="l32Pool" aria-label="股票池">${options}</select>`:''}
-      <label>${codeLabel}<input id="l32Code" maxlength="${pool?6:8}" autocomplete="off" list="l32Names"
-        placeholder="${pool?'选填':'代码'}" value="${esc(x.code)}"></label>
-      <datalist id="l32Names">${symbols.map(q=>`<option value="${esc(q.code)}">${esc(q.name)}</option>`).join('')}</datalist>
+      <label>${codeLabel}<input id="l32Code" ${StockInput.attrs(pool?'stock':'bars')}
+        placeholder="${pool?'选填':'代码或名称'}" value="${esc(x.code)}"></label>
       <label>${pool?'归档日期':'日线日期'}<input type="date" id="l32Day" value="${esc(day)}"></label>
       <button type="submit" class="primary">${icon('search')}查询</button>
       ${action('clear',pool?'重置查询':'全部日期')}

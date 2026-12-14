@@ -20,12 +20,13 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "4.7.0"
+TARGET = "4.7.1"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 BASELINE = "74039a2e5842b26d5f6d6bc7df1565140250fad5"
 SOURCES = {
+    "4.7.0": "2fe37a78ffc34360e117d5f9aca7c633e8f85ed01d14671637992ad4c26fc681",
     "4.6.1": "0e088a1fef725df98380e1dff87242fd7321365026e77e31121333f08ab3a3ff",
     "4.6.0": "375a847a83f9dcefd2f0ae42ce75f604afff69c324b7c18ffd6418b4e4a4fd14",
     "4.5.1": "a6cced3b6d2e1253739a7821167ecff4e688c8de93c0f2e43c79adb7d163c554",

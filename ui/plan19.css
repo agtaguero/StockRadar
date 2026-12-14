@@ -141,7 +141,6 @@
 .p19-notes > .panel { max-height: 380px; overflow: auto }
 .p19-notes th { position: sticky; top: 0 }
 #p19Dialog { padding: 0; color: var(--txt) }
-#p19Dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
 #p19Dialog .p19-actions { margin-top: 12px }
 #p19Settings { gap: 12px }
 #p19Settings h3 { border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px }

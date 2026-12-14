@@ -28,8 +28,7 @@
     const qs=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code));
     const name=f==='stock'?qs.find(x=>x.code===code)?.name:'';
     return `<form class="h30-line" id="h30Form">
-      <label>${label}<input id="h30Code" required autocomplete="off" maxlength="7" value="${esc(code)}" ${f==='stock'?'list="h30Names"':''}></label>
-      <datalist id="h30Names">${qs.map(q=>`<option value="${esc(q.code)}">${esc(q.name)}</option>`).join('')}</datalist>
+      <label>${label}<input id="h30Code" required value="${esc(code)}" ${f==='stock'?StockInput.attrs('stock'):'maxlength="7" autocomplete="off"'}></label>
       ${name?`<b id="h30Name">${esc(name)}</b>`:''}
       <label>回看日期<input type="date" id="h30Day" max="${esc(d?.today||'')}" value="${esc(s.day)}"></label>
       <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')} 查询</button>

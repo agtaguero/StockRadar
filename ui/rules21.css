@@ -89,7 +89,6 @@
 .q21-evidence .btns{margin-top:9px;gap:14px}
 .q21-evidence .btn{padding:5px 10px}
 #q21Dialog{padding:0;overflow-wrap:anywhere;color:var(--txt)}
-#q21Dialog::backdrop{background:#050b16bb;backdrop-filter:blur(3px)}
 @container(max-width:680px){
   .q21-grid{grid-template-columns:minmax(77px,1.2fr) .95fr 1.1fr 1.1fr .8fr 57px 14px;gap:8px}
   .q21-first{display:none!important}

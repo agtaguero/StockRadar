@@ -34,8 +34,8 @@
   function body(){
     const p=s.panel;
     if(!p)return `<div class="empty">${e(s.error||'读取订阅…')} ${btn('reload','刷新')}</div>`;
-    const quotes=ui().state().quotes.filter(q=>/^(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}$/.test(q.code));
-    if(!quotes.some(q=>q.code===s.code))s.code=quotes[0]?.code||'';
+    const first=ui().state().quotes.find(q=>/^(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}$/.test(q.code));
+    if(s.code==null&&first)s.code=first.code;
     if(!rule().sell)s.side='buy';
     const enabled=p.rows.filter(x=>x.enabled&&!x.blocked).length;
     return `<div class="d25-row">${btn('back','返回策略工坊','','btn')}${ui().btn('nav','监测雷达','link','','radar')}<div class="grow"></div>
@@ -43,11 +43,11 @@
     <section class="panel d25-pad"><div class="d25-row"><h2>收盘条件提醒</h2><span class="tag">${ui().live()?'联网行情':'演示 · 不发送通知'}</span></div>
     <form id="n26Form" class="d25-row">
       <label>策略快照<select id="n26Rule">${choices().map(([k,x],i)=>option(i,k+' · '+x.name,i===s.index)).join('')}</select></label>
-      <label>已载入股票<select id="n26Code" required>${quotes.map(x=>option(x.code,x.code+' '+x.name,x.code===s.code)).join('')}</select></label>
+      <label>已载入股票${StockInput.field(s.code,'已载入股票','alerts')}</label>
       <label>提醒方向<select id="n26Side">${(rule().sell?['buy','sell']:['buy']).map(k=>option(k,side(k),k===s.side)).join('')}</select></label>
-      <button class="primary" ${s.busy||!s.code||p.rows.length>=p.limit?'disabled':''}>添加提醒</button>
+      <button class="primary" ${s.busy||!first||p.rows.length>=p.limit?'disabled':''}>添加提醒</button>
     </form>
-    ${!s.code?'<p>当前没有可用沪深 A 股，请先加载股票行情。</p>':''}
+    ${!first?'<p>当前没有可用沪深 A 股，请先加载股票行情。</p>':''}
     <div class="d25-note">订阅时保存策略副本，后续编辑不会改变现有订阅。仅核验买卖条件，止盈止损由回测按持仓成本计算。<br>
     保持软件运行，交易日收盘后更新行情与日线。首次核验和重新启用只建立基线。仅从未满足变为满足时通知一次，休市补录不追发。</div>
     </section>
@@ -62,6 +62,10 @@
     try{
       const p=await ui().call(op,x);
       if(mem!==s||n!==s.serial)return;
+      if(op==='alerts26'&&root()?.querySelector('#n26Form')?.contains(document.activeElement)){
+        s.busy=false;
+        return;
+      }
       s.panel=p;s.error='';
       if(op==='addAlert26')s.tab='rules';
     }catch(err){if(mem!==s||n!==s.serial)return;s.error=err.message;ui().toast(s.error);}
@@ -70,28 +74,30 @@
   window.alerts26Page=()=>`<div id="alerts26View">${body()}</div>`;
   window.enterAlerts26=(params={})=>{
     window.resetAlerts26();
-    s.draft=params?.strategy||null;s.code=params?.code||'';s.side=params?.side==='sell'?'sell':'buy';
+    s.draft=params?.strategy||null;s.code=params?.code||null;s.side=params?.side==='sell'?'sell':'buy';
     load();
   };
   window.receiveAlerts26=msg=>{if(root()&&!s.busy&&msg.state&&!root().contains(document.activeElement))load();};
+  document.addEventListener('input',ev=>{
+    if(ev.target.id==='n26Code')s.code=ev.target.value;
+  });
   document.addEventListener('change',ev=>{
     if(!ev.target.closest('#n26Form'))return;
     const {id,value}=ev.target;
     if(id==='n26Rule'){s.index=Number(value);paint();}
-    if(id==='n26Code')s.code=value;
     if(id==='n26Side')s.side=value;
   });
   document.addEventListener('submit',ev=>{
     if(ev.target.id!=='n26Form')return;
     ev.preventDefault();
-    if(!s.busy)load('addAlert26',{code:s.code,rule:rule(),side:s.side});
+    if(!s.busy)load('addAlert26',{code:ev.target.querySelector('#n26Code').value,rule:rule(),side:s.side});
   });
   document.addEventListener('click',ev=>{
     const el=ev.target.closest('#alerts26View [data-n26]');if(!el||s.busy)return;
     const k=el.dataset.n26,id=Number(el.dataset.id);
     if(k==='reload')return load();
     if(k==='rules'||k==='events'){s.tab=k;paint();return;}
-    if(k==='back')return ui().navigate('formula26',{strategy:rule(),side:s.side,code:s.code});
+    if(k==='back')return ui().navigate('formula26',{strategy:rule(),side:s.side,code:ui().state().quotes.find(q=>q.code===s.code)?.code||''});
     const row=(k==='review'?s.panel.events:s.panel.rows).find(x=>x.id===id);
     if(!row)return;
     if(k==='open'||k==='review')ui().navigate('formula26',{strategy:row.rule,side:row.side,code:row.code});

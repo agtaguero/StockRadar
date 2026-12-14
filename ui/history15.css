@@ -75,7 +75,6 @@
 .h15-pager {padding: 9px var(--h15-edge); border-top: 1px solid var(--line)}
 .h15-pager .btn {padding: 4px 10px; font-size: 12px}
 #history15Evidence {padding: 0; color: var(--txt)}
-#history15Evidence::backdrop {background: #030916bb; backdrop-filter: blur(4px)}
 #history15Evidence ul {margin: 7px 0; padding-left: 20px; line-height: 1.85; color: #b9cbe2}
 #history15Evidence p {margin-top: 5px; font-size: 13px; line-height: 1.8}
 #history15Evidence td {height: 36px}

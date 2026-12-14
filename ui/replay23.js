@@ -23,6 +23,7 @@
       form:{source:'random',code:'',days:10,cash:100000,start:'',end:''},qty:100,reason:''};
   };
   window.resetReplay23();
+  StockInput.register('replay',()=>state.home?.stocks||[]);
 
   function setup(){
     const {home:h,form:p}=state;
@@ -46,8 +47,7 @@
       </div>
       <form id="rpSetup" autocomplete="off">
         <div class="line"><h2>新建训练</h2>${source}</div>
-        ${chosen?`<input aria-label="股票代码" name="code" placeholder="输入六位股票代码" pattern="[0-9]{6}" list="rpStocks" maxlength="6" value="${esc(p.code)}" required>
-          <datalist id="rpStocks">${h.stocks.map(q=>`<option value="${esc(q.code)}">${esc(q.name)}</option>`).join('')}</datalist>`:
+        ${chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
           `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}
         <div class="line"><label for="rpDays">交易日数</label>
           ${group('preset',Number(p.days),[[10,'短线 · 10 日'],[60,'波段 · 60 日']])}

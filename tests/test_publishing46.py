@@ -40,7 +40,7 @@ class Publication(unittest.TestCase):
         for windows in (False, True):
             for name in update46.packages(version, windows):
                 self.assertIn(f"{update46.RELEASES}/download/v{version}/{name}", page)
-        for image in ("chart", "screener", "overview"):
+        for image in ("chart", "screener", "overview", "picker"):
             name = f"docs/images/{image}.png"
             self.assertIn(name, page)
             self.assertEqual(audit.policy(name, (ROOT / name).read_bytes()), "")

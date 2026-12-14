@@ -92,6 +92,13 @@ SCRIPT = r"""
     await click('[data-v=multiArchive]');
     await until('[data-j15-evidence]');
     await shot('journal');
+    const prefix=el('[data-j15-filter=code]');
+    prefix.focus();prefix.value='600';prefix.dispatchEvent(new Event('input',{bubbles:true}));
+    prefix.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'Enter'}));
+    await until(()=>!prefix.isConnected);
+    check(el('[data-j15-filter=code]').value==='600','prefix must not expand into the first code');
+    await click('[data-j15-action=reset]');
+    await until('[data-j15-evidence]');
     await click('[data-j15-evidence]');
     await until('dialog[open] .p15-details');
     check(!el('.p15-compare'),'archive does not join new quotes');

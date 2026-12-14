@@ -85,8 +85,8 @@
       ${select('style', '策略', [['', '全部策略'], ...strategies])}
       ${select('status', '信号状态', [['', '全部状态'], ...states.map(name => [name, name])])}
       ${select('picked', '是否入选', [['', '全部信号'], ['1', '仅入选'], ['0', '未入选']])}
-      <input aria-label="股票代码或前缀" data-archive-filter="code" inputmode="numeric" autocomplete="off"
-        maxlength="6" value="${esc(current.filters.code)}" placeholder="股票代码或前缀">
+      <input aria-label="股票名称、代码或前缀" data-archive-filter="code" ${StockInput.attrs('prefix')}
+        value="${esc(current.filters.code)}" placeholder="名称或代码前缀">
       <button class="primary" data-archive-action="search">${icon('search', 15)} 查询</button>
       <button class="link" data-archive-action="reset">重置</button>
     </div>`;
@@ -185,6 +185,7 @@
     root.querySelectorAll('[data-archive-filter]').forEach(el => {
       params[el.dataset.archiveFilter] = el.value;
     });
+    if (!StockInput.prefix(params.code)) return;
     window.RadarUI.loadArchive({ ...params, ...changes });
   }
 
@@ -214,10 +215,6 @@
     const el = event.target;
     if (el.matches('select[data-archive-filter]')) return apply();
     if (el.matches('[data-archive-page]')) apply({ page: Math.trunc(el.valueAsNumber || 1) });
-  });
-  document.addEventListener('input', event => {
-    const el = event.target;
-    if (el.matches('[data-archive-filter=code]')) el.value = el.value.replace(/\D/g, '');
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;

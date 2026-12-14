@@ -72,8 +72,8 @@
       <div class="line">${title('select', '生成交易计划')}${ui().btn('nav', '前往多策略选股' + symbol('right'), 'link', '', 'multi')}</div>
       <p>选择策略后生成可编辑的计划卡。选择「自定义」可自行填写价格、条件和风险。</p>
       <form id="p19Lookup" autocomplete="off">
-        <label class="p19-field">股票代码<input name="code" required list="p19Codes" pattern="[0-9]{6}" inputmode="numeric"
-          placeholder="六位股票代码" maxlength="6" value="${esc(query.code)}"><datalist id="p19Codes"></datalist></label>
+        <label class="p19-field">股票代码<input name="code" required ${StockInput.attrs('plan')} pattern="[0-9]{6}"
+          placeholder="代码或名称" value="${esc(query.code)}"></label>
         <label class="p19-field">策略<select name="strategy">${option('', '自动匹配策略', selected)}${choices.map(s => option(s, s, selected)).join('')}</select></label>
         <button type="submit" class="primary">${symbol('spark')}生成计划</button>
       </form>
@@ -304,7 +304,6 @@
     $('plan19View').innerHTML = content();
     $('main').scrollTop = 0;
     calculate();
-    updateSymbols();
   }
 
   function selectPlan(value) {
@@ -314,14 +313,7 @@
     query = {};
   }
 
-  function updateSymbols() {
-    const form = $('p19Lookup');
-    if (!form) return;
-    const code = form.elements.code.value;
-    const sources = data.account ? data.risk.positions : ui().state().quotes;
-    $('p19Codes').innerHTML = sources.filter(q => /^\d{6}$/.test(q.code) && q.code.startsWith(code))
-      .slice(0, 20).map(q => option(q.code, q.name)).join('');
-  }
+  StockInput.register('plan', () => data.account ? data.risk.positions : ui().state().quotes);
 
   async function request(op, args, done, errorId) {
     if (busy) return;
@@ -536,7 +528,6 @@
       calculate(220);
     } else if (el.form?.id === 'p19Lookup') {
       query[el.name] = el.value;
-      updateSymbols();
     } else if (el.id === 'p19Find') {
       search = el.value;
       $('p19Rows').innerHTML = rows();

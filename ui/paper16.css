@@ -159,7 +159,6 @@
 .pm-actions [data-paper-side=buy] { color: #ff8791 }
 .pm-actions [data-paper-side=sell] { color: #46d7b2 }
 #paper16Dialog { padding: 0; width: 600px; color: var(--txt) }
-#paper16Dialog::backdrop { background: #030916bb; backdrop-filter: blur(4px) }
 #paper16Dialog .panelTop { background: #162337 }
 #paper16Dialog .pm-fields { gap: 18px }
 #paper16Dialog .pm-fields p { font-size: 12px; line-height: 1.65; align-self: end; color: #9cb4d2 }

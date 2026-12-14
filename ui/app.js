@@ -197,14 +197,20 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
     stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
+    latestQuoteTime = '';
+    for (const q of D.opening?.rows || D.quotes) {
+      const stamp = q.time || q.closeTime;
+      if (stamp && stamp > latestQuoteTime) latestQuoteTime = stamp;
+    }
   }
 
   const navGroups={home:'今日概览',market:'行情与研究',multi:'选股与监测',star:'我的投资',lab16:'策略分析',center17:'数据与维护'};
   const collapsed=new Set();
   let allPages41=false;
+  let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage;
   function navParent(k) {
     if(k==='model29')return 'ai29';
     if(secondaryTitles[k])return 'formula26';
@@ -229,14 +235,18 @@
       return header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
         `<small>${badge}</small>` : ''), k===active ? 'on' : '', '', k);
     }).join('');
-    if(side.innerHTML!==markup){
+    if(navMarkup!==markup){
+      navMarkup=markup;
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
+    const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v4.7.0</span></button>';
-    window.updates46.sidebar();
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v4.7.1</span></button>';
+    if (local!==localMarkup) {
+      $('local').innerHTML = localMarkup = local;
+      window.updates46.sidebar();
+    }
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
@@ -248,10 +258,11 @@
     ];
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
-    $('tools').innerHTML = btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
+    const tools = btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
       `<button title="刷新行情" data-a="refresh" class="tool ${D.jobs.length?'spin':''}">${icon('refresh',19)}</button>
     <button title="提醒中心" data-a="inbox" class="tool">${icon('bell',21)}${unread?'<i class="unread"></i>':''}</button>`;
+    if(tools!==toolsMarkup) $('tools').innerHTML = toolsMarkup = tools;
     footer();
   }
 
@@ -264,7 +275,7 @@
       $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">仅使用本地收盘日线 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
       return;
     }
-    const stamp = (D.opening?.rows||D.quotes).map(q=>q.time||q.closeTime).filter(Boolean).sort().at(-1);
+    const stamp = latestQuoteTime;
     const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
     120000;
     const status = D.opening?.label || (live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示');
@@ -275,7 +286,16 @@
    ${D.jobs.includes('sweep')?btn('nav','扫描进度','link','','sweep'):D.jobs.some(k=>['refresh','tick','scan','market','detail'].includes(k))?btn('stop','停止更新','link'):''}<span class="flex smallGap">${icon('database',13)} 本地存储</span><span>监测规则　${D.rules.filter(r=>r.enabled).length+D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length}</span>`;
   }
 
+  function refreshMarket() {
+    // Keep the latest snapshot for forms, coalescing covered page paints.
+    if ($('overlay').querySelector('form[data-form]')) {
+      deferredPage = page;
+      footer();
+    } else render();
+  }
+
   function render() {
+    deferredPage = null;
     shell();
     $('main').innerHTML =
       `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({home,market,select,sweep,radar,star:watch,wallet,study,record,settings})[page]()}</div>`;
@@ -443,9 +463,9 @@
       btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
     return opening+intro+calendarHint+closeNotice()+indices()+breadth() + `<div class="grid">
  ${panel(top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+pickTable(filter('home',D.picks).slice(0,5),true),'picks')}
- ${panel(top('监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
+ ${panel(top('监测动态',(D.alerts.length?btn('rule','添加监测','more home-add','add'):'')+btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
  <div class="grid">${panel(top('板块热度',more('sector'),'grid')+heat())}
- ${panel(top('持仓概览',more('wallet','持仓详情'),'wallet')+balance())}</div>`;
+ ${panel(top('持仓概览',(D.positions.length?btn('position','添加持仓','more home-add','add'):'')+more('wallet','持仓详情'),'wallet')+balance())}</div>`;
   }
 
   function noData() {
@@ -550,10 +570,11 @@
   function follow(value){
     if(!stocks.length)return toast('请先加载个股');
     const [code,style]=String(value||'').split('|');
+    if(code&&!Q[code])return toast('当前未载入这只股票，请先刷新行情');
     const q=Q[code]||stocks[0];
     const sub=D.subscriptions.find(r=>r.code===q.code&&r.style===(style||'短线'));
     const stock=code?`<div class="line">${named(q)}${clockLabel(q)}</div><input type="hidden" name="code" value="${q.code}">`:
-        field('股票',`<select name="code">${stockOptions(q.code)}</select>`);
+        field('股票',StockInput.field(q.code));
     modal('策略状态提醒',`<form data-form="subscribe">${stock}
       ${field('跟踪策略',`<select name="style">${options([['短线','短线 · 放量突破'],['波段','波段 · MA20 回踩']],style)}</select>`)}
       <label class="check"><input name="closeOnly" type="checkbox" ${sub?.closeOnly?'checked':''}>仅在收盘确认后提醒</label>
@@ -578,7 +599,7 @@
     const c=code||stocks[0].code,rule=strategy||D.strategyNames[0];
     const item=D.multiWatch.find(r=>r.code===c&&r.strategy===rule);
     modal('多策略提醒',`<form data-form="watch18">
-      ${field('监测股票',`<select name="code">${stockOptions(c)}</select>`)}
+      ${field('监测股票',StockInput.field(c,'监测股票'))}
       ${field('策略',`<select name="strategy">${options(D.strategyNames.map((k,i)=>[k,(i<6?'短线':'波段')+' · '+k]),rule)}</select>`)}
       <label class="check"><input type="checkbox" name="closeOnly" ${item?.closeOnly?'checked':''}>仅在收盘确认后提醒</label>
       ${warn('首次取得有效数据时记录状态。之后条件满足、风险升高或跌破锁定的失效参考时提醒。演示行情只供预览。')}
@@ -711,12 +732,11 @@
     return list.map(([val, text]) =>
       `<option value="${esc(val)}" ${String(val)===String(sel)?'selected':''}>${esc(text)}</option>`).join('')
   }
-  const stockOptions = c => options(stocks.map(q => [q.code, q.code + '　' + q.name]), c);
 
   function study() {
     if (!stocks.length) return noData();
     return panel(top('单股历史信号研究', '', 'study') + `<form class="toolbar pad" data-form="study">
- <select name="code" aria-label="研究股票">${stockOptions(tabs.studyCode||D.picks[0]?.code)}</select>
+ ${StockInput.field(tabs.studyCode||D.picks[0]?.code||stocks[0].code,'研究股票')}
  <select name="style" aria-label="策略风格">${options([['短线','短线 · 放量突破'],['波段','波段 · MA20 回踩']],tabs.studyStyle)}</select>
  最低评分 <input aria-label="最低评分" name="minScore" required type="number" min="1" max="100" value="${D.config.minScore}" style="width:84px">
  <button class="primary">运行研究</button></form>`) +
@@ -742,7 +762,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 4.7.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 4.7.1　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -756,6 +776,7 @@
 
   let detailRevision = 0;
   function closeModal() {
+    StockInput.close();
     ++detailRevision;
     if (chartCleanup) chartCleanup();
     chartCleanup = null;
@@ -763,6 +784,9 @@
     currentDetail = null;
     $('overlay').innerHTML = '';
     $('popup').innerHTML = '';
+    if (deferredPage) requestAnimationFrame(() => {
+      if (page === deferredPage && !$('overlay').firstChild) render();
+    });
   }
 
   function modal(title, body, cls = '') {
@@ -842,10 +866,9 @@
 
   function editor(op, code, rule) {
     if (!stocks.length) return toast('请先在行情中心加载股票');
-    const q = Q[code] || stocks.find(q => op === 'watch' ? !starred(q.code) : !D.positions.find(p => p.code === q
-      .code)) || stocks[0];
-    const p = D.positions.find(p => p.code === q.code),
-      w = starred(q.code);
+    const q = Q[code];
+    if (code && !q) return toast('当前未载入这只股票，请先刷新行情');
+    const p = D.positions.find(p => p.code === code), w = starred(code);
     let title, body;
     if (op === 'watch') {
       title = code && w ? '编辑自选' : '添加自选';
@@ -856,7 +879,7 @@
     } else if (op === 'position') {
       title = code && p ? '编辑持仓' : '添加持仓';
       body = field('每股成本（元）',
-          `<input name="cost" type="number" min="0.0001" max="1000000000" step="any" required value="${p?.cost??q.price}">`
+          `<input name="cost" type="number" min="0.0001" max="1000000000" step="any" required value="${p?.cost??q?.price??''}">`
           ) +
         field('持股数量（股）',
           `<input name="qty" type="number" min="1" max="1000000000" step="1" required value="${p?.qty??100}">`) +
@@ -867,7 +890,7 @@
           `<select name="kind">${options(Object.entries(types).map(([k,v])=>[k,v+(['above','below'].includes(k)?'（元）':'（%）')]),rule?.kind)}</select>`
           ) +
         field('阈值（元或百分数，填正值）',
-          `<input name="value" type="number" min=".0001" step="any" required value="${rule?.value??q.price}">`) +
+          `<input name="value" type="number" min=".0001" step="any" required value="${rule?.value??q?.price??''}">`) +
         field('冷却时间（分钟）',
           `<input name="cooldown" type="number" min="1" max="1440" required value="${rule?.cooldown??30}">`) +
         '<small>涨跌幅相对昨收，回撤从规则建立后观测到的最高价计算。相同股票与条件会更新原规则。</small>';
@@ -876,10 +899,11 @@
       'watch' && w ? btn('clearWatch', '移除自选', 'danger', '', code) : '';
     const picker = code ?
       `<div class="line">${named(q)}<strong>${fixed(q.price)}</strong></div><input type="hidden" name="code" value="${q.code}">` :
-      field('股票', `<select name="code">${stockOptions(q.code)}</select>`);
+      field('股票', StockInput.field(''));
     modal(title,
       `<form data-form="${op}">${rule?`<input type="hidden" name="id" value="${rule.id}">`:''}${picker}${body}<div class="btns">${removal}<div class="grow"></div><button type="button" data-a="close" class="btn">取消</button><button class="primary">保存</button></div></form>`
       );
+    StockInput.focus($('overlay').querySelector('[data-stock-input]'));
   }
 
   function popup(rect, body, width = 245) {
@@ -888,11 +912,10 @@
   }
 
   function search() {
-    const v = $('query').value.trim().toUpperCase();
-    const refs = !D.opening||!v ? [] : D.opening.rows.filter(r=>!Q[r.code]&&(r.time||r.close||r.halt)
-      && [r.code,r.name].some(x=>x?.toUpperCase().includes(v))).slice(0,8);
-    const list = (v ? D.quotes.filter(q => [q.code, q.name, q.initials].some(s => s?.toUpperCase().includes(
-      v))) : D.watch.map(w => Q[w.code])).slice(0, 8);
+    const v = $('query').value.normalize('NFKC').trim().toUpperCase();
+    const refs = !D.opening||!v ? [] : StockInput.find(D.opening.rows,v,
+      r=>!Q[r.code]&&(r.time||r.close||r.halt),8);
+    const list = v ? StockInput.find(D.quotes,v,null,8) : D.watch.map(w => Q[w.code]).filter(Boolean).slice(0,8);
     const load = live() && /^(00[0123]|30[01]|60[0135]|68[89])\d{3}$/.test(v) && !Q[v] && !refs.some(r=>r.code===v);
     popup($('search').getBoundingClientRect(), (refs.map(r=>`<button data-code="${esc(r.code)}">${esc(r.name||r.code)} <small>${esc(r.code)}</small><span class="grow"></span>盘前数据</button>`).join('')+list.map(q =>
         `<button data-code="${q.code}">${esc(q.name)} <small>${q.code}</small><span class="grow"></span>${num(ratio(q))}</button>`
@@ -1200,10 +1223,35 @@
       toast(err.message)
     }
   });
+  // Don't display an old stock's cost next to a new query. Keep edits if
+  // the user cancels the change and selects the original code again.
+  const previousInputs = new WeakMap();
+  document.addEventListener('input', ({target:el}) => {
+    const f=el.form;
+    if (!f || el.name!=='code' || !el.dataset.chosen) return;
+    const fields = f.dataset.form==='position' ? ['cost','qty'] :
+      f.dataset.form==='rule' && ['above','below'].includes(f.elements.kind.value) ? ['value'] : [];
+    if (!el.validity.valid && fields.length && !previousInputs.has(el)) {
+      const prior = {code:el.dataset.chosen};
+      for (const key of fields) {
+        prior[key] = f.elements[key].value;
+        f.elements[key].value = '';
+      }
+      previousInputs.set(el, prior);
+    } else if (el.validity.valid && previousInputs.has(el)) {
+      const prior = previousInputs.get(el);
+      if (el.value===prior.code) for (const key of fields) f.elements[key].value = prior[key];
+      previousInputs.delete(el);
+    }
+  });
   document.addEventListener('change', e => {
     const f = e.target.form;
     if (!f) return;
     const field = e.target.name;
+    if (field === 'code' && e.target.dataset.stockInput) {
+      if (!Q[e.target.value] || e.target.dataset.linked===e.target.value) return;
+      e.target.dataset.linked = e.target.value;
+    }
     if (f.dataset.form==='watch18' && ['code','strategy'].includes(field)) {
       const item=D.multiWatch.find(r=>r.code===f.elements.code.value&&r.strategy===f.elements.strategy.value);
       f.elements.closeOnly.checked=!!item?.closeOnly;
@@ -1223,11 +1271,11 @@
       f.elements.note.value = w?.note || '';
     }
     if ((field === 'kind' || field === 'code') && f.dataset.form === 'rule') {
-      f.elements.value.value = ['above', 'below'].includes(f.elements.kind.value) ? Q[f.elements.code.value]
-        .price : 3;
+      f.elements.value.value = ['above', 'below'].includes(f.elements.kind.value) ? Q[f.elements.code.value]?.price ?? '' : 3;
     }
   });
   document.addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if ($('popup').innerHTML) {
         $('popup').innerHTML = '';
@@ -1266,7 +1314,7 @@
       if(Number.isInteger(msg.scheduleAlerts31))D.scheduleAlerts31=msg.scheduleAlerts31;
       if(typeof msg.quantBadge47==='string'&&D.quantBadge47!==msg.quantBadge47){
         D.quantBadge47=msg.quantBadge47;
-        if(page==='home')render();
+        if(page==='home'&&!msg.state)refreshMarket();
       }
       if(msg.scan) {
         D.scan=msg.scan;
@@ -1275,12 +1323,12 @@
       if (msg.state) {
         setData(msg.state);
         if (extensions[page]||['center17','minute18','plan19'].includes(page)||lab.pages[page]||multi.pages[page]||deskPages.includes(page)||page === 'settings' || (page === 'study' && $('studyResult'))) shell();
-        else render();
+        else refreshMarket();
       } else if (msg.jobs) {
         D.jobs = msg.jobs;
         shell()
       } else if(Number.isInteger(msg.scheduleAlerts31)){
-        if(page==='radar'&&tabs.radar==='触发记录')render();else shell();
+        if(page==='radar'&&tabs.radar==='触发记录')refreshMarket();else shell();
       } else footer();
       if(msg.state&&page==='plan19')window.refreshRisk19();
       for(const ext of Object.values(extensions))window[ext.receive]?.(msg);

@@ -983,14 +983,16 @@ tbody tr:hover {
   display: none
 }
 
+/* Software compositors re-rasterize the entire dashboard on each edit
+   when a native dialog or the overlay blurs its backdrop. */
+dialog::backdrop, #overlay { background: #030916d9 }
+
 #overlay {
   position: fixed;
   inset: 0;
   z-index: 10;
-  background: #030916bb;
   display: grid;
-  place-items: center;
-  backdrop-filter: blur(4px)
+  place-items: center
 }
 
 /* Keep the covered market table's layout, scroll and live data, but don't
@@ -1001,7 +1003,6 @@ body:has(> #overlay #chart) > :is(aside, #shell) {
 }
 
 #overlay:has(#chart) {
-  backdrop-filter: none;
   background: #050c18
 }
 
