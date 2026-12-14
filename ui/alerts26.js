@@ -34,7 +34,7 @@
   function body(){
     const p=s.panel;
     if(!p)return `<div class="empty">${e(s.error||'读取订阅…')} ${btn('reload','刷新')}</div>`;
-    const first=ui().state().quotes.find(q=>/^(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}$/.test(q.code));
+    const first=ui().state().quotes.find(q=>StockInput.marketCode(q.code));
     if(s.code==null&&first)s.code=first.code;
     if(!rule().sell)s.side='buy';
     const enabled=p.rows.filter(x=>x.enabled&&!x.blocked).length;

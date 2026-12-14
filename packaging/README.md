@@ -106,7 +106,9 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ## 4.7.1 中文输入与股票选择验证
 
-运行 `python -B tests/desktop_input471.py`。在隔离资料库中向 Qt 发送预编辑及汉字提交事件，验证顶栏、选股、监测、持仓、自选、提醒、手册和功能查找。包含约 6 千只股票、报价异步更新、未匹配与标的失效场景。Linux 构建还要检查 IBus 插件及动态库依赖。通过桌面输入法实测的步骤见 [Linux 说明](LINUX.md#ime) 和 [Windows 说明](../docs/WINDOWS.md)。
+运行 `python -B tests/desktop_input471.py`。在隔离资料库中向 Qt 发送预编辑及汉字提交事件，验证顶栏、选股、监测、持仓、自选、提醒、手册和功能查找。包含约 6 千只股票、报价异步更新、未匹配与标的失效场景。Linux 构建还要检查 IBus 插件及动态库依赖。卡片还要覆盖按提醒内容分页、局部持仓汇总、原值回填、冲突写入、取消和切换行情库。通过桌面输入法实测的步骤见 [Linux 说明](LINUX.md#ime) 和 [Windows 说明](../docs/WINDOWS.md)。
+
+运行 `python -B tests/input_performance471.py` 记录卡片与弹窗的输入、布局和帧回调时间。同机对照时请保持窗口大小、缩放和渲染环境一致。将同一脚本复制到旧版测试目录即可采集可比项。
 
 ## 4.5.1 图表交互验证
 

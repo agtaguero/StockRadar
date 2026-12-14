@@ -38,7 +38,7 @@
 <details>
 <summary>查看中文选股、个股图表和多策略选股示例</summary>
 
-![在添加持仓窗口输入“平安”，按名称和六位代码区分股票](docs/images/picker.png)
+![两张卡片可独立筛选。持仓概览输入“平安”，核对股票代码再录入](docs/images/picker.png)
 
 ![日 K、均线与选股依据](docs/images/chart.png)
 

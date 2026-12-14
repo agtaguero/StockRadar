@@ -60,3 +60,62 @@
 .stock-pages button { font-size: 12px; color: #80b6ff; padding: 4px }
 .stock-pages button:disabled { color: var(--quiet); cursor: default }
 .stock-pages button:enabled:hover { color: var(--txt) }
+
+/* Inline overview filters, results and entry forms */
+.home-unloaded > .grid { grid-template-columns: minmax(0,1fr) }
+.home-unloaded #homePicks471, .home-unloaded #homeHeat471 { display: none }
+.home-card { --pad: 18px; display: flex; flex-direction: column; container-type: inline-size }
+.home-card .home-add:disabled { opacity: .45; cursor: default }
+.home-card .home-browse { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.home-filter { margin: 0 var(--pad) 9px; position: relative; display: flex; align-items: center }
+.home-filter input { width: 100%; min-width: 0; height: 34px; font-size: 13px; padding: 5px 30px 5px 33px }
+.home-filter input::placeholder { color: #8c9fb9 }
+.home-filter > svg { position: absolute; left: 10px; color: #87a0c1; pointer-events: none }
+.home-filter button { position: absolute; right: 3px; width: 26px; height: 28px; color: #9cb5d6 }
+.home-filter input:placeholder-shown + button { display: none }
+.home-choices:not(:empty) {
+  padding: 3px; border: 1px solid #2a4468; border-radius: 7px;
+  background: #101c2c; margin: 0 var(--pad) 9px;
+}
+.home-choices button {
+  display: flex; width: 100%; min-height: 33px; padding: 4px 7px; gap: 7px;
+  font-size: 13px; line-height: 1.4; border-radius: 4px
+}
+.home-choices button:hover, .home-choices button[aria-selected=true] { background: #203b61 }
+.home-choices button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.home-choices button b, .home-stock > span {
+  display: inline-flex; align-items: center; margin-left: auto; font-size: 12px;
+  font-weight: 500; flex: none; color: #86baff
+}
+.home-feedback:not(:empty) {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  margin: 0 var(--pad) 9px; color: var(--muted); font-size: 12px; flex-wrap: wrap;
+}
+.home-pages { display: flex; align-items: center; gap: 5px }
+.home-pages button { padding: 3px; color: #86baff }
+.home-pages button:disabled { opacity: .45 }
+.home-summary { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.home-summary .dynamic { flex: 1; height: auto; grid-template-rows: none; padding-inline: var(--pad) }
+.home-summary .alert { width: 100%; min-height: 51px; padding: 5px 0 }
+.home-summary .empty { flex: 1; padding: 18px; min-height: 110px; font-size: 13px }
+.home-summary .balance { padding: 2px var(--pad) 15px }
+.home-summary .legend { row-gap: 5px }
+.home-feedback:not(:empty) + .home-summary .dynamic,
+.home-summary .dynamic:not(:has(.alert:nth-child(5))) { display: block }
+.home-editing .home-browse, .home-editing .home-add { display: none }
+.home-entry:not(:empty) { padding: 0 var(--pad) var(--pad) }
+.home-entry form { gap: 11px; grid-template-columns: repeat(2, minmax(0,1fr)) }
+.home-entry form > :not(.field), .home-entry form[data-form=rule] .field:first-of-type { grid-column: 1/-1 }
+.home-entry form .field { min-width: 0; gap: 4px; font-size: 12px }
+.home-entry form .field :is(input,select) { min-width: 0; padding: 6px 8px; font-size: 14px }
+.home-entry .btns { justify-content: flex-end }
+.home-stock { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 9px }
+@container (max-width: 328px) {
+  .home-card > div { --pad: 13px }
+  .home-filter input { font-size: 12px; padding-inline: 29px 27px }
+  .home-choices button { font-size: 12px; gap: 5px }
+  .home-summary .balance .value { font-size: 21px }
+  .home-summary .split { gap: 6px }
+  .home-summary .balance h3 { font-size: 14px }
+  .home-entry form[data-form=rule] .field { grid-column: 1/-1 }
+}

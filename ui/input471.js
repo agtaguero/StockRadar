@@ -302,5 +302,6 @@
   document.addEventListener('scroll', ev => {
     if (menu && !menu.contains(ev.target) && ev.target !== active) close();
   }, true);
-  window.StockInput = {field, attrs, find, close, focus, prefix, register:(name, get)=>pools.set(name,get)};
+  window.StockInput = {field, attrs, find, close, focus, prefix,
+    marketCode:code=>market.test(code), register:(name, get)=>pools.set(name,get)};
 })();

@@ -97,6 +97,7 @@ def check_files(folder, temp):
         "docs/plan-4.7.md",
         "docs/plan-4.7.1.md",
         "ui/input471.js",
+        "ui/home471.js",
         "ui/input471.css",
         "tests/test_input471.py",
         "tests/desktop_input471.py",

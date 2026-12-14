@@ -155,6 +155,10 @@
     `<button class="flag ${starred(c)?'on':''}" data-a="star" data-v="${c}" title="${starred(c)?'从自选移除':'加入自选'}">${icon('star',17,starred(c)?'currentColor':'none')}</button>`;
   const quoteTime = q => q.time || ('日期未知 ' + (q.ticktime || ''));
   const live = () => D.mode === 'live';
+  const homeCards=window.makeHomeCards471({
+    state:()=>D, stocks:()=>stocks, quote:code=>Q[code], icon, esc,
+    alertList, balance, editor, toast, call, update
+  });
   const desk=window.makeDesk({state:()=>D,here:()=>page,render,shell,call,update,modal,closeModal,
     navigate,toast,btn,panel,top,stats,warn,empty,row,table,tag,esc,fixed,live});
   const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
@@ -297,8 +301,9 @@
   function render() {
     deferredPage = null;
     shell();
+    if (page==='home') return home();
     $('main').innerHTML =
-      `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({home,market,select,sweep,radar,star:watch,wallet,study,record,settings})[page]()}</div>`;
+      `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,star:watch,wallet,study,record,settings})[page]()}</div>`;
   }
 
   function navigate(k,params={}) {
@@ -363,9 +368,9 @@
     }));
   }
 
-  function alertList() {
-    const items = D.alerts.slice(0, 5);
-    if (!items.length) return empty('还没有触发记录', btn('rule', '添加监测', 'btn', 'add'));
+  function alertList(rows, start) {
+    const items = rows.slice(start, start+5);
+    if (!items.length) return empty('还没有触发记录，输入股票可设置监测');
     return `<div class="dynamic">${items.map(a=>{
    const q=Q[a.code]||{name:a.code}, msg=a.message.split(' · ').at(-1),fall=/跌幅|低于|回撤/.test(msg), percent=msg.includes('%');
    return `<button data-code="${a.code}" class="alert" title="${esc(a.message)}">
@@ -402,8 +407,8 @@
   }
   const palette = ['#548cff', '#43c7c6', '#997bff', '#ffb456', '#ea7799', '#7299c3'];
 
-  function holdings() {
-    const list = D.positions.map(p => ({
+  function holdings(positions = D.positions) {
+    const list = positions.filter(p=>Q[p.code]).map(p => ({
       ...p,
       q: Q[p.code],
       mv: p.qty * Q[p.code].price,
@@ -419,15 +424,16 @@
     };
   }
 
-  function balance() {
+  function balance(positions, filtered) {
     const {
       list,
       mv,
       gain,
       today
-    } = holdings();
-    if (!list.length) return empty('添加持仓后查看市值和浮动盈亏', btn('position', '添加持仓', 'btn', 'add'));
-    return `<div class="balance"><div class="flex smallGap"><small>持仓市值（元）</small>${btn('hide',icon(hideBalance?'eyeoff':'eye',15),'dim')}</div>
+    } = holdings(positions);
+    if (!positions.length) return empty('输入股票可录入手工持仓，查看市值和浮动盈亏');
+    if (positions.length!==list.length) return empty('部分持仓没有报价，请先刷新行情');
+    return `<div class="balance"><div class="flex smallGap"><small>${filtered?'匹配持仓市值':'持仓市值'}（元）</small>${btn('hide',icon(hideBalance?'eyeoff':'eye',15),'dim')}</div>
  <div class="value num">${hideBalance?'••••••':fixed(mv)}</div>
  <div class="split"><div><small>当日盈亏</small><h3>${hideBalance?'••••':num(today,false)}</h3></div><div><small>累计浮盈亏</small><h3>${hideBalance?'••••':num(gain,false)}</h3></div></div>
  <div class="scalebar">${list.map((p,i)=>`<i style="width:${p.mv/mv*100}%;background:${palette[i%6]}"></i>`).join('')}</div>
@@ -451,21 +457,36 @@
     const experiment=live()&&D.quantBadge47?'<div class="line">'+btn('nav','AI 自动交易 · '+esc(D.quantBadge47),'link','quant47','quant47')+'<small>独立模拟账户</small></div>':'';
     const calendarHint=experiment+(live()&&D.calendar.notice?'<div class="line"><small>'+esc(D.calendar.notice)+'</small>'+more('center17','交易日历')+'</div>':'');
     const opening=window.opening461.panel();
-    if (live() && !stocks.length) {
-      if (opening) return opening+calendarHint;
+    // Keep the search fields and drafts mounted across market snapshots.
+    if (!$('home471') || $('home471').dataset.mode !== D.mode) {
+      const card = (op,title,right,ico) => `<section class="panel home-card" data-home-card="${op}">
+        ${top(title,btn(op,op==='rule'?'添加监测':'添加持仓','more home-add','add')+right,ico)}
+        ${homeCards.field(op)}</section>`;
+      $('main').innerHTML=`<div id="home471" class="stack" data-mode="${esc(D.mode)}">
+        <div id="homeIntro471" class="stack"></div>
+        <div class="grid"><section class="panel picks" id="homePicks471"></section>
+        ${card('rule','监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')}</div>
+        <div class="grid"><section class="panel" id="homeHeat471"></section>
+        ${card('position','持仓概览',more('wallet','持仓详情'),'wallet')}</div></div>`;
+    }
+    const unloaded=live()&&!stocks.length;
+    $('home471').classList.toggle('home-unloaded',unloaded);
+    if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
-      return calendarHint+warn(notice)+noData();
+      $('homeIntro471').innerHTML=opening ? opening+calendarHint : calendarHint+warn(notice)+noData();
+      $('homePicks471').replaceChildren();
+      $('homeHeat471').replaceChildren();
+    } else {
+      const intro=live()||D.preferences35?.guide41?'':panel(
+        '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
+        btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
+      $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice()+indices()+breadth();
+      $('homePicks471').innerHTML=top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+
+        pickTable(filter('home',D.picks).slice(0,5),true);
+      $('homeHeat471').innerHTML=top('板块热度',more('sector'),'grid')+heat();
     }
-
-    const intro=live()||D.preferences35?.guide41?'':panel(
-      '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
-      btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
-    return opening+intro+calendarHint+closeNotice()+indices()+breadth() + `<div class="grid">
- ${panel(top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+pickTable(filter('home',D.picks).slice(0,5),true),'picks')}
- ${panel(top('监测动态',(D.alerts.length?btn('rule','添加监测','more home-add','add'):'')+btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
- <div class="grid">${panel(top('板块热度',more('sector'),'grid')+heat())}
- ${panel(top('持仓概览',(D.positions.length?btn('position','添加持仓','more home-add','add'):'')+more('wallet','持仓详情'),'wallet')+balance())}</div>`;
+    homeCards.refresh();
   }
 
   function noData() {
@@ -652,7 +673,11 @@
       gain,
       today
     } = holdings();
-    return stats([
+    const missing = D.positions.filter(p=>!Q[p.code]);
+    const warning = missing.length ? warn('以下持仓尚未取得报价，统计仅包括有报价的持仓。请先刷新行情。'+
+      missing.map(p=>esc(p.code)).join('、')) : '';
+    if (missing.length && !list.length) return warning + noData();
+    return warning + stats([
         ['持仓市值（元）', fixed(mv)],
         ['当日盈亏（元）', num(today, false)],
         ['累计浮盈亏（元）', num(gain, false)],
@@ -864,7 +889,7 @@
     });
   }
 
-  function editor(op, code, rule) {
+  function editor(op, code, rule, inline = false) {
     if (!stocks.length) return toast('请先在行情中心加载股票');
     const q = Q[code];
     if (code && !q) return toast('当前未载入这只股票，请先刷新行情');
@@ -900,6 +925,11 @@
     const picker = code ?
       `<div class="line">${named(q)}<strong>${fixed(q.price)}</strong></div><input type="hidden" name="code" value="${q.code}">` :
       field('股票', StockInput.field(''));
+    if (inline) return `<form data-form="${op}" data-inline-home>
+      <div class="home-stock"><strong>${esc(q.name)}</strong><small>${q.code}</small><span>${title}</span></div>
+      <input type="hidden" name="code" value="${q.code}">${body}
+      <div class="btns"><button type="button" class="btn" data-cancel-home>取消</button>
+        <button type="submit" class="primary">保存</button></div></form>`;
     modal(title,
       `<form data-form="${op}">${rule?`<input type="hidden" name="id" value="${rule.id}">`:''}${picker}${body}<div class="btns">${removal}<div class="grow"></div><button type="button" data-a="close" class="btn">取消</button><button class="primary">保存</button></div></form>`
       );
@@ -916,7 +946,7 @@
     const refs = !D.opening||!v ? [] : StockInput.find(D.opening.rows,v,
       r=>!Q[r.code]&&(r.time||r.close||r.halt),8);
     const list = v ? StockInput.find(D.quotes,v,null,8) : D.watch.map(w => Q[w.code]).filter(Boolean).slice(0,8);
-    const load = live() && /^(00[0123]|30[01]|60[0135]|68[89])\d{3}$/.test(v) && !Q[v] && !refs.some(r=>r.code===v);
+    const load = live() && StockInput.marketCode(v) && !Q[v] && !refs.some(r=>r.code===v);
     popup($('search').getBoundingClientRect(), (refs.map(r=>`<button data-code="${esc(r.code)}">${esc(r.name||r.code)} <small>${esc(r.code)}</small><span class="grow"></span>盘前数据</button>`).join('')+list.map(q =>
         `<button data-code="${q.code}">${esc(q.name)} <small>${q.code}</small><span class="grow"></span>${num(ratio(q))}</button>`
         ).join('') +
@@ -1197,6 +1227,7 @@
     const f = e.target,
       op = f.dataset.form,
       params = Object.fromEntries(new FormData(f));
+    if (f.hasAttribute('data-inline-home')) return homeCards.save(f,params);
     try {
       if(op==='rule'&&params.id)params.id=Number(params.id);
       if(op==='watch18') {

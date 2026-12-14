@@ -1,6 +1,6 @@
 """Real WebEngine edits in a large temporary demo library. No network or real positions."""
 
-from desktop_kit import QApplication, QTimer, run
+from desktop_kit import QApplication, QTimer, offline_libraries, run
 from PySide6.QtGui import QInputMethodEvent
 
 
@@ -25,7 +25,8 @@ def configure(win):
 
     def market(*args, **kwargs):
         data = snapshot(*args, **kwargs)
-        data["quotes"] = [*data["quotes"], *extra]
+        if data["mode"] == "demo":
+            data["quotes"] = [*data["quotes"], *extra]
         return data
 
     bridge.core.state = market
@@ -51,10 +52,29 @@ def configure(win):
             data = bridge.snapshot()
             if action == "empty":
                 data.update(positions=[], alerts=[])
+            if action == "history":
+                data["alerts"] += [
+                    dict(code="600519", time="2026-12-14 14:10:05", message=f"筛选样本第{i}条")
+                    for i in range(7)
+                ]
+            if action == "changed":
+                for p in data["positions"]:
+                    if p["code"] == "000001":
+                        p["qty"] = 900
+            if action == "unquoted":
+                data["positions"].append(dict(code="603999", cost=12, qty=200))
+                data["quotes"] = [q for q in data["quotes"] if q["code"] != "603999"]
             bridge.send(state=dict(data, probe471=action))
-        page.runJavaScript("window.probe471=''")
+        page.runJavaScript("window.probe471='';window.probeBusy471=false")
 
-    timer.timeout.connect(lambda: page.runJavaScript("window.probe471 || ''", process))
+    # A software renderer can queue multiple timer polls before a large
+    # snapshot reaches the page. Claim the request atomically in the renderer.
+    take = """(()=>{
+      if(!window.probe471 || window.probeBusy471)return '';
+      window.probeBusy471=true;
+      return window.probe471;
+    })()"""
+    timer.timeout.connect(lambda: page.runJavaScript(take, process))
     timer.start()
     win.activateWindow()
     win.view.setFocus()
@@ -66,8 +86,8 @@ window.addEventListener('error',ev=>errors.push(ev.message));
 window.addEventListener('unhandledrejection',ev=>errors.push(String(ev.reason)));
 const probe=async name=>{
   window.probe471=name;
-  await until(()=>!window.probe471,name);
-  if(!['preedit','commit','stop'].includes(name))await until(()=>RadarUI.state().probe471===name,name);
+  await until(()=>!window.probe471,name+' acknowledgement');
+  if(!['preedit','commit','stop'].includes(name))await until(()=>RadarUI.state().probe471===name,name+' snapshot');
 };
 const row=()=>q('.stock-menu [role=option]');
 const edit=(el,value,ime=false)=>{
@@ -109,6 +129,7 @@ top.focus();edit(top,'６００５１９');
 check(q('#popup [data-code="600519"]'),'full-width digits in search');
 key(top,'Escape');
 await probe('empty');
+check(q('#home-position-search') && q('#home-rule-search'),'empty cards ready for input');
 let input=await add('position'), form=input.form;
 check(!input.value,'add needs explicit selection');
 assertList();
@@ -204,6 +225,91 @@ check(finder.isConnected,'finder committed early');
 edit(finder,'持仓',true);compose(finder,'end','持仓');await until(()=>q('[data-find35=wallet]'));
 key(finder,'Enter');
 await until(()=>RadarUI.here()==='wallet','finder');
+RadarUI.navigate('home');
+const search=op=>q('#home-'+op+'-search');
+const ruleCard=q('[data-home-card=rule]'), posCard=q('[data-home-card=position]');
+const monitor=search('rule'), account=search('position');
+monitor.focus();
+await probe('preedit');
+await until(()=>monitor.value==='guizhou','card preedit');
+await probe('card-tick');
+check(search('rule')===monitor&&document.activeElement===monitor&&monitor.value==='guizhou','preedit lost on tick');
+check(!ruleCard.querySelector('[role=option]'),'uncommitted syllables filtered results');
+await probe('commit');
+await until(()=>ruleCard.querySelector('[data-choose-home="600519"]'),'Qt commit on card');
+check(monitor.value==='贵州','Chinese card input');
+edit(monitor,'筛选样本');
+await probe('history');
+check(ruleCard.querySelectorAll('.alert').length===5&&ruleCard.innerText.includes('7 条匹配动态'),'filter entire alert history');
+ruleCard.querySelector('[data-home-step="1"]').click();
+check(ruleCard.querySelectorAll('.alert').length===2&&ruleCard.innerText.includes('第6条'),'matching page');
+edit(monitor,'股价');
+check(ruleCard.querySelector('.alert')?.innerText.includes('股价'),'message search');
+edit(account,'PAYH');
+check(posCard.innerText.includes('1 只匹配持仓')&&posCard.innerText.includes('匹配持仓市值'),'filter holdings');
+check(monitor.value==='股价','independent filters');
+posCard.querySelector('[data-a="hide"]').click();
+await until(()=>posCard.innerText.includes('••••'),'privacy after filter');
+check(!posCard.querySelector('.balance .up,.balance .dn'),'amount leak');
+posCard.querySelector('[data-a="hide"]').click();
+account.focus();edit(account,'平安');key(account,'Enter');
+check(!posCard.querySelector('form'),'ambiguous match must require confirmation');
+key(account,'ArrowDown');key(account,'Enter');
+const cardForm=card=>card.querySelector('form[data-inline-home]');
+let inline=cardForm(posCard);
+check(inline?.elements.code.value==='000001'&&inline.elements.cost.value==='10.31','prefilled holding');
+inline.elements.cost.value='12.55';inline.elements.qty.value='500';
+key(inline.elements.qty,'Enter');
+await probe('position-tick');
+check(cardForm(posCard)===inline&&inline.elements.qty.value==='500','preserve edited quantity');
+check(RadarUI.state().positions.find(p=>p.code==='000001').qty===200,'typed edit must not save');
+await probe('changed');
+inline.querySelector('.primary').click();await delay(100);
+check(cardForm(posCard)===inline&&q('#toast').innerText.includes('已更新'),'block conflicting edit');
+key(inline.elements.qty,'Escape');
+check(!cardForm(posCard)&&document.activeElement===account&&account.value==='平安','cancel keeps query');
+await probe('restore');
+edit(account,'０００００１');
+posCard.querySelector('[data-choose-home="000001"]').click();inline=cardForm(posCard);
+inline.elements.cost.value='12.55';inline.elements.qty.value='500';
+edit(monitor,'600519');
+ruleCard.querySelector('[data-choose-home="600519"]').click();
+const ruleEntry=cardForm(ruleCard);
+field('[data-home-card=rule] [name=kind]','loss');
+check(ruleEntry.elements.value.value==='3','inline rule units');
+ruleEntry.elements.value.value='6.5';
+inline.querySelector('.primary').click();
+await until(()=>!cardForm(posCard)&&RadarUI.state().positions.some(p=>p.code==='000001'&&p.qty===500&&p.cost===12.55),'inline save holding');
+check(!account.value && ruleEntry.isConnected && ruleEntry.elements.value.value==='6.5','independent drafts');
+ruleEntry.querySelector('.primary').click();
+await until(()=>!cardForm(ruleCard)&&RadarUI.state().rules.some(r=>r.code==='600519'&&r.kind==='loss'&&r.value===6.5),'inline save rule');
+monitor.focus();edit(monitor,'测试股份5898');
+check(ruleCard.querySelector('[data-choose-home="609598"]'),'large list last security');
+key(monitor,'Enter');await probe('delist');
+cardForm(ruleCard).querySelector('.primary').click();await delay(70);
+check(q('#toast').textContent.includes('当前行情')&&cardForm(ruleCard),'removed stock not submitted');
+ruleCard.querySelector('[data-cancel-home]').click();
+edit(monitor,'没有匹配的股票');
+check(ruleCard.innerText.includes('0 条匹配动态')&&!ruleCard.querySelector('[role=option]'),'no match');
+key(monitor,'Escape');check(!monitor.value&&ruleCard.querySelector('.alert'),'restore alerts');
+edit(account,'平安');posCard.querySelector('[data-clear-home]').click();
+check(!account.value&&!posCard.innerText.includes('匹配持仓市值'),'restore total');
+await probe('unquoted');
+check(posCard.innerText.includes('部分持仓没有报价')&&!posCard.querySelector('.balance'),'missing quote must not distort total');
+edit(monitor,'筛选');RadarUI.navigate('wallet');RadarUI.navigate('home');
+check(!search('rule').value&&!search('position').value,'discard local queries after navigation');
+edit(search('rule'),'平安银行');
+q('[data-home-card=rule] [data-choose-home]').click();
+await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
+await until(()=>RadarUI.live() && !q('#shell').inert && search('rule'),'live cards');
+check(!search('rule').value&&!q('form[data-inline-home]')&&!q('[data-choose-home]'),'no carry-over into live');
+edit(search('position'),'６００５１９');
+check(q('[data-home-card=position] [data-a=load][data-v="600519"]')&&!RadarUI.state().jobs.length,'unloaded stock requires explicit lookup');
+edit(search('position'),'999999');
+check(!q('[data-home-card=position] [data-a=load]'),'exclude unsupported market');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>!RadarUI.live()&&!q('#shell').inert&&search('position'),'back to demo');
+check(!search('position').value&&!q('form[data-inline-home]'),'clear state across modes');
 check(errors.length===0,errors.join(' / '));
 await probe('stop');
 async function shotInput(name){
@@ -212,4 +318,4 @@ async function shotInput(name){
 """
 
 if __name__ == "__main__":
-    run("input471", SCRIPT, configure=configure, timeout=85000)
+    run("input471", SCRIPT, prepare=offline_libraries, configure=configure, timeout=100000)

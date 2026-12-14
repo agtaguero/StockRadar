@@ -52,6 +52,23 @@ for (const op of ['rule','position']) {
     RadarUI.closeModal();
     measure(op+'Close',close);
   }
+  const input = q('#home-'+op+'-search');
+  if (input) {
+    input.focus();
+    for (let i=0; i<10; i++) {
+      for (const term of ['测试','测试股份5899','贵州']) {
+        await frame();
+        const start = performance.now();
+        input.value = term;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        measure(op+'CardEdit',start);
+        const choices = input.closest('.home-card').querySelectorAll('[role=option]');
+        check(choices.length<=3 && choices[0]?.innerText.includes(term),'inline '+term);
+      }
+    }
+    input.value = '';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
 }
 console.info('input471 '+JSON.stringify(results));
 """
