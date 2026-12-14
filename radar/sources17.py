@@ -10,7 +10,7 @@ from http.client import HTTPException
 from itertools import combinations
 from urllib.error import HTTPError, URLError
 
-from . import timing
+from . import opening461, timing
 
 NAMES = ("腾讯证券", "新浪财经", "东方财富")
 _lock = threading.Lock()
@@ -113,7 +113,7 @@ def status() -> list[dict]:
         return rows
 
 
-def _record(index, kind, start, error="", pause=0, *, quote_day=None, retried=False):
+def _record(index, kind, start, error="", pause=0, *, quote_day=None, retried=False, state=""):
     with _lock:
         row = _health.setdefault(index, dict(successes=0, failures=0, retries=0))
         row["failures" if error else "successes"] += 1
@@ -131,7 +131,7 @@ def _record(index, kind, start, error="", pause=0, *, quote_day=None, retried=Fa
             kind=kind,
             checked=timing.now().isoformat(" ", timespec="seconds"),
             latency_ms=ms,
-            state="异常" if error else "可用",
+            state=state or ("异常" if error else "可用"),
             error=error[:160],
         )
         if pause:
@@ -222,7 +222,14 @@ def observe(index, kind, load, *, retry=False, valid=bool, quote_day=None, cance
         ):
             _record(index, kind, start, "返回格式异常", **meta)
             raise
-        _record(index, kind, start, "" if usable else "未返回有效数据", **meta)
+        if usable == "时效不符":
+            _record(index, kind, start, "报价日期、时效或成交量不符", state="时效不符", **meta)
+        elif usable == "盘前参考":
+            _record(index, kind, start, state="盘前参考", **meta)
+        elif not usable:
+            _record(index, kind, start, "已响应，未返回有效数据", state="数据缺失", **meta)
+        else:
+            _record(index, kind, start, **meta)
         return result
 
 
@@ -242,21 +249,40 @@ def diagnose() -> str:
     for i, name in enumerate(NAMES):
         start = time.monotonic()
         try:
-            q = feeds._page([symbol], i).get(symbol)
+            page = feeds._page([symbol], i)
+            q = page.get(symbol)
         except feeds.FeedError as exc:
             lines.append(f"{name} · 检查失败 · {exc}")
             continue
         elapsed = round(1000 * (time.monotonic() - start))
-        detail = "无有效报价"
-        if q:
+        detail = "已响应，缺少有效报价"
+        clock = timing.now()
+        ref = opening461.visible(getattr(page, "references", {}).get(symbol), clock)
+        if ref:
+            status = f"已撮合 {ref['matched']:.2f} 点" if "matched" in ref else "尚无开盘成交"
+            detail = (
+                f"{opening461.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
+            )
+        elif q:
             quotes[name] = q
             detail = f"{q['price']:.2f} 点 · {q['time']} · {timing.quality(q, timing.now(), 'live')}"
         lines.append(f"{name} · HTTPS 证书验证通过 · {elapsed} ms · {detail}")
     clock = timing.now()
-    if len(quotes) < 2:
+    if opening461.stage(clock) and len(quotes) < 2:
+        lines.append("盘前参考不参与实时报价一致性核对。")
+    elif len(quotes) < 2:
         lines.append("可用报价不足两份，无法判断一致性。")
     for a, b in combinations(quotes, 2):
         label, reason = crosscheck._compare(quotes[a], quotes[b], clock)
+        # Different ticks during continuous trading need not have the same price.
+        # Keep the stricter crosscheck policy unchanged outside this connectivity report.
+        if (
+            label == "价格冲突"
+            and timing.phase(clock) == timing.LIVE
+            and quotes[a]["time"] != quotes[b]["time"]
+        ):
+            label = "采样时点不同"
+            reason += "，请以同一时刻的价格核对"
         lines.append(f"{a} / {b} · {label} · {reason}")
     lines.append(f"北京时间 {clock:%Y-%m-%d %H:%M:%S} · 仅供诊断，不更新行情或监测。")
     return "\n".join(lines)

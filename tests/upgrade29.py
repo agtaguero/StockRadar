@@ -1,4 +1,4 @@
-"""用十二份已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
+"""用历次已发布的可信源码生成演示库，逐表核验升级。默认离屏启动解包后的 DEB。
 
 python -B tests/upgrade29.py --source    # 仅运行当前源码的 Core，无需桌面
 python -B tests/upgrade29.py             # 需要 dpkg-deb 和 Qt 离屏运行环境
@@ -20,12 +20,13 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "4.6.0"
+TARGET = "4.6.1"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 BASELINE = "74039a2e5842b26d5f6d6bc7df1565140250fad5"
 SOURCES = {
+    "4.6.0": "375a847a83f9dcefd2f0ae42ce75f604afff69c324b7c18ffd6418b4e4a4fd14",
     "4.5.1": "a6cced3b6d2e1253739a7821167ecff4e688c8de93c0f2e43c79adb7d163c554",
     "4.5.0": "6a415f57aaf322464cda33e4ac2b2031f30707a4e0391b45e015872799339669",
     "4.1.0": "ecd58e11c9952de7df5b403441c3d2082c2a8370d075bfe25992ed3360c02b0b",

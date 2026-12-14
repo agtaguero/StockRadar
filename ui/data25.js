@@ -78,8 +78,8 @@
     return `<section class="panel"><div class="d25-pad"><h2>报价优先顺序　${e(h.order.join(' → ')||'暂不可用')}</h2>${note('按近期请求结果动态调整。评分以 100 分为上限，未采样时留空。核价结果仅供对照，不会覆盖本地行情。')}</div>
     ${table(['服务商','最近状态','平均耗时','成功 / 失败','重试','速度','稳定性','综合分'],h.rows.map(x=>`<tr><td>${e(x.source)}<small>${e(x.kind)}</small></td><td title="${e(x.error)}">${x.enabled?e(x.state):'未启用'}<small>${e(x.checked)}</small></td><td>${x.avg_ms==null?'—':fmt(x.avg_ms,0)+' ms'}</td><td>${x.successes} / ${x.failures}</td><td>${x.retries}</td><td>${fmt(x.speed,0)}</td><td>${fmt(x.stability,0)}</td><td><b>${fmt(x.score,0)}</b></td></tr>`).join(''))}
     ${h.rows.filter(x=>x.error).map(x=>note(e(x.source+' · '+x.error))).join('')}</section>
-    <section class="panel"><div class="d25-pad"><h2>最近一次核价结果</h2>${note(c?`${e(c.checked)}　比较 ${c.total} 只 · 一致 ${c.matched} · 冲突 ${c.conflicts} · 缺失 ${c.missing} · 时间异常 ${c.delayed}`:'点击「双源核价」同时对照腾讯与新浪。')}</div>
-    ${c?table(['核价对象','腾讯证券','新浪财经','结论','依据'],c.rows.map(x=>`<tr><td>${e(x.name||x.code)}<small>${e(x.code)}</small></td><td>${quote(x.tencent)}</td><td>${quote(x.sina)}</td><td class="${x.status==='一致'?'dn':'d25-gold'}">${e(x.status)}</td><td>${e(x.reason)}</td></tr>`).join('')):''}</section>`;
+    <section class="panel"><div class="d25-pad"><h2>最近一次核价结果</h2>${note(c?`${e(c.checked)}　比较 ${c.total} 只 · 一致 ${c.matched} · 冲突 ${c.conflicts} · 缺失 ${c.missing} · 时间异常 ${c.delayed}${c.preopen?' · 盘前参考 '+e(c.preopen):''}`:'点击「双源核价」同时对照腾讯与新浪。')}</div>
+    ${c?table(['核价对象','腾讯证券','新浪财经','结论','依据'],c.rows.map(x=>`<tr><td>${e(x.name||x.code)}<small>${e(x.code)}</small></td><td>${window.opening461.comparison(x,'tencent')||quote(x.tencent)}</td><td>${window.opening461.comparison(x,'sina')||quote(x.sina)}</td><td class="${x.status==='一致'?'dn':'d25-gold'}">${e(x.status)}</td><td>${e(x.reason)}</td></tr>`).join('')):''}</section>`;
   }
   function actions(p,r){
     return `<section class="panel d25-pad"><h2>${e(r.name)} · ${e(r.state)}</h2>${note('按事件生效日期登记，上市前、停牌至复牌前和退市后从补缺范围中排除。已有日线保留。请以交易所公告为准。')}

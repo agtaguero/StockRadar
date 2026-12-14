@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import feeds, timing
+from . import feeds, opening461, timing
 from .core import now
 
 _MAX_SKEW = 15
@@ -50,7 +50,20 @@ def check(codes: list[str]) -> dict:
     clock = now()
     counts = Counter()
     for row in rows:
-        status, reason = _compare(row["tencent"], row["sina"], clock)
+        refs = {
+            key: item
+            for key, raw in row.get("references", {}).items()
+            if (item := opening461.visible(raw, clock))
+        }
+        row["references"] = refs
+        if refs:
+            row["name"] = next(iter(refs.values()))["name"]
+            status, reason = "盘前参考", "竞价数据仅供查看，09:30 后再核对实时报价"
+            for key, source in (("tencent", "腾讯证券"), ("sina", "新浪财经")):
+                if key not in refs and not row[key]:
+                    status, reason = "缺失", f"{source}未返回有效报价，另一路仅有盘前数据"
+        else:
+            status, reason = _compare(row["tencent"], row["sina"], clock)
         row.update(status=status, reason=reason)
         counts[status] += 1
     return dict(
@@ -60,6 +73,7 @@ def check(codes: list[str]) -> dict:
         conflicts=counts["日期冲突"] + counts["价格冲突"],
         missing=counts["缺失"],
         delayed=counts["时间差"] + counts["过期"],
+        preopen=counts["盘前参考"],
         rows=rows,
         errors=errors,
     )

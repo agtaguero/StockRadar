@@ -191,6 +191,7 @@
 
   function setData(state) {
     const switched=D?.mode!==state.mode;
+    if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
     D = state;
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
@@ -233,7 +234,7 @@
     }
     $('local').innerHTML = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v4.6.0</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v4.6.1</span></button>';
     window.updates46.sidebar();
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
@@ -258,15 +259,14 @@
       $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">仅使用本地收盘日线 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
       return;
     }
-    const quotes = D.quotes.filter(q => q.time);
-    const stamp = quotes.map(q => q.time).sort().at(-1);
+    const stamp = (D.opening?.rows||D.quotes).map(q=>q.time||q.closeTime).filter(Boolean).sort().at(-1);
     const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
     120000;
-    const status = live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示';
+    const status = D.opening?.label || (live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示');
     const running=D.jobs.includes('replay32')?'正在逐日核对历史池和日线':D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('calendar31')?'正在统计历史覆盖':D.jobs.includes('joint30')?'正在核对联合回测数据':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     $('footer').innerHTML =
       `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
-   <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':'最新报价　'+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':'等待数据'))}</span>
+   <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':(D.opening?'盘前数据　':'最新报价　')+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':'等待数据'))}</span>
    ${D.jobs.includes('sweep')?btn('nav','扫描进度','link','','sweep'):D.jobs.some(k=>['refresh','tick','scan','market','detail'].includes(k))?btn('stop','停止更新','link'):''}<span class="flex smallGap">${icon('database',13)} 本地存储</span><span>监测规则　${D.rules.filter(r=>r.enabled).length+D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length}</span>`;
   }
 
@@ -424,12 +424,18 @@
   }
   function home() {
     const calendarHint=live()&&D.calendar.notice?'<div class="line"><small>'+esc(D.calendar.notice)+'</small>'+more('center17','交易日历')+'</div>':'';
-    if (live() && !stocks.length) return calendarHint+warn(esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。')+noData();
+    const opening=window.opening461.panel();
+    if (live() && !stocks.length) {
+      if (opening) return opening+calendarHint;
+      const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
+        : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
+      return calendarHint+warn(notice)+noData();
+    }
 
     const intro=live()||D.preferences35?.guide41?'':panel(
       '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
       btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
-    return intro+calendarHint+closeNotice()+indices()+breadth() + `<div class="grid">
+    return opening+intro+calendarHint+closeNotice()+indices()+breadth() + `<div class="grid">
  ${panel(top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+pickTable(filter('home',D.picks).slice(0,5),true),'picks')}
  ${panel(top('监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')+alertList())}</div>
  <div class="grid">${panel(top('板块热度',more('sector'),'grid')+heat())}
@@ -449,12 +455,14 @@
   }
 
   function market() {
+    const opening=window.opening461.panel();
+    if (opening&&!stocks.length) return opening;
     const list = sectorFilter ? (sectors().find(s => s.name === sectorFilter)?.list || []) : [...stocks];
     const get = q => sort === 'change' ? ratio(q) : q[sort];
     list.sort((a, b) => (ascending ? 1 : -1) * (get(a) - get(b)));
     const sortBtn = (key, label) => btn('sort', label + (sort === key ? (ascending ? ' ↑' : ' ↓') : ''), '', '',
       key);
-    return indices() +
+    return opening+indices() +
       `<div class="toolbar"><h2>${sectorFilter?esc(sectorFilter):'沪深股票'}</h2>
  ${sectorFilter?btn('sector','清除板块筛选','link','close',''):''}
  <span class="dim">共 ${list.length} 只</span><div class="grow"></div>
@@ -728,7 +736,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 4.6.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 4.6.1　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>策略评分来自量价、趋势、板块和市场情绪等规则，仅供个人研究。模拟价格为虚构示例。软件不会连接券商或发出交易指令。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -769,6 +777,9 @@
     const need = live() && refresh;
     const revision = ++detailRevision;
     if (!Q[code]) {
+      if (D.opening?.rows.some(r=>r.code===code&&(r.time||r.close||r.halt||!refresh))) {
+        return window.opening461.detail(code);
+      }
       if (!need) return toast('未找到股票');
       modal('获取行情', empty('正在查询 ' + esc(code) + '…'));
       detailCode = code;
@@ -872,10 +883,12 @@
 
   function search() {
     const v = $('query').value.trim().toUpperCase();
+    const refs = !D.opening||!v ? [] : D.opening.rows.filter(r=>!Q[r.code]&&(r.time||r.close||r.halt)
+      && [r.code,r.name].some(x=>x?.toUpperCase().includes(v))).slice(0,8);
     const list = (v ? D.quotes.filter(q => [q.code, q.name, q.initials].some(s => s?.toUpperCase().includes(
       v))) : D.watch.map(w => Q[w.code])).slice(0, 8);
-    const load = live() && /^(00[0123]|30[01]|60[0135]|68[89])\d{3}$/.test(v) && !Q[v];
-    popup($('search').getBoundingClientRect(), (list.map(q =>
+    const load = live() && /^(00[0123]|30[01]|60[0135]|68[89])\d{3}$/.test(v) && !Q[v] && !refs.some(r=>r.code===v);
+    popup($('search').getBoundingClientRect(), (refs.map(r=>`<button data-code="${esc(r.code)}">${esc(r.name||r.code)} <small>${esc(r.code)}</small><span class="grow"></span>盘前数据</button>`).join('')+list.map(q =>
         `<button data-code="${q.code}">${esc(q.name)} <small>${q.code}</small><span class="grow"></span>${num(ratio(q))}</button>`
         ).join('') +
       (load ? `<button data-code="${v}">联网查询 ${v}</button>` : '')) || empty(live() ? '输入沪深六位代码查询未载入股票' :
@@ -891,6 +904,14 @@
   }
   async function handle(a, v, el) {
     switch (a) {
+      case 'op461Filter':
+      case 'op461Prev':
+      case 'op461Next': return window.opening461.move(a,v);
+      case 'op461Detail': return window.opening461.detail(v);
+      case 'op461Chart': return detail(v,false);
+      case 'op461Update':
+        detailCode=v;
+        return call('load',{code:v});
       case 'detail':return detail(v,true,el.dataset.style);
       case 'studyStatus': return selectStudyStatus(v);
       case 'sweep':
@@ -1260,7 +1281,9 @@
       multi.receive(msg);
       lab.receive(msg);
       if(msg.state&&page==='archive'&&msg.state.scan?.status==='complete'&&msg.state.report?.date!==document.querySelector('[data-archive-filter=date]')?.value&&msg.message)desk.loadArchive();
-      if (msg.detail === detailCode && detailCode) detail(msg.detail, false).catch(e => toast(e.message));
+      const preview=$('overlay').querySelector('[data-op461]')?.dataset.op461;
+      if (preview && msg.state && !window.opening461.detail(preview)) closeModal();
+      if (!preview && msg.detail === detailCode && detailCode) detail(msg.detail, false).catch(e => toast(e.message));
       if (msg.message && detailCode && !Q[detailCode] && !D.jobs.includes('detail')) closeModal();
     });
     try {

@@ -29,9 +29,11 @@ from radar import (
     lab39,
     maintenance,
     native41,
+    opening461,
     paper16,
     plan19,
     pool32,
+    quality30,
     safety41,
     scanner,
     schedule31,
@@ -122,6 +124,9 @@ class Bridge(QObject):
         self.plus = service27.Desk(self)
         self.last_date = str(now().date())
         self.close_schedule = CloseSchedule()
+        self.opening = opening461.Board([*INDICES, *UNIVERSE])
+        self.bell = opening461.Schedule(now())
+        self.last_opening = opening461.stage(now())
         self.last_tick = 0
         self.last_phase = phase(now())
         self.last_snapshot = 0
@@ -152,6 +157,7 @@ class Bridge(QObject):
     def context(self):
         return dict(
             jobs=list(self.jobs),
+            opening=self.opening.view(self.core, now()),
             hasTray=self.window.has_tray,
             platform="Windows" if host45.WINDOWS else "Linux",
             calendar=trading.describe(now().date()),
@@ -200,9 +206,18 @@ class Bridge(QObject):
         self.plus.poll(t)
         self.minutes.poll(t)
         period = phase(t)
+        opening = opening461.stage(t)
         # Expire cached picks even if the network stalls or automatic updates are disabled.
-        if period != self.last_phase or (period == LIVE and time.monotonic() - self.last_snapshot >= 15):
+        if (
+            period != self.last_phase
+            or (opening and opening != self.last_opening)
+            or (
+                (period == LIVE or opening == opening461.CALL)
+                and time.monotonic() - self.last_snapshot >= 15
+            )
+        ):
             self.last_phase = period
+            self.last_opening = opening
             self.send(state=self.snapshot())
         if (
             not core.config["auto"]
@@ -218,7 +233,14 @@ class Bridge(QObject):
             self.send(message="已恢复运行，正在刷新关注行情与日线")
             self.launch("refresh")
             return
-        if period == LIVE and time.monotonic() - self.last_tick >= core.config["interval"]:
+        if (period == LIVE or opening) and not busy and "tick" not in self.jobs:
+            due = self.bell.due(t)
+            if due:
+                self.launch("tick" if due == "tick" else "refresh", retry=due == "retry")
+                return
+        if (
+            period == LIVE or (not busy and opening in (opening461.CALL, opening461.WAIT))
+        ) and time.monotonic() - self.last_tick >= core.config["interval"]:
             self.launch("tick")
         if not busy and self.close_schedule.due(t):
             self.launch("refresh", retry=self.close_schedule.day == today)
@@ -239,6 +261,7 @@ class Bridge(QObject):
 
     def stop(self, *, switching=False):
         self.capture_pool(now(), notify=False)
+        self.bell.cancel()
         for token in self.jobs.values():
             token.set()
         if "sweep" in self.jobs:
@@ -417,15 +440,29 @@ class Bridge(QObject):
         excluded = {w["code"] for w in data["watch"] if w["group"] == "黑名单"}
         config = core.config.copy()
         token = threading.Event()
-        self.jobs[name] = token
         t = now()
         closing = name == "refresh" and phase(t) == CLOSED
         if closing:
             if retry and self.close_schedule.pending:
                 codes = sorted(self.close_schedule.pending)
             self.close_schedule.begin(t, codes)
+        elif retry and self.bell.pending:
+            codes = [c for c in codes if c in self.bell.pending]
+        period = opening461.stage(t)
+        preview = {} if period and name in ("tick", "detail", "refresh") else None
+        previous = str(trading.previous_session(t.date()))
+        if preview is not None:
+            shown = [*self.opening.codes, code] if name == "detail" else codes
+            self.opening.prepare(core, t, shown)
+            halted = self.opening.halted
+        else:
+            halted = quality30.trading_halts(
+                core.db.connection, [code] if name == "detail" else codes, t
+            )
+        self.jobs[name] = token
         if name in ("tick", "refresh"):
             self.last_tick = time.monotonic()
+            self.bell.begin(t, name, [c for c in codes if c not in halted], token, retry=retry)
         recent_list = (
             self.market_list
             if self.list_time and 0 <= (t - datetime.fromisoformat(self.list_time)).total_seconds() < 300
@@ -465,28 +502,66 @@ class Bridge(QObject):
                     selected = ["sh000300", *selected]
                 if name == "detail":
                     selected = [code]
-                quotes = feeds.fetch_quotes(selected)
-                post("quotes", quotes)
+                quote_error = ""
+                try:
+                    quotes = (
+                        feeds.fetch_quotes(selected, preview=preview)
+                        if preview is not None
+                        else feeds.fetch_quotes(selected)
+                    )
+                except feeds.FeedError as exc:
+                    if name == "detail" and code in halted:
+                        raise feeds.FeedError(f"{halted[code]} · {exc}") from exc
+                    if preview is None or name == "tick":
+                        raise
+                    # A missing morning snapshot need not prevent reading last session's bars.
+                    quotes, quote_error = [], str(exc)
+                    post("warning", quote_error)
+                if preview is not None:
+                    post("preview", preview)
+                if quotes:
+                    post("quotes", quotes)
                 good = {q["code"]: q for q in quotes}
+                received = good.keys() | (preview or {}).keys()
+                missing = set(selected) - received
+                known = len(missing.intersection(halted))
+                summary = f"已收到 {len(received)} / {len(selected)} 条" + (
+                    "盘前数据" if preview is not None else "报价"
+                )
+                if known:
+                    summary += f" · {known} 项登记停牌或退市"
+                if len(missing) > known:
+                    summary += f" · {len(missing) - known} 项报价缺失"
+                if name == "refresh" and retry and not closing:
+                    summary = "开盘补查 · " + summary
                 if name == "tick":
-                    missing = len(selected) - len(good)
-                    suffix = f" · {missing} 项报价缺失" if missing else ""
-                    post("done", f"已收到 {len(good)} / {len(selected)} 条报价" + suffix)
+                    post("done", summary)
                     return
-                todo = [c for c in selected if c in good]
+                todo = [c for c in selected if c in good or preview is not None]
                 failures = 0
                 for i, c in enumerate(todo, 1):
+                    if preview is not None:
+                        current = now()
+                        if current.date() != t.date() or opening461.stage(current) != period:
+                            break
                     if token.wait(0.42 if name != "detail" else 0):
                         return
                     post("progress", f"正在获取日线  {i} / {len(todo)}")
                     try:
                         rows = feeds.fetch_history(c, include_source=True)
-                        post("bars", (c, rows, good[c], closing))
+                        if preview is not None:
+                            rows = [r for r in rows if r["date"] <= previous]
+                        if rows:
+                            post("bars", (c, rows, good.get(c, {}), closing))
+                        else:
+                            failures += 1
                     except feeds.FeedError:
                         failures += 1
+                        if quote_error and failures == i and i >= 2:
+                            break
                         if name == "detail":
-                            post("warning", "报价已载入，未取到日线")
-                    if (c in INDICES or name == "detail") and not token.is_set():
+                            post("warning", "未取到日线，已保留缓存")
+                    if (c in INDICES or name == "detail") and c in good and not token.is_set():
                         try:
                             post("intra", (c, feeds.fetch_intraday(c)))
                         except feeds.FeedError:
@@ -494,13 +569,11 @@ class Bridge(QObject):
                     if i % 20 == 0:
                         post("partial")
                 suffix = f" · {failures} 项日线缺失" if failures else ""
-                if len(good) < len(selected):
-                    suffix += f" · {len(selected) - len(good)} 项报价缺失"
+                if quote_error:
+                    summary = quote_error + " · 已尝试单独读取上次收盘"
                 post(
                     "done",
-                    code
-                    if name == "detail"
-                    else f"已收到 {len(good)} / {len(selected)} 条报价" + suffix,
+                    code if name == "detail" else summary + suffix,
                 )
             except Exception as e:
                 post("error", str(e) or "网络请求失败")
@@ -536,6 +609,10 @@ class Bridge(QObject):
                 self.services.receive(name, event, arg, token)
             elif name == "sweep":
                 self.sweep_event(event, arg)
+            elif event == "preview":
+                self.opening.receive(arg, now())
+                if name != "tick":
+                    self.send(state=self.snapshot())
             elif event in ("market", "quotes"):
                 self.notify(core.accept(arg, evaluate=event == "quotes"))
                 if event == "quotes":
@@ -571,6 +648,14 @@ class Bridge(QObject):
                     else:
                         series.append(bar)
                 core.save_bars(code, series)
+                self.opening.dirty = True
+                if self.bell.active is token and any(
+                    row["date"] == str(trading.previous_session(t.date())) and row["finalized"]
+                    for row in reversed(series)
+                ):
+                    self.bell.received(token, code)
+                if not q:
+                    return
                 self.notify(core.observe(code))
                 self.notify(watch18.observe(core, code))
                 self.plus.observe([code])
@@ -594,6 +679,10 @@ class Bridge(QObject):
                 self.send(progress=arg)
             else:
                 del self.jobs[name]
+                opening_job = self.bell.active is token
+                self.bell.finish(token, now())
+                if opening_job and core.config["auto"] and self.bell.next_at:
+                    arg += f" · {self.bell.next_at:%H:%M:%S} 补查 {len(self.bell.pending)} 项"
                 if name == "refresh" and self.close_schedule.day == str(now().date()):
                     self.close_schedule.finish(now())
                 if event == "error":
@@ -616,6 +705,7 @@ class Bridge(QObject):
         except Exception as exc:
             traceback.print_exc()
             token.set()
+            self.bell.finish(token, now())
             self.jobs.pop(name, None)
             if name == "sweep":
                 core.scan_busy = False
@@ -860,6 +950,7 @@ class Bridge(QObject):
                     self.send(scan=self.scan)
                 return encode(self.context())
             if op == "stop":
+                self.bell.cancel()
                 # Footer "stop" cancels price downloads only. A backup, data repair,
                 # or signal snapshot owns its own completion and cancellation path.
                 for name in ("refresh", "tick", "scan", "market", "detail"):
@@ -1065,9 +1156,15 @@ def run():
         try:
             raw = update46.latest(host45.WINDOWS, threading.Event())
             signed = update46.read_manifest(raw, host45.WINDOWS)
-            print("StockRadar", safety41.VERSION, "GitHub", signed["version"],
-                  signed["commit"], "Ed25519 OK",
-                  "有新版本" if update46.newer(signed["version"]) else "无更高版本")
+            print(
+                "StockRadar",
+                safety41.VERSION,
+                "GitHub",
+                signed["version"],
+                signed["commit"],
+                "Ed25519 OK",
+                "有新版本" if update46.newer(signed["version"]) else "无更高版本",
+            )
             return 0
         except (ValueError, OSError) as err:
             print("检查未完成", err, file=sys.stderr)
@@ -1125,9 +1222,7 @@ def run():
         # Keep native Qt buttons consistent with the Chinese desktop, including
         # on machines using a non-Chinese Windows display language.
         translator = QTranslator(app)
-        if translator.load(
-            "qtbase_zh_CN", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-        ):
+        if translator.load("qtbase_zh_CN", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
             app.installTranslator(translator)
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = QLockFile(str(HOME / "stockradar.lock"))

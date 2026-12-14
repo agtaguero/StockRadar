@@ -100,6 +100,18 @@ def _events(db, codes):
     return result
 
 
+def trading_halts(db, codes, clock):
+    """Only report locally documented halts. Missing quotes alone prove nothing."""
+    day = str(clock.date())
+    result = {}
+    for offset in range(0, len(codes), _CHUNK):
+        for code, events in _events(db, codes[offset : offset + _CHUNK]).items():
+            rule = _excluded(events, [day], {}, clock, code, False).get(day, "")
+            if rule.startswith(("停牌", "退市")):
+                result[code] = rule
+    return result
+
+
 def _load(core, codes, days, checked):
     """Seek into each symbol's indexes. Never load all prior bars or financial releases."""
     db = core.db.connection

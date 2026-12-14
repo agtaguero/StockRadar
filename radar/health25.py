@@ -7,7 +7,7 @@ from . import feeds, sources17
 
 _lock = threading.Lock()
 _cross = {}
-_FIELDS = ("checked", "total", "matched", "conflicts", "missing", "delayed")
+_FIELDS = ("checked", "total", "matched", "conflicts", "missing", "delayed", "preopen")
 
 
 def crosscheck(codes: list[str]) -> dict:
@@ -58,7 +58,7 @@ def report() -> str:
             [
                 f"最近一次腾讯与新浪核价　{check['checked']}",
                 f"共 {check['total']} 个，一致 {check['matched']}，冲突 {check['conflicts']}，"
-                f"缺失 {check['missing']}，时间差或过期 {check['delayed']}。",
+                f"缺失 {check['missing']}，时间差或过期 {check['delayed']}，盘前参考 {check['preopen']}。",
             ]
         )
     else:

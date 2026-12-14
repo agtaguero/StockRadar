@@ -1,4 +1,4 @@
-# 观潮 StockRadar 4.6.0
+# 观潮 StockRadar 4.6.1
 
 面向沪深 A 股的本地桌面研究工具。在同一台电脑上看行情、设提醒、筛选股票、验证策略和复盘交易。支持 Windows 与 Linux，核心功能无需注册。
 
@@ -14,20 +14,22 @@
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-windows-x64-Guide.pdf) |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/stockradar_4.6.0_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/stockradar_4.6.1_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-Guide.pdf) |
 
 - **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
-- **Linux**　在下载目录运行 `sudo apt install ./stockradar_4.6.0_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
+- **Linux**　在下载目录运行 `sudo apt install ./stockradar_4.6.1_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v4.6.0/StockRadar-4.6.0-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ## 第一次打开
 
 1. **先试模拟行情**　搜索一只股票，点开日 K。滚轮在指针位置缩放，按住左键平移，双击复位。
 2. **切换到联网行情**　点右上角行情模式，获取行情，核对报价时间与来源。两种模式的自选、账本和提醒互相独立。
 3. **建立自己的观察列表**　把候选加入自选，按需开启重点监测。随时按 **Ctrl + K** 找功能，按 **F1** 看当前页面的说明。
+
+**早上打开时**，在市场总览核对上次收盘日期。09:15 起可查看集合竞价参考，09:25 起显示已核验的开盘成交。已开启自动刷新的联网库会在 09:30 后同步报价和日线。参考数据不触发交易信号。[查看时段和数据口径](docs/trading.md)
 
 ![观潮市场总览，使用模拟行情](docs/images/overview.png)
 

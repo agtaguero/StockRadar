@@ -161,9 +161,9 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
     const info=!live()?empty('切换到联网行情后，可独立核对腾讯和新浪的带日期报价。',btn('switch','切换到联网行情','btn','','live')):
        busy('crosscheck')?empty('正在查询两个独立报价源…'):!c?empty('优先核对指数和关注标的，再补充本地样本，最多 80 个。核验不会修改行情或触发提醒。'):
        c.error?warn(esc(c.error)):`<div class="pad stack">${stats([['报价一致',c.matched],['存在冲突',c.conflicts],['时间差或过期',c.delayed],['缺少数据',c.missing]])}
-       <small>核对于 ${esc(c.checked)}　·　${c.total} 个标的。结果仅供核实，重要报价请向券商确认。</small>${(c.errors||[]).map(e=>warn(esc(e))).join('')}</div>`+
+       <small>核对于 ${esc(c.checked)}　·　${c.total} 个标的。${c.preopen?esc(c.preopen)+' 项仅有盘前参考。':''}结果仅供核实，重要报价请向券商确认。</small>${(c.errors||[]).map(e=>warn(esc(e))).join('')}</div>`+
        table(['标的','腾讯证券','新浪财经','核验结果','~原因'],c.rows.map(r=>row('',[esc(r.name||r.code)+`<div class="stockcode">${esc(r.code)}</div>`,
-          quote(r.tencent),quote(r.sina),tag(r.status,r.status==='一致'?'good':'wait'),'~<span class="srReason">'+esc(r.reason)+'</span>'])));
+          window.opening461.comparison(r,'tencent')||quote(r.tencent),window.opening461.comparison(r,'sina')||quote(r.sina),tag(r.status,r.status==='一致'?'good':'wait'),'~<span class="srReason">'+esc(r.reason)+'</span>'])));
     return panel(top('报价交叉核验',live()&&!busy('crosscheck')?btn('crosscheck','开始核验','primary','refresh'):'','market')+info)
         +panel(top('本次运行的异常记录',tag(faults.length+' 条'),'activity')+
         (faults.length?`<div class="pad stack">${faults.map(f=>`<div><small>${esc(f.time)}　</small>${esc(f.detail)}</div>`).join('')}</div>`:empty('暂无异常记录')));

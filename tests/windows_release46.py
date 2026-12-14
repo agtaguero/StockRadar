@@ -194,9 +194,16 @@ def windows_test(folder, version, proof):
             tests / "windows_suite45.py",
             "test_update46",
             "test_publishing46",
+            *(["test_opening461"] if (tests / "test_opening461.py").is_file() else []),
             cwd=installed,
         )
-    for test in ("desktop_release45", "desktop_update46", "desktop_chart451", "windows_payload45"):
+    for test in (
+        "desktop_release45",
+        "desktop_update46",
+        "desktop_chart451",
+        "desktop_opening461",
+        "windows_payload45",
+    ):
         if not (tests / (test + ".py")).is_file():
             continue
         print("Testing", test, flush=True)

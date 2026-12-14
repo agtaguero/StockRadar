@@ -10,7 +10,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from . import sources17
+from . import opening461, sources17
 from .timing import CST, STALE, now, quality
 from .trading import is_session, previous_session
 
@@ -125,7 +125,38 @@ def _quote(symbol, name, price, prev, op, high, low, volume, amount, stamp, sour
     )
 
 
+class _Page(dict):
+    """Validated ticks and display references have separate destinations."""
+
+    def __init__(self):
+        super().__init__()
+        self.references = {}
+
+    def read(
+        self, symbol, name, price, prev, op, high, low, volume, amount, stamp, source, bid=None, ask=None
+    ):
+        if stamp.time() < opening461.OPEN:
+            code = symbol if symbol in _INDICES else symbol[2:]
+            if all(_number(x) == 0 for x in (op, high, low, volume, amount)):
+                ref = opening461.reference(code, name, source, stamp, prev, bid, ask)
+                if ref:
+                    self.references[symbol] = ref
+                return
+            # Do not treat a feed's indicative last price as an execution.
+            if stamp.time() < opening461.MATCH:
+                return
+        row = _quote(symbol, name, price, prev, op, high, low, volume, amount, str(stamp), source)
+        if stamp.time() < opening461.OPEN:
+            self.references[symbol] = opening461.reference(
+                row["code"], name, source, stamp, prev, trade=row
+            )
+            if not row["volume"]:
+                return
+        self[symbol] = row
+
+
 def _parse_quotes(text, symbols, sina):
+    rows = _Page()
     pattern = ("hq_str_" if sina else "v_") + r'([a-z]{2}[0-9]{6})="([^"\n]*)"'
     for symbol, body in re.findall(pattern, text):
         if symbol not in symbols or not body:
@@ -136,8 +167,20 @@ def _parse_quotes(text, symbols, sina):
                 stamp = datetime.strptime(f[30] + " " + f[31], "%Y-%m-%d %H:%M:%S")
                 # Sina's Shanghai index quote uses lots, unlike its Shenzhen index and stocks.
                 volume = _number(f[8]) * (100 if symbol in _INDICES and symbol.startswith("sh") else 1)
-                row = _quote(
-                    symbol, f[0], f[3], f[2], f[1], f[4], f[5], volume, f[9], str(stamp), "新浪财经"
+                rows.read(
+                    symbol,
+                    f[0],
+                    f[3],
+                    f[2],
+                    f[1],
+                    f[4],
+                    f[5],
+                    volume,
+                    f[9],
+                    stamp,
+                    "新浪财经",
+                    f[6],
+                    f[7],
                 )
             else:
                 f = body.split("~")
@@ -147,7 +190,7 @@ def _parse_quotes(text, symbols, sina):
                 trade = f[35].split("/")
                 # Field 35 carries turnover in yuan. Field 37 is rounded to 10,000 yuan.
                 amount = trade[2] if len(trade) == 3 and trade[2] else _number(f[37]) * 10000
-                row = _quote(
+                rows.read(
                     symbol,
                     f[1],
                     f[3],
@@ -157,12 +200,14 @@ def _parse_quotes(text, symbols, sina):
                     f[34],
                     _number(f[6]) * 100,
                     amount,
-                    str(stamp),
+                    stamp,
                     "腾讯证券",
+                    f[9],
+                    f[19],
                 )
         except _BAD_DATA:
             continue
-        yield symbol, row
+    return rows
 
 
 def _providers(kind):
@@ -203,9 +248,9 @@ def _east_data(payload):
     return payload["data"]
 
 
-def _east_quotes(symbols):
+def _east_quotes(symbols, *, batch=False):
     ids = {_secid(s): s for s in symbols}
-    if len(ids) == 1:
+    if len(ids) == 1 and not batch:
         key = next(iter(ids))
         url = _EAST + f"stock/get?secid={key}&fltt=2&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f86"
         data = _east_data(json.loads(_get(url)))
@@ -232,7 +277,7 @@ def _east_quotes(symbols):
         items = _east_data(payload)["diff"]
         if isinstance(items, dict):
             items = items.values()
-    result = {}
+    result = _Page()
     for row in items:
         try:
             symbol = ids[f"{row['f13']}.{row['f12']}"]
@@ -240,7 +285,7 @@ def _east_quotes(symbols):
             if type(epoch) is not int or not 1_000_000_000 <= epoch < 10_000_000_000:
                 continue
             stamp = datetime.fromtimestamp(epoch, CST).replace(tzinfo=None)
-            result[symbol] = _quote(
+            result.read(
                 symbol,
                 row["f14"],
                 row["f2"],
@@ -250,7 +295,7 @@ def _east_quotes(symbols):
                 row["f16"],
                 _number(row["f5"]) * 100,
                 row["f6"],
-                str(stamp),
+                stamp,
                 _NAMES[2],
             )
         except _BAD_DATA:
@@ -263,7 +308,7 @@ def _usable(q, clock):
     if stamp > clock or not is_session(stamp.date()):
         return False
     if is_session(clock.date()) and (9, 15) <= (clock.hour, clock.minute) < (9, 30):
-        return stamp.date() == clock.date() and (stamp.hour, stamp.minute) >= (9, 15)
+        return stamp.date() == clock.date() and stamp.time() >= opening461.MATCH and q["volume"] > 0
     return q["volume"] > 0 and quality(q, clock, "live") != STALE
 
 
@@ -273,45 +318,58 @@ def _fallback_rank(q, clock):
 
 
 def _page(symbols, provider, *, clock=None):
+    batch = False
+
     def load():
+        nonlocal batch
         if provider == 2:
             try:
-                return _east_quotes(symbols)
+                return _east_quotes(symbols, batch=batch)
+            except FeedError as exc:
+                # Reuse the one bounded transient retry. Retain TLS, rate limits and symbol checks.
+                batch = len(symbols) == 1 and getattr(exc.__cause__, "code", 0) in (500, 502, 504)
+                raise
             except _BAD_DATA as exc:
                 raise FeedError("报价缺失或格式异常") from exc
         body = _get(_QUOTES[provider] + ",".join(symbols))
-        return dict(_parse_quotes(body, symbols, provider))
-
-    if clock is None:
-        return sources17.observe(provider, "报价", load)
+        return _parse_quotes(body, symbols, provider)
 
     def usable(rows):
         received = now()
-        return any(_usable(q, received) for q in rows.values())
+        if any(_usable(q, received) for q in rows.values()):
+            return True
+        if opening461.stage(received) and (
+            any(opening461.visible(item, received) for item in rows.references.values())
+            or any(quality(q, received, "live") != STALE for q in rows.values())
+        ):
+            return "盘前参考"
+        if rows or rows.references:
+            return "时效不符"
+        return False
 
     return sources17.observe(
         provider,
         "报价",
         load,
-        retry=True,
-        quote_day=clock.date(),
+        retry=clock is not None or provider == 2,
+        quote_day=clock.date() if clock else None,
         valid=usable,
     )
 
 
-def fetch_quotes(codes: list[str]) -> list[dict]:
+def fetch_quotes(codes: list[str], *, preview=None) -> list[dict]:
     """Prefer valid snapshots in each session, retaining older ticks only for browsing."""
     result, errors = [], []
     for batch in _batches(codes):
         clock = now()
-        found, older = {}, {}
+        found, older, covered = {}, {}, set()
         failed = False
         providers = _providers("报价")
         if not providers:
             errors.append("报价服务商均已暂停请求，请在限流结束后再试")
             break
         for provider in providers:
-            missing = [s for s in batch if s not in found]
+            missing = [s for s in batch if s not in found and s not in covered]
             if not missing:
                 break
             try:
@@ -322,9 +380,31 @@ def fetch_quotes(codes: list[str]) -> list[dict]:
                 continue
             recovered = False
             clock = now()
+            if preview is not None:
+                for symbol, item in getattr(rows, "references", {}).items():
+                    ref = opening461.visible(item, clock)
+                    if not ref:
+                        continue
+                    opening461.merge(preview, ref, clock)
+                    period = opening461.stage(clock)
+                    if (
+                        period == opening461.BEFORE
+                        or "matched" in ref
+                        or "indicative" in ref
+                        or period == opening461.CALL
+                        and symbol in _INDICES
+                    ):
+                        covered.add(symbol)
+                        recovered = True
             for symbol, q in rows.items():
                 stamp = datetime.fromisoformat(q["time"])
                 if stamp > clock or not is_session(stamp.date()):
+                    continue
+                # A desktop preview can only return confirmed previous closes to the quote store.
+                if preview is not None and opening461.stage(clock):
+                    if quality(q, clock, "live") == STALE:
+                        continue
+                elif stamp.time() < opening461.OPEN and not opening461.stage(clock):
                     continue
                 if not _usable(q, clock):
                     if symbol not in older or _fallback_rank(q, clock) > _fallback_rank(
@@ -339,10 +419,12 @@ def fetch_quotes(codes: list[str]) -> list[dict]:
         for symbol, row in older.items():
             found.setdefault(symbol, row)
         result.extend(found[s] for s in batch if s in found)
-    if codes and not result:
+    if codes and not result and not preview:
         if errors:
             raise FeedError("未能取得有效报价。" + "；".join(errors[: len(_NAMES)]))
-        raise FeedError("无有效报价，请检查代码、停牌状态或本机日期。")
+        if period := opening461.stage(now()):
+            raise FeedError(f"{period} · 暂无可用报价，请在开盘后再试或检查行情源。")
+        raise FeedError("行情源已响应，但未返回有效报价。请核对代码、报价日期或数据完整性。")
     return result
 
 
@@ -360,12 +442,18 @@ def fetch_quote_pairs(codes: list[str]) -> tuple[list[dict], list[str]]:
             pages.append(page)
         for symbol in batch:
             tencent_row, sina_row = (page.get(symbol) for page in pages)
+            references = {
+                key: item
+                for key, page in zip(("tencent", "sina"), pages, strict=True)
+                if (item := opening461.visible(getattr(page, "references", {}).get(symbol), now()))
+            }
             result.append(
                 dict(
                     code=symbol if symbol in _INDICES else symbol[2:],
                     name=(tencent_row or sina_row or {}).get("name", ""),
                     tencent=tencent_row,
                     sina=sina_row,
+                    references=references,
                 )
             )
     return result, errors
@@ -375,7 +463,8 @@ def _daily(rows, sina):
     if not isinstance(rows, list) or not rows:
         raise ValueError("缺少日线")
     bars = {}
-    today = now().date()
+    clock = now()
+    today = clock.date()
     for row in rows:
         if sina:
             day, op, high, low, close, volume = (
@@ -387,11 +476,20 @@ def _daily(rows, sina):
         day = _iso_day(day)
         if day.year < 1990 or day > today or not is_session(day):
             raise ValueError("日线日期无效")
+        if (
+            day == today
+            and opening461.stage(clock)
+            and all(_number(x) == 0 for x in (op, high, low, close, volume))
+        ):
+            # Some history sources append an empty current day before the first match.
+            continue
         day = day.isoformat()
         if day in bars:
             raise ValueError("日线日期重复")
         op, high, low, close = _ohlc(op, high, low, close)
         bars[day] = dict(date=day, open=op, high=high, low=low, close=close, volume=int(_number(volume)))
+    if not bars:
+        raise ValueError("缺少已形成的日线")
     return [bars[d] for d in sorted(bars)]
 
 
@@ -650,6 +748,8 @@ def iter_market() -> Iterator[list[dict]]:
             except _BAD_DATA:
                 continue
         if not batch:
+            if period := opening461.stage(now()):
+                raise FeedError(f"{period} · 沪深列表尚无完整成交报价，请先查看盘前行情，开盘后再试")
             raise FeedError(f"新浪全 A 第 {page} 页无有效新报价")
         yield batch
         if len(rows) < _PAGE_SIZE:

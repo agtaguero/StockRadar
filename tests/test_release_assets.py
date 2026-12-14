@@ -60,7 +60,7 @@ class ReleaseResources(unittest.TestCase):
 
     def test_current_plan_is_indexed_and_packaged(self):
         script = (ROOT / "packaging/build-linux.sh").read_text(encoding="utf-8")
-        version = VERSION.rsplit(".", 1)[0]
+        version = VERSION.removesuffix(".0")
         index = (ROOT / "docs/ROADMAP.md").read_text(encoding="utf-8")
         self.assertIn("docs/ROADMAP.md", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertIn("AGENTS.md", script)
