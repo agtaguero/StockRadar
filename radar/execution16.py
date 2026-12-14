@@ -186,6 +186,25 @@ def _reject(error):
     )
 
 
+def match_tick(quote, *, sell_qty=None, budget=None, costs=None):
+    """Match an already time-checked continuous-session quote without inventing a daily bar."""
+    try:
+        code = quote["code"]
+        minimum(code)
+        _check_name(quote["name"])
+        price, prev = _fen(quote["price"]), _fen(quote["prev"])
+        if not price or not prev or not quote["name"] or quote.get("suspended"):
+            raise ValueError("报价无效或停牌")
+        sell = sell_qty is not None
+        if sell == (budget is not None):
+            raise ValueError("须指定买入预算或可卖股数")
+        fill = _fill(code, sell, price, prev, costs, sell_qty, budget, sell_qty)
+        fill["quote"] = fill.pop("open")
+        return fill
+    except (KeyError, TypeError, ValueError) as exc:
+        return {"ok": False, "reason": str(exc).replace("开盘", "盘中")}
+
+
 def match(
     code,
     side,

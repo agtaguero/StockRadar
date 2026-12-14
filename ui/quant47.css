@@ -1,0 +1,52 @@
+/* Keep the experiment layout legible at 1024×720 and in compact navigation. */
+#quant47View .q47-header { display:grid; gap:9px }
+#quant47View .q47-header h2 { font-size:19px; letter-spacing:.04em }
+#quant47View .q47-header .sr-hint { font-size:13px }
+#quant47View .q47-mark {
+  display:inline-flex; align-items:center; gap:7px; padding:4px 10px;
+  color:#90c5ff; font-weight:600; font-size:12px; border-radius:6px; background:#203956;
+}
+#quant47View .q47-mark::before { content:''; width:6px; height:6px; border-radius:50%;background:currentColor }
+#quant47View .q47-mark.demo { color:#f4c477;background:#423425 }
+#quant47View .q47-setup,#quant47View .q47-hero { background:linear-gradient(118deg,#172942,#111d2f 65%) }
+#quant47View .q47-form { display:grid; gap:17px;margin:0 }
+#quant47View .q47-grid { display:grid; grid-template-columns:1fr 1.25fr 1.25fr; gap:16px }
+#quant47View .q47-grid.risks, #quant47View .q47-numbers {grid-template-columns:repeat(4,minmax(0,1fr))}
+#quant47View .q47-manual[hidden] { display:none }
+#quant47View .sr-field input, #quant47View .sr-field select { background-color:#0e1826 }
+#quant47View .q47-hints { display:grid;grid-template-columns:1fr 1fr;gap:22px }
+#quant47View .q47-hints b { display:block;font-size:13px;margin-bottom:5px }
+#quant47View .q47-rules p { margin:7px 0;color:#acc1da;font-size:13px;line-height:1.75 }
+#quant47View .q47-days { display:grid; grid-template-columns:repeat(5,minmax(0,1fr));gap:7px }
+#quant47View .q47-days>div {
+  display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  padding:7px 11px;background:#121c2c;border-top:3px solid #374961;color:#a0b5d3;border-radius:3px;
+}
+#quant47View .q47-days small {font-size:12px}
+#quant47View .q47-days strong {font-size:13px}
+#quant47View .q47-days .done {background:#133334;border-color:#38bcae;color:#85ded4}
+#quant47View .q47-days .today {background:#1a3354;border-color:#589fff;color:#b1d3ff}
+#quant47View .q47-list, #quant47View .q47-confirm {background:#0c1727;border-radius:8px;padding:12px 15px;display:grid;gap:5px;font-size:13px;user-select:text}
+#quant47View .q47-confirm {border:1px solid #7b603a;color:var(--gold)}
+#quant47View .q47-curve {padding-top:11px;border-top:1px solid var(--line);font-size:13px}
+#quant47View .q47-curve svg {display:block;width:100%;max-height:240px;margin:6px auto 0}
+#quant47View .q47-curve text {font-size:11px;fill:#91a9ca}
+#quant47View .q47-curve line {stroke:#324359;stroke-width:.8}
+#quant47View .q47-review {margin:0;display:grid;gap:6px;padding-inline-start:20px;line-height:1.7}
+#quant47View .q47-review li::marker {color:var(--blue)}
+#quant47View .q47-daily {padding-bottom:10px;border-bottom:1px solid var(--line)}
+#quant47View .q47-daily small {margin:5px 0}
+#quant47View .q47-curve small {font-size:12px}
+#quant47View .sr-hint,.q47-fill {user-select:text}
+#quant47View .sr-table td:last-child .sr-hint {max-width:none}
+#quant47View .sr-field select[name=runId] {width:226px}
+@container(max-width:810px){
+  #quant47View .q47-days>div { padding:7px;gap:3px }
+  #quant47View .q47-grid {gap:10px}
+  #quant47View .q47-header h2 {font-size:17px}
+  #quant47View .sr-table td,#quant47View .sr-table th {padding:8px 6px}
+}
+@container(max-width:630px){
+  #quant47View .q47-numbers,#quant47View .q47-grid,#quant47View .q47-grid.risks {grid-template-columns:1fr 1fr}
+  #quant47View .q47-hints {grid-template-columns:1fr}
+}

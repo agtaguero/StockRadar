@@ -30,6 +30,7 @@ from . import (
     model29,
     pool32,
     profile40,
+    quant47,
     refresh30,
     replay32,
     rights33,
@@ -38,6 +39,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    quant47,
     collector41,
     facts41,
     lab39,
@@ -108,15 +110,18 @@ class Desk:
         self.task = None
 
     def attach(self):
+        self.desks[quant47].attach()
         self.desks[focus34].attach()
         self.desks[collector41].attach()
 
     def detach(self, switch=False):
+        self.desks[quant47].detach()
         self.desks[focus34].detach(switch)
         self.desks[collector41].detach(switch)
         self.desks[refresh30].detach()
 
     def poll(self, t):
+        self.desks[quant47].poll(t)
         self.desks[focus34].poll(t)
         self.desks[collector41].poll(t)
         self.desks[calendar38].poll(t)

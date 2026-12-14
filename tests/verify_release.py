@@ -12,15 +12,15 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "4.6.1"
+VERSION = "4.7.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
 DEFAULT = Path(__file__).resolve().parents[2] / "releases" / VERSION
-PAGES = "rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41".split()
+PAGES = "rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41 quant47".split()
 EXTRA = "rights42 coverage43 gaps43 delivery43 quality44 broker37 channels34 engine39 ledger37 native41 portable41 safety41 sentinel34 sql41 check41".split()
 TABLES = set(
-    "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41".split()
+    "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47".split()
 )
 
 
@@ -91,6 +91,15 @@ def check_files(folder, temp):
         "docs/plan-4.5.md",
         "docs/plan-4.6.md",
         "docs/plan-4.6.1.md",
+        "docs/plan-4.7.md",
+        "docs/quant47.md",
+        "tests/soak_quant47.py",
+        "radar/session47.py",
+        "radar/learning47.py",
+        "radar/ledger47.py",
+        "radar/review47.py",
+        "radar/replay47.py",
+        "ui/quant47.css",
         "radar/opening461.py",
         "ui/opening461.js",
         "ui/opening461.css",

@@ -202,6 +202,7 @@ class Core:
             paper16,
             plan19,
             pool32,
+            quant47,
             refresh30,
             replay23,
             replay32,
@@ -250,6 +251,7 @@ class Core:
             calendar38,
             account37,
             forward36,
+            quant47,
             cockpit35,
             focus34,
         ):

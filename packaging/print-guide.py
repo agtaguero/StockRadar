@@ -32,7 +32,7 @@ FAINT = (0.84, 0.88, 0.94)
 TINT = (0.93, 0.96, 1.0)
 NAMES = ("NSC", "NSCB")
 BIND = "观潮 StockRadar"
-VERSION = "4.6.1"
+VERSION = "4.7.0"
 BOOK = "观潮 StockRadar 用户手册"
 TOC = "手册目录"
 END_MARKS = "、。，；：！？）」】》”’％.,!%?"
@@ -192,8 +192,8 @@ class Book:
                     size = min(10.3, 212 / self.width(title, 1))
                     self.text(left, y, title, size)
                     self.text(left + 242, y, f"{index + 2:02}", 9, SOFT, right=True)
-                    self.link(left, y - 13, 246, 19, index + 1)
-                    y += 18.8
+                    self.link(left, y - 13, 246, 18, index + 1)
+                    y += 18
                 y += 8
             if y > 808:
                 raise ValueError("目录超出页面")

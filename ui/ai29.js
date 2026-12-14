@@ -186,6 +186,7 @@
     s.code=params?.code||s.code||(items.includes('600519')?'600519':items[0]||'');
     if(!s.codes)s.codes=[s.code,...items.filter(i=>i!==s.code)].slice(0,3).join(' ');
     s.error='';
+    if(params?.simulation){s.tab='diary';s.question='哪些交易成本、风险约束或缺失行情会影响本轮策略评估？';}
     if(Object.hasOwn(kinds,params?.kind))s.tab=params.kind;
     await load();
     if(s!==mem||!root()||s.building||s.tab==='history'||!s.data)return;

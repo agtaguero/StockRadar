@@ -1,4 +1,4 @@
-# 观潮 StockRadar 4.6.1
+# 观潮 StockRadar 4.7.0
 
 面向沪深 A 股的本地桌面研究工具。在同一台电脑上看行情、设提醒、筛选股票、验证策略和复盘交易。支持 Windows 与 Linux，核心功能无需注册。
 
@@ -14,14 +14,14 @@
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-windows-x64-Guide.pdf) |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/stockradar_4.6.1_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/stockradar_4.7.0_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-Guide.pdf) |
 
 - **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
-- **Linux**　在下载目录运行 `sudo apt install ./stockradar_4.6.1_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
+- **Linux**　在下载目录运行 `sudo apt install ./stockradar_4.7.0_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v4.6.1/StockRadar-4.6.1-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v4.7.0/StockRadar-4.7.0-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ## 第一次打开
 
@@ -40,6 +40,14 @@
 
 ![按短线和波段策略筛选候选](docs/images/screener.png)
 </details>
+
+## 用 10 万元虚拟资金试运行一周
+
+1. 切换到「联网行情」，打开「我的投资 → AI 自动交易」。也可按 Ctrl + K 搜索「量化」。
+2. 选择股票池。默认使用 18 只沪深股票的内置样本，每天用截至上个交易日的日线训练本机模型。点「预览五日计划」，核对日期和参数后确认。
+3. 保持应用运行或驻留托盘。第五个交易日收盘后回到「日报与复盘」，查看净盈亏、费用、浮动持仓及相对多因子组合和沪深 300 的表现。
+
+想先看完整流程，可在模拟行情中回放五个合成交易日。实际运行时断网、退出、锁屏保护或暂停不会补单，最后一天也可能有未卖出的持仓。只做模拟，无需券商账户或 API 密钥。[查看规则与结果口径](docs/quant47.md)
 
 ## 能做什么
 

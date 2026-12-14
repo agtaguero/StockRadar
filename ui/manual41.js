@@ -10,6 +10,7 @@
   }
   const keyOf=name=>Object.keys(api().pages()).find(k=>api().pages()[k]===name);
   const topics={
+    quant47:'AI 自动交易',
     home:'第一次打开',market:'行情中心和个股',settings:'第一次使用联网',
     star:'自选、监测',multiArchive:'推荐复盘与推荐跟踪',history15:'推荐复盘与推荐跟踪',
     report16:'策略回测、方案',compare16:'策略回测、方案',validation20:'策略回测、方案',
