@@ -116,6 +116,24 @@ def advances(q, old):
     return stamp > old["time"] or (stamp == old["time"] and usable_tick(q) and not usable_tick(old))
 
 
+def _batch_previous(db, quotes):
+    """Bound the lookup to symbols in this batch. Call only inside the write transaction."""
+    if not isinstance(quotes, (tuple, list)) or len(quotes) < 32:
+        return None
+    keys = list(dict.fromkeys(q["code"] for q in quotes))
+    if not all(isinstance(k, str) for k in keys):
+        return None
+    previous = {}
+    for i in range(0, len(keys), 480):
+        chunk = keys[i : i + 480]
+        marks = ",".join("?" for _ in chunk)
+        for k, stamp, raw in db.execute(
+            f"SELECT code,time,data FROM quotes WHERE code IN ({marks})", chunk
+        ):
+            previous[k] = (stamp, raw)
+    return previous
+
+
 def merge_quotes(db, quotes):
     """Single transaction shared by GUI and workers. Return the winners in feed order."""
     winners = []
@@ -123,17 +141,25 @@ def merge_quotes(db, quotes):
     with db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
+        previous = _batch_previous(db, quotes)
+        upsert = """INSERT INTO quotes(code,time,data) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE
+                       SET time=excluded.time,data=excluded.data"""
+        changes = []
         for q in quotes:
             key = q["code"]
             stamp = q.get("time") if _time(q) else None
-            existing = db.execute("SELECT time,data FROM quotes WHERE code=?", (key,)).fetchone()
+            existing = (
+                previous.get(key)
+                if previous is not None
+                else db.execute("SELECT time,data FROM quotes WHERE code=?", (key,)).fetchone()
+            )
             if existing and existing[0] and (not stamp or stamp <= existing[0]):
                 old = json.loads(existing[1])
                 if (
                     stamp == existing[0]
+                    and q.get("price") != old.get("price")
                     and usable_tick(q)
                     and usable_tick(old)
-                    and q["price"] != old["price"]
                 ):
                     db.execute(
                         """INSERT OR IGNORE INTO conflicts42(code,stamp,kept,proposed,origin,alternative)
@@ -151,12 +177,16 @@ def merge_quotes(db, quotes):
                 if not advances(q, old) or not stamp:
                     winners.append(old)
                     continue
-            db.execute(
-                """INSERT INTO quotes(code,time,data) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE
-                       SET time=excluded.time,data=excluded.data""",
-                (key, stamp, _dump(q)),
-            )
+            payload = _dump(q)
+            if previous is not None:
+                # A later duplicate must compare against the current winner, not the old database.
+                previous[key] = (stamp, payload)
+                changes.append((key, stamp, payload))
+            else:
+                db.execute(upsert, (key, stamp, payload))
             winners.append(q)
+        if changes:
+            db.executemany(upsert, changes)
         if conflict:
             db.execute("DELETE FROM conflicts42 WHERE id <= (SELECT MAX(id)-10000 FROM conflicts42)")
     return winners
