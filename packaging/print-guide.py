@@ -214,23 +214,35 @@ class Book:
         # Keep an opening quote with the following word, and an entire string
         # of closing marks with its preceding character (e.g. 「周报」。).
         runs = re.findall(r"[「“（《【]*(?:[a-zA-Z0-9_.%/+~-]+|.)[" + re.escape(END_MARKS) + r"]*", text)
-        lines, current, length = [], "", 0
-        for token in runs:
-            if not current and token.isspace():
-                continue
-            span = sum(map(self.advance, token)) * size
+        spans = [sum(map(self.advance, token)) * size for token in runs]
+        starts, length = [], 0
+        for i, (token, span) in enumerate(zip(runs, spans, strict=True)):
             if span > width:
                 raise ValueError(("正文单词过宽", token))
             if length + span > width:
-                lines.append(current.rstrip())
-                current, length = "", 0
+                length = 0
+            if not length:
                 if token.isspace():
                     continue
-            current += token
+                starts.append(i)
             length += span
-        if current:
-            lines.append(current.rstrip())
-        return lines
+        # Avoid an isolated word at the end of a paragraph. Move the break, not
+        # the text. Prefer a complete clause and keep both lines on this page.
+        if len(starts) >= 2 and 0 < length < 6 * size:
+            choices = []
+            for cut in range(starts[-1] - 1, starts[-2], -1):
+                length += spans[cut]
+                if length > width / 2:
+                    break
+                if length < 6 * size or runs[cut].isspace():
+                    continue
+                clause = runs[cut - 1][-1] in "。，；！？：、"
+                choices.append((not clause, abs(length - 11 * size), cut))
+            if choices:
+                starts[-1] = min(choices)[-1]
+        return [
+            "".join(runs[a:b]).strip() for a, b in zip(starts, starts[1:] + [len(runs)], strict=True)
+        ]
 
     def prose(self, c, size, paint=False):
         y = 137
