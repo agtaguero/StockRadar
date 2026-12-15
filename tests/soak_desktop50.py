@@ -111,7 +111,7 @@ class Trial:
                 row.update(price=10.3, high=10.35, low=9.8, time=DAY + " 15:00:00")
         return data
 
-    def sweep(self, catalogue, token, progress):
+    def sweep(self, catalogue, token, progress, preview=None):
         started = market50.stamp(self.now())
         for i in range(4):
             if token.wait(10 / self.speed):

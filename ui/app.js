@@ -1018,10 +1018,15 @@
       r=>!Q[r.code]&&(r.time||r.close||r.halt),8);
     const list = v ? StockInput.find(D.quotes,v,null,8) : D.watch.map(w => Q[w.code]).filter(Boolean).slice(0,8);
     const load = live() && StockInput.marketCode(v) && !Q[v] && !refs.some(r=>r.code===v);
+    const b=D.workBadge50,p=b?.progress||{};
+    const searchNames=live()&&v&&!load&&v.length<=48&&!refs.length&&!list.length&&!b?.scope?.listed;
+    const shortcut=!searchNames?'':p.wide50&&!b.namesOnly?empty('正在更新全市场，请稍候'):p.wide50?`<button data-a="stopNames50">正在获取沪深名录 <span class="grow"></span><small>停止</small></button>`:
+      p.cache50?empty('正在打开上次行情'):p.close50||p.reports50||p.studyBars50?empty('正在整理行情，稍后可取名录'):
+      `<button data-a="loadNames50">获取沪深名录 <span class="grow"></span><small>仅在本地搜索</small></button>`;
     popup($('search').getBoundingClientRect(), (refs.map(r=>`<button data-code="${esc(r.code)}">${esc(r.name||r.code)} <small>${esc(r.code)}</small><span class="grow"></span>盘前数据</button>`).join('')+list.map(q =>
         `<button data-code="${q.code}">${esc(q.name)} <small>${q.code}</small><span class="grow"></span>${num(ratio(q))}</button>`
         ).join('') +
-      (load ? `<button data-code="${v}">联网查询 ${v}</button>` : '')) || empty(live() ? '输入沪深六位代码查询未载入股票' :
+      (load ? `<button data-code="${v}">联网查询 ${v}</button>` : shortcut)) || empty(live() ? '输入沪深六位代码查询未载入股票' :
       '未匹配到模拟股票'), 340);
     const box=$('popup').firstElementChild;
     if(!live()||!v||v.length>48||list.length>=8||!D.workBadge50?.scope?.listed)return;
@@ -1057,6 +1062,12 @@
       case 'op461Update':
         detailCode=v;
         return call('load',{code:v});
+      case 'loadNames50':
+      case 'stopNames50':
+        if(document.activeElement===$('query'))search();else $('query').focus();
+        await window.DeskPrefs50.wide(a==='stopNames50',true);
+        if(document.activeElement===$('query')&&$('popup').firstElementChild)search();
+        return;
       case 'cached50':
         $('query').value='';$('query').blur();
         return navigate('profile50',{code:v});
@@ -1427,7 +1438,10 @@
         buttons[active]?.classList.remove('chosen50');
         const next=buttons[e.key==='ArrowDown'?(active+1)%buttons.length:active<=0?buttons.length-1:active-1];
         next.classList.add('chosen50');next.scrollIntoView({block:'nearest'});
-      }else if(e.key==='Enter')buttons[Math.max(0,active)]?.click();
+      }else if(e.key==='Enter'){
+        const first=buttons[Math.max(0,active)];
+        if(active>=0||!['loadNames50','stopNames50'].includes(first?.dataset.a))first?.click();
+      }
     }
   });
   // Only the ordered changed signal forms the reference chain. A synchronous operation
@@ -1490,7 +1504,12 @@
       }
       if(Number.isInteger(msg.scheduleAlerts31))D.scheduleAlerts31=msg.scheduleAlerts31;
       if(msg.cloudBadge50)D.cloudBadge50=msg.cloudBadge50;
-      if(msg.workBadge50)D.workBadge50=msg.workBadge50;
+      if(msg.workBadge50){
+        const wasBusy=!!D.workBadge50?.progress?.wide50;
+        D.workBadge50=msg.workBadge50;
+        if(document.activeElement===$('query')&&$('popup').firstElementChild&&
+            (wasBusy!==!!msg.workBadge50.progress?.wide50||['listing','wide50','cache50','close50','reports50','studyBars50'].includes(msg.workChanged50)))search();
+      }
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){
         window.Work50.refreshHome(D);

@@ -92,7 +92,7 @@
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
-  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope});
+  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope,preview:true});
   async function pull(s){
     const version=++s.serial;
     const r=await api().call('market50',query(s));
@@ -107,17 +107,20 @@
     const hint=r.time?[r.source||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
     const time=stale&&r.quality==='已过期'&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
     return `<span class="w50-price ${stale?'dim':''}" title="${e(hint)}">${n(r.price)}</span>`+
-      `<small title="${e(hint)}" class="${stale?'gold':'dim'}">${e(time)}</small>`;
+      `<small title="${e(hint)}" class="${stale||r.preview?'gold':'dim'}">${r.preview?'核对中 · ':''}${e(time)}</small>`;
   };
   function toolbar(s){
     const b=api().state().workBadge50||{},p=b.progress||{},q=b.scope||{};
+    const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.close50),cat=b.catalog||{};
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
       `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
-      q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，暂无全市场报价`:'正在显示本地行情。点击更新全市场，取得名录后即可搜索。';
+      q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
-      (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50||p.studyBars50||p.close50),'refresh'));
+      (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('names','只取名录','btn','',busy)+btn('wide','更新全市场','primary','',busy,'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+
-      checkup(q)+(q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
+      (cat.listed&&q.observed&&cat.date!==q.date?note(`可查询 ${cat.date} 沪深名录 · ${fmt(cat.listed)} 只`):'')+
+      (p.wide50&&!b.namesOnly?note('核对中的报价仅供查看，更新完成后才会重新排序。'):'')+
+      checkup(q)+(cat.warning||q.warning?warn(cat.warning||q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
   const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可对照'),
@@ -130,7 +133,7 @@
   const cells=(r,s)=>[
     `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
     ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
-    n(r.peHint),n(r.pbHint),n(r.capYi),r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+    n(r.peHint),n(r.pbHint),n(r.capYi),r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
     btn('profile','查看','link',r.code)
   ];
   function results(s){
@@ -189,6 +192,7 @@
       if(a==='profile'){api().navigate('profile50',{code:v});return false;}
       if(a==='compare'){api().navigate('profile50',{codes:s.selected.slice()});return false;}
       if(a==='clear'){s.selected=[];return;}
+      if(a==='names'){apply(await api().call('updateMarket50',{namesOnly:true}));return;}
       if(a==='wide'){apply(await api().call('updateMarket50',{review:true}));return;}
       if(a==='stop50'){await stop(v);return;}
       if(a==='jump'){
@@ -203,7 +207,7 @@
     receive(s,msg,draw,work,root){
       if(!root()||!s.data)return;
       progress(root,msg);
-      if(msg.workChanged50||msg.viewportChanged50||msg.state){
+      if(msg.workChanged50||msg.viewportChanged50||msg.previewQuotes50||msg.state){
         clearTimeout(s.refresh);
         s.refresh=setTimeout(()=>paintMarket(s,false),90);
       }else if(msg.workBadge50)replace(document.getElementById('wideStatus50'),toolbar(s));

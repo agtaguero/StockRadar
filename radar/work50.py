@@ -69,13 +69,20 @@ def _prepare(directory, frame, token):
     return directory, frame, indexed, dump(frame), market50.overview(frame)
 
 
-def _load(previous, local, prior, token, post):
+def _load(previous, local, prior, token, post, *, names_only=False):
     directory = market50.discover(previous, local, token, lambda msg: post("progress", msg))
     check(token)
     if directory is not previous or not prior:
-        post("listing", (directory, _catalogue(directory, prior), dump(directory)))
+        post("listing", (directory, market50.index(directory, prior), dump(directory)))
     check(token)
-    frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
+    if names_only:
+        return None
+    frame = market50.fetch(
+        directory,
+        token,
+        lambda msg: post("progress", msg),
+        lambda phase, rows: post("previews", (phase, rows)),
+    )
     return _prepare(directory, frame, token)
 
 
@@ -200,6 +207,7 @@ class Desk:
         self.redo = None
         self.review_after = False
         self.prices = {}
+        self._clear_previews()
         self.last_prices = None
         self.focussed = []
         self.full = ""
@@ -250,7 +258,14 @@ class Desk:
         self.full = ""
         self.line = timeline50.Timeline(self)
 
+    def _clear_previews(self):
+        self.preview_phase = None
+        self.pending_prices = {}
+        self.names_only = False
+
     def _cancel(self, name):
+        if name == WIDE:
+            self._clear_previews()
         token = self.b.jobs.pop(name, None)
         if token:
             token.set()
@@ -273,20 +288,23 @@ class Desk:
             self._plan(closeplan50.failed(self.plan, timing.now()))
 
     def badge(self):
+        catalog = (
+            dict(
+                listed=len(self.directory["names"]),
+                source=self.directory.get("source", ""),
+                date=self.directory.get("day", ""),
+                complete=bool(self.directory.get("complete")),
+                warning=self.directory.get("warning", ""),
+            )
+            if self.directory.get("names")
+            else {}
+        )
         return dict(
+            catalog=catalog,
+            namesOnly=self.names_only,
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
-            scope=market50.headline(self.summary, timing.now())
-            or (
-                dict(
-                    listed=len(self.directory["names"]),
-                    source=self.directory.get("source", ""),
-                    date=self.directory.get("day", ""),
-                    warning=self.directory.get("warning", ""),
-                )
-                if self.directory.get("names")
-                else {}
-            ),
+            scope=market50.headline(self.summary, timing.now()) or catalog,
             config=self.cfg,
             progress=self.progress.copy(),
             issues=self.issues.copy(),
@@ -298,18 +316,26 @@ class Desk:
     def _snapshot(self):
         return self.b.snapshot() if hasattr(self.b, "snapshot") else self.b.core.state()
 
-    def _wide(self, *, review=False):
+    def _wide(self, *, review=False, names_only=False):
         if self.simulated:
             raise ValueError("演示库仅显示合成数据")
         if set(self.b.jobs) & BULK:
             raise ValueError("请先等待全市场更新或停止当前任务")
+        if CACHE in self.b.jobs and not self.frame:
+            raise ValueError("正在打开上次行情，请稍后重试")
+        if names_only and review:
+            raise ValueError("仅更新名录时无法同时复盘")
         self._cancel(CACHE)
         previous = self.directory or market50.stored(self.db, "directory")
         prior = self.frame.get("quotes", {})
         local = _lite(self.b.core)
         self.review_after = review
+        self._clear_previews()
+        self.names_only = names_only
         self._run(
-            WIDE, "正在获取沪深清单", lambda token, post: _load(previous, local, prior, token, post)
+            WIDE,
+            "正在获取沪深清单",
+            lambda token, post: _load(previous, local, prior, token, post, names_only=names_only),
         )
 
     def offer(self, directory, frame):
@@ -332,9 +358,29 @@ class Desk:
             lambda token, post: _calculate(path, frame, cfg, simulate, online, token, post),
         )
 
+    def _expire_previews(self, t):
+        if not self.pending_prices:
+            return
+        codes, full = self.visible()
+        if self.preview_phase != market50.phase_key(t):
+            self._clear_previews()
+        else:
+            expired = [
+                c
+                for c in codes
+                if c in self.pending_prices and not market50.current(self.pending_prices[c], t)
+            ]
+            if not expired:
+                return
+            for c in expired:
+                del self.pending_prices[c]
+        if codes and not full:
+            self.b.send(previewQuotes50=True)
+
     def _price_poll(self, t):
         if not self.attached or self.simulated or getattr(self.b, "sensitive", False) is True:
             return
+        self._expire_previews(t)
         self.line.poll(t)
         codes, full = self.visible()
         if (
@@ -447,6 +493,20 @@ class Desk:
             raise ValueError("行情尚未核实，暂不能加入。请刷新后重试")
         return dict(code=c, state=self._snapshot())
 
+    def _peek(self, c, t):
+        """Ephemeral prices are only for display, never a source for adoption or research."""
+        q = self._quote(c)
+        new = self.pending_prices.get(c)
+        if not new or not market50.current(new, t):
+            return q
+        if (q.get("time") or "") >= new["time"]:
+            if q.get("time") == new["time"] and q.get("price") != new["price"]:
+                return dict(q, priceConflict=True)
+            return q
+        if dossier50.price_conflict(self.db, c, new["time"]):
+            return q
+        return dict(new, preview=True)
+
     def _market(self, x):
         scope = x.get("scope", "all")
         if scope not in ("all", "watch", "held"):
@@ -473,7 +533,21 @@ class Desk:
                 hint = market50.normal((q or {}).get("initials"))
                 self.local_index[c] = market50.entry(n, q, hint)
             indexed[c] = self.local_index[c]
-        result = market50.page(indexed, x, timing.now(), latest=self._quote, demo=self.simulated)
+        t = timing.now()
+        preview = (
+            x.get("preview") is True
+            and self.pending_prices
+            and WIDE in self.b.jobs
+            and self.preview_phase == market50.phase_key(t)
+            and not self.simulated
+        )
+        result = market50.page(
+            indexed,
+            x,
+            t,
+            latest=(lambda c: self._peek(c, t)) if preview else self._quote,
+            demo=self.simulated,
+        )
         return dict(result, demo=self.simulated, badge=self.badge())
 
     def _profile(self, c):
@@ -624,7 +698,7 @@ class Desk:
                 self.review_after = False
                 self._cancel(CLOSE)
         elif op == "updateMarket50":
-            self._wide(review=x.get("review") is True)
+            self._wide(review=x.get("review") is True, names_only=x.get("namesOnly") is True)
         elif op == "refreshClose50":
             if x.get("online") is True:
                 if self.simulated or timing.phase(timing.now()) not in (timing.CLOSED, timing.PREVIOUS):
@@ -694,7 +768,10 @@ class Desk:
             )
         else:
             raise ValueError("未知工作台操作")
-        self._send()
+        if op in ("stopWork50", "schedule50") and WIDE not in self.b.jobs:
+            self._send(previewQuotes50=True)
+        else:
+            self._send()
         return self.badge()
 
     def _section(self, arg):
@@ -796,6 +873,19 @@ class Desk:
             if name == DETAIL and event == "section":
                 self._section(arg)
                 return
+            if name == WIDE and event == "previews":
+                phase, updates = arg
+                if not self.names_only and phase == market50.phase_key(timing.now()):
+                    self.preview_phase = phase
+                    for c, q in updates.items():
+                        if q:
+                            self.pending_prices[c] = q
+                        else:
+                            self.pending_prices.pop(c, None)
+                    codes, full = self.visible()
+                    if not full and any(c in updates for c in codes):
+                        self.b.send(previewQuotes50=True)
+                return
             if name == WIDE and event == "listing":
                 directory, indexed, body = arg
                 with self.db:
@@ -819,6 +909,8 @@ class Desk:
                 return
             self.b.jobs.pop(name, None)
             self.progress.pop(name, None)
+            if name == WIDE:
+                self._clear_previews()
             if event == "error":
                 self._retry(name)
                 self.issues[name] = str(arg)[:220]
@@ -828,7 +920,8 @@ class Desk:
                 return
             extra = {}
             if name in (CACHE, WIDE):
-                self._received_frame(arg)
+                if arg is not None:
+                    self._received_frame(arg)
                 if name == WIDE and self.review_after:
                     self.review_after = False
                     if timing.phase(timing.now()) in (timing.CLOSED, timing.PREVIOUS):

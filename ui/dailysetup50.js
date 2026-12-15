@@ -95,10 +95,10 @@
     if(status.textContent!==text)status.textContent=text;
     status.hidden=!text;
   }
-  async function wide(stop){
+  async function wide(stop,namesOnly=false){
     if(!api().live())return;
     const current=api().state().mode;
-    const b=await (stop?api().call('stopWork50',{name:'wide50'}):api().call('updateMarket50',{review:true}));
+    const b=await (stop?api().call('stopWork50',{name:'wide50'}):api().call('updateMarket50',namesOnly?{namesOnly:true}:{review:true}));
     if(current!==api().state().mode)return;
     Work50.apply(b);
     if(api().here()==='home')Work50.refreshHome(api().state());

@@ -231,7 +231,7 @@ def _capture(got, disputed, allowed, rows, clock):
     return accepted
 
 
-def _phase(t):
+def phase_key(t):
     key = timing.phase(t)
     return t.date(), key, key == timing.LIVE and t.hour >= 12
 
@@ -240,22 +240,36 @@ def _fresh(got, clock):
     return {c: q for c, q in got.items() if current(q, clock)}
 
 
-def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
+def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=0.55):
     """Check the clock on receipt and at completion. Only revisit a bounded set of gaps once."""
     names = directory["names"]
     codes = [*BENCHMARKS, *sorted(names)]
     allowed = set(codes)
     start = timing.now()
-    phase = _phase(start)
+    phase = phase_key(start)
     got, disputed = {}, {}
+
+    def capture(page, scope, clock):
+        count = _capture(got, disputed, scope, page, clock)
+        if preview:
+            # Send only the changed page, including withdrawals for conflicting prints.
+            touched = {
+                q["code"]: got.get(q["code"])
+                for q in page
+                if isinstance(q, dict) and stock(q.get("code")) and q["code"] in scope
+            }
+            if touched:
+                preview(phase, touched)
+        return count
+
     empty = batches = 0
     for page in _pages(codes, token, spacing):
         check(token)
         clock = timing.now()
-        if _phase(clock) != phase:
+        if phase_key(clock) != phase:
             raise ValueError("全市场报价跨越交易时段，请在新时段重新获取")
         batches += 1
-        seen = _capture(got, disputed, allowed, page, clock)
+        seen = capture(page, allowed, clock)
         empty = 0 if seen else empty + 1
         progress(f"核对报价 · {min(batches * 80, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
         if empty >= 5:
@@ -270,7 +284,7 @@ def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
     if (
         len(first) >= len(names) * 0.80
         and empty < 5
-        and phase == _phase(checkpoint)
+        and phase == phase_key(checkpoint)
         and (
             (phase[1] == timing.LIVE and (checkpoint - start).total_seconds() < 100)
             or (phase[1] != timing.LIVE and len(holes) >= 60)
@@ -284,14 +298,14 @@ def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
         for i, page in enumerate(_pages(retry, token, spacing), 1):
             check(token)
             clock = timing.now()
-            if _phase(clock) != phase:
+            if phase_key(clock) != phase:
                 break
             batches += 1
-            _capture(got, disputed, retry_codes, page, clock)
+            capture(page, retry_codes, clock)
             progress(f"补查缺失报价 · {min(i * 80, len(retry)):,} / {len(retry):,}")
     check(token)
     end = timing.now()
-    if _phase(end) != phase:
+    if phase_key(end) != phase:
         raise ValueError("全市场报价跨越交易时段，请在新时段重新获取")
     got = _fresh(got, end)
     final = set(got).intersection(names)
@@ -436,6 +450,7 @@ def page(indexed, x, t, *, latest, demo=False):
                 code=c,
                 name=q.get("name") or name,
                 rankedAt=original.get("time", ""),
+                preview=q.get("preview") is True,
                 change=pct(q) if q else None,
                 board=classify(c),
                 quality="报价冲突"
