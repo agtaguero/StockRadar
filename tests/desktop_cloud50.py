@@ -171,9 +171,12 @@ check(!RadarUI.state().cloudBadge50?.id,'trial never starts an experiment');
 await shot('trial-result');
 enter('capital','100000');enter('tokenLimit','1000000');enter('requestGap','15');
 check(q('#dates50').innerText.includes('12-14'),'partial start');
+check(!q('[name=strictCoverage]').checked,'coverage opt-in');
+enter('strictCoverage',true);
 enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full trading day');
 await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
-await act('cancel');check(q('[name=full]').checked,'full choice preserved');
+check(visible().includes('至少 5,000 只合格股票'),'strict disclosure');
+await act('cancel');check(q('[name=full]').checked&&q('[name=strictCoverage]').checked,'choices preserved');
 enter('full',false);await submit('preview');
 check(visible().includes('剩余时段'),'partial day disclosure');
 check(visible().includes('至少间隔 15 秒'),'minimum request gap');
@@ -193,6 +196,10 @@ await shot('running');
 await act('section','universe');
 check(visible().includes('服务商已报用量')&&visible().includes('输入 token'),'token reports');
 check(visible().includes('5,210'),'coverage');await shot('universe');
+const spread=all('main details').find(d=>d.innerText.includes('各批股票数与板块分布'));
+spread.open=true;spread.scrollIntoView({block:'center'});
+check(spread.innerText.includes('沪市主板')&&spread.innerText.includes('已核验'),'board mix');
+await shot('distribution');
 await act('category','market');await shot('market');
 await act('section','account');await act('number');
 check(visible().includes('日内量价可核实')&&visible().includes('留意盘中回落'),'reason and risk');
@@ -244,6 +251,7 @@ await shot('archive');
         )
     )
     assert SECRET not in content and "api.openai.com" not in content
+    assert "且合格至少 5,000 只" in content and "各板块均分" in content and "实收 5,210 只" in content
     assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)
     assert any("caution7" in r for p in calls if "part" not in p for r in p["rows"])
     assert len(calls) == 51

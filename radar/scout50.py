@@ -39,6 +39,7 @@ def sweep(directory, batch, token, post):
             medianPct=round(median(r["pct"] for r in rows), 3),
         ),
         parts=len(parts),
+        distribution=pilot50.distribution(parts),
         index=0,
         seen=0,
         started=frame["started"],
@@ -168,7 +169,11 @@ def generate(auth, kind, packet, token):
     check(token)
     prompt = pilot50.SCOUT if kind == "scout" else pilot50.DECIDE
     usage = {}
-    schema = pilot50.schema(auth.model, kind) if auth.provider == "openai" else None
+    schema = (
+        pilot50.schema(auth.model, kind, empty_review=packet.get("emptyReview") is True)
+        if auth.provider == "openai"
+        else None
+    )
     raw = ""
     try:
         raw = model29.generate(

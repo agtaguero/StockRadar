@@ -19,7 +19,7 @@ from unittest.mock import patch
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from test_cloud50 import FIRST, PRIVATE, SECRET, at, decision, frame, packet
+from test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 
 from radar import model29, paper50, pilot50, scout50
 from radar.market50 import dump
@@ -122,10 +122,11 @@ class Connection(unittest.TestCase):
         def send(kind, data):
             return scout50.generate(cfg, kind, data, threading.Event())
 
+        first_code = scout["rows"][0][0]
         server.response = success(
             dict(
                 view="观察盘中振幅",
-                picks=[dict(code=FIRST, why="当日成交与涨幅", basis=["amountYi", "pct"])],
+                picks=[dict(code=first_code, why="当日成交与涨幅", basis=["amountYi", "pct"])],
             )
         )
         self.assertIn("TLS", send("scout", scout)[2])
@@ -133,7 +134,7 @@ class Connection(unittest.TestCase):
         with patch.dict(os.environ, {"SSL_CERT_FILE": cert}):
             _, result, err, usage = send("scout", scout)
             self.assertEqual(err, "")
-            self.assertEqual(result["picks"][0]["code"], FIRST)
+            self.assertEqual(result["picks"][0]["code"], first_code)
             self.assertEqual(usage["cachedTokens"], 1024)
             self.assertNotIn(PRIVATE, dump(usage))
             server.response = success(decision())

@@ -109,6 +109,43 @@ def _cancel_scan(s, t):
         )
 
 
+def _room_for_scan(s, t, minutes, *, before_final=False):
+    """No request for further scans beyond consent, known costs or the afternoon cut-off."""
+    remaining = s["today"]["callsLeft"] - int(before_final)
+    scans = s["today"]["scans"] + int(before_final)
+    batches = s["scan"]["parts"]
+    if scans >= s["config"]["scans"] or remaining < batches + 1 or usage50.stop(s):
+        return False
+    due = t + timedelta(minutes=minutes)
+    end = datetime.combine(t.date(), session47.CUTOFF)
+    return due + timedelta(seconds=batches * pilot50.gap(s["config"])) < end
+
+
+def _empty(s, t, answer):
+    day = s["today"]
+    day["waits"] += 1
+    day["decisions"] += 1
+    note = "各批均未入围，本次保持空仓。"
+    minutes = answer.get("revisit", 0)
+    if minutes and _room_for_scan(s, t, minutes):
+        s.update(rescan=True, decisionDue=stamp(t + timedelta(minutes=minutes)))
+        note += f"模型安排 {minutes} 分钟后重新扫描，限连续交易时段"
+    elif minutes:
+        note += "剩余时段或用量不足，无法执行重选"
+    else:
+        note += "今天继续跟踪指数，不再调用模型"
+    paper50.event(s, t, "empty", note, number=s["serial"])
+
+
+def _next_check(retry):
+    due = datetime.fromisoformat(retry).time()
+    if due >= session47.CUTOFF:
+        return "今天只跟踪估值"
+    if time(11, 30) <= due < time(13):
+        return "13:00 后再检查"
+    return f"{retry[11:]} 后再检查"
+
+
 def _caption(s, t):
     if s["status"] != "running":
         return s["message"]
@@ -134,6 +171,8 @@ def _caption(s, t):
     if not day["callsLeft"]:
         return "今日请求已用完，继续跟踪持仓估值"
     if s["retry"] > stamp(t):
+        if s["scan"].get("shortfall"):
+            return f"仅 {s['scan']['valid']:,} 只符合要求，未调用模型 · " + _next_check(s["retry"])
         if s["retry"][11:] == "13:00:00" and s["scan"].get("abandoned"):
             return "上午时段不足以完成分批初选，13:00 后重新取价"
         if s["retry"][11:] == "15:00:00" and s["scan"].get("abandoned"):
@@ -154,7 +193,7 @@ def _caption(s, t):
             return "模型安排的复查已过委托截止时间，今天仅跟踪估值"
         return f"模型安排 {s['decisionDue'][11:]} 后复查，限连续交易时段"
     if scan.get("completed") and not s["candidates"] and not s["book"]["holdings"]:
-        return "模型本轮没有选中标的，继续观察市场"
+        return "等待空仓重新扫描" if s["rescan"] else "整轮未入围，今天只跟踪指数"
     return "等待本次行情或模型判断"
 
 
@@ -755,13 +794,14 @@ class Desk:
                     self._notify()
                     self._ticks(s, t)
                     return
-                self._call(
-                    s,
-                    t,
-                    "scout",
-                    pilot50.scout_message(scan, self.parts[scan["index"]]),
-                    providers=scan["providers"],
-                )
+                request = pilot50.scout_message(scan, self.parts[scan["index"]])
+                if request["part"] == scan["parts"] and _room_for_scan(
+                    s, t, pilot50.FREQUENCY[0], before_final=True
+                ):
+                    # This flag only depends on the approved budget and public time.
+                    # Even the last batch has no information about previous picks or the book.
+                    request["emptyReview"] = True
+                self._call(s, t, "scout", request, providers=scan["providers"])
             self._ticks(s, t)
             return
         if s["decisionDue"] > stamp(t):
@@ -918,6 +958,21 @@ class Desk:
         if _elapsed(t, scan["observed"]) > pilot50.STALE_SECONDS:
             self._report_error(s, t, MARKET, "市场报价已过期，待重新获取", {})
             return
+        if s["config"].get("strictCoverage") and scan["valid"] < market50.MIN_LIST:
+            scan.update(shortfall=True, abandoned=True)
+            s.update(scan=scan, rescan=False, retry=stamp(t + timedelta(minutes=15)))
+            paper50.event(
+                s,
+                t,
+                "coverage",
+                f"要求有效股票至少 5,000 只，本次仅 {scan['valid']:,} 只。未发送初选，"
+                + _next_check(s["retry"]),
+                scan=scan.copy(),
+            )
+            self._commit(s)
+            if hasattr(self.b.plus, "offer"):
+                self.b.plus.offer(self.directory, frame)
+            return
         if s["today"]["callsLeft"] < len(parts) + 1:
             self._pause(s, t, f"本次需要 {len(parts)} 批初选及至少一次决策。剩余额度不足，未发送")
             return
@@ -1012,9 +1067,7 @@ class Desk:
                     scan=scan.copy(),
                 )
                 if not s["candidates"] and not s["book"]["holdings"]:
-                    today["waits"] += 1
-                    today["decisions"] += 1
-                    paper50.event(s, t, "empty", "各批均未入围，本次保持空仓。可查阅初选依据")
+                    _empty(s, t, answer)
         else:
             try:
                 paper50.accept(s, answer, packet, t)

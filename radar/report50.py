@@ -64,6 +64,11 @@ def report(db, key):
         "每日上限",
         f"最多 {cfg['requests']} 次请求，{cfg['scans']} 轮全市场初选，单批最多 {cfg['batch']} 只，最短间隔 {cfg.get('requestGap', 11)} 秒",
     )
+    item(
+        "初选要求",
+        "沪深清单至少 5,000 只，合格至少八成"
+        + ("，且合格至少 5,000 只" if cfg.get("strictCoverage") else ""),
+    )
     t = w["totals"]
     item(
         "审计",
@@ -115,6 +120,12 @@ def report(db, key):
             f"{d['first'] or '无'} 至 {d['last'] or '无'}，{d['frames']} 次采样，最多完成 {d['maxSeen']} 只初选，{d['decisions']} 次决策",
             "。".join(d["notes"]),
         )
+        if (scan := d.get("marketReview")) and "quoted" in scan:
+            item(
+                "最后一次全市场快照",
+                f"清单 {scan['listed']:,} 只，实收 {scan['quoted']:,} 只，合格 {scan['valid']:,} 只，模型已答复 {scan['seen']:,} 只",
+                "各板块均分，按日轮换" if scan.get("distribution") else "",
+            )
         if d.get("choice"):
             item("首次判断", _compare(d["choice"]))
     if w["attribution"]:

@@ -137,12 +137,14 @@ class Protocol(unittest.TestCase):
         self.assertEqual(sum(removed.values()), 3)
         for batch in (200, 600, 800):
             groups = pilot50.chunks(rows, batch)
-            self.assertEqual([r[0] for g in groups for r in g], [r["code"] for r in rows])
+            self.assertEqual(sorted(r[0] for g in groups for r in g), [r["code"] for r in rows])
             for i, g in enumerate(groups):
                 msg = pilot50.scout_message(dict(index=i, day=DAY, parts=len(groups)), g)
                 self.assertLess(len(dump(msg)), 65536)
                 self.assertNotIn(PRIVATE, dump(msg))
                 self.assertLessEqual(len(groups) * msg["limit"], pilot50.MAX_RESEARCH)
+                if any(row[0] == LAST for row in g):
+                    last_packet = msg
             response = pilot50.parse(
                 dump(
                     dict(
@@ -151,7 +153,7 @@ class Protocol(unittest.TestCase):
                     )
                 ),
                 "scout",
-                msg,
+                last_packet,
             )
             self.assertEqual(response["picks"][0]["evidence"][1]["value"], 0.16)
         for overrides in (
@@ -665,7 +667,7 @@ class Integration(unittest.TestCase):
                 self.turn()
             s = audit50.read(self.db)
             self.assertEqual(s["status"], "running")
-            self.assertEqual(self.seen, SYMBOLS)
+            self.assertEqual(sorted(self.seen), SYMBOLS)
             self.assertEqual(s["today"]["maxSeen"], len(SYMBOLS))
             self.assertEqual(s["scan"]["seen"], len(SYMBOLS))
             self.assertEqual(s["today"]["calls"], len(SYMBOLS) // 600 + 2)
@@ -703,7 +705,17 @@ class Integration(unittest.TestCase):
         result = audit50.journal(self.db, 1, 1, "calls")
         self.assertEqual(result["total"], 50)
         request = audit50.detail(self.db, dict(id=1, event=result["rows"][1]["id"], page=9000))
-        self.assertEqual(request["item"]["request"]["rows"][-1][0], LAST)
+        self.assertEqual(request["item"]["request"]["rows"][-1], self.b.requests[-2]["rows"][-1])
+        # Follow the last ticker through its actual mixed group and reconstruct the evidence page.
+        nth, offset = next(
+            (number, i)
+            for number, payload in enumerate(self.b.requests[-10:-1], 41)
+            for i, row in enumerate(payload["rows"])
+            if row[0] == LAST
+        )
+        event = next(r for r in result["rows"] if r["number"] == nth)
+        detail = audit50.detail(self.db, dict(id=1, event=event["id"], page=offset // 25 + 1))
+        self.assertEqual(detail["item"]["request"]["rows"][offset % 25][0], LAST)
         self.assertLessEqual(len(request["item"]["request"]["rows"]), 25)
         self.assertNotIn(SECRET, dump(page))
         for (body,) in self.db.execute(

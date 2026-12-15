@@ -155,7 +155,9 @@ def _closing(s, t):
         notes.append("缺收盘报价，沿用原估值 " + "、".join(missing))
     if INDEX not in today["closes"]:
         notes.append("沪深 300 缺确认收盘")
-    if s["scan"] and s["scan"]["index"] < s["scan"]["parts"]:
+    if s["scan"].get("shortfall"):
+        notes.append(f"本轮合格 {s['scan']['valid']:,} 只，未达到所选 5,000 只门槛")
+    elif s["scan"] and s["scan"]["index"] < s["scan"]["parts"]:
         notes.append("本轮全市场初选未完成")
     choice, comparisons = score50.score(s)
     if choice and comparisons:
@@ -337,7 +339,11 @@ def control(s, op, t):
         expire(s, t, "暂停时撤销委托")
         event(s, t, "pause", "已暂停云端请求，撤销待成交委托，交易日期不顺延")
     elif op == "resume":
-        s.update(status="running", since=stamp(t), retry="", errors=0, lastMark="", decisionDue="")
+        s.update(status="running", since=stamp(t), errors=0, lastMark="")
+        if not s["scan"].get("shortfall"):
+            s["retry"] = ""
+        if not s["rescan"]:
+            s["decisionDue"] = ""
         expire(s, t, "恢复时不重放之前的委托")
         event(s, t, "resume", "已恢复，等待新报价")
     elif op == "end":

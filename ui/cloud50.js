@@ -115,7 +115,9 @@
     const schedule=`<div id="dates50">${startDates(d,full)}</div>`+
       (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)):'');
     const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
+      toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
       detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')}</div>`+
+        note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
       line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
     return hero+connect+block('五日计划',controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
@@ -131,6 +133,8 @@
       (p.partial?warn('今天已经开盘，第一天将只观察剩余时段。若希望观察完整五日，可返回选择下一个完整交易日。'):p.full?note('从 '+p.dates[0]+' 开盘开始，今天不调用模型。'):'')+
       modelLine(m)+usage+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
+      note(c.strictCoverage?'需要至少 5,000 只合格股票。开盘成交不足、行情延迟或风险排除可能使整天无法初选。':'要求清单至少 5,000 只且有效覆盖达到八成。实际交给模型的股票可能少于 5,000 只。')+
+      (c.scans>1?note('允许模型安排再次初选，包括整轮没有入围且空仓后重选。每批均消耗请求次数。'):'')+
       note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
       (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
       warn('请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+
@@ -179,6 +183,7 @@
   function reasoning(answer,sample=false){
     return text(answer.view)+(answer.risk?note('风险 · '+answer.risk):'')+
       (answer.next?line(status('申请 '+answer.next+' 分钟后复查')+(answer.rescan?status('申请重新扫描'):'')):'')+
+      (answer.revisit?note('若所有批次都未入围且空仓，建议 '+answer.revisit+' 分钟后重新扫描。'):'')+
       ((answer.orders||answer.picks||[]).map(o=>proposal(o,sample)).join('')||note(answer.orders?'主动观望，没有委托。':'本批没有入围标的。'));
   }
   function progressStats(t){
@@ -208,9 +213,19 @@
     const choice=last?block('最近判断 · '+last.time,reasoning(last),viewNumber(last.number),'w50'):'';
     return activity50+choice+inventory(a)+trades(s,a)+block('',modelLine(a.model)+simulation(),'','w50');
   }
+  function distribution(scan){
+    const mix=scan.distribution;
+    if(!mix||mix.method!=='boards-v1')return '';
+    const boards=Object.keys(mix.boards);
+    return detail('各批股票数与板块分布',
+      note('按交易日与代码确定分组，各板块轮流分入各批。批内顺序每日变化。入围上限按批计算，无法排除分组对模型判断的影响。')+
+      table(['批次','股票总数',...boards,'答复'],mix.sizes.map((size,i)=>[
+        i+1,fmt(size),...boards.map(k=>fmt(mix.boards[k][i])),i<scan.index?status('已核验','good'):'—'
+      ])));
+  }
   function coverage(scan){
     if(!scan?.parts)return note('该时段尚无完整的市场快照。');
-    const hint=scan.completed?'初选完成':scan.abandoned?'已中断，结果不用于交易':'正在分批研究';
+    const hint=scan.shortfall?'未达到 5,000 只，未发初选':scan.completed?'初选完成':scan.abandoned?'已中断，结果不用于交易':'正在分批研究';
     const exclusions=Object.entries(scan.excluded||{});
     return stats([['沪深清单',fmt(scan.listed)],['获取报价',fmt(scan.quoted)],['符合初选',fmt(scan.valid)],
       ['模型已答复',fmt(scan.seen),hint],['完成批次',fmt(scan.index)+' / '+fmt(scan.parts),'含重试请求 '+fmt(scan.attempts)+' 次']])+
@@ -219,12 +234,12 @@
       Work50.checkup(scan)+(scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
       chips([status('未取到报价 '+fmt(scan.missing)),...exclusions.map(([k,v])=>status(k+' '+fmt(v),'wait')),
         ...Object.entries(scan.providers||{}).map(([k,v])=>status(k+' '+fmt(v)))])+
-      note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。');
+      note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。')+distribution(scan);
   }
   function universe(s){
     const a=s.data.session;
     return block('最近一次全市场初选',coverage(a.scan)+
-      note('按代码分批，模型独立初选。入围后，用更新的报价、可用的公开财务和技术数据，以及本轮虚拟持仓统一决策。'),
+      note('按批交给模型独立初选。入围后，用更新的报价、可用的公开财务和技术数据，以及本轮虚拟持仓统一决策。'),
       btn('category','查看各批答复','link','market'),'w50')+
       block('最近完整一轮的候选',pageTable(s,'shortlist',['股票','入围理由','原始依据','查看'],a.candidates,
         c=>[name(c),text(c.why),proof(c.evidence),viewNumber(c.number)],'暂无已完成的入围名单',10),
@@ -415,7 +430,7 @@
         return;
       }
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{full:v.full===true,config:Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])]))};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0}};
         s.preview=await api().call('previewCloud50',cfg);
         document.getElementById('main').scrollTop=0;return;
       }
@@ -493,6 +508,7 @@
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
+    if(el.name==='strictCoverage')s.draft.strictCoverage=el.checked?1:0;
     if(el.name==='full'){
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);

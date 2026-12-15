@@ -1,5 +1,6 @@
 """Cloud session protocol. The only inputs are allowlisted public observations and a paper book."""
 
+import hashlib
 import json
 import math
 import re
@@ -11,7 +12,15 @@ from . import market50 as market
 from .market50 import dump
 
 DEFAULTS = dict(
-    capital=100000, slots=5, maxPct=30, batch=600, requests=36, scans=1, tokenLimit=0, requestGap=11
+    capital=100000,
+    slots=5,
+    maxPct=30,
+    batch=600,
+    requests=36,
+    scans=1,
+    tokenLimit=0,
+    requestGap=11,
+    strictCoverage=0,
 )
 BOUNDS = {
     "capital": (10000, 10000000),
@@ -22,6 +31,7 @@ BOUNDS = {
     "scans": (1, 3),
     "tokenLimit": (0, 100_000_000),
     "requestGap": (11, 90),
+    "strictCoverage": (0, 1),
 }
 SHORTLIST = 5
 MAX_RESEARCH = 72
@@ -99,6 +109,9 @@ SCOUT = SAFETY + (
     "你负责覆盖全市场的分批初选。各行是某时刻快照，不得直接下单。独立比较本批每只股票，结合五日实验期限，"
     "保留0到 limit 个值得获取最新报价与深入研究的标的，宁缺毋滥。"
     '格式 {"view":"本批整体特点和风险","picks":[{"code":"六位代码","why":"入围依据","basis":["pct","amountYi"]}]}。'
+    "仅当请求有 emptyReview 字段时，回答另加整数 revisit。如果全部批次均无入围且空仓，"
+    "是否值得稍后再扫描全市场？0 表示今天无需重选，2到60表示间隔分钟数，在 view 中说明依据。"
+    "有入围或持仓时该值不生效。没有 emptyReview 时禁止返回 revisit。"
     "仅返回存在于本批的代码，code 以字符串给出。字段单位：" + dump({k: UNITS[k] for k in BASE})
 )
 DECIDE = SAFETY + (
@@ -127,7 +140,7 @@ DECIDE = SAFETY + (
 )
 
 
-def schema(model, kind):
+def schema(model, kind, *, empty_review=False):
     """Constrain supported OpenAI models at generation time. Still run independent local checks."""
     if not re.fullmatch(
         r"(?:gpt-4o-mini|gpt-4\.1(?:-mini|-nano)?|gpt-5(?:-mini|-nano)?)(?:-\d{4}-\d\d-\d\d)?", model
@@ -150,7 +163,7 @@ def schema(model, kind):
         basis=array(dict(type="string", enum=list(BASE if kind == "scout" else UNITS))),
     )
     if kind == "scout":
-        shape = obj(view=text, picks=array(obj(**item)))
+        shape = obj(view=text, picks=array(obj(**item)), **({"revisit": num} if empty_review else {}))
     else:
         order = obj(**item, side=dict(type="string", enum=["buy", "sell"]), amount=num, risk=text)
         shape = obj(view=text, risk=text, next=num, rescan=dict(type="boolean"), orders=array(order))
@@ -290,21 +303,35 @@ def population(frame, t):
 
 
 def chunks(rows, n):
-    out = []
-    cur = []
-    size = 0
+    """Balance board counts without ranking or looking at prices. Rotate the order every day."""
+    if not rows:
+        return []
+    weighted = []
     for row in rows:
         entry = [row.get(k) if k != "at" else row[k][11:] for k in COLUMNS]
-        length = len(dump(entry)) + 1
-        if cur and (size + length > 62000 or len(cur) >= n):
-            out.append(cur)
-            cur = []
-            size = 0
-        cur.append(entry)
-        size += length
-    if cur:
-        out.append(cur)
-    return out
+        key = (row["at"][:10] + "/" + row["code"]).encode("ascii")
+        digest = hashlib.blake2s(key, digest_size=16).digest()
+        weighted.append((market.classify(row["code"]), digest, len(dump(entry)) + 1, entry))
+    weighted.sort(key=lambda r: (r[0], r[1]))
+    count = max(math.ceil(len(rows) / n), math.ceil(sum(r[2] for r in weighted) / 62000))
+    while count <= MAX_RESEARCH:
+        # Each board is one consecutive interval, distributed round-robin across all groups.
+        groups = [weighted[i::count] for i in range(count)]
+        if all(sum(r[2] for r in g) <= 62000 for g in groups):
+            return [[r[3] for r in sorted(g, key=lambda r: r[1][8:])] for g in groups]
+        count += 1
+    raise ValueError("初选批次超出可用范围，已停止。请增大每批数量")
+
+
+def distribution(parts):
+    boards = {}
+    for i, group in enumerate(parts):
+        for row in group:
+            key = market.classify(row[0])
+            if key not in boards:
+                boards[key] = [0] * len(parts)
+            boards[key][i] += 1
+    return dict(method="boards-v1", sizes=[len(g) for g in parts], boards=boards)
 
 
 def _breadth(scan):
@@ -516,12 +543,20 @@ def parse(raw, kind, message):
     scouting = kind == "scout"
     field = "picks" if scouting else "orders"
     required = {"view", field} if scouting else {"view", "risk", "next", field}
+    if scouting and message.get("emptyReview") is True:
+        required.add("revisit")
     if (
         not isinstance(a, dict)
         or not required <= a.keys()
         or a.keys() - required - ({"rescan"} if not scouting else set())
     ):
         raise ValueError("模型回答字段不符合本次任务")
+    if "revisit" in a and (
+        type(a["revisit"]) is not int
+        or a["revisit"] != 0
+        and not FREQUENCY[0] <= a["revisit"] <= FREQUENCY[1]
+    ):
+        raise ValueError("空仓再选间隔须为 0 或 2 至 60 分钟")
     if not _text(a["view"]) or not scouting and not _text(a["risk"]):
         raise ValueError("需提供决策依据和风险")
     if not scouting and (
