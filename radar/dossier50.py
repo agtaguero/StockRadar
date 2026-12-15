@@ -318,6 +318,16 @@ def page(core, c, q, directory):
     day = market50.asof(t)
     db = core.db.connection
     meta = market50.stored(db, "company:" + c)
+    identity = directory.get("profiles", {}).get(c)
+    listing = {}
+    if not simulate and identity:
+        listing = dict(
+            identity,
+            source="上交所" if c.startswith("6") else "深交所",
+            observed=directory.get("observed", directory["day"]),
+        )
+        if not meta.get("full"):
+            meta = listing
     news = notice50.display(market50.stored(db, "news:" + c), c, t)
     finance = finance28._view(core, c)
     funds = _funds(core, c, day)
@@ -369,6 +379,7 @@ def page(core, c, q, directory):
         barSource=rows[-1].get("source") or ("模拟" if simulate else "本地") if rows else "",
         industry=meta.get("industry") or finance["metrics"].get("industry") or quote.get("sector", ""),
         company=meta,
+        listing=listing,
         finance=dict(
             metrics=finance["metrics"],
             latest=latest,

@@ -50,7 +50,7 @@
     const cloud=s.cloudBadge50||{};
     const card=(k,title,text,style='')=>`<button class="w50-shortcut ${style}" type="button" data-a="nav" data-v="${k}">
       <span>${icon(k,19)}</span><div><b>${e(title)}</b><small>${e(text)}</small></div>${icon('right',14)}</button>`;
-    const market=scope?.count?`已收录 ${fmt(scope.count)} 只`:live?'查看全市场快照':'查看模拟样本';
+    const market=scope?.count?`已收录 ${fmt(scope.count)} 只`:scope?.listed?`可查 ${fmt(scope.listed)} 只资料`:live?'查看全市场快照':'查看模拟样本';
     const info=r?.n?`${r.day.slice(5)} · ${r.trend}`:live?(config?.enabled?'收盘后自动生成':'查看过往报告'):'查看示例';
     const count=r?.counts;
     const ideas=count?`短 ${count.short}　波 ${count.swing}　长 ${count.long}`:'短线 · 波段 · 长线';
@@ -101,7 +101,8 @@
   function toolbar(s){
     const b=api().state().workBadge50||{},p=b.progress||{},q=b.scope||{};
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
-      `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:'已载入的本地行情 · 首次收齐全市场约需 2–4 分钟';
+      `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
+      q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，暂无全市场报价`:'正在显示本地行情。点击更新全市场，取得名录后即可搜索。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50||p.studyBars50||p.close50),'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+

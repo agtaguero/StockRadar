@@ -120,16 +120,21 @@
       block('龙虎榜 · 万元',table(['交易日','买入','卖出','净买入','原因','来源'],dragon.map(r=>[e(r.day),n(r.buy/1e4),n(r.sell/1e4),change(r.net,1e4),note(r.reason),e(r.source)]),
         '暂无本地龙虎榜记录，是否上榜请以交易所为准。')+evidence(d,'dragon'),'','w50');
   }
+  function detailIdentity(l){
+    return `<details><summary>查看${e(l.source)}上市名录</summary>${pairs([['证券简称',e(l.name)],['公司全称',e(l.full)],['行业门类',e(l.industry||'—')],['上市日期',e(l.listed||'—')]])}
+      ${note(l.source+' · '+l.observed+' 取得。交易所门类和行情行业分类口径可能不同。')}</details>`;
+  }
   function company(d){
-    const m=d.company,rows=d.news.rows||[];
-    const desc=m.full?pairs([['行业',e(m.industry||'—')],['所在地',e(m.province||'—')],['成立日期',e(m.founded||'—')],['上市日期',e(m.listed||'—')]])+
+    const m=d.company,rows=d.news.rows||[],l=d.listing||{};
+    const reference=l.full&&l.source!==m.source?detailIdentity(l):'';
+    const desc=m.full?pairs([[l.full&&l.source===m.source?'行业门类':'行业',e(m.industry||'—')],['所在地',e(m.province||'—')],['成立日期',e(m.founded||'—')],['上市日期',e(m.listed||'—')]])+
       `<div class="w50-copy">${e(m.business||'暂无主营业务描述')}</div>`+
       (m.intro?`<details><summary>公司简介</summary><div class="w50-copy">${e(m.intro)}</div></details>`:'')+note(m.source+' · '+m.observed+' 取得'):
       note(d.demo?'合成样本不含上市公司介绍。':'当前没有公司资料，联网后可在上方补充。');
     const events=rows.length?rows.map(r=>`<article class="w50-news"><div>${status(r.kind)}${e(r.title)}</div>
        ${line(note(`${r.at?'发布 '+r.at+' · ':''}公告日 ${r.date} · ${r.source}`),
           r.ref&&!d.demo?btn('detailSource','公告详情 ↗','link',r.ref)+btn('sourcePDF','原文 PDF ↗','link',r.ref):'')}</article>`).join('')+note('获取于 '+d.news.time):empty('尚未取得公开公告标题');
-    return block(m.full||'公司概况',desc+evidence(d,'company'),'','w50')+
+    return block(m.full||'公司概况',desc+reference+evidence(d,'company'),'','w50')+
       block('最近公告',events+evidence(d,'news'),go('events29','公告与事件分析','link',{code:d.code}),'w50')+
       (d.localFacts.length?block('本地事件记录',d.localFacts.map(r=>`<div class="w50-copy">${e(r.title)}${note('保存于 '+r.day)}</div>`).join(''),'','w50'):'');
   }

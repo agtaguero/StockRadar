@@ -8,9 +8,9 @@ from itertools import groupby
 from math import floor, fsum
 
 from . import mood, sectors, trading
+from .symbols import STOCK as _STOCK
 from .timing import STALE, UNDATED
 
-_STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}")
 _CST = timezone(timedelta(hours=8))
 _BENCHMARK = "sh000300"
 _MIN_MOOD = 20

@@ -1,16 +1,14 @@
 """Market breadth and price-limit estimates from dated local quotes, without network I/O."""
 
-import re
 from collections import Counter
 from datetime import date, datetime
 from functools import lru_cache
 from math import floor, fsum, isfinite
 from unicodedata import normalize
 
+from .symbols import STOCK as _STOCK
 from .timing import STALE, UNDATED
 from .trading import is_session, previous_session, verified
-
-_STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}")
 
 
 def _positive(value):

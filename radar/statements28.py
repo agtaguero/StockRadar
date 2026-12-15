@@ -8,9 +8,9 @@ from datetime import date, datetime
 from urllib.parse import urlencode
 
 from . import feeds, timing, trading
+from .symbols import STOCK
 
 URL = "https://datacenter-web.eastmoney.com/api/data/v1/get?"
-STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}")
 KINDS = dict(
     report="财报", value="估值", holders="股东户数", institution="机构持仓", forecast="业绩预告"
 )

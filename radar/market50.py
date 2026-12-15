@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 
-from . import feeds, mood, sources17, timing, trading
+from . import feeds, listings50, mood, sources17, symbols, timing, trading
 
 INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
@@ -128,6 +128,7 @@ def current(q, t):
 
 def discover(previous, local, token, progress, *, force=False):
     """Last known directory is retained when paging fails or stops suspiciously early."""
+    check(token)
     today = str(timing.now().date())
     if (
         not force
@@ -136,6 +137,16 @@ def discover(previous, local, token, progress, *, force=False):
         and len(previous.get("names", {})) >= MIN_LIST
     ):
         return previous
+    progress("正在核对上交所与深交所上市名录")
+    try:
+        result = listings50.public(today, token)
+        check(token)
+        if len(result["names"]) >= MIN_LIST:
+            progress(f"已核实沪深名录 · {len(result['names']):,} 只")
+            return result
+    except listings50.Unavailable:
+        check(token)
+    progress("交易所名录暂不完整，正在核对新浪全 A 清单")
     names = {}
     failure = ""
     try:
@@ -143,7 +154,7 @@ def discover(previous, local, token, progress, *, force=False):
             check(token)
             for item in chunk:
                 c = item.get("code")
-                if stock(c) and item.get("name"):
+                if symbols.mainland_share(c) and item.get("name"):
                     names[c] = item["name"]
             progress(f"更新沪深清单 · {len(names):,} 只")
             if len(names) > MAX_LIST:
@@ -153,6 +164,8 @@ def discover(previous, local, token, progress, *, force=False):
     except (feeds.FeedError, ValueError):
         failure = "清单请求未完成"
     check(token)
+    if str(timing.now().date()) != today:
+        raise ValueError("跨日取得的名录无法核实，请重新更新全市场")
     if not failure:
         return dict(names=names, day=today, complete=True, source="新浪全 A 清单", warning="")
     if previous.get("complete") and len(previous.get("names", {})) >= MIN_LIST:
@@ -296,13 +309,18 @@ def initials(name):
 def index(directory, quotes):
     names = dict(directory.get("names", {}))
     names.update({c: q["name"] for c, q in quotes.items() if stock(c)})
-    return {c: entry(n, quotes.get(c)) for c, n in names.items()}
+    profiles = directory.get("profiles", {})
+    return {c: entry(n, quotes.get(c), profile=profiles.get(c)) for c, n in names.items()}
 
 
-def entry(name, q, initial=None):
+def entry(name, q, initial=None, *, profile=None):
     # Price dictionaries are immutable snapshots. A replaced row invalidates only that symbol.
     change = pct(q) if valid(q) else None
-    return (name, normal(name), initial or initials(name), q, change)
+    label = normal(name)
+    if profile:
+        alias = normal(profile["name"]).replace(" ", "")
+        label = "\n".join((label, alias, normal(profile["full"])))
+    return (name, label, initial or initials(name).replace(" ", ""), q, change)
 
 
 def page(indexed, x, t, *, latest, demo=False):

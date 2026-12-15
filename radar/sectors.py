@@ -1,7 +1,6 @@
 """Local equal-weight sector rotation, plus optional dated Eastmoney snapshots."""
 
 import json
-import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from http.client import HTTPException
@@ -10,9 +9,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from .feeds import FeedError
+from .symbols import STOCK as _STOCK
 from .trading import is_session, previous_session, verified
 
-_STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}")
 _WINDOW = 20
 _CST = timezone(timedelta(hours=8))
 

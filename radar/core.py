@@ -3,7 +3,6 @@
 import csv
 import json
 import math
-import re
 from copy import copy
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +11,7 @@ from tempfile import NamedTemporaryFile
 from . import archive, demo, factors15, journal15, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
 from .store import Store, advances
+from .symbols import STOCK
 from .timing import CST as CST
 from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
 from .timing import now as now
@@ -30,7 +30,6 @@ DEFAULTS = dict(
     auctionAuto=False,
     dailyBackup=True,
 )
-STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])\d{3}")
 POOLS = ("自选", "重点关注", "等待回调", "等待突破", "黑名单")
 
 

@@ -10,13 +10,13 @@ from random import Random
 
 from . import assets25, demo, history30, trading
 from . import flowfeeds28 as feed
+from .symbols import STOCK
 
 JOB = "fetchFunds28"
 JOBS = {JOB}
 OPERATIONS = {"funds28", "refreshFunds28", "stopFunds28", "importFunds28"}
 SAMPLE = "本地合成示例"
 DEFAULTS = dict(etf="510300", shares="510300", sector=feed.BOARDS[0])
-STOCK = re.compile(r"(?:00[0123]|30[01]|60[0135]|68[89])[0-9]{3}")
 LABELS = dict(
     main="主力净流入元",
     big="大单净流入元",

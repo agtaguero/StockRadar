@@ -62,9 +62,11 @@ def _prepare(directory, frame, token):
     return directory, frame, indexed, dump(frame), market50.overview(frame)
 
 
-def _load(previous, local, token, post):
+def _load(previous, local, prior, token, post):
     directory = market50.discover(previous, local, token, lambda msg: post("progress", msg))
-    post("listing", directory)
+    check(token)
+    if directory is not previous or not prior:
+        post("listing", (directory, _catalogue(directory, prior), dump(directory)))
     check(token)
     frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
     return _prepare(directory, frame, token)
@@ -227,7 +229,17 @@ class Desk:
         return dict(
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
-            scope=market50.headline(self.summary, timing.now()),
+            scope=market50.headline(self.summary, timing.now())
+            or (
+                dict(
+                    listed=len(self.directory["names"]),
+                    source=self.directory.get("source", ""),
+                    date=self.directory.get("day", ""),
+                    warning=self.directory.get("warning", ""),
+                )
+                if self.directory.get("names")
+                else {}
+            ),
             config=self.cfg,
             progress=self.progress.copy(),
             issues=self.issues.copy(),
@@ -245,10 +257,13 @@ class Desk:
         if set(self.b.jobs) & BULK:
             raise ValueError("请先等待全市场更新或停止当前任务")
         self._cancel(CACHE)
-        previous = market50.stored(self.db, "directory")
+        previous = self.directory or market50.stored(self.db, "directory")
+        prior = self.frame.get("quotes", {})
         local = _lite(self.b.core)
         self.review_after = review
-        self._run(WIDE, "正在获取沪深清单", lambda token, post: _load(previous, local, token, post))
+        self._run(
+            WIDE, "正在获取沪深清单", lambda token, post: _load(previous, local, prior, token, post)
+        )
 
     def offer(self, directory, frame):
         """Reuse the same public snapshot as the cloud session. Never send private state back."""
@@ -637,8 +652,14 @@ class Desk:
                 self._section(arg)
                 return
             if name == WIDE and event == "listing":
-                self.directory = arg
-                market50.save(self.db, "directory", arg)
+                directory, indexed, body = arg
+                with self.db:
+                    self.db.execute(
+                        "INSERT OR REPLACE INTO market50 VALUES('directory',?,?)",
+                        (market50.stamp(timing.now()), body),
+                    )
+                self.directory, self.indexed = directory, indexed
+                self._send(workChanged50="listing")
                 return
             if name == CLOSE and event == "bars":
                 supplement50.save(self.b.core, *arg)

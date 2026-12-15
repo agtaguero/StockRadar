@@ -16,6 +16,7 @@ from radar import (
     feeds,
     finance28,
     funds28,
+    listings50,
     market50,
     recommend50,
     research50,
@@ -251,7 +252,10 @@ class Screens(unittest.TestCase):
             self.assertEqual(next(feeds.iter_market(listing_only=True)), [dict(code=S, name="示例股票")])
         on = Event()
         old = dict(complete=True, day="2026-12-11", names={f"{i:06d}": "股票" for i in range(5200)})
-        with patch.object(feeds, "iter_market", side_effect=feeds.FeedError("offline")):
+        with (
+            patch.object(listings50, "public", side_effect=listings50.Unavailable),
+            patch.object(feeds, "iter_market", side_effect=feeds.FeedError("offline")),
+        ):
             result = market50.discover(old, {}, on, lambda x: None)
             self.assertIn("沿用", result["warning"])
             self.assertEqual(result["day"], old["day"])

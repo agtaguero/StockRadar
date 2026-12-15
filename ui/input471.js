@@ -37,7 +37,7 @@
   }, true);
 
   const selector = 'input[data-stock-input]';
-  const market = /^(?:00[0123]|30[01]|60[0135]|68[89])\d{3}$/;
+  const market = /^(?:00[0123]|30[012]|60[0135]|68[89])\d{3}$/;
   const isStock = /^\d{6}$/;
   const ui = () => window.RadarUI;
   const esc = s => ui().esc(s);
