@@ -219,10 +219,10 @@
   }
   const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};
   async function load(s,params){
-    const state=api().state(),from=state.watch.find(w=>StockInput.marketCode(w.code));
-    if(!params.code&&!params.codes)params={code:s.data?.code||from?.code||state.quotes.find(q=>StockInput.marketCode(q.code))?.code};
+    const state=api().state(),seq=s.seq,from=state.watch.find(w=>StockInput.marketCode(w.code));
+    if(!params.code&&!params.codes)params={code:s.data?.code||s.lastCode||from?.code||state.quotes.find(q=>StockInput.marketCode(q.code))?.code};
     const d=await request(params);
-    if(s!==profile.state())return;
+    if(s!==profile.state()||seq!==s.seq)return;
     s.query=params;
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
@@ -263,6 +263,12 @@
     put('#stockFlags50',warnings(d));
   }
   const profile=register('profile50',{
+    willEnter(s){
+      clearTimeout(s.tick);
+      s.lastCode=s.data?.code||s.query?.code;
+      s.data=null;s.line=null;
+      ++s.changed;++s.lineSeq;
+    },
     initial:()=>({kind:'trend',span:'60',query:{},changed:0,lineSeq:0}),
     load,
     view:s=>lookup(s)+`<div class="w50-inner stack">${content(s)}</div>`,

@@ -204,7 +204,16 @@ await click('#overlay .primary');await until(()=>RadarUI.state().positions.some(
 enter('search50','');enter('range50','held');
 await until(()=>all('main tbody tr').length===1&&q('main tbody').innerText.includes('贵州茅台')&&q('main [name=range50]').value==='held');
 await shot('held');
-await open('profile50',{code:'600519'});await act('all');
+RadarUI.navigate('market50');
+check(!q('#marketRows50 tbody tr'),'do not paint stale rows ahead of a new market query');
+await ready('market50');
+check(q('main [name=range50]').value==='held','preserve scope across reentry');
+RadarUI.navigate('profile50',{code:'000001'});
+RadarUI.navigate('profile50',{code:'600519'});
+check(!q('.w50-inner'),'do not paint a previous company while switching stocks');
+await ready('profile50');
+check(visible().includes('贵州茅台'),'newest profile request owns the page');
+await act('all');
 const lookup=q('main [name=term]');lookup.focus();enter('term','浦发');
 await until(()=>!RadarUI.state().jobs.includes('detail50'),'progress');
 await delay(400);

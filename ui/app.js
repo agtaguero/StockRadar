@@ -155,7 +155,8 @@
   const strategyTag = s => tag(s.strategy, s.style === '短线' ? '' : 'violet');
   const stateTag = s => tag(s, s === '条件满足' ? 'good' : s === '等待确认' ? 'wait' : s === '风险升高' ? 'bad' : '');
   const score = n => `<span class="score ${n>=90?'top':''}">${n}</span>`;
-  const starred = c => D.watch.find(x => x.code === c);
+  let watches=new Map();
+  const starred = c => watches.get(c);
   const star = c =>
     `<button class="flag ${starred(c)?'on':''}" data-a="star" data-v="${c}" title="${starred(c)?'从自选移除':'加入自选'}">${icon('star',17,starred(c)?'currentColor':'none')}</button>`;
   const quoteTime = q => q.time || ('日期未知 ' + (q.ticktime || ''));
@@ -232,6 +233,7 @@
   function setData(state) {
     const switched=D?.mode!==state.mode, newRows=D?.quotes!==state.quotes;
     if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
+    if(switched||D?.watch!==state.watch)watches=new Map(state.watch.map(x=>[x.code,x]));
     D = state;
     if(switched){hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
     if(switched&&pendingScreen){
@@ -374,6 +376,7 @@
     }
     offset = 0;
     if (k !== 'market') sectorFilter = '';
+    extensions[k]?.willEnter?.(params);
     render();
     $('main').scrollTop = 0;
     $('nav').querySelector('button.on')?.scrollIntoView({block:'nearest'});

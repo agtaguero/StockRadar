@@ -208,6 +208,7 @@
     }catch(err){api().toast(err.message);}
   }
   const market=register('market50',{
+    willEnter(s){clearTimeout(s.refresh);clearTimeout(s.debounce);s.data=null;s.serial++;},
     initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',serial:0,selected:[]}),
     async load(s,params){
       if(params.term!=null||params.sector!=null){
