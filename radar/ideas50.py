@@ -163,6 +163,54 @@ def _quote(desk, p, t, day):
     )
 
 
+def reminder(desk, ref, code, t):
+    """Offer the exact displayed level only for the last closing edition and matching quote."""
+    created, picks = edition(desk.db, ref)
+    pick = next((p for p in picks if p["code"] == code), None)
+    if not pick:
+        raise ValueError("请选择本版名单中的股票")
+    kind, day = ref["kind"], ref["day"]
+    if kind == "long":
+        return dict(issue="长线依据是财务和估值，请自行填写观察价。")
+    latest = desk.db.execute(
+        "SELECT day,revision FROM closes50 ORDER BY day DESC,revision DESC LIMIT 1"
+    ).fetchone()
+    stale = dict(issue="这份名单已不是最近收盘的最新版本，请自行填写观察价。")
+    invalid = dict(issue="入选价与当前资料无法核对，请自行填写观察价。")
+    if not latest or tuple(latest) != (day, ref["revision"]):
+        return stale
+    q = desk._quote(code)
+    tick = q.get("time")
+    if not isinstance(tick, str) or len(tick) != 19 or not market50.valid(q):
+        return invalid
+    if not desk.simulated:
+        first, issue = _publication(day, created)
+        if issue or created > market50.stamp(t) or day > str(t.date()):
+            return invalid
+        if str(t.date()) > first or str(t.date()) == first and timing.phase(t) == timing.CLOSED:
+            return stale
+        if str(t.date()) == first and timing.phase(t) != timing.PREVIOUS:
+            if _quote(desk, pick, t, first).get("issue"):
+                return invalid
+        elif tick[:10] != day or not timing.confirmed(q, t, today=False):
+            return invalid
+    if (
+        _contested(desk.db, [pick], day, day)
+        or q.get("adjusted")
+        or q.get("priceConflict")
+        or (tick[:10] == day and mood._fen(q["price"]) != mood._fen(pick["price"]))
+    ):
+        return invalid
+    level = pick.get("threshold")
+    if not research50.number(level) or not 0.01 <= level <= 1e6:
+        return invalid
+    return dict(
+        label="当日高低价中点" if kind == "short" else "当日 20 日均线",
+        day=day,
+        value=f"{level:.2f}",
+    )
+
+
 def page(desk, ref, t):
     """Read five prices at most. Neither quote packets nor relative changes enter the archive."""
     created, picks = edition(desk.db, ref)

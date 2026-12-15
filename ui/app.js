@@ -202,16 +202,21 @@
     return res;
   }
 
-  async function adopt50(code){
+  async function adopt50(code,idea){
     const before=D.mode;
-    const result=await call('adopt50',{code});
+    const result=await call('adopt50',idea?{code,idea}:{code});
     if(D.mode!==before||result.state.mode!==before)return false;
     setData(result.state);
     shell();
-    return !!Q[code];
+    return !!Q[code]&&(idea?result.idea:true);
   }
-  async function security50(op,code) {
+  async function security50(op,code,idea) {
     if(!/^\d{6}$/.test(code))throw Error('请输入沪深 A 股代码');
+    if(op==='rule'&&idea){
+      const hint=await adopt50(code,idea);
+      if(hint&&page==='ideas50'&&!$('overlay').firstChild)ideaAlert50(Q[code],hint);
+      return;
+    }
     if((!Q[code]||['detail','position','rule'].includes(op))&&!await adopt50(code))return;
     if(op==='star'&&!starred(code)){
       const res=await call('watch',{code,group:'自选'});
@@ -989,6 +994,40 @@
     });
   }
 
+  function ideaAlert50(q,hint) {
+    const reference=hint.value?`${hint.day} · ${hint.label} ${hint.value} 元 · 固定价，可改`:hint.issue;
+    const choices=['below','above'].map(k=>[k,types[k]]);
+    modal('设置股价提醒',`<form data-form="rule" data-idea-price>
+      <input type="hidden" name="code" value="${esc(q.code)}">
+      <div class="line">${named(q)}<strong>${fixed(q.price)} 元</strong></div>
+      <small>打开时的报价 · ${esc(quoteTime(q))} · ${esc(q.source)}</small>
+      <div class="notice">${esc(reference)}</div>
+      ${field('触发条件',`<select name="kind">${options(choices,'below')}</select>`)}
+      ${field('提醒价（元）',`<input name="value" type="number" min="0.01" step="0.01" required value="${esc(hint.value||'')}">`)}
+      ${field('冷却时间（分钟）','<input name="cooldown" type="number" min="1" max="1440" required value="30">')}
+      <small>${live()?(D.config.auto?'程序运行时，按后续有效报价监测。':'自动刷新已关闭，需主动更新行情。'):'演示提醒只在模拟库生效。'}不会买卖股票。</small>
+      <div role="status" data-notice></div>
+      <div class="btns"><div class="grow"></div><button type="button" data-a="close" class="btn">取消</button>
+        <button type="submit" class="primary">保存提醒</button></div>
+    </form>`);
+    const form=$('overlay').querySelector('[data-idea-price]');
+    const {kind,value}=form.elements;
+    const change=()=>{
+      const price=value.valueAsNumber;
+      const existing=D.rules.find(r=>r.code===q.code&&r.kind===kind.value);
+      const match=kind.value==='below'?q.price<=price:q.price>=price;
+      const info=existing?`已有${existing.enabled?'':'已停用的'}同向提醒 · ${fixed(existing.value)} 元　`+
+        btn('editRule','编辑原规则','link','',existing.id):match?'打开时的报价已满足条件，请核对方向和价格。':'';
+      form.querySelector('[data-notice]').innerHTML=info;
+      form.querySelector('[type=submit]').disabled=!!existing;
+    };
+    change();
+    form.addEventListener('input',change);
+    form.addEventListener('change',change);
+    value.focus();
+    value.select();
+  }
+
   function editor(op, code, rule, inline = false) {
     const manual=live()&&['watch','position'].includes(op);
     if(!manual&&!stocks.length&&!D.workBadge50?.scope?.count)return toast('当前没有股票，请先在沪深行情更新全市场或在顶部输入代码查询');
@@ -1408,6 +1447,7 @@
     if(selected&&selected===params.code)params.manualCode50=selected;
     try {
       if(op==='rule'&&params.id)params.id=Number(params.id);
+      if(op==='rule'&&f.hasAttribute('data-idea-price'))params.createOnly=true;
       if(op==='watch18') {
         params.enabled=true;params.closeOnly=f.elements.closeOnly.checked;
         const result=await call(op,params);
@@ -1426,6 +1466,11 @@
         return;
       }
       const res = await call(op, params);
+      if(op==='rule'&&params.createOnly){
+        if(res.mode!==D.mode)return;
+        if(f.isConnected)closeModal();
+        setData(res);shell();toast('已保存股价提醒，可在「监测雷达」管理');return;
+      }
       closeModal();
       update(res,params.manualCode50&&!res.quotes.some(q=>q.code===params.code)?'已记录，待补行情':'已保存');
     } catch (err) {
@@ -1480,7 +1525,7 @@
       f.elements.group.value = w?.group || '自选';
       f.elements.note.value = w?.note || '';
     }
-    if ((field === 'kind' || field === 'code') && f.dataset.form === 'rule') {
+    if ((field === 'kind' || field === 'code') && f.dataset.form === 'rule' && !f.hasAttribute('data-idea-price')) {
       f.elements.value.value = ['above', 'below'].includes(f.elements.kind.value) ? Q[f.elements.code.value]?.price ?? '' : 3;
     }
   });

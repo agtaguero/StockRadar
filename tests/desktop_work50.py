@@ -115,6 +115,8 @@ with ExitStack() as stack:
         r"""
 await until(()=>RadarUI.state().workBadge50?.close?.n,'demo review');
 await shot('home');
+const chosen=q('#workbench50 [data-v=ideas50] small');
+check(chosen.innerText==='入选 短5 波5 长5'&&chosen.scrollWidth<=chosen.clientWidth+1,'true shortlist count fits '+chosen.innerText);
 for(const id of ['market50','review50','ideas50','cloud50'])check(q('#workbench50 [data-v="'+id+'"]'),id);
 await click('#workbench50 [data-v=review50]');await ready('review50');await shot('demo-review');
 await open('ideas50');
@@ -123,6 +125,10 @@ for(const k of ['short','swing','long']){
   check(q('.w50-candidate')&&visible().includes('主要风险'),'demo ideas '+k);
   check(visible().includes('演示行情固定在')&&!visible().includes('补算，当时')&&!visible().includes('生成于'),'synthetic date '+k);
   await shot('demo-'+k);
+  await act('ideaPrice');
+  const cue=q('[data-idea-price]');
+  check(cue&&((cue.elements.value.value==='')===(k==='long')),'level '+k+' '+cue?.innerText);
+  await click('[data-idea-price] [data-a=close]');
 }
 await act('history');check(visible().includes('一个合成收盘日')&&visible().includes('250 个交易日'),'demo horizon');
 await act('today');check(q('.w50-candidate')&&visible().includes('演示行情固定在'),'return demo');

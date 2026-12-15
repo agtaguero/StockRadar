@@ -73,7 +73,7 @@
     const commands=d.demo?api().btn('switchDesk50','切换联网','btn','database'):
       active?btn('stop50','停止更新','btn','detail50'):
       btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
-    const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+
+    const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('rule',c,'监测')+direct('detail',c,'K 线','btn','market')+
       direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):Work50.personal(d);
     const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
     const trace=state?`<details class="w50-sources" ${active&&!d.reading?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';

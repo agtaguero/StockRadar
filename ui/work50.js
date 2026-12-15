@@ -88,8 +88,8 @@
       <span>${icon(k,19)}</span><div><b>${e(title)}</b><small>${e(text)}</small></div>${icon('right',14)}</button>`;
     const market=scope?.count?`已收录 ${fmt(scope.count)} 只`:scope?.listed?`可查 ${fmt(scope.listed)} 只资料`:live?'查看全市场快照':'查看模拟样本';
     const info=r?.n?`${r.day.slice(5)} · ${r.trend}`:live?(config?.enabled?'收盘后自动生成':'查看过往报告'):'查看示例';
-    const count=r?.counts;
-    const ideas=count?`短 ${count.short}　波 ${count.swing}　长 ${count.long}`:'短线 · 波段 · 长线';
+    const count=r?.selected;
+    const ideas=count?`入选 短${count.short} 波${count.swing} 长${count.long}`:'短线 · 波段 · 长线';
     const stage=cloud.status==='paused'?'已暂停 · 查看恢复方式':cloud.status==='running'?'运行中 · 已结 '+cloud.days+' / 5 日':cloud.label;
     const run=live?(cloud.issue||cloud.task||stage||'10 万虚拟金 · 5 日'):'了解 10 万元实验';
     replace(el,card('market50','沪深行情',p?.wide50||market)+card('review50','收盘复盘',p?.close50||p?.expand50||info)+

@@ -24,8 +24,8 @@ class Tape(unittest.TestCase):
         self.now = T
         self.d.cfg["enabled"] = False
 
-    def publish(self, day=DAY, at="", codes=(S, P), kind="short", price=10, version=1):
-        values = [dict(code=c, price=price) for c in codes]
+    def publish(self, day=DAY, at="", codes=(S, P), kind="short", price=10, version=1, level=None):
+        values = [dict(code=c, price=price, threshold=level) for c in codes]
         report = dict(
             day=day,
             market=dict(n=5000),
@@ -42,6 +42,63 @@ class Tape(unittest.TestCase):
         return self.db.execute(
             "SELECT day,revision,digest,body FROM closes50 ORDER BY day,revision"
         ).fetchall()
+
+    def test_manual_reminder_confirms_exact_price_then_writes_once(self):
+        self.publish(level=9.89)
+        self.d.prices = {S: quote(S, 10.2, T)}
+        before = list(map(tuple, self.read()))
+        preview = self.d.request("adopt50", dict(code=S, idea=REF))
+        self.assertEqual(preview["idea"], dict(day=DAY, label="当日高低价中点", value="9.89"))
+        self.assertFalse(preview["state"]["rules"])
+        form = dict(code=S, kind="below", value="9.89", cooldown="30", createOnly=True)
+        self.core.mutate("rule", form)
+        rule = self.core.state()["rules"][0]
+        self.assertEqual(rule["value"], 9.89)
+        self.core.db.toggle(rule["id"], False)
+        with self.assertRaisesRegex(ValueError, "已有同类"):
+            self.core.mutate("rule", dict(form, value=12))
+        with self.assertRaises(ValueError):
+            self.core.mutate("rule", dict(form, id=rule["id"], value=12))
+        self.core.mutate("rule", dict(form, kind="above", value="11.00"))
+        rows = self.core.state()["rules"]
+        self.assertEqual([(r["value"], bool(r["enabled"])) for r in rows], [(9.89, False), (11, True)])
+        self.assertFalse(self.core.db.evaluate([quote(S, 9.80, T + timedelta(seconds=30))]))
+        alert = self.core.db.evaluate([quote(S, 11.1, T + timedelta(minutes=1))])
+        self.assertEqual(len(alert), 1)
+        self.assertIn("高于", alert[0]["message"])
+        self.assertEqual(list(map(tuple, self.read())), before)
+
+    def test_reminder_is_static_and_not_suggested_from_stale_disputed_or_old_versions(self):
+        self.publish(kind="swing", level=10.12809)
+        ref = dict(REF, kind="swing")
+
+        def read(ref=ref, at=T):
+            return ideas50.reminder(self.d, ref, S, at)
+
+        for q in [quote(S, 10.30, T), quote(S, 9.92, T)]:
+            self.d.prices[S] = q
+            self.assertEqual(read()["value"], "10.13")
+        self.assertIn("issue", read(at=T.replace(hour=16)))
+        self.assertIn("issue", read(at=T + timedelta(days=1)))
+        for change in [
+            dict(prev=11),
+            dict(adjusted=True),
+            dict(exRight=True),
+            dict(priceConflict=True),
+            dict(time=DAY + " 15:00:00"),
+            dict(time=None),
+        ]:
+            self.d.prices[S] = dict(quote(S, 10.2, T), **change)
+            self.assertIn("issue", read())
+        self.d.prices[S] = quote(S, 10, datetime.fromisoformat(DAY + " 15:10:00"))
+        self.assertEqual(read(at=T.replace(hour=8))["value"], "10.13")
+        self.d.prices[S]["price"] = 10.11
+        self.assertIn("issue", read(at=T.replace(hour=8)))
+        self.d.prices[S] = quote(S, 10.2, T)
+        self.publish(kind="long", level=10.33)
+        self.assertIn("issue", read())
+        self.assertIn("长线", read(dict(ref, kind="long", revision=2))["issue"])
+        self.assertFalse(self.core.state()["rules"])
 
     def test_friday_selection_monday_quote_order_complete_and_read_only(self):
         self.publish()
@@ -151,9 +208,12 @@ class Tape(unittest.TestCase):
                     "INSERT INTO observations50 VALUES(?,?,10,10,100000,'腾讯证券',0,1)", (S, day)
                 )
 
-        self.publish()
+        self.publish(level=9.89)
         self.publish(DAYS[59])
+        self.d.prices = {S: quote(S, 10.2, T)}
+        self.assertEqual(ideas50.reminder(self.d, REF, S, T)["value"], "9.89")
         contest(DAY)
+        self.assertIn("issue", ideas50.reminder(self.d, REF, S, T))
         self.assertIn("收盘记录冲突", self.page()["issue"])
         for c in (S, P):
             self.core.save_bars(c, raw(c))

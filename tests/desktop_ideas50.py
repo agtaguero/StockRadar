@@ -52,7 +52,10 @@ def prepare(path):
 def configure(win):
     win.updater.timer.stop()
     d = win.bridge.plus.desks[work50]
-    d.prices = {S: quote(S, 10.21, NOW), P: quote(P, 9.91, NOW)}
+    d.prices = {
+        S: quote(S, 10.21, NOW, name="合成甲"),
+        P: quote(P, 9.91, NOW.replace(second=19), name="合成乙"),
+    }
     previous = d.request
 
     def inspect(op, x):
@@ -61,7 +64,7 @@ def configure(win):
         if op == "ideaTape50":
             calls.append(dict(x))
             if len(calls) > 1:
-                d.prices[P] = quote(P, 9.90, NOW)
+                d.prices[P] = quote(P, 9.90, NOW, name="合成乙")
         return previous(op, x)
 
     d.request = inspect
@@ -81,6 +84,38 @@ check(latest().includes('10.21')&&latest().includes('10:12:20'),'price and times
 check(q('.w50-candidate .w50-entry strong').innerText==='10.00','original entry price');
 q('#ideaTape50').scrollIntoView();
 await shot('intraday');
+const offer=()=>q('[data-idea-price]');
+const countRules=()=>RadarUI.state().rules.length;
+const cancelRule=()=>click('[data-idea-price] [data-a=close]');
+const ruleKey='.w50-candidate [data-do=ideaPrice]';
+const proposed=async()=>{
+  await click(ruleKey);
+  await until(offer,'reminder proposal');
+  check(offer().scrollWidth<=offer().clientWidth+2,'rule fits');
+  return offer().elements;
+};
+check(visible().includes('2 只达标，入选 2 只')&&q('[data-do=horizon]').innerText.includes('2'),'display exact selected count');
+let fields=await proposed();
+check(fields.kind.value==='below'&&fields.value.value==='9.89',offer().innerText);
+check(offer().innerText.includes('2026-12-11')&&offer().innerText.includes('10:12:19'),'both timestamps');
+await shot('level');
+field('[data-idea-price] [name=kind]','above');
+check(fields.value.value==='9.89'&&offer().innerText.includes('已满足'),'switch directions retains level');
+await cancelRule();check(countRules()===0,'no change on cancel');
+fields=await proposed();
+field('[data-idea-price] [name=value]','9.82');
+field('[data-idea-price] [name=cooldown]','15');
+await click('[data-idea-price] button[type=submit]');
+await until(()=>!offer()&&countRules()===1);
+const rule=RadarUI.state().rules[0];
+check(rule.value===9.82&&rule.cooldown===15&&rule.kind==='below','edited price and cooldown');
+check(RadarUI.here()==='ideas50','keep recommendation after saving');
+await proposed();
+check(q('[data-idea-price] button[type=submit]').disabled&&offer().innerText.includes('编辑原规则'),'no overwrite');
+field('[data-idea-price] [name=kind]','above');
+check(!q('[data-idea-price] button[type=submit]').disabled,'other direction possible');
+await cancelRule();
+check(countRules()===1,'original price reminder retained');
 const grade=q('.w50-candidate details');
 grade.open=true;
 window.ideas50_receive({viewportChanged50:true});
@@ -91,6 +126,9 @@ await act('horizon','short');await until(()=>latest().includes('10.21'));
 enter('day50','2025-12-10');await until(()=>latest().includes('用本组练习'),'link after five sessions');
 check(!latest().includes('10.21'),'no price from unrelated session');
 await shot('older');
+fields=await proposed();
+check(fields.value.value===''&&offer().innerText.includes('自行填写'),'no preset from old edition');
+await cancelRule();
 const oldCard=q('.w50-candidate details');
 oldCard.open=true;q('.w50-candidate').scrollIntoView();
 const previousY=q('#main').scrollTop;

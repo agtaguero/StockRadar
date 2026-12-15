@@ -797,6 +797,7 @@ class Core:
                 numeric(x["value"]),
                 int(numeric(x["cooldown"], 1440)),
                 rule_id=x.get("id"),
+                create_only=x.get("createOnly") is True,
                 initial_price=seed,
                 initial_time=q.get("time"),
             )

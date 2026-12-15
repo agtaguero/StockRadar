@@ -532,4 +532,5 @@ def digest(report):
             for kind, group in report["groups"].items()
         },
         counts={kind: group["total"] for kind, group in report["groups"].items()},
+        selected={kind: len(group["picks"]) for kind, group in report["groups"].items()},
     )

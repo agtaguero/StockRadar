@@ -193,7 +193,7 @@
       <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
       ${r.flowWan!=null?note([r.flowDay||r.time.slice(0,10),r.flowSource||'',r.bigWan!=null?'大单净额 '+n(r.bigWan)+' 万元':'',r.superWan!=null?'超大单净额 '+n(r.superWan)+' 万元':''].filter(Boolean).join(' · ')):note('当日主力净额待补充')}
       ${note(source)}${scoring(r)}${yearly(r.annual)}${observed}
-      ${line(note(r.time+' · '+r.source),watch(c)+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
+      ${line(note(r.time+' · '+r.source),watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
   function outcomes(s,g){
@@ -224,11 +224,11 @@
   }
   function ideas(s){
     const d=s.data,r=d.report,k=s.horizon,g=r.groups[k],m=d.methods[k];
-    const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].total)]));
+    const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].picks.length)]));
     const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
       currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
-      note(`评分版本 ${r.method||1} · 在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
+      note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`),'','w50');
     return criteria+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
@@ -298,6 +298,11 @@
       },
       async action(s,a,v){
         s.actionNote='';
+        if(a==='ideaPrice'){
+          const {day,revision}=s.data.report;
+          await api().security50('rule',v,{day,revision,kind:s.horizon});
+          return false;
+        }
         if(a==='history'||a==='duration'){
           if(isIdeas)IdeaTape50.detach();
           const n=a==='duration'?Number(v):s.study?.n||({short:1,swing:20,long:120})[s.horizon];

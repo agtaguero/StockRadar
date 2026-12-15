@@ -374,7 +374,16 @@ class Store:
             )
 
     def rule(
-        self, code, kind, value, cooldown=30, *, rule_id=None, initial_price=None, initial_time=None
+        self,
+        code,
+        kind,
+        value,
+        cooldown=30,
+        *,
+        rule_id=None,
+        initial_price=None,
+        initial_time=None,
+        create_only=False,
     ):
         if not isinstance(kind, str) or kind not in _KINDS or not _positive(value):
             raise ValueError("预警类型无效或阈值不是正数")
@@ -383,6 +392,17 @@ class Store:
         # Only the caller can attest that a quote was fresh at creation.
         peak = _positive(initial_price) if kind == "drawdown" else None
         with self._db:
+            if create_only:
+                if rule_id is not None or kind not in ("above", "below"):
+                    raise ValueError("请重新确认新股价提醒的方向")
+                inserted = self._db.execute(
+                    "INSERT INTO rules(code,kind,value,cooldown) VALUES(?,?,?,?) "
+                    "ON CONFLICT(code,kind) DO NOTHING",
+                    (code, kind, value, cooldown),
+                )
+                if not inserted.rowcount:
+                    raise ValueError("这只股票已有同类提醒，请编辑原监测规则")
+                return
             if rule_id is not None:
                 if type(rule_id) is not int or not 0 < rule_id < 2**63:
                     raise ValueError("监测规则编号无效")

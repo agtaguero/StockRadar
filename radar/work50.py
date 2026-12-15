@@ -835,7 +835,10 @@ class Desk:
             self._send(viewportChanged50=True)
             return self.badge()
         if op == "adopt50":
-            return self._adopt(x.get("code"))
+            result = self._adopt(x.get("code"))
+            if "idea" in x:
+                result["idea"] = ideas50.reminder(self, x["idea"], result["code"], timing.now())
+            return result
         if op == "stopWork50":
             name = x.get("name")
             if name == board50.JOB:
