@@ -408,6 +408,30 @@ class App(unittest.TestCase):
         self.assertEqual(recap50._gap(quote(), row), 3000)
         self.assertEqual(recap50._gap(quote(), dict(row, side="sell")), -3000)
 
+    def test_async_tracking_only_caches_current_library_version(self):
+        with self.assertRaisesRegex(ValueError, "复盘"):
+            self.d.request("track50", dict(n=5))
+        self.seed()
+        report, bars, _ = self.calculate()
+        daily50.record(self.db, report, bars)
+        self.assertIsNone(self.d.request("track50", dict(n=5))["ready"])
+        token = self.b.jobs["track50"]
+        self.d.request("track50", dict(n=1))
+        self.assertTrue(token.is_set())
+        self.finish("track50")
+        result = self.packets[-1]["past50"]
+        self.assertEqual(result["n"], 1)
+        self.assertEqual(self.d.request("track50", dict(n=1))["ready"], result)
+        self.assertNotIn("track50", self.b.jobs)
+        self.d.request("track50", dict(n=5))
+        self.d.request("stopWork50", dict(name="track50"))
+        self.assertNotIn("track50", self.b.jobs)
+        daily50.record(self.db, dict(report, method=2), bars)
+        self.assertIsNone(self.d.request("track50", dict(n=1))["ready"])
+        self.d.detach()
+        self.assertFalse(self.d.tracking)
+        self.assertNotIn("track50", self.b.jobs)
+
     def test_daily_automatic_at_close_no_duplicate_and_after_reopen(self):
         self.seed()
         self.now = D - timedelta(seconds=1)

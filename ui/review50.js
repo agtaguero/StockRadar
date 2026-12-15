@@ -29,7 +29,7 @@
       (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
-        r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
@@ -169,6 +169,34 @@
     return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
+  function historical(s){
+    const d=s.study.result,k=s.horizon,period=s.study.n;
+    const headBar=block('',head('ideas50','历次推荐表现',
+      d?'全部本机归档 · 截至 '+d.through+' · 最近 '+d.window+' 个已到期入选日':'按本机归档的每日推荐核对',
+      btn('today','返回名单')+helper('每日推荐'))+
+      line(tabs('horizon',options,k),tabs('duration',Object.fromEntries([1,5,20,60,120,250].map(n=>[n,n+' 日'])),String(period)))+
+      note('每个交易日只取次日 09:30 前已保存的最后一版。每份名单等权计算，按日期平均。')+jobs(['track50']),'','w50');
+    if(!d)return headBar+(api().state().workBadge50?.progress?.track50?'':block('',empty('暂时没有结果',btn('history','重新统计'))));
+    const g=d.groups[k],p=d.pending;
+    const ratio=(a,b)=>b?fmt(a)+' / '+fmt(b):'—';
+    const next=p.n?`还有 ${fmt(p.n)} 个收盘日的观察期尚未结束。`+
+      (p.end?`${p.start} 的观察期将在 ${p.end} 收盘后届满。`:'后续交易日历待核验，暂不推算到期日。'):'';
+    const tiles=stats([['整组可比 / 有候选',ratio(g.complete,g.days)],['平均涨跌',delta(g.average),'按完整名单'],
+      ['上涨日期',ratio(g.positive,g.complete)],['平均超额',delta(g.excess,' 点'),'相对沪深 300 · 百分点'],['跑赢日期',ratio(g.above,g.paired),'仅基准齐全']]);
+    const total=block(options[k]+' · 观察 '+period+' 个交易日',
+      tiles+(d.rows.length?note(`${d.rows.length} 个到期日中，未正常发布 ${d.unavailable} 日，正常发布但无候选 ${g.blank} 日。缺完整价格 ${g.days-g.complete} 日，另缺基准 ${g.complete-g.paired} 日。`):'')+
+      (g.complete?line(status('中位涨跌 '+n(g.median)+'%')+status('最低 '+n(g.worst)+'%')+status('最高 '+n(g.best)+'%')):'')+
+      (next?note(next):'')+
+      (g.appearances?note(`${g.appearances} 次入选涉及 ${g.codes} 只股票。个股可能重复，观察期可能重叠。未扣费、未模拟成交，不能把各日涨跌相加作为账户收益。`):
+        line(note('保持每天收盘后更新复盘，才能连续核对价格。统计未扣费，也未模拟成交。'),go('review50','检查自动复盘'))),
+      d.rows.length?status(d.rows.at(-1).day+' 至 '+d.rows[0].day):status('积累中'),'w50');
+    const dates=pageTable(s,'history',['入选日','观察到期','可比股票','等权涨跌','沪深 300','超额 / 点','版本与缺项'],d.rows,r=>{
+      const item=r.groups[k],reason=r.status||item?.issue||(r.benchmarkIssue?'基准'+r.benchmarkIssue:'');
+      return [e(r.day),e(r.end),item?.codes.length?ratio(item.valid,item.codes.length):'—',delta(item?.change),delta(r.benchmark),
+        delta(item?.excess,''),`<div class="w50-study-note">${r.revision?btn('edition','第 '+r.revision+' 版','link',r.day+'|'+r.revision):''}${reason?note(reason):''}</div>`];
+    },'还没有走完这个观察期的归档。后续复盘会按交易日补充结果。',9);
+    return headBar+total+block('逐日核对',dates+note('点版本可查看当时的名单。缺一只也不折算整组表现。较晚补录或更正的收盘资料可能影响价格对照，原版名单保持不变。'),'','w50');
+  }
   function route(key,isIdeas){
     let page;
     const fetchReport=async(s,x={})=>{
@@ -181,17 +209,33 @@
       initial:()=>({ideas:isIdeas,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
       async load(s,x){
         if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
-        s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
+        s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
         await fetchReport(s,x);
       },
       view(s){
         const r=s.data.report;
+        if(s.study)return historical(s);
         return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn')))+(!s.ideas?activity(s,r):''):
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v){
         s.actionNote='';
-        if(a==='horizon'){s.horizon=v;return;}
+        if(a==='history'||a==='duration'){
+          const n=a==='duration'?Number(v):s.study?.n||({short:1,swing:20,long:120})[s.horizon];
+          const study=s.study={n,result:null};s.pages.history=0;
+          try{
+            const reply=await api().call('track50',{n});
+            if(!study.settled){study.result=reply.ready;apply(reply.badge);}
+          }catch(err){s.study=null;throw err;}
+          return;
+        }
+        if(a==='edition'){
+          const [day,version]=v.split('|');
+          await fetchReport(s,{day,revision:Number(version)});
+          s.study=null;document.getElementById('main').scrollTop=0;return;
+        }
+        if(a==='today'){s.study=null;document.getElementById('main').scrollTop=0;return;}
+        if(a==='horizon'){s.horizon=v;s.pages.history=0;return;}
         if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
         if(a==='segment'){s.segment=v;return;}
@@ -216,6 +260,16 @@
       receive(s,msg,draw,work,root){
         if(!root()||!s.data)return;
         progress(root,msg);
+        if(msg.workChanged50==='track50'){
+          if(s.study&&(!msg.past50||s.study.n===msg.past50.n)){
+            s.study.result=msg.past50||null;s.study.settled=true;
+            if(!s.busy)preserve(root,draw);
+          }
+          return;
+        }
+        if(msg.workChanged50==='close50'&&s.study){
+          s.study=null;s.actionNote='复盘刚刚更新，可以重新查看历次表现。';
+        }
         if(!msg.workBadge50||!['wide50','cache50','close50','reports50','studyBars50',undefined].includes(msg.workChanged50))return;
         if(msg.reportNote50)s.supplementNote=msg.reportNote50;
         clearTimeout(s.refresh);

@@ -15,19 +15,22 @@ from . import (
     statements28,
     supplement50,
     timing,
+    track50,
     trading,
 )
 from .market50 import check, dump, stock
 
 CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "reports50"
 VIEW = "viewport50"
+TRACK = "track50"
 BARS = "studyBars50"
 BULK = {WIDE, CLOSE, DEEP, BARS}
-JOBS = {CACHE, DETAIL, VIEW, *BULK}
+JOBS = {CACHE, DETAIL, VIEW, TRACK, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
     "review50",
+    TRACK,
     "updateMarket50",
     "refreshClose50",
     "schedule50",
@@ -148,6 +151,7 @@ class Desk:
         self.indexed = {}
         self.local_index = {}
         self.frame = {}
+        self.tracking = {}
         self.summary = {}
         self.card = {}
         self.progress = {}
@@ -199,6 +203,7 @@ class Desk:
 
     def detach(self):
         self.attached = False
+        self.tracking.clear()
         for name in JOBS:
             self._cancel(name)
         self.focussed = []
@@ -475,13 +480,29 @@ class Desk:
             return self._compare(x)
         if op == "review50":
             return dict(daily50.page(self.db, x), badge=self.badge())
+        if op == TRACK:
+            n = track50.duration(x)
+            self._cancel(TRACK)
+            self.issues.pop(TRACK, None)
+            version = track50.revision(self.db)
+            if version is None:
+                raise ValueError("请先保存一份收盘复盘")
+            cached = self.tracking.get((version, n))
+            if cached is None:
+                path = self.path
+
+                def run(token, post):
+                    return version, track50.calculate(path, n, token)
+
+                self._run(TRACK, "正在核对历史发布版本与收盘数据", run)
+            return dict(badge=self.badge(), ready=cached)
         if op == "watchQuotes50":
             return self._follow(x)
         if op == "adopt50":
             return self._adopt(x.get("code"))
         if op == "stopWork50":
             name = x.get("name")
-            if name not in {*BULK, DETAIL}:
+            if name not in {*BULK, DETAIL, TRACK}:
                 raise ValueError("请选择可停止的任务")
             active = name in self.b.jobs
             self._cancel(name)
@@ -654,6 +675,7 @@ class Desk:
         if extra["reports"]:
             finance28._save(self.db, extra["reports"])
         saved, note = daily50.record(self.db, report, got)
+        self.tracking.clear()
         self.card = daily50.digest(saved)
         if report["online"] and self.cfg["network"]:
             self._plan(closeplan50.after(self.plan, saved, timing.now()))
@@ -709,6 +731,12 @@ class Desk:
                         self._close(True)
                     else:
                         self._retry(WIDE)
+            elif name == TRACK:
+                version, result = arg
+                if version != track50.revision(self.db):
+                    raise ValueError("复盘刚刚更新，请重新统计")
+                self.tracking[version, result["n"]] = result
+                extra["past50"] = result
             elif name == CLOSE:
                 extra["reviewNote50"] = self._received_close(arg)
             elif name == DETAIL:

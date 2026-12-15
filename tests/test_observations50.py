@@ -4,10 +4,11 @@ import copy
 import sqlite3
 import unittest
 from datetime import date, datetime
+from threading import Event
 
 from test_daily50 import P, S, quote
 
-from radar import daily50, observations50, research50, trading
+from radar import daily50, observations50, research50, track50, trading
 from radar.market50 import INDEX
 
 START = date(2024, 12, 31)
@@ -37,6 +38,7 @@ class Observations(unittest.TestCase):
         extra=None,
         created=None,
         revision=0,
+        picks=None,
     ):
         time = datetime.fromisoformat(f"{day} 15:10:00")
         data = {P: quote(P, 7, t=time, prev=7)}
@@ -48,7 +50,15 @@ class Observations(unittest.TestCase):
             day=str(day),
             created=created or str(time),
             series=revision,
-            groups=dict(short=dict(picks=[dict(code=S, price=price)] if day == START else [])),
+            groups=dict(
+                short=dict(
+                    picks=picks
+                    if picks is not None
+                    else [dict(code=S, price=price)]
+                    if day == START
+                    else []
+                )
+            ),
             market=dict(n=len(data), indexes=[data[INDEX]] if index is not None else []),
         )
         daily50.record(self.db, report, data)
@@ -139,3 +149,85 @@ class Observations(unittest.TestCase):
         self.publish(extra={"source": "本地 CSV"})
         self.assertFalse(research50.history(self.db, S, str(START), public=True))
         self.assertEqual(len(research50.history(self.db, P, str(START), public=True)), 1)
+
+    def test_history_chooses_each_last_preopen_edition_independently(self):
+        a, b, c, d = list(following(START, 4))
+        self.publish(picks=[])
+        self.publish(created=f"{a} 09:29:59", revision=1, picks=[dict(code=S, price=10)])
+        self.publish(created=f"{a} 09:30:00", revision=2, picks=[])
+        self.publish(a, 10.50, index=4040, picks=[dict(code=P, price=7), dict(code=S, price=10.50)])
+        self.publish(
+            b,
+            10.29,
+            prev=10.50,
+            index=4040,
+            previous=4040,
+            created=f"{c} 09:30:00",
+            picks=[dict(code=S, price=10.29)],
+        )
+        self.publish(d, 10.29, prev=10.29, index=4060, previous=4040)
+        x = track50.analyze(self.db, 1, Event())
+        self.assertEqual(x["unavailable"], 2)
+        self.assertEqual(x["pending"], dict(n=1, start=str(d), end=str(trading.next_session(d))))
+        rows = x["rows"]
+        self.assertEqual(rows[0]["status"], "缺当日复盘")
+        self.assertIn("未发布", rows[1]["status"])
+        self.assertEqual(rows[3]["revision"], 2)
+        self.assertEqual(rows[3]["groups"]["short"]["change"], 5)
+        self.assertEqual(rows[2]["groups"]["short"]["change"], -1)
+        g = x["groups"]["short"]
+        self.assertEqual(
+            [g[k] for k in ("days", "complete", "paired", "positive", "above", "codes", "appearances")],
+            [2, 2, 2, 1, 1, 2, 3],
+        )
+        self.assertEqual((g["average"], g["median"], g["excess"]), (2, 2, 1.5))
+        self.assertIsNone(x["groups"]["long"]["average"])
+        self.assertEqual(x["groups"]["long"]["blank"], 2)
+
+    def test_group_with_missing_member_not_counted_or_implicitly_reweighted(self):
+        a, b = list(following(START, 2))
+        self.publish(picks=[dict(code=P, price=7), dict(code=S, price=10)])
+        self.publish(a, None, index=4200, picks=[dict(code=P, price=7)])
+        self.publish(b, index=None)
+        x = track50.analyze(self.db, 1, Event())
+        g = x["groups"]["short"]
+        self.assertEqual((g["days"], g["complete"], g["paired"]), (2, 1, 0))
+        self.assertIsNone(g["excess"])
+        first = x["rows"][-1]["groups"]["short"]
+        self.assertEqual(first["valid"], 1)
+        self.assertIsNone(first["change"])
+        self.assertIn("缺收盘", first["issue"])
+        self.assertIn("缺收盘", x["rows"][0]["benchmarkIssue"])
+        self.assertIsNone(track50.analyze(self.db, 5, Event())["groups"]["short"]["average"])
+
+    def test_rolling_verified_window_and_link_to_older_publication(self):
+        self.publish()
+        for k, d in enumerate(following(START, 309)):
+            self.publish(d, 10, picks=[dict(code=S, price=10)])
+        d = track50.analyze(self.db, 250, Event())
+        self.assertEqual(
+            (len(d["rows"]), d["pending"]["n"], d["groups"]["short"]["complete"]), (60, 250, 60)
+        )
+        target = d["rows"][-1]
+        archive = daily50.page(self.db, dict(day=target["day"], revision=target["revision"]))
+        self.assertEqual(archive["days"][-1]["day"], str(START))
+        self.assertEqual(archive["report"]["revision"], 1)
+        self.assertEqual(d["groups"]["short"]["above"], 0)
+        self.assertEqual(d["groups"]["short"]["codes"], 1)
+        recent = track50.analyze(self.db, 1, Event())
+        self.assertEqual(len(recent["rows"]), 60)
+        self.assertGreater(recent["rows"][-1]["day"], str(START))
+
+    def test_rollup_requires_verified_duration_and_supports_cancel(self):
+        for n in (None, True, 0, 4, 9999, "5", [5]):
+            with self.assertRaises(ValueError):
+                track50.duration(dict(n=n))
+        with self.assertRaisesRegex(ValueError, "复盘"):
+            track50.analyze(self.db, 5, Event())
+        token = Event()
+        token.set()
+        with self.assertRaises(InterruptedError):
+            track50.analyze(self.db, 5, token)
+        self.publish(date(trading.BUILTIN_END + 4, 12, 30))
+        with self.assertRaisesRegex(ValueError, "日历"):
+            track50.analyze(self.db, 1, Event())

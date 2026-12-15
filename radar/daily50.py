@@ -439,12 +439,19 @@ def page(db, x=None):
             )
         ]
         if versions:
+            # A 250-session observation can link to an edition older than the picker window.
+            if not any(item["day"] == day for item in rows):
+                rows.append(dict(day=day, versions=versions[0]["revision"]))
             rev = rev or versions[0]["revision"]
             row = db.execute(
                 "SELECT body FROM closes50 WHERE day=? AND revision=?", (day, rev)
             ).fetchone()
             if row:
                 selected = dict(json.loads(row[0]), revision=rev)
+                if not any(item["revision"] == rev for item in versions):
+                    versions.append(
+                        dict(revision=rev, created=selected["created"], count=selected["market"]["n"])
+                    )
                 observations50.attach(db, selected)
         if selected is None:
             raise ValueError("还没有这份收盘复盘")

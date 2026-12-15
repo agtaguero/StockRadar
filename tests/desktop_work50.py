@@ -210,6 +210,13 @@ for(const k of ['short','swing','long']){
   await shot(k);
 }
 check(visible().includes('候选跟踪'),'term observations');
+await act('history');
+await until(()=>visible().includes('120 个交易日')&&visible().includes('观察期'),'history long');
+await act('duration','1');
+await until(()=>visible().includes('2026-12-15 收盘后届满'),'calendar verified');
+check(visible().includes('最近 60')&&visible().includes('未扣费'),'scope and disclaimers');
+await shot('performance');
+await act('today');check(visible().includes('候选跟踪'),'return to published day');
 await act('period','250');check(visible().includes('日历'),'no estimated dates');
 await act('period','1');check(visible().includes('等待 2026-12-15'),'pending one day');
 await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'recalculate');

@@ -13,7 +13,7 @@
   const pager=(action,page,pages,count)=>line(note(`共 ${fmt(count)} 条　·　第 ${fmt(page)} / ${fmt(pages)} 页`),
     btn(action,'首页','btn',1,page<=1)+btn(action,'上一页','btn',page-1,page<=1)+
     btn(action,'下一页','btn',page+1,page>=pages)+btn(action,'末页','btn',pages,page>=pages));
-  const jobNames={wide50:'全市场',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',detail50:'个股资料',viewport50:'可见行情'};
+  const jobNames={track50:'历次推荐',wide50:'全市场',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',detail50:'个股资料',viewport50:'可见行情'};
   function jobs(keys=['wide50','cache50','close50','reports50','studyBars50']){
     const b=api().state().workBadge50||{},p=b.progress||{},issues=b.issues||{};
     return keys.map(k=>p[k]?`<div class="w50-progress" role="status"><i></i><span data-progress50="${k}">${e(p[k])}</span>
