@@ -72,7 +72,14 @@ class Book:
         self.urls = []
         self.toc = [[1, "封面", 1], [1, TOC, 2]]
         self.pictures = {}
-        for _ in range(len(CHAPTERS) + 2):
+        self.parts = {}
+        self.start = {}
+        self.count = 2
+        for i, chapter in enumerate(CHAPTERS, 1):
+            self.start[i] = self.count
+            self.parts[i] = self.paginate(chapter)
+            self.count += len(self.parts[i][1])
+        for _ in range(self.count):
             self.document.new_page(width=W, height=H)
         # Preserve the application mark's vector gradient in the print document.
         with TemporaryDirectory() as profile:
@@ -136,13 +143,13 @@ class Book:
             self.text(276, 818, "返回目录", 9.5, BLUE, True)
             self.link(261, 803, 65, 25, 1)
             for dx, caption, dest in (
-                (206, "上一章", self.p.number - 1),
-                (354, "下一章", self.p.number + 1),
+                (206, "上一页", self.p.number - 1),
+                (354, "下一页", self.p.number + 1),
             ):
                 if 2 <= dest < len(self.document):
                     self.text(dx, 818, caption, 9.5, BLUE)
                     self.link(dx - 7, 803, 52, 25, dest)
-        self.text(W - M, 818, f"{self.p.number + 1:02}   /   {len(CHAPTERS) + 2}", 9, SOFT, right=True)
+        self.text(W - M, 818, f"{self.p.number + 1:02}   /   {self.count}", 9, SOFT, right=True)
 
     def cover(self):
         self.begin(0)
@@ -151,21 +158,22 @@ class Book:
         self.text(M + 53, 72, BIND, 19, DARK, True)
         self.text(W - M, 70, self.platform + "   /   " + VERSION, 12, BLUE, True, right=True)
         self.text(M, 155, "用户手册", 39, DARK, True)
-        self.text(M, 189, "沪深 A 股短线与波段研究", 17, BLUE)
+        self.text(M, 189, "沪深行情、每日复盘与云端 AI 模拟操盘", 17, BLUE)
         self.screen(1, 225, SPAN)
-        self.text(M, 637, "第一次使用", 16, DARK, True)
+        self.text(M, 625, "从这里开始", 16, DARK, True)
         for i, (caption, target) in enumerate(
             [
-                ("用模拟行情熟悉选股、账本与复盘", 1),
-                ("切换联网行情，核对上次收盘时间", 3),
-                ("备份、设置密码与跨电脑迁移", 42),
+                ("第一次打开，切换联网行情", 1),
+                ("设置自动复盘，查看每日推荐", 8),
+                ("让云端模型管理 10 万元虚拟资金", 10),
+                ("用历史行情练习交易", 34),
             ]
         ):
-            y = 666 + i * 28
+            y = 650 + i * 26
             self.text(M, y, f"0{i + 1}", 11, BLUE, True)
             self.text(M + 29, y, caption, 11.5)
-            self.text(W - M, y, "第 " + str(target + 2) + " 页", 10, BLUE, right=True)
-            self.link(M, y - 15, SPAN, 24, target + 1)
+            self.text(W - M, y, "第 " + str(self.start[target] + 1) + " 页", 10, BLUE, right=True)
+            self.link(M, y - 15, SPAN, 24, self.start[target])
         self.box(M, 747, SPAN, 0.8, FAINT)
         self.text(M, 770, "本册界面使用演示或隔离测试资料。软件不连接券商下单。", 9.7, SOFT)
         self.text(M, 799, "打开全部章节目录", 11, BLUE, True)
@@ -182,7 +190,7 @@ class Book:
         ]
         for col, part in enumerate((groups[:4], groups[4:])):
             left = M + col * 269
-            y = 125
+            y = 119
             for group, rows in part:
                 self.box(left, y, 3, 14, BLUE)
                 self.text(left + 10, y + 12, group, 12, BLUE, True)
@@ -191,40 +199,35 @@ class Book:
                     title = c["title"]
                     size = min(10.3, 212 / self.width(title, 1))
                     self.text(left, y, title, size)
-                    self.text(left + 242, y, f"{index + 2:02}", 9, SOFT, right=True)
-                    self.link(left, y - 13, 246, 18, index + 1)
-                    y += 18
-                y += 8
-            if y > 808:
+                    self.text(left + 242, y, f"{self.start[index] + 1:02}", 9, SOFT, right=True)
+                    self.link(left, y - 13, 246, 17, self.start[index])
+                    y += 17
+                y += 7
+            if y > 813:
                 raise ValueError("目录超出页面")
-        self.box(309, 692, 246, 83, TINT)
-        self.text(322, 715, "在软件中查找", 11, DARK, True)
-        self.text(322, 738, "F1    查看当前页说明", 10, INK)
-        self.text(322, 757, "Ctrl + K    按名称或关键词找功能", 10, INK)
 
     @lru_cache(maxsize=8192)
     def advance(self, c):
         return self.width(c, 1)
 
     def wrap(self, text, size, width):
-        lines = []
-        current = ""
-        for token in re.findall(r"[a-zA-Z0-9_.%/+~-]+|.", text):
-            if not current and token == " ":
+        # Keep an opening quote with the following word, and an entire string
+        # of closing marks with its preceding character (e.g. 「周报」。).
+        runs = re.findall(r"[「“（《【]*(?:[a-zA-Z0-9_.%/+~-]+|.)[" + re.escape(END_MARKS) + r"]*", text)
+        lines, current, length = [], "", 0
+        for token in runs:
+            if not current and token.isspace():
                 continue
-            candidate = current + token
-            if sum(map(self.advance, candidate)) * size <= width:
-                current = candidate
-                continue
-            if token in END_MARKS and len(current) > 1:
-                lines.append(current[:-1].rstrip())
-                current = current[-1] + token
-            elif current and current[-1] in "「“（《":
-                lines.append(current[:-1].rstrip())
-                current = current[-1] + token
-            else:
+            span = sum(map(self.advance, token)) * size
+            if span > width:
+                raise ValueError(("正文单词过宽", token))
+            if length + span > width:
                 lines.append(current.rstrip())
-                current = token.lstrip()
+                current, length = "", 0
+                if token.isspace():
+                    continue
+            current += token
+            length += span
         if current:
             lines.append(current.rstrip())
         return lines
@@ -233,6 +236,8 @@ class Book:
         y = 137
         for item in c["lines"]:
             code = item.startswith("    ")
+            if item.startswith("   - "):
+                item = item.lstrip()
             quote = item.startswith("> ")
             m = re.match(r"^(\d+)\. ", item)
             indent = bool(m) or item.startswith("- ")
@@ -266,20 +271,66 @@ class Book:
             y += 6 + (7 if quote else 0)
         return y
 
+    def paginate(self, c):
+        """Keep instructions intact. Reserve a legible illustration on the last page."""
+        rows = c["lines"]
+        choices = []
+        for size in (12.5, 12, 11.5, 11, 10.75):
+            heights = [self.prose(dict(lines=[r]), size) - 137 for r in rows]
+            # Minimum page count, then balanced amounts of white space. A whole
+            # instruction takes precedence over perfect column fill.
+            ways = {len(rows): (0, 0, [])}
+            for start in reversed(range(len(rows))):
+                h = 0
+                for end in range(start + 1, len(rows) + 1):
+                    h += heights[end - 1]
+                    last = end == len(rows)
+                    room = 365 if last else 637
+                    if h > room:
+                        break
+                    if end not in ways or not last and rows[end].startswith(("    ", "   - ")):
+                        continue
+                    n, cost, rest = ways[end]
+                    alt = (n + 1, cost + (room - h) ** 2, [rows[start:end], *rest])
+                    if start not in ways or alt[:2] < ways[start][:2]:
+                        ways[start] = alt
+            if 0 in ways:
+                n, cost, parts = ways[0]
+                choices.append((n, -size, cost, parts))
+                if n == 1:
+                    break
+        if not choices:
+            raise ValueError(("不能拆分的段落过长", c["title"]))
+        _, negative, _, parts = min(choices)
+        return -negative, parts
+
     def topic(self, i, c):
-        self.begin(i + 1)
-        self.furniture(c["group"])
+        index = self.start[i]
         if i == 1 or c["group"] != CHAPTERS[i - 2]["group"]:
-            self.toc.append([1, c["group"], i + 2])
-        self.toc.append([2, c["title"], i + 2])
-        self.text(M, 89, f"{i:02}", 18, BLUE, True)
-        self.text(M + 39, 89, c["title"], 20, DARK, True)
-        route = "入口    " + "   /   ".join(c["pages"])
-        self.text(M, 115, route, min(9.8, SPAN / self.width(route, 1)), SOFT)
-        size = 13
-        while self.prose(c, size) > 489 and size > 10:
-            size -= 0.2
-        y = self.prose(c, size, True) + 12
+            self.toc.append([1, c["group"], index + 1])
+        self.toc.append([2, c["title"], index + 1])
+        size, parts = self.parts[i]
+        for part, rows in enumerate(parts):
+            self.begin(index + part)
+            suffix = f"    ·    本章第 {part + 1} 页，共 {len(parts)} 页" if len(parts) > 1 else ""
+            self.furniture(c["group"] + suffix)
+            self.text(M, 89, f"{i:02}", 18, BLUE, True)
+            self.text(
+                M + 39,
+                89,
+                c["title"],
+                min(20, (SPAN - 40) / self.width(c["title"], 1, True)),
+                DARK,
+                True,
+            )
+            route = "入口    " + "   /   ".join(c["pages"])
+            self.text(M, 115, route, min(9.8, SPAN / self.width(route, 1)), SOFT)
+            y = self.prose(dict(lines=rows), size, True) + 12
+            if part < len(parts) - 1 and y < 742:
+                self.box(M, 750, SPAN, 31, TINT)
+                self.text(M + 12, 770, "下一页继续    /    " + c["title"], 10, BLUE, True)
+                self.text(W - M - 12, 770, "第 " + str(index + part + 2) + " 页", 10, BLUE, right=True)
+                self.link(M, 750, SPAN, 31, index + part + 1)
         w = min(SPAN, (774 - y) * 1024 / 720)
         if w < 310 or size < 9.8:
             raise ValueError((i, size, w))
@@ -297,8 +348,10 @@ class Book:
             if score:
                 self.box(M, 745, SPAN, 36, TINT)
                 self.text(M + 12, 767, "相关章节    " + CHAPTERS[target - 1]["title"], 10.2, BLUE, True)
-                self.text(W - M - 12, 767, "第 " + str(target + 2) + " 页", 10, BLUE, right=True)
-                self.link(M, 745, SPAN, 36, target + 1)
+                self.text(
+                    W - M - 12, 767, "第 " + str(self.start[target] + 1) + " 页", 10, BLUE, right=True
+                )
+                self.link(M, 745, SPAN, 36, self.start[target])
 
     def save(self, out):
         self.cover()
@@ -313,18 +366,21 @@ class Book:
         self.document.save(out, garbage=4, deflate=True)
         self.document.close()
         self.verify(out)
-        print(
-            out, len(CHAPTERS) + 2, "pages", len(self.urls), "links", len(self.toc), "bookmarks verified"
-        )
+        print(out, self.count, "pages", len(self.urls), "links", len(self.toc), "bookmarks verified")
 
     def verify(self, out):
         def compact(line):
             return re.sub(r"\s+", "", line)
 
         with pdf.open(out) as doc:
-            if len(doc) != len(CHAPTERS) + 2 or doc.get_toc() != self.toc:
+            if len(doc) != self.count or doc.get_toc() != self.toc:
                 raise ValueError("书签或页数不一致")
             illustrations = {}
+            chapter_pages = {
+                self.start[i] + part: (i, part, items)
+                for i, (_, parts) in self.parts.items()
+                for part, items in enumerate(parts)
+            }
             for page in doc:
                 links = page.get_links()
                 expected = sorted(dest for n, _, dest in self.urls if n == page.number)
@@ -332,24 +388,31 @@ class Book:
                     link["kind"] != pdf.LINK_GOTO or link["from"] not in page.rect for link in links
                 ):
                     raise ValueError(("页面跳转异常", page.number + 1))
-                if page.number == 1 and expected != list(range(2, len(doc))):
+                if page.number == 1 and expected != list(self.start.values()):
                     raise ValueError("目录跳转缺项")
                 if page.number < 2:
                     continue
-                chapter = CHAPTERS[page.number - 2]
+                i, part, items = chapter_pages[page.number]
+                chapter = CHAPTERS[i - 1]
                 body = compact(page.get_text())
-                for item in [chapter["title"], *chapter["pages"], *chapter["lines"]]:
-                    if compact(re.sub(r"^(?:\d+\. |- |> )", "", item)) not in body:
+                for item in [chapter["title"], *chapter["pages"], *items]:
+                    if compact(re.sub(r"^(?:\d+\. |- |> )", "", item.strip())) not in body:
                         raise ValueError(("正文或字体缺失", page.number + 1, item))
                 images = [img for img in page.get_image_info(hashes=True) if img["bbox"][1] > 55]
+                if part + 1 < len(self.parts[i][1]):
+                    if images:
+                        raise ValueError(("章节配图位置错误", page.number + 1))
+                    continue
                 if len(images) != 1 or (images[0]["width"], images[0]["height"]) != (1024, 720):
                     raise ValueError(("插图缺失", page.number + 1))
-                pixels = pdf.Pixmap(self.folder / f"guide-{page.number - 1:02}.png")
+                pixels = pdf.Pixmap(self.folder / f"guide-{i:02}.png")
                 if (pdf.Pixmap(pixels, 0) if pixels.alpha else pixels).digest != images[0]["digest"]:
                     raise ValueError(("插图与原图不符", page.number + 1))
                 digest = images[0]["digest"]
                 if digest in illustrations:
-                    raise ValueError(("章节插图重复，请检查页面加载", illustrations[digest], page.number + 1))
+                    raise ValueError(
+                        ("章节插图重复，请检查页面加载", illustrations[digest], page.number + 1)
+                    )
                 illustrations[digest] = page.number + 1
                 rect = pdf.Rect(images[0]["bbox"])
                 if rect not in page.rect or any(
@@ -358,6 +421,11 @@ class Book:
                     if block[6] == 0
                 ):
                     raise ValueError(("图文重叠", page.number + 1))
+            for i, (_, parts) in self.parts.items():
+                if [r for rows in parts for r in rows] != CHAPTERS[i - 1]["lines"]:
+                    raise ValueError(("分页遗漏", i))
+            if len(illustrations) != len(CHAPTERS):
+                raise ValueError("图文手册插图缺失")
 
 
 if __name__ == "__main__":

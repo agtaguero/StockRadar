@@ -305,6 +305,7 @@
     $('date').textContent = stamp.slice(0, 10).replace('-', ' 年 ').replace('-', ' 月 ') + ' 日  周' + '日一二三四五六' [
       new Date(stamp.slice(0, 10) + 'T12:00:00').getDay()
     ];
+    if(page==='cloud50'&&!live()) $('date').textContent='演示库 · 不调用云端模型';
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
     const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';

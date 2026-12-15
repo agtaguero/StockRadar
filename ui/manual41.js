@@ -66,6 +66,7 @@
       if(t.startsWith('    ')){code.push(t.slice(4));return '';}
       const start=code.length?'<pre>'+mark(code.join('\n'),q)+'</pre>':'';code=[];
       if(t.startsWith('> '))return start+'<blockquote>'+mark(t.slice(2),q)+'</blockquote>';
+      if(t.startsWith('   - '))t=t.slice(3);
       const prefix=t.match(/^(\d+)\. /);
       if(prefix||t.startsWith('- '))return start+`<p class="guide-step"><span>${prefix?e(prefix[1]):'•'}</span><span>${mark(t.slice(prefix?prefix[0].length:2),q)}</span></p>`;
       return start+'<p>'+mark(t,q)+'</p>';

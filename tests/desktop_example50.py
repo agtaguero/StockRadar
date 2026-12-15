@@ -16,6 +16,7 @@ with (
 await open('cloud50');
 const state=()=>RadarUI.call('cloud50');
 check((await state()).demo,'demo first');
+check(q('#date').textContent.includes('不调用云端模型'),'no unrelated market date on teaching report');
 enter('capital','123000');enter('rebalance',true);
 await act('example');
 const scene=()=>q('main .c50-example-day');

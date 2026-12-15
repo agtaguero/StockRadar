@@ -1,11 +1,13 @@
-"""Optional print illustrations. Only isolated demo data and a fresh, offline live library."""
+"""Print illustrations with an isolated desktop, offline demo and synthetic archives."""
 
 import os
 from unittest.mock import patch
 
 from desktop_kit import run
 from sample44 import END, prepare
+from test_repeat50 import simulate
 
+from radar import audit50, center17, feeds, manual41, transport29
 from radar.core import Core
 
 STEPS = r"""
@@ -14,7 +16,12 @@ const page=async(k,params={})=>{
  if(q('main .studio'))await ready(k);
  await until(()=>visible().trim().length>4,'read '+k);
 };
-const capture=async i=>{q('main').scrollTop=0;await shot(String(i).padStart(2,'0'))};
+const seen=new Set(), capture=async(i,anchor=null)=>{
+ check(!seen.has(i),'duplicate shot '+i);seen.add(i);
+ if(anchor)anchor.scrollIntoView({block:'start'});else q('main').scrollTop=0;
+ await delay(150);await shot(String(i).padStart(2,'0'));
+};
+const full=async()=>{if(q('.w50-nav-options [data-a]')?.innerText==='全部功能')await click('.w50-nav-options [data-a]')};
 const screen=async(i,k,p={})=>{await page(k,p);await capture(i)};
 await until(()=>!RadarUI.state().jobs.length);
 await until(()=>visible().includes('上证指数'));
@@ -23,59 +30,102 @@ await click('[data-a=mode]');await capture(2);
 await click('[data-a=switch][data-v=live]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
 await capture(3);await until(()=>!RadarUI.state().jobs.length);
-await screen(19,'focus34',{tab:'delivery'});await screen(20,'focus34',{tab:'quality'});
+await page('cloud50');await act('study');
+await until(()=>visible().includes('同组 4 轮'));
+await capture(14,q('#c50-body'));await full();
+await screen(28,'focus34',{tab:'delivery'});await screen(29,'focus34',{tab:'quality'});
 await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
+await screen(6,'market50');
+await screen(7,'profile50',{code:'600519',kind:'trend'});
+await screen(8,'review50');
+await page('ideas50');await act('horizon','long');
+await until(()=>q('.w50-candidate'));await capture(9);
+await screen(10,'cloud50');
+const opts=q('main [name="batch"]').closest('details');
+opts.open=true;
+await capture(11,opts);
+await act('example');
+await until(()=>q('.c50-example-day')&&visible().includes('人工预设'));
+await act('exampleDay','4');
+const scene=q('.c50-example-day');scene.querySelector('details').open=true;
+await capture(12,scene);
+await capture(13,q('[data-path50]').closest('section'));
+await act('leaveExample');await full();
 await screen(4,'cockpit35',{tab:'before'});
 await screen(5,'manual41',{chapter:0});
 await page('market');await click('main [data-code]');await until(()=>q('#chart canvas'));
-await delay(250);await capture(6);RadarUI.closeModal();
-await screen(7,'mood');await screen(8,'funds28');await screen(9,'finance28');
-await screen(10,'facts41');
-await page('calendar38');await act('example');await act('tab','month');await capture(11);
-await screen(12,'assets25');
-await screen(13,'multi');await screen(14,'rules21');await screen(15,'formula26');
-await screen(16,'sweep');await screen(17,'radar');await screen(18,'focus34',{tab:'config'});
-await screen(21,'wallet');await screen(22,'plan19');
-await page('account37');await act('sample');await capture(23);
+await delay(250);await capture(15);RadarUI.closeModal();
+await screen(16,'mood');await screen(17,'funds28');await screen(18,'finance28');
+await screen(19,'facts41');
+await page('calendar38');await act('example');await act('tab','month');await capture(20);
+await screen(21,'assets25');
+await screen(22,'multi');await screen(23,'rules21');await screen(24,'formula26');
+await screen(25,'sweep');await screen(26,'radar');await screen(27,'focus34',{tab:'config'});
+await screen(30,'wallet');await screen(31,'plan19');
+await page('account37');await act('sample');await capture(32);
 enter('confirm',true);await submit('confirm');
-await screen(24,'profile40');
-await screen(25,'paper16');
+await screen(33,'profile40');
+await page('replay23');await click('[data-rp23=source][data-val=random]');
+await click('#rpSetup .primary');await until(()=>q('#rpChart'));await capture(34);
+await click('[data-rp23=hold]');await click('[data-rp23=finish]');await click('[data-rp23=confirm]');
 await page('quant47');await submit('preview');await act('start');
-await until(()=>q('#quant47View .q47-hero'));await delay(330);await capture(26);
-await screen(27,'stress24');await screen(28,'review20');
-await page('forward36');await until(()=>visible().includes('正收益占比'));await capture(29);
-await screen(30,'study22');await screen(31,'lab16');await screen(32,'joint30');
+await until(()=>q('#quant47View .q47-hero'));await delay(330);await capture(35);
+await screen(36,'stress24');await screen(37,'review20');
+await page('forward36');await until(()=>visible().includes('正收益占比'));await capture(38);
+await screen(39,'study22');await screen(40,'lab16');await screen(41,'joint30');
 await page('replay32');await until(()=>q('[data-r32=run]'));await click('[data-r32=run]');
-await until(()=>q('#r32Detail'));await capture(33);
-await page('rights33');await act('show',0);await capture(34);
+await until(()=>q('#r32Detail'));await capture(42);
+await page('rights33');await act('show',0);await capture(43);
 await page('lab39');enter('period','5');await submit('run');
-await until(()=>visible().includes('日末权益'));await capture(35);
-await screen(36,'ai29');await screen(37,'model29');
-await screen(38,'center17');await screen(39,'quality30');await screen(40,'ledger32');
-await screen(41,'collector41');await screen(42,'tools');await screen(43,'vault41');
-await screen(44,'vault41',{tab:'backup'});await page('vault41',{tab:'check'});
+await until(()=>visible().includes('日末权益'));await capture(44);
+await screen(45,'ai29');await screen(46,'model29');
+await screen(47,'center17');await screen(48,'quality30');await screen(49,'ledger32');
+await screen(50,'collector41');await screen(51,'tools');await screen(52,'vault41');
+await screen(53,'vault41',{tab:'backup'});await page('vault41',{tab:'check'});
 q('#vault41View details').open=true;
 q('#vault41View [data-do="update41"]').closest('section').scrollIntoView({block:'start'});
 await click('#openUpdate46');
 await until(()=>q('#update46[open] [data-update46=check]'));
-await shot('45');
+await capture(54,q('#update46'));
 await click('#update46 [data-update46=close]');
 await click('[data-a=finder35]');await until(()=>q('#find35'));field('#find35','提醒');
 await until(()=>q('#results35').innerText.includes('自定义策略提醒')&&!q('#results35').innerText.includes('我的自选'));
-await delay(420);await capture(46);
+await delay(420);await capture(55);
+check(seen.size===chapterCount,'missing illustration '+seen.size);
 """
 
 
 def setup(folder):
     prepare(folder)
     core = Core(folder)
-    core.switch("demo")
-    core.db.close()
+    try:
+        core.switch("live")
+        db = core.db.connection
+        center17.write(db, "review50", dict(enabled=False, network=False))
+        audit50.setup(db)
+        for day in ("02", "09", "16", "23"):
+            audit50.save(db, simulate("2026-03-" + day, early=day == "16", wait=day == "09"))
+        core.switch("demo")
+    finally:
+        core.db.close()
 
 
 if __name__ == "__main__":
     if not os.environ.get("SR_SHOTS"):
         raise SystemExit("请指定用于保存截图的 SR_SHOTS 目录")
-    with patch("radar.timing.now", return_value=END):
-        run("guide", STEPS, prepare=setup, timeout=220000)
+    with (
+        patch("radar.timing.now", return_value=END),
+        patch.object(feeds, "_get", side_effect=AssertionError("network")) as feed,
+        patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
+        patch("urllib.request.urlopen", side_effect=AssertionError("network")) as request,
+    ):
+        count = len(manual41.guide()["chapters"])
+        run(
+            "guide",
+            f"const chapterCount={count};" + STEPS,
+            prepare=setup,
+            configure=lambda win: win.updater.timer.stop(),
+            timeout=240000,
+        )
+        assert not (feed.called or request.called or chat.called), "guide must remain offline"
