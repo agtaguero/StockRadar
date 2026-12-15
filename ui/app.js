@@ -266,18 +266,22 @@
     const active=navParent(page);
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
-    const daily=pref.nav==='daily',custom=daily||pref.nav==='pinned',quick=custom&&!allPages41;
+    const pinned=pref.nav==='pinned',quick=(pinned||pref.nav==='daily')!==allPages41;
     const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings'&&k!=='manual41');
-    const switching=custom?btn('allPages41',quick?'全部功能':daily?'只看工作台':'仅常用功能','nav-heading','', ''):'';
+    const navMode=(name,selected)=>`<button type="button" aria-pressed="${selected}" ${selected?'':'data-a="allPages41"'}>${name}</button>`;
+    const switching=`<div class="w50-nav-options" role="group" aria-label="临时切换导航">${navMode(pinned?'常用':'工作台',quick)}${navMode('全部功能',!quick)}</div>`;
     const dailyLinks=Object.keys(pages).slice(0,Object.keys(pages).indexOf('cockpit35'));
-    const markup=switching+(quick?(daily?dailyLinks:quickLinks):Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
+    const sections={home:'行情与账户',review50:'复盘与推荐',cloud50:'模拟与训练'};
+    side.classList.toggle('w50-personal-nav',quick);
+    const markup=switching+(quick?(pinned?quickLinks:dailyLinks):Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
       const label=!quick&&navGroups[k];
       if(label) group=k;
       const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
-      if(collapsed.has(group))return header;
+      if(!quick&&collapsed.has(group))return header;
+      const section=quick&&!pinned&&sections[k]?`<div class="w50-nav-label">${sections[k]}</div>`:'';
       const badge = k === 'star' ? D.watch.length : k === 'radar' ? D.rules.filter(r => r.enabled).length + D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length :
       k==='schedule31'?D.scheduleAlerts31:0;
-      return header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
+      return section + header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
         `<small>${badge}</small>` : ''), k===active ? 'on' : '', '', k);
     }).join('');
     if(navMarkup!==markup){
@@ -380,7 +384,7 @@
     extensions[k]?.willEnter?.(params);
     render();
     $('main').scrollTop = 0;
-    $('nav').querySelector('button.on')?.scrollIntoView({block:'nearest'});
+    $('nav').querySelector('[data-a=nav].on')?.scrollIntoView({block:'nearest'});
     $('popup').replaceChildren();
     desk.enter(k);
     multi.enter(k);
@@ -1177,7 +1181,13 @@
       case 'stopMarket50':return window.DeskPrefs50.wide(true);
       case 'dailySettings50':return window.DeskPrefs50.show(v);
       case 'dailyChange50':return window.DeskPrefs50.change(v,el,setData);
-      case 'allPages41':allPages41=!allPages41;shell();$('nav').scrollTop=0;return;
+      case 'allPages41':{
+        const keep=el===document.activeElement;
+        allPages41=!allPages41;
+        shell();$('nav').scrollTop=0;
+        if(keep)$('nav').querySelector('.w50-nav-options [aria-pressed=true]')?.focus({preventScroll:true});
+        return;
+      }
       case 'navGroup':{
         const group=v.slice(6);
         if(collapsed.has(group))collapsed.delete(group);
@@ -1469,6 +1479,13 @@
   });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;
+    if(!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
+        e.target.closest?.('.w50-nav-options')&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();
+      const group=e.target.closest('.w50-nav-options');
+      const target=e.key==='ArrowLeft'?group.firstElementChild:group.lastElementChild;
+      target.focus({preventScroll:true});target.click();return;
+    }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if ($('popup').innerHTML) {
         $('popup').innerHTML = '';

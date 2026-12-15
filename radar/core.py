@@ -185,7 +185,9 @@ class Core:
 
     def _load_library(self, mode):
         self.mode = mode
-        self.db = Store(str(self.home / f"{mode}.sqlite3"), demo=mode == "demo")
+        path = self.home / f"{mode}.sqlite3"
+        fresh = not path.exists()
+        self.db = Store(str(path), demo=mode == "demo")
         self.lifecycle = Lifecycle(self.db.connection)
         archive.setup(self.db.connection)
         factors15.setup(self.db.connection)
@@ -278,6 +280,9 @@ class Core:
             focus34,
         ):
             module.setup(self.db.connection)
+        if fresh:
+            # Lack of a saved preference in an upgraded library still means "all".
+            cockpit35.start_layout(self.db.connection)
         self.revision15 = 0
         self.market_info = {}
         self.pending_alerts = []

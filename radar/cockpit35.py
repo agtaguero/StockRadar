@@ -23,6 +23,11 @@ def setup(db):
         """)
 
 
+def start_layout(db):
+    with db:
+        db.execute("INSERT OR IGNORE INTO pref35 VALUES(1,?)", (json.dumps({"nav": "daily"}),))
+
+
 def preferences(db):
     row = db.execute("SELECT data FROM pref35 WHERE id=1").fetchone()
     return dict(home="home", pins=PINS, compact=False, **LAYOUT) | (json.loads(row[0]) if row else {})

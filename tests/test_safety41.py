@@ -143,7 +143,7 @@ class LocalHealth(unittest.TestCase):
         cockpit35.save(db, data)
         self.assertEqual(cockpit35.preferences(db)["quick"], data["quick"])
         self.c.switch("live")
-        self.assertEqual(cockpit35.preferences(self.c.db.connection)["nav"], "all")
+        self.assertEqual(cockpit35.preferences(self.c.db.connection)["nav"], "daily")
         self.c.switch("demo")
         self.assertEqual(self.c.state()["preferences35"]["finder"], "j")
         for args in (dict(quick=["missing"]), dict(finder="foo"), dict(nav=False)):

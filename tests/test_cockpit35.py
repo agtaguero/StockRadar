@@ -17,6 +17,24 @@ class DayDesk(unittest.TestCase):
     def page(self, op="cockpit35", **params):
         return cp.request(self.c, op, params)
 
+    def test_fresh_layout_and_both_legacy_preferences_survive_reopen(self):
+        self.assertEqual(cp.preferences(self.c.db.connection)["nav"], "daily")
+        # The old default was "all" even with an empty pref35 table.
+        with self.c.db.connection as db:
+            db.execute("DELETE FROM pref35")
+        self.c.switch("live")
+        self.assertEqual(cp.preferences(self.c.db.connection)["nav"], "daily")
+        saved = cp.save(self.c.db.connection, {"nav": "pinned", "compact": True, "pins": ["review20"]})
+        self.c.switch("demo")
+        self.assertEqual(cp.preferences(self.c.db.connection)["nav"], "all")
+        with self.c.db.connection as db:
+            db.execute("INSERT INTO pref35 VALUES(1, ?)", ('{"home":"cockpit35"}',))
+        self.c.switch("live")
+        self.assertEqual(cp.preferences(self.c.db.connection), saved)
+        self.c.switch("demo")
+        restored = cp.preferences(self.c.db.connection)
+        self.assertEqual((restored["nav"], restored["home"]), ("all", "cockpit35"))
+
     def test_sessions(self):
         for hour, expected in [(9, "before"), (10, "during"), (12, "during"), (15, "after")]:
             self.assertEqual(cp.period(datetime(2026, 12, 11, hour)), expected)
