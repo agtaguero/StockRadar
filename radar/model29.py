@@ -9,7 +9,7 @@ import unicodedata
 from collections import deque
 from dataclasses import dataclass
 
-from . import local20, transport29
+from . import local20, modelprofile50, transport29
 
 JOB = "modelTest29"
 JOBS = {JOB}
@@ -36,7 +36,12 @@ _PROVIDERS = {
         "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
         "DASHSCOPE_API_KEY",
     ),
-    "openai": ("OpenAI", "gpt-4o-mini", "https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
+    "openai": (
+        "OpenAI",
+        modelprofile50.DEFAULT,
+        "https://api.openai.com/v1/chat/completions",
+        "OPENAI_API_KEY",
+    ),
     "compatible": ("其他兼容 API", "", "", "STOCKRADAR_COMPAT_API_KEY"),
 }
 _TEST_SYSTEM = "这是一次连接测试，请用简体中文简短回答。"
@@ -160,10 +165,16 @@ def _ollama(config, messages, cancel):
     return data.get("message")
 
 
-def _compatible(config, messages, cancel, *, json_object=False, schema=None, usage=None):
+def _compatible(
+    config, messages, cancel, *, json_object=False, schema=None, usage=None, stage=None, limit=2048
+):
     payload = dict(model=config.model, stream=False, messages=messages)
     # Newer OpenAI models use max_completion_tokens. Other providers use max_tokens.
-    payload["max_completion_tokens" if config.provider == "openai" else "max_tokens"] = 2048
+    payload["max_completion_tokens" if config.provider == "openai" else "max_tokens"] = (
+        modelprofile50.output_limit(limit)
+    )
+    if value := modelprofile50.effort(config.provider, config.model, stage):
+        payload["reasoning_effort"] = value
     if json_object and config.provider == "openai":
         payload["response_format"] = (
             {"type": "json_schema", "json_schema": schema} if schema else {"type": "json_object"}
@@ -190,6 +201,8 @@ def generate(
     json_object=False,
     schema=None,
     usage=None,
+    stage=None,
+    limit=2048,
 ) -> str:
     """Dispatch precisely the two previewed messages. Caller owns evidence and advice checks."""
     if not isinstance(config, _Config):
@@ -207,7 +220,14 @@ def generate(
         invoke = _ollama if config.provider == "ollama" else _compatible
         if config.provider != "ollama" and (json_object or usage is not None):
             message = invoke(
-                config, messages, cancel, json_object=json_object, schema=schema, usage=usage
+                config,
+                messages,
+                cancel,
+                json_object=json_object,
+                schema=schema,
+                usage=usage,
+                stage=stage,
+                limit=limit,
             )
         else:
             message = invoke(config, messages, cancel)
@@ -402,7 +422,12 @@ class Desk:
         providers = [
             dict(id=k, name=v[0], model=v[1], endpoint=v[2], env=v[3]) for k, v in _PROVIDERS.items()
         ]
-        return dict(**self.snapshot(), providers=providers, busy=JOB in b.jobs)
+        return dict(
+            **self.snapshot(),
+            providers=providers,
+            suggestions=list(modelprofile50.RATES),
+            busy=JOB in b.jobs,
+        )
 
     def receive(self, name, event, data, token):
         b = self.b

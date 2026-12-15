@@ -33,6 +33,9 @@
         '<small>仅适用于受信任的本机服务。请核对服务是否会将消息转发到外部。</small>'}
       </div>`;
   }
+  function preset(p){
+    return {provider:p.id,model:p.model,endpoint:p.endpoint,auth:p.id==='ollama'?'none':'memory',enabled:false};
+  }
   function editor(s){
     const f=s.form, providers=s.data.providers, p=providers.find(item=>item.id===f.provider);
     const local=p.id==='ollama', custom=p.id==='compatible';
@@ -45,6 +48,9 @@
       </div>
       <label>模型名称<input id="m29-model" maxlength="128" autocomplete="off" spellcheck="false" ${disabled?'disabled':''}
         value="${esc(f.model)}" placeholder="请填服务提供的模型 ID"></label>
+      ${p.id==='openai'?`<div class="m29-model-list" aria-label="常用模型">
+        ${s.data.suggestions.map(id=>`<button type="button" data-suggest29="${esc(id)}" aria-pressed="${id===f.model}" ${disabled?'disabled':''}>${esc(id)}</button>`).join('')}
+      </div>`:''}
       ${local?'<small>在终端运行 <b>ollama list</b>，填写已安装的完整名称与标签。只使用可核实本机权重的文本模型。</small>':
         '<small>请核对账号可用的模型 ID。服务须支持 Chat Completions 非流式文本对话。</small>'}
       ${custom?`<label>API 地址<input id="m29-endpoint" spellcheck="false" autocomplete="off" maxlength="320" ${disabled?'disabled':''}
@@ -61,7 +67,16 @@
     </section>`;
   }
   function checkPanel(s){
-    const test=s.preview, d=test||s.data;
+    const test=s.preview,d=test||s.data;
+    if(s.dirty&&!s.busy){
+      const p=s.data.providers.find(item=>item.id===s.form.provider);
+      return `<section class="panel m29-test">
+        <div class="m29-head"><h2>${icon('activity')} 连接测试</h2>${tag('待保存','wait')}</div>
+        <div class="m29-service"><b>${esc(p.name)}</b><span>${esc(s.form.model.trim()||'模型名称待填')}</span></div>
+        <small>${p.id==='openai'?'请使用 OpenAI API 账户可用的模型，调用按 API 计费。':''}保存后才可测试，保存设置不会发出模型请求。</small>
+        <div role="status" id="m29-status" class="gold">${esc(s.error||s.note)}</div>
+      </section>`;
+    }
     return `<section class="panel m29-test">
       <div class="m29-head"><h2>${icon('activity')} ${test?'核对测试内容':'连接测试'}</h2>
          ${tag(s.busy?'测试中':d.ready?'已配置':d.enabled?'待配置':'已关闭',d.ready?'good':'wait')}</div>
@@ -73,6 +88,7 @@
        `<small>${d.reason?esc(d.reason)+'。':'仅发送固定测试消息，不包含行情、持仓或历史对话。'}</small>
         ${s.busy?button('stop','停止测试','btn'):button('preview',icon('eye')+'预览连接测试','btn',!d.ready||s.dirty||s.saving)}`}
       <div role="status" id="m29-status" class="${s.error?'gold':'blue'}">${esc(s.error||s.note)}</div>
+      ${s.fromCloud&&d.ready&&d.cloud&&!s.busy&&!test?button('back','返回操盘页核对方案','primary'):''}
     </section>`;
   }
   function markup(){
@@ -83,7 +99,7 @@
       <div class="m29-columns">${editor(s)}
        <div class="m29-side"><div id="m29-check">${checkPanel(s)}</div>
         <section class="panel m29-policy"><h2>${icon('tools')} 隐私与使用</h2>
-         <p>优先使用本机 Ollama。云端和其他兼容服务需要单独授权，重启或切换行情库后授权失效。</p>
+         <p>${s.fromCloud?'云端 AI 操盘需要配置有密钥的云服务，例如 OpenAI。启用后先保存，再返回操盘页试用示例或核对授权。':'优先使用本机 Ollama。云端和其他兼容服务需要单独授权。'}重启或切换行情库后授权失效。</p>
          <p>测试与投研生成逐次确认。云端 AI 操盘还需在实验页单独授权，之后按本轮上限自动请求。更改设置会暂停运行中的云端实验。</p>
          <p>密钥不会写入数据库。可使用专用环境变量，关闭授权不会修改系统环境。</p>
         </section></div></div>`;
@@ -116,7 +132,10 @@
   document.addEventListener('input',e=>{
     const el=e.target,s=state;
     if(!el.closest('#m29-root')||!s.form)return;
-    if(el===$('model'))s.form.model=el.value;
+    if(el===$('model')){
+      s.form.model=el.value;
+      for(const b of document.querySelectorAll('#m29-root [data-suggest29]'))b.setAttribute('aria-pressed',b.dataset.suggest29===el.value.trim());
+    }
     else if(el===$('endpoint')){
       if($('key'))$('key').value='';
       s.form.endpoint=el.value;s.form.enabled=false;$('enabled').checked=false;
@@ -126,6 +145,13 @@
     dirty(s);
   });
   document.addEventListener('click',async e=>{
+    const suggested=e.target.closest('#m29-root [data-suggest29]');
+    if(suggested&&state?.form?.provider==='openai'&&!state.busy&&!state.saving){
+      const el=$('model');
+      el.value=suggested.dataset.suggest29;
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
     const btn=e.target.closest('#m29-root [data-m29]');
     if(!btn)return;
     const s=state,k=btn.dataset.m29;
@@ -136,7 +162,7 @@
       if(k==='reload')return window.enterModel29({from:s.fromCloud?'cloud50':''});
       if(k==='provider'){
         const p=s.data.providers.find(item=>item.id===btn.dataset.id);
-        s.form={provider:p.id,model:p.model,endpoint:p.endpoint,auth:p.id==='ollama'?'none':'memory',enabled:false};
+        s.form=preset(p);
         s.preview=null;s.dirty=true;
       }else if(k==='save'||k==='clear'){
         const f=s.form, key=$('key');

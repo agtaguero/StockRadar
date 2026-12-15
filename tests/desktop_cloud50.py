@@ -35,8 +35,12 @@ def quotes(codes, **kwargs):
 def chat(address, key, payload, cancel):
     assert key == SECRET and "api.openai.com" in address
     assert SECRET not in json.dumps(payload)
+    assert payload["model"] == "gpt-6-luna"
+    assert payload["response_format"]["json_schema"]["strict"]
     system, user = payload["messages"]
     request = json.loads(user["content"])
+    assert payload["reasoning_effort"] == ("none" if "part" in request else "low")
+    assert payload["max_completion_tokens"] == (2048 if request.get("sample") else 4096)
     calls.append(request)
     if system["content"] == pilot50.SCOUT:
         rows = request["rows"]
@@ -169,6 +173,13 @@ check(q('main [type=submit]').disabled,'no cloud model');
 await shot('setup');
 await click('[data-do=go][data-value*=model29]');
 await click('[data-m29=provider][data-id=openai]');
+check(q('#m29-model').value==='gpt-6-luna','modern default');
+check(q('#m29-check').innerText.includes('OpenAI')&&!q('#m29-check').innerText.includes('Ollama'),'unsaved model card');
+check(q('aside button.on').innerText.includes('云端'),'model return location');
+await click('[data-suggest29="gpt-6.2-sol"]');
+check(q('#m29-model').value==='gpt-6.2-sol'&&!q('#m29-enabled').checked,'suggestion stays disabled');
+await click('[data-suggest29="gpt-6-luna"]');
+await shot('choose');
 field('#m29-key','fixture-session-credential');
 field('#m29-enabled',true);await click('[data-m29=save]');
 await until(()=>q('#m29-status').innerText.includes('已保存'),'model enabled');
@@ -190,7 +201,7 @@ trial.open=true;trial.scrollIntoView({block:'center'});
 check(trial.innerText.includes('模拟样本甲')&&!trial.querySelector('[data-do=go]'),'no fake quote links');
 check(!RadarUI.state().cloudBadge50?.id,'trial never starts an experiment');
 await shot('trial-result');
-enter('capital','100000');enter('tokenLimit','1000000');enter('requestGap','15');
+enter('capital','100000');enter('outputLimit','4096');enter('tokenLimit','1000000');enter('requestGap','15');
 check(q('#dates50').innerText.includes('12-14'),'partial start');
 check(!q('[name=strictCoverage]').checked,'coverage opt-in');
 enter('strictCoverage',true);
@@ -199,6 +210,17 @@ enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full tr
 await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
 check(visible().includes('至少 5,000 只合格股票'),'strict disclosure');
 check(visible().includes('已允许提前复查'),'price review disclosure');
+check(visible().includes('4,096')&&visible().includes('初选 none'),'limits and effort preview');
+const cost=q('.c50-cost'),calc=cost.querySelector('output');
+cost.parentElement.open=true;cost.scrollIntoView({block:'center'});
+check(calc.innerText.includes('0.0028')&&calc.innerText.includes('0.504'),'illustrative USD use');
+enter('inRate','');check(calc.innerText.includes('补全'),'no invented zero');
+enter('inRate','1');enter('outRate','2');enter('outCount','5000');
+check(calc.innerText.includes('不能超过'),'output cap');
+enter('outCount','1000');enter('inCount','8000');
+check(calc.innerText.includes('0.01')&&calc.innerText.includes('1.80'),'custom scenario');
+check(!q('[name=costs]').checked&&q('main [type=submit]').disabled,'no approval by calculation');
+await shot('fee-preview');
 await act('cancel');check(q('[name=full]').checked&&q('[name=strictCoverage]').checked,'choices preserved');
 check(q('[name=priceReview]').checked,'price draft retained');
 enter('full',false);await submit('preview');

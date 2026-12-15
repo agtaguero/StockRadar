@@ -165,7 +165,7 @@ def quotes(codes, token, post):
     return rows
 
 
-def generate(auth, kind, packet, token):
+def generate(auth, kind, packet, token, *, limit=2048):
     check(token)
     levels = packet.get("priceReview") is True
     prompt = pilot50.prompt(kind, levels=levels)
@@ -178,7 +178,15 @@ def generate(auth, kind, packet, token):
     raw = ""
     try:
         raw = model29.generate(
-            auth, prompt, dump(packet), token, json_object=True, schema=schema, usage=usage
+            auth,
+            prompt,
+            dump(packet),
+            token,
+            json_object=True,
+            schema=schema,
+            usage=usage,
+            stage=kind,
+            limit=limit,
         )
         check(token)
         return len(raw), pilot50.parse(raw, kind, packet), "", usage

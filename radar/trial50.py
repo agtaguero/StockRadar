@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 from functools import partial
 
-from . import paper50, pilot50, scout50
+from . import modelprofile50, paper50, pilot50, scout50
 from .market50 import dump, stamp
 
 JOB = "trialCloud50"
@@ -16,10 +16,10 @@ OPERATIONS = {JOB, PREVIEW, STOP}
 TTL = 300
 
 
-def sample():
+def sample(levels=False):
     """Use the real decision serializer with two fictitious, explicitly identified quotes."""
     t = datetime(2026, 12, 14, 10, 0)
-    s = paper50.new({}, {}, t)
+    s = paper50.new({"priceReview": int(levels)}, {}, t)
     quotes = {}
     for code, name, price in (("003987", "模拟样本甲", 10.1), ("605998", "模拟样本乙", 9.9)):
         quotes[code] = dict(
@@ -62,9 +62,9 @@ def _advice(error):
     return "未取得符合操盘协议的回答。请检查模型的 JSON 和指令遵循能力。"
 
 
-def _once(auth, raw, token, post):
+def _once(auth, raw, limit, token, post):
     started = time.monotonic()
-    _, answer, error, usage = scout50.generate(auth, "decide", json.loads(raw), token)
+    _, answer, error, usage = scout50.generate(auth, "decide", json.loads(raw), token, limit=limit)
     return dict(
         ok=bool(answer) and not error,
         answer=answer if not error else None,
@@ -92,25 +92,39 @@ class Trial:
     def state(self):
         return dict(running=JOB in self.b.jobs, report=self.report)
 
-    def preview(self, auth, meta, t):
-        packet = sample()
+    def preview(self, auth, meta, t, options=None):
+        x = {} if options is None else options
+        if (
+            not isinstance(x, dict)
+            or x.keys() - {"priceReview", "outputLimit"}
+            or type(x.get("priceReview", False)) is not bool
+        ):
+            raise ValueError("请核对示例测试参数")
+        limit = modelprofile50.output_limit(x.get("outputLimit", 2048))
+        levels = x.get("priceReview", False)
+        packet = sample(levels)
+        system = pilot50.prompt("decide", levels=levels)
         raw = dump(packet)
         key = secrets.token_urlsafe(20)
-        self.ticket = (auth, raw, key, time.monotonic(), t)
+        self.ticket = (auth, raw, limit, key, time.monotonic(), t)
         return dict(
             check=key,
             model=meta,
-            system=pilot50.DECIDE,
+            system=system,
+            outputLimit=limit,
+            parameters=modelprofile50.hints(meta),
             packet=packet,
-            chars=len(raw) + len(pilot50.DECIDE),
-            schema=pilot50.schema(auth.model, "decide") if auth.provider == "openai" else None,
+            chars=len(raw) + len(system),
+            schema=pilot50.schema(auth.model, "decide", levels=levels)
+            if auth.provider == "openai"
+            else None,
         )
 
     def start(self, x, t, current):
         ticket, self.ticket = self.ticket, None
         if not ticket or x.get("confirm") is not True or x.get("costs") is not True:
             raise ValueError("请先核对示例请求和可能产生的费用")
-        auth, raw, key, start, then = ticket
+        auth, raw, limit, key, start, then = ticket
         if (
             x.get("check") != key
             or not 0 <= time.monotonic() - start <= TTL
@@ -120,7 +134,7 @@ class Trial:
             raise ValueError("示例预览已失效，请重新核对")
         self.report = None
         self.config = auth
-        self.b.hub.run(JOB, partial(_once, auth, raw))
+        self.b.hub.run(JOB, partial(_once, auth, raw, limit))
         return self.state()
 
     def receive(self, event, data, token, current):

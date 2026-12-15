@@ -252,9 +252,9 @@
   const navGroups={home:'我的工作台',cockpit35:'研究与计划',market:'更多行情',multi:'选股与监测',plan19:'账户与模拟',lab16:'策略分析',center17:'数据与维护'};
   const collapsed=new Set();
   let allPages41=false;
-  let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage;
+  let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
   function navParent(k) {
-    if(k==='model29')return 'ai29';
+    if(k==='model29')return modelOrigin||'ai29';
     if(secondaryTitles[k])return 'formula26';
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
   }
@@ -365,6 +365,7 @@
     closeModal();
     clearTimeout(noticeTimer);
     $('toast').textContent='';
+    modelOrigin=k==='model29'&&params?.from==='cloud50'?'cloud50':null;
     page = k;
     let group;
     for(const key in pages){

@@ -55,3 +55,7 @@
 @media (max-width:930px) {
   .m29-columns {grid-template-columns:minmax(0,1fr)}
 }
+
+.m29-model-list {display:flex;gap:7px;flex-wrap:wrap}
+.m29-model-list button {background:var(--in);border:1px solid #344763;color:#b3c6e1;font-size:12px;line-height:1.4;border-radius:6px;padding:5px 8px}
+.m29-model-list button:hover,.m29-model-list button[aria-pressed=true] {color:#e8f3ff;background:#1d3c61;border-color:#568bd4}

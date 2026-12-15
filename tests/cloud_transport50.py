@@ -184,6 +184,24 @@ class Connection(unittest.TestCase):
                 pilot50.schema(cfg.model, "decide", levels=True),
             )
             self.assertIn("观察价", payload["messages"][0]["content"])
+            # A fresh isolated client per provider also verifies parameter separation over TLS.
+            for provider, name, effort in (
+                ("openai", "gpt-6-luna", "low"),
+                ("openai", "gpt-6.3-astra", "low"),
+                ("compatible", "gpt-6-luna", None),
+            ):
+                updated = model29._Config(provider, name, url, "memory", session, model29._Limits())
+                _, result, err, _ = scout50.generate(
+                    updated, "decide", dict(trade, priceReview=True), threading.Event(), limit=4096
+                )
+                self.assertEqual(err, "")
+                self.assertEqual(result["levels"][0]["code"], trade["rows"][0]["code"])
+                request = server.calls[-1][2]
+                self.assertEqual(request.get("reasoning_effort"), effort)
+                self.assertEqual("response_format" in request, provider == "openai")
+                self.assertEqual(
+                    request["max_tokens" if provider != "openai" else "max_completion_tokens"], 4096
+                )
 
 
 if __name__ == "__main__":

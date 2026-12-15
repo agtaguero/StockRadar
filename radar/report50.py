@@ -80,6 +80,7 @@ def report(db, key):
             f"预留提前复查 {t.get('advanced', 0)} 次，已含在请求总数内",
             "只在连续两次有效报价满足后询问模型，观察价位不能直接成交",
         )
+    item("申请输出上限", f"每次最多 {cfg.get('outputLimit', 2048):,} token，部分模型含推理用量")
     if cfg.get("tokenLimit"):
         item("每日用量停止线", f"{cfg['tokenLimit']:,} token，收到服务用量后检查，单次请求可能超出")
     if t.get("reports"):

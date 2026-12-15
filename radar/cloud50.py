@@ -10,6 +10,7 @@ from . import (
     levels50,
     market50,
     model29,
+    modelprofile50,
     paper50,
     pilot50,
     quality30,
@@ -400,6 +401,7 @@ class Desk:
             fault=self.fault,
             authorized=self.auth is not None and self.models.current(self.auth),
             session=audit50.view(s),
+            parameters=modelprofile50.hints(s["model"]) if s else None,
             caption=_caption(s, t) if s else "",
             history=audit50.sessions(self.db, x.get("roundPage", 1)),
             journal=audit50.journal(self.db, s["id"], x.get("page", 1), x.get("category", "all"))
@@ -448,6 +450,7 @@ class Desk:
             full=full,
             partial=not existing and paper50.partial(dates, t),
             model=meta,
+            parameters=modelprofile50.hints(meta),
             budget=cost,
             listed=size,
             check=secrets.token_urlsafe(20),
@@ -534,7 +537,7 @@ class Desk:
                 settings = self._model_status()
                 if not settings["ready"]:
                     raise ValueError(settings["reason"])
-                return self.trial.preview(self.models.prepare(), _model(settings), t)
+                return self.trial.preview(self.models.prepare(), _model(settings), t, x)
             return self.trial.start(x, t, self.models.current)
         if op == "previewCloud50":
             return self.preview(x, t)
@@ -575,6 +578,7 @@ class Desk:
     def _call(self, s, t, kind, packet, **meta):
         if self._limited(s, t) or not paper50.live(s, t) or not self.models.current(self.auth):
             return
+        limit = modelprofile50.output_limit(s["config"].get("outputLimit", 2048))
         raw = dump(packet)
         if len(raw) > 65536:
             raise ValueError("本次研究材料超出消息限制，请减小每批数量")
@@ -618,6 +622,8 @@ class Desk:
             prompt=prompt,
             request=packet,
             chars=size,
+            outputLimit=limit,
+            reasoningEffort=modelprofile50.effort(self.auth.provider, self.auth.model, kind),
             model=s["model"],
             **meta,
         )
@@ -627,7 +633,7 @@ class Desk:
             CALL,
             s,
             t,
-            lambda token, post: scout50.generate(auth, kind, packet, token),
+            lambda token, post: scout50.generate(auth, kind, packet, token, limit=limit),
             stage=kind,
             number=n,
             packet=packet,

@@ -11,7 +11,7 @@
     price:'价位复查',usage:'服务用量',compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
   const kind=k=>status(kinds[k]||k,['error','reject','pause','expire','gap'].includes(k)?'wait':['fill','decision','finish'].includes(k)?'good':'');
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
-  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒'};
+  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒',outputLimit:'单次输出上限 / token'};
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
   const help=()=>go('manual41','使用说明','link',{topic:'云端 AI 操盘'});
   const local=()=>go('quant47','本地量化对照');
@@ -65,6 +65,45 @@
        (limit?note('每日停止线 '+fmt(limit)+' token，达到后或未收到用量时停止当天新请求。'):'')+
        (t.calls>(t.reports||0)?note('尚有请求未返回可核对的用量，仅合计已回报值。'):'');
   }
+  function parameters(p,trial=false){
+    const a=p.parameters;
+    if(!a?.decide)return '';
+    return note('推理参数 · '+(trial?'':'初选 '+a.scout+'，')+'交易判断 '+a.decide+'。申请的输出上限包含模型推理用量。');
+  }
+  // What-if calculator only. These inputs live outside both authorization forms.
+  function charges(input,output,inRate,outRate,daily){
+    if([input,output,inRate,outRate].some(v=>v==null||v===''||!Number.isFinite(+v)||+v<0)||
+        !Number.isSafeInteger(+input)||!Number.isSafeInteger(+output)||+input>1e9||+output>1e9||
+        +inRate>1e6||+outRate>1e6)return '请补全有效的单价与用量。';
+    const amount=(input*inRate+output*outRate)/1e6;
+    const value=v=>v>0&&v<.0001?'不足 0.0001':v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4});
+    return daily?'一次约 '+value(amount)+' 美元 · 每天按 '+fmt(daily)+' 次约 '+value(amount*daily)+' 美元 · 五天约 '+value(amount*daily*5)+' 美元':
+      '已报用量折算约 '+value(amount)+' 美元';
+  }
+  function calculator(info,budget,t){
+    if(!budget&&!t?.reports)return '';
+    const rate=info?.rates,daily=budget?.daily||0;
+    const i=daily?25000:t.inputTokens,o=daily?600:t.outputTokens;
+    const fields=field('inRate','输入单价 / 美元',rate?.input??'','number','min="0" step="any" placeholder="手动填写"')+
+      field('outRate','输出单价 / 美元',rate?.output??'','number','min="0" step="any" placeholder="手动填写"')+
+      (daily?field('inCount','假设每次输入 token',i,'number','min="1" step="1"')+
+      field('outCount','假设每次输出 token',o,'number',`min="0" max="${budget.outputTokens}" step="1"`):'');
+    const notice=daily?'每次输入输出均为示例，按每天用满请求数计算，实际可能更高或更低。':
+      '只使用已回报的输入与输出用量，缺少用量的请求不计入。';
+    return detail(daily?'试算云端费用 · 仅在本机计算':'按已报用量试算云端费用',
+      `<div class="c50-cost" data-daily="${daily}" data-in="${i}" data-out="${o}">
+        ${note(rate?'预填 OpenAI 在 '+rate.day+' 的标准文本公开价，每百万 token，使用前请核对当前单价。':'请填服务商每百万 token 的美元单价。')}
+        <div class="sr-grid">${fields}</div>
+        <output aria-live="polite">${e(charges(i,o,rate?.input,rate?.output,daily))}</output>
+        ${note(notice+' 未计缓存、税费、阶梯价及其他调整。试算不会设置消费上限，也不会扣减虚拟资金。')}
+      </div>`);
+  }
+  function updateCost(box){
+    const el=k=>box.querySelector('[name="'+k+'"]'),a=el('inCount'),b=el('outCount');
+    box.querySelector('output').textContent=a&&(!a.validity.valid||!b.validity.valid)?
+      '请填写有效整数，假设输出不能超过本轮上限。':
+      charges(a?a.value:box.dataset.in,b?b.value:box.dataset.out,el('inRate').value,el('outRate').value,+box.dataset.daily);
+  }
   function startDates(d,full){
     return timeline(full?d.fullDates:d.dates)+(d.partial&&!full?
       note('今天已开盘，今天算第 1 天。只从启动后观察，不会补做今天早些时候的交易。'):
@@ -75,7 +114,8 @@
       line(status('1 次模型调用','wait')+status('只发虚构样本')+status('不会产生模拟委托'))+
       text('用两只虚构股票检查模型能否按操盘格式返回一份判断，并验证它引用的指标。不会发出初选请求或启动五日实验。')+
       table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],p.packet.rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
-      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多输出 2,048 token。独立于五日计划的请求上限。')+
+      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多申请 '+fmt(p.outputLimit)+' 个输出 token。独立于五日计划的请求上限。')+parameters(p,true)+
+      (p.packet.priceReview?note('本次也会检查提前复查的回答格式。'):'')+
       detail('查看完整示例与指令',pre(p.system)+pre(p.packet)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
       form('trialConfirm',toggle('trialFee','我同意向上述服务发送一次示例，了解服务商可能计费。')+
         line(btn('trialCancel','返回五日计划','btn'),submit('确认发送一次',true)),'c50-form'),
@@ -117,7 +157,8 @@
     const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
       toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
-      detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')}</div>`+
+      detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+input('outputLimit')}</div>`+
+        note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
         note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
       line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
@@ -132,7 +173,7 @@
         btn('cancel','取消','btn')+submit(p.id?'重新授权并恢复':'授权并启动五日模拟',true)),'c50-form');
     return block('',head('cloud50',p.id?'恢复第 '+p.id+' 轮':'核对五日实验授权',p.dates.join('　'),btn('cancel','返回','btn'))+
       (p.partial?warn('今天已经开盘，第一天将只观察剩余时段。若希望观察完整五日，可返回选择下一个完整交易日。'):p.full?note('从 '+p.dates[0]+' 开盘开始，今天不调用模型。'):'')+
-      modelLine(m)+usage+
+      modelLine(m)+usage+parameters(p)+calculator(p.parameters,b)+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
       note(c.strictCoverage?'需要至少 5,000 只合格股票。开盘成交不足、行情延迟或风险排除可能使整天无法初选。':'要求清单至少 5,000 只且有效覆盖达到八成。实际交给模型的股票可能少于 5,000 只。')+
       (c.priceReview?note('已允许提前复查。每次判断最多提出 3 个价位，2 分钟后约每 45 秒抽样。连续两笔新报价满足才可提前询问一次，计入费用和当日额度。价位不能直接成交，午休、暂停、到期即失效。'):'')+
@@ -383,7 +424,7 @@
     ).join('')}</div>`+note('一次五日实验只说明这段时间的表现。比较多轮、不同市场环境和交易成本后，再评估能否重复。'):'';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
       (a.config.priceReview?note('提前复查 '+fmt(t.advanced||0)+' 次，已计入请求总数。'):'')+
-      questions+detail('复盘说明与风险',summaryList(w.notes),!questions)+consumption(t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
+      questions+detail('复盘说明与风险',summaryList(w.notes),!questions)+consumption(t)+calculator(s.data.parameters,null,t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
       btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
         status('已结算 '+a.daily.length+' / 5 日'),'w50');
     const report=block('逐日对照',table(['交易日','盈亏 / 元','期末权益','累计收益','沪深 300','买 / 卖','费用','有效决策','覆盖'],
@@ -438,7 +479,9 @@
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='askEnd'){s.confirm=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='trialAsk'){
-        s.trialNote='';s.trialPreview=await api().call('previewTrial50',{});
+        s.trialNote='';s.trialPreview=await api().call('previewTrial50',{
+          priceReview:s.draft.priceReview===1,outputLimit:Number(s.draft.outputLimit??d.defaults.outputLimit)
+        });
         document.getElementById('main').scrollTop=0;return;
       }
       if(a==='trialCancel'||a==='trialStop'){
@@ -526,9 +569,15 @@
       s.debounce=setTimeout(update,150);
     }
   });
+  document.addEventListener('invalid',ev=>{
+    const section=ev.target.closest('#cloud50View details');
+    if(section)section.open=true;
+  },true);
   document.addEventListener('input',ev=>{
     const el=ev.target,s=cloud.state();
     if(!el.closest('#cloud50View'))return;
+    const box=el.closest('.c50-cost');
+    if(box)return updateCost(box);
     if(el.closest('form[data-submit=preview]')&&Object.hasOwn(fields,el.name)){
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
