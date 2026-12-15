@@ -392,7 +392,10 @@ class App(unittest.TestCase):
         self.assertEqual(orig["market"]["n"], 1)
         self.now = D + timedelta(days=1)
         r2, q2, _ = self.calculate(
-            snapshot(quote(price=10.5, t=self.now), quote(INDEX, price=10.1, t=self.now))
+            snapshot(
+                quote(price=10.5, t=self.now, prev=10.30),
+                quote(INDEX, price=10.1, t=self.now, prev=10.30),
+            )
         )
         daily50.record(self.db, r2, q2)
         old = daily50.page(self.db, dict(day=DATE, revision=1))["report"]

@@ -10,6 +10,7 @@ from . import (
     feeds,
     market50,
     mood,
+    observations50,
     quality30,
     sources17,
     sql41,
@@ -60,7 +61,7 @@ def history(db, code, until, limit=61, *, public=False):
             and (not public or b.get("source") in sources17.NAMES)
         ):
             out.append(b)
-    return out[::-1]
+    return observations50.combine(db, code, until, limit, out)
 
 
 def chart_data(rows, day):
@@ -76,6 +77,15 @@ def chart_data(rows, day):
             or b.get("suspended")
             or not mood._positive(b.get("volume"))
             or not mood._positive(b.get("close"))
+        ):
+            break
+        if (
+            usable
+            and usable[-1].get("prev") is not None
+            and (
+                not mood._fen(usable[-1]["prev"])
+                or mood._fen(usable[-1]["prev"]) != mood._fen(b["close"])
+            )
         ):
             break
         usable.append(b)

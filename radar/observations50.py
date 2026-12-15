@@ -1,0 +1,176 @@
+"""Small verified close series, shared by research measures and dated candidate reviews."""
+
+from datetime import date
+
+from . import mood, sources17, trading
+from .market50 import INDEX
+
+DURATIONS = (1, 5, 20, 60, 120, 250)
+KEEP = 65
+
+
+def setup(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS observations50(
+        code TEXT NOT NULL, day TEXT NOT NULL, price REAL NOT NULL, prev REAL NOT NULL,
+        volume REAL NOT NULL, source TEXT NOT NULL, ex INTEGER NOT NULL, conflict INTEGER NOT NULL,
+        PRIMARY KEY(code,day)) WITHOUT ROWID""")
+    db.execute("CREATE INDEX IF NOT EXISTS obsDay50 ON observations50(day)")
+    db.execute("CREATE TABLE IF NOT EXISTS followed50(code TEXT PRIMARY KEY) WITHOUT ROWID")
+
+
+def store(db, report, quotes):
+    """Run inside the close revision transaction. Retain observations for every published pick."""
+    day = report["day"]
+    tracked = {p["code"] for group in report["groups"].values() for p in group["picks"]}
+    db.executemany("INSERT OR IGNORE INTO followed50 VALUES(?)", ((c,) for c in tracked | {INDEX}))
+    # Full OHLC records in bars are kept separately. Never infer a high or an open from a close.
+    db.executemany(
+        """INSERT INTO observations50 VALUES(?,?,?,?,?,?,?,0)
+        ON CONFLICT(code,day) DO UPDATE SET
+            conflict=1 WHERE conflict=0 AND (excluded.price<>price OR excluded.prev<>prev OR excluded.ex<>ex)""",
+        (
+            (
+                c,
+                day,
+                q["price"],
+                q["prev"],
+                q["volume"],
+                q["source"],
+                int(bool(q.get("exRight")) or mood._exception(q["name"]) == "除权除息"),
+            )
+            for c, q in quotes.items()
+            if q["time"][:10] == day and not q.get("adjusted")
+        ),
+    )
+    cutoff = db.execute(
+        "SELECT day FROM closes50 GROUP BY day ORDER BY day DESC LIMIT 1 OFFSET ?", (KEEP,)
+    ).fetchone()
+    if cutoff:
+        db.execute("DELETE FROM observations50 WHERE day=? AND code NOT IN followed50", cutoff)
+
+
+def combine(db, code, until, limit, rows):
+    """Use public observations for missing days. A contradiction breaks the usable window."""
+    merged = {r["date"]: r for r in rows}
+    for day, close, prev, volume, source, ex, conflict in db.execute(
+        """SELECT day,price,prev,volume,source,ex,conflict FROM observations50
+           WHERE code=? AND day<=? ORDER BY day DESC LIMIT ?""",
+        (code, until, limit),
+    ):
+        if source not in sources17.NAMES:
+            continue
+        r = merged.get(day)
+        if conflict or (r and r["close"] != close):
+            merged.pop(day, None)
+            continue
+        if not r:
+            r = dict(date=day, close=close, volume=volume, source=source, observed=True)
+        merged[day] = dict(r, prev=prev, exRight=bool(ex or r.get("exRight")))
+    return [merged[d] for d in sorted(merged)[-limit:]]
+
+
+def _sessions(day):
+    d = date.fromisoformat(day)
+    out = []
+    if trading.automatic(d):
+        for _ in range(max(DURATIONS)):
+            d = trading.next_session(d)
+            if not trading.automatic(d):
+                break
+            out.append(str(d))
+    return out
+
+
+def _tape(db, c, day, end):
+    return {
+        d: (p, prev, src, ex, bad)
+        for d, p, prev, src, ex, bad in db.execute(
+            """SELECT day,price,prev,source,ex,conflict FROM observations50
+           WHERE code=? AND day>=? AND day<=? ORDER BY day""",
+            (c, day, end),
+        )
+    }
+
+
+def _changes(tape, sessions, day, price, through, late, *, index=False):
+    """Conservative, unadjusted close comparisons. A gap invalidates all longer horizons."""
+    output = {}
+    start = tape.get(day)
+    issue = ""
+    if late:
+        issue = "生成时次日已开盘"
+    elif not start or not price:
+        issue = "缺起始收盘"
+    elif start[4] or start[0] != price:
+        issue = "起始价格冲突"
+    prior = price
+    for d in sessions:
+        if d > through:
+            break
+        entry = tape.get(d)
+        if not issue:
+            if not entry:
+                issue = "缺收盘 " + d
+            elif entry[4]:
+                issue = "价格冲突 " + d
+            elif entry[3]:
+                issue = "除权除息 " + d
+            elif not index and (not mood._fen(prior) or mood._fen(prior) != mood._fen(entry[1])):
+                issue = "昨收不连续 " + d
+            elif index and abs(entry[1] - prior) > 0.01:
+                issue = "指数昨收不连续 " + d
+        change = None if issue else 100 * (entry[0] / price - 1)
+        output[d] = dict(
+            day=d,
+            price=entry[0] if entry and not entry[4] else None,
+            source=entry[2] if entry else "",
+            issue=issue,
+            change=change,
+        )
+        if entry:
+            prior = entry[0]
+    return output
+
+
+def _comparison(r, idx):
+    value = r["change"]
+    bench = idx["change"]
+    excess = round(value - bench, 2) if value is not None and bench is not None else None
+    return dict(
+        r,
+        change=round(value, 2) if value is not None else None,
+        benchmark=round(bench, 2) if bench is not None else None,
+        benchmarkIssue=idx["issue"],
+        excess=excess,
+    )
+
+
+def attach(db, report):
+    """Produce a read-time overlay only. Never change an archived edition or its ranking."""
+    day = report["day"]
+    sessions = _sessions(day)
+    targets = [dict(n=n, day=sessions[n - 1] if n <= len(sessions) else "") for n in DURATIONS]
+    through = db.execute("SELECT max(day) FROM closes50").fetchone()[0]
+    report["tracking"] = dict(through=through, targets=targets)
+    if not sessions or day >= through:
+        return
+    late = report["created"] >= sessions[0] + " 09:30:00"
+    benchmark = next((i for i in report["market"]["indexes"] if i["code"] == INDEX), {})
+    tape = _tape(db, INDEX, day, sessions[-1])
+    idx = _changes(tape, sessions, day, benchmark.get("price"), through, late, index=True)
+    seen = {}
+    for group in report["groups"].values():
+        for p in group["picks"]:
+            c = p["code"]
+            if c not in seen:
+                tape = _tape(db, c, day, sessions[-1])
+                seen[c] = _changes(tape, sessions, day, p["price"], through, late)
+            data = seen[c]
+            p["windows"] = [
+                dict(_comparison(data[t["day"]], idx[t["day"]]), n=t["n"])
+                for t in targets
+                if t["day"] in data
+            ]
+            if data:
+                last = next(reversed(data))
+                p["follow"] = _comparison(data[last], idx[last])

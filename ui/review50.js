@@ -58,7 +58,8 @@
       `<div class="w50-breadth" role="img" aria-label="涨跌分布"><i style="width:${100*m.up/m.n}%"></i><i style="width:${100*m.flat/m.n}%"></i><i style="width:${100*m.down/m.n}%"></i></div>`+
       `<div class="w50-indices">${m.indexes.map(r=>`<div><small>${e(r.name)}</small><b>${n(r.price)}</b>${delta(r.change)}</div>`).join('')}</div>`+
       note(Object.entries(m.sources).map(([src,count])=>src+' '+fmt(count)+' 只').join('　'));
-    const list=`<ul class="w50-list">${r.notes.map(item=>`<li>${e(item)}</li>`).join('')}</ul>`;
+    const lessons=api().hideBalance()?r.notes.filter(t=>!t.includes('占已定价持仓')):r.notes;
+    const list=`<ul class="w50-list">${lessons.map(item=>`<li>${e(item)}</li>`).join('')}</ul>`;
     const mine=stats([['持仓市值',money(p.subtotal),`已核价 ${p.count-p.missingN} / ${p.count} 只`],
       ['当日参考盈亏',pnl(p.dayPnl),`可比 ${p.dayCount} 只`],['持仓浮盈亏',pnl(p.floating),'相对手工成本'],
       ['自选异动',p.unusual+' 只',`涨跌幅绝对值 ≥ 3%`],['触发监测',p.alerts+' 条']])+
@@ -77,7 +78,7 @@
     const c=e(r.code),f=r.follow;
     const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
       r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
-    const observed=f?line(note(f.day+' · '+f.source+' · 后续收盘 '+n(f.price)),f.issue?status(f.issue,'wait'):
+    const observed=f?line(note(f.day+(f.source?' · '+f.source+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
       `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
     return `<section class="panel w50 w50-candidate">
       <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
@@ -89,6 +90,32 @@
       ${line(note(r.time+' · '+r.source),watch(c)+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
+  function outcomes(s,g){
+    const r=s.data.report,t=r.tracking;
+    if(!g.picks.length||!t)return '';
+    const ready=t.targets.filter(x=>x.day&&x.day<=t.through);
+    const period=s.period||String(ready.at(-1)?.n||1), range=t.targets.find(x=>x.n===Number(period));
+    const controls=tabs('period',Object.fromEntries(t.targets.map(x=>[x.n,x.n+' 日'])),period);
+    let body;
+    if(!range.day)body=note('该观察期跨入尚未核验的交易日历。补齐交易所休市安排后再核对日期。');
+    else if(range.day>t.through)body=note(`从 ${r.day} 的收盘价开始，等待 ${range.day} 收盘。最新复盘为 ${t.through}。`);
+    else{
+      let complete=0,win=0,total=0,excess=0,above=0;
+      const rows=g.picks.map(p=>{
+        const hit=(p.windows||[]).find(a=>a.n===range.n)||{};
+        if(hit.change!=null){complete++;total+=hit.change;if(hit.change>0)win++;}
+        if(hit.excess!=null){above++;excess+=hit.excess;}
+        return [name(p),n(p.price),n(hit.price),delta(hit.change),delta(hit.benchmark),
+          delta(hit.excess,' 点'),e(hit.issue||(hit.benchmarkIssue?'基准'+hit.benchmarkIssue:hit.source)||'尚无记录')];
+      });
+      const all=g.picks.length;
+      body=line(note(`${r.day} → ${range.day} · 按实际交易日核对`),status(`可比 ${complete} / ${all} 只`))+
+        stats([['等权涨跌',complete===all?delta(total/all):'—'],['跑赢沪深 300',above===all?delta(excess/all,' 点'):'—','百分点'],
+          ['上涨股票',complete?win+' / '+complete:'—','只计可比样本']])+
+        table(['股票','入选价','到期价','涨跌','沪深 300','超额','来源或缺项'],rows);
+    }
+    return block('候选跟踪',body+note('以本版入选名单为准。全组齐全时才给出等权平均，空缺不补零。除权、缺收盘或次日开盘后生成的信号不计表现。'),controls,'w50');
+  }
   function ideas(s){
     const d=s.data,r=d.report,k=s.horizon,g=r.groups[k],m=d.methods[k];
     const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].total)]));
@@ -97,7 +124,7 @@
       `<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
       note(`在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
     return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
-       scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
+       outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
   function route(key,isIdeas){
     let page;
@@ -122,6 +149,7 @@
       async action(s,a,v){
         s.actionNote='';
         if(a==='horizon'){s.horizon=v;return;}
+        if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
         if(a==='cancel'){s.deep=s.confirm=false;return;}
         if(a==='deep'){s.deep=true;return;}

@@ -13,6 +13,7 @@ from . import (
     finance28,
     market50,
     mood,
+    observations50,
     quality30,
     recommend50,
     research50,
@@ -20,7 +21,7 @@ from . import (
     timing,
     trading,
 )
-from .market50 import BENCHMARKS, INDEX, check, dump, pct, stamp, stock
+from .market50 import BENCHMARKS, check, dump, pct, stamp, stock
 from .research50 import chart_data, history, number
 
 CLOSE = time(15, 5)
@@ -33,9 +34,7 @@ def setup(db):
         db.execute("""CREATE TABLE IF NOT EXISTS closes50(
             day TEXT NOT NULL, revision INTEGER NOT NULL, created TEXT NOT NULL, n INTEGER NOT NULL,
             digest TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(day,revision))""")
-        db.execute("""CREATE TABLE IF NOT EXISTS tracking50(
-            code TEXT PRIMARY KEY, day TEXT NOT NULL, price REAL NOT NULL, source TEXT NOT NULL,
-            exDay TEXT NOT NULL)""")
+        observations50.setup(db)
 
 
 def due(t):
@@ -206,10 +205,11 @@ def _series(db, eligible, day, token):
         if rows[-1]["date"] == day:
             if mood._fen(rows[-1]["close"]) != mood._fen(q["price"]):
                 continue
+            rows[-1] = dict(rows[-1], prev=q["prev"])
         elif rows[-1]["date"] == mood._previous(day):
             if mood._fen(rows[-1]["close"]) != mood._fen(q["prev"]):
                 continue
-            rows.append(dict(date=day, close=q["price"], volume=q["volume"]))
+            rows.append(dict(date=day, close=q["price"], prev=q["prev"], volume=q["volume"]))
         data = chart_data(rows, day)
         if data:
             out[c] = data
@@ -406,52 +406,8 @@ def record(db, report, quotes):
             "INSERT INTO closes50 VALUES(?,?,?,?,?,?)",
             (day, rev, report["created"], n, digest, dump(report)),
         )
-        codes = {c for (c,) in db.execute("SELECT code FROM tracking50")}
-        codes.update(p["code"] for group in report["groups"].values() for p in group["picks"])
-        data = []
-        for c in codes | {INDEX}:
-            q = quotes.get(c)
-            if not q or q["time"][:10] != day:
-                continue
-            exday = day if q.get("exRight") or mood._exception(q["name"]) == "除权除息" else ""
-            data.append((c, day, q["price"], q["source"], exday))
-        db.executemany(
-            """INSERT INTO tracking50 VALUES(?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET
-                         day=excluded.day,price=excluded.price,source=excluded.source,
-                         exDay=max(tracking50.exDay,excluded.exDay)
-                         WHERE excluded.day>=tracking50.day""",
-            data,
-        )
+        observations50.store(db, report, quotes)
     return dict(report, revision=rev), "已保存复盘" if not row else f"已保留原版并保存第 {rev} 版"
-
-
-def _reference(db, report):
-    """This is a dated price comparison. It is NOT an assumed fill at the closing price."""
-    day = report["day"]
-    index = next((i for i in report["market"]["indexes"] if i["code"] == INDEX), None)
-    current = db.execute("SELECT day,price FROM tracking50 WHERE code=?", (INDEX,)).fetchone()
-    for group in report["groups"].values():
-        for p in group["picks"]:
-            r = db.execute(
-                "SELECT day,price,source,exDay FROM tracking50 WHERE code=?", (p["code"],)
-            ).fetchone()
-            if not r or r[0] <= day:
-                continue
-            comparable = not (r[3] > day or r[0] <= report["created"][:10])
-            bench = (
-                100 * (current[1] / index["price"] - 1)
-                if (index and current and current[0] == r[0])
-                else None
-            )
-            change = 100 * (r[1] / p["price"] - 1) if comparable else None
-            p["follow"] = dict(
-                day=r[0],
-                source=r[2],
-                price=r[1],
-                change=round(change, 2) if comparable else None,
-                excess=round(change - bench, 2) if comparable and bench is not None else None,
-                issue="" if comparable else "曾遇除权或数据早于发布时间",
-            )
 
 
 def page(db, x=None):
@@ -486,7 +442,7 @@ def page(db, x=None):
             ).fetchone()
             if row:
                 selected = dict(json.loads(row[0]), revision=rev)
-                _reference(db, selected)
+                observations50.attach(db, selected)
         if selected is None:
             raise ValueError("还没有这份收盘复盘")
     return dict(report=selected, days=rows, versions=versions, methods=recommend50.METHODS)
@@ -506,6 +462,12 @@ def digest(report):
         down=m["down"],
         ratio=m["ratio"],
         eligible=report["coverage"]["eligible"],
-        leaders={kind: group["picks"][:1] for kind, group in report["groups"].items()},
+        leaders={
+            kind: [
+                {k: v for k, v in p.items() if k not in ("follow", "windows")}
+                for p in group["picks"][:1]
+            ]
+            for kind, group in report["groups"].items()
+        },
         counts={kind: group["total"] for kind, group in report["groups"].items()},
     )

@@ -166,6 +166,9 @@ for(const k of ['short','swing','long']){
   await act('horizon',k);check(q('.w50-candidate')&&visible().includes('下一步观察'),'live ideas '+k);
   await shot(k);
 }
+check(visible().includes('候选跟踪'),'term observations');
+await act('period','250');check(visible().includes('日历'),'no estimated dates');
+await act('period','1');check(visible().includes('等待 2026-12-15'),'pending one day');
 await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'recalculate');
 await until(()=>all('[name=version50] option').length>=2,'version list');
 enter('version50','1');await until(()=>q('[name=version50]')?.value==='1'&&!q('.studio[aria-busy]'));
