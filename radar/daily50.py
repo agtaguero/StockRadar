@@ -85,9 +85,10 @@ def _eod(db, frame, t, day, simulated):
     ):
         if code in got and got[code]["time"] == tick:
             conflict.add(code)
+    conflict.update(c for c, q in got.items() if q.get("priceConflict"))
     for code in conflict:
         got.pop(code, None)
-    return got, len(conflict)
+    return observations50.reconcile(db, day, got, conflict)
 
 
 def _snapshot(q):
@@ -268,7 +269,7 @@ def _recent_bars(path, quotes, series, day, token, progress, on_bars):
 
 
 def _local(db, frame, t, day, simulated, cfg, token):
-    got, conflicts = _eod(db, frame, t, day, simulated)
+    got, checks = _eod(db, frame, t, day, simulated)
     check(token)
     # The user's watchlist, manual changes and active ledger batches must describe one snapshot.
     with db:
@@ -291,7 +292,7 @@ def _local(db, frame, t, day, simulated, cfg, token):
         finance = research50.financials(db, list(eligible), t, close_only=True)
     series = _series(db, eligible, day, token)
     flows = research50.flows(db, list(eligible), day)
-    return got, conflicts, eligible, excluded, user, finance, series, flows
+    return got, checks, eligible, excluded, user, finance, series, flows
 
 
 def _lessons(r):
@@ -335,7 +336,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     online = online and not simulated
     progress("核对收盘日期、持仓与选股范围")
     with research50.read(path) as db:
-        got, conflicts, eligible, excluded, user, finance, series, flows = _local(
+        got, checks, eligible, excluded, user, finance, series, flows = _local(
             db, frame, t, day, simulated, cfg, token
         )
         segments = recap50.segments(db, got, day, simulated)
@@ -387,7 +388,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     scope = dict(
         eligible=len(eligible),
         excluded=excluded,
-        conflicts=conflicts,
+        **checks,
         series=sum("pct20" in row for row in series.values()),
         reports=sum(finance.get(c, {}).get("report", {}).get("period", "") >= target for c in eligible),
         valuations=sum(finance.get(c, {}).get("value", {}).get("period") == day for c in eligible),
@@ -438,10 +439,16 @@ def record(db, report, quotes, *, contrasts=None):
             "SELECT revision,n,digest,body FROM closes50 WHERE day=? ORDER BY revision DESC LIMIT 1",
             (day,),
         ).fetchone()
-        if row and (row[1] > n or row[2] == digest):
-            return dict(json.loads(row[3]), revision=row[0]), "较早记录覆盖更多，已保留" if row[
-                1
-            ] > n else "内容没有变化"
+        if row:
+            checks = report.get("coverage", {})
+            if checks.get("disputes"):
+                observations50.flag(db, day, checks["disputes"])
+            previous = dict(json.loads(row[3]), revision=row[0])
+            width = previous.get("coverage", {}).get("received", row[1])
+            if width > checks.get("received", n):
+                return previous, "较早记录覆盖更多，已保留"
+            if row[2] == digest:
+                return previous, "内容没有变化"
         rev = (row[0] + 1) if row else 1
         db.execute(
             "INSERT INTO closes50 VALUES(?,?,?,?,?,?)",

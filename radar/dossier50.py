@@ -260,6 +260,17 @@ def price_conflict(db, c, tick):
     )
 
 
+def _close_issue(db, code, day):
+    row = db.execute(
+        "SELECT price,source FROM observations50 WHERE day=? AND code=? AND conflict=1",
+        (day, code),
+    ).fetchone()
+    if row:
+        source = row[1] if row[1] in (*sources17.NAMES, "本地 CSV") else "原始记录"
+        return f"{day} 收盘记录冲突 · 首次记录 {row[0]:.2f} 元（{source}）"
+    return ""
+
+
 def _bars(core, c, rows, counts):
     t = timing.now()
     q = core.q.get(c, {})
@@ -369,6 +380,11 @@ def ticker(core, c, q, t, *, name=""):
         flags.append("同秒报价冲突，暂不采用盘口，请等下一笔报价")
         quote["quality"] = "报价冲突"
         quote.pop("depth", None)
+    elif core.mode == "live" and quote.get("quality") in (timing.CLOSED, timing.PREVIOUS):
+        if issue := _close_issue(core.db.connection, c, quote["time"][:10]):
+            flags.append(issue)
+            quote["quality"] = "报价冲突"
+            quote.pop("depth", None)
     if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
         flags.append("缺少当前交易时段的有效报价")
     if not flags and core.mode == "live":
@@ -414,6 +430,8 @@ def page(core, c, q, directory, *, compare=False):
     quote = live["quote"]
     name = quote.get("name") or fallback
     flags = []
+    if not simulate and (issue := _close_issue(db, c, day)):
+        flags.append(issue)
     if tech.get("depth", 0) < 21:
         flags.append("截至最近收盘的连续日线不足 21 根")
     if not funds.get("stock") or funds["stock"][0]["day"] != day:

@@ -19,6 +19,7 @@ from radar import (
     funds28,
     listings50,
     market50,
+    observations50,
     recap50,
     recommend50,
     research50,
@@ -566,6 +567,101 @@ class App(unittest.TestCase):
         self.assertAlmostEqual(follow["change"], 1.94, places=2)
         self.assertEqual(follow["day"], "2026-12-15")
         self.assertEqual(old["groups"]["short"]["picks"][0]["price"], 10.3)
+
+    def test_back_of_market_corrections_outside_the_visible_leaders_are_detected(self):
+        def batch(flip):
+            return [
+                quote(
+                    str(600011 + i),
+                    10.2 if i < 9 else 10.11 + int(i in (12, 14) and ((i == 12) ^ flip)) * 0.01,
+                    amount=80_000_000,
+                    volume=8_000_000,
+                )
+                for i in range(37)
+            ]
+
+        first = self.calculate(snapshot(*batch(False)))
+        self.d._received_close(first)
+        before = first[0]
+        self.assertEqual(before["market"], daily50.breadth(snapshot(*batch(True))["quotes"]))
+        same = self.calculate(snapshot(*reversed(batch(False))))
+        self.assertIn("内容没有变化", self.d._received_close(same))
+        revised = self.calculate(snapshot(*batch(True)))
+        r = revised[0]
+        codes = ["600023", "600025"]
+        self.assertEqual(r["coverage"]["disputes"], codes)
+        self.assertEqual(r["coverage"]["received"], 37)
+        self.assertEqual(r["market"]["n"], 35)
+        self.assertNotEqual(r["coverage"]["priceDigest"], before["coverage"]["priceDigest"])
+        self.assertEqual(set(first[1]) - set(revised[1]), set(codes))
+        self.assertIn("第 2 版", self.d._received_close(revised))
+        self.assertEqual(observations50.disputed(self.db, DATE), codes)
+        older = daily50.page(self.db, {"day": DATE, "revision": 1})["report"]
+        self.assertEqual(older["disputesNow"], codes)
+        self.assertEqual(older["market"]["n"], 37)
+        self.assertFalse(older["coverage"]["disputes"])
+        self.assertEqual(
+            self.db.execute("SELECT price FROM observations50 WHERE code=?", (codes[0],)).fetchone()[0],
+            10.12,
+        )
+        self.assertIn("内容没有变化", self.d._received_close(self.calculate(snapshot(*batch(True)))))
+        self.assertEqual(self.calculate(snapshot(*batch(False)))[0]["market"]["n"], 35)
+
+    def test_crossed_closes_never_enter_new_positions_picks_and_estimates(self):
+        self.core.db.position(S, 9.95, 500, stamp=DATE + " 10:01:00")
+        self.d._received_close(self.calculate(snapshot(quote(), quote(P))))
+        for updates in (
+            dict(prev=10.1),
+            dict(exRight=True),
+            dict(priceConflict=True),
+            dict(price=10.28),
+        ):
+            with self.subTest(updates=updates):
+                r, q, _ = self.calculate(snapshot(quote(**updates), quote(P)))
+                self.assertEqual(r["coverage"]["disputes"], [S])
+                self.assertEqual(r["coverage"]["received"], 2)
+                self.assertEqual(r["market"]["n"], 1)
+                self.assertEqual(r["personal"]["missingN"], 1)
+                self.assertNotIn(S, q)
+                self.assertNotIn(S, [p["code"] for g in r["groups"].values() for p in g["picks"]])
+        self.assertFalse(observations50.disputed(self.db, DATE))
+
+    def test_limited_recheck_invalidates_price_history_not_the_archived_report(self):
+        self.d._received_close(self.calculate(snapshot(quote(), quote(P))))
+        before = self.db.execute("SELECT * FROM closes50").fetchone()
+        self.assertEqual(len(research50.history(self.db, S, DATE)), 1)
+        self.d.tracking[(1, 1)] = {"stale": True}
+        pending = self.b.jobs[work50.TRACK] = Event()
+        note = self.d._received_close(self.calculate(snapshot(quote(price=10.2))))
+        self.assertIn("较早记录覆盖更多", note)
+        self.assertTrue(pending.is_set())
+        self.assertFalse(self.d.tracking)
+        self.assertEqual(self.db.execute("SELECT * FROM closes50").fetchall(), [before])
+        self.assertFalse(research50.history(self.db, S, DATE))
+        self.assertEqual(observations50.disputed(self.db, DATE), [S])
+        self.assertEqual(daily50.page(self.db)["report"]["disputesNow"], [S])
+        d = dossier50.page(self.core, S, quote(price=10.2), {})
+        self.assertEqual(d["quote"]["quality"], "报价冲突")
+        self.assertIn("首次记录 10.30 元（腾讯证券）", dump(d["flags"]))
+        self.assertNotIn("vwap", d["quote"])
+        self.now = D.replace(hour=10) + timedelta(days=1)
+        current = dossier50.page(self.core, S, quote(t=self.now), {})
+        self.assertEqual(current["quote"]["quality"], timing.LIVE)
+        self.assertIn("收盘记录冲突", dump(current["infoFlags"]))
+
+    def test_changed_constituent_with_equal_breadth_and_transaction_rollback(self):
+        first = [quote(str(600120 + i), 10, amount=80_000_000, volume=8_000_000) for i in range(22)]
+        self.d._received_close(self.calculate(snapshot(*first)))
+        alt = [*first[:-1], dict(first[-1], code="600299")]
+        second = self.calculate(snapshot(*alt))
+        self.assertEqual(second[0]["coverage"]["disputes"], [])
+        self.assertIn("第 2 版", self.d._received_close(second))
+        changed = self.calculate(snapshot(*first[:-1], dict(alt[-1], price=10.2)))
+        with patch.object(observations50, "store", side_effect=RuntimeError("save failed")):
+            with self.assertRaises(RuntimeError):
+                self.d._received_close(changed)
+        self.assertFalse(observations50.disputed(self.db, DATE))
+        self.assertEqual(daily50.page(self.db)["report"]["revision"], 2)
 
     def test_explicit_network_and_cancellation_does_not_silently_restart(self):
         self.seed()

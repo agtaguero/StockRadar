@@ -144,6 +144,25 @@ class Tape(unittest.TestCase):
         plan = dict(origin=TRAIN, start=DAYS[60], days=5, size=2, codes=[S, P], fixed=True)
         return replay23.request(self.core, "replayStart", dict(plan, **extra))
 
+    def test_disputed_selection_and_later_price_do_not_enter_comparisons_or_practice(self):
+        def contest(day):
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO observations50 VALUES(?,?,10,10,100000,'腾讯证券',0,1)", (S, day)
+                )
+
+        self.publish()
+        self.publish(DAYS[59])
+        contest(DAY)
+        self.assertIn("收盘记录冲突", self.page()["issue"])
+        for c in (S, P):
+            self.core.save_bars(c, raw(c))
+        self.publish(DAYS[62])
+        contest(DAYS[62])
+        with self.assertRaisesRegex(ValueError, "收盘记录冲突"):
+            self.practice()
+        self.assertFalse(self.db.execute("SELECT count(*) FROM replay23_runs").fetchone()[0])
+
     def test_preserve_published_reference_in_hidden_exercise_only_reveal_on_settlement(self):
         self.publish(DAYS[59])
         self.publish(DAYS[59], codes=(P,), version=2)

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from desktop_kit import Core, run
 from test_daily50 import P, S, quote, snapshot
 
-from radar import daily50, timing, trading
+from radar import daily50, observations50, timing, trading
 from radar.market50 import INDEX, stamp
 
 NOW = datetime(2026, 12, 14, 18)
@@ -59,6 +59,9 @@ def library(folder):
             )
             report["created"] = stamp(t)
             daily50.record(db, report, quotes)
+            if i == 18:
+                with db:
+                    observations50.flag(db, str(d), [S])
             if i in (1, 14):
                 report["created"] = stamp(NOW)
                 report["groups"]["short"].update(total=0, picks=[])
@@ -72,6 +75,9 @@ with patch.object(timing, "now", return_value=NOW):
         "history50",
         r"""
 await open('ideas50');
+await until(()=>q('main .w50-conflicts'),'price conflict banner');
+check(visible().includes('收盘记录冲突')&&q('main .w50-conflicts').innerText.includes('600519'),'archive conflict details');
+await shot('conflict');
 await click('main [data-a=dailySettings50]');
 await click('#overlay [data-v="scope.all"]');
 await until(()=>RadarUI.state().config.tech&&RadarUI.state().config.growth);

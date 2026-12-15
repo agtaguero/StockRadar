@@ -1,9 +1,10 @@
 """Small verified close series, shared by research measures and dated candidate reviews."""
 
 from datetime import date
+from hashlib import sha256
 
 from . import mood, sources17, trading
-from .market50 import INDEX
+from .market50 import INDEX, dump, stock
 
 DURATIONS = (1, 5, 20, 60, 120, 250)
 KEEP = 65
@@ -17,6 +18,45 @@ def setup(db):
         volume REAL NOT NULL, source TEXT NOT NULL, ex INTEGER NOT NULL, conflict INTEGER NOT NULL,
         PRIMARY KEY(day,code)) WITHOUT ROWID""")
     db.execute("CREATE TABLE IF NOT EXISTS followed50(code TEXT PRIMARY KEY) WITHOUT ROWID")
+
+
+def _special(q):
+    return int(bool(q.get("exRight")) or mood._exception(q["name"]) == "除权除息")
+
+
+def reconcile(db, day, quotes, crossed):
+    """A stable market summary can hide a substitution or a corrected print outside the top five."""
+    prices = {c: (float(q["price"]), float(q["prev"]), _special(q)) for c, q in sorted(quotes.items())}
+    excluded = set()
+    for c, price, prev, ex, bad in db.execute(
+        "SELECT code,price,prev,ex,conflict FROM observations50 WHERE day=?", (day,)
+    ):
+        if c in crossed or c in prices and (bad or prices[c] != (price, prev, ex)):
+            excluded.add(c)
+    clean = {c: q for c, q in quotes.items() if c not in excluded}
+    return clean, dict(
+        priceDigest=sha256(dump(prices).encode()).hexdigest(),
+        conflicts=len(crossed),
+        disputes=sorted(excluded),
+        received=sum(stock(c) for c in prices.keys() | excluded),
+    )
+
+
+def flag(db, day, codes):
+    """Keep the original price. Conflicts invalidate comparisons even if a smaller report is rejected."""
+    db.executemany(
+        "UPDATE observations50 SET conflict=1 WHERE day=? AND code=? AND conflict=0",
+        ((day, c) for c in codes),
+    )
+
+
+def disputed(db, day):
+    return [
+        r[0]
+        for r in db.execute(
+            "SELECT code FROM observations50 WHERE day=? AND conflict=1 ORDER BY code", (day,)
+        )
+    ]
 
 
 def store(db, report, quotes):
@@ -37,7 +77,7 @@ def store(db, report, quotes):
                 q["prev"],
                 q["volume"],
                 q["source"],
-                int(bool(q.get("exRight")) or mood._exception(q["name"]) == "除权除息"),
+                _special(q),
             )
             for c, q in quotes.items()
             if q["time"][:10] == day and not q.get("adjusted")
@@ -87,10 +127,13 @@ def combine(db, code, until, limit, rows, *, observed=None):
     if observed is None:
         observed = db.execute(_RECENT, (code, until, limit))
     for day, close, prev, volume, source, ex, conflict in observed:
+        r = merged.get(day)
+        if conflict:
+            merged.pop(day, None)
+            continue
         if source not in sources17.NAMES:
             continue
-        r = merged.get(day)
-        if conflict or (r and r["close"] != close):
+        if r and r["close"] != close:
             merged.pop(day, None)
             continue
         if not r:
@@ -193,6 +236,7 @@ def _comparison(r, idx):
 def attach(db, report):
     """Produce a read-time overlay only. Never change an archived edition or its ranking."""
     day = report["day"]
+    report["disputesNow"] = disputed(db, day)
     sessions = _sessions(day)
     targets = [dict(n=n, day=sessions[n - 1] if n <= len(sessions) else "") for n in DURATIONS]
     through = db.execute("SELECT max(day) FROM closes50").fetchone()[0]

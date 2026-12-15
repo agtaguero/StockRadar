@@ -7,6 +7,7 @@ from . import (
     dossier50,
     market50,
     mood,
+    observations50,
     research50,
     timing,
     trading,
@@ -70,6 +71,14 @@ def _publication(day, made):
     return str(following), ""
 
 
+def _contested(db, picks, start, end):
+    for p in picks:
+        for d, _, _, _, _, bad in observations50.window(db, p["code"], start, end):
+            if bad:
+                return f"{p['code']} 在 {d} 存在收盘记录冲突，不能据此关联练习"
+    return ""
+
+
 def validate(db, ref, codes, start, end):
     made, picks = edition(db, ref)
     first, issue = _publication(ref["day"], made)
@@ -79,6 +88,8 @@ def validate(db, ref, codes, start, end):
         raise ValueError("请按推荐名单和首个交易日练习，或先解除关联")
     if not trading.automatic(date.fromisoformat(end)):
         raise ValueError("请缩短练习，结束日未经交易所日历核验")
+    if issue := _contested(db, picks, ref["day"], end):
+        raise ValueError(issue)
 
 
 def attach(core, ref, snap, size, warmup):
@@ -97,6 +108,8 @@ def attach(core, ref, snap, size, warmup):
     prices = {p["code"]: mood._fen(p["price"]) for p in picks}
     if any(mood._fen(a["bars"][warmup - 1]["close"]) != prices[a["code"]] for a in assets):
         raise ValueError("训练日线与原版入选收盘价不一致，请核对后重试")
+    if issue := _contested(core.db.connection, picks, ref["day"], assets[0]["bars"][-1]["date"]):
+        raise ValueError(issue)
     snap["origin"] = dict(ref)
 
 
@@ -157,6 +170,8 @@ def page(desk, ref, t):
     base = dict(first=first, issue=issue, days=0, rows=[], watch=False, codes=[p["code"] for p in picks])
     if issue:
         return base
+    if issue := _contested(desk.db, picks, ref["day"], ref["day"]):
+        return dict(base, issue=issue)
     if desk.simulated:
         return dict(base, days=_exercise(first, demo.AS_OF[:10]))
     if created > market50.stamp(t):
@@ -170,7 +185,13 @@ def page(desk, ref, t):
     # At the next open the archived return takes over. Do not mix another session into this row.
     if first != today and (phase != timing.PREVIOUS or cutoff != first):
         return base
-    rows = [_quote(desk, p, t, first) for p in picks]
+    bad = set(observations50.disputed(desk.db, first)) if first <= cutoff else set()
+    rows = [
+        dict(code=p["code"], selected=p["price"], issue="次日收盘记录冲突")
+        if p["code"] in bad
+        else _quote(desk, p, t, first)
+        for p in picks
+    ]
     valid = [r["change"] for r in rows if "change" in r]
     return dict(
         base,

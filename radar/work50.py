@@ -1146,6 +1146,8 @@ class Desk:
         if extra.get("flows"):
             funds28._save(self.db, extra["flows"], False)
         saved, note = daily50.record(self.db, report, got, contrasts=extra.get("contrasts"))
+        # Conflicts can invalidate observations even when a smaller new report is discarded.
+        self._cancel(TRACK)
         self.tracking.clear()
         self.card = daily50.digest(saved)
         if report["online"] and self.cfg["network"]:

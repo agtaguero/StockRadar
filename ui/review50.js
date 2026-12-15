@@ -40,6 +40,20 @@
        ${note(desc[mode])}${state}${expansion(s.data.badge)}${s.confirm?warn('启用后，交易日收盘会访问公开行情、日线、财报和候选资金接口。首次可能耗时数分钟。如覆盖不足，最多再补查两次，分别间隔 5 分钟和 20 分钟。可以取消，不调用模型。')+
          line(btn('accept','开启全市场收盘','primary')+btn('cancel','取消')):''}</div>`;
   }
+  function conflictNote(r){
+    if(!r)return '';
+    const then=r.coverage?.disputes||[];
+    const codes=Array.from(new Set([...then,...(r.disputesNow||[])]));
+    if(!codes.length)return '';
+    const picked=new Set(Object.values(r.groups||{}).flatMap(g=>g.picks.map(p=>p.code)));
+    const affected=codes.filter(c=>picked.has(c));
+    const text=then.length===codes.length?'本版已排除这些报价。':'保留当时的金额和名单。';
+    const names=affected.length?'受影响的候选 '+affected.join('、')+'。':'';
+    return '<div class="w50-conflicts">'+warn('收盘记录冲突 · '+codes.length+' 个代码。'+text+names+
+      '跟踪回报不采用有冲突的价格。')+
+      (codes.length>8?'<details><summary>查看全部冲突代码</summary>'+note(codes.join(' · '))+'</details>':
+        (names&&affected.length===codes.length?'':note('冲突代码 · '+codes.join('、'))))+'</div>';
+  }
   function picker(s){
     const d=s.data,r=d.report,b=d.badge,ws=b.progress||{};
     const disabled=!!(ws.close50||ws.wide50||ws.reports50||ws.studyBars50||ws.expand50);
@@ -51,7 +65,7 @@
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
         r?`${r.demo?'合成演示 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
-        jobs()+(!s.ideas?config(s):'')+
+        conflictNote(r)+jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
         (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):''),
       '','w50');
