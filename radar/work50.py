@@ -14,6 +14,7 @@ from . import (
     research50,
     statements28,
     supplement50,
+    timeline50,
     timing,
     track50,
     trading,
@@ -26,7 +27,7 @@ VIEW = "viewport50"
 TRACK = "track50"
 BARS = "studyBars50"
 BULK = {WIDE, CLOSE, DEEP, BARS}
-JOBS = {CACHE, DETAIL, VIEW, TRACK, *BULK}
+JOBS = {CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
@@ -39,6 +40,7 @@ OPERATIONS = {
     "adopt50",
     "profile50",
     "profileTicks50",
+    timeline50.JOB,
     "updateProfile50",
     "stopWork50",
     "watchQuotes50",
@@ -202,6 +204,7 @@ class Desk:
         self.focussed = []
         self.full = ""
         self.viewport = 0
+        self.line = timeline50.Timeline(self)
         self.sections = {}
         self.section_code = ""
         self.wanted = ()
@@ -244,6 +247,8 @@ class Desk:
         for name in JOBS:
             self._cancel(name)
         self.focussed = []
+        self.full = ""
+        self.line = timeline50.Timeline(self)
 
     def _cancel(self, name):
         token = self.b.jobs.pop(name, None)
@@ -330,6 +335,7 @@ class Desk:
     def _price_poll(self, t):
         if not self.attached or self.simulated or getattr(self.b, "sensitive", False) is True:
             return
+        self.line.poll(t)
         codes, full = self.visible()
         if (
             not codes
@@ -491,6 +497,8 @@ class Desk:
             or not all(stock(c) for c in codes)
             or x.get("detail") is True
             and len(codes) != 1
+            or x.get("timeline") is True
+            and x.get("detail") is not True
         ):
             raise ValueError("只可跟踪当前行情页或单只股票")
         codes = list(dict.fromkeys(codes))
@@ -504,6 +512,7 @@ class Desk:
         self.focussed = codes
         self.full = full
         self.viewport = time.monotonic()
+        self.line.focus(full if x.get("timeline") is True else "")
         return dict(watching=len(self.focussed))
 
     def _compare(self, x):
@@ -526,6 +535,8 @@ class Desk:
             return self._market(x)
         if op == "profile50":
             return self._profile(statements28.code_of(x.get("code")))
+        if op == timeline50.JOB:
+            return self.line.request(x)
         if op == "profileTicks50":
             codes = x.get("codes")
             if (
@@ -778,6 +789,9 @@ class Desk:
             if event == "progress":
                 self.progress[name] = str(arg)[:120]
                 self.b.send(workProgress50=self.progress.copy())
+                return
+            if name == timeline50.JOB:
+                self.line.receive(event, arg)
                 return
             if name == DETAIL and event == "section":
                 self._section(arg)

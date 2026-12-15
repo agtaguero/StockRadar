@@ -89,13 +89,25 @@
 .w50-facts b { font-size:14px; line-height:1.4; font-weight:550; overflow-wrap:anywhere }
 .w50-trend { grid-template-columns:minmax(0,1fr) minmax(245px,26%) }
 .w50-trend .w50-facts { grid-template-columns:repeat(4,minmax(0,1fr)) }
-.w50-curve { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:5px 10px; user-select:text }
-.w50-curve>div { display:grid; grid-column:2; grid-row:1; align-content:space-between }
-.w50-curve b { font-size:11.5px; color:var(--subtle); font-weight:400; text-align:right }
-.w50-curve svg { width:100%; height:172px; grid-column:1; grid-row:1; border-radius:4px }
-.w50-curve rect { fill:transparent }
-.w50-curve rect:hover { fill:#93beff2b }
-.w50-curve small+small { text-align:right }
+.w50-curve { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:6px 10px; margin:0; min-width:0 }
+.w50-plot { --plot-height:222px; font-variant-numeric:tabular-nums; user-select:text }
+.w50-plot figcaption { grid-column:1/-1; display:flex; align-items:baseline; flex-wrap:wrap; gap:1px 13px; font-size:12px; line-height:1.7; color:#a9bcd7 }
+.w50-plot figcaption strong,.w50-plot figcaption b { color:var(--txt); font-weight:550 }
+.w50-plot figcaption .w50-avg,.w50-plot figcaption .w50-avg b { color:#f0c474 }
+.w50-y { display:grid; grid-column:2; grid-row:2; align-content:space-between; height:calc(var(--plot-height) * .724) }
+.w50-y b,.w50-x small,.w50-count { font-size:11.5px; color:var(--subtle); font-weight:400; text-align:right }
+.w50-field { grid-column:1; grid-row:2; position:relative; min-width:0; cursor:crosshair; outline-offset:4px; border-radius:4px }
+.w50-field svg { display:block; width:100%; height:var(--plot-height); pointer-events:none }
+.w50-field:focus-visible { outline:2px solid var(--blue) }
+.w50-x { display:flex; grid-row:3; grid-column:1; align-items:center; justify-content:space-between; gap:5px }
+.w50-plot .w50-route { fill:none; stroke-width:1.8; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round }
+.w50-plot .w50-route.avg { stroke-width:1.35 }
+.w50-bars { opacity:.84 }
+.w50-cross { display:none }
+.w50-plot.inspect .w50-cross,.w50-field:focus-visible .w50-cross { display:inline }
+.w50-count { grid-row:3; grid-column:2; align-self:center }
+#w50-graph { display:grid; gap:9px; min-width:0 }
+#w50-graph .sr-line button { font-size:12.5px }
 .w50-book { display:grid; gap:4px; user-select:text }
 .w50-level { display:grid; grid-template-columns:40px minmax(58px,1fr) 1.35fr; align-items:center; text-align:right; font-size:13px }
 .w50-level small { text-align:left; font-size:12px }

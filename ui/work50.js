@@ -73,19 +73,19 @@
     if(heartbeat&&api().live())unfollow();
     heartbeat=0;observe=null;
   };
-  function follow(codes,detail=false,page=detail?'profile50':'market50'){
+  function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false){
     clearInterval(heartbeat);
     if(observe)document.removeEventListener('visibilitychange',observe);
     heartbeat=0;observe=null;
     if(!api().live()||api().here()!==page)return;
     const refresh=()=>{
       if(document.hidden||api().here()!==page||!api().live())return;
-      api().call('watchQuotes50',{codes,detail}).catch(()=>{});
+      return api().call('watchQuotes50',{codes,detail,timeline}).catch(()=>{});
     };
     observe=()=>{if(document.hidden)unfollow();else refresh();};
     document.addEventListener('visibilitychange',observe);
-    refresh();
     heartbeat=setInterval(refresh,35000);
+    return refresh();
   }
   window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};

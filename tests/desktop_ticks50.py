@@ -6,9 +6,10 @@ from unittest.mock import patch
 
 from desktop_kit import Core, run
 from test_daily50 import DATE, quote, series
+from test_timeline50 import at, bar, packet
 
 import main
-from radar import center17, core, feeds, timing, work50
+from radar import center17, core, feeds, minute18, timing, work50
 
 CLOCK = datetime.fromisoformat(DATE + " 10:00:10")
 CODES = ("600519", "000001", "600000", "688001", "300750")
@@ -16,6 +17,14 @@ NAMES = {c: v for c, v in zip(CODES, ("示例甲", "示例乙", "示例丙", "�
 BRIDGE = []
 CALLS = []
 TICK = 0
+TIMES = []
+
+
+def minutes(c, q, bars, mode, t):
+    assert c == CODES[0] and mode == "live"
+    last = int((t - at("09:30")).total_seconds() // 60)
+    TIMES.append(last)
+    return packet(*[bar(i, 10 + ((i + 2) % 9) / 100) for i in range(1, last + 1) if i != 8])
 
 
 def prices(codes, *, book=""):
@@ -71,6 +80,7 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline test")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
+    stack.enter_context(patch.object(minute18, "fetch", side_effect=minutes))
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
     run(
         "ticks50",
@@ -114,6 +124,26 @@ await tick('10.05');
 check(!visible().includes('本次行情连接失败')&&!visible().includes('已过期'),'recovered');
 check(chart.isConnected&&input.value==='银行','no replaced chart');
 await shot('recovered');
+RadarUI.state().config.auto=true;
+await act('span','minute');
+await until(()=>q('.w50-count')?.innerText.includes('32 / 33'),'first intraday');
+check(visible().includes('中间缺 1 分钟'),'gap visible');
+check(!q('.w50-route.avg')?.getAttribute('d').includes('NaN'),'no fabricated average');
+const plot=q('.w50-field');
+plot.scrollIntoView({block:'center'});plot.focus();
+const key=k=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:k}));
+key('Home');key('ArrowRight');check(q('.w50-plot figcaption').innerText.includes('09:32'),'minute index');
+await tick('10.06');await tick('10.07');
+check(plot.isConnected&&plot===document.activeElement,'no graph redraw on simple ticks');
+await tick('10.08');await until(()=>q('.w50-count')?.innerText.includes('33 / 34'),'new minute');
+check(q('.w50-plot figcaption').innerText.includes('09:32')&&document.activeElement===q('.w50-field'),'retain minute and focus');
+key('End');check(q('.w50-plot figcaption').innerText.includes('10:04'),'follow last complete minute');
+await shot('minute-live');
+await act('stopLine');check(visible().includes('已暂停分时刷新'),'pause price graph');
+await tick('10.09');await tick('10.10');await tick('10.11');
+check(q('.w50-count').innerText.includes('33 / 34'),'minute paused only');
+await act('refreshLine');await until(()=>q('.w50-count')?.innerText.includes('34 / 35'),'manual resume');
+await act('span','d20');check(visible().includes('20 日'),'back to daily');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 await delay(150);console.log('tick50');await delay(150);
 """,
@@ -122,4 +152,5 @@ await delay(150);console.log('tick50');await delay(150);
     )
 assert [(list(codes), book) for codes, book in CALLS] == [(list(CODES), "")] * 2 + [
     ([CODES[0]], CODES[0])
-] * 3, CALLS
+] * 9, CALLS
+assert TIMES == [33, 34, 35], TIMES

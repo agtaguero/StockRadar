@@ -111,6 +111,25 @@ for(const k of ['short','swing','long']){
   await shot('demo-'+k);
 }
 await open('profile50',{code:'600519'});await shot('demo-profile');
+const inspect=async(label)=>{
+  const field=q('.w50-field');
+  field.scrollIntoView({block:'center'});field.focus();
+  const press=key=>field.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key}));
+  press('Home');check(field.getAttribute('aria-valuenow')==='1','first '+label);
+  press('ArrowRight');check(field.getAttribute('aria-valuenow')==='2','second '+label);
+  press('End');check(field.getAttribute('aria-valuenow')===field.getAttribute('aria-valuemax'),'last '+label);
+  const rect=field.getBoundingClientRect();
+  field.dispatchEvent(new PointerEvent('pointermove',{clientX:rect.left+rect.width/2,bubbles:true}));
+  const v=+field.getAttribute('aria-valuenow');
+  check(Math.abs(v*2-field.getAttribute('aria-valuemax'))<=2,'pointer '+label);
+};
+await inspect('daily');
+await act('span','minute');
+await until(()=>q('.w50-count')?.innerText.includes('240'),'minute graph');
+await inspect('intraday');
+check(q('#w50-graph .avg')&&visible().includes('累计成交均价'),'known volume');
+await shot('minute-demo');
+await act('span','d60');
 await act('kind','report');await shot('demo-report');
 await open('market50');check(q('main tbody tr'),'demo market');
 await click('main [data-compare50="300308"]');

@@ -74,24 +74,43 @@
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
-  function graph(d,span){
-    const rows=d.chart.slice(-span);
-    if(rows.length<2)return empty('可用日线不足。联网后可在上方补充全部资料。');
-    const closes=rows.map(r=>r.close),lo=Math.min(...closes),hi=Math.max(...closes),range=hi-lo||1;
-    const x=i=>+(i*760/(rows.length-1)).toFixed(2),y=v=>hi===lo?90:+(8+(hi-v)*160/range).toFixed(2);
-    const path=rows.map((r,i)=>`${x(i)},${y(r.close)}`).join(' '),half=380/(rows.length-1);
-    return `<div class="w50-curve" role="img" aria-label="近 ${rows.length} 根日线收盘价，最低 ${n(lo)}，最高 ${n(hi)}">
-      <div><b>${n(hi)}</b><b>${n((hi+lo)/2)}</b><b>${n(lo)}</b></div>
-      <svg viewBox="0 0 760 178" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="fade50" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#529dff" stop-opacity=".26"/>
-          <stop offset="1" stop-color="#529dff" stop-opacity="0"/></linearGradient></defs>
-        <path d="M0 8h760M0 88h760M0 168h760" stroke="var(--line)" stroke-dasharray="5 4"/>
-        <polygon fill="url(#fade50)" points="0,178 ${path} 760,178"/>
-        <polyline fill="none" points="${path}" stroke="var(--blue)" stroke-width="1.9" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-        ${rows.map((r,i)=>`<rect x="${x(i)-half}" y="0" width="${half*2}" height="178"><title>${e(r.day)} · 收盘 ${n(r.close)} · 成交 ${fmt(r.volume)} 股</title></rect>`).join('')}
-      </svg>
-      <small>${e(rows[0].day)}</small><small>${e(rows.at(-1).day)}</small></div>`+
-      note(`${d.barSource} · 未复权收盘价 · ${rows.length} 根日线 · 停牌或缺日可能不连续`);
+  const tracing=s=>s.kind==='trend'&&s.span==='minute'&&s.data?.code;
+  function plot(s){
+    return tracing(s)?Timeline50.intraday(s.data,s):Timeline50.graph(s.data,s.span);
+  }
+  function keepFocus(s,fn){
+    const field=profile.root()?.querySelector('.w50-field');
+    const active=field&&document.activeElement===field;
+    fn();
+    if(active)profile.root()?.querySelector('.w50-field')?.focus({preventScroll:true});
+  }
+  function lineView(s,data){
+    const el=profile.root()?.querySelector('#w50-graph');
+    if(!el||!tracing(s))return;
+    s.line=data;
+    keepFocus(s,()=>{el.innerHTML=plot(s);});
+  }
+  async function followChart(s,action){
+    if(!profile.root()||s!==profile.state())return;
+    if(s.data.items){follow(s.data.items.map(r=>r.code),false,'profile50');return;}
+    if(!s.data.code){leave();return;}
+    const code=s.data.code, trace=!!tracing(s);
+    await follow([code],true,'profile50',trace);
+    if(!trace||s!==profile.state()||!profile.root()||tracing(s)!==code||document.hidden)return;
+    const revision=++s.lineSeq;
+    const snapshot=await api().call('timeline50',{code,action});
+    if(s===profile.state()&&tracing(s)===code&&revision===s.lineSeq)s.line=snapshot;
+  }
+  async function refreshLine(s){
+    const code=tracing(s);
+    if(!code||document.hidden||!profile.root()||s!==profile.state())return;
+    const revision=++s.lineSeq;
+    try{
+      const next=await api().call('timeline50',{code});
+      if(s===profile.state()&&tracing(s)===code&&revision===s.lineSeq)lineView(s,next);
+    }catch(err){
+      if(!document.hidden&&s===profile.state()&&tracing(s)===code&&revision===s.lineSeq&&profile.root())api().toast(err.message);
+    }
   }
   function book(q){
     const sides=q.depth;
@@ -107,9 +126,10 @@
     const t=d.tech;
     const info=pairs([5,10,20,60].map(k=>[`${k} 日涨跌`,delta(t['pct'+k])])
       .concat([5,10,20,60].map(k=>[`MA${k}`,n(t['ma'+k])])));
-    return `<div class="w50-trend">${block('收盘走势',graph(d,s.span)+info+
+    const minute=!!tracing(s);
+    return `<div class="w50-trend">${block(minute?'分时走势':'收盘走势',`<div id="w50-graph">${plot(s)}</div>`+info+
         note(t.seriesDay?`最近连续有效日线截至 ${t.seriesDay} · 当日成交量 / 前 5 日均量 ${n(t.volRatio)} · 距 60 日最高收盘 ${percent(t.drawdown60)}`:'最近收盘缺有效日线，暂不计算指标。')+
-        evidence(d,'bars'),tabs('span',{'20':'20 日','60':'60 日','120':'120 日'},s.span),'w50')}
+        evidence(d,'bars'),tabs('span',{minute:'分时',d20:'20 日',d60:'60 日',d120:'120 日'},minute?'minute':'d'+s.span),'w50')}
       ${block('五档盘口',`<div id="book50">${book(d.quote)}</div>`+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`;
   }
   function financial(d){
@@ -178,11 +198,8 @@
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
     if(categories[params.kind])s.kind=params.kind;
-    if(profile.root()){
-      if(d.code)follow([d.code],true);
-      else if(d.items)follow(d.items.map(r=>r.code),false,'profile50');
-      else leave();
-    }
+    s.line=null;++s.lineSeq;
+    await followChart(s,api().state().config.auto?'show':'view');
   }
   const list=d=>d.items||[d];
   const readyForTick=(old,packet)=>list(old).every((r,i)=>{
@@ -217,7 +234,7 @@
     put('#stockFlags50',warnings(d));
   }
   const profile=register('profile50',{
-    initial:()=>({kind:'trend',span:'60',query:{},changed:0}),
+    initial:()=>({kind:'trend',span:'60',query:{},changed:0,lineSeq:0}),
     load,
     view:s=>lookup(s)+`<div class="w50-inner stack">${content(s)}</div>`,
     async action(s,a,v){
@@ -235,8 +252,14 @@
       if(a==='detailSource'||a==='sourcePDF'){
         await api().call('sourceNotice50',{code:s.data.code,ref:v,doc:a==='sourcePDF'?'pdf':'detail'});return false;
       }
-      if(a==='span'){s.span=v;return;}
-      if(a==='kind'){s.kind=v;return;}
+      if(a==='span'||a==='kind'){
+        if(a==='span')s.span=v==='minute'?v:v.slice(1);
+        else s.kind=v;
+        await followChart(s,a==='span'||api().state().config.auto?'show':'view');return;
+      }
+      if(a==='refreshLine'||a==='stopLine'){
+        await followChart(s,a==='stopLine'?'stop':'refresh');return;
+      }
       if(a==='stop50')await stop(v);
       else apply(await api().call('updateProfile50',{code:s.data.code,group:a==='section'?v:a==='quick'?'quick':'all'}));
       s.data=await request(s.query);
@@ -244,6 +267,7 @@
     receive(s,msg,draw,work,root){
       if(!root()||!(s.data?.code||s.data?.items))return;
       progress(root,msg);
+      if(msg.timelineChanged50&&msg.timelineChanged50===tracing(s))refreshLine(s);
       const full=msg.profileChanged50&&list(s.data).some(r=>r.code===msg.profileChanged50)||
         ['detail50','reports50','studyBars50','wide50','cache50','close50'].includes(msg.workChanged50);
       if(!(full||msg.viewportChanged50||msg.workChanged50==='viewport50'))return;
@@ -272,11 +296,14 @@
           const d=await request(s.query);
           if(overtaken())return;
           s.data=d;s.full=false;
-          Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);});
+          keepFocus(s,()=>Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);}));
         }catch(err){if(!stale())api().toast(err.message);}
       };
       s.tick=setTimeout(tick,90);
     }
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&profile.root())setTimeout(()=>refreshLine(profile.state()),100);
   });
   document.addEventListener('input',ev=>{
     if(ev.target.matches('#profile50View [name=term]'))profile.state().draft=ev.target.value;
