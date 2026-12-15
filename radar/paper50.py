@@ -17,6 +17,7 @@ from . import (
     score50,
     session47,
     trace50,
+    trading,
     usage50,
 )
 from .market50 import INDEX, stamp, stock
@@ -63,6 +64,37 @@ def schedule(t, full=False):
 
 def partial(dates, t):
     return bool(dates and dates[0] == str(t.date()) and t.time() >= time(9, 30))
+
+
+def planning_key(t):
+    """Only these boundaries can change an unstarted plan. No account reads or network."""
+    day = t.date()
+    return (
+        day,
+        t.time() >= time(9, 30),
+        t.time() >= session47.LAST_ENTRY,
+        trading.verified(day),
+        trading.verified(day.replace(month=1, day=1, year=day.year + 1)) if day.year < 9999 else False,
+    )
+
+
+def planning(t):
+    def option(full):
+        try:
+            return schedule(t, full), ""
+        except ValueError as exc:
+            return [], str(exc)
+
+    dates, message = option(False)
+    complete, full_message = option(True)
+    return dict(
+        now=stamp(t),
+        dates=dates,
+        notice=message,
+        partial=partial(dates, t),
+        fullDates=complete,
+        fullNotice=full_message,
+    )
 
 
 def new(config, model, t, *, full=False):

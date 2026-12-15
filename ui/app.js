@@ -372,6 +372,7 @@
   function navigate(k,params={},mark=null) {
     if(changingMode)return;
     const back=DeskReturn50.visit(page,k,D.mode,mark);
+    extensions[page]?.leave?.();
     if (page === 'minute18') window.leaveMinute18();
     if (['profile50','market50'].includes(page)&&page!==k) window.Work50.leave();
     if (page === 'ideas50') window.IdeaTape50.detach();

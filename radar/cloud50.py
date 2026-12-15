@@ -45,6 +45,7 @@ OPERATIONS = {
     *trial50.OPERATIONS,
     "cloud50",
     "previewCloud50",
+    "discardPreview50",
     "authorizeCloud50",
     "controlCloud50",
     "evidence50",
@@ -266,6 +267,8 @@ class Desk:
         self.tasks = {}
         self.progress = {}
         self.ticket = None
+        self.preview_serial = 0
+        self.planning_key = None
         self.auth = None
         self.directory = {}
         self.flows = liveflow50.Cache()
@@ -462,27 +465,11 @@ class Desk:
         x = x or {}
         s = audit50.read(self.db, x.get("id"))
         t = timing.now()
-        try:
-            dates = paper50.schedule(t)
-            notice = ""
-        except ValueError as exc:
-            dates = []
-            notice = str(exc)
-        try:
-            full_dates = paper50.schedule(t, True)
-            full_notice = ""
-        except ValueError as exc:
-            full_dates = []
-            full_notice = str(exc)
+        self.planning_key = paper50.planning_key(t)
         return dict(
-            partial=paper50.partial(dates, t),
-            fullDates=full_dates,
-            fullNotice=full_notice,
+            **paper50.planning(t),
             demo=self.b.core.mode != "live",
             active=self.active,
-            now=stamp(t),
-            dates=dates,
-            notice=notice,
             settings=self._model_status(),
             runtime=self.runtime(),
             trial=self.trial.state(),
@@ -535,7 +522,9 @@ class Desk:
             raise ValueError(
                 f"完整初选和首次决策预计至少需要 {cost['minCalls']} 次请求，请增大批次或调整上限"
             )
+        self.preview_serial += 1
         preview = dict(
+            serial=self.preview_serial,
             id=existing["id"] if existing else None,
             config=cfg,
             dates=dates,
@@ -559,6 +548,30 @@ class Desk:
         self.ticket = (auth, preview, clock.monotonic(), stamp(t))
         return preview
 
+    @staticmethod
+    def _expired(created, then, t):
+        return clock.monotonic() - created > 300 or stamp(t) < then or _elapsed(t, then) > 300
+
+    def _check_plan(self, t):
+        if not self.ticket and (self.planning_key is None or self.active):
+            return
+        key = paper50.planning_key(t)
+        changes = {}
+        if key != self.planning_key:
+            self.planning_key = key
+            changes["cloudPlan50"] = paper50.planning(t)
+        if self.ticket:
+            _, plan, created, then = self.ticket
+            stale = self._expired(created, then, t)
+            if (draft := changes.get("cloudPlan50")) and plan["id"] is None:
+                dates = draft["fullDates" if plan["full"] else "dates"]
+                stale |= dates != plan["dates"] or paper50.partial(dates, t) != plan["partial"]
+            if stale:
+                changes["cloudExpired50"] = plan["serial"]
+                self.ticket = None
+        if changes:
+            self.b.send(**changes)
+
     def _authorize(self, x, t):
         ticket, self.ticket = self.ticket, None
         if not ticket or x.get("confirm") is not True or x.get("costs") is not True:
@@ -566,9 +579,7 @@ class Desk:
         auth, plan, created, then = ticket
         if (
             x.get("check") != plan["check"]
-            or clock.monotonic() - created > 300
-            or stamp(t) < then
-            or _elapsed(t, then) > 300
+            or self._expired(created, then, t)
             or not self.models.current(auth)
         ):
             raise ValueError("授权预览失效，请重新确认参数与模型")
@@ -642,6 +653,16 @@ class Desk:
                     raise ValueError(settings["reason"])
                 return self.trial.preview(self.models.prepare(), _model(settings), t, x)
             return self.trial.start(x, t, self.models.current)
+        if op == "discardPreview50":
+            if self.ticket:
+                plan = self.ticket[1]
+                if (
+                    type(x.get("serial")) is int
+                    and x["serial"] == plan["serial"]
+                    and x.get("check") == plan["check"]
+                ):
+                    self.ticket = None
+            return {}
         if op == "previewCloud50":
             return self.preview(x, t)
         if op == "authorizeCloud50":
@@ -869,7 +890,10 @@ class Desk:
         return s["status"] == "running" and s["today"]["day"] == str(t.date())
 
     def poll(self, t):
-        if not self.attached or not self.active or self.b.core.mode != "live" or self._locked():
+        if not self.attached or self.b.core.mode != "live" or self._locked():
+            return
+        self._check_plan(t)
+        if not self.active:
             return
         try:
             s = audit50.read(self.db, active=True)

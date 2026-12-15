@@ -232,6 +232,26 @@ class Desk(unittest.TestCase):
         self.d.detach()
         self.assertIsNone(self.d.pool_check)
 
+    def test_mark_sample_stale_once_only_without_another_network_request(self):
+        for before, after, live in (
+            (sample.at(), sample.at() + timedelta(seconds=121), True),
+            (sample.at(hms="11:29:15"), sample.at(hms="11:30:00"), True),
+            (sample.at(hms="14:56:55"), sample.at(hms="14:57:20"), True),
+            (EARLY, sample.at(), False),
+            (PRIOR, EARLY, False),
+            (sample.at(), sample.at() - timedelta(minutes=1), True),
+        ):
+            with self.subTest(before, after=after):
+                self.packets.clear()
+                self.d.pool_check = dict(checked=market50.stamp(before), live=live)
+                self.d._expire_pool(before)
+                self.assertFalse(self.packets)
+                self.d._expire_pool(after)
+                self.d._expire_pool(after)
+                self.assertEqual(len(self.packets), 1)
+                self.assertTrue(self.packets[0]["workBadge50"]["poolCheck"]["stale"])
+                self.assertFalse(self.b.jobs)
+
     def test_demo_invalid_configuration_and_busy_desk_rejected(self):
         with self.assertRaisesRegex(ValueError, "每批数量"):
             self.d.request(work50.POOL, {"batch": 199})

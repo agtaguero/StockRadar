@@ -112,6 +112,7 @@
     const entry=pages[key]={};
     // An incoming page can invalidate its previous selection before the first render.
     if(spec.willEnter)entry.willEnter=params=>spec.willEnter(s,params);
+    if(spec.leave)entry.leave=()=>spec.leave(s);
     for(const [k,f] of Object.entries({page,enter,receive,reset})){
       entry[k]=key+'_'+k;window[entry[k]]=f;
     }

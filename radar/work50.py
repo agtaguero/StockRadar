@@ -20,6 +20,7 @@ from . import (
     personal50,
     research50,
     sector50,
+    session47,
     statements28,
     supplement50,
     timeline50,
@@ -476,7 +477,22 @@ class Desk:
         if self.rate.due(t, self.b.core.config["interval"]):
             self.b.hub.run(VIEW, lambda token, post: feeds.fetch_quotes(codes, book=full, cancel=token))
 
+    def _expire_pool(self, t):
+        sample = self.pool_check
+        if not sample or sample.get("stale") or not self.attached or self.simulated:
+            return
+        checked = datetime.fromisoformat(sample["checked"])
+        if (
+            t < checked
+            or market50.phase_key(checked) != market50.phase_key(t)
+            or sample["live"]
+            and (session47.window(t) != "live" or (t - checked).total_seconds() > 120)
+        ):
+            self.pool_check = dict(sample, stale=True)
+            self._send(workChanged50=POOL)
+
     def poll(self, t):
+        self._expire_pool(t)
         self._read_visible(t)
         self._price_poll(t)
         self.board.poll(t, _prepare)

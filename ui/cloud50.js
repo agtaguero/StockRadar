@@ -37,12 +37,12 @@
     '按北京时间运行，14:50 起新建实验从下个交易日开始。保持应用打开或驻留托盘。退出、锁定、切换行情库或更改操盘模型后须重新授权。暂停不延长实验，不追补错过的交易。',
     '期末以最新可用价格估值，不强行卖出。单周结果不足以判断模型长期能力。仅供模拟研究，无券商接口。'
   ]));
-  function timeline(dates,done=[],current=''){
+  function timeline(dates,done=[],current='',currentLabel='进行中'){
     const during=dates.findIndex(d=>d===current);
     return `<div class="c50-days">${dates.map((d,i)=>{
       const p=done.find(a=>a.day===d);
       return `<div class="${p?'done':i===during?'current':''}"><small>D${i+1}</small>
-         <b>${e(d.slice(5))}</b>${p?pnl(p.change):note(i===during?'进行中':'待开市')}</div>`;
+         <b>${e(d.slice(5))}</b>${p?pnl(p.change):note(i===during?currentLabel:'待开市')}</div>`;
     }).join('')}</div>`;
   }
   function studyActions(d){
@@ -138,9 +138,30 @@
       charges(a?a.value:box.dataset.in,b?b.value:box.dataset.out,el('inRate').value,el('outRate').value,+box.dataset.daily);
   }
   function startDates(d,full){
-    return timeline(full?d.fullDates:d.dates)+(d.partial&&!full?
+    if(!d.dates.length)return warn(d.notice)+line(note('联网行情下，在数据中心点「核验后续年度」。若通知未发布，请稍后再试。'),go('center17','核对交易日历'));
+    return timeline(full?d.fullDates:d.dates,[],d.partial&&!full?d.dates[0]:'','已开盘')+(d.partial&&!full?
       note('今天已开盘，今天算第 1 天。只从启动后观察，不会补做今天早些时候的交易。'):
       d.dates.length?note('从计划首日开盘开始观察，请保持应用运行、联网并处于解锁状态。'):'');
+  }
+  function available(d){
+    return d.settings.ready&&!d.demo&&d.dates.length>0&&!d.trial?.running;
+  }
+  function schedule(s){
+    const d=s.data,full=d.partial&&d.fullDates.length>0&&s.draft.full===true;
+    return `<div id="dates50">${startDates(d,full)}</div>`+
+      (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)+go('center17','核对交易日历')):'');
+  }
+  function reschedule(s,plan){
+    const d=s.data;
+    if(d.active||d.session&&!s.creating)return;
+    if(!plan.partial||!plan.fullDates.length||d.dates[0]!==plan.dates[0])delete s.draft.full;
+    Object.assign(d,plan);
+    const section=document.getElementById('schedule50');
+    if(!section)return;
+    const active=section.querySelector('input[name=full]')===document.activeElement;
+    section.innerHTML=schedule(s);
+    section.closest('form').querySelector('[type=submit]').disabled=!available(d);
+    if(active)section.querySelector('input[name=full]')?.focus({preventScroll:true});
   }
   function trialPreview(p){
     const back=btn('trialCancel','返回五日计划','btn');
@@ -191,7 +212,7 @@
     const check=btn('checkPool50',r?'重新检查':'联网检查股票池','btn','',false,'refresh');
     if(!r||task)return task+line(note('先看多少只符合初选条件。只查询公开清单和行情，无需密钥。'),check);
     const c={...s.data.defaults,...s.draft},strict=c.strictCoverage===1;
-    const eligible=r.enough&&(!strict||r.strict);
+    const eligible=!r.stale&&r.enough&&(!strict||r.strict);
     const stage=r.live?'盘中样本':'上次收盘样本';
     const headline=status(stage,r.live?'':'wait')+' '+e(r.day)+'　'+status(fmt(r.valid)+' / '+fmt(r.listed)+' 只符合条件',eligible?'good':'wait');
     const reasons=Object.entries(r.excluded).map(([k,v])=>k+' '+fmt(v)+' 只');
@@ -201,7 +222,8 @@
       note(counts)+note(reasons.length?'报价中另排除 · '+reasons.join('、'):'已取得的报价均符合检查条件。')+
       note('本次没有请求模型。正式初选会重新核实当天的名录和盘中行情，数量可能变化。');
     let message='';
-    if(!r.enough)message=warn('样本中符合条件的股票不足八成，正式初选遇到该情况会等待重查。');
+    if(r.stale)message=note('上次检查时间 '+r.checked+'。该样本已过期，请重新检查当前覆盖。');
+    else if(!r.enough)message=warn('样本中符合条件的股票不足八成，正式初选遇到该情况会等待重查。');
     else if(!r.strict)message=note(strict?'已选择至少 5,000 只。正式初选若不足，会等待 15 分钟再查。':'样本不足 5,000 只。勾选下方的严格数量要求后，数量不足会等待重查。');
     if(eligible){
       const min=r.parts+1,requests=Number(c.requests);
@@ -222,7 +244,6 @@
   }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
-    const ready=m.ready&&!d.demo&&d.dates.length&&!d.trial?.running;
     const badge=d.demo?'演示库 · 仅预览':m.ready?'模型已配置，待本轮授权':'尚未配置云端模型';
     const reason=d.demo?'切换至联网行情，使用公开市场报价运行实验。':m.ready?tagName(m):m.reason;
     const action=d.demo?api().btn('switchDesk50','切换联网','primary','database'):setupModel(m.ready?'更换模型':'配置云端模型',m.ready?'btn':'primary');
@@ -239,13 +260,10 @@
     const lesson=!d.active&&!d.trial?.running?btn('example','看示例周报','btn'):'';
     const check=d.demo?'':`<div id="poolCheck50" aria-live="polite">${poolInfo(s)}</div>`;
     const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+check+trialState(d)+
-      (s.trialNote?note(s.trialNote):'')+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
+      (s.trialNote?note(s.trialNote):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
-    const full=d.partial&&d.fullDates.length>0&&s.draft.full===true;
-    const schedule=`<div id="dates50">${startDates(d,full)}</div>`+
-      (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)):'');
-    const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
+    const controls=form('preview',`<div class="c50-form" id="schedule50" aria-live="polite">${schedule(s)}</div><div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
       toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
       toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1)+
@@ -254,20 +272,27 @@
         note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
         note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
-      line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
+      line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!available(d))),'c50-form');
     const copied=s.creating&&s.draft.from?line(note('已带入第 '+s.draft.from+' 轮的计划参数。按当前日期重新排期，持仓与授权均不沿用。'+
       (sameModel(d)?'请再次核对模型与费用。':'当前模型未配置或与原方案不同，请核对本轮要使用的服务和模型。')),
       btn('defaults','恢复默认参数','link')):'';
     return hero+connect+block('五日计划',copied+controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
   }
+  const expiredPlan=()=>warn('授权预览已过期或日期已变化，本次未授权。请返回并重新核对计划。');
+  function expirePreview(root){
+    const notice=root.querySelector('#expiredPlan50'),consent=root.querySelector('form[data-submit=consent]');
+    if(notice)notice.innerHTML=expiredPlan();
+    if(consent)consent.innerHTML=expiredPlan()+line(btn('cancel','返回核对','btn'));
+  }
   function preview(s){
     const p=s.preview,m=p.model,c=p.config,b=p.budget;
     const usage=stats([['每日最多',fmt(b.daily)+' 次','含初选、交易判断和失败请求'],['五日上限',fmt(b.weekly)+' 次','恢复后不重置已用额度'],
       ['预计每轮初选',fmt(b.batches)+' 批',p.listed?`按最近清单 ${fmt(p.listed)} 只估算`:'暂按 5,300 只估算'],['单轮初选输入','约 '+n(b.estimate/1e4,1)+' 万字','按字符估算，实际以服务商为准']]);
-    const confirm=form('consent',toggle('costs','我了解所选云服务可能计费，并同意本轮按以上范围自动发送数据。')+
+    const confirm=form('consent',p.expired?expiredPlan()+line(btn('cancel','返回核对','btn')):toggle('costs','我了解所选云服务可能计费，并同意本轮按以上范围自动发送数据。')+
       line(note('核对有效期 5 分钟。可随时暂停，已发出的请求可能产生费用。'),
         btn('cancel','取消','btn')+submit(p.id?'重新授权并恢复':'授权并启动五日模拟',true)),'c50-form');
     return block('',head('cloud50',p.id?'恢复第 '+p.id+' 轮':'核对五日实验授权',p.dates.join('　'),btn('cancel','返回','btn'))+
+      `<div id="expiredPlan50" role="alert">${p.expired?expiredPlan():''}</div>`+
       (p.partial?warn('今天已经开盘，第一天将只观察剩余时段。若希望观察完整五日，可返回选择下一个完整交易日。'):p.full?note('从 '+p.dates[0]+' 开盘开始，今天不调用模型。'):'')+
       modelLine(m)+usage+parameters(p)+calculator(p.parameters,b)+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
@@ -722,8 +747,13 @@
   function refresh(s,request={}){
     return api().call('cloud50',request).then(d=>{s.data=d;});
   }
+  const discard=p=>p&&!p.expired?api().call('discardPreview50',{serial:p.serial,check:p.check}):Promise.resolve();
   const cloud=register('cloud50',{
     initial:()=>({draft:{}}),
+    leave(s){
+      discard(s.preview).catch(()=>{});
+      s.preview=null;
+    },
     async load(s,x){
       const plan=s.creating&&!x?.id&&s.data?.session?.id;
       reset(s);await refresh(s,plan?{id:plan}:x);
@@ -785,7 +815,7 @@
         if(v==='review'&&!d.session.trace)await refresh(s,{...params(s),curve:true});
         s.study=s.contrast=null;s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;
       }
-      if(a==='cancel'){s.preview=null;s.confirm=false;return;}
+      if(a==='cancel'){await discard(s.preview);s.preview=null;s.confirm=false;return;}
       if(a==='archives'){s.study=s.contrast=null;s.archives=!s.archives;s.entry=null;return;}
       if(a==='study'){
         s.study=await api().call('samePlan50',{id});
@@ -841,11 +871,13 @@
       }
       if(a==='preview'||a==='resume'){
         const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,rebalance:v.rebalance?1:0,liveFlow:v.liveFlow?1:0}};
-        s.preview=await api().call('previewCloud50',cfg);
+        const seq=s.seq,preview=await api().call('previewCloud50',cfg);
+        if(!cloud.root()||s!==cloud.state()||s.seq!==seq){await discard(preview);return false;}
+        s.preview=preview;
         document.getElementById('main').scrollTop=0;return;
       }
       if(a==='consent'){
-        if(!s.preview||!v.costs)throw Error('请先核对服务、发送范围和费用');
+        if(!s.preview||s.preview.expired||!v.costs)throw Error('请先核对服务、发送范围和费用');
         const result=await api().call('authorizeCloud50',{check:s.preview.check,costs:v.costs,confirm:true});
         reset(s);s.data=result;s.draft={};
         document.getElementById('main').scrollTop=0;return;
@@ -903,6 +935,11 @@
       await refresh(s,params(s));
     },
     receive(s,msg,draw,work,root){
+      if(s.data&&msg.cloudPlan50)reschedule(s,msg.cloudPlan50);
+      if(msg.cloudExpired50&&s.preview?.serial===msg.cloudExpired50){
+        s.preview.expired=true;
+        if(root())expirePreview(root());
+      }
       if(msg.workBadge50)paintPool(s);
       if(msg.workProgress50?.checkPool50)Work50.progress(root,msg);
       if(msg.cloudReset50&&root()&&s.data){

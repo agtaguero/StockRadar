@@ -886,6 +886,89 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.d.page()["fullDates"], self.d.page()["dates"])
         self.assertFalse(self.d.page()["partial"])
 
+    def test_open_plan_poll_is_sparse_and_never_reads_accounts_or_sends_an_order(self):
+        self.now = at(hms="09:29:35")
+        self.d.page()
+        self.b.batches.clear()
+        with patch.object(audit50, "read", side_effect=AssertionError("No ledger on rollout")):
+            for sec in range(20):
+                self.d.poll(self.now + timedelta(seconds=sec))
+            self.assertFalse(self.b.batches)
+            self.d.poll(at(hms="09:30:00"))
+            self.d.poll(at(hms="10:00:00"))
+            self.d.poll(at(hms="13:05:23"))
+            self.d.poll(at(hms="14:50:00"))
+            self.d.poll(at("2026-12-19", "19:55:00"))
+            self.d.poll(at("2026-12-29"))
+        self.assertEqual(len(self.b.batches), 4)
+        morning, late, sat, unavailable = (r["cloudPlan50"] for r in self.b.batches)
+        self.assertTrue(morning["partial"])
+        self.assertEqual(morning["fullDates"], late["dates"])
+        self.assertEqual(late["dates"][0], "2026-12-15")
+        self.assertFalse(late["partial"])
+        self.assertEqual(sat["dates"][0], "2026-12-21")
+        self.assertFalse(unavailable["dates"])
+        self.assertIn("2027", unavailable["notice"])
+        self.assertFalse(self.b.jobs or self.b.requests)
+
+    def test_expire_confirmation_on_wall_or_monotonic_timeout_open_boundary_and_clock_rollback(self):
+        self.configure()
+        for start, now, reason in (
+            ("09:29:59", "09:30:00", "open"),
+            ("14:49:59", "14:50:00", "next trading day"),
+            ("09:31:00", "09:30:59", "clock went backwards"),
+            ("09:31:00", "09:36:01", "wall"),
+            ("09:31:00", "09:31:15", "monotonic"),
+        ):
+            with self.subTest(reason):
+                self.now = at(hms=start)
+                self.d.page()
+                ticket = self.d.preview({}, self.now)
+                self.b.batches.clear()
+                self.now = at(hms=now)
+                created = self.d.ticket[2]
+                elapsed = 301 if reason == "monotonic" else 1
+                with patch.object(cloud50.clock, "monotonic", return_value=created + elapsed):
+                    self.d.poll(self.now)
+                    self.d.poll(self.now)
+                self.assertEqual(len(self.b.batches), 1)
+                self.assertEqual(self.b.batches[0]["cloudExpired50"], ticket["serial"])
+                self.assertNotIn(ticket["check"], dump(self.b.batches))
+                self.assertIsNone(self.d.ticket)
+                with self.assertRaises(ValueError):
+                    self.d.request(
+                        "authorizeCloud50", dict(confirm=True, costs=True, check=ticket["check"])
+                    )
+                self.assertFalse(self.b.jobs or self.b.requests)
+                self.assertIsNone(audit50.read(self.db))
+
+    def test_start_next_full_day_keeps_matching_dates_and_actual_consent_is_still_required(self):
+        self.now = at(hms="14:49:55")
+        self.configure()
+        self.d.page()
+        ticket = self.d.preview({"full": True}, self.now)
+        self.now = at(hms="14:50:03")
+        self.d.poll(self.now)
+        self.assertEqual(self.d.ticket[1]["dates"], ticket["dates"])
+        self.assertFalse(self.b.requests or self.d.active)
+        self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=ticket["check"]))
+        self.assertEqual(self.d.active, 1)
+        self.assertEqual(audit50.read(self.db)["dates"], ticket["dates"])
+        self.assertFalse(self.b.requests)
+
+    def test_back_discards_only_the_matching_consent_even_if_a_newer_plan_is_open(self):
+        self.configure()
+        first = self.d.preview({}, self.now)
+        second = self.d.preview({}, self.now)
+        for attempt in (first, {"serial": second["serial"], "check": first["check"]}, {}):
+            self.d.request("discardPreview50", attempt)
+            self.assertEqual(self.d.ticket[1]["check"], second["check"])
+        self.d.request("discardPreview50", dict(check=second["check"], serial=second["serial"]))
+        self.assertIsNone(self.d.ticket)
+        with self.assertRaises(ValueError):
+            self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=second["check"]))
+        self.assertFalse(self.d.active or self.b.jobs or self.b.requests)
+
     def test_authority_preview_budget_and_replay_protection(self):
         with self.assertRaises(ValueError):
             self.d.preview({}, self.now)

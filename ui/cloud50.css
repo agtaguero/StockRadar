@@ -132,3 +132,4 @@
 
 #poolCheck50 { border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:minmax(0,1fr); gap:7px }
 #poolCheck50 .sr-line { flex-wrap:wrap }
+#expiredPlan50:empty { display:none }
