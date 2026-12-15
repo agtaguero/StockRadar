@@ -92,7 +92,7 @@
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
-  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope,preview:true});
+  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope,sector:s.sector,preview:true});
   async function pull(s){
     const version=++s.serial;
     const r=await api().call('market50',query(s));
@@ -151,11 +151,27 @@
       line(note('本地尚无此证券'),btn('profile','查看 '+code+' 的资料','primary',code)):'';
     return shortcut+content+(d.pages>1?pager('page',d.page,d.pages,d.total):'');
   }
+  function sectorInput(s){
+    const choices=s.data.sectors||{};
+    if(!s.sector&&!Object.keys(choices).length)return '';
+    const missing=s.sector&&!choices[s.sector]?{[s.sector]:'门类暂无样本'}:{};
+    return `<select name="sector50" aria-label="筛选同行样本">
+      <option value="">全部门类</option>
+      ${Object.entries({...choices,...missing}).map(([k,v])=>`<option value="${e(k)}" ${s.sector===k?'selected':''}>${e(v)}</option>`).join('')}
+      </select>`;
+  }
+  function sectorHint(s){
+    if(!s.sector)return '';
+    const d=s.data.sector;
+    return line(note(d?`${d.title} · 快照 ${d.first}${d.first===d.last?'':'–'+d.last.slice(11)} · 同门类 ${fmt(d.count)} 只，上涨 ${fmt(d.up)}，下跌 ${fmt(d.down)}，涨跌中位数 ${n(d.median,4)}%`:
+      '本轮暂无该行业门类样本，请更新全市场。'),btn('allSectors','取消门类筛选','link'));
+  }
   function marketView(s){
     return block('',`<div id="wideStatus50" class="w50-v">${toolbar(s)}</div>`,'','w50')+
       block('',`<div class="w50-filters">${field('search50','搜索股票',s.term,'search','maxlength="48" placeholder="名称、代码或首字母" autocomplete="off"')}
        ${select('range50','范围',scopes,s.scope)}${tabs('side',sides,s.side)}${select('sort50','排序方式',sortNames,s.by)}</div>
-       <div class="w50-quick"><div id="jump50">${jump(s.data)}</div><div id="comparison50">${compareSelector(s)}</div></div>
+       <div class="w50-quick"><div class="w50-jump"><div id="sectorInput50">${sectorInput(s)}</div><div id="jump50">${jump(s.data)}</div></div><div id="comparison50">${compareSelector(s)}</div></div>
+       <div id="sectorHint50">${sectorHint(s)}</div>
        <div id="marketRows50" class="w50-v">${results(s)}</div>`,'','w50 w50-market');
   }
   function patchPrices(el,old,s){
@@ -186,12 +202,17 @@
         if(next){next.scrollTop=y;next.scrollLeft=x;}
       }
       replace(document.getElementById('wideStatus50'),toolbar(s));
+      if(JSON.stringify(old.sectors)!==JSON.stringify(s.data.sectors))replace(document.getElementById('sectorInput50'),sectorInput(s));
+      replace(document.getElementById('sectorHint50'),sectorHint(s));
     }catch(err){api().toast(err.message);}
   }
   const market=register('market50',{
-    initial:()=>({term:'',at:1,scope:'all',side:'all',by:'amount',serial:0,selected:[]}),
+    initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',serial:0,selected:[]}),
     async load(s,params){
-      if(params.term!=null){s.term=String(params.term).slice(0,48);s.at=1;s.side='all';s.scope='all';}
+      if(params.term!=null||params.sector!=null){
+        s.term=String(params.term||'').slice(0,48);s.at=1;s.side='all';s.scope='all';
+        s.sector=params.sector||''; if(s.sector)s.by='pct';
+      }
       await pull(s);
     },
     view:marketView,
@@ -199,7 +220,8 @@
       if(a==='profile'){api().navigate('profile50',{code:v,kind:s.data.rows.find(r=>r.code===v)?.noTrade?'news':undefined});return false;}
       if(a==='compare'){api().navigate('profile50',{codes:s.selected.slice()});return false;}
       if(a==='clear'){s.selected=[];return;}
-      if(a==='missing'){s.term='';s.scope='all';s.at=1;s.side='unknown';}
+      if(a==='missing'){s.term='';s.scope='all';s.sector='';s.at=1;s.side='unknown';}
+      if(a==='allSectors'){s.sector='';s.at=1;}
       if(a==='names'){apply(await api().call('updateMarket50',{namesOnly:true}));return;}
       if(a==='wide'){apply(await api().call('updateMarket50',{review:true}));return;}
       if(a==='stop50'){await stop(v);return;}
@@ -233,6 +255,7 @@
     if(!market.root())return;
     const s=market.state(),t=ev.target;
     if(t.matches('#market50View [name=range50]')){s.scope=t.value;s.at=1;paintMarket(s);}
+    if(t.matches('#market50View [name=sector50]')){s.sector=t.value;s.at=1;paintMarket(s);}
     if(t.matches('#market50View [name=sort50]')){s.by=t.value;s.at=1;paintMarket(s);}
     if(t.dataset.compare50){
       const c=t.dataset.compare50;

@@ -13,6 +13,7 @@ from . import (
     finance28,
     market50,
     research50,
+    sector50,
     statements28,
     supplement50,
     timeline50,
@@ -60,14 +61,28 @@ def _cached(path, token, post):
         directory = market50.stored(db, "directory")
         frame = market50.stored(db, "snapshot")
     check(token)
-    return directory, frame, _catalogue(directory, frame), "", market50.overview(frame)
+    return (
+        directory,
+        frame,
+        _catalogue(directory, frame),
+        "",
+        market50.overview(frame),
+        sector50.Snapshot(directory, frame),
+    )
 
 
 def _prepare(directory, frame, token):
     check(token)
     indexed = _catalogue(directory, frame)
     check(token)
-    return directory, frame, indexed, dump(frame), market50.overview(frame)
+    return (
+        directory,
+        frame,
+        indexed,
+        dump(frame),
+        market50.overview(frame),
+        sector50.Snapshot(directory, frame),
+    )
 
 
 def _load(previous, local, prior, token, post, *, names_only=False):
@@ -135,6 +150,7 @@ class Desk:
         self.expansion = expand50.Tracker()
         self.directory = {}
         self.indexed = {}
+        self.sectors = sector50.Snapshot({}, {})
         self.local_index = {}
         self.empty_prints = {}
         self.frame = {}
@@ -549,6 +565,12 @@ class Desk:
                 hint = market50.normal((q or {}).get("initials"))
                 self.local_index[c] = market50.entry(n, q, hint)
             indexed[c] = self.local_index[c]
+        group = x.get("sector", "")
+        if group:
+            if not isinstance(group, str) or group not in sector50.TITLES:
+                raise ValueError("请选择交易所行业门类")
+            codes = self.sectors.codes(group)
+            indexed = {c: indexed[c] for c in codes if c in indexed}
         t = timing.now()
         preview = (
             x.get("preview") is True
@@ -566,13 +588,20 @@ class Desk:
         )
         for r in result["rows"]:
             self._with_activity(r, t)
-        return dict(result, demo=self.simulated, badge=self.badge())
+        return dict(
+            result,
+            demo=self.simulated,
+            badge=self.badge(),
+            sectors={k: v["title"] for k, v in self.sectors.summary.items()},
+            sector=self.sectors.summary.get(group) if group else None,
+        )
 
     def _profile(self, c):
         s = dossier50.page(self.b.core, c, self._quote(c), self.directory)
         self._with_activity(s, timing.now())
         return dict(
             s,
+            peers=self.sectors.profile(c),
             sections=self.sections.copy() if c == self.section_code else {},
             active=self.section_code if DETAIL in self.b.jobs else "",
         )
@@ -857,7 +886,7 @@ class Desk:
             self.prices.pop(next(iter(self.prices)))
 
     def _received_frame(self, arg):
-        directory, frame, indexed, body, summary = arg
+        directory, frame, indexed, body, summary, sectors = arg
         if self.frame.get("observed", "") > frame.get("observed", ""):
             return False
         if body:
@@ -885,6 +914,7 @@ class Desk:
                     return False
             _save_frame(self.db, frame, body)
         self.frame, self.indexed, self.directory = frame, indexed, directory
+        self.sectors = sectors
         self.summary = summary
         return True
 

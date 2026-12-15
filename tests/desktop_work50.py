@@ -25,6 +25,8 @@ PUBLIC = dict(
     warning="",
     source=listings50.SOURCE,
     profiles={
+        **{c: dict(industry="制造业", listed="2010-01-01") for c in SYMBOLS[10:25]},
+        **{c: dict(industry="J 金融业", listed="2010-01-01") for c in SYMBOLS[30:80]},
         S: dict(industry="制造业", listed="2001-08-27"),
         P: dict(industry="J 金融业", listed="1991-04-03"),
     },
@@ -35,6 +37,7 @@ def market(*args):
     return dict(
         snapshot(*(quote(c, name=n) for c, n in STOCKS.items())),
         complete=True,
+        source=listings50.SOURCE,
     )
 
 
@@ -284,6 +287,21 @@ await act('stop50','reports50');
 await until(()=>!RadarUI.state().jobs.includes('reports50'),'all stopped');
 await act('schedule','off');
 check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
+await open('profile50',{code:'600519',kind:'trend'});
+const sector=q('main .w50-peers');
+check(sector?.innerText.includes('C 制造业')&&sector.innerText.includes('15 家'),'peers excluding stock');
+sector.querySelector('details').open=true;
+sector.scrollIntoView({block:'end'});await shot('peers');
+await click('main .w50-peers [data-do=go]');await ready('market50');
+const filter=q('[name=sector50]');
+check(filter.value==='C'&&all('#marketRows50 tbody tr').length===16,'industry deep link');
+enter('range50','held');
+await until(()=>all('#marketRows50 tbody tr').length===1,'intersection of category and holdings');
+enter('range50','all');enter('sector50','J');
+await until(()=>all('#marketRows50 tbody tr').length===30&&q('#sectorHint50').innerText.includes('51 只'),'switch category');
+await shot('industry');
+await act('allSectors');
+check(!q('[name=sector50]').value&&!q('#sectorHint50').textContent.trim(),'clear sector');
 """,
         prepare=offline_libraries,
         configure=lambda win: win.updater.timer.stop(),

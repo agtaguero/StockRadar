@@ -247,3 +247,7 @@
 .w50-accept details[open] { display:grid; gap:10px }
 .w50-accept details[open]>div { margin:7px 0 10px }
 .w50-accept summary { cursor:pointer }
+
+#sectorHint50:empty,#sectorInput50:empty { display:none }
+#sectorInput50 select { max-width:150px; padding-block:5px; font-size:13px }
+.w50-peers details { margin-top:10px }

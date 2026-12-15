@@ -130,6 +130,23 @@
     return `<div class="w50-book">${show(sides.asks,'卖').reverse().join('')}<hr>${show(sides.bids,'买').join('')}</div>`+
       note('数量单位为股 · '+quoteStamp(q));
   }
+  function sectorComparison(d){
+    const r=d.peers,b=r?.summary;
+    if(!b)return '';
+    const stamp=b.first+(b.first===b.last?'':'–'+b.last.slice(11));
+    const exact=(value,suffix='%')=>{
+      const v=n(value,4).replace(/(\.\d\d\d?)0$/,'$1').replace(/(\.\d\d)0$/,'$1');
+      return `<span class="${value>0?'up':value<0?'dn':'dim'}">${value>0?'+':''}${v}${suffix}</span>`;
+    };
+    return block('同行涨跌 · '+b.title,
+      stats([['快照时本股涨跌',exact(r.pct),'报价 '+r.at.slice(11)],['其他公司中位数',exact(r.other),fmt(b.count-1)+' 家 · 排除本股'],
+        ['相差百分点',exact(r.gap,''),'本股减去同行中位数'],['涨幅排名',fmt(r.rank)+' / '+fmt(b.count),'涨幅相同并列']])+
+      note(`报价 ${stamp} · ${r.source}（${r.directoryDay}）。排名按快照计算，顶部报价可能更新。`)+
+      `<details><summary>查看同行样本与报价时间</summary>${table(['股票','当时涨跌幅','报价时间'],
+        r.examples.map(x=>[name(x),exact(x.pct),e(x.at)]))}
+        ${note('按涨幅取本门类靠前和靠后的各 3 家，已去重并剔除本股。')}</details>`,
+      go('market50','浏览本门类','link',{sector:r.key}),'w50 w50-peers');
+  }
   function trend(d,s){
     const t=d.tech;
     const info=pairs([5,10,20,60].map(k=>[`${k} 日涨跌`,delta(t['pct'+k])])
@@ -138,7 +155,7 @@
     return `<div class="w50-trend">${block(minute?'分时走势':'收盘走势',`<div id="w50-graph">${plot(s)}</div>`+info+
         note(t.seriesDay?`最近连续有效日线截至 ${t.seriesDay} · 当日成交量 / 前 5 日均量 ${n(t.volRatio)} · 距 60 日最高收盘 ${percent(t.drawdown60)}`:'最近收盘缺有效日线，暂不计算指标。')+
         evidence(d,'bars'),tabs('span',{minute:'分时',d20:'20 日',d60:'60 日',d120:'120 日'},minute?'minute':'d'+s.span),'w50')}
-      ${block('五档盘口',`<div id="book50">${book(d.quote)}</div>`+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`;
+      ${block('五档盘口',`<div id="book50">${book(d.quote)}</div>`+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`+sectorComparison(d);
   }
   function financial(d){
     const f=d.finance,m=f.metrics,l=f.latest,p=f.peers;

@@ -5,37 +5,9 @@ from statistics import median
 
 from . import listings50, market50, mood, research50
 from .market50 import classify, pct, stock
+from .sector50 import industry
 
-# Preserve the exchanges' broad categories. Never merge a vendor's narrower segments here.
-CATEGORIES = (
-    ("A 农林牧渔", "农、林、牧、渔业"),
-    ("B 采矿业", "采矿业"),
-    ("C 制造业", "制造业"),
-    ("D 水电煤气", "电力、热力、燃气及水生产和供应业"),
-    ("E 建筑业", "建筑业"),
-    ("F 批发零售", "批发和零售业"),
-    ("G 运输仓储", "交通运输、仓储和邮政业"),
-    ("H 住宿餐饮", "住宿和餐饮业"),
-    ("I 信息技术", "信息传输、软件和信息技术服务业"),
-    ("J 金融业", "金融业"),
-    ("K 房地产", "房地产业"),
-    ("L 商务服务", "租赁和商务服务业"),
-    ("M 科研服务", "科学研究和技术服务业"),
-    ("N 公共环保", "水利、环境和公共设施管理业"),
-    ("O 居民服务", "居民服务、修理和其他服务业"),
-    ("P 教育", "教育"),
-    ("Q 卫生", "卫生和社会工作"),
-    ("R 文化传播", "文化、体育和娱乐业"),
-    ("S 综合", "综合"),
-)
-INDUSTRIES = {label: short for short, full in CATEGORIES for label in (short, full)}
 MAX_CODES = 50
-
-
-def industry(profile, day):
-    if profile and "1989-01-01" <= profile.get("listed", "") <= day:
-        return INDUSTRIES.get(profile.get("industry"), "")
-    return ""
 
 
 def _breadth(groups):
