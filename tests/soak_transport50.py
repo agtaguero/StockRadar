@@ -1,6 +1,7 @@
 """Optional accelerated desktop week over authenticated loopback TLS, without outside access.
 
 QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_transport50.py --days 5 --speed 24
+Add --rebalance to repeat the same round trip with staged entries and partial exits.
 All market observations, generated decisions, credentials and reported token counts are fixtures.
 The timer, Qt renderer, model client, message framing, scheduling and ledger are the real components.
 """
@@ -19,7 +20,7 @@ from unittest.mock import patch
 
 from cloud_transport50 import HOST, PATH, Reply, temporary_server_cert
 from soak_desktop50 import Trial
-from test_cloud50 import PRIVATE, SECRET, SYMBOLS
+from test_cloud50 import PRIVATE, SECRET, SYMBOLS, decision
 
 from radar import audit50, market50, modelprofile50, pilot50, transport29
 
@@ -66,8 +67,10 @@ class Stub(Reply):
 
 
 class Wired(Trial):
-    def __init__(self, speed, days):
+    def __init__(self, speed, days, rebalance=False):
         super().__init__(speed, days)
+        self.rebalance = rebalance
+        self.plan.update(rebalance=int(rebalance))
         self.codes = defaultdict(set)
         self.counts = Counter()
         self.responses_by_kind = Counter()
@@ -80,7 +83,11 @@ class Wired(Trial):
         assert payload.get("max_completion_tokens") == 2048 and not payload["stream"]
         data = json.loads(user["content"])
         stage = "scout" if "part" in data else "decide"
-        target = pilot50.schema(payload["model"], stage, empty_review=data.get("emptyReview") is True)
+        staged = self.rebalance and stage == "decide"
+        assert bool(data.get("rebalance")) == staged
+        target = pilot50.schema(
+            payload["model"], stage, empty_review=data.get("emptyReview") is True, rebalance=staged
+        )
         assert payload["response_format"] == dict(type="json_schema", json_schema=target)
         assert payload["reasoning_effort"] == ("none" if stage == "scout" else "low")
         day = str(self.now().date())
@@ -93,7 +100,36 @@ class Wired(Trial):
         else:
             assert self.codes[day] == set(SYMBOLS)
         self.counts[day] += 1
-        return super().reply(self.url, SECRET, payload, threading.Event())
+        response = super().reply(self.url, SECRET, payload, threading.Event())
+        if staged:
+            response["choices"][0]["message"]["content"] = market50.dump(self.staged(data))
+        return response
+
+    @staticmethod
+    def staged(data):
+        held = data["positions"]
+        names = sorted(held)
+        orders = []
+
+        def buy(c):
+            item = decision(c, amount=12000)["orders"][0]
+            orders.append(dict(item, sellQty=0))
+
+        if any(p["sellableQty"] for p in held.values()):
+            assert all(p["sellableQty"] >= 1000 for p in held.values())
+            for i, c in enumerate(names):
+                # Sell 300 from two older batches and the entire third position.
+                # The second exit will consume each remaining pair of FIFO lots.
+                qty = 300 if len(names) == 3 and i < 2 else held[c]["sellableQty"]
+                orders.append(dict(decision(c, "sell", 0)["orders"][0], sellQty=qty))
+        elif not held:
+            for c in sorted(q["code"] for q in data["rows"])[-3:]:
+                buy(c)
+        elif all(held[c]["extraYuan"] >= 12000 for c in names):
+            assert len(held) == 3 and not any(p["sellable"] for p in held.values())
+            for c in names[:2]:
+                buy(c)
+        return decision(orders=orders, next=9, rescan=False)
 
     def reply(self, address, key, payload, cancel):
         assert address == "https://api.openai.com/v1/chat/completions" and key == SECRET
@@ -132,6 +168,17 @@ class Wired(Trial):
                 assert self.counts[day["day"]] == day["calls"] == day["reports"]
                 assert day["inputTokens"] == 30000 * day["calls"]
                 assert day["outputTokens"] == 500 * day["calls"]
+            if self.rebalance:
+                trades = session["book"]["trades"]
+                sales = [r for r in trades if r["side"] == "卖出"]
+                assert sum(len(t["allocations"]) == 2 for t in sales) == 2 * (self.days - 1)
+                assert sum(t["afterQty"] > 0 for t in sales) == 2 * (self.days - 1)
+                assert all(t["sellableAfter"] == 0 for t in trades if t["side"] == "买入")
+                if self.days == 5:
+                    study = audit50.same_plan(self.desk.db, session["id"])
+                    assert study["totals"]["included"] == 1, study["rows"]
+                    assert all(d["impact"]["net"] is not None for d in session["daily"])
+                print("staged order checks passed", len(sales), "sales", flush=True)
             print(
                 "synthetic HTTPS",
                 dict(self.counts),
@@ -147,6 +194,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speed", type=int, default=24, choices=range(1, 61))
     parser.add_argument("--days", type=int, default=5, choices=(1, 2, 5))
+    parser.add_argument("--rebalance", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Wired(args.speed, args.days).run(Path(tmp))
+        Wired(args.speed, args.days, args.rebalance).run(Path(tmp))

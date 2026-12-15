@@ -73,6 +73,7 @@ def ms(values):
 class Trial:
     def __init__(self, speed, days=1):
         self.days = days
+        self.plan = dict(strictCoverage=1)
         # A 60x fast-forward leaves only five real seconds between the scheduled
         # review and the end. Network delays scale, but SQLite, parsing and Qt do
         # not. Keep at least 18 seconds for the full review before skipping night.
@@ -211,7 +212,7 @@ class Trial:
             "saveModel29",
             dict(provider="openai", model="gpt-6-luna", enabled=True, cloud=True, key=SECRET),
         )
-        ticket = self.desk.request("previewCloud50", dict(config=dict(strictCoverage=1)))
+        ticket = self.desk.request("previewCloud50", dict(config=self.plan))
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
         b.timer.start(round(5000 / self.speed))
         print("start", self.now(), "x", self.speed, flush=True)
