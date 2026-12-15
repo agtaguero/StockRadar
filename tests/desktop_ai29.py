@@ -32,6 +32,7 @@ SCRIPT = r"""
   window.confirm=()=>true;
   const action=k=>click('[data-ai29='+k+']');
   const tab=k=>click('[data-ai29=tab][data-value='+k+']');
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=ai29]');
   await until(()=>q('.a29-fact'));fits();
   check(!(await RadarUI.call('ai29')).settings.enabled,'opt-in');

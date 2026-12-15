@@ -29,6 +29,7 @@ try{
  expect(find('#chart canvas'),'candles');
  await click('#styleTab button:last-child');
  await click('[data-a=close]');
+ await click('#nav [data-a=allPages41]');
  for(const p of ['market','sector','select','radar','star','wallet','record','study']) await go(p);
  await click('[data-form=study] .primary');
  expect(find('#studyResult h2'),'study submitted');

@@ -48,6 +48,7 @@ SCRIPT = r"""
   const row=code=>all('.l32-pool tbody tr').find(t=>t.innerText.includes(code))?.innerText||'';
   const date='2025-12-10',code='600519';
 
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=ledger32]');await until(ready);
   check(q('#l32Day').value==='2025-12-17'&&q('[data-l32=capture]').disabled,'demo and as-of');
   check(row('600036').includes('黑名单')&&row('688111').includes('科创板未开启'),'policy reasons');

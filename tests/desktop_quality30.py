@@ -30,6 +30,7 @@ SCRIPT = r"""
   const mode=async name=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']');
     await until(()=>RadarUI.state().mode===name&&!q('#shell').inert);
+    await click('#nav [data-a=allPages41]');
   };
   const body=()=>q('#quality30View').innerText;
   const ready=()=>q('#quality30View:not([aria-busy])');
@@ -50,6 +51,7 @@ SCRIPT = r"""
     if(['refresh30','retryRefresh30','stopRefresh30'].includes(op))calls.push([op,args]);
     return original(op,args);
   };
+  await click('#nav [data-a=allPages41]');
   await nav('star');
   await click('[data-a=qualityFrom30][data-v=watch]');
   await until(()=>q('.q30-matrix'));

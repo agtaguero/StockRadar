@@ -30,6 +30,7 @@ SCRIPT = r"""
   const main=()=>el('main').innerText;
   try{
     await until('.srMarketBar');
+    await click('#nav [data-a=allPages41]');
     await nav('multi');await until('[data-p15-row]');
     check(el('#title').textContent==='多策略选股','title');
     const count=q=>document.querySelectorAll(q).length;

@@ -26,6 +26,7 @@ SCRIPT = r"""
   const mode=async key=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+key+']');
     await until(()=>RadarUI.state().mode===key&&!q('#shell').inert);
+    await click('#nav [data-a=allPages41]');
   };
   const ready=()=>q('#schedule31View:not([aria-busy]) #s31Editor');
   const text=()=>q('#schedule31View')?.innerText||'';
@@ -48,6 +49,7 @@ SCRIPT = r"""
       calls.push([op,args]);
     return request(op,args);
   };
+  await click('#nav [data-a=allPages41]');
   await nav('schedule31');
   await until(()=>ready());
   check(q('#s31Enabled').disabled&&q('[data-s31=save]').disabled&&text().includes('离线演示'),'demo');

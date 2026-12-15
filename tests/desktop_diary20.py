@@ -65,6 +65,7 @@ SCRIPT = r"""
   const kpi = () => el('.d20-metrics strong').textContent;
   const group = key => click('[data-d20=group][data-value=' + key + ']');
   try {
+    await click('#nav [data-a=allPages41]');
     await nav('diary20');
     await until('#d20Filters');
     check(el('.d20-start') && el('[data-d20=export]').disabled, 'empty');

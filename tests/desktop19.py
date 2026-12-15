@@ -59,6 +59,7 @@ SCRIPT = r"""
     }
   };
   try {
+    await click('#nav [data-a=allPages41]');
     await nav('plan19');
     await until('#p19Lookup');
     await shot('start');

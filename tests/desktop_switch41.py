@@ -41,6 +41,7 @@ await until(()=>!q('#shell').inert&&q('#toast').innerText.includes('已保留原
 check(RadarUI.state().mode==='demo'&&commit.isConnected&&q('[name=confirm]').checked,'restore preview');
 await shot('retry');
 const change=async(mode,first,last)=>{
+  await click('#nav [data-a=allPages41]');
   await click('[data-a=mode]');
   const button=q('[data-a=switch][data-v='+mode+']');
   check(button,'mode');

@@ -34,6 +34,7 @@ SCRIPT = r"""
     q('#r20Search').requestSubmit();await wait(240);
   };
   const amount=s=>document.querySelectorAll(s).length;
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v="review20"]');
   await until(()=>q('#rv-picks .rv-signal'));
   check(amount('#rv-picks .rv-signal')===5,'five picks');

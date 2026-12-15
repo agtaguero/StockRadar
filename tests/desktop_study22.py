@@ -30,6 +30,7 @@ SCRIPT = r"""
   };
   const button = (name,value='')=>'[data-s22="'+name+'"]'+(value?'[data-val="'+value+'"]':'');
   const fits=()=>check(q('main').scrollWidth<=q('main').clientWidth+1,'window overflow');
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=rules21]');
   await click('[data-r21=study]');
   await until(()=>q('#study22Form'));

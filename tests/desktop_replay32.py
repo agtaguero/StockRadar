@@ -47,6 +47,7 @@ SCRIPT = r"""
     window.capture='replay32-'+name;await until(()=>!window.capture);
   };
 
+  await click('#nav [data-a=allPages41]');
   await enter();
   check(q('.r32-pools [aria-pressed=true]').dataset.val==='watch','default watch');
   check(q('.r32-params').innerText.includes('ROE')&&all('.r32-pools button').length===3,'coverage and terms');
@@ -149,6 +150,7 @@ SCRIPT = r"""
   for(const mode of ['live','demo']){
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+mode+']');
     await until(()=>RadarUI.here()==='home'&&RadarUI.live()===(mode==='live'));
+    await click('#nav [data-a=allPages41]');
     await enter();
     check(!q('[data-r32=view][data-val=report]'),'clear previous report');
     if(mode==='live'){

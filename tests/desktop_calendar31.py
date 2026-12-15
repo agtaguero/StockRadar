@@ -39,7 +39,9 @@ SCRIPT = r"""
   const mode=async name=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']');
     await until(()=>RadarUI.state().mode===name&&RadarUI.here()==='home');
+    await click('#nav [data-a=allPages41]');
   };
+  await click('#nav [data-a=allPages41]');
   await nav('calendar31');await until(ready);
   check(q('#c31Month').value==='2025-12'&&body().includes('104 / 104'),'default monthly summary');
   check(all('.c31-cell').length===31&&all('.c31-cell:enabled').length===13,'session count');

@@ -33,6 +33,7 @@ SCRIPT = r"""
   try{
     const count=q=>document.querySelectorAll(q).length;
     await until('.srMarketBar');
+    await click('#nav [data-a=allPages41]');
     await nav('lab16');await until('#lab16Form');
     check(count('[data-l16-strategy][aria-pressed=true]')===12,'strategies');
     await shot('lab');

@@ -29,6 +29,7 @@ SCRIPT = r"""
     await until(()=>!window.capture);
   };
   const action=(name,v='')=>'[data-t26="'+name+'"]'+(v?'[data-val="'+v+'"]':'');
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=formula26]');
   await until(()=>q('#f26Picker')&&!q('#formula26View[aria-busy]'));
   await click('[data-f26=tester]');

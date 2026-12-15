@@ -47,6 +47,7 @@ SCRIPT = r"""
     window.capture='joint30-'+name;await until(()=>!window.capture)
   };
 
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=joint30]');await ready();
   check(q('[name=pool]').value==='local'&&all('.j30-factor').length===2,'default multi-stock');
   check(q('[name=metric]').value==='main'&&all('[name=metric]')[1].value==='roe','fund and report');
@@ -143,6 +144,7 @@ SCRIPT = r"""
   for(const mode of ['live','demo']){
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+mode+']');
     await until(()=>RadarUI.here()==='home'&&RadarUI.live()===(mode==='live'));
+    await click('#nav [data-a=allPages41]');
     await click('aside [data-v=joint30]');await ready();
     if(mode==='live'){
       check(q('[form=joint30Form]').disabled&&q('.j30-warn'),'no bars in live library');

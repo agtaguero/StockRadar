@@ -29,6 +29,7 @@ SCRIPT = r"""
     window.capture=name;
     await until(()=>!window.capture);
   };
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=cycle27]');
   await until(()=>q('.c27-hero'));
   check(q('.c27-hero').innerText.includes('启动期'),'phase');

@@ -55,6 +55,7 @@ SCRIPT = r"""
     }
   };
   try {
+    await click('#nav [data-a=allPages41]');
     await click('aside [data-v="lab16"]');
     await click('[data-a="nav"][data-v="validation20"]');
     await until('#validation20Form');

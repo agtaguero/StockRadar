@@ -48,6 +48,7 @@ SCRIPT = r"""
   const submit=()=>click('#f26Dialog [type=submit]');
   const name=async text=>{await set('#f26Dialog input',text);await submit()};
   const line=(path,field)=>'[data-path="'+path+'"] [name='+field+']';
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=formula26]');
   await until(()=>q('.f26-stock'));
   check(rows()>0&&count('.f26-stock[open] .f26-check')===4,'template evidence');

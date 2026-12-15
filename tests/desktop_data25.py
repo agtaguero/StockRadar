@@ -29,6 +29,7 @@ SCRIPT = r"""
   };
   const fits=()=>check(q('main').scrollWidth<=q('main').clientWidth+1,'window overflow');
   window.confirm=()=>true;
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=data25]');
   await until(()=>q('.d25-stats'));
   check(q('#data25View').innerText.includes('160'),'daily coverage');fits();await shot('data25');

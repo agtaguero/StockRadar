@@ -54,6 +54,7 @@ SCRIPT = r"""
     await click('#q21Dialog [type=submit]');
   };
   const list=async()=> (await RadarUI.call('rules21')).rules;
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=rules21]');
   await until(()=>q('.q21-result'));
   check(rows()===5&&count('.q21-result[open] .q21-check')===3,'short template');

@@ -32,6 +32,7 @@ SCRIPT = r"""
   try{
     await until('.srMarketBar');
     await shot('overview');
+    await click('#nav [data-a=allPages41]');
     await nav('mood');await until('.mood-results');
     check(main().includes('48 / 48'),'demo count');
     await shot('mood');

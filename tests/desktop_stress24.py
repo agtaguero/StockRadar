@@ -46,6 +46,7 @@ SCRIPT = r"""
       await until(()=>!window.capture);
     }
   };
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v="stress24"]');
   await until(()=>q('.sx-metrics'));
   check(header()==='-11,678.25','market pnl');

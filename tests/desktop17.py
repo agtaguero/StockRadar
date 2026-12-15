@@ -27,6 +27,7 @@ SCRIPT = r"""
     window.capture=name;
     await until(()=>!window.capture);
   };
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=center17]');
   await until(()=>q('#center17View'));
   check(q('.c17head').innerText.includes('模拟库'),'demo');

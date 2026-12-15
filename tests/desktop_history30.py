@@ -47,6 +47,7 @@ SCRIPT = r"""
       check(el.scrollWidth<=el.clientWidth+1,'overflow '+el.className);
     }
   };
+  await click('#nav [data-a=allPages41]');
   await go('funds28');await click('[data-funds=history]');
   await until(()=>q('.h30-evidence'));checkFit();
   check(q('#h30Code').value==='600519'&&q('.h30-evidence').innerText.includes('主力净流入'),'code from funds');

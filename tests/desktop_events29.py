@@ -30,6 +30,7 @@ SCRIPT = r"""
     }
     await wait(180);window.capture=name;await until(()=>!window.capture);
   }
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=events29]');
   await until(()=>q('.ev29-summary'));
   check(text().includes('虚构')&&text().includes('多空并存'),'demo');

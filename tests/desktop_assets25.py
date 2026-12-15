@@ -26,6 +26,7 @@ SCRIPT = r"""
     document.activeElement?.blur();await wait(220);
     window.capture=name;await until(()=>!window.capture);
   };
+  await click('#nav [data-a=allPages41]');
   await click('aside [data-v=assets25]');
   await until(()=>q('#a25-candles'));
   check(q('.a25-source').innerText.includes('本地合成'),'source');

@@ -72,6 +72,7 @@ SCRIPT = r"""
   window.addEventListener('error', e => errors.push(e.message));
   window.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   try {
+    await click('#nav [data-a=allPages41]');
     await until('aside [data-v=minute18]');
     await click('aside [data-v=minute18]');
     await until(available);
