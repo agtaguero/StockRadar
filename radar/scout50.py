@@ -3,7 +3,18 @@
 from concurrent.futures import ThreadPoolExecutor
 from statistics import median
 
-from . import dossier50, feeds, market50, model29, notice50, pilot50, research50, supplement50, timing
+from . import (
+    dossier50,
+    feeds,
+    market50,
+    model29,
+    notice50,
+    pilot50,
+    research50,
+    sector50,
+    supplement50,
+    timing,
+)
 from .market50 import INDEX, check, dump, stock
 
 
@@ -19,6 +30,10 @@ def sweep(directory, batch, token, post):
     t = timing.now()
     check(token)
     rows, excluded = pilot50.population(frame, t)
+    sectors = sector50.Snapshot(directory, frame, eligible={r["code"] for r in rows})
+    for row in rows:
+        if comp := sectors.comparison(row["code"]):
+            row.update(industry=comp["key"], industryGap=comp["gap"])
     parts = pilot50.chunks(rows, batch)
     if not parts or len(parts) > pilot50.MAX_RESEARCH:
         raise ValueError("初选批次超出可用范围，已停止。请增大每批数量")
@@ -40,6 +55,7 @@ def sweep(directory, batch, token, post):
         ),
         parts=len(parts),
         distribution=pilot50.distribution(parts),
+        industries=sectors.summary,
         index=0,
         seen=0,
         started=frame["started"],

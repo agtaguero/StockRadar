@@ -81,7 +81,8 @@ def _batches(db, key, end, scan):
             packet["part"] != number
             or packet["parts"] != scan["parts"]
             or packet["day"] != scan["day"]
-            or packet["columns"] != list(pilot50.COLUMNS)
+            or packet["columns"] not in (list(pilot50.COLUMNS), list(pilot50.EXTENDED_COLUMNS))
+            or any(len(r) != len(packet["columns"]) for r in packet["rows"])
             or not scan["observed"] <= sent <= answered <= scan["completed"]
             or not 1 <= len(packet["rows"]) <= pilot50.BOUNDS["batch"][1]
             or not 0 <= len(picks) <= packet["limit"] <= pilot50.SHORTLIST
@@ -159,7 +160,6 @@ def _score(db, key, end, scan, confirmed, conflicts, token):
             if (
                 not market50.stock(c)
                 or c in seen
-                or len(row) != len(pilot50.COLUMNS)
                 or not mood._fen(price)
                 or not 0 <= (observed - when).total_seconds() <= pilot50.STALE_SECONDS
                 or session47.window(when) != "live"

@@ -33,12 +33,14 @@ from radar import (
     core,
     daily50,
     feeds,
+    listings50,
     market50,
     model29,
     paper50,
     pilot50,
     research50,
     scout50,
+    sector50,
     session47,
     timing,
     transport29,
@@ -58,8 +60,20 @@ class Week:
         self.pagetime = []
         self.pagesize = []
 
+    def directory(self, *args):
+        return dict(
+            directory(self.t),
+            source=listings50.SOURCE,
+            profiles={
+                c: dict(
+                    industry=sector50.CATEGORIES[i % len(sector50.CATEGORIES)][1], listed="2010-01-04"
+                )
+                for i, c in enumerate(SYMBOLS)
+            },
+        )
+
     def sweep(self, *args):
-        data = frame(self.t)
+        data = dict(frame(self.t), source=listings50.SOURCE)
         data["started"] = stamp(max(at(str(self.t.date()), "09:30:00"), self.t - timedelta(seconds=40)))
         return data
 
@@ -96,15 +110,19 @@ class Week:
         self.largest = max(self.largest, len(user["content"]))
         self.calls += 1
         if system["content"] == pilot50.SCOUT:
+            assert len(data["industries"]) == len(sector50.CATEGORIES)
+            assert sum(g["count"] for g in data["industries"].values()) == len(SYMBOLS)
+            assert all(v[-1] == 0 and v[-2] in data["industries"] for v in data["rows"])
             self.scanned += len(data["rows"])
             answer = dict(
                 view="仅供负载验证",
                 picks=[
-                    dict(code=r[0], why="验证全批次信号与证据", basis=["price", "pct"])
+                    dict(code=r[0], why="验证全批次信号与证据", basis=["price", "pct", "industryGap"])
                     for r in data["rows"][-data["limit"] :]
                 ],
             )
         else:
+            assert sum("sinceScanPct" in r for r in data["rows"]) == 45
             self.decisions += 1
             held = data["positions"]
             rows = {q["code"] for q in data["rows"]}
@@ -155,7 +173,7 @@ class Week:
             for mod, k, v in (
                 (model29, "time", SimpleNamespace(monotonic=lambda: self.t.timestamp())),
                 (timing, "now", lambda: self.t),
-                (market50, "discover", lambda *args: directory(self.t)),
+                (market50, "discover", self.directory),
                 (market50, "fetch", self.sweep),
                 (feeds, "fetch_quotes", lambda codes: list(self.quotes(codes))),
                 (feeds, "_get", self.fail_network),

@@ -183,7 +183,7 @@
       warn('请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+
       chips([status('虚拟本金 '+fmt(c.capital)+' 元'),status('最多 '+c.slots+' 只'),status('单只 ≤ '+c.maxPct+'%'),
         status('每批 ≤ '+c.batch+' 只'),status('每日全市场 ≤ '+c.scans+' 轮'),...(p.id?[status('当日剩余 '+p.remaining+' 次')]:[])])+
-      summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、可用财务及技术指标、沪深 300 和本轮虚拟账本。',
+      summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、交易所行业门类与同业比较、入围价和变化、可用财务及技术指标、沪深 300 和本轮虚拟账本。',
         '入围后会查询候选与模拟持仓的日线和公开公告。仅发送公告采集时间、样本数量及标题关键词计数，标题与正文不发送。',
         '交易判断会附上本轮估值与盈亏、模拟持仓、最近十笔成交和上次委托结果。只发送固定结果类别，不回传模型原文和本地拒单详情。',
         '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
@@ -238,18 +238,19 @@
     const group=items.find(x=>x.comparison)?.comparison.group;
     const rows=items.map(x=>{
       const c=x.comparison;
-      return [e(x.label),e(String(x.value)),e(x.asof||'—')+(x.published?note('披露 '+x.published):''),
+      return [e(x.label),e(String(x.value)),e(x.asof||'—')+(x.published?note('披露 '+x.published):'')+(x.reference?note(x.reference):''),
         c?e(String(c.median))+note('另 '+fmt(c.count)+' 只'):'—',c?fmt(c.below)+' / '+fmt(c.equal):'—'];
     });
     return summary+`<div class="c50-proof">${detail('核对原始数值与时点'+(group?' · '+group:''),table(['指标','当时值','报价或资料日期','参照中位数','更低 / 相同'],rows)+
       note('取自当次请求。'+(group?'只比较同次请求中其他有值的股票，至少 3 只。资料按同一日期比较，不代表全市场或行业排名。':'没有适合横向比较的指标或样本不足。'))+
       note('模型文字属于判断。本机核实引用字段及部分明确数字，无法验证所有观点。'))}</div>`;
   }
+  const origin=c=>c.origin?note(`入围快照 ${c.origin.at} · ${n(c.origin.price)} 元${c.origin.category?' · '+c.origin.category+' · 相对同行 '+(c.origin.gap>0?'+':'')+c.origin.gap+' 个百分点':''}`):'';
   function proposal(o,sample=false){
     const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?'卖出全部可用股数':'入围';
     return `<article class="c50-proposal">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
-      ${text(o.why)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
+      ${text(o.why)}${origin(o)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
   }
   const threshold=r=>(r.direction==='above'?'≥ ':'≤ ')+n(r.price)+' 元';
   function observePrices(answer){
@@ -351,6 +352,13 @@
         i+1,fmt(size),...boards.map(k=>fmt(mix.boards[k][i])),i<scan.index?status('已核验','good'):'—'
       ])));
   }
+  function sectors(scan){
+    const rows=Object.values(scan.industries||{});
+    if(!rows.length)return '';
+    return detail('初选同行参照 · '+fmt(rows.reduce((n,r)=>n+r.count,0))+' 只',
+      note('按本轮合格初选样本计算。表中数据包含本股，提供给模型的单股涨幅差值排除了本股，至少三家其他公司。交易所门类通常比细分行业更宽。')+
+      table(['行业门类','样本','上涨','下跌','中位数','报价时段'],rows.map(r=>[e(r.title),fmt(r.count),fmt(r.up),fmt(r.down),n(r.median,4)+'%',e(r.first.slice(11)+(r.first===r.last?'':'–'+r.last.slice(11)))])));
+  }
   function coverage(scan){
     if(!scan?.parts)return note('该时段尚无完整的市场快照。');
     const hint=scan.shortfall?'未达到 5,000 只，未发初选':scan.completed?'初选完成':scan.abandoned?'已中断，结果不用于交易':'正在分批研究';
@@ -362,7 +370,7 @@
       Work50.checkup(scan)+(scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
       chips([status('未取到报价 '+fmt(scan.missing)),...exclusions.map(([k,v])=>status(k+' '+fmt(v),'wait')),
         ...Object.entries(scan.providers||{}).map(([k,v])=>status(k+' '+fmt(v)))])+
-      note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。')+distribution(scan);
+      note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。')+distribution(scan)+sectors(scan);
   }
   function universe(s){
     const a=s.data.session;
@@ -370,7 +378,7 @@
       note('按批交给模型独立初选。入围后，用更新的报价、可用的公开财务和技术数据，以及本轮虚拟持仓统一决策。'),
       btn('category','查看各批答复','link','market'),'w50')+
       block('最近完整一轮的候选',pageTable(s,'shortlist',['股票','入围理由','原始依据','查看'],a.candidates,
-        c=>[name(c),text(c.why),proof(c.evidence,true),viewNumber(c.number)],'暂无已完成的入围名单',10),
+        c=>[name(c),text(c.why)+origin(c),proof(c.evidence,true),viewNumber(c.number)],'暂无已完成的入围名单',10),
         status(fmt(a.candidates.length)+' 只 · 非排名'),'w50 c50-candidates')+
       block('调用量',consumption(a.today,a.config.tokenLimit)+stats([['当日输入字符',fmt(a.today.inputChars)],['有效返回及校验字符',fmt(a.today.outputChars)],
         ['当日剩余请求',fmt(a.today.callsLeft)],['当日完整初选',fmt(a.today.scans)+' / '+fmt(a.config.scans)]])+
@@ -437,7 +445,7 @@
     const list=columns?packet.rows.map(v=>Object.fromEntries(columns.map((k,i)=>[k,v[i]]))):packet.rows;
     const other={...packet};delete other.rows;
     const ids=['code','name','at'];
-    const labels={noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
+    const labels={industry:'交易所门类',scanAt:'入围报价时点',noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
     const head=['代码与简称','报价时间','原始输入'];
     const info=table(head,list.map(v=>[name(v),e(v.at),chips(Object.entries(v)
       .filter(([k,val])=>!ids.includes(k)&&val!=null)

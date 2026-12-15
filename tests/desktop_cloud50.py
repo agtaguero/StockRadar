@@ -16,6 +16,7 @@ from radar import (
     cloud50,
     core,
     feeds,
+    listings50,
     market50,
     pilot50,
     research50,
@@ -27,6 +28,14 @@ from radar import (
 
 clock = at(hms="09:31:00")
 calls = []
+
+
+def listed():
+    return dict(
+        directory(clock),
+        source=listings50.SOURCE,
+        profiles={c: dict(industry="制造业", listed="2010-02-02") for c in SYMBOLS},
+    )
 
 
 def quotes(codes, **kwargs):
@@ -46,7 +55,7 @@ def chat(address, key, payload, cancel):
     if system["content"] == pilot50.SCOUT:
         rows = request["rows"]
         picks = (
-            [dict(code=LAST, why="成交活跃且报价可核实", basis=["price", "amountYi"])]
+            [dict(code=LAST, why="成交活跃且报价可核实", basis=["price", "amountYi", "industryGap"])]
             if LAST in {r[0] for r in rows}
             else []
         )
@@ -58,6 +67,7 @@ def chat(address, key, payload, cancel):
         answer = decision(orders=[], view="价位确认后观察，不追加仓位")
     elif request["day"] == 1:
         answer = decision(LAST, next=45)
+        answer["orders"][0]["basis"].append("sinceScanPct")
     elif request["day"] == 2:
         answer = decision(LAST, "sell", 0)
     else:
@@ -166,8 +176,8 @@ with ExitStack() as stack:
         (feeds, "_get", AssertionError("unexpected network")),
         (transport29, "chat", chat),
         (feeds, "fetch_quotes", quotes),
-        (market50, "discover", lambda *args: directory(clock)),
-        (market50, "fetch", lambda *args: frame(clock)),
+        (market50, "discover", lambda *args: listed()),
+        (market50, "fetch", lambda *args: dict(frame(clock), source=listings50.SOURCE)),
         (research50, "enrich", lambda *args, **kwargs: {}),
         (scout50, "histories", lambda *args: None),
         (scout50, "notices", counters),
@@ -263,6 +273,10 @@ const spread=all('main details').find(d=>d.innerText.includes('各批股票数�
 spread.open=true;spread.scrollIntoView({block:'center'});
 check(spread.innerText.includes('沪市主板')&&spread.innerText.includes('已核验'),'board mix');
 await shot('distribution');
+const groups=all('main details').find(d=>d.innerText.includes('初选同行参照'));
+groups.open=true;groups.scrollIntoView({block:'center'});
+check(groups.innerText.includes('C 制造业')&&visible().includes('入围快照'),'full scan reference');
+await shot('industries');
 await act('category','market');await shot('market');
 await act('section','account');await act('number');
 check(visible().includes('日内量价可核实')&&visible().includes('留意盘中回落'),'reason and risk');
@@ -273,6 +287,7 @@ const records=q('main .c50-proof details');
 records.open=true;
 records.scrollIntoView({block:'center'});
 check(records.innerText.includes('样本不足')&&records.innerText.includes('2026-12-14'),'single candidate has no rank');
+check(records.innerText.includes('入围快照')&&records.innerText.includes('本次 10'),'original scout quote');
 await shot('proof');
 await act('back');await act('category','calls');await shot('journal');
 q('.c50-journal button:nth-child(2)').click();
@@ -324,6 +339,7 @@ check(visible().includes('返回逐批核对')&&visible().includes('成交活跃
 const peers=q('main .c50-proof details');
 peers.open=true;peers.scrollIntoView({block:'center'});
 check(peers.innerText.includes('初选同批')&&peers.innerText.includes('参照中位数')&&peers.innerText.includes('更低'),'same-batch references');
+check(peers.innerText.includes('其他 5209 家中位数'),'reference among all other eligible members');
 await shot('scout-proof');
 await act('back');await act('backReview');
 check(visible().includes('全市场初选对照')&&q('main .c50-cost'),'return and use reported amounts');

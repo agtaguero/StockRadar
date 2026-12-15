@@ -25,6 +25,8 @@ def _proof(row):
         line = f"{e['label']} {e['value']}"
         if at := e.get("asof"):
             line += " · " + at
+        if reference := e.get("reference"):
+            line += " · " + reference
         if published := e.get("published"):
             line += " 披露 " + published
         if peers := e.get("comparison"):

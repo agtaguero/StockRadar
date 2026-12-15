@@ -129,3 +129,103 @@ class ExchangeDesk(unittest.TestCase):
         for invalid in ("股票", "A 农林牧渔", ["J"], 23):
             with self.assertRaises(ValueError):
                 self.d.request("market50", dict(sector=invalid))
+
+
+class Eligible(unittest.TestCase):
+    def test_complete_industry_packets_and_original_quote_do_not_use_private_labels(self):
+        from threading import Event
+        from unittest.mock import patch
+
+        from test_cloud50 import SYMBOLS, at, decision, directory, frame
+        from test_cloud50 import quote as tick
+
+        from radar import paper50, pilot50, report50, scout50, timing
+
+        t = at()
+        hidden = "私人组合记录"
+        d = dict(
+            directory(t),
+            source=listings50.SOURCE,
+            profiles={
+                c: dict(industry=sector50.CATEGORIES[i % 19][1], full=hidden, listed="2000-01-01")
+                for i, c in enumerate(SYMBOLS)
+            },
+        )
+        f = dict(frame(t), source=listings50.SOURCE)
+        target = SYMBOLS[0]
+        # One otherwise valid peer is not eligible for the initial scan.
+        f["quotes"][SYMBOLS[19]]["name"] = "ST样本"
+        f["quotes"][target] = tick(t, target, 10.35, sector=hidden, peHint=1945288.123456)
+        d["profiles"][SYMBOLS[12]]["industry"] = hidden
+        with (
+            patch.object(timing, "now", return_value=t),
+            patch.object(market50, "fetch", return_value=f),
+        ):
+            _, scan, parts = scout50.sweep(d, 800, Event(), lambda *args: None)
+        self.assertEqual(sum(x["count"] for x in scan["industries"].values()), len(SYMBOLS) - 2)
+        self.assertEqual(scan["valid"], len(SYMBOLS) - 1)
+        self.assertEqual(scan["industries"]["A"]["count"], len(SYMBOLS[::19]) - 1)
+        scan["industries"]["A"].update(title=hidden, note=hidden)
+        scan["industries"][hidden] = dict(count=5)
+        seen = set()
+        for index, part in enumerate(parts):
+            packet = pilot50.scout_message(dict(scan, index=index), part)
+            out = market50.dump(dict(packet, emptyReview=True))
+            self.assertNotIn(hidden, out)
+            self.assertLessEqual(len(out), 65536)
+            for row in packet["rows"]:
+                self.assertNotIn(row[0], seen)
+                seen.add(row[0])
+                if row[0] == SYMBOLS[12]:
+                    self.assertEqual(row[-2:], [None, None])
+                if row[0] == target:
+                    original = packet
+                    self.assertEqual(row[-2:], ["A", 3.5])
+        self.assertEqual(seen, set(SYMBOLS) - {SYMBOLS[19]})
+        pick = dict(code=target, why="同行差值3.5个百分点，报价相对强", basis=["industryGap", "pct"])
+        chosen = pilot50.parse(market50.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
+            "picks"
+        ][0]
+        self.assertEqual(chosen["origin"]["price"], 10.35)
+        self.assertIn("其他", chosen["evidence"][0]["reference"])
+        self.assertIn("A 农林牧渔", report50._proof(chosen))
+        for bad in (dict(why="同行差值-1个百分点"), dict(basis=["industry", "price"])):
+            with self.assertRaises(ValueError):
+                pilot50.parse(
+                    market50.dump(dict(view="待核实", picks=[dict(pick, **bad)])), "scout", original
+                )
+        chosen["why"] = chosen["origin"]["category"] = hidden
+        s = paper50.new({}, {}, t)
+        s["candidates"] = [chosen]
+        n = t + timedelta(minutes=6)
+
+        def current(clock, price, prev=10):
+            q = tick(clock, target, price, prev)
+            return pilot50.decision_message(s, {target: q}, clock, {})
+
+        now = current(n, 10.8)
+        self.assertNotIn(hidden, market50.dump(now))
+        r = now["rows"][0]
+        self.assertEqual(r["scanAt"], market50.stamp(t))
+        self.assertEqual(r["scanPrice"], 10.35)
+        self.assertEqual(r["sinceScanPct"], 4.348)
+        self.assertEqual(r["industry"], "A 农林牧渔")
+        self.assertNotIn("industryGap", r)
+        ask = decision(target)
+        ask["orders"][0].update(
+            why="入围价10.35元，入围后涨幅4.35%", basis=["scanPrice", "sinceScanPct"]
+        )
+        result = pilot50.parse(market50.dump(ask), "decide", now)["orders"][0]
+        self.assertEqual(result["evidence"][0]["asof"], market50.stamp(t))
+        self.assertEqual(result["evidence"][1]["asof"], market50.stamp(n))
+        self.assertIn("本次 10.8 元", report50._proof(result))
+        ask["orders"][0].update(why="入围价10.57元")
+        with self.assertRaises(ValueError):
+            pilot50.parse(market50.dump(ask), "decide", now)
+        for invalid in (
+            current(t, 10.8),
+            current(t - timedelta(seconds=3), 10.3),
+            current(n, 10.8, 10.1),
+            current(n + timedelta(days=1), 10.8),
+        ):
+            self.assertNotIn("sinceScanPct", invalid["rows"][0])

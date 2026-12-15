@@ -32,6 +32,7 @@ DATES = {
         "valuationDay",
     ),
     "flowWan": "flowDay",
+    "scanPrice": "scanAt",
 }
 COMPARABLE = frozenset(
     (
@@ -55,6 +56,7 @@ COMPARABLE = frozenset(
 )
 PERCENTS = frozenset(
     (
+        "sinceScanPct",
         "pct",
         "openPct",
         "rangePct",
@@ -72,9 +74,21 @@ PERCENTS = frozenset(
         "sinceLastPct",
     )
 )
-MONEY = dict(price=1, ma20=1, amountYi=10**8, capYi=10**8, operatingCashYi=10**8, flowWan=10**4)
+MONEY = dict(
+    price=1, scanPrice=1, ma20=1, amountYi=10**8, capYi=10**8, operatingCashYi=10**8, flowWan=10**4
+)
 YUAN = {"元": 1, "万": 10**4, "万元": 10**4, "亿": 10**8, "亿元": 10**8}
 LABELS = {
+    "scanPrice": ("入围快照价", "入围价", "初选报价"),
+    "sinceScanPct": (
+        "入围以来涨跌幅",
+        "入围后涨幅",
+        "入围后跌幅",
+        "较入围价上涨",
+        "较入围价下跌",
+        "较入围价",
+    ),
+    "industryGap": ("同行差值", "同行涨幅差", "行业涨幅差"),
     "price": ("现价", "最新价", "当前价", "当前股价", "股价", "最新报价"),
     "pct": ("涨跌幅", "涨幅", "跌幅", "较昨收上涨", "较昨收下跌", "较昨收", "今日上涨", "今日下跌"),
     "openPct": ("开盘涨幅", "开盘跌幅", "开盘涨跌幅", "高开", "低开"),
@@ -119,7 +133,7 @@ LABEL = "|".join(re.escape(key) for key in sorted(KEYS, key=len, reverse=True))
 AMOUNT = re.compile(
     rf"(?<![a-z0-9])(?P<key>{LABEL})(?:为|是|约为|约|达|:|=|增长|下降)?"
     r"(?P<value>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
-    r"(?P<unit>亿元|万元|元|亿|万|%|倍)?(?![\d.])"
+    r"(?P<unit>亿元|万元|元|亿|万|%|倍|个百分点)?(?![\d.])"
 )
 OTHER = re.compile(
     r"(?:假如|如果|若|预计|假设|未来|一旦|[昨前]日|明[日天]|目标|指数|沪深300|大盘|同行|行业|板块|上次|竞品)[^,。;!?]{0,14}$"
@@ -143,13 +157,15 @@ def _matches(key, row, number, unit):
         if key not in MONEY:
             return False
         actual = actual * MONEY[key] / YUAN[unit]
+    if unit == "个百分点" and key != "industryGap":
+        return False
     if unit == "%" and key not in PERCENTS:
         return False
     if unit == "倍" and key not in ("pe", "pb", "peHint", "pbHint", "volRatio"):
         return False
     if actual == number:
         return True
-    if actual * number <= 0 or key in ("price", "ma20"):
+    if actual * number <= 0 or key in ("price", "scanPrice", "ma20"):
         return False
     # Allow rounding at the last written place, but never flip zero/sign or infer a price.
     step = Decimal(1).scaleb(number.as_tuple().exponent)
@@ -223,6 +239,8 @@ def describe(field, label, row, rows, stage, day):
     if date_key == "at" and len(at) == 8 and isinstance(day, str):
         at = day + " " + at
     fact["asof"] = at
+    if field == "sinceScanPct" and row.get("scanAt") and _number(row.get("scanPrice")):
+        fact["reference"] = f"入围快照 {row['scanAt']} · {row['scanPrice']} 元 · 本次 {row['price']} 元"
     if date_key == "reportDay" and row.get("reportPublished"):
         fact["published"] = row["reportPublished"]
     if field not in COMPARABLE:
