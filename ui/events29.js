@@ -138,7 +138,7 @@
       setMaterial(s,{...record.result.material});
       s.result=record.result;s.saved=record;
     }else{
-      const m=key==='example'?sample():key==='new'?blank():{...s.search.rows[v]};
+      const m=key==='example'?sample():key==='new'?blank():key==='press'?{...v}:{...s.search.rows[v]};
       setMaterial(s,m);
     }
     s.tab='edit';draw();
@@ -151,13 +151,17 @@
     return replace(s,key,v);
   }
   window.events29Page=()=>`<div id="events29View">${markup()}</div>`;
-  window.enterEvents29=({code}={})=>{
+  window.enterEvents29=({code,material}={})=>{
     const s=state;
     if(code){
       s.query=code;
       if(s.search?.code!==code)s.search=null;
       if(!s.material.title&&!s.material.body&&!s.material.source)setMaterial(s,blank(code));
       s.tab=ui().live()?'search':'edit';
+      if(ui().live()&&material?.code===code&&material.kind==='新闻'&&material.title){
+        s.tab='edit';
+        attempt(s,'press',material);
+      }
     }
     if(!s.initialized&&!code&&!ui().live()){
       setMaterial(s,sample());

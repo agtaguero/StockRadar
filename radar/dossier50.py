@@ -16,6 +16,7 @@ from . import (
     market50,
     mood,
     notice50,
+    press50,
     quality,
     quality30,
     research50,
@@ -34,6 +35,7 @@ SECTIONS = {
     "stock": "个股资金",
     "finance": "财报与同行",
     "news": "最近公告",
+    "press": "相关资讯",
     "margin": "融资融券",
     "dragon": "龙虎榜",
 }
@@ -44,6 +46,7 @@ GROUPS = {
     "report": ("finance",),
     "funds": ("stock", "margin", "dragon"),
     "news": ("company", "news"),
+    "press": ("press",),
     "all": tuple(SECTIONS),
 }
 
@@ -167,6 +170,8 @@ def _part(k, c, t, token):
         return company(c)
     if k == "news":
         return announcements(c)
+    if k == "press":
+        return press50.fetch(c)
     if k == "finance":
         return statements28.fetch(c, token, lambda *_: None)
     if k in ("stock", "margin", "dragon"):
@@ -297,6 +302,8 @@ def save(core, c, key, data):
             raise ValueError("代码不符")
         n = funds28._save(db, data, False)
         return f"更新 {n} 条"
+    if key == "press":
+        return press50.save(db, c, data)
     if key in ("news", "company") and data.get("code") == c:
         if key == "news":
             previous = market50.stored(db, f"news:{c}")
@@ -437,5 +444,6 @@ def page(core, c, q, directory, *, compare=False):
             historical=finance["historical"],
         ),
         news=notice50.display(market50.stored(db, "news:" + c), c, t),
+        press={} if simulate else press50.view(db, c, t),
         localFacts=local_facts,
     )

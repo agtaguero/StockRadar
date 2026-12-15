@@ -3,8 +3,8 @@
   'use strict';
   const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=Studio;
   const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=Work50;
-  const categories={trend:'走势与盘口',report:'财务估值',funds:'资金与两融',news:'公司与公告'};
-  const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',margin:'两融',dragon:'龙虎榜'};
+  const categories={trend:'走势与盘口',report:'财务估值',funds:'资金与两融',news:'公司与公告',press:'相关资讯'};
+  const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',press:'资讯',margin:'两融',dragon:'龙虎榜'};
   const unit=(v,suffix='',d=2)=>v==null?'—':n(v,d)+suffix;
   const change=(v,scale=1)=>v==null?'—':delta(v/scale,'');
   const yi=v=>v==null?'—':n(v/1e8);
@@ -81,7 +81,7 @@
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
       `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
       (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
-         line(Work50.speed(),!d.active&&!d.sections.quote?note('补充全部资料会访问公开数据源，各项完成后分别展示。'):''))+
+         line(Work50.speed(),!d.active&&!d.sections.quote?note('补充全部资料会访问公开行情、财报、公告和资讯等来源，分项展示。'):''))+
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
@@ -216,12 +216,26 @@
       block('最近公告',events+evidence(d,'news'),go('events29','公告与事件分析','link',{code:d.code}),'w50')+
       (d.localFacts.length?block('本地事件记录',d.localFacts.map(r=>`<div class="w50-copy">${e(r.title)}${note('保存于 '+r.day)}</div>`).join(''),'','w50'):'');
   }
+  function headlines(d,s){
+    const p=d.press||{},rows=p.rows||[],named=rows.filter(r=>r.mentions);
+    const subset=s.directNews?named:rows;
+    const hint=d.demo?'模拟库不下载媒体报道。切换联网后可手动查询。':
+      p.time?`新浪财经 · 北京时间 · ${p.time} 取得 · ${p.name}（${d.code}）`:
+      '点「仅更新本栏」查询新浪财经的个股资讯。此列表不会随股价自动刷新。';
+    const controls=rows.length?tabs('mentions',{all:'全部 '+rows.length,match:'标题含简称 '+named.length},s.directNews?'match':'all'):'';
+    const list=subset.map(r=>`<article class="w50-news"><div>${status(r.mentions?'含简称':'相关报道',r.mentions?'good':'')}${e(r.title)}</div>
+      ${line(note(r.at),btn('pressSource','原文 ↗','link',r.ref)+btn('pressMaterial','带入事件分析','link',r.ref))}</article>`).join('');
+    const none=rows.length?'本页暂无标题含「'+p.name+'」的报道':p.time?'本次查询没有返回资讯':'尚未取得个股资讯';
+    return block('相关资讯',note(hint)+evidence(d,'press')+
+      note('可能包括行业消息、转载与评论。含简称只表示标题出现该名称，请以公司公告为准。带入事件分析只复制标题和来源。')+
+      (list||empty(none)),controls,'w50 w50-press');
+  }
   function content(s){
     const d=s.data;
     if(d.items)return compare(d);
     if(!d.code)return block('',empty('搜索沪深 A 股，或从行情、自选、推荐中打开个股资料。',go('market50','浏览沪深行情','btn')));
     const tabs50=tabs('kind',categories,s.kind);
-    const tail={trend,report:financial,funds,news:company}[s.kind](d,s);
+    const tail={trend,report:financial,funds,news:company,press:headlines}[s.kind](d,s);
     const reload=d.demo?'':btn('section','仅更新本栏','btn',s.kind,!!d.active,'refresh');
     return mast(d)+line(tabs50,reload+go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
   }
@@ -231,6 +245,7 @@
     if(!params.code&&!params.codes)params={code:s.data?.code||s.lastCode||from?.code||state.quotes.find(q=>StockInput.marketCode(q.code))?.code};
     const d=await request(params);
     if(s!==profile.state()||seq!==s.seq)return;
+    if(s.query?.code!==params.code)s.directNews=false;
     s.query=params;
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
@@ -293,6 +308,14 @@
           code=found.rows[0].code;
         }
         await load(s,{code});return;
+      }
+      if(a==='mentions'){s.directNews=v==='match';return;}
+      if(a==='pressSource'||a==='pressMaterial'){
+        const code=s.data.code;
+        const material=await api().call(a==='pressSource'?'sourcePress50':'pressMaterial50',{code,ref:v});
+        if(a==='pressMaterial'&&s===profile.state()&&profile.root()&&s.data?.code===code)
+          api().navigate('events29',{code,material});
+        return false;
       }
       if(a==='detailSource'||a==='sourcePDF'){
         await api().call('sourceNotice50',{code:s.data.code,ref:v,doc:a==='sourcePDF'?'pdf':'detail'});return false;
