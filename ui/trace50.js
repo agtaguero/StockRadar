@@ -17,10 +17,10 @@
     const rows=trace.points.map(([seq,time,equity,rate,base,carried])=>({
       seq,time,equity,rate,base,carried,fills:trace.links[seq]||[]
     }));
-    const scope=s.trace?.id===a.id?s.trace.scope:'';
-    const selected=s.trace?.id===a.id?s.trace.selected:null;
-    const t=s.trace={id:a.id,rows,dates:a.dates,worst:trace.worst,legacy:trace.legacy,
-      selected,selectedTime:s.trace?.id===a.id?s.trace.selectedTime:''};
+    const id=a.example?'offline':a.id,prior=s.trace?.id===id?s.trace:null;
+    const scope=prior?.scope||'',selected=prior?.selected??null;
+    const t=s.trace={id,rows,dates:a.dates,worst:trace.worst,legacy:trace.legacy,
+      baseName:a.example?'示例指数':'沪深 300',selected,selectedTime:prior?.selectedTime||''};
     const days=t.days=new Set(rows.map(day));
     range(t,days.has(scope)?scope:'');
     return t;
@@ -99,9 +99,9 @@
         `<span class="${f.side==='买入'?'up':'dn'}">${e(f.side)}</span> ${n(f.qty,0)}`,cash(f.price),cash(f.fees),delta(f.cashFlow/100,''),
         btn('number','判断 #'+f.decision,'link',f.decision)]))}</div>`;
   }
-  function values(r){
+  function values(t,r){
     return `<strong>${stamp(r)}</strong><span>权益 ${cash(r.equity)} 元</span><span>累计 ${fmt(r.rate)}</span>
-      <span>沪深 300 ${fmt(r.base)}</span>${r.carried?`<span class="gold">${r.carried} 只沿用旧估值</span>`:''}`;
+      <span>${t.baseName} ${fmt(r.base)}</span>${r.carried?`<span class="gold">${r.carried} 只沿用旧估值</span>`:''}`;
   }
   function options(t){
     const dayButton=(d,label)=>local('scope',label,`data-day="${e(d)}" aria-pressed="${d===t.scope}" ${d&&!t.days.has(d)?'disabled':''}`,d===t.scope?'on':'');
@@ -118,10 +118,10 @@
   }
   function body(t){
     const r=t.series[t.index];
-    return options(t)+risk(t)+`<div class="t50-key"><span>虚拟账户</span><span>沪深 300</span>
+    return options(t)+risk(t)+`<div class="t50-key"><span>虚拟账户</span><span>${t.baseName}</span>
         <span><b class="up">▲</b> 买入</span><span><b class="dn">▼</b> 卖出</span>
         <small>${n(t.series.length,0)} 个估值点</small></div>
-      <div class="t50-value">${values(r)}</div>`+plot(t)+
+      <div class="t50-value">${values(t,r)}</div>`+plot(t)+
       `<div class="t50-events">${movement(t,r)}</div>`+
       (t.legacy?note('旧记录缺少完整成交标记或采样来源，请以账本和原始记录为准。'):'');
   }
@@ -135,8 +135,8 @@
     cursor.setAttribute('transform','translate('+x(t,i)+' 0)');
     cursor.querySelector('circle').setAttribute('cy',y(t,r.rate));
     field.setAttribute('aria-valuenow',i+1);
-    field.setAttribute('aria-valuetext',r.time+'，权益 '+cash(r.equity)+' 元，累计 '+fmt(r.rate)+'，沪深 300 '+fmt(r.base));
-    el.querySelector('.t50-value').innerHTML=values(r);
+    field.setAttribute('aria-valuetext',r.time+'，权益 '+cash(r.equity)+' 元，累计 '+fmt(r.rate)+'，'+t.baseName+' '+fmt(r.base));
+    el.querySelector('.t50-value').innerHTML=values(t,r);
     if(!pin)return;
     t.index=i;t.selected=r.seq;t.selectedTime=r.time;
     el.querySelector('.t50-events').innerHTML=movement(t,r);

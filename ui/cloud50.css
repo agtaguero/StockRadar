@@ -1,5 +1,5 @@
 /* Trading authority and public data provenance are kept next to the ledger. */
-#cloud50View .c50-hero { background:linear-gradient(125deg,#152e50 0%,#131f31 55%,#102e34 124%); border-color:#2b4669 }
+#cloud50View :is(.c50-hero,.c50-lesson) { background:linear-gradient(125deg,#152e50 0%,#131f31 55%,#102e34 124%); border-color:#2b4669 }
 .c50-cover { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,26%); align-items:center; gap:24px; padding:6px 4px }
 .c50-cover h2 { font-weight:650; font-size:clamp(21px,2.2cqw,30px); margin:12px 0 6px; line-height:1.4 }
 .c50-cover p { font-size:13px; color:#b5c6dd; line-height:1.8; max-width:570px; margin:0 }

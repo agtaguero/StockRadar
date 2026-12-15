@@ -8,6 +8,7 @@ from . import (
     audit50,
     contrast50,
     dossier50,
+    example50,
     flow50,
     impact50,
     levels50,
@@ -48,6 +49,7 @@ OPERATIONS = {
     "controlCloud50",
     "evidence50",
     "cloudHistory50",
+    "exampleReport50",
     "screenCheck50",
 }
 TITLES = {
@@ -598,6 +600,10 @@ class Desk:
         return self.page({"id": s["id"]})
 
     def request(self, op, x):
+        if op == "exampleReport50":
+            if x:
+                raise ValueError("教学示例不接受实验编号或输入数据")
+            return example50.show()
         if op == "cloud50":
             return self.page(x)
         if op == "cloudHistory50":

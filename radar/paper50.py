@@ -662,6 +662,11 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
     if not phase:
         return {}
     quotes, missing = admissible(s, t, rows, halted=halted, conflicts=conflicts)
+    return _account_tick(s, t, phase, quotes, missing, halted, conflicts, blocked)
+
+
+def _account_tick(s, t, phase, quotes, missing, halted, conflicts, blocked):
+    """Apply previously checked ticks to a book. Public sessions always enter through mark()."""
     book, cov = s["book"], s["today"]
     previous, count = book["drawdown"], len(book["trades"])
     for c, p in book["holdings"].items():

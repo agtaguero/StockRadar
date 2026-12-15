@@ -167,7 +167,8 @@
       ${note('起始虚拟资金 · 元')}<strong id="capital50">${fmt(c.capital)}</strong>${note('仅限模拟 · 无实盘交易')}</div></div>`+explainer,
       '','w50 c50-hero');
     const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
-    const connect=block('',head('cloud50',badge,reason,sample+action+help())+trialState(d)+
+    const lesson=!d.active&&!d.trial?.running?btn('example','看示例周报','btn'):'';
+    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+trialState(d)+
       (s.trialNote?note(s.trialNote):'')+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
@@ -324,8 +325,8 @@
   const effects=a=>(a?.daily||[]).flatMap(d=>d.impact?.rows||[]);
   const impactOf=(a,t)=>effects(a).find(r=>r.code===t.code&&r.decision===t.decision&&r.time===t.time);
   const sampleLabel=(at,price,source)=>fen(price)+note((at||'').slice(11)+' '+(source||''));
-  function impactTrade(r,linked=true){
-    const title=line(name(r)+status(r.side)+' '+fmt(r.qty)+' 股',linked?viewNumber(r.decision):note('判断 #'+r.decision));
+  function impactTrade(r,linked=true,teaching=false){
+    const title=line((teaching?status(r.name):name(r))+status(r.side)+' '+fmt(r.qty)+' 股',linked?viewNumber(r.decision):note('判断 #'+r.decision));
     if(r.issue)return title+note('无法核对 · '+r.issue);
     const metrics=stats([['方向差',pnl(r.direction)],['等待影响',pnl(r.wait)],['滑点',pnl(r.slip)],['费用',pnl(r.expenses)],['操作差额',pnl(r.net)]]);
     const prices=table(['模型所见 / 元','收到判断','成交报价 / 元','成交价 / 元','当日收盘 / 元'],[[
@@ -567,8 +568,45 @@
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
     return conclusion+perf+impactBlock(a)+marketMatch(s.data)+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
   }
+  function example(s){
+    const a=s.example,r=a.result;
+    const bar=head('cloud50','五日示例周报','仅供教学 · 价格和指数均为虚构，操作与理由由人工预设。全程离线，不调用模型或写入档案。',
+      btn('leaveExample','返回五日计划','btn')+help());
+    const summary=block('',bar+stats([['期末权益 / 元',fen(r.equity),'本金 '+fmt(a.principal)+' 元'],
+      ['累计盈亏 / 元',pnl(r.pnl),'已扣交易费用和滑点'],['收益率',delta(r.rate),'示例指数 '+percent(r.benchmark)],
+      ['卖出胜率',percent(r.winRate),r.wins+' 胜 · '+r.losses+' 负']]),'','w50 c50-lesson');
+    const at=s.exampleDay,d=a.daily[at],c=d.choice,tr=d.rows[0];
+    const select=tabs('exampleDay',Object.fromEntries(a.daily.map((v,i)=>[String(i),'第 '+(i+1)+' 日'])),String(at));
+    const action=tr?tr.side+' · '+tr.name:'观望';
+    const take=[
+      '当日买入的股票要到下一交易日才可卖出。预算还要覆盖佣金与过户费。',
+      '卖出有盈利，收盘却比继续持有少赚了钱。已实现盈亏从买入算起，操作差额只看这一天。',
+      '两只都没有买。当天没有操作差额，现金余额也不随股价变化。',
+      '收盘回落，费用和滑点加重了浮亏。第四天的浮亏在第五天卖出时转为已实现盈亏，不能再扣一次。',
+      '这笔卖出实现了亏损，但股价随后继续下跌。和当天不操作相比，卖出反而减少了损失。'
+    ];
+    const info=tr?proof(c.evidence,true):chips(c.info.map(q=>status(q.name+' '+n(q.price)+' 元 · '+percent(q.pct))));
+    const scene=line(status('判断 #'+(at+1))+' '+e(c.time)+'　'+status(action,tr?'violet':'wait'),
+      c.budget?note('含费预算 '+fmt(c.budget)+' 元'):'')+text(c.view)+info+note('风险 · '+c.risk);
+    const question=at===1?'卖出赚了钱，为什么操作差额为负？':at===4?'卖出亏了钱，时机一定差吗？':'这一天发生了什么？';
+    const exampleDay=block(question,scene+
+      stats([['当日盈亏 / 元',pnl(d.change)],['收盘权益 / 元',fen(d.equity)],['当天不交易 / 元',fen(d.stay)],
+        ['操作差额 / 元',pnl(d.delta),tr?.pnl!=null?'本笔已实现 '+fen(tr.pnl)+' 元':'']])+
+      text(take[at],'strong')+
+      (tr?detail('核对委托、费用与收盘报价',impactTrade(tr,false,true)+note(costs)):'')+
+      line(note('离线教学 · 下一步可在曲线中定位成交，再点击判断编号。'),
+        btn('exampleDay',at===4?'回到第一日':'看下一日','link',(at+1)%5)),select,'w50 c50-example-day');
+    const chart=block('示例收益与回撤',Trace50.render(s,a),status('虚构数据 · 不代表模型表现','wait'),'w50');
+    const daily=block('逐日核账',table(['交易日','操作','当日盈亏 / 元','收盘权益 / 元','浮动盈亏 / 元','操作差额 / 元','依据'],
+      a.daily.map((v,i)=>[e(v.day),e(v.rows[0]?.side||'观望'),pnl(v.change),fen(v.equity),pnl(v.floating),pnl(v.delta),viewNumber(i+1)]))+
+      note('本周交易费用 '+fen(r.fees)+' 元，滑点 '+fen(r.slippage)+' 元。逐日操作差额的对照是当天不交易，不能相加当成五日收益。')+
+      line(note('示例无法检验模型能力。实际实验需要单独配置服务、核对费用和授权。'),btn('leaveExample','返回五日计划','btn')),
+      status('离线教学'),'w50');
+    return summary+exampleDay+chart+daily;
+  }
   function content(s){
     const d=s.data;
+    if(s.example)return example(s);
     if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
     if(!d.session||s.creating)return start(s);
@@ -578,7 +616,7 @@
   }
   function reset(s){
     s.archives=s.creating=s.confirm=false;
-    s.trace=null;
+    s.trace=null;s.example=null;
     s.trialPreview=s.readyBatch=null;s.trialNote='';
     s.returnReview=s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
@@ -608,6 +646,36 @@
         const main=document.getElementById('main'),target=cloud.root()?.querySelector('#c50-body');
         if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
       });
+      if(a==='example'){
+        s.example=await api().call('exampleReport50');s.exampleDay=1;
+        s.previousY=document.getElementById('main').scrollTop;
+        document.getElementById('main').scrollTop=0;return;
+      }
+      if(s.example){
+        if(a==='leaveExample'){
+          s.example=s.trace=null;
+          requestAnimationFrame(()=>{
+            if(!cloud.root()||s!==cloud.state())return;
+            document.getElementById('main').scrollTop=s.previousY||0;
+            cloud.root().querySelector('[data-do=example]')?.focus({preventScroll:true});
+          });
+          return;
+        }
+        if(a==='number'||a==='exampleDay'){
+          const day=Number(v)-(a==='number'?1:0);
+          if(!s.example.daily[day])return false;
+          s.exampleDay=day;
+          requestAnimationFrame(()=>{
+            if(s!==cloud.state())return;
+            const panel=cloud.root()?.querySelector('.c50-example-day');
+            if(!panel)return;
+            if(a==='number'||panel.getBoundingClientRect().top<40)panel.scrollIntoView({block:'start'});
+            panel.querySelector('.sr-tabs button.on')?.focus({preventScroll:true});
+          });
+          return;
+        }
+        return false;
+      }
       if(a==='export'){await api().call('exportCloud50',{id});return false;}
       if(a==='section'){
         if(v==='review'&&!d.session.trace)await refresh(s,{...params(s),curve:true});
