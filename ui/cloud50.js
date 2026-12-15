@@ -247,6 +247,7 @@
       summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、交易所行业门类与同业比较、入围价和变化、可用财务及技术指标、沪深 300 和本轮虚拟账本。',
         '做交易判断时，可附同一份公开报价的买一、卖一、价差、五档买卖量和委比。仅取判断前 30 秒内的完整盘口，挂单可能取整或撤销，不用于模拟成交。',
         '入围后会查询候选与模拟持仓的日线、资金和公开公告。上次收盘主力净额以东方财富估算为准。公告仅发送采集时间、样本数量和标题关键词计数。',
+        '复查持仓时，可附上最早和最近剩余买入批次的已核实指标、时间、数量、价格及持仓采样高低点。不传旧的判断原文。'+
         '交易判断会附上本轮估值与盈亏、模拟持仓、最近十笔成交和上次委托结果。只发送固定结果类别，不回传模型原文和本地拒单详情。',
         '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
         '授权仅适用于本轮、此模型和当前会话。请保持联网并让应用运行或驻留托盘，重启后需要重新授权。'])+
@@ -515,12 +516,30 @@
       (a.missingQuotes.length?warn('本次沿用旧估值或冻结的模拟持仓 · '+a.missingQuotes.join('、')):'')+
       (ref?note('沪深 300 采样区间 · '+ref.since+' 至 '+ref.asof):note('本次没有可比的基准起点或最新指数报价。'))+past;
   }
+  function entryReview(entries,packet){
+    if(packet.omitted?.includes('entryChecks'))return note('本次数据较多，未向模型附上买入依据回顾。可在原判断中查阅。');
+    if(!entries?.length)return '';
+    const reading=(v,at,published)=>v==null?note('本次缺项'):e(String(v))+note(at||'日期缺失')+(published?note('披露 '+published):'');
+    const items=entries.map(x=>{
+      const range=x.heldPeak==null?'':line(status('采样高点 '+n(x.heldPeak)+' 元')+status('采样低点 '+n(x.heldTrough)+' 元')+
+        status('较高点 '+percent(x.fromHeldPeakPct),'wait'),note('高点 '+x.heldPeakAt+' · 低点 '+x.heldTroughAt));
+      return `<article class="c50-proposal">
+        ${line(name(x)+status('当时共 '+fmt(x.lotCount)+' 批'),viewNumber(x.decision))}
+        ${note(x.opened+' 买入 · 成交价 '+n(x.fillYuan)+' 元 · 本次判断前该批剩余 '+fmt(x.remaining)+' 股')}
+        ${table(['引用指标','买入判断时','本次判断时'],x.pairs.map(p=>[
+          e(p.label),reading(p.value,p.asof,p.published),reading(p.current,p.when,p.publication)
+        ]))}${range}</article>`;
+    });
+    return `<div class="c50-entry-review">${detail('回看买入依据 · '+entries.length+' 个批次',
+      note('取当时仍持有的最早和最近批次。逐项核对日期，缺项不沿用旧值。可点判断编号查看买入理由。')+
+      items.join('')+note('采样极值从最早剩余批次买入算到本次报价。可能错过盘中高低点，不能据此认定可以成交。'))}</div>`;
+  }
   function inputs(d,packet){
     const columns=packet.columns;
     const list=columns?packet.rows.map(v=>Object.fromEntries(columns.map((k,i)=>[k,v[i]]))):packet.rows;
     const other={...packet};delete other.rows;
     const ids=['code','name','at'];
-    const labels={industry:'交易所门类',scanAt:'入围报价时点',noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'上次收盘资金日期',liveFlowAt:'盘中资金时点',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
+    const labels={heldPeakAt:'持仓采样高点时刻',heldTroughAt:'持仓采样低点时刻',industry:'交易所门类',scanAt:'入围报价时点',noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'上次收盘资金日期',liveFlowAt:'盘中资金时点',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
     const head=['代码与简称','报价时间','原始输入'];
     const info=table(head,list.map(v=>[name(v),e(v.at),chips(Object.entries(v)
       .filter(([k,val])=>!ids.includes(k)&&val!=null)
@@ -528,7 +547,7 @@
     return block('发给模型的数据',note('按当次输入保留，日期和金额以字段单位为准。表格只展示非空项。')+
       (d.item.liveFlowCount!=null?note('盘中资金 '+fmt(d.item.liveFlowCount)+' / '+fmt(d.count)+' 只 · 东方财富按成交单大小估算，核对时以各行资金时点为准。'):'')+
       (list.some(r=>r.flowWan!=null)?note('上次收盘主力净额按东方财富成交单分类估算，请对照资金日期。'):'')+
-      feedback(packet)+detail('查看批次或虚拟组合上下文',pre(other))+
+      entryReview(d.entries,packet)+feedback(packet)+detail('查看批次或虚拟组合上下文',pre(other))+
       pager('snap',d.page,d.pages,d.count)+info+detail('本页原始样本',pre(packet.rows)),
       note('共 '+fmt(d.count)+' 只 · 每页 25 只'),'w50 c50-inputs');
   }

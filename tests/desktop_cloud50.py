@@ -71,6 +71,9 @@ def chat(address, key, payload, cancel):
         answer = decision(request["rows"][0]["code"])
     elif request.get("priceTrigger"):
         assert request["priceTrigger"]["matches"][0]["current"] == 10.3
+        assert request["entryChecks"][0]["code"] == LAST
+        assert request["entryChecks"][0]["anchors"][0]["basis"][0]["value"] == 10
+        assert next(r for r in request["rows"] if r["code"] == LAST)["heldPeak"] == 10.3
         answer = decision(orders=[], view="价位确认后观察，不追加仓位")
     elif request["day"] == 1:
         answer = decision(LAST, next=45)
@@ -400,6 +403,15 @@ await until(()=>visible().includes('价位确认后观察，不追加仓位'),'p
 window.testClock50='';
 check(visible().includes('首次触及')&&visible().includes('再次确认')&&!visible().includes('盘中观察价位'),'two ticks, consumed');
 await shot('price-trigger');
+await act('number');
+const previousBuy=q('.c50-entry-review details');
+check(previousBuy,'entry evidence for holding on price check');
+previousBuy.open=true;previousBuy.scrollIntoView({block:'center'});
+check(previousBuy.innerText.includes('10.30 元')&&previousBuy.innerText.includes('买入判断时')&&previousBuy.innerText.includes('本次判断时'),'paired stock numbers');
+await shot('entry');
+await click('.c50-entry-review [data-do="number"]');
+check(visible().includes('本轮首次交易判断')&&!q('.c50-entry-review'),'original purchase has no future path');
+await act('section','account');
 window.testClock50='finish';
 await until(()=>visible().includes('五日复盘')&&visible().includes('个股盈亏贡献'),'settlement');
 window.testClock50='';const final=await RadarUI.call('cloud50');

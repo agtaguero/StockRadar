@@ -18,6 +18,7 @@ from . import (
     research50,
     sector50,
     session47,
+    thesis50,
     timing,
     volume50,
 )
@@ -120,6 +121,7 @@ UNITS = {
     "lot": "最小买入股数",
     "minBuy": "最小含费买入预算参考（元）",
     **depth50.UNITS,
+    **thesis50.UNITS,
     "vwap": "当日成交均价估算（元）",
     "vwapGapPct": "现价较当日成交均价（%）",
     "volumeShares": "累计成交量（股）",
@@ -195,6 +197,10 @@ _DECIDE = SAFETY + (
     "missingQuotes 列出本次无有效新报价或冻结的持仓，只能沿用原估值。"
     "previous 是上次交易判断及委托结果，空数组表示主动观望。只有已成交计入资金和持仓。不要重放旧委托。"
     "activity 为最近十笔已成交记录，卖出 netPnl 是对应平仓净盈亏。"
+    "entryChecks 的 anchors 仅回看最早和最近的剩余买入批次，lotCount 是剩余批次数，remaining 是该批剩余股数。"
+    "其中 basis 是买入时引用的历史数值。对照本次 rows 复查原有依据，缺项未知，委托只能引用本次 rows 中的证据。"
+    "heldPeak 和 heldTrough 是从最早剩余批次成交起至今的虚拟持仓采样极值，At 后缀为采样时间。"
+    "fromHeldPeakPct 是现价较持仓采样高点的百分比变化，只代表已观测样本，不保证可成交。"
     "vwap 由同一条报价的累计成交额除以成交股数估算，vwapGapPct 为现价相对该均价的涨跌幅。"
     "成交股数可能按手取整，均价不可当作下一笔成交价。模拟股数不超过当日累计成交股数的 1%。"
     "minBuy 包含费用和滑点，仅按当前快照估计，留出价格变化余量。不提供 minBuy 时不要买入。"
@@ -346,7 +352,7 @@ def _safe_rows(rows):
                 or k == "industry"
                 and isinstance(v, str)
                 and v in sector50.TITLES.values()
-                or k in ("noticeAt", "scanAt", "liveFlowAt")
+                or k in ("noticeAt", "scanAt", "liveFlowAt", "heldPeakAt", "heldTroughAt")
                 and isinstance(v, str)
                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", v)
                 or k in ("seriesDay", "flowDay", "reportDay", "reportPublished", "valuationDay")
@@ -532,6 +538,7 @@ def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
         tuple(depth50.UNITS),
+        ("entryChecks",),
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
         ("vwap", "vwapGapPct", "volumeShares"),
         ("liveBigWan", "liveSuperWan"),
@@ -544,6 +551,10 @@ def _fit(packet):
     ):
         if len(dump(packet)) <= 65536:
             break
+        if group == ("entryChecks",):
+            if packet.pop("entryChecks", None):
+                packet.setdefault("omitted", []).extend(group)
+            continue
         if not any(k in row for k in group for row in packet["rows"]):
             continue
         packet.setdefault("omitted", []).extend(group)
@@ -659,6 +670,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         rows.append(row)
     cfg = state["config"]
     idx = quotes.get(market.INDEX)
+    checks = thesis50.attach(state, rows, DECISION_UNITS, t, STALE_SECONDS)
     return _fit(
         dict(
             now=market.stamp(t),
@@ -670,6 +682,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             initial=cfg["capital"],
             cash=book["cash"] / 100,
             positions=positions,
+            **({"entryChecks": checks} if checks else {}),
             account=feedback50.account(state, quotes),
             previous=feedback50.previous(state, t),
             maxStocks=cfg["slots"],

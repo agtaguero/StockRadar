@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 
-from . import audit50, contrast50, impact50, paper50, score50, trace50
+from . import audit50, contrast50, impact50, paper50, pilot50, score50, thesis50, trace50
 from .review47 import money
 
 
@@ -311,6 +311,26 @@ def report(db, key):
                 f"风险 {answer['risk']}，建议 {answer['next']} 分钟后再看",
             )
             rows = {x["code"]: x for x in e["request"]["rows"]}
+            # Limit the export to stocks with orders. The journal also covers hold decisions.
+            selected = {order["code"] for order in answer["orders"]}
+            for check in thesis50.compare(e["request"], pilot50.DECISION_UNITS):
+                if check["code"] not in selected:
+                    continue
+                item(
+                    f"{check['code']} · 回看买入判断 #{check['decision']}",
+                    f"{check['opened']} 以 {check['fillYuan']:.2f} 元成交，该批在本次判断前剩余 {check['remaining']} 股",
+                    f"当时有 {check['lotCount']} 批，回看最早与最近的剩余买入。只按原始时点对照，未补录。",
+                )
+                for pair in check["pairs"]:
+                    old = f"{pair['value']}（{pair['asof']}）"
+                    if pair.get("published"):
+                        old += f" · 披露 {pair['published']}"
+                    new = "本次缺项"
+                    if "current" in pair:
+                        new = f"{pair['current']}（{pair.get('when') or '日期不详'}）"
+                        if pair.get("publication"):
+                            new += f" · 披露 {pair['publication']}"
+                    item(pair["label"], "买入时 " + old, "本次 " + new)
             if e.get("levelStatus"):
                 item("价位安排", e["levelStatus"])
             for level in answer.get("levels", []):

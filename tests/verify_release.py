@@ -26,7 +26,7 @@ MODULES50 = """
 annual50 audit50 basket50 batchtrial50 board50 closeplan50 cloud50 contrast50 daily50 depth50 dossier50 entries50 evaluate50 example50
 expand50 feedback50 flow50 frames50 holding50 ideas50 impact50 lessons50 levels50 listings50 liveflow50 lots50 market50
 modelprofile50 notice50 observations50 paper50 personal50 pilot50 practice50 press50 proof50 ratings50
-recap50 recommend50 repeat50 report50 research50 score50 scout50 sector50 supplement50 timeline50 trace50
+recap50 recommend50 repeat50 report50 research50 score50 scout50 sector50 supplement50 thesis50 timeline50 trace50
 track50 tray50 trial50 usage50 value50 viewport50 volume50 work50
 """.split()
 TESTS50 = """
@@ -38,7 +38,7 @@ test_cloud50 test_contrast50 test_daily50 test_depth50 test_entries50 test_examp
 test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_lots50 test_market50 test_modelprofile50 test_notice50
 test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50
 test_press50 test_preview50 test_proof50 test_ratings50 test_repeat50 test_report50 test_resume50 test_sector50
-test_supplement50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
+test_supplement50 test_thesis50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
 test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50
 """.split()
 VIEWS50 = """

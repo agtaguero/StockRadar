@@ -36,6 +36,8 @@ DATES = {
     "flowWan": "flowDay",
     **dict.fromkeys(("liveMainWan", "liveBigWan", "liveSuperWan"), "liveFlowAt"),
     "scanPrice": "scanAt",
+    "heldPeak": "heldPeakAt",
+    "heldTrough": "heldTroughAt",
 }
 COMPARABLE = frozenset(
     (
@@ -62,6 +64,7 @@ PERCENTS = frozenset(
     (
         "sinceScanPct",
         "imbalance5",
+        "fromHeldPeakPct",
         "pct",
         "openPct",
         "vwapGapPct",
@@ -82,6 +85,8 @@ PERCENTS = frozenset(
 )
 MONEY = dict(
     price=1,
+    heldPeak=1,
+    heldTrough=1,
     bid1=1,
     ask1=1,
     spreadYuan=1,
@@ -100,6 +105,9 @@ YUAN = {"元": 1, "万": 10**4, "万元": 10**4, "亿": 10**8, "亿元": 10**8}
 SHARES = {"手": 100, "万手": 10**6, "亿手": 10**10, "股": 1, "万股": 10**4, "亿股": 10**8}
 SHARE_FIELDS = {"volumeShares", "bidShares5", "askShares5"}
 LABELS = {
+    "fromHeldPeakPct": ("现价较持仓采样高点", "较持仓采样高点"),
+    "heldPeak": ("持仓采样高点", "持仓采样最高价"),
+    "heldTrough": ("持仓采样低点", "持仓采样最低价"),
     "bid1": ("买一价", "买一报价"),
     "ask1": ("卖一价", "卖一报价"),
     "spreadYuan": ("买卖价差", "一档价差"),
@@ -263,7 +271,16 @@ def _matches(key, row, number, unit):
         return False
     if actual == number:
         return True
-    if actual * number <= 0 or key in ("price", "scanPrice", "ma20", "bid1", "ask1", "spreadYuan"):
+    if actual * number <= 0 or key in (
+        "price",
+        "scanPrice",
+        "ma20",
+        "bid1",
+        "ask1",
+        "spreadYuan",
+        "heldPeak",
+        "heldTrough",
+    ):
         return False
     # Allow rounding at the last written place, but never flip zero/sign or infer a price.
     step = Decimal(1).scaleb(number.as_tuple().exponent)
@@ -334,6 +351,17 @@ def describe(field, label, row, rows, stage, day):
             f"买一 {row['bid1']:.2f} 元 · 卖一 {row['ask1']:.2f} 元 · 价差 {row['spreadYuan']:.2f} 元"
             f" · 五档买 {row['bidShares5']:,} 股 / 卖 {row['askShares5']:,} 股"
             f" · 委比 {row['imbalance5']:.3f}% · 挂单可撤，不表示成交或资金流向"
+        )
+    if (
+        field in ("heldPeak", "heldTrough", "fromHeldPeakPct")
+        and row.get("heldPeakAt")
+        and row.get("heldTroughAt")
+        and all(_number(row.get(k)) for k in ("price", "heldPeak", "heldTrough"))
+    ):
+        fact["reference"] = (
+            f"从最早剩余批次买入起 · 采样高点 {row['heldPeak']:.2f} 元（{row['heldPeakAt']}）"
+            f" · 低点 {row['heldTrough']:.2f} 元（{row['heldTroughAt']}） · 本次 {row['price']:.2f} 元"
+            " · 仅反映采样，未必可成交"
         )
     if field in LIVE_FIELDS:
         fact["reference"] = "东方财富 · 盘中累计净额按成交单分类估算，与同一时段报价核对"

@@ -2,7 +2,7 @@
 
 import json
 
-from . import contrast50, impact50, lots50, paper50, pilot50, repeat50, score50, trace50
+from . import contrast50, impact50, lots50, paper50, pilot50, repeat50, score50, thesis50, trace50
 from .market50 import dump
 
 
@@ -168,6 +168,7 @@ def detail(db, x):
                 linked.append(dict(id=i, time=other["time"], kind=other["kind"], text=other["text"]))
     packet = item.get("request", {})
     rows = packet.get("rows", [])
+    entries = thesis50.compare(packet, pilot50.DECISION_UNITS)
     count = len(rows)
     at = min(_id(x.get("page", 1)), max(1, (count + 24) // 25))
     if rows:
@@ -182,6 +183,7 @@ def detail(db, x):
         pages=max(1, (count + 24) // 25),
         count=count,
         units=pilot50.UNITS,
+        entries=entries,
     )
 
 
