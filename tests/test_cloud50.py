@@ -695,6 +695,51 @@ class Integration(unittest.TestCase):
         self.turn(86400)
         self.assertEqual(len(self.b.requests), 50)
 
+    def test_choose_full_first_day_skip_mid_session_and_no_call_until_open(self):
+        self.now = at(hms="14:41:26")
+        d = self.d.page()
+        self.assertTrue(d["partial"])
+        self.assertEqual(d["dates"][0], DAY)
+        self.assertEqual(d["fullDates"][0], "2026-12-15")
+        self.assertEqual(d["fullDates"][-1], "2026-12-21")
+        page = self.start({"full": True})
+        self.assertEqual(page["session"]["dates"], d["fullDates"])
+        self.assertFalse(self.d.tasks)
+        self.now = at(hms="15:05:01")
+        self.turn()
+        self.assertFalse(self.b.requests)
+        self.assertFalse(self.d.page()["session"]["daily"])
+        self.now = at("2026-12-15", "09:19:00")
+        self.turn()
+        self.assertFalse(self.b.requests)
+        self.assertEqual(self.d.directory["day"], "2026-12-15")
+        self.now = at("2026-12-15", "09:31:00")  # test snapshot spans 42 seconds
+        for _ in range(4):
+            self.turn()
+        self.assertTrue(self.b.requests)
+        self.control("pause")
+        with self.assertRaisesRegex(ValueError, "原定日期"):
+            self.d.request("previewCloud50", dict(id=1, full=False))
+
+    def test_full_day_preview_does_not_move_on_weekend_and_expires_crossing_open(self):
+        self.now = at("2026-12-12", "10:17:31")
+        self.assertEqual(self.d.page()["fullDates"], self.d.page()["dates"])
+        self.now = at(hms="09:29:37")
+        self.configure()
+        self.assertEqual(self.d.page()["fullDates"], self.d.page()["dates"])
+        self.assertFalse(self.d.page()["partial"])
+        pending = self.d.preview({"full": True}, self.now)
+        self.now = at(hms="09:30:01")
+        with self.assertRaisesRegex(ValueError, "日期"):
+            self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=pending["check"]))
+        self.assertFalse(self.b.requests)
+        self.assertIsNone(audit50.read(self.db))
+        with self.assertRaises(ValueError):
+            self.d.preview({"full": "yes"}, self.now)
+        self.now = at(hms="14:50:00")
+        self.assertEqual(self.d.page()["fullDates"], self.d.page()["dates"])
+        self.assertFalse(self.d.page()["partial"])
+
     def test_authority_preview_budget_and_replay_protection(self):
         with self.assertRaises(ValueError):
             self.d.preview({}, self.now)

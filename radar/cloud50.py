@@ -267,12 +267,21 @@ class Desk:
         s = audit50.read(self.db, x.get("id"))
         t = timing.now()
         try:
-            dates = session47.schedule(t)
+            dates = paper50.schedule(t)
             notice = ""
         except ValueError as exc:
             dates = []
             notice = str(exc)
+        try:
+            full_dates = paper50.schedule(t, True)
+            full_notice = ""
+        except ValueError as exc:
+            full_dates = []
+            full_notice = str(exc)
         return dict(
+            partial=paper50.partial(dates, t),
+            fullDates=full_dates,
+            fullNotice=full_notice,
             demo=self.b.core.mode != "live",
             active=self.active,
             now=stamp(t),
@@ -308,12 +317,16 @@ class Desk:
             if stamp(t) < existing["clock"]:
                 raise ValueError("本机时间倒退，暂停恢复")
             cfg = {k: existing["config"].get(k, v) for k, v in pilot50.DEFAULTS.items()}
+            if "full" in x or "config" in x:
+                raise ValueError("恢复时不能更改原定日期和配置")
+            full = False
             dates = existing["dates"]
         else:
             if x.get("id") is not None:
                 raise ValueError("此轮已结束，请新建")
             cfg = pilot50.configuration(x.get("config", {}))
-            dates = session47.schedule(t)
+            full = x.get("full", False)
+            dates = paper50.schedule(t, full)
         directory = market50.stored(self.db, "directory")
         size = len(directory.get("names", {})) if directory.get("complete") else 0
         cost = pilot50.cost_hint(cfg, size or 5300)
@@ -325,6 +338,8 @@ class Desk:
             id=existing["id"] if existing else None,
             config=cfg,
             dates=dates,
+            full=full,
+            partial=not existing and paper50.partial(dates, t),
             model=meta,
             budget=cost,
             listed=size,
@@ -353,8 +368,13 @@ class Desk:
         ):
             raise ValueError("授权预览失效，请重新确认参数与模型")
         s = audit50.read(self.db, active=True)
-        if plan["id"] is None and not s and session47.schedule(t) == plan["dates"]:
-            s = paper50.new(plan["config"], plan["model"], t)
+        if (
+            plan["id"] is None
+            and not s
+            and paper50.schedule(t, plan["full"]) == plan["dates"]
+            and paper50.partial(plan["dates"], t) == plan["partial"]
+        ):
+            s = paper50.new(plan["config"], plan["model"], t, full=plan["full"])
         elif s and s["id"] == plan["id"] and s["status"] == "paused" and s["model"] == plan["model"]:
             paper50.control(s, "resume", t)
             _cancel_scan(s, t)

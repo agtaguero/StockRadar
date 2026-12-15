@@ -24,7 +24,7 @@ from radar import (
     transport29,
 )
 
-clock = at(hms="09:20:00")
+clock = at(hms="09:30:02")
 calls = []
 
 
@@ -144,7 +144,13 @@ field('#m29-enabled',true);await click('[data-m29=save]');
 await until(()=>q('#m29-status').innerText.includes('已保存'),'model enabled');
 await click('[data-m29=back]');await ready('cloud50');
 enter('capital','120000');check(q('#capital50').innerText.includes('120,000'),'preview updates');
-enter('capital','100000');enter('tokenLimit','1000000');await submit('preview');
+enter('capital','100000');enter('tokenLimit','1000000');
+check(q('#dates50').innerText.includes('12-14'),'partial start');
+enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full trading day');
+await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
+await act('cancel');check(q('[name=full]').checked,'full choice preserved');
+enter('full',false);await submit('preview');
+check(visible().includes('剩余时段'),'partial day disclosure');
 check(visible().includes('每日停止线')&&visible().includes('结构化输出'),'usage limit and output preview');
 check(q('[name=costs]')&&!q('[name=costs]').checked,'consent not assumed');
 check(q('main [type=submit]').disabled,'confirm disabled');

@@ -65,6 +65,11 @@
        (limit?note('每日停止线 '+fmt(limit)+' token，达到后或未收到用量时停止当天新请求。'):'')+
        (t.calls>(t.reports||0)?note('尚有请求未返回可核对的用量，仅合计已回报值。'):'');
   }
+  function startDates(d,full){
+    return timeline(full?d.fullDates:d.dates)+(d.partial&&!full?
+      note('今天已开盘，今天算第 1 天。只从启动后观察，不会补做今天早些时候的交易。'):
+      d.dates.length?note('从计划首日开盘开始观察，请保持应用运行、联网并处于解锁状态。'):'');
+  }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
     const ready=m.ready&&!d.demo&&d.dates.length;
@@ -83,11 +88,14 @@
     const connect=block('',head('cloud50',badge,reason,action+help())+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
-    const controls=form('preview',`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
+    const full=d.partial&&d.fullDates.length>0&&s.draft.full===true;
+    const schedule=`<div id="dates50">${startDates(d,full)}</div>`+
+      (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)):'');
+    const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('tokenLimit')}</div>`+
         note('若云服务限制上下文，可减小批次并相应提高请求上限。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
       line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
-    return hero+connect+block('五日计划',timeline(d.dates)+controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
+    return hero+connect+block('五日计划',controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
   }
   function preview(s){
     const p=s.preview,m=p.model,c=p.config,b=p.budget;
@@ -97,6 +105,7 @@
       line(note('核对有效期 5 分钟。可随时暂停，已发出的请求可能产生费用。'),
         btn('cancel','取消','btn')+submit(p.id?'重新授权并恢复':'授权并启动五日模拟',true)),'c50-form');
     return block('',head('cloud50',p.id?'恢复第 '+p.id+' 轮':'核对五日实验授权',p.dates.join('　'),btn('cancel','返回','btn'))+
+      (p.partial?warn('今天已经开盘，第一天将只观察剩余时段。若希望观察完整五日，可返回选择下一个完整交易日。'):p.full?note('从 '+p.dates[0]+' 开盘开始，今天不调用模型。'):'')+
       modelLine(m)+usage+
       note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
       (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
@@ -349,7 +358,7 @@
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='askEnd'){s.confirm=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{config:Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])]))};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])]))};
         s.preview=await api().call('previewCloud50',cfg);
         document.getElementById('main').scrollTop=0;return;
       }
@@ -413,6 +422,10 @@
     if(el.closest('form[data-submit=preview]')&&Object.hasOwn(fields,el.name)){
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
+    }
+    if(el.name==='full'){
+      s.draft.full=el.checked;
+      document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);
     }
     if(el.name==='costs')el.form.querySelector('[type=submit]').disabled=!el.checked;
   });

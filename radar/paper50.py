@@ -1,6 +1,6 @@
 """Five-session cloud experiment. Deterministic paper execution with no broker integration."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from . import execution16, holding50, ledger47, mood, pilot50, score50, session47, usage50
 from .market50 import INDEX, stamp, stock
@@ -37,10 +37,21 @@ def event(s, t, kind, text, **extra):
     s.setdefault("_events", []).append(dict(time=stamp(t), kind=kind, text=text, **extra))
 
 
-def new(config, model, t):
+def schedule(t, full=False):
+    """A late start need not consume a day. Before opening, the current session is still full."""
+    if type(full) is not bool:
+        raise ValueError("请选择实验开始时间")
+    return session47.schedule(t.replace(hour=15) if full and t.time() >= time(9, 30) else t)
+
+
+def partial(dates, t):
+    return bool(dates and dates[0] == str(t.date()) and t.time() >= time(9, 30))
+
+
+def new(config, model, t, *, full=False):
     cfg = pilot50.configuration(config)
     cfg["costs"] = execution16.validate_costs()
-    dates = session47.schedule(t)
+    dates = schedule(t, full)
     s = dict(
         config=cfg,
         model=model,
