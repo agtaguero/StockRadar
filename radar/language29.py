@@ -33,6 +33,20 @@ def instructions():
     )
 
 
+def snapshot_intent(text, draft):
+    """即使本地不认识整句话，也不能把快照条件交给只生成技术指标的模型。"""
+    from unicodedata import normalize
+
+    return bool(
+        draft["extra"]
+        or re.search(
+            r"行业|板块|净流入|净流出|主力资金|市盈率|市净率|净资产收益率|毛利率|现金流|股东户数|机构持股|净利润|资产负债率|营收|营业收入|(?<![a-z])(?:ROE|PE|PB)(?![a-z])",
+            normalize("NFKC", text),
+            re.I,
+        )
+    )
+
+
 def model_draft(raw, text):
     """模型输出只能传入结构化白名单。拒绝 ID、重复键和未声明字段。"""
     local = parse(text)
@@ -56,11 +70,7 @@ def model_draft(raw, text):
         raise ValueError("模型的未支持条件列表无效")
     rule = formula26.normalize(data)
     issues = [f"模型无法实现「{v}」" for v in omitted]
-    if local["extra"] or re.search(
-        r"行业|板块|净流入|净流出|主力资金|市盈率|市净率|净资产收益率|(?<![a-z])(?:ROE|PE|PB)(?![a-z])",
-        text,
-        re.I,
-    ):
+    if snapshot_intent(text, local):
         issues.append("行业、财务或资金条件需用本地解析，不能直接生成技术策略。")
     notes = ["模型输出已通过结构校验。请逐项与原文核对，尤其注意否定、周期和买卖方向。"]
     if local["issues"]:
@@ -180,7 +190,8 @@ def request(core, op, x):
     if not isinstance(x, dict):
         raise ValueError("请核对选股参数")
     if op == "parseLanguage29":
-        return parse(x.get("text"), _industries(core))
+        draft = parse(x.get("text"), _industries(core))
+        return dict(draft, snapshotIntent=snapshot_intent(x["text"], draft))
     if op == "modelLanguage29":
         return model_draft(x.get("raw"), x.get("text"))
     if op == "pageLanguage29":

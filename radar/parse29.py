@@ -180,7 +180,7 @@ def _atom(s, industries):
     if s in ("价涨量缩", "价跌量增"):
         return [cond("divergence", "=", -1 if s == "价涨量缩" else 1)]
     m = re.fullmatch(
-        r"(?:收盘价?|股价|价格|现价)?(?:在|位于)?(站上|站稳|高于|大于|>|>=|≥|跌破|低于|小于|<|<=|≤|回踩|靠近)?"
+        r"(?:收盘价?|股价|价格|现价)?(?:在|位于)?(站上|站稳|高于|大于|>|>=|≥|跌破|下穿|向下跌破|上穿|向上突破|突破|低于|小于|<|<=|≤|回踩|靠近)?"
         + _MA
         + r"(以上|之上|上方|以下|之下|下方)?",
         s,
@@ -190,7 +190,9 @@ def _atom(s, industries):
         period_of(m[3])
         if m[1] in ("回踩", "靠近"):
             return [cond("bias", ">=", -2, n), cond("bias", "<=", 2, n)]
-        op = _OPS.get(m[1]) or ("<" if m[1] == "跌破" or m[6] in ("以下", "之下", "下方") else ">")
+        if m[1] in ("跌破", "下穿", "向下跌破", "上穿", "向上突破", "突破"):
+            return [cond("priceCross", "<" if m[1] in ("跌破", "下穿", "向下跌破") else ">", 0, n)]
+        op = _OPS.get(m[1]) or ("<" if m[6] in ("以下", "之下", "下方") else ">")
         if m[6] in ("以上", "以下"):
             op += "="
         return [cond("bias", op, 0, n)]
@@ -304,7 +306,7 @@ def parse(text, industries=()):
     s = normalize("NFKC", text).strip().upper().replace("−", "-")
     s = re.sub(r"\s+(AND|OR)\s+", lambda m: "且" if m[1] == "AND" else "或", s)
     s = re.sub(
-        r"(?<=[\d%倍元线叉])\s+(?=PE|PB|ROE|RSI|MACD|量比|涨幅|站上|跌破|成交额|主力|买入|卖出|止盈|止损)",
+        r"(?<=[\d%倍元线叉])\s+(?=PE|PB|ROE|RSI|MACD|量比|涨幅|站上|跌破|上穿|下穿|成交额|主力|买入|卖出|止盈|止损)",
         ",",
         s,
     )
@@ -382,7 +384,9 @@ def parse(text, industries=()):
                 parts[side].append(terms)
             if re.search("回踩|靠近", item):
                 notes.append("回踩按收盘价在均线上下 2% 内计算。")
-            if re.search("站上|跌破|站稳|突破|创.*高", item):
+            if any(t["metric"] == "priceCross" for t in terms):
+                notes.append("穿越需比较前后两次收盘与各自均线。上穿记 1，跌破记 −1，未穿越记 0。")
+            elif re.search("站上|跌破|站稳|突破|创.*高", item):
                 notes.append("按收盘相对位置判断，不要求首次穿越。前高取此前 N 根的最高价。")
             if re.search("量比|放量|缩量|成交量", item):
                 notes.append("量比用本期量除以前 N 期均量，默认 N=5。放量大于 1，缩量小于 1。")

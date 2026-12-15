@@ -25,6 +25,7 @@
 .l29-term b{font-weight:500;color:#edf5ff}
 .l29-risk{font-size:13px;color:#f1ce91;background:#232935;padding:8px 12px;border-radius:6px}
 #language29View .l29-warn{font-size:13px;line-height:1.85;color:#f7c97f;border:1px solid #54412b;border-radius:7px;padding:8px 12px;background:#30281f;user-select:text}
+.l29-info{font-size:13px;line-height:1.65;color:#b9d6fc;border:1px solid #2c496d;border-radius:7px;padding:8px 12px;background:#13253c}
 .l29-confirm{font-size:13px;color:#aac9fd}
 .l29-confirm input{width:16px;height:16px;margin:0;accent-color:#498be8}
 .l29-actions{gap:8px}

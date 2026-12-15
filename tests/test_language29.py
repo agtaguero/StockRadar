@@ -31,6 +31,28 @@ class Grammar(unittest.TestCase):
         )
         self.assertEqual(parse("帮我找出半导体行业中PE<30 PB<3 ROE>10%")["extra"][0]["value"], "半导体")
 
+    def test_mixed_snapshot_and_cross(self):
+        from radar import indicators26
+
+        query = "涨幅大于0%，主力净流入大于0元，ROE大于0%，跌破10日均线卖出，止损6%"
+        d = parse(query)
+        self.assertFalse(d["issues"])
+        self.assertTrue(language29.snapshot_intent(query, d))
+        self.assertEqual([c["metric"] for c in d["extra"]], ["main", "roe"])
+        self.assertEqual(d["rule"]["stopLoss"], 6)
+        self.assertEqual(
+            d["rule"]["sell"]["conditions"][0],
+            dict(metric="priceCross", days=10, op="<", value=0, period="D", streak=1),
+        )
+        self.assertTrue(language29.snapshot_intent("ＲＯＥ 高", parse("ＲＯＥ 高")))
+        self.assertFalse(language29.snapshot_intent("上穿MA10", parse("上穿MA10")))
+        self.assertEqual(parse("低于10日均线")["rule"]["buy"]["conditions"][0]["metric"], "bias")
+        self.assertEqual(parse("周线上穿MA5")["rule"]["buy"]["conditions"][0]["period"], "W")
+        bars = [dict(close=x) for x in [8.03] * 10 + [8.02, 8.01, 8.12, 8.15]]
+        self.assertEqual(indicators26.values("priceCross", 10, bars), [None] * 10 + [-1, 0, 1, 0])
+        prices = [dict(close=x) for x in [1, 3, 3, 2, 2, 2, 3]]
+        self.assertEqual(indicators26.values("priceCross", 2, prices), [None, None, 0, -1, 0, 0, 1])
+
     def test_technical(self):
         draft = parse(
             "帮我找出近5日涨幅在2%至8%之间且成交额不低于5000万，站上20日均线，量比超过1.2倍，跌破5日均线卖出，止盈12%，止损6%"

@@ -53,6 +53,17 @@ SCRIPT = r"""
     }
   }
   await shot('language29-funds');
+  await action('example',5);
+  let sent=false;
+  window.requestModel29=async()=>{sent=true;throw Error('unexpected model request')};
+  await action('model');
+  check(!sent&&!q('[role=alert]')&&q('[data-l29=joint]')&&q('[data-l29=run]'),'local mixed conditions');
+  const draft=q('.l29-plan').innerText;
+  check(['跌破10日均线','主力净流入','净资产收益率','未发送给模型','止损 6%'].every(t=>draft.includes(t)),'complete plan');
+  check(document.querySelectorAll('.l29-plan .l29-term').length===4,'all terms');
+  await action('run');check(q('#l29Results')&&!sent,'mixed results');await shot('language29-mixed');
+  input('涨幅>0%，主力净流入很高');await action('model');
+  check(!sent&&q('[role=alert]')&&!q('[data-l29=run]'),'no silent omission');
   input('涨幅>0%，不要放量');check(!q('#l29Results')&&!q('[data-l29=run]'),'drop stale');
   await action('parse');check(q('[role=alert]').innerText.includes('否定')&&!q('[data-l29=run]'),'negative');
   input('涨幅>0%');

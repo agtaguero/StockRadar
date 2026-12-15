@@ -38,11 +38,11 @@
         ${act('clear','清空')}${act('model',icon('spark')+'AI 生成策略','btn')}${act('parse',icon('formula26')+'本地解析','primary')}
       </div>
       <details class="l29-help"><summary>可用句式和数据口径　·　本地解析无需联网，AI 仅在确认后发送输入</summary>
-        <p>用逗号或「且」连接，纯技术条件也可以用「或」。同一侧混用两种逻辑时，请在策略工坊分组。</p>
+        <p>用逗号或「且」连接，纯技术条件也可以用「或」。含资金、财务或行业的需求自动在本地处理。同一侧混用两种逻辑时，请在策略工坊分组。</p>
         <p>例句　涨幅在 2% 到 5% 之间，量比大于 1.5，成交额超过 5 亿元，放量突破 20 日新高，周线 MACD 金叉，KDJ 的 J 值低于 30。</p>
         <p>行业按名称精确匹配。当前行情分类包括 ${esc(d.industries.slice(0,24).join('、')||'暂无')}。财务用本地最新快照，资金须与筛选日一致。</p>
         <p>技术指标使用本地不复权收盘数据和已完成的周、月线，量比按整期成交量计算。沿用黑名单、板块设置和 ST、退市名称过滤。只检查当前股票池，无法代表全市场。</p>
-        <p>可写「跌破 10 日均线卖出，止盈 12%，止损 6%」。策略工坊可编辑和保存，回测页可设置区间、费用和样本外验证。历史表现不代表未来。</p>
+        <p>「跌破 10 日均线卖出」要求发生向下穿越。「低于 10 日均线」只判断当天位置。策略工坊可编辑和保存，回测页可设置区间、费用和样本外验证。历史表现不代表未来。</p>
       </details></section>`;
   }
   function amount(v,unit){
@@ -57,6 +57,9 @@
   function describe(c){
     const [label,unit]=state.data.metrics[c.metric],u=period[c.period];
     const periodText=u?(c.days?c.days+u:u+'线'):'快照';
+    if(c.metric==='priceCross'&&c.value===0&&['>','<'].includes(c.op)){
+      return `<span>收盘价${c.op==='>'?'上穿':'跌破'}${esc(periodText)}均线</span><b>当期穿越</b>`;
+    }
     return `<span>${esc(periodText)} ${esc(label)}${c.streak>1?' · 连续 '+c.streak+u:''}</span>
       <b>${esc(ops[c.op]||c.op)} ${amount(c.value,unit)}</b>`;
   }
@@ -81,7 +84,7 @@
       ${tree(r?.buy,'买入')}${d.extra.length?tree({logic:'all',conditions:d.extra},'快照筛选'):''}
       ${tree(r?.sell,'卖出')}
       ${r?`<div class="l29-risk">止盈 ${r.takeProfit?r.takeProfit+'%':'关闭'}　止损 ${r.stopLoss?r.stopLoss+'%':'关闭'} <small>仅回测</small></div>`:''}
-      ${d.extra.length?`<div class="l29-warn">本页按最新财务和同日资金筛选。${joint?(r?'进入联合回测后，将逐日核对当时已知的历史版本。':'可带入这些条件并添加日线收涨模板，核对后再运行。'):'联合回测需有技术买入条件，且每项数据均在支持范围内。'}</div>`:''}
+      ${d.extra.length?`<div class="l29-info">本页按最新财务和同日资金筛选。${joint?(r?'联合回测按历史时点核对数据，每轮最多选 200 只。':'可带入这些条件并添加日线收涨模板，核对后再运行。'):'联合回测需有技术买入条件，且每项数据均在支持范围内。'}</div>`:''}
       ${d.notes.map(m=>`<small class="l29-note">${esc(m)}</small>`).join('')}
       ${d.issues.length?'':`${s.model?`<label class="l29-confirm"><input id="l29Confirm" type="checkbox" ${s.confirmed?'checked':''}>我已核对 AI 生成的条件及参数</label>`:''}
         ${actions}<small>筛选仅检查所选方向。回测前请在回测页核对股票池、区间和交易成本。</small>`}
@@ -158,12 +161,17 @@
     if(!s.text.trim())throw Error('请输入选股条件或策略需求');
     resetDraft(s,s.text);
     const text=s.text;
-    if(model){
+    const local=await ui().call('parseLanguage29',{text});
+    if(s!==state)return;
+    if(model&&local.snapshotIntent){
+      local.notes.unshift('资金、行业和财务条件由本地解析，未发送给模型。');
+      s.draft=local;
+    }else if(model){
       const raw=await window.requestModel29({purpose:'strategy',text});
       if(s!==state)return;
       s.draft=await ui().call('modelLanguage29',{text,raw});
       s.model=true;
-    }else s.draft=await ui().call('parseLanguage29',{text});
+    }else s.draft=local;
   }
   function ready(s){
     return !!s.draft&&!s.draft.issues.length&&(!s.model||s.confirmed);

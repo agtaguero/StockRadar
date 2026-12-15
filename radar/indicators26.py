@@ -50,6 +50,15 @@ METRICS = [
     ),
     _metric("macdGold", "MACD 金叉", "", "DIF 从不高于 DEA 转为高于时为 1，否则 0。参数 12、26、9"),
     _metric("macdDeath", "MACD 死叉", "", "DIF 从不低于 DEA 转为低于时为 1，否则 0。参数 12、26、9"),
+    _metric(
+        "priceCross",
+        "收盘穿越均线",
+        "",
+        "从均线或其下方上穿 N 期均线记 1，从均线或其上方跌破记 −1，未穿越记 0",
+        10,
+        2,
+        60,
+    ),
     _metric("maBull", "均线多头排列", "", "5、10、20、60 期收盘均线依次严格递减时为 1，否则 0"),
     _metric(
         "divergence",
@@ -105,7 +114,7 @@ def required(key, n):
         return 60
     if key == "adx":
         return 2 * n
-    if key in ("rsi", "plusDI", "minusDI", "atr", "divergence"):
+    if key in ("rsi", "plusDI", "minusDI", "atr", "divergence", "priceCross"):
         return n + 1
     return max(1, n)
 
@@ -118,6 +127,13 @@ def _rolling(key, n, window):
     if key in rules21._METRICS:
         return rules21._actual(key, n, window)
     close = window[-1]["close"]
+    if key == "priceCross":
+        # 比较两次收盘与各自的均线。固定小数精度以免在相等边界产生伪信号。
+        prices = [round(b["close"] * 1_000_000) for b in window]
+        total = sum(prices)
+        prior = prices[-2] * n - (total - prices[-1])
+        current = prices[-1] * n - (total - prices[0])
+        return 1 if prior <= 0 < current else -1 if prior >= 0 > current else 0
     if key == "maBull":
         prices = [b["close"] for b in window]
         m5, m10, m20, m60 = (fsum(prices[-k:]) / k for k in (5, 10, 20, 60))
