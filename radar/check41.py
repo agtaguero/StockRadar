@@ -6,6 +6,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+def initials():
+    from . import initials50
+
+    compiled = initials50.read(initials50._location())
+    if initials50.letters("平安银行 重庆钢铁 *ST长安A") != "payh cqgt *STcaA":
+        raise RuntimeError("首字母检索核对失败")
+    return f"{len(compiled):,} 项"
+
+
 def guide():
     from .manual41 import guide as read
 

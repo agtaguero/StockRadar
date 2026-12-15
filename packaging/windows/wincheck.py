@@ -113,6 +113,9 @@ def checks(root):
         yield "程序文件", lambda: files(root)
         yield "本机资料", lambda: locks(home)
         yield "HTTPS 校验配置", tls
+        from radar import check41
+
+        yield "拼音检索", check41.initials
         yield "离线手册", guide
         yield "账本、加密与迁移", security
         yield "桌面显示", lambda: render(home)

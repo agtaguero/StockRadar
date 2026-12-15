@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import archive, demo, factors15, journal15, multi15, strategy, trading, watch18
+from . import archive, demo, factors15, initials50, journal15, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
 from .store import Store, advances
 from .symbols import STOCK
@@ -388,9 +388,7 @@ class Core:
                 if q["name"] == seen.get("name") and seen.get("initials"):
                     q["initials"] = seen["initials"]
                 else:
-                    from pypinyin import Style, lazy_pinyin
-
-                    q["initials"] = "".join(lazy_pinyin(q["name"], style=Style.FIRST_LETTER))
+                    q["initials"] = initials50.letters(q["name"])
             candidates.append(q)
         for q in self.db.save_quotes(candidates) if candidates else []:
             code = q["code"]

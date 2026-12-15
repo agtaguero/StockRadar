@@ -206,17 +206,16 @@ def log(db, t, kind, message):
 def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
-        from pypinyin import Style, lazy_pinyin
-
+        from . import initials50
         from .core import SECTORS
 
         for q in rows:
             cached = db.execute("SELECT data FROM quotes WHERE code=?", (q["code"],)).fetchone()
             last = json.loads(cached[0]) if cached else {}
             q["sector"] = last.get("sector") or SECTORS.get(q["code"], "")
-            q["initials"] = (last.get("initials") if last.get("name") == q["name"] else None) or "".join(
-                lazy_pinyin(q["name"], style=Style.FIRST_LETTER)
-            )
+            q["initials"] = (
+                last.get("initials") if last.get("name") == q["name"] else None
+            ) or initials50.letters(q["name"])
         rows = store.merge_quotes(db, rows)
         book.setdefault("quotes", {}).update({r["code"]: r for r in rows})
     fresh = [q for q in rows if age_ok(q, clock)]

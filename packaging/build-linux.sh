@@ -92,6 +92,7 @@ shutil.copyfile(psf, licenses / "Python.txt")
 PY
 
 "$python" -m PyInstaller --log-level WARN --workpath "$stage/build" --distpath "$stage/dist" "$here/StockRadar.spec"
+"$python" -B -m radar.initials50 "$internal/pypinyin"
 )
 mv "$stage/licenses" "$app/"
 cp "$here/"{THIRD-PARTY.md,LINUX.md,dependencies.txt} "$app/"
@@ -103,7 +104,7 @@ qt="$internal/PySide6/Qt"
 # Chromium otherwise tries to create this directory on first launch under /opt.
 install -d "$qt/resources/locales"
 [[ -x "$app/StockRadar" && -x "$qt/libexec/QtWebEngineProcess" ]]
-for file in "$internal"/ui/{index.html,icon.svg} "$internal"/pypinyin/{phrases,pinyin}_dict.json \
+for file in "$internal"/ui/{index.html,icon.svg} "$internal"/pypinyin/{phrases,pinyin}_dict.json "$internal/pypinyin/stockradar-initials.json" \
     "$qt"/resources/{icudtl.dat,qtwebengine_resources.pak} "$qt"/translations/qtwebengine_locales/zh-CN.pak; do
     [[ -s "$file" ]] || { echo "打包缺少 $file" >&2; exit 1; }
 done
@@ -117,6 +118,7 @@ done
 
 # Exercise TLS in the frozen program. A source-only check can miss runtime data.
 "$app/StockRadar" --check-https
+"$app/StockRadar" --check-initials
 "$app/StockRadar" --check-guide
 "$app/StockRadar" --check-security
 

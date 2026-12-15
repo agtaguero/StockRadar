@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import runtime
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from radar import signature45
+from radar import initials50, signature45
 from radar.safety41 import VERSION
 
 HERE = Path(__file__).resolve().parent
@@ -195,6 +195,7 @@ def build(output, cache, guide, download):
         content(root, guide)
         launchers(root, tmp)
         system = runtime.stage(root, files)
+        initials50.build(root / "runtime/site-packages/pypinyin")
         known = set((HERE / "system.txt").read_text().splitlines())
         if system - known:
             raise ValueError(f"意外的 Windows DLL 依赖 {system - known}")

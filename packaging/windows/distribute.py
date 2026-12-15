@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release
 from release import VERSION, require
 
-from radar import safety41
+from radar import initials50, safety41
 from radar import signature45 as sig
 
 MANIFEST = build.BASE + ".json"
@@ -78,6 +78,8 @@ def payload(file, *, checkout=False, installed=None):
             "app/docs/TODO.md",
         ):
             require(name in hashes, "缺少 " + name)
+        index = f"runtime/site-packages/pypinyin/{initials50.NAME}"
+        require(hashes.get(index) == initials50.DIGEST, "首字母索引与锁定词典不一致")
         if checkout:
             tracked = set(release.git("ls-files").splitlines())
             for name, origin in build.sources().items():

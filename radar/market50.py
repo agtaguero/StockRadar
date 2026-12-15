@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 
-from . import feeds, listings50, mood, sources17, symbols, timing, trading, volume50
+from . import feeds, initials50, listings50, mood, sources17, symbols, timing, trading, volume50
 
 INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
@@ -507,9 +507,7 @@ def normal(v):
 
 @lru_cache(maxsize=12000)
 def initials(name):
-    from pypinyin import Style, lazy_pinyin
-
-    return "".join(lazy_pinyin(name, style=Style.FIRST_LETTER)).upper()
+    return initials50.letters(name).upper()
 
 
 def index(directory, quotes):

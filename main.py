@@ -1264,6 +1264,11 @@ def run():
         except (ValueError, OSError) as err:
             print("核验未通过", err, file=sys.stderr)
             return 1
+    if sys.argv[1:] == ["--check-initials"]:
+        from radar import check41
+
+        print("INITIALS OK", check41.initials())
+        return 0
     if sys.argv[1:] in (["--check-security"], ["--check-guide"]):
         from radar import check41
 

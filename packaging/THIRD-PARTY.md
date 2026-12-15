@@ -18,7 +18,7 @@
 | ICU 73.2 | Unicode, Inc. 及各贡献者，Unicode 数据和软件许可及附带声明 | `ICU-73.2.txt`，[原文](https://github.com/unicode-org/icu/blob/release-73-2/icu4c/LICENSE) |
 | PyInstaller 6.22.3、pyinstaller-hooks-contrib 2026.11 | 启动器适用 GPLv2 或后续版本及 Bootloader Exception。常规构建钩子适用 GPLv2 或后续版本，运行时钩子适用 Apache 2.0 | `pyinstaller.txt`、`pyinstaller-hooks-contrib.txt`、`GPL-2.txt`、`Apache-2.0.txt` |
 
-pypinyin 自带的单字拼音来自 [pinyin-data](https://github.com/mozillazg/pinyin-data)，词组拼音来自 [phrase-pinyin-data](https://github.com/mozillazg/phrase-pinyin-data)。构建时原样保留这两份 JSON 数据。
+pypinyin 自带的单字拼音来自 [pinyin-data](https://github.com/mozillazg/pinyin-data)，词组拼音来自 [phrase-pinyin-data](https://github.com/mozillazg/phrase-pinyin-data)。构建时原样保留这两份 JSON 数据，并通过 `radar/initials50.py` 生成仅用于本地名称检索的首字母表 `stockradar-initials.json`。
 
 Qt WebChannel 客户端脚本由 Qt 自带的 `qrc:///qtwebchannel/qwebchannel.js` 提供。Qt、PySide6 和 Shiboken6 共享库位于 `_internal/PySide6/Qt/lib/`、`_internal/PySide6/` 和 `_internal/shiboken6/`。使用者可以在程序副本中用接口兼容版本替换这些库，并可为调试此类修改而进行逆向工程。保留目录结构、辅助进程、资源和符号链接。替换前退出程序并留存原件。
 
