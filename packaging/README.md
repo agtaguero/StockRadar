@@ -104,6 +104,21 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 
+## 5.0.0 工作台与云端操盘验证
+
+在 Linux 的项目根目录用隔离的 Python 3.12 环境运行。首先执行 `bash packaging/ci-linux.sh test` 和 `bash packaging/ci-linux.sh desktop`，或为这两条命令指定 `PYTHON` 和 `RUFF`。前者包含临时回环 TLS 服务、测试证书与模拟回答，后者用两种窗口尺寸操作工作台、模拟操盘、历史训练和旧版流程。需允许临时本机端口、当前用户的 Qt WebEngine 子进程和临时文件。
+
+可以单独执行以下可靠性测试。每条命令自行建立临时资料，使用合成行情与可重复的模型回答。无需密钥，不连接券商或真实模型。
+
+```sh
+export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
+.venv/bin/python -B -u tests/soak_cloud50.py
+.venv/bin/python -B -u tests/soak_desktop50.py --speed 1 --days 1
+.venv/bin/python -B -u tests/soak_transport50.py --speed 24 --days 5
+```
+
+第二条测试按正常速度约六小时，第三条按 24 倍速约 75 分钟。系统繁忙时可以改小倍速，给数据库和页面留出处理时间。第三条只允许连接进程内的 HTTPS 回环服务，轮换普通和分块传输。按日检查 5,210 只样本、模拟成交、请求计数、测试用量、自动收盘与第五日周报。输出中的时间进度按模拟交易日，轮询与页面往返延迟按实际毫秒。不能用测试盈亏、测试用量或受控响应推断真实模型的能力、费用和时延。
+
 ## 4.7.1 中文输入与股票选择验证
 
 运行 `python -B tests/desktop_input471.py`。在隔离资料库中向 Qt 发送预编辑及汉字提交事件，验证顶栏、选股、监测、持仓、自选、提醒、手册和功能查找。包含约 6 千只股票、报价异步更新、未匹配与标的失效场景。Linux 构建还要检查 IBus 插件及动态库依赖。卡片还要覆盖按提醒内容分页、局部持仓汇总、原值回填、冲突写入、取消和切换行情库。通过桌面输入法实测的步骤见 [Linux 说明](LINUX.md#ime) 和 [Windows 说明](../docs/WINDOWS.md)。

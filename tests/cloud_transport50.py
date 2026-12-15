@@ -28,7 +28,7 @@ HOST = "127.0.0.1"
 PATH = "/v1/chat/completions"
 
 
-def temporary_server_cert(folder):
+def temporary_server_cert(folder, lifetime=timedelta(minutes=10)):
     """A certificate with only a loopback subject. Trust only inside this test process."""
     key = ec.generate_private_key(ec.SECP256R1())
     root = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "StockRadar ephemeral fixture")])
@@ -40,7 +40,7 @@ def temporary_server_cert(folder):
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - timedelta(minutes=2))
-        .not_valid_after(now + timedelta(minutes=10))
+        .not_valid_after(now + lifetime)
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
         .add_extension(

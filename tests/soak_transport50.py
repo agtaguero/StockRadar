@@ -1,0 +1,152 @@
+"""Optional accelerated desktop week over authenticated loopback TLS, without outside access.
+
+QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_transport50.py --days 5 --speed 24
+All market observations, generated decisions, credentials and reported token counts are fixtures.
+The timer, Qt renderer, model client, message framing, scheduling and ledger are the real components.
+"""
+
+import argparse
+import json
+import os
+import socket
+import tempfile
+import threading
+from collections import Counter, defaultdict
+from datetime import timedelta
+from http.server import HTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from cloud_transport50 import HOST, PATH, Reply, temporary_server_cert
+from soak_desktop50 import Trial
+from test_cloud50 import PRIVATE, SECRET, SYMBOLS
+
+from radar import audit50, market50, modelprofile50, pilot50, transport29
+
+
+class Stub(Reply):
+    protocol_version = "HTTP/1.1"
+
+    def do_POST(self):
+        trial = self.server.trial
+        try:
+            assert self.path == PATH and self.client_address[0] == HOST
+            assert self.headers.get("Authorization") == "Bearer " + SECRET
+            assert self.headers.get("Content-Type") == "application/json"
+            length = int(self.headers["Content-Length"])
+            assert 0 < length < 320000
+            raw = self.rfile.read(length)
+            assert len(raw) == length and PRIVATE.encode() not in raw and SECRET.encode() not in raw
+            answer = trial.answer(json.loads(raw.decode()))
+            outgoing = market50.dump(answer).encode()
+            chunked = trial.model.calls % 2 == 0
+            trial.responses_by_kind["chunked" if chunked else "sized"] += 1
+            trial.bytes_sent += length
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Connection", "close")
+            if chunked:
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                # Split even inside multibyte characters. The application must decode the full body.
+                for i in range(0, len(outgoing), 43):
+                    block = outgoing[i : i + 43]
+                    self.wfile.write(f"{len(block):x}\r\n".encode() + block + b"\r\n")
+                self.wfile.write(b"0\r\n\r\n")
+            else:
+                self.send_header("Content-Length", str(len(outgoing)))
+                self.end_headers()
+                self.wfile.write(outgoing)
+        except Exception as exc:
+            trial.problem = (
+                f"local TLS fixture failed at request {sum(trial.counts.values())}: {type(exc).__name__}"
+            )
+            self.close_connection = True
+            self.send_error(500)
+
+
+class Wired(Trial):
+    def __init__(self, speed, days):
+        super().__init__(speed, days)
+        self.codes = defaultdict(set)
+        self.counts = Counter()
+        self.responses_by_kind = Counter()
+        self.bytes_sent = 0
+
+    def answer(self, payload):
+        system, user = payload["messages"]
+        assert system["role"] == "system" and user["role"] == "user"
+        assert payload["model"] == modelprofile50.DEFAULT
+        assert payload.get("max_completion_tokens") == 2048 and not payload["stream"]
+        data = json.loads(user["content"])
+        stage = "scout" if "part" in data else "decide"
+        target = pilot50.schema(payload["model"], stage, empty_review=data.get("emptyReview") is True)
+        assert payload["response_format"] == dict(type="json_schema", json_schema=target)
+        assert payload["reasoning_effort"] == ("none" if stage == "scout" else "low")
+        day = str(self.now().date())
+        if stage == "scout":
+            assert data["day"] == day
+            selected = self.codes[day]
+            batch = {row[0] for row in data["rows"]}
+            assert len(batch) == len(data["rows"]) and not batch.intersection(selected)
+            selected.update(batch)
+        else:
+            assert self.codes[day] == set(SYMBOLS)
+        self.counts[day] += 1
+        return super().reply(self.url, SECRET, payload, threading.Event())
+
+    def reply(self, address, key, payload, cancel):
+        assert address == "https://api.openai.com/v1/chat/completions" and key == SECRET
+        return self.wire(self.url, SECRET, payload, cancel)
+
+    def fake_services(self, stack):
+        connect, self.wire = socket.create_connection, transport29.chat
+        super().fake_services(stack)
+        folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        server = stack.enter_context(HTTPServer((HOST, 0), Stub))
+        server.trial = self
+        lifetime = timedelta(seconds=self.period * self.days / self.speed + 180)
+        context, cert = temporary_server_cert(folder, lifetime)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+        self.url = f"https://{HOST}:{server.server_port}{PATH}"
+        stack.enter_context(patch.dict(os.environ, {"SSL_CERT_FILE": cert}))
+
+        def local_only(address, *args, **kw):
+            if address != (HOST, server.server_port):
+                self.outside.append("socket")
+                raise AssertionError("only the test fixture is allowed")
+            return connect(address, *args, **kw)
+
+        stack.enter_context(patch.object(socket, "create_connection", local_only))
+        worker = threading.Thread(target=server.serve_forever, args=(0.1,), daemon=True)
+        worker.start()
+        stack.callback(worker.join, 5)
+        stack.callback(server.shutdown)
+
+    def check(self):
+        if self.now() >= self.end:
+            session = audit50.read(self.desk.db)
+            assert len(self.counts) == self.days and len(self.responses_by_kind) == 2
+            for day in session["daily"]:
+                assert self.codes[day["day"]] == set(SYMBOLS)
+                assert self.counts[day["day"]] == day["calls"] == day["reports"]
+                assert day["inputTokens"] == 30000 * day["calls"]
+                assert day["outputTokens"] == 500 * day["calls"]
+            print(
+                "synthetic HTTPS",
+                dict(self.counts),
+                dict(self.responses_by_kind),
+                self.bytes_sent,
+                "request bytes",
+                flush=True,
+            )
+        super().check()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--speed", type=int, default=24, choices=range(1, 61))
+    parser.add_argument("--days", type=int, default=5, choices=(1, 2, 5))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        Wired(args.speed, args.days).run(Path(tmp))
