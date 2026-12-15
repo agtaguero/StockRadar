@@ -84,6 +84,7 @@ def _conflict(core, c, at, price):
 def _account(core, s, rows, t):
     """A late contradiction of the decision sample invalidates even an otherwise fresh fill."""
     db = core.db.connection
+    reported = getattr(rows, "disputed", ())
     rows = [
         q
         for q in rows
@@ -97,6 +98,7 @@ def _account(core, s, rows, t):
         for q in rows
         if isinstance(q.get("time"), str) and _conflict(core, q["code"], q["time"], q.get("price"))
     }
+    conflicts.update(reported)
     for o in s["pending"]:
         if _conflict(core, o["code"], o["sample"], o["proposal"]):
             conflicts.add((o["code"], o["sample"]))
@@ -122,7 +124,7 @@ def _account(core, s, rows, t):
             if row and c in s["today"]["closes"] and _conflict(core, c, row["time"], row["price"]):
                 conflicts.add((c, row["time"]))
         for c, row in s.get("sample", {}).get("rows", {}).items():
-            if _conflict(core, c, row["at"], row["start"]):
+            if (c, row["at"]) in conflicts or _conflict(core, c, row["at"], row["start"]):
                 row["issue"] = "判断前报价存在同秒冲突"
     valid = paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
     return valid, conflicts

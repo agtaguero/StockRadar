@@ -293,6 +293,14 @@ def histories(codes, t, token, post):
     return True
 
 
+class _Ticks(list):
+    """Forward disputed timestamps for existing orders even if the new price is clean."""
+
+    def __init__(self):
+        super().__init__()
+        self.disputed = set()
+
+
 def quotes(codes, token, post, *, decision=False):
     check(token)
     requested = sorted({c for c in codes if stock(c)})
@@ -300,9 +308,11 @@ def quotes(codes, token, post, *, decision=False):
         requested.insert(0, INDEX)
     # Both providers already include the levels. Do not add a second network request.
     books = frozenset(c for c in requested if c != INDEX) if decision else None
-    rows = feeds.fetch_quotes(requested, book=books, cancel=token)
+    ticks = _Ticks()
+    rows = feeds.fetch_quotes(requested, book=books, conflicts=ticks.disputed, cancel=token)
     check(token)
-    return [r for r in rows if isinstance(r, dict) and r.get("code") in requested]
+    ticks.extend(r for r in rows if isinstance(r, dict) and r.get("code") in requested)
+    return ticks
 
 
 class Dispatch:

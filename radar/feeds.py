@@ -135,16 +135,93 @@ class _Page(dict):
         self.references = {}
         self.no_trades = {}
         self.books = {}
+        self.conflicts = set()
+        self.ref_conflicts = {}
+        self._cutoff = {}
+        self._seen = {}
+
+    def _record(self, symbol, value, *, reference=False, empty=False, book=None):
+        """A response may repeat a symbol. A contradicted timestamp cannot be restored by a repeat."""
+        at = value["time"]
+        cut = self.ref_conflicts if reference else self._cutoff
+        current = (
+            self.references.get(symbol) if reference else self.get(symbol) or self.no_trades.get(symbol)
+        )
+        key = (reference, symbol, at)
+        first = self._seen.setdefault(key, value)
+        if (
+            first is not value
+            and first != value
+            and not reference
+            and "price" in first
+            and "price" in value
+        ):
+            # An extension may be missing on a repeated quote. Keep only agreed optional fields.
+            for name in _HINTS:
+                if first.get(name) != value.get(name):
+                    first.pop(name, None)
+                    value.pop(name, None)
+        if first is not value and first != value:
+            cut[symbol] = max(at, cut.get(symbol, ""))
+            if not reference:
+                self.conflicts.add((symbol, at))
+                if self.references.get(symbol, {}).get("time") == at:
+                    self.references.pop(symbol)
+                    self.ref_conflicts[symbol] = max(at, self.ref_conflicts.get(symbol, ""))
+            if current and current["time"] <= at:
+                if reference:
+                    self.references.pop(symbol, None)
+                else:
+                    self.pop(symbol, None)
+                    self.no_trades.pop(symbol, None)
+                    self.books.pop(symbol, None)
+            return
+        if at <= cut.get(symbol, "") or (current and current["time"] > at):
+            return
+        if reference:
+            self.references[symbol] = value
+            return
+        if current and current["time"] == at:
+            # Equivalent prices with two different books are usable only without depth.
+            previous = self.books.get(symbol)
+            if previous != book and (not previous or not book or _book(*previous) != _book(*book)):
+                self.books.pop(symbol, None)
+            return
+        self.books.pop(symbol, None)
+        if empty:
+            self.pop(symbol, None)
+            self.no_trades[symbol] = value
+        else:
+            self.no_trades.pop(symbol, None)
+            self[symbol] = value
+            if book is not None and symbol not in _INDICES:
+                self.books[symbol] = book
 
     def read(
-        self, symbol, name, price, prev, op, high, low, volume, amount, stamp, source, bid=None, ask=None
+        self,
+        symbol,
+        name,
+        price,
+        prev,
+        op,
+        high,
+        low,
+        volume,
+        amount,
+        stamp,
+        source,
+        bid=None,
+        ask=None,
+        *,
+        book=None,
+        rounded=False,
     ):
         if stamp.time() < opening461.OPEN:
             code = symbol if symbol in _INDICES else symbol[2:]
             if all(_number(x) == 0 for x in (op, high, low, volume, amount)):
                 ref = opening461.reference(code, name, source, stamp, prev, bid, ask)
                 if ref:
-                    self.references[symbol] = ref
+                    self._record(symbol, ref, reference=True)
                 return
             # Do not treat a feed's indicative last price as an execution.
             if stamp.time() < opening461.MATCH:
@@ -159,16 +236,20 @@ class _Page(dict):
             and all(_number(x) in (0, _number(prev)) for x in (price, op, high, low))
         ):
             # A zero-volume response is evidence of no reported trades, never of a halt or price.
-            self.no_trades[symbol] = dict(code=symbol[2:], time=str(stamp), source=source)
+            self._record(symbol, dict(code=symbol[2:], time=str(stamp), source=source), empty=True)
             return
         row = _quote(symbol, name, price, prev, op, high, low, volume, amount, str(stamp), source)
         if stamp.time() < opening461.OPEN:
-            self.references[symbol] = opening461.reference(
-                row["code"], name, source, stamp, prev, trade=row
-            )
+            ref = opening461.reference(row["code"], name, source, stamp, prev, trade=row)
+            if ref:
+                self._record(symbol, ref, reference=True)
             if not row["volume"]:
                 return
-        self[symbol] = row
+        if rounded:
+            row["roundedAmount"] = True
+        if book is not None and not book[1]:
+            _stock_fields(row, book[0])
+        self._record(symbol, row, book=book)
 
 
 def _trade_unit(symbol, provider=0):
@@ -209,6 +290,9 @@ def _book(fields, sina):
     if not (bids or asks) or (bids and asks and bids[0]["price"] >= asks[0]["price"]):
         return None
     return dict(bids=bids, asks=asks)
+
+
+_HINTS = ("turnoverPct", "peHint", "floatCapYi", "capYi", "pbHint", "limitUp", "limitDown")
 
 
 def _stock_fields(row, fields):
@@ -258,6 +342,7 @@ def _parse_quotes(text, symbols, sina):
                     "新浪财经",
                     f[6],
                     f[7],
+                    book=(f, sina),
                 )
             else:
                 f = body.split("~")
@@ -282,12 +367,9 @@ def _parse_quotes(text, symbols, sina):
                     "腾讯证券",
                     f[9],
                     f[19],
+                    book=(f, sina),
+                    rounded=not exact,
                 )
-                if not exact and symbol in rows:
-                    rows[symbol]["roundedAmount"] = True
-                _stock_fields(rows.get(symbol), f)
-            if symbol in rows and symbol not in _INDICES:
-                rows.books[symbol] = (f, sina)
         except _BAD_DATA:
             continue
     return rows
@@ -443,13 +525,14 @@ def _page(symbols, provider, *, clock=None, cancel=None):
 
 
 def fetch_quotes(
-    codes: list[str], *, preview=None, book=None, no_trades=None, wide=False, cancel=None
+    codes: list[str], *, preview=None, book=None, no_trades=None, conflicts=None, wide=False, cancel=None
 ) -> list[dict]:
     """Prefer valid snapshots in each session, retaining older ticks only for browsing."""
     result, errors = [], []
     for batch in _batches(codes, wide=wide):
         clock = now()
         found, older, covered = {}, {}, set()
+        cutoffs, ref_cutoffs = {}, {}
         failed = False
         providers = _providers("报价")
         if not providers:
@@ -472,16 +555,35 @@ def fetch_quotes(
                 continue
             recovered = False
             clock = now()
+            for symbol, at in getattr(rows, "conflicts", ()):
+                if symbol not in missing or at > str(clock):
+                    continue
+                code = symbol if symbol in _INDICES else symbol[2:]
+                cutoffs[symbol] = max(cutoffs.get(symbol, ""), at)
+                if conflicts is not None:
+                    conflicts.add((code, at))
+                if older.get(symbol, {}).get("time", "") <= at:
+                    older.pop(symbol, None)
+                if no_trades is not None and no_trades.get(code, {}).get("time", "") <= at:
+                    no_trades.pop(code, None)
             if no_trades is not None:
                 for symbol, item in getattr(rows, "no_trades", {}).items():
                     if (
                         symbol in missing
-                        and item["time"] <= str(clock)
+                        and cutoffs.get(symbol, "") < item["time"] <= str(clock)
                         and item["time"] > no_trades.get(item["code"], {}).get("time", "")
                     ):
                         no_trades[item["code"]] = item
             if preview is not None:
+                for symbol, at in getattr(rows, "ref_conflicts", {}).items():
+                    if symbol in missing and str(clock.date()) == at[:10] and at <= str(clock):
+                        ref_cutoffs[symbol] = max(at, ref_cutoffs.get(symbol, ""))
+                        code = symbol if symbol in _INDICES else symbol[2:]
+                        if preview.get(code, {}).get("time", "") <= at:
+                            preview.pop(code, None)
                 for symbol, item in getattr(rows, "references", {}).items():
+                    if item["time"] <= ref_cutoffs.get(symbol, ""):
+                        continue
                     ref = opening461.visible(item, clock)
                     if not ref:
                         continue
@@ -497,6 +599,8 @@ def fetch_quotes(
                         covered.add(symbol)
                         recovered = True
             for symbol, q in rows.items():
+                if q["time"] <= cutoffs.get(symbol, ""):
+                    continue
                 stamp = datetime.fromisoformat(q["time"])
                 if stamp > clock or not is_session(stamp.date()):
                     continue
@@ -521,10 +625,12 @@ def fetch_quotes(
                 recovered = True
             if failed and recovered:
                 _recovered("报价", provider)
+        if cutoffs and cutoffs.keys() - found.keys() - older.keys():
+            errors.append("同一时刻的报价互相矛盾，已排除，请等待新报价")
         for symbol, row in older.items():
             found.setdefault(symbol, row)
         result.extend(found[s] for s in batch if s in found)
-    if codes and not result and not preview and not no_trades:
+    if codes and not result and not preview and not no_trades and not conflicts:
         if errors:
             raise FeedError("未能取得有效报价。" + "；".join(errors[: len(_NAMES)]))
         if period := opening461.stage(now()):

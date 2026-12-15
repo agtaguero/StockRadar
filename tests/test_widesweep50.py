@@ -26,7 +26,7 @@ class Wide(unittest.TestCase):
         self.clockPatch.start()
         self.addCleanup(self.clockPatch.stop)
 
-    def page(self, codes, *, no_trades, wide, cancel):
+    def page(self, codes, *, no_trades, conflicts, wide, cancel):
         with self.lock:
             self.calls.append((list(codes), wide))
         self.assertIs(cancel, self.stop)

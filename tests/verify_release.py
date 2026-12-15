@@ -39,7 +39,7 @@ test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_lo
 test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50
 test_press50 test_preview50 test_proof50 test_ratings50 test_repeat50 test_report50 test_restart50 test_resume50 test_sector50
 test_supplement50 test_thesis50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
-test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50
+test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50 test_wire50
 """.split()
 VIEWS50 = """
 basket50 cloud50 dailysetup50 dossier50 entries50 ideas50 lesson50 portfolio50 return50 review50 timeline50 trace50 work50

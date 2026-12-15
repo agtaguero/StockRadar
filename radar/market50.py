@@ -260,6 +260,7 @@ class _Batch(list):
     def __init__(self):
         super().__init__()
         self.empty_prints = {}
+        self.disputed = set()
 
 
 def _quotes(batch, cancel):
@@ -268,7 +269,11 @@ def _quotes(batch, cancel):
     wide = len(batch) > feeds._PAGE_SIZE
     try:
         check(cancel)
-        result.extend(feeds.fetch_quotes(batch, no_trades=result.empty_prints, wide=wide, cancel=cancel))
+        result.extend(
+            feeds.fetch_quotes(
+                batch, no_trades=result.empty_prints, conflicts=result.disputed, wide=wide, cancel=cancel
+            )
+        )
     except feeds.FeedError:
         pass
     # Raw response coverage measures possible truncation, not eligibility or freshness.
@@ -311,6 +316,11 @@ def _pages(codes, cancel, spacing):
 def _capture(got, disputed, allowed, rows, clock):
     """Drop duplicate conflicting prints. Only a later timestamp can resolve a conflict."""
     accepted = 0
+    for code, at in getattr(rows, "disputed", ()):
+        if code in allowed and at <= stamp(clock):
+            disputed[code] = max(at, disputed.get(code, ""))
+            if got.get(code, {}).get("time", "") <= at:
+                got.pop(code, None)
     for row in rows:
         if not current(row, clock) or row["code"] not in allowed:
             continue
@@ -362,6 +372,9 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
                 for q in page
                 if isinstance(q, dict) and stock(q.get("code")) and q["code"] in scope
             }
+            for code, _ in getattr(page, "disputed", ()):
+                if code in scope:
+                    touched[code] = got.get(code)
             if touched:
                 preview(phase, touched)
         return count
