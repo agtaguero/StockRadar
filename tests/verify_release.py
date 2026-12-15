@@ -37,7 +37,7 @@ soak_desktop50 soak_transport50 test_activity50 test_annual50 test_basket50 test
 test_cloud50 test_contrast50 test_daily50 test_depth50 test_entries50 test_example50 test_expand50 test_feedback50 test_flow50
 test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_lots50 test_market50 test_modelprofile50 test_notice50
 test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50
-test_press50 test_preview50 test_proof50 test_ratings50 test_repeat50 test_report50 test_resume50 test_sector50
+test_press50 test_preview50 test_proof50 test_ratings50 test_repeat50 test_report50 test_restart50 test_resume50 test_sector50
 test_supplement50 test_thesis50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
 test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50
 """.split()
@@ -132,6 +132,9 @@ def check_files(folder, temp):
         "tests/input_performance471.py",
         "docs/quant47.md",
         "tests/soak_quant47.py",
+        "tests/soak_cloud50.py",
+        "tests/soak_desktop50.py",
+        "tests/soak_transport50.py",
         "radar/session47.py",
         "radar/learning47.py",
         "radar/ledger47.py",

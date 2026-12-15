@@ -164,26 +164,29 @@ class Week:
             flush=True,
         )
 
+    def fixtures(self, ctx):
+        for mod, k, v in (
+            (model29, "time", SimpleNamespace(monotonic=lambda: self.t.timestamp())),
+            (timing, "now", lambda: self.t),
+            (market50, "discover", self.directory),
+            (market50, "fetch", self.sweep),
+            (feeds, "fetch_quotes", lambda codes, **kw: list(self.quotes(codes))),
+            (feeds, "_get", self.fail_network),
+            (scout50, "supplement", self.extras),
+            (scout50, "prepare", lambda *args: []),
+            (scout50, "histories", self.fail_network),
+            (research50, "enrich", self.fail_network),
+            (transport29, "chat", self.reply),
+        ):
+            ctx.enter_context(patch.object(mod, k, v))
+
     def run(self, path):
         path.joinpath("mode").write_text("live")
         a = core.Core(path)
         a.db.configure({"dailyBackup": False, "auto": False})
         with ExitStack() as ctx:
             ctx.callback(a.db.close)
-            for mod, k, v in (
-                (model29, "time", SimpleNamespace(monotonic=lambda: self.t.timestamp())),
-                (timing, "now", lambda: self.t),
-                (market50, "discover", self.directory),
-                (market50, "fetch", self.sweep),
-                (feeds, "fetch_quotes", lambda codes, **kw: list(self.quotes(codes))),
-                (feeds, "_get", self.fail_network),
-                (scout50, "supplement", self.extras),
-                (scout50, "prepare", lambda *args: []),
-                (scout50, "histories", self.fail_network),
-                (research50, "enrich", self.fail_network),
-                (transport29, "chat", self.reply),
-            ):
-                ctx.enter_context(patch.object(mod, k, v))
+            self.fixtures(ctx)
             b = Controlled(a)
             d = b.d
             d.models.request(
