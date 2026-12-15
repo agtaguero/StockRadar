@@ -199,6 +199,7 @@ class Desk:
         self.sections = {}
         self.section_code = ""
         self.section_day = ""
+        self.section_counts = {}
         self.wanted = ()
         self.section_quote = {}
         self.queued_bars = []
@@ -671,6 +672,7 @@ class Desk:
             s,
             peers=self.sectors.profile(c),
             sections=self.sections.copy() if c == self.section_code else {},
+            reading=self.reader.automatic,
             active=self.section_code if DETAIL in self.b.jobs else "",
         )
 
@@ -1011,6 +1013,7 @@ class Desk:
             self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
         self.section_code = c
         self.section_day = market50.asof(t)
+        self.section_counts = {}
         self.queued_bars = []
         self.wanted = parts
         if not automatic and c == self.money.focused and "stock" in parts:
@@ -1025,8 +1028,21 @@ class Desk:
         self._run(
             DETAIL,
             f"{c} · {title}",
-            lambda token, post: dossier50.download(c, t, token, post, parts=parts),
+            lambda token, post: dossier50.download(c, t, token, post, parts=parts, incremental=True),
         )
+
+    def _finance_batch(self, arg):
+        if self.sections.get("finance") != "请求中":
+            return
+        label, rows = arg
+        c = self.section_code
+        if label != "同行估值" and any(row["code"] != c for row in rows):
+            raise ValueError("财报与当前股票不符")
+        message = dossier50.save(
+            self.b.core, c, "finance", dict(rows=rows, partial=[]), counts=self.section_counts
+        )
+        self.progress[DETAIL] = f"{c} · 已核对{label} · {message}，继续补充其余资料"
+        self._send(profileChanged50=c, section50="finance")
 
     def _section(self, arg):
         k, data, error = arg
@@ -1046,7 +1062,7 @@ class Desk:
             try:
                 if k == "bars" and self.sections.get("quote") == "请求中":
                     self.queued_bars = data
-                self.sections[k] = dossier50.save(self.b.core, c, k, data)
+                self.sections[k] = dossier50.save(self.b.core, c, k, data, counts=self.section_counts)
                 if k == "quote":
                     self.section_quote = data
                     if self.full == c and market50.current(data, timing.now()):
@@ -1054,7 +1070,9 @@ class Desk:
                         self.rate.received(timing.now(), True)
                         self.issues.pop(VIEW, None)
                 if k == "quote" and self.queued_bars:
-                    self.sections["bars"] = dossier50.save(self.b.core, c, "bars", self.queued_bars)
+                    self.sections["bars"] = dossier50.save(
+                        self.b.core, c, "bars", self.queued_bars, counts=self.section_counts
+                    )
                     self.queued_bars = []
             except (KeyError, TypeError, ValueError, RuntimeError):
                 self.sections[k] = "资料未通过校验"
@@ -1146,6 +1164,9 @@ class Desk:
                 return
             if name == timeline50.JOB:
                 self.line.receive(event, arg)
+                return
+            if name == DETAIL and event == "financeBatch":
+                self._finance_batch(arg)
                 return
             if name == DETAIL and event == "section":
                 self._section(arg)

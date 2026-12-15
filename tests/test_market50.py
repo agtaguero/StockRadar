@@ -7,7 +7,7 @@ from unittest.mock import ANY, patch
 import test_daily50 as example
 from test_daily50 import DATE, P, S, quote, snapshot
 
-from radar import dossier50, feeds, timing
+from radar import dossier50, feeds, statements28, timing
 from radar.market50 import stamp
 from radar.work50 import CACHE, DETAIL, VIEW
 
@@ -156,6 +156,71 @@ class Visible(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "资料"):
             self.d.request("updateProfile50", dict(code=S, group=[]))
+
+    def test_two_pass_close_after_history_counts_only_inserted_days(self):
+        for early_bars in (True, False):
+            with self.subTest(early_bars=early_bars):
+                code = S if early_bars else P
+                rows = example.series(code)
+                self.core.db.save_bars(code, rows[:6])
+                self.d.request("updateProfile50", dict(code=code, group="trend"))
+                token = self.b.jobs[DETAIL]
+                events = [("bars", rows, ""), ("quote", quote(code), "")]
+                for event in events if early_bars else events[::-1]:
+                    self.d.receive(DETAIL, "section", event, token)
+                self.d.receive(DETAIL, "done", code, token)
+                self.assertEqual(self.d.sections["bars"], "核对 61 根，补充 55 根")
+                self.assertEqual(len(self.core.bars(code)), 61)
+                self.assertEqual(self.core.bars(code)[-1]["date"], DATE)
+
+    def test_report_before_slow_metrics_each_written_once_on_the_owner_thread(self):
+        report = dict(
+            SECURITY_CODE=S,
+            SECURITY_NAME_ABBR="公司",
+            REPORT_DATE="2026-09-30",
+            CURRENCY="CNY",
+            NOTICE_DATE="2026-10-22",
+            ROEJQ=11,
+        )
+        value = dict(report, BOARD_NAME="行业", BOARD_CODE="123", TRADE_DATE=DATE, PE_TTM=5)
+        other = dict(value, SECURITY_CODE=P, PE_TTM=6)
+        payloads = [[report, dict(report, SECURITY_CODE=P)], [value], [], [], [], [other]]
+        writes = []
+        results = []
+
+        def post(event, arg):
+            self.d.receive(DETAIL, event, arg, token)
+            if event == "financeBatch":
+                page = self.d.request("profile50", dict(code=S))
+                results.append((arg[0], page["finance"]["metrics"]["roe"]))
+                self.assertEqual(page["active"], S)
+                self.assertEqual(page["sections"]["finance"], "请求中")
+
+        with (
+            patch.object(statements28, "_read", side_effect=payloads),
+            patch.object(dossier50.finance28, "_save", wraps=dossier50.finance28._save) as save,
+        ):
+            self.d.request("updateProfile50", dict(code=S, group="report"))
+            token = self.b.jobs[DETAIL]
+            answer = self.pending[DETAIL](token, post)
+            self.d.receive(DETAIL, "done", answer, token)
+            writes = [r for call in save.call_args_list for r in call.args[1]]
+        self.assertEqual(results, [("财报", 11), ("估值", 11), ("同行估值", 11)])
+        self.assertEqual([r["code"] for r in writes], [S, S, P])
+        self.assertEqual(self.d.sections["finance"], "更新 3 条，3 项未取全")
+        self.assertFalse(self.d.request("profile50", dict(code=S))["active"])
+
+    def test_partial_financial_records_survive_cancellation_without_late_writes(self):
+        self.d.request("updateProfile50", dict(code=S, group="report"))
+        token = self.b.jobs[DETAIL]
+        self.d.receive(DETAIL, "financeBatch", ("财报", [example.report(S)]), token)
+        self.d.request("stopWork50", dict(name=DETAIL))
+        self.d.receive(DETAIL, "financeBatch", ("财报", [example.report(S, roe=0)]), token)
+        self.d.receive(DETAIL, "done", S, token)
+        profile = self.d.request("profile50", dict(code=S))
+        self.assertEqual(profile["finance"]["metrics"]["roe"], 16.3)
+        self.assertEqual(profile["sections"]["finance"], "已停止")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM history30").fetchone()[0], 1)
 
     def test_invalid_bars_overwrite_nothing_mismatched_close_and_pending_auction(self):
         bars = example.series()

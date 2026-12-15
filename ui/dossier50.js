@@ -76,7 +76,7 @@
     const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+
       direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):Work50.personal(d);
     const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
-    const trace=state?`<details class="w50-sources" ${active?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
+    const trace=state?`<details class="w50-sources" ${active&&!d.reading?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
     return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
       activity(d)+
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+

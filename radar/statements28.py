@@ -271,7 +271,8 @@ def versions(rows):
     return out
 
 
-def fetch(code, token, post):
+def fetch(code, token, post, *, on_batch=None):
+    """Optionally hand off each validated group as it arrives, before starting the next query."""
     code = code_of(code)
     base = f'(SECURITY_CODE="{code}")'
     partial = []
@@ -331,7 +332,10 @@ def fetch(code, token, post):
             continue
         if not found:
             partial.append(f"{label}无有效记录")
-        result.extend(versions(found))
+        batch = versions(found)
+        if on_batch and batch and not token.is_set():
+            on_batch(label, batch)
+        result.extend(batch)
     if not result:
         raise feeds.FeedError("未更新，已保留缓存。" + " · ".join(partial))
     return dict(rows=result, partial=partial)

@@ -2,8 +2,9 @@
 
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from queue import SimpleQueue
 from urllib.parse import urlencode
 
 from . import (
@@ -153,7 +154,7 @@ def announcements(code):
     )
 
 
-def _part(k, c, t, token):
+def _part(k, c, t, token, on_finance=None):
     check(token)
     if k == "quote":
         empty = {}
@@ -173,7 +174,7 @@ def _part(k, c, t, token):
     if k == "press":
         return press50.fetch(c)
     if k == "finance":
-        return statements28.fetch(c, token, lambda *_: None)
+        return statements28.fetch(c, token, lambda *_: None, on_batch=on_finance)
     if k in ("stock", "margin", "dragon"):
         result, error = flowfeeds28.fetch(k, c, market50.asof(t), token, lambda *_: None)
         if (
@@ -198,20 +199,40 @@ def sections(group, t):
     return GROUPS[group]
 
 
-def download(c, t, token, post, *, group="all", parts=None):
+def download(c, t, token, post, *, group="all", parts=None, incremental=False):
     """Post data as each source finishes. Do not let a failing source suppress other sections."""
     statements28.code_of(c)
     wanted = sections(group, t) if parts is None else parts
+    # Keep all bridge messages on this one thread, including incremental financial
+    # records. The final section marker must come after its last partial batch.
+    inbox = SimpleQueue()
+
+    def received(label, rows):
+        inbox.put((label, rows))
+
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-research") as pool:
-        tasks = {pool.submit(_part, k, c, t, token): k for k in wanted}
-        for future in as_completed(tasks):
+        tasks = {}
+        streamed = 0
+        for k in wanted:
+            extra = (received,) if incremental and k == "finance" else ()
+            job = pool.submit(_part, k, c, t, token, *extra)
+            tasks[job] = k
+            job.add_done_callback(inbox.put)
+        while tasks:
+            future = inbox.get()
             check(token)
-            part = tasks[future]
+            if isinstance(future, tuple):
+                streamed += len(future[1])
+                post("financeBatch", future)
+                continue
+            part = tasks.pop(future)
             try:
                 result = future.result()
                 check(token)
                 if not result:
                     raise ValueError("缺少数据")
+                if part == "finance" and streamed:
+                    result = dict(result, rows=result["rows"][streamed:])
                 post("section", (part, result, ""))
             except feeds.FeedError as exc:
                 issue = str(exc).replace(c + " · ", "")[:96]
@@ -238,7 +259,7 @@ def price_conflict(db, c, tick):
     )
 
 
-def _bars(core, c, rows):
+def _bars(core, c, rows, counts):
     t = timing.now()
     q = core.q.get(c, {})
     if price_conflict(core.db.connection, c, q.get("time")) or not market50.current(q, t):
@@ -258,7 +279,7 @@ def _bars(core, c, rows):
         return "暂无已确认日线"
     if not supplement50.agrees(core.db.connection, c, bars):
         return "与已确认收盘有冲突，保留已有日线"
-    added = supplement50.save(core, c, bars)
+    counts["bars"] = added = counts.get("bars", 0) + supplement50.save(core, c, bars)
     pending = (
         "，当日待确认"
         if rows[-1]["date"] == str(t.date()) and bars[-1]["date"] != rows[-1]["date"]
@@ -267,7 +288,8 @@ def _bars(core, c, rows):
     return f"核对 {len(bars)} 根，补充 {added} 根{pending}"
 
 
-def save(core, c, key, data):
+def save(core, c, key, data, *, counts=None):
+    counts = {} if counts is None else counts
     db = core.db.connection
     if key == "quote":
         if (
@@ -292,9 +314,12 @@ def save(core, c, key, data):
             return "已有更新的报价"
         return timing.quality(data, t, "live")
     if key == "bars":
-        return _bars(core, c, data)
+        return _bars(core, c, data, counts)
     if key == "finance":
-        n = finance28._save(db, data["rows"])
+        n = counts.get("finance", 0)
+        if data["rows"]:
+            n += finance28._save(db, data["rows"])
+        counts["finance"] = n
         missing = len(data["partial"])
         return f"更新 {n} 条" + (f"，{missing} 项未取全" if missing else "")
     if key in ("stock", "margin", "dragon"):
