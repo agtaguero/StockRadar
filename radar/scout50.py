@@ -160,9 +160,12 @@ def histories(codes, t, token, post):
 
 def quotes(codes, token, post):
     check(token)
-    rows = feeds.fetch_quotes([INDEX, *sorted(set(c for c in codes if stock(c)))])
+    requested = sorted({c for c in codes if stock(c)})
+    if INDEX in codes:
+        requested.insert(0, INDEX)
+    rows = feeds.fetch_quotes(requested)
     check(token)
-    return rows
+    return [r for r in rows if isinstance(r, dict) and r.get("code") in requested]
 
 
 def generate(auth, kind, packet, token, *, limit=2048):

@@ -120,6 +120,11 @@ def _account(core, s, rows, t):
     return valid, conflicts
 
 
+def _missing_close(s):
+    required = set(s["book"]["holdings"]) | {INDEX} | score50.needs(s) | impact50.needs(s)
+    return required - set(s["today"]["closes"])
+
+
 def _incomplete(scan):
     return bool(scan and not scan.get("abandoned") and scan["index"] < scan["parts"])
 
@@ -191,11 +196,16 @@ def _caption(s, t):
             else "等待 09:30 开盘"
         )
     if session47.window(t) == "close":
-        return "核实收盘价，最迟 15:05 按已有估值结算"
+        pending = len(_missing_close(s))
+        if pending == 0:
+            return "收盘价已核实，正在结算"
+        return f"还有 {pending} 项收盘待核实，15:05 起或当天唤醒后最多再核对 45 秒"
     if s["pending"]:
         return f"{len(s['pending'])} 笔模拟委托等待决策后的新报价"
     if issue := usage50.stop(s):
         return issue + "，继续跟踪持仓估值"
+    if day.get("modelStop"):
+        return day["modelStop"]
     if not day["callsLeft"]:
         return "今日请求已用完，继续跟踪持仓估值"
     if s["retry"] > stamp(t):
@@ -639,6 +649,7 @@ class Desk:
             bool(self.controls and self.controls.prompt is not None)
             or s["retry"] > stamp(t)
             or _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"])
+            or bool(s["today"].get("modelStop"))
             or s["today"]["callsLeft"] <= 0
             or bool(usage50.stop(s))
             or self.auth.limits.slot.locked()
@@ -721,13 +732,17 @@ class Desk:
             and session47.window(self.last_tick) == session47.window(t)
         ):
             return
-        codes = set(s["book"]["holdings"])
-        codes.update(o["code"] for o in s["pending"])
         if session47.window(t) == "close":
-            codes.update((score50.needs(s) | impact50.needs(s)) - set(s["today"]["closes"]))
-        if decision:
-            codes.update(p["code"] for p in s["candidates"])
-        codes.update(levels50.watching(s, t))
+            decision = False
+            codes = _missing_close(s)
+            if not codes:
+                return
+        else:
+            codes = {INDEX, *s["book"]["holdings"]}
+            codes.update(o["code"] for o in s["pending"])
+            if decision:
+                codes.update(p["code"] for p in s["candidates"])
+            codes.update(levels50.watching(s, t))
         self.last_tick = t
         self._run(TICK, s, t, lambda token, post: scout50.quotes(codes, token, post), decision=decision)
 
@@ -770,24 +785,29 @@ class Desk:
             self._notify()
             return False
         today = s["today"]["day"]
+        # An absent or partial reply must not finalize an otherwise recoverable book.
+        # Roll past missed days before acquiring today's quotes, never after the fifth session.
+        day = str(t.date())
+        defer = False
         if (
             s["status"] == "running"
-            and today == str(t.date())
-            and t.time() >= session47.FINAL
-            and not s["lastClose"]
-            and session47.window(t) == "close"
             and self.auth
+            and today <= day
+            and day in s["dates"]
+            and t.time() >= session47.FINAL
+            and session47.window(t) == "close"
+            and (today < day or _missing_close(s))
         ):
-            # One bounded attempt if the app was sleeping at the bell.
-            self.end_day = self.end_day or t
-            if (t - self.end_day).total_seconds() < 45:
-                self._ticks(s, t)
-                return False
-        if paper50.roll(s, t):
+            if not self.end_day or self.end_day.date() != t.date():
+                self.end_day = t
+            defer = (t - self.end_day).total_seconds() < 45
+        if paper50.roll(s, t, defer_today=defer):
             closed = s["status"] == "finished" or s["today"]["day"] != today
             if closed:
                 self._cancel()
                 self._reset()
+                if defer:
+                    self.end_day = t
             self._commit(s)
             self._notify("云端模拟 · " + s["message"] if closed else "")
         return s["status"] == "running" and s["today"]["day"] == str(t.date())
@@ -838,10 +858,7 @@ class Desk:
                 if name in self.tasks and self.tasks[name][2] != period:
                     self._cancel(name)
             if period == "close":
-                missing = (
-                    set(s["book"]["holdings"]) | {INDEX} | score50.needs(s) | impact50.needs(s)
-                ) - set(day["closes"])
-                if not missing and s["lastClose"]:
+                if not _missing_close(s):
                     paper50.roll(s, t, confirmed=True)
                     self._commit(s)
                     self._reset()
@@ -849,7 +866,7 @@ class Desk:
                 else:
                     self._ticks(s, t)
                 return
-        elif s["pending"] or not day["callsLeft"] or usage50.stop(s):
+        elif s["pending"] or day.get("modelStop") or not day["callsLeft"] or usage50.stop(s):
             self._ticks(s, t)
             return
         # Establish the daily universe around opening, with a new attempt on an incomplete list.
@@ -880,7 +897,7 @@ class Desk:
             self._notify()
         if _incomplete(scan):
             if day["callsLeft"] < scan["parts"] - scan["index"] + 1:
-                self._pause(s, t, "剩余额度不足以完成所有批次及决策，已停止请求。次日重置后可恢复")
+                self._scan_shortfall(s, t, scan["parts"])
                 self._notify()
                 return
             if not self._limited(s, t):
@@ -1065,6 +1082,23 @@ class Desk:
         finally:
             self._notify()
 
+    def _scan_shortfall(self, s, t, count):
+        if count + 1 > s["config"]["requests"]:
+            self._pause(s, t, f"本次需要 {count} 批初选及至少一次决策。高于整日上限，已暂停")
+            return
+        self._cancel(SERIES)
+        self.parts = []
+        self.picks = []
+        _cancel_scan(s, t)
+        day = s["today"]
+        s["rescan"] = False
+        day["modelStop"] = (
+            f"今日剩余 {day['callsLeft']} 次请求，不足以完成初选及判断。"
+            "今天只跟踪估值，原授权和次日上限不变"
+        )
+        paper50.event(s, t, "coverage", day["modelStop"])
+        self._commit(s)
+
     def _start_scan(self, s, t, frame, scan, parts):
         if _elapsed(t, scan["observed"]) > pilot50.STALE_SECONDS:
             self._report_error(s, t, MARKET, "市场报价已过期，待重新获取", {})
@@ -1085,7 +1119,7 @@ class Desk:
                 self.b.plus.offer(self.directory, frame)
             return
         if s["today"]["callsLeft"] < len(parts) + 1:
-            self._pause(s, t, f"本次需要 {len(parts)} 批初选及至少一次决策。剩余额度不足，未发送")
+            self._scan_shortfall(s, t, len(parts))
             return
         self._cancel(SERIES)
         self.parts = parts

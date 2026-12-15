@@ -162,6 +162,8 @@ def _closing(s, t):
         notes.append(f"连续交易期间有 {today['gaps']} 段采样间断")
     if not today["decisions"]:
         notes.append("没有收到可执行的云端决策")
+    if today.get("modelStop"):
+        notes.append(today["modelStop"])
     if usage_issue := usage50.stop(s):
         notes.append(usage_issue)
     if today["errors"]:
@@ -332,7 +334,7 @@ def review(s):
     )
 
 
-def roll(s, t, *, confirmed=False):
+def roll(s, t, *, confirmed=False, defer_today=False):
     if s["status"] not in ACTIVE or stamp(t) < s["clock"]:
         return False
     changed = expire(s, t)
@@ -341,7 +343,7 @@ def roll(s, t, *, confirmed=False):
         if (
             day > str(t.date())
             or day == str(t.date())
-            and not (t.time() >= session47.FINAL or (confirmed and t.hour >= 15))
+            and (defer_today or not (t.time() >= session47.FINAL or (confirmed and t.hour >= 15)))
         ):
             break
         _closing(s, t)
@@ -633,7 +635,8 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
             if c in quotes:
                 p["confirmed"] = dict(day=str(t.date()), price=p["mark"])
         cov["closes"] = sorted(set(cov["closes"]).union(quotes))
-        s["lastClose"] = stamp(t)
+        if quotes:
+            s["lastClose"] = stamp(t)
     elif quotes:
         cov["frames"] += 1
         cov["first"] = cov["first"] or stamp(t)
