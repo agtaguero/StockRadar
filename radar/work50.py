@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from . import (
     center17,
+    closeplan50,
     daily50,
     dossier50,
     feeds,
@@ -30,6 +31,7 @@ OPERATIONS = {
     "updateMarket50",
     "refreshClose50",
     "schedule50",
+    "cancelRetry50",
     "adopt50",
     "profile50",
     "updateProfile50",
@@ -149,7 +151,8 @@ class Desk:
         self.progress = {}
         self.issues = {}
         self.requested = ""
-        self.auto_day = ""
+        self.plan = {}
+        self.local_count = 0
         self.redo = None
         self.review_after = False
         self.prices = {}
@@ -181,7 +184,7 @@ class Desk:
         self.attached = True
         self.cfg = {**self.cfg, **center17.read(self.db, "review50", {})}
         self.card = daily50.digest(daily50.page(self.db)["report"])
-        self.auto_day = center17.read(self.db, "autoClose50", "")
+        self.plan = closeplan50.load(self.db, timing.now())
         if self.simulated:
             if not self.card:
                 self._close(False)
@@ -210,8 +213,18 @@ class Desk:
         self.progress[name] = title
         self.b.hub.run(name, work)
 
+    def _plan(self, p):
+        if self.plan != p:
+            self.plan = p
+            center17.write(self.db, closeplan50.KEY, p)
+
+    def _retry(self, name):
+        if name in (WIDE, CLOSE) and self.plan.get("status") == "running":
+            self._plan(closeplan50.failed(self.plan, timing.now()))
+
     def badge(self):
         return dict(
+            plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
             scope=market50.headline(self.summary, timing.now()),
             config=self.cfg,
@@ -289,36 +302,43 @@ class Desk:
         if trading.is_session(t.date()) and t.hour == 15 and t.time() < daily50.CLOSE:
             return
         day = daily50.due(t)
-        if not trading.automatic(datetime.fromisoformat(day).date()):
+        if not trading.automatic(datetime.fromisoformat(day).date()) or not trading.verified(t.date()):
             return
         try:
             if self.requested != day:
                 self.requested = day
                 self.redo = t + timedelta(minutes=2)
-                if self.card.get("day") != day or not self.card.get("n"):
-                    self._close(False)
-                    self._send()
-                    return
-            if self.redo and t >= self.redo:
-                self.redo = None
-                if not self.card.get("n") and any(
-                    q.get("time", "").startswith(day + " 15:") for q in self.b.core.q.values()
+                self.local_count = self._local_prices(day, t)
+                if (
+                    self.card.get("day") != day
+                    or not self.card.get("n")
+                    or self.local_count > self.card["n"]
                 ):
                     self._close(False)
                     self._send()
                     return
-            if (
-                self.cfg["network"]
-                and self.auto_day != day
-                and timing.phase(t) in (timing.CLOSED, timing.PREVIOUS)
-            ):
-                self.auto_day = day
-                center17.write(self.db, "autoClose50", day)
+            if self.redo and t >= self.redo:
+                self.redo = t + timedelta(minutes=5)
+                n = self._local_prices(day, t)
+                if n > self.local_count and n > self.card.get("n", 0):
+                    self.local_count = n
+                    self._close(False)
+                    self._send()
+                    return
+            if self.cfg["network"] and closeplan50.should(self.plan, day, t):
+                self._plan(closeplan50.begin(self.plan, day, t))
                 self._wide(review=True)
                 self._send()
         except Exception:
             self.issues[CLOSE] = "自动复盘未执行，请检查本地存储或手动刷新"
+            try:
+                self._retry(WIDE)
+            except Exception:
+                self.b.services.record_error(self.issues[CLOSE])
             self._send()
+
+    def _local_prices(self, day, t):
+        return sum(stock(c) and daily50._close(q, day, t, False) for c, q in self.b.core.q.items())
 
     def _quote(self, c):
         q = _merge(self.frame.get("quotes", {}).get(c, {}), self.b.core.q.get(c, {}))
@@ -426,12 +446,30 @@ class Desk:
             name = x.get("name")
             if name not in {*BULK, DETAIL}:
                 raise ValueError("请选择可停止的任务")
+            active = name in self.b.jobs
             self._cancel(name)
+            if active and name in (WIDE, CLOSE) and not self.simulated:
+                day = daily50.due(timing.now())
+                if self.cfg["network"] and (
+                    self.review_after or name == CLOSE or self.plan.get("status") == "running"
+                ):
+                    self._plan(closeplan50.stopped(self.plan, day))
+                if name == CLOSE:
+                    self.redo = None
+                    self.requested = day
             if name == WIDE:
                 self.review_after = False
             if name == DETAIL:
                 self.sections = {k: v if v != "请求中" else "已停止" for k, v in self.sections.items()}
             self.issues[name] = "更新已停止，保留已完成的资料"
+        elif op == "cancelRetry50":
+            if (
+                self.simulated
+                or self.plan.get("status") != "retry"
+                or self.plan.get("day") != daily50.due(timing.now())
+            ):
+                raise ValueError("当前没有待补查的收盘任务")
+            self._plan(closeplan50.stopped(self.plan, self.plan["day"]))
         elif op == "schedule50":
             if self.simulated or any(type(x.get(k)) is not bool for k in ("network", "enabled")):
                 raise ValueError("请在联网行情中选择复盘方式")
@@ -440,6 +478,8 @@ class Desk:
             self.cfg = cfg
             self.requested = ""
             if not cfg["network"]:
+                if self.plan.get("status") in ("running", "retry"):
+                    self._plan(closeplan50.stopped(self.plan, self.plan["day"]))
                 if self.review_after:
                     self._cancel(WIDE)
                 self.review_after = False
@@ -549,6 +589,8 @@ class Desk:
             finance28._save(self.db, extra["reports"])
         saved, note = daily50.record(self.db, report, got)
         self.card = daily50.digest(saved)
+        if report["online"] and self.cfg["network"]:
+            self._plan(closeplan50.after(self.plan, saved, timing.now()))
         return f"{saved['day']} · {note} · {saved['market']['n']:,} 只收盘样本"
 
     def receive(self, name, event, arg, token):
@@ -580,6 +622,7 @@ class Desk:
             self.b.jobs.pop(name, None)
             self.progress.pop(name, None)
             if event == "error":
+                self._retry(name)
                 self.issues[name] = str(arg)[:220]
                 if name == WIDE:
                     self.review_after = False
@@ -592,6 +635,8 @@ class Desk:
                     self.review_after = False
                     if timing.phase(timing.now()) in (timing.CLOSED, timing.PREVIOUS):
                         self._close(True)
+                    else:
+                        self._retry(WIDE)
             elif name == CLOSE:
                 extra["reviewNote50"] = self._received_close(arg)
             elif name == DETAIL:
@@ -623,5 +668,9 @@ class Desk:
             self.issues[name] = (
                 str(exc)[:150] if isinstance(exc, ValueError) else "任务未完成，请检查资料与磁盘空间"
             )
+            try:
+                self._retry(name)
+            except Exception:
+                self.issues[name] = "无法保存自动复盘状态，请检查磁盘空间或手动更新"
             self.b.services.record_error(self.issues[name])
             self._send(workChanged50=name)

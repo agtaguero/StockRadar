@@ -8,14 +8,16 @@
   const pnl=v=>api().hideBalance()?'••••':delta(v,' 元');
   const helper=(topic)=>go('manual41','使用说明','link',{topic});
   function config(s){
-    const cfg=s.data.badge.config;
+    const {config:cfg,plan={}}=s.data.badge;
     if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('mode','切换联网','btn','database'));
     const mode=cfg.enabled?(cfg.network?'full':'local'):'off';
     const desc={local:'应用开启或驻留托盘时，每个交易日 15:05 先按本地数据复盘。重新打开会检查最近收盘。',
       full:'15:05 先用本地记录复盘，随后下载沪深清单、报价，并补充部分财报与日线。完全退出期间无法更新。',
       off:'自动复盘已关闭。可手动用本地数据生成，或选择联网更新收盘。'};
+    const next=cfg.enabled?(plan.upcoming?'下次本地复盘 '+plan.upcoming.slice(0,16):'下一交易日待核验，请到数据中心查看日历'):'';
+    const state=cfg.enabled?line(note([next,plan.message].filter(Boolean).join(' · ')),plan.retry?btn('noRetry','取消本次补查','btn'):''):'';
     return `<div class="w50-plan">${line('<b>自动复盘</b>',tabs('schedule',{local:'本地',full:'本地与全市场',off:'关闭'},mode))}
-       ${note(desc[mode])}${s.confirm?warn('启用后，交易日收盘会访问公开行情、个股日线和财报接口。首次可能耗时数分钟，可随时取消。不调用模型。')+
+       ${note(desc[mode])}${state}${s.confirm?warn('启用后，交易日收盘会访问公开行情、个股日线和财报接口。首次可能耗时数分钟。如覆盖不足，最多再补查两次，分别间隔 5 分钟和 20 分钟。可以取消，不调用模型。')+
          line(btn('accept','开启全市场收盘','primary')+btn('cancel','取消')):''}</div>`;
   }
   function picker(s){
@@ -163,6 +165,9 @@
           b=await api().call('schedule50',{enabled:a==='accept'||v!=='off',network:a==='accept'});
           s.confirm=false;
           s.actionNote='已保存自动复盘设置';
+        }else if(a==='noRetry'){
+          b=await api().call('cancelRetry50',{});
+          s.actionNote='本次不再自动补查，下个交易日仍按设置复盘';
         }else if(a==='supply'){s.bars=false;s.supplementNote='';b=await api().call('deepenBars50',{confirm:true,scope:v});}
         else if(a==='collect'){s.deep=false;s.supplementNote='';b=await api().call('deepen50',{confirm:true});}
         else if(a==='stop50')b=await api().call('stopWork50',{name:v});
