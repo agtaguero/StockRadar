@@ -38,7 +38,7 @@
     const local=p.id==='ollama', custom=p.id==='compatible';
     const disabled=s.busy||s.saving;
     return `<section class="panel m29-settings">
-      <div class="m29-head"><h2>${icon('settings')} 模型服务</h2>${tag(local?'仅本机':'逐次确认',local?'good':'wait')}</div>
+      <div class="m29-head"><h2>${icon('settings')} 模型服务</h2>${tag(local?'仅本机':'需授权',local?'good':'wait')}</div>
       <div class="m29-choices" role="group" aria-label="模型服务">
         ${providers.map(item=>`<button type="button" data-m29="provider" data-id="${item.id}"
           aria-pressed="${p.id===item.id}" ${disabled?'disabled':''}>${esc(item.name)}</button>`).join('')}
@@ -53,7 +53,7 @@
         `<div>对话地址<code>${esc(f.endpoint)}</code></div>`}
       ${credentials(s,p)}
       <label class="m29-check"><input id="m29-enabled" type="checkbox" ${f.enabled?'checked':''} ${disabled?'disabled':''}>
-        ${local?'启用本机 Ollama':'我信任此地址，允许本次会话在逐次确认后发送至此服务'}</label>
+        ${local?'启用本机 Ollama':'我信任此地址，允许在本次会话内逐次确认或为云端操盘单独授权'}</label>
       <div class="m29-actions">${button('save',icon('save')+'保存设置','primary',disabled)}
         ${button('reload','撤销修改','link',disabled||!s.dirty)}
         ${s.data.enabled&&s.data.cloud?button('clear','关闭授权并清除会话密钥','link',s.saving):''}</div>
@@ -78,13 +78,13 @@
   function markup(){
     const s=state;
     if(!s.data)return `<div class="empty">${esc(s.error||'正在读取模型设置…')}${s.error?button('reload','重试'):''}</div>`;
-    return `<div class="m29-head">${button('back',icon('undo')+'返回 AI 投研助手','link')}
+    return `<div class="m29-head">${button('back',icon('undo')+(s.fromCloud?'返回云端 AI 操盘':'返回 AI 投研助手'),'link')}
        <small>当前生效 · ${s.data.enabled?esc(s.data.providerName):'未启用模型'}</small></div>
       <div class="m29-columns">${editor(s)}
        <div class="m29-side"><div id="m29-check">${checkPanel(s)}</div>
         <section class="panel m29-policy"><h2>${icon('tools')} 隐私与使用</h2>
          <p>优先使用本机 Ollama。云端和其他兼容服务需要单独授权，重启或切换行情库后授权失效。</p>
-         <p>仅在确认测试或生成时发送消息。请核对目标地址、服务商的数据保留规则和费用。</p>
+         <p>测试与投研生成逐次确认。云端 AI 操盘还需在实验页单独授权，之后按本轮上限自动请求。更改设置会暂停运行中的云端实验。</p>
          <p>密钥不会写入数据库。可使用专用环境变量，关闭授权不会修改系统环境。</p>
         </section></div></div>`;
   }
@@ -106,7 +106,7 @@
   }
 
   window.model29Page=()=>`<div id="m29-root">${markup()}</div>`;
-  window.enterModel29=()=>{window.resetModel29();draw();load(state);};
+  window.enterModel29=(x={})=>{window.resetModel29();state.fromCloud=x.from==='cloud50';draw();load(state);};
   window.receiveModel29=msg=>{
     if(!msg.modelTestResult29)return;
     const r=msg.modelTestResult29;
@@ -129,11 +129,11 @@
     const btn=e.target.closest('#m29-root [data-m29]');
     if(!btn)return;
     const s=state,k=btn.dataset.m29;
-    if(k==='back')return ui().navigate('ai29');
+    if(k==='back')return ui().navigate(s.fromCloud?'cloud50':'ai29');
     if(s.saving||(k==='provider'&&btn.dataset.id===s.form.provider))return;
     s.error=s.note='';
     try{
-      if(k==='reload')return window.enterModel29();
+      if(k==='reload')return window.enterModel29({from:s.fromCloud?'cloud50':''});
       if(k==='provider'){
         const p=s.data.providers.find(item=>item.id===btn.dataset.id);
         s.form={provider:p.id,model:p.model,endpoint:p.endpoint,auth:p.id==='ollama'?'none':'memory',enabled:false};

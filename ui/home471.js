@@ -36,6 +36,23 @@ window.makeHomeCards471 = function(deps) {
       s.input.setAttribute('aria-activedescendant',el.id);
     }
   }
+  function cached(s,data,needed){
+    const stamp=data.workBadge50?.scope?.observed;
+    const key=needed&&stamp&&s.term&&data.mode==='live'?stamp+' '+s.term:'';
+    if(s.key!==key){
+      s.key=key;s.more=[];
+      clearTimeout(s.timer);
+      if(key)s.timer=setTimeout(async()=>{
+        try{
+          const d=await call('market50',{term:s.term});
+          if(key!==s.key||!s.root.isConnected||state().mode!==data.mode)return;
+          s.more=d.rows.filter(r=>r.price&&!quote(r.code)).slice(0,4);
+          draw(s);
+        }catch{/* Keep the immediate local matches available if the market cache is busy. */}
+      },90);
+    }
+    return s.more||[];
+  }
   function draw(s) {
     if (s.draft) return;
     const {op,term} = s;
@@ -48,6 +65,9 @@ window.makeHomeCards471 = function(deps) {
     // Make a matching holding editable even if many other names start the same way.
     const preferred = !term || rule(op) ? [] : rows.map(p=>quote(p.code)).filter(Boolean).slice(0,4);
     const candidates = term ? [...new Set([...preferred,...StockInput.find(stocks(),term,null,4)])] : [];
+    for(const q of cached(s,data,candidates.length<3)){
+      if(!quote(q.code))candidates.push(q);
+    }
     s.codes = candidates.slice(0,3).map(q=>q.code);
     const choices = candidates.slice(0,3).map(q=>{
       const held = data.positions.some(p=>p.code===q.code);
@@ -65,9 +85,9 @@ window.makeHomeCards471 = function(deps) {
     const paging = rule(op) && pages>1 ? `<span class="home-pages">
       <button type="button" data-home-step="-1" ${s.page?'':'disabled'}>上一页</button>
       ${s.page+1}/${pages}<button type="button" data-home-step="1" ${s.page+1<pages?'':'disabled'}>下一页</button></span>` : '';
-    const load = data.mode==='live' && StockInput.marketCode(term) && !quote(term);
+    const load = data.mode==='live' && StockInput.marketCode(term) && !quote(term)&&!s.codes.includes(term);
     const hint = load ? `<button class="link" data-a="load" data-v="${term}">联网查询 ${term}</button>`
-      : !stocks().length ? '请先在行情中心加载股票'
+      : !stocks().length&&!choices ? '请先在沪深行情更新股票'
       : candidates.length>3 ? '继续输入缩小范围' : !choices && !rows.length ? '请换名称、代码或简拼' : '';
     replace(s.status,term ? `<span>${status}</span>${paging || (hint ? `<span>${hint}</span>` : '')}` : '');
     replace(s.summary,term && !rows.length ? '' : rule(op)
@@ -78,8 +98,20 @@ window.makeHomeCards471 = function(deps) {
     const p = state().positions.find(p=>p.code===code);
     return p && [p.cost,p.qty].join('/');
   }
-  function begin(s, code) {
-    if (!s.codes.includes(code) || !quote(code) || s.draft) return;
+  async function begin(s, code) {
+    if (!s.codes.includes(code) || s.adopting || s.draft) return;
+    if(!quote(code)){
+      if(!s.more?.some(q=>q.code===code))return;
+      const term=s.term,mode=state().mode;
+      s.adopting=true;
+      try{
+        const r=await call('adopt50',{code});
+        if(r.state.mode!==mode||mode!==state().mode||term!==s.term||!s.root.isConnected)return;
+        update(r.state);
+      }catch(err){toast(err.message);return;}
+      finally{s.adopting=false;}
+      if(!quote(code)||s.draft||!s.root.isConnected)return;
+    }
     const body = editor(s.op,code,null,true);
     if (!body) return;
     s.draft = {code, position:position(code)};

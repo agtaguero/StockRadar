@@ -1,0 +1,157 @@
+"""Operate the new overview cards, paged market and daily screens on an isolated desktop."""
+
+from contextlib import ExitStack
+from time import sleep
+from unittest.mock import patch
+
+from desktop_kit import offline_libraries, run
+from test_cloud50 import SYMBOLS
+from test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
+
+import main
+from radar import core, dossier50, feeds, market50, research50, timing
+
+STOCKS = {c: "示例股票" + c for c in SYMBOLS}
+STOCKS.update({S: "贵州茅台", P: "平安银行", "600000": "浦发银行", "600010": "包钢股份"})
+DEPTH = {
+    side: [dict(price=round(10.3 + sign * (i + 1) / 100, 2), qty=1100 * (i + 1)) for i in range(5)]
+    for side, sign in (("bids", -1), ("asks", 1))
+}
+PUBLIC = dict(names=STOCKS, day=DATE, complete=True, warning="", source="新浪全 A 清单")
+
+
+def market(*args):
+    return dict(
+        snapshot(*(quote(c, name=n) for c, n in STOCKS.items())),
+        complete=True,
+    )
+
+
+def part(k, c, *_):
+    if k == "quote":
+        return quote(c, name=STOCKS[c], depth=DEPTH)
+    if k == "finance":
+        return dict(rows=[report(c)], partial=[])
+    if k == "company":
+        sleep(0.4)  # several independent bridge messages arrive while the query is being typed
+        return dict(
+            code=c,
+            full="沪深示例公司",
+            business="测试 <script>坏标题</script>",
+            source="示例",
+            observed=DATE + " 15:00:00",
+            industry="食品饮料",
+        )
+    if k == "news":
+        return dict(
+            code=c,
+            time=DATE + " 15:00:00",
+            rows=[
+                dict(
+                    code=c,
+                    date=DATE,
+                    at=DATE + " 14:00:00",
+                    source="测试接口",
+                    title="演示公告 <img src=x>",
+                    kind="公司公告",
+                )
+            ],
+        )
+    if k == "stock":
+        return [flow(c)]
+    if k == "bars":
+        return series()
+    raise feeds.FeedError("本项暂时无法连接")
+
+
+with ExitStack() as stack:
+    for m in (main, core, feeds, timing):
+        stack.enter_context(patch.object(m, "now", return_value=D))
+    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series()))
+    stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
+    stack.enter_context(patch.object(market50, "fetch", side_effect=market))
+    stack.enter_context(patch.object(dossier50, "_part", side_effect=part))
+    stack.enter_context(
+        patch.object(
+            research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+        )
+    )
+    run(
+        "work50",
+        r"""
+await until(()=>RadarUI.state().workBadge50?.close?.n,'demo review');
+await shot('home');
+for(const id of ['market50','review50','ideas50','cloud50'])check(q('#workbench50 [data-v="'+id+'"]'),id);
+await click('#workbench50 [data-v=review50]');await ready('review50');await shot('demo-review');
+await open('ideas50');
+for(const k of ['short','swing','long']){
+  await act('horizon',k);
+  check(q('.w50-candidate')&&visible().includes('主要风险'),'demo ideas '+k);
+  await shot('demo-'+k);
+}
+await open('profile50',{code:'600519'});await shot('demo-profile');
+await act('kind','report');await shot('demo-report');
+await open('market50');check(q('main tbody tr'),'demo market');
+await click('main [data-compare50="300308"]');
+await click('main [data-compare50="300502"]');
+await act('compare');await ready('profile50');
+check(visible().includes('横向对照'),'compare');await shot('compare');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
+await until(()=>RadarUI.live()&&!q('#shell').inert);
+await open('review50');check(!q('.w50-candidate'),'no demo bleed');await shot('empty');
+await act('schedule','full');check(q('main [data-do=accept]'),'network opt-in');
+await act('accept');check(RadarUI.state().workBadge50.config.network,'auto enabled');
+await open('market50');await act('wide');
+await until(()=>all('main tbody tr').length===30,'quote page');
+check(RadarUI.state().quotes.length<10,'bulk list stays out of the core state');
+await shot('market');
+await act('page','174');check(all('main tbody tr').length===20,'last page');
+const input=q('main [name=search50]');
+input.focus();enter('search50','gzmt');
+await until(()=>all('main tbody tr').length===1&&q('main tbody').innerText.includes('贵州茅台'));
+check(document.activeElement===input,'search field stable');await shot('matches');
+await click('main [data-op=star]');await until(()=>visible().includes('已自选'),'watch saved');
+await click('main [data-op=position]');await until(()=>q('form[data-form=position]'));
+field('#overlay [name=cost]','9');field('#overlay [name=qty]','500');
+await click('#overlay .primary');await until(()=>RadarUI.state().positions.some(p=>p.code==='600519'));
+await open('profile50',{code:'600519'});await act('all');
+const lookup=q('main [name=term]');lookup.focus();enter('term','浦发');
+await until(()=>!RadarUI.state().jobs.includes('detail50'),'progress');
+await delay(400);
+check(lookup.isConnected&&lookup.value==='浦发','draft survives section refreshes');
+check(all('.w50-level').length===10,'five levels on each side');
+await shot('book');
+await act('kind','funds');check(visible().includes('本项暂时无法连接'),'degraded data');await shot('funds');
+await act('kind','news');
+check(!q('.w50-news img')&&!q('.w50-copy script')&&visible().includes('<img src=x>'),'escaped data');
+await shot('company');
+enter('term','浦发');await submit('lookup');check(visible().includes('浦发银行'),'lookup in full list');
+RadarUI.navigate('home');await until(()=>q('#home-position-search'));
+const top=q('#query');top.focus();field('#query','payh');
+await until(()=>q('#popup [data-a=cached50]'),'global abbreviation');
+await click('#popup [data-a=cached50]');await ready('profile50');check(visible().includes('平安银行'),'top lookup');
+RadarUI.navigate('home');
+field('#home-position-search','包钢');
+await click('[data-home-card=position] [data-choose-home="600010"]');
+await until(()=>q('form[data-inline-home] [name=qty]'),'use snapshot in overview');
+check(q('form[data-inline-home] [name=code]').value==='600010','correct draft');
+await click('[data-cancel-home]');
+await until(()=>!RadarUI.state().jobs.includes('close50'),'daily supplement');
+await open('review50');await shot('review');check(visible().includes('5,210'),'full close');
+await open('ideas50');
+for(const k of ['short','swing','long']){
+  await act('horizon',k);check(q('.w50-candidate')&&visible().includes('下一步观察'),'live ideas '+k);
+  await shot(k);
+}
+await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'recalculate');
+await until(()=>all('[name=version50] option').length>=2,'version list');
+enter('version50','1');await until(()=>q('[name=version50]')?.value==='1'&&!q('.studio[aria-busy]'));
+await shot('revision');
+await open('review50');await act('schedule','off');
+check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
+""",
+        prepare=offline_libraries,
+        configure=lambda win: win.updater.timer.stop(),
+        timeout=120000,
+    )

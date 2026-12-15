@@ -1,0 +1,171 @@
+/* First publications are immutable. A refreshed version and its later observations stay distinct. */
+(() => {
+  'use strict';
+  const {api,e,n,delta,note,warn,status,btn,go,line,tabs,block,empty,select,stats,table,pageTable,register}=Studio;
+  const {head,direct,watch,name,fmt,jobs,apply,stop,progress,preserve}=Work50;
+  const options={short:'短线',swing:'波段',long:'长线'};
+  const money=v=>api().hideBalance()?'••••':n(v);
+  const pnl=v=>api().hideBalance()?'••••':delta(v,' 元');
+  const helper=(topic)=>go('manual41','使用说明','link',{topic});
+  function config(s){
+    const cfg=s.data.badge.config;
+    if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('mode','切换联网','btn','database'));
+    const mode=cfg.enabled?(cfg.network?'full':'local'):'off';
+    const desc={local:'应用开启或驻留托盘时，每个交易日 15:05 先按本地数据复盘。重新打开会检查最近收盘。',
+      full:'15:05 先用本地记录复盘，随后下载沪深清单、报价，并补充部分财报与日线。完全退出期间无法更新。',
+      off:'自动复盘已关闭。可手动用本地数据生成，或选择联网更新收盘。'};
+    return `<div class="w50-plan">${line('<b>自动复盘</b>',tabs('schedule',{local:'本地',full:'本地与全市场',off:'关闭'},mode))}
+       ${note(desc[mode])}${s.confirm?warn('启用后，交易日收盘会访问公开行情、个股日线和财报接口。首次可能耗时数分钟，可随时取消。不调用模型。')+
+         line(btn('accept','开启全市场收盘','primary')+btn('cancel','取消')):''}</div>`;
+  }
+  function picker(s){
+    const d=s.data,r=d.report,b=d.badge,ws=b.progress||{};
+    const disabled=!!(ws.close50||ws.wide50||ws.reports50);
+    const filters=r?select('day50','收盘日',Object.fromEntries(d.days.map(x=>[x.day,x.day])),r.day)+
+      select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
+    const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
+      (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):'');
+    const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
+    return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
+        r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
+        jobs()+(!s.ideas?config(s):'')+
+        (s.actionNote?note(s.actionNote):'')+
+        (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):''),
+      '','w50');
+  }
+  function scope(s){
+    const r=s.data.report,c=r.coverage,issues=Object.entries(c.excluded);
+    const statsRow=stats([['报价样本',fmt(r.market.n),c.listed?`清单 ${fmt(c.listed)} 只`:c.source],
+      ['基础条件通过',fmt(c.eligible),'短线量价范围'],['连续 21 日日线',fmt(c.series),'波段可核对'],
+      ['近期财报',fmt(c.reports),c.target+' 或更新'],['当日资金',fmt(c.flows),'仅补充说明']]);
+    const controls=go('settings','板块范围')+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
+       (api().live()?btn('deep','补齐沪深近期财报','btn','',!!(s.data.badge.progress?.reports50||s.data.badge.progress?.close50||s.data.badge.progress?.wide50)):'');
+    return block('数据范围',statsRow+
+      note('主板'+(c.growth?'、创业板':'')+(c.tech?'、科创板':'')+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.online?'联网补充':'本地复盘')}`)+
+      (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
+      (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。其余使用本地已确认数据。内部评分只在各自样本内比较。'):'')+
+      (s.deep?warn('按沪深清单分批查询当期未收齐的公开财报，每批不超过 20 只，首次可能需要数分钟。可停止并续传。')+
+         line(btn('collect','开始补齐','primary')+btn('cancel','取消')):''),
+       controls,'w50');
+  }
+  const split=(a,b)=>`<div class="w50-split">${a}${b}</div>`;
+  const rows=(list,blank)=>table(['股票','收盘','涨跌幅','成交 / 亿'],list.map(r=>[name(r),n(r.price),delta(r.change),n(r.amountYi)]),blank);
+  function summary(s){
+    const r=s.data.report,m=r.market,p=r.personal;
+    const body=stats([['上涨',`<span class="up">${fmt(m.up)}</span>`,'占比 '+n(m.ratio,1)+'%'],['平盘',fmt(m.flat)],['下跌',`<span class="dn">${fmt(m.down)}</span>`],
+        ['中位涨跌',delta(m.median)],['样本成交额',fmt(m.totalYi)+' 亿']])+
+      `<div class="w50-breadth" role="img" aria-label="涨跌分布"><i style="width:${100*m.up/m.n}%"></i><i style="width:${100*m.flat/m.n}%"></i><i style="width:${100*m.down/m.n}%"></i></div>`+
+      `<div class="w50-indices">${m.indexes.map(r=>`<div><small>${e(r.name)}</small><b>${n(r.price)}</b>${delta(r.change)}</div>`).join('')}</div>`+
+      note(Object.entries(m.sources).map(([src,count])=>src+' '+fmt(count)+' 只').join('　'));
+    const list=`<ul class="w50-list">${r.notes.map(item=>`<li>${e(item)}</li>`).join('')}</ul>`;
+    const mine=stats([['持仓市值',money(p.subtotal),`已核价 ${p.count-p.missingN} / ${p.count} 只`],
+      ['当日参考盈亏',pnl(p.dayPnl),`可比 ${p.dayCount} 只`],['持仓浮盈亏',pnl(p.floating),'相对手工成本'],
+      ['自选异动',p.unusual+' 只',`涨跌幅绝对值 ≥ 3%`],['触发监测',p.alerts+' 条']])+
+      (p.missingN?warn(`${p.missingN} 只股票缺收盘或持仓已变，未纳入估值。${p.missing.join('、')}`):'')+
+      (p.holdings.length?pageTable(s,'holds',['股票','收盘','日涨跌','持仓市值','权重','当日参考','浮盈亏','说明'],p.holdings,
+          h=>[name(h),n(h.price),delta(h.change),money(h.value),api().hideBalance()?'•••':n(h.weight,1)+'%',pnl(h.dayPnl),pnl(h.floating),e(h.status||'—')],'',8):'')+
+      note('按生成时的持仓与成本估算，剔除当日有变动的参考盈亏。这里不包含成交费用或实际买卖记录。');
+    const select=s.mov||'liquid';
+    return block(m.trend,body,status(r.demo?'模拟样本':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
+      block('复盘要点',list,go('cockpit35','记录明日计划','link',{tab:'after'}),'w50')+
+      block('我的组合',mine,go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
+      split(block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'),
+       block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+scope(s);
+  }
+  function candidate(r,i){
+    const c=e(r.code),f=r.follow;
+    const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
+      r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
+    const observed=f?line(note(f.day+' · '+f.source+' · 后续收盘 '+n(f.price)),f.issue?status(f.issue,'wait'):
+      `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
+    return `<section class="panel w50 w50-candidate">
+      <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
+        <div class="w50-tagged">${status(r.board)}${r.industry?status(r.industry):''}</div>
+        <div class="grow"></div><strong>${n(r.price)}</strong>${delta(r.change)}<b class="w50-grade">${n(r.grade,1)} 分</b></div>
+      <div class="w50-chips">${r.points.map(t=>status(t)).join('')}${r.flowWan!=null?status('主力净额 '+n(r.flowWan)+' 万元'):''}</div>
+      <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
+      ${note(source)}${observed}
+      ${line(note(r.time+' · '+r.source),watch(c)+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
+    </section>`;
+  }
+  function ideas(s){
+    const d=s.data,r=d.report,k=s.horizon,g=r.groups[k],m=d.methods[k];
+    const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].total)]));
+    const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
+    const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
+      `<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
+      note(`在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
+    return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
+       scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
+  }
+  function route(key,isIdeas){
+    let page;
+    const fetchReport=async(s,x={})=>{
+      const r=await api().call('review50',x);
+      s.data=r;
+      apply(r.badge);
+      s.pages={};
+    };
+    page=register(key,{
+      initial:()=>({ideas:isIdeas,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
+      async load(s,x){
+        if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
+        s.confirm=s.deep=false;s.actionNote='';
+        await fetchReport(s,x);
+      },
+      view(s){
+        const r=s.data.report;
+        return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn'))):
+          s.ideas?ideas(s):summary(s));
+      },
+      async action(s,a,v){
+        s.actionNote='';
+        if(a==='horizon'){s.horizon=v;return;}
+        if(a==='moves'){s.mov=v;return;}
+        if(a==='cancel'){s.deep=s.confirm=false;return;}
+        if(a==='deep'){s.deep=true;return;}
+        if(a==='schedule'&&v==='full'){s.confirm=true;return;}
+        let b;
+        if(a==='accept'||a==='schedule'){
+          b=await api().call('schedule50',{enabled:a==='accept'||v!=='off',network:a==='accept'});
+          s.confirm=false;
+          s.actionNote='已保存自动复盘设置';
+        }else if(a==='collect'){s.deep=false;b=await api().call('deepen50',{confirm:true});}
+        else if(a==='stop50')b=await api().call('stopWork50',{name:v});
+        else b=await api().call('refreshClose50',{online:a==='online'});
+        apply(b);s.data.badge=b;
+      },
+      receive(s,msg,draw,work,root){
+        if(!root()||!s.data)return;
+        progress(root,msg);
+        if(!msg.workBadge50||!['wide50','cache50','close50','reports50',undefined].includes(msg.workChanged50))return;
+        clearTimeout(s.refresh);
+        const refresh=async()=>{
+          if(!root()||s!==page.state())return;
+          if(s.busy){s.refresh=setTimeout(refresh,100);return;}
+          const seq=s.seq;
+          try{
+            const d=await api().call('review50',msg.workChanged50==='close50'?{}:{day:s.data.report?.day,revision:s.data.report?.revision});
+            if(s.seq!==seq||s.busy||!root()||s!==page.state())return;
+            s.data=d;s.actionNote=msg.reviewNote50||msg.reportNote50||s.actionNote;
+            preserve(root,draw);
+          }catch(err){api().toast(err.message);}
+        };
+        s.refresh=setTimeout(refresh,95);
+      }
+    });
+    document.addEventListener('change',ev=>{
+      const t=ev.target;
+      if(!page.root()?.contains(t)||!['day50','version50'].includes(t.name))return;
+      const s=page.state();
+      const x={day:t.name==='day50'?t.value:s.data.report.day};
+      if(t.name==='version50')x.revision=Number(t.value);
+      s.actionNote='';
+      page.work(owner=>fetchReport(owner,x));
+    });
+    return page;
+  }
+  route('review50',false);
+  route('ideas50',true);
+})();

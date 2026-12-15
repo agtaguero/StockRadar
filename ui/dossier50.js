@@ -1,0 +1,201 @@
+/* Section failures are local. Keep the lookup field and the selected tab alive during downloads. */
+(() => {
+  'use strict';
+  const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=Studio;
+  const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=Work50;
+  const categories={trend:'走势与盘口',report:'财务估值',funds:'资金与两融',news:'公司与公告'};
+  const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',margin:'两融',dragon:'龙虎榜'};
+  const unit=(v,suffix='',d=2)=>v==null?'—':n(v,d)+suffix;
+  const change=(v,scale=1)=>v==null?'—':delta(v/scale,'');
+  const yi=v=>v==null?'—':n(v/1e8);
+  const percent=v=>unit(v,'%');
+  const source=(r,label='报告期')=>!r?.period?'尚无 '+label+' 资料':
+    label+' '+r.period+(r.notice?' · '+r.notice+' 披露':'')+' · '+r.source+(r.observed?' · '+r.observed+' 取得':'');
+  const quoteStamp=q=>q.price?[q.time||'日期未知',q.source,q.quality].filter(Boolean).join(' · '):'暂无有效报价';
+  const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
+  const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
+  function lookup(){
+    return form('lookup',`<input name="term" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
+        submit('查找',false,'btn')+go('market50','沪深行情')+go('star','我的自选'),'w50-lookup');
+  }
+  function compare(d){
+    const entries=[
+      ['所属板块',r=>e(r.board)],['行业',r=>e(r.industry||'—')],['最新价',r=>n(r.quote.price)],['涨跌幅',r=>delta(r.quote.change)],
+      ['行情时间',r=>e(r.quote.time||'—')],['来源与状态',r=>e([r.quote.source,r.quote.quality].filter(Boolean).join(' · ')||'缺报价')],
+      ['成交额 / 亿',r=>yi(r.quote.amount)],['换手率',r=>percent(r.quote.turnoverPct)],['总市值 / 亿',r=>n(r.quote.capYi)],
+      ['日线截止日',r=>e(r.tech.seriesDay||'—')],['近 5 日涨跌',r=>delta(r.tech.pct5)],['近 20 日涨跌',r=>delta(r.tech.pct20)],
+      ['距 60 日高点',r=>delta(r.tech.drawdown60)],['主力净额 / 万',r=>change(r.flows.stock[0]?.main,1e4)],
+      ['资金日',r=>e(r.flows.stock[0]?.day||'—')],['报价 PE',r=>n(r.quote.peHint)],['报价 PB',r=>n(r.quote.pbHint)],
+      ['估值日',r=>e(r.finance.latest.value.period||'—')],['PE · TTM',r=>n(r.finance.metrics.pe)],['PB · MRQ',r=>n(r.finance.metrics.pb)],
+      ['报告期',r=>e(r.finance.latest.report.period||'—')],['加权 ROE',r=>percent(r.finance.metrics.roe)],
+      ['营收同比',r=>delta(r.finance.metrics.revenueGrowth)],['归母净利同比',r=>delta(r.finance.metrics.profitGrowth)],
+      ['经营现金流 / 亿',r=>yi(r.finance.metrics.cashflow)],['资产负债率',r=>percent(r.finance.metrics.debt)],
+      ['毛利率',r=>percent(r.finance.metrics.margin)],['风险与缺项',r=>note(r.flags.join(' · ')||'暂无标记')],
+      ['操作',r=>r.quote.price?watch(r.code):go('profile50','查看资料','link',{code:r.code})]
+    ];
+    return block('横向对照',note('按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
+      table(['指标',...d.items.map(name)],entries.map(([k,get])=>[e(k),...d.items.map(get)])),go('market50','返回选择','btn'),'w50 w50-compare');
+  }
+  function mast(d){
+    const q=d.quote,c=d.code,active=d.active===c;
+    const badge=d.demo?'模拟收盘':q.quality;
+    const commands=d.demo?api().btn('mode','切换联网','btn','database'):
+      active?btn('stop50','停止更新','btn','detail50'):
+      btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
+    const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+
+      direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):'';
+    const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误/.test(v)?'wait':'')).join('');
+    const trace=state?`<details class="w50-sources" ${active?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
+    return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
+      line(`<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}
+        ${status(badge||'待更新',/过期|未知/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`,shortcuts)+
+      pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],['成交额 / 亿',yi(q.amount)],
+        ['成交量 / 万股',q.volume==null?'—':n(q.volume/1e4)],['换手率',percent(q.turnoverPct)],['流通市值 / 亿',n(q.floatCapYi)],
+        ['总市值 / 亿',n(q.capYi)],['报价 PE / PB',n(q.peHint)+' / '+n(q.pbHint)]])+
+      jobs(['detail50','viewport50'])+trace+
+      (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
+         !d.active&&!d.sections.quote?note('查看时按自动刷新设置跟踪本股行情。补充全部资料会访问公开数据源，各项完成后分别展示。'):'')+
+      (d.flags.length?`<div class="w50-chips">${d.flags.map(t=>status(t,'wait')).join('')}</div>`:''),
+      '','w50 w50-mast');
+  }
+  function graph(d,span){
+    const rows=d.chart.slice(-span);
+    if(rows.length<2)return empty('可用日线不足。联网后可在上方补充全部资料。');
+    const closes=rows.map(r=>r.close),lo=Math.min(...closes),hi=Math.max(...closes),range=hi-lo||1;
+    const x=i=>+(i*760/(rows.length-1)).toFixed(2),y=v=>hi===lo?90:+(8+(hi-v)*160/range).toFixed(2);
+    const path=rows.map((r,i)=>`${x(i)},${y(r.close)}`).join(' '),half=380/(rows.length-1);
+    return `<div class="w50-curve" role="img" aria-label="近 ${rows.length} 根日线收盘价，最低 ${n(lo)}，最高 ${n(hi)}">
+      <div><b>${n(hi)}</b><b>${n((hi+lo)/2)}</b><b>${n(lo)}</b></div>
+      <svg viewBox="0 0 760 178" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="fade50" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#529dff" stop-opacity=".26"/>
+          <stop offset="1" stop-color="#529dff" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0 8h760M0 88h760M0 168h760" stroke="var(--line)" stroke-dasharray="5 4"/>
+        <polygon fill="url(#fade50)" points="0,178 ${path} 760,178"/>
+        <polyline fill="none" points="${path}" stroke="var(--blue)" stroke-width="1.9" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+        ${rows.map((r,i)=>`<rect x="${x(i)-half}" y="0" width="${half*2}" height="178"><title>${e(r.day)} · 收盘 ${n(r.close)} · 成交 ${fmt(r.volume)} 股</title></rect>`).join('')}
+      </svg>
+      <small>${e(rows[0].day)}</small><small>${e(rows.at(-1).day)}</small></div>`+
+      note(`${d.barSource} · 未复权收盘价 · ${rows.length} 根日线 · 停牌或缺日可能不连续`);
+  }
+  function book(q){
+    const sides=q.depth;
+    if(!sides)return empty('当前报价未附盘口。联网后可点刷新盘口，部分来源仅返回价格。');
+    const max=Math.max(1,...sides.asks.map(x=>x.qty),...sides.bids.map(x=>x.qty));
+    const show=(side,k)=>side.map(({price,qty},i)=>`<div class="w50-level"><small>${k}${i+1}</small>
+      <b class="${price>q.prev?'up':price<q.prev?'dn':''}">${n(price)}</b>
+      <span style="--qty:${qty/max*100}%">${fmt(qty)}</span></div>`);
+    return `<div class="w50-book">${show(sides.asks,'卖').reverse().join('')}<hr>${show(sides.bids,'买').join('')}</div>`+
+      note('数量单位为股 · '+quoteStamp(q));
+  }
+  function trend(d,s){
+    const t=d.tech;
+    const info=pairs([5,10,20,60].map(k=>[`${k} 日涨跌`,delta(t['pct'+k])])
+      .concat([5,10,20,60].map(k=>[`MA${k}`,n(t['ma'+k])])));
+    return `<div class="w50-trend">${block('收盘走势',graph(d,s.span)+info+
+        note(t.seriesDay?`最近连续有效日线截至 ${t.seriesDay} · 当日成交量 / 前 5 日均量 ${n(t.volRatio)} · 距 60 日最高收盘 ${percent(t.drawdown60)}`:'最近收盘缺有效日线，暂不计算指标。')+
+        evidence(d,'bars'),tabs('span',{'20':'20 日','60':'60 日','120':'120 日'},s.span),'w50')}
+      ${block('五档盘口',book(d.quote)+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`;
+  }
+  function financial(d){
+    const f=d.finance,m=f.metrics,l=f.latest,p=f.peers;
+    return block('经营与盈利能力',note(source(l.report))+
+      pairs([['加权 ROE',percent(m.roe)],['营收同比',delta(m.revenueGrowth)],['归母净利同比',delta(m.profitGrowth)],['资产负债率',percent(m.debt)],
+        ['经营现金流 / 亿',yi(m.cashflow)],['毛利率',percent(m.margin)],['毛利率同比',delta(m.marginChange,' 个百分点')]])+
+      table(['报告期','披露日期','加权 ROE','营收同比','归母净利同比','毛利率','经营现金流 / 亿','来源'],
+        f.trend.map(r=>[e(r.period),e(r.notice||'—'),percent(r.roe),delta(r.revenueGrowth),delta(r.profitGrowth),percent(r.margin),yi(r.cashflow),e(r.source)]),'暂无已披露财报')+
+      note('财报为年初至报告期末累计，ROE 未年化。')+evidence(d,'finance'),go('finance28','财务明细','link',{code:d.code}),'w50')+
+      block('行业估值',note(source(l.value,'估值日'))+pairs([['PE · TTM',n(m.pe)],['同行 PE 中位',n(p.pe.median)],['PB · MRQ',n(m.pb)],['同行 PB 中位',n(p.pb.median)]])+
+        note(`可比 PE ${p.pe.n} 家 · PB ${p.pb.n} 家。仅同日、同源及同行业正值样本，报价栏 PE 和 PB 口径可能不同。`),'','w50')+
+      block('股东与机构',stats([['股东户数',fmt(m.holders),source(l.holders,'统计日')],['机构持流通股比例',percent(m.institution),source(l.institution)]])+
+        line(note('与上期相比'),`股东户数 ${delta(m.holderChange)}　机构占比 ${delta(m.institutionChange,' 个百分点')}`)+
+        (l.forecast.forecast?`<div class="w50-copy">${e(l.forecast.forecast)}${note(source(l.forecast,'预告期'))}</div>`:note('未取得业绩预告。')),'','w50');
+  }
+  function funds(d){
+    const {stock,margin,dragon}=d.flows;
+    return block('资金流向 · 万元',
+      table(['交易日','主力净额','大单','超大单','连续流入','5 日净额','来源'],stock.map(r=>[e(r.day),change(r.main,1e4),change(r.big,1e4),change(r.super,1e4),
+        unit(r.streak,' 日',0),change(r.net5,1e4),e(r.source)]),'未取得个股资金记录')+note('主力资金按数据源对成交单的划分估算。连续流入需有连续交易日样本。')+
+        evidence(d,'stock'),go('funds28','查看资金明细','link',{code:d.code}),'w50')+
+      block('融资融券 · 万元',table(['交易日','融资余额','融资变化','融券余额','融券变化','来源'],margin.map(r=>[e(r.day),n(r.finance/1e4),change(r.df,1e4),r.short==null?'—':n(r.short/1e4),change(r.ds,1e4),e(r.source)]),'暂无融资融券资料')+evidence(d,'margin'),'','w50')+
+      block('龙虎榜 · 万元',table(['交易日','买入','卖出','净买入','原因','来源'],dragon.map(r=>[e(r.day),n(r.buy/1e4),n(r.sell/1e4),change(r.net,1e4),note(r.reason),e(r.source)]),
+        '暂无本地龙虎榜记录，是否上榜请以交易所为准。')+evidence(d,'dragon'),'','w50');
+  }
+  function company(d){
+    const m=d.company,rows=d.news.rows||[];
+    const desc=m.full?pairs([['行业',e(m.industry||'—')],['所在地',e(m.province||'—')],['成立日期',e(m.founded||'—')],['上市日期',e(m.listed||'—')]])+
+      `<div class="w50-copy">${e(m.business||'暂无主营业务描述')}</div>`+
+      (m.intro?`<details><summary>公司简介</summary><div class="w50-copy">${e(m.intro)}</div></details>`:'')+note(m.source+' · '+m.observed+' 取得'):
+      note(d.demo?'合成样本不含上市公司介绍。':'当前没有公司资料，联网后可在上方补充。');
+    const events=rows.length?rows.map(r=>`<article class="w50-news"><div>${status(r.kind)}${e(r.title)}</div>
+       ${note(`${r.at?'发布 '+r.at+' · ':''}公告日 ${r.date} · ${r.source}`)}</article>`).join('')+note('获取于 '+d.news.time):empty('尚未取得公开公告标题');
+    return block(m.full||'公司概况',desc+evidence(d,'company'),'','w50')+
+      block('最近公告',events+evidence(d,'news'),go('events29','公告与事件分析','link',{code:d.code}),'w50')+
+      (d.localFacts.length?block('本地事件记录',d.localFacts.map(r=>`<div class="w50-copy">${e(r.title)}${note('保存于 '+r.day)}</div>`).join(''),'','w50'):'');
+  }
+  function content(s){
+    const d=s.data;
+    if(d.items)return compare(d);
+    if(!d.code)return block('',empty('搜索沪深 A 股，或从行情、自选、推荐中打开个股资料。',go('market50','浏览沪深行情','btn')));
+    const tabs50=tabs('kind',categories,s.kind);
+    const tail={trend,report:financial,funds,news:company}[s.kind](d,s);
+    return mast(d)+line(tabs50,go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
+  }
+  const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};
+  async function load(s,params){
+    const state=api().state(),from=state.watch.find(w=>StockInput.marketCode(w.code));
+    if(!params.code&&!params.codes)params={code:s.data?.code||from?.code||state.quotes.find(q=>StockInput.marketCode(q.code))?.code};
+    const d=await request(params);
+    if(s!==profile.state())return;
+    s.query=params;
+    s.data=d;
+    if(categories[params.kind])s.kind=params.kind;
+    if(profile.root()){
+      if(d.code)follow([d.code],true);
+      else leave();
+    }
+  }
+  const profile=register('profile50',{
+    initial:()=>({kind:'trend',span:'60',query:{}}),
+    load,
+    view:s=>lookup()+`<div class="w50-inner stack">${content(s)}</div>`,
+    async action(s,a,v){
+      if(a==='lookup'){
+        const text=v.term.normalize('NFKC').trim();
+        let code=text;
+        if(!StockInput.marketCode(code)){
+          if(!text)throw Error('请填写名称、代码或拼音首字母');
+          const found=await api().call('market50',{term:text});
+          if(found.total!==1){api().navigate('market50',{term:text});return false;}
+          code=found.rows[0].code;
+        }
+        await load(s,{code});return;
+      }
+      if(a==='span'){s.span=v;return;}
+      if(a==='kind'){s.kind=v;return;}
+      if(a==='stop50')await stop(v);
+      else apply(await api().call('updateProfile50',{code:s.data.code,quick:a==='quick'}));
+      s.data=await request(s.query);
+    },
+    receive(s,msg,draw,work,root){
+      if(!root()||!s.data?.code)return;
+      progress(root,msg);
+      if(!(msg.profileChanged50===s.data.code||msg.viewportChanged50||msg.workChanged50==='detail50'||msg.workChanged50==='reports50'))return;
+      clearTimeout(s.tick);
+      const tick=async()=>{
+        if(!root()||profile.state()!==s||!s.data.code)return;
+        if(s.busy){s.tick=setTimeout(tick,120);return;}
+        const seq=s.seq;
+        try{
+          const d=await request(s.query);
+          if(!root()||s.seq!==seq||s.busy||profile.state()!==s)return;
+          const quick=msg.viewportChanged50&&!msg.profileChanged50&&d.code===s.data.code;
+          if(quick&&d.quote.time===s.data.quote.time&&d.quote.quality===s.data.quote.quality&&d.quote.price===s.data.quote.price&&
+              JSON.stringify(d.quote.depth)===JSON.stringify(s.data.quote.depth))return;
+          s.data=d;
+          Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);});
+        }catch(err){api().toast(err.message);}
+      };
+      s.tick=setTimeout(tick,110);
+    }
+  });
+})();

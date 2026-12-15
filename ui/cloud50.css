@@ -1,0 +1,80 @@
+/* Trading authority and public data provenance are kept next to the ledger. */
+#cloud50View .c50-hero { background:linear-gradient(125deg,#152e50 0%,#131f31 55%,#102e34 124%); border-color:#2b4669 }
+.c50-cover { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,26%); align-items:center; gap:24px; padding:6px 4px }
+.c50-cover h2 { font-weight:650; font-size:clamp(21px,2.2cqw,30px); margin:12px 0 6px; line-height:1.4 }
+.c50-cover p { font-size:13px; color:#b5c6dd; line-height:1.8; max-width:570px; margin:0 }
+.c50-title .tag+.tag { margin-left:7px }
+.c50-principal { min-width:0; padding-inline:clamp(14px,2cqw,30px) 0; border-left:1px solid #355069 }
+.c50-principal strong { display:block; margin:4px 0; font-weight:600; font-size:clamp(23px,3.1cqw,39px); color:#67e6d1; line-height:1.25; overflow-wrap:anywhere }
+.c50-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; border-top:1px solid #2b415d; padding:16px 4px 1px }
+.c50-steps>div { display:flex; align-items:flex-start; gap:10px; min-width:0; line-height:1.65 }
+.c50-steps span { flex:none; color:#82b4ff; font-size:14px; font-weight:600 }
+.c50-steps b { font-size:13.5px; font-weight:600 }
+.c50-steps .sr-hint { margin-top:2px }
+.c50-form,.c50-more[open],.c50-proposal { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start }
+.c50-form { gap:15px }
+.c50-form .sr-check { align-items:baseline; flex-wrap:nowrap; color:#e3edff; font-size:14px; line-height:1.8 }
+.c50-form .sr-check input { flex:none; width:15px; height:15px; align-self:start; margin-top:5px }
+.c50-form .sr-grid { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.c50-form .c50-more .sr-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.c50-form .sr-grid input { font-variant-numeric:tabular-nums; font-size:15px; letter-spacing:.02em; padding:9px 11px }
+.c50-days { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px }
+.c50-days>div { padding:10px 12px; border-radius:8px; background:#0c1726a6; display:flex; column-gap:8px; row-gap:3px;
+  align-items:center; flex-wrap:wrap; font-size:13px; min-width:0; border:1px solid transparent }
+.c50-days small { font-size:12px }
+.c50-days b { font-weight:550; line-height:1.5 }
+.c50-days>div>*:last-child { margin-left:auto; min-width:0; overflow-wrap:anywhere }
+.c50-days>div.current { background:#193963; border-color:#3869a5; color:#bcd6ff }
+.c50-days>div.done { background:#112935; border-color:#21474e }
+.c50-days>div.done small:first-child { color:#5de0c4 }
+.c50-more { border:1px solid #283950; border-radius:9px; padding:11px 14px; background:#0d172682; line-height:1.7 }
+.studio .c50-more[open]>summary { margin-bottom:1px }
+#cloud50View .w50-list { font-size:13px }
+#cloud50View .w50-head h2 { overflow-wrap:anywhere }
+#cloud50View .w50-head>div:not(.w50-right) { min-width:min(230px,100%) }
+#cloud50View .sr-stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr)) }
+#cloud50View .sr-stats strong { font-size:clamp(16px,1.75cqw,23px); overflow-wrap:anywhere; line-height:1.4 }
+#cloud50View .c50-hero .sr-stats { row-gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)) }
+#cloud50View .c50-hero .sr-stats>div:nth-child(5) { padding-left:0; border:0 }
+@container(min-width:1030px) {
+  #cloud50View .c50-hero .sr-stats { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  #cloud50View .c50-hero .sr-stats>div:nth-child(5) { padding-left:15px; border-left:1px solid #304363 }
+}
+#cloud50View .sr-stats>div { border-color:#304363 }
+#cloud50View .sr-hint { overflow-wrap:anywhere; min-width:0 }
+#cloud50View .c50-address { overflow-wrap:anywhere; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; user-select:text; min-width:0 }
+.c50-address span { color:#a5c9ff; font-size:13px }
+.c50-authorize .c50-address,.c50-proposal { padding:14px; border-radius:9px; background:#0c1625 }
+.c50-authorize .c50-form { padding-top:10px; border-top:1px solid #31445e }
+.c50-proposal { border-left:3px solid #4377bb }
+.c50-text,.c50-json { font-size:14px; color:#cbdaef; user-select:text; line-height:1.7; overflow-wrap:anywhere; min-width:0; white-space:pre-wrap; text-align:left }
+.c50-text.strong { font-size:15px; font-weight:600; color:var(--txt) }
+.c50-json { max-height:330px; overflow:auto; margin:0; font-size:12px; color:#c1d5ee; font-family:Consolas,"Noto Sans Mono CJK SC",monospace }
+.c50-candidates td .c50-text { min-width:180px; max-width:430px; font-size:13px }
+.c50-candidates td .w50-chips,.c50-inputs td .w50-chips { white-space:normal; min-width:220px; max-width:720px }
+.c50-journal { display:grid; grid-template-columns:minmax(0,1fr) }
+.c50-journal>button { display:grid; grid-template-columns:94px minmax(0,1fr) 20px; max-width:100%; align-items:center; gap:12px;
+  justify-items:start; padding:11px 8px; border-bottom:1px solid var(--line); border-radius:6px; text-align:left;
+  line-height:1.65; white-space:normal; overflow-wrap:anywhere; font-size:13.5px }
+.c50-journal>button>span:not(.tag) { min-width:0 }
+.c50-journal>button:hover { background:#1b2b41 }
+.c50-journal small { display:block; font-size:12px; margin-bottom:2px }
+.c50-journal svg { color:var(--muted) }
+#cloud50View progress { width:100%; height:7px; appearance:none; border:0; border-radius:9px; overflow:hidden }
+#cloud50View progress::-webkit-progress-bar { background:#0a1422 }
+#cloud50View progress::-webkit-progress-value { background:linear-gradient(90deg,#508dff,#4ad5be) }
+@container(max-width:870px) {
+  .c50-days>div { column-gap:5px; padding:8px }
+  .c50-cover { gap:14px }
+  .c50-steps { gap:10px }
+  .c50-steps>div { gap:7px }
+  .c50-form .sr-grid { gap:10px }
+}
+@container(max-width:675px) {
+  .c50-cover,.c50-steps { grid-template-columns:minmax(0,1fr) }
+  .c50-principal { padding:0; border:0 }
+  .c50-form .sr-grid,#cloud50View .c50-hero .sr-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .c50-days>div>*:last-child { width:100%; margin-left:0 }
+  .c50-days>div { padding:6px }
+  .c50-steps small { display:inline; margin-left:8px }
+}

@@ -213,7 +213,8 @@
     const d=s.data,r=d.run,errors=d.fault?warn(d.fault):'';
     if(d.jobs.includes('demo47'))return block('回放合成行情',empty('正在逐日训练，计算两组账户的成交、盈亏与复盘…'));
     if(s.plan)return errors+preview(s);
-    if(!r||s.creating)return errors+setup(s);
+    if(!r||s.creating)return errors+
+      line(note('本地模型与多因子比较 · 使用指定股票池，不调用云端服务。'),go('cloud50','云端 AI 操盘','btn'))+setup(s);
     return errors+hero(s)+({overview:()=>overview(r),ledger:()=>ledger(s,r),model:()=>model(s,r),report:()=>report(s,r)})[s.tab]();
   }
   function resetPage(s){
