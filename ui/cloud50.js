@@ -278,6 +278,18 @@
       detail('对照最近一次买卖理由',w.attribution.map(x=>`<article class="c50-proposal">${line(name(x),viewNumber(x.entryDecision))}
         ${text('买入 · '+x.thesis)}${note(x.exit?'卖出 · '+x.exit:'尚未卖出')}</article>`).join('')),'','w50');
   }
+  function paths(s,w){
+    if(!w.paths?.length)return '';
+    const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+x.source);
+    return block('持仓过程与离场时机',
+      pageTable(s,'paths',['股票 / 判断','估值高点','估值低点','持仓盈亏 / 元','最佳可卖 / 元','与卖出差额 / 元'],w.paths,x=>[
+        name(x)+note(x.n+' 次采样')+viewNumber(x.number),point(x.high),point(x.low),
+        pnl(x.net)+note(x.exit?'已平仓':'期末估值')+(x.exit?viewNumber(x.exit):''),
+        x.best?pnl(x.best.pnl)+note(x.best.time.slice(5,16))+note('可卖 '+x.available+' 次'):note('无可卖报价'),
+        x.gap==null?'—':fen(x.gap)],'',6)+
+      note('高低点只取持有期间实际采到的报价，按含费买入成本计算。最佳可卖比较通过 T+1、时段、限价与成交量检查的报价，扣除卖出费用和滑点。')+
+      note('差额是按最佳采样卖出与模型卖出的净盈亏之差。模型在交易时无法预知高低点，采样也可能遗漏实际波动。'),'','w50');
+  }
   function statement(s){
     const a=s.data.session,w=a.weekly,r=a.result,t=w?.totals;
     const title=a.status==='ended'?'提前结束报告':'五日复盘';
@@ -296,7 +308,7 @@
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
-    return conclusion+perf+selection+report+(w?attribution(s,w):'');
+    return conclusion+perf+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
   }
   function content(s){
     const d=s.data;

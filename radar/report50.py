@@ -126,6 +126,29 @@ def report(db, key):
                 f"{p['qty']} 股，估值单价 {money(p['mark'])}，{p['source']} · {p['asof']}",
                 s["frozen"].get(p["code"], ""),
             )
+    if w.get("paths"):
+        section("持仓过程与离场时机")
+        item(
+            "口径",
+            "相对含费买入成本的估值变化，只含持有期间实际取得的报价。可卖样本按 T+1、交易时段、费用、滑点及流动性筛选。",
+        )
+        for row in w["paths"]:
+            high, low = row["high"], row["low"]
+            item(
+                f"{row['code']} {row['name']} · 买入判断 #{row['number']}",
+                f"{row['start']['time']} 至 {row['last']['time']}，共 {row['n']} 次采样，已实现或期末估值盈亏 {money(row['net'])}",
+                f"最高 {_pct(high['change'])}（{high['time']}，{high['source']}），最低 {_pct(low['change'])}（{low['time']}，{low['source']}）",
+            )
+            if best := row["best"]:
+                item(
+                    "可卖采样",
+                    f"{row['available']} 次，最佳 {best['time']} · {best['source']}，按该报价模拟卖出净盈亏 {money(best['pnl'])}",
+                    f"判断 #{row['exit']}，与实际卖出差额 {money(row['gap'])}"
+                    if row["gap"] is not None
+                    else "本轮未卖出",
+                )
+            else:
+                item("可卖采样", "未取得可卖报价，不评估离场")
     section("决策与执行明细")
     item("口径", score50.RULE)
     # Read small event kinds, never full untrusted settings or the batches of ~5,000 input rows.

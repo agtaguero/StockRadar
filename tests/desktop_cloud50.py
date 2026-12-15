@@ -161,6 +161,9 @@ check(final.session.daily.length===5&&final.session.trades.length===2&&!final.au
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
 check(visible().includes('首轮选股对照'),'same-day comparison');
 await shot('weekly');
+check(visible().includes('持仓过程与离场时机'),'observed position path');
+all('main .sr-block h2').find(el=>el.innerText.includes('持仓过程')).scrollIntoView();
+await shot('exit-timing');
 await act('compare');check(visible().includes('判断前报价')&&visible().includes('模拟甲'),'see each price');
 await shot('compare');await act('back');await act('export');
 await act('archives');check(visible().includes('最大回撤')&&visible().includes('5 日结算'),'history comparison');
@@ -181,6 +184,7 @@ await shot('archive');
         for t in (
             "首",
             "五日复盘",
+            "持仓过程与离场时机",
             "评估成交量与振幅",
             "日内量价可核实",
             "留意盘中回落",

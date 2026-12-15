@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from . import execution16, ledger47, mood, pilot50, score50, session47, usage50
+from . import execution16, holding50, ledger47, mood, pilot50, score50, session47, usage50
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -246,6 +246,9 @@ def review(s):
             notes.append("扣除最大盈利标的后收益不再为正，注意单只股票的影响。")
     else:
         notes.append("本轮没有成交，无法用本轮检验交易收益。可核对观望、拒单和数据缺口。")
+    paths = holding50.summarize(s)
+    if paths:
+        notes.append(holding50.conclusion(paths))
     if closed:
         notes.append(
             f"已平仓每笔平均 {r['realized'] / len(closed) / 100:+,.2f} 元。对照盈亏贡献和原始假设，检查是否由单笔交易主导。"
@@ -265,6 +268,7 @@ def review(s):
         result=r,
         totals=counts,
         attribution=attribution,
+        paths=paths,
         notes=notes,
         best=closed[-1] if closed else None,
         worst=closed[0] if closed else None,
@@ -448,8 +452,11 @@ def _fill(s, o, q, t, blocked):
             asof=q["time"],
             source=q["source"],
         )
+        holding50.opening(book["holdings"][code], q, o["number"])
     else:
-        trade.update(entryTime=p["opened"], invested=p["cost"], age=number - p["entry"])
+        trade.update(
+            entryTime=p["opened"], invested=p["cost"], age=number - p["entry"], path=p.get("path")
+        )
     event(s, t, "fill", f"{trade['side']} {trade['name']} {trade['qty']} 股", trade=trade)
     return ""
 
@@ -470,6 +477,16 @@ def admissible(s, t, rows, *, halted=None, conflicts=()):
                 violation = session47._check(q, t, False, phase)
             except (KeyError, ValueError, TypeError, OverflowError):
                 violation = "异常报价"
+        held = s["book"]["holdings"].get(c, {})
+        close = held.get("confirmed", {})
+        if (
+            not violation
+            and close
+            and close["day"] == mood._previous(str(t.date()))
+            and mood._fen(q["prev"]) != close["price"]
+        ):
+            s["frozen"][c] = "持仓昨收与前一交易日确认收盘不符，冻结并保留原估值"
+            violation = "昨收不连续"
         if violation == "除权除息" and c in s["book"]["holdings"]:
             s["frozen"][c] = "持仓出现除权除息，冻结并保留前次估值"
         if not violation and phase == "live" and q["time"] < s["since"]:
@@ -480,6 +497,8 @@ def admissible(s, t, rows, *, halted=None, conflicts=()):
                 violation = "逆序报价"
             elif q["time"] == last["time"] and q["price"] != last["price"]:
                 violation = "同秒价格冲突"
+            elif c != INDEX and "prev" in last and q["prev"] != last["prev"]:
+                violation = "昨收不连续"
             elif q["source"] == last["source"] and q["volume"] < last["volume"]:
                 violation = "累计成交量倒退"
         if not violation and (c, q["time"]) in conflicts:
@@ -515,7 +534,7 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
                 missing[c] = "逆序或同秒报价冲突"
                 del quotes[c]
     for c, q in quotes.items():
-        s["observations"][c] = {k: q[k] for k in ("price", "time", "source", "volume")}
+        s["observations"][c] = {k: q[k] for k in ("price", "time", "source", "volume", "prev")}
     idx = quotes.get(INDEX)
     if idx:
         if not s["index"] and phase == "live":
@@ -523,7 +542,11 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
         if s["index"] and idx["time"] > s["index"].get("asof", ""):
             s["index"].update(mark=idx["price"], asof=idx["time"], source=idx["source"])
     ledger47.mark(book, quotes)
+    holding50.observe(s, quotes, phase)
     if phase == "close":
+        for c, p in book["holdings"].items():
+            if c in quotes:
+                p["confirmed"] = dict(day=str(t.date()), price=p["mark"])
         cov["closes"] = sorted(set(cov["closes"]).union(quotes))
         s["lastClose"] = stamp(t)
     elif quotes:
@@ -543,6 +566,8 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
                 reason = (halted or {}).get(code) or missing.get(code)
                 if reason and (
                     code in (halted or {})
+                    or code in s["frozen"]
+                    or reason == "昨收不连续"
                     or reason
                     in ("同秒价格冲突", "除权除息", "停牌或特殊报价", "累计成交量倒退", "风险警示或退市")
                 ):

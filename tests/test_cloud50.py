@@ -296,6 +296,60 @@ class Execution(unittest.TestCase):
         self.assertFalse(paper50.roll(s, at("2026-12-21")))
         self.assertEqual(len(s["daily"]), 5)
 
+    def test_path_counts_only_unique_prices_in_time_and_limits_the_exit_comparison(self):
+        s = self.s
+        s["serial"] = 1
+        accept(s, self.t)
+        paper50.mark(s, self.later, [quote(self.later)])
+        peak = at(hms="10:25:04")
+        paper50.mark(s, peak, [quote(peak, price=10.90)])
+        paper50.mark(s, peak, [quote(peak, price=10.90)])
+        low = at(hms="14:16:23")
+        paper50.mark(s, low, [quote(low, price=9.50)])
+        self.assertIsNone(s["book"]["holdings"][FIRST]["path"]["best"])
+        end = at(hms="15:01:00")
+        paper50.mark(s, end, [quote(end)])
+        paper50.roll(s, end, confirmed=True)
+        second = at(s["dates"][1])
+        paper50.mark(s, second, [quote(second, price=10.80, volume=1000)])
+        high = second + timedelta(minutes=1)
+        paper50.mark(s, high, [quote(high, price=10.60)])
+        s["serial"] = 2
+        ask = high + timedelta(minutes=2)
+        accept(s, ask, msg=decision(side="sell", amount=0), data=packet(s, ask, price=10.30))
+        sold = ask + timedelta(seconds=5)
+        paper50.mark(s, sold, [quote(sold, price=10.25)])
+        paper50.control(s, "end", sold)
+        path = s["weekly"]["paths"][0]
+        self.assertEqual((path["number"], path["exit"]), (1, 2))
+        self.assertEqual(path["n"], 7)
+        self.assertEqual(path["available"], 2)
+        self.assertEqual(path["low"]["price"], 950)
+        self.assertEqual(path["high"]["price"], 1090)
+        self.assertEqual(path["high"]["time"], stamp(peak))
+        self.assertEqual(path["best"]["price"], 1060)
+        self.assertEqual(path["best"]["time"], stamp(high))
+        self.assertGreater(path["gap"], 0)
+        self.assertEqual(path["net"] + path["gap"], path["best"]["pnl"])
+        self.assertEqual(path["net"], paper50.summary(s)["pnl"])
+
+    def test_holdings_frozen_at_a_confirmed_close_discontinuity(self):
+        s = self.s
+        accept(s, self.t)
+        paper50.mark(s, self.later, [quote(self.later)])
+        end = at(hms="15:00:04")
+        paper50.mark(s, end, [quote(end, price=10.80)])
+        paper50.roll(s, end, confirmed=True)
+        next_day = at(s["dates"][1])
+        paper50.mark(s, next_day, [quote(next_day, price=9, prev=9)])
+        self.assertIn("昨收", s["frozen"][FIRST])
+        self.assertEqual(s["book"]["holdings"][FIRST]["mark"], 1080)
+        paper50.control(s, "end", next_day)
+        path = s["weekly"]["paths"][0]
+        self.assertIsNone(path["best"])
+        self.assertIsNone(path["gap"])
+        self.assertEqual(path["net"], paper50.summary(s)["floating"])
+
     def test_freshness_limits_conflicts_and_volume(self):
         for opts, kwargs, reason in (
             (dict(price=10.4), {}, "偏离"),
