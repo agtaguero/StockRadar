@@ -773,7 +773,13 @@ class Desk:
                 codes.update(p["code"] for p in s["candidates"])
             codes.update(levels50.watching(s, t))
         self.last_tick = t
-        self._run(TICK, s, t, lambda token, post: scout50.quotes(codes, token, post), decision=decision)
+        self._run(
+            TICK,
+            s,
+            t,
+            lambda token, post: scout50.quotes(codes, token, post, decision=decision),
+            decision=decision,
+        )
 
     def _enrich_early(self, s, t):
         if SERIES in self.tasks or usage50.stop(s) or not s["today"]["callsLeft"]:

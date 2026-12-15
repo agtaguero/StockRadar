@@ -26,7 +26,7 @@ class Resuming(unittest.TestCase):
     def state(self):
         return audit50.read(self.db)
 
-    def quotes(self, codes):
+    def quotes(self, codes, **kw):
         if session47.window(self.now) == "close":
             self.slices.append(set(codes))
             return [quote(self.now, c, price=10.2) for c in codes if c not in self.skip]
@@ -154,7 +154,7 @@ class Resuming(unittest.TestCase):
         self.now = at("2026-12-15", "09:31:00")
 
         # Day 1 closed at 10.2. Use its exact close as the day 2 comparison anchor.
-        def day_two(codes):
+        def day_two(codes, **kw):
             if session47.window(self.now) == "close":
                 self.slices.append(set(codes))
             return [quote(self.now, code, 10.3, prev=10.2) for code in codes]

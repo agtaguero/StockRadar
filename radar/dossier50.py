@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 from . import (
     demo,
+    depth50,
     feeds,
     finance28,
     flowfeeds28,
@@ -380,6 +381,8 @@ def ticker(core, c, q, t, *, name=""):
         flags.append(unusual or "除权除息")
     if core.mode != "demo":
         flags.extend(quality30.trading_halts(core.db.connection, [c], t).values())
+    if core.mode == "live" and not flags and (book := depth50.snapshot(quote)):
+        quote["bookStats"] = book
     return dict(code=c, quote=quote, priceFlags=flags)
 
 

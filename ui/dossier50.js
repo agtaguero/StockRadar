@@ -127,12 +127,22 @@
   function book(q){
     const sides=q.depth;
     if(!sides)return empty(api().live()?'暂无五档数据。可点「刷新盘口」重试，部分来源只提供价格。':'演示样本没有五档数据。');
+    if(['已过期','日期未知','报价冲突'].includes(q.quality))
+      return empty('暂不显示过期或冲突的盘口。可刷新后重试。')+note(quoteStamp(q));
+    const summary=q.bookStats;
     const max=Math.max(1,...sides.asks.map(x=>x.qty),...sides.bids.map(x=>x.qty));
     const show=(side,k)=>side.map(({price,qty},i)=>`<div class="w50-level"><small>${k}${i+1}</small>
       <b class="${price>q.prev?'up':price<q.prev?'dn':''}">${n(price)}</b>
       <span style="--qty:${qty/max*100}%">${fmt(qty)}</span></div>`);
-    return `<div class="w50-book">${show(sides.asks,'卖').reverse().join('')}<hr>${show(sides.bids,'买').join('')}</div>`+
-      note('数量单位为股 · '+quoteStamp(q));
+    const spread=summary?`<div class="w50-depth">
+      <div><span>买卖价差 <b>${n(summary.spreadYuan)} 元</b></span><span>委比 ${delta(summary.imbalance5)}</span></div>
+      <i aria-hidden="true" style="--bid:${(100+summary.imbalance5)/2}%"></i>
+      <div><span>五档买 ${fmt(summary.bidShares5)}</span><span>五档卖 ${fmt(summary.askShares5)}</span></div>
+      </div>`:note('五档不全或有异常，暂不计算价差与委比。');
+    const unit=q.source==='腾讯证券'?'单位为股，按手换算，数量可能取整。':'数量单位为股。';
+    return note(quoteStamp(q))+spread+
+      `<div class="w50-book">${show(sides.asks,'卖').reverse().join('')}<hr>${show(sides.bids,'买').join('')}</div>`+
+      note(unit+'挂单可撤，不能据此确认成交。');
   }
   function sectorComparison(d){
     const r=d.peers,b=r?.summary;

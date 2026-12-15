@@ -175,7 +175,7 @@ class Week:
                 (timing, "now", lambda: self.t),
                 (market50, "discover", self.directory),
                 (market50, "fetch", self.sweep),
-                (feeds, "fetch_quotes", lambda codes: list(self.quotes(codes))),
+                (feeds, "fetch_quotes", lambda codes, **kw: list(self.quotes(codes))),
                 (feeds, "_get", self.fail_network),
                 (scout50, "supplement", self.extras),
                 (scout50, "prepare", lambda *args: []),

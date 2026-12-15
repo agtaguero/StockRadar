@@ -8,6 +8,7 @@ import unicodedata
 from datetime import datetime
 
 from . import (
+    depth50,
     execution16,
     feedback50,
     lots50,
@@ -118,6 +119,7 @@ UNITS = {
     "earnings7": "上述样本业绩相关词命中数",
     "lot": "最小买入股数",
     "minBuy": "最小含费买入预算参考（元）",
+    **depth50.UNITS,
     "vwap": "当日成交均价估算（元）",
     "vwapGapPct": "现价较当日成交均价（%）",
     "volumeShares": "累计成交量（股）",
@@ -178,6 +180,8 @@ _DECIDE = SAFETY + (
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
     '[{"code":"六位代码","side":"buy","amount":10000,{qty}"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
+    "有 bid1 时附上 at 时刻五档摘要。spreadYuan 为卖一减买一。imbalance5 为买卖挂单差除以总挂单量的百分比。"
+    "免费挂单数量可能按手取整，也可能撤销，不能据此推断资金流向或保证成交。引用盘口时要在 basis 中列出该项，且同时引用至少一项非盘口证据。"
     "flowWan 为东方财富按成交单规模估算的上一交易日主力净额，不能当作当日实时资金。"
     "仅有 liveFlowAt 时可引用该时点估算的当日累计净额。主力为大单与超大单之和，不能识别买卖者身份。"
     "如引用资金方向，请写明盘中或上次收盘，并在 basis 列出对应字段。"
@@ -527,6 +531,7 @@ def _execution_facts(row, q, state):
 def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
+        tuple(depth50.UNITS),
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
         ("vwap", "vwapGapPct", "volumeShares"),
         ("liveBigWan", "liveSuperWan"),
@@ -606,6 +611,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         _since_scan(row, q, picks.get(code, {}))
         row["capYi"] = q.get("capYi")
         _execution_facts(row, q, state)
+        row.update(depth50.current(q, t))
         if avg := volume50.average(q):
             # Preserve the numerator to cents for independent verification after the request.
             row.update(avg, amountYi=round(q["amount"] / 1e8, 10), volumeShares=q["volume"])
@@ -823,6 +829,8 @@ def _evidence(items, rows, kind, day=None, *, rebalance=False):
             or len(set(fields)) != len(fields)
         ):
             raise ValueError(f"{c} 引用的证据不存在、为空或重复")
+        if all(k in depth50.UNITS for k in fields):
+            raise ValueError(f"{c} 使用挂单数据时请同时引用非盘口证据")
         # The verifier also needs labels for claims outside this stage to explain a rejection.
         proof50.verify(item["why"], r, fields, UNITS)
         item["name"] = r.get("name", "")

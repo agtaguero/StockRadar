@@ -161,7 +161,7 @@ class Trigger(unittest.TestCase):
     price = 10
     fail = False
 
-    def quotes(self, codes):
+    def quotes(self, codes, **kw):
         return [quote(self.now, c, self.price if c == LAST else 10) for c in codes]
 
     def chat(self, address, key, payload, cancel):

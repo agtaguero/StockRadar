@@ -203,12 +203,14 @@ def histories(codes, t, token, post):
     return True
 
 
-def quotes(codes, token, post):
+def quotes(codes, token, post, *, decision=False):
     check(token)
     requested = sorted({c for c in codes if stock(c)})
     if INDEX in codes:
         requested.insert(0, INDEX)
-    rows = feeds.fetch_quotes(requested)
+    # Both providers already include the levels. Do not add a second network request.
+    books = frozenset(c for c in requested if c != INDEX) if decision else None
+    rows = feeds.fetch_quotes(requested, book=books, cancel=token)
     check(token)
     return [r for r in rows if isinstance(r, dict) and r.get("code") in requested]
 

@@ -506,7 +506,8 @@ def fetch_quotes(
                         continue
                 elif stamp.time() < opening461.OPEN and not opening461.stage(clock):
                     continue
-                if book and q["code"] == book and symbol in getattr(rows, "books", {}):
+                wants_depth = q["code"] in book if isinstance(book, frozenset) else q["code"] == book
+                if wants_depth and symbol in getattr(rows, "books", {}):
                     depth = _book(*rows.books[symbol])
                     if depth:
                         q["depth"] = depth

@@ -623,7 +623,7 @@ class Integration(unittest.TestCase):
         ctx.start()
         self.addCleanup(ctx.stop)
 
-    def quotes(self, codes):
+    def quotes(self, codes, **kw):
         return [quote(self.now, c, 10.3 if self.now.day > 14 else 10) for c in codes]
 
     def chat(self, address, key, payload, cancel):

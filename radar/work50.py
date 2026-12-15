@@ -788,6 +788,7 @@ class Desk:
             else:
                 for row in rows:
                     row["quote"].pop("depth", None)
+                    row["quote"].pop("bookStats", None)
             return dict(day=market50.asof(t), items=rows)
         if op == "compare50":
             return self._compare(x)
@@ -1089,7 +1090,13 @@ class Desk:
                 if q.get("price") != current.get("price") or current.get("priceConflict"):
                     self.prices[c] = dict(current, priceConflict=True)
                     continue
-                if "depth" in current and "depth" not in q:
+                if (
+                    "depth" in current
+                    and "depth" not in q
+                    and q.get("source") == current.get("source")
+                    and q.get("volume") == current.get("volume")
+                    and q.get("amount") == current.get("amount")
+                ):
                     q = dict(q, depth=current["depth"])
             self.prices[c] = _merge(current, q)
         while len(self.prices) > 240:

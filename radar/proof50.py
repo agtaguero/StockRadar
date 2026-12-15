@@ -11,6 +11,8 @@ import unicodedata
 from decimal import Decimal
 from statistics import median
 
+from . import depth50
+
 # The original unit of each field remains authoritative even when a label is abbreviated.
 DATES = {
     **dict.fromkeys(("pct5", "pct20", "ma20", "volRatio", "drawdown60"), "seriesDay"),
@@ -59,6 +61,7 @@ COMPARABLE = frozenset(
 PERCENTS = frozenset(
     (
         "sinceScanPct",
+        "imbalance5",
         "pct",
         "openPct",
         "vwapGapPct",
@@ -79,6 +82,9 @@ PERCENTS = frozenset(
 )
 MONEY = dict(
     price=1,
+    bid1=1,
+    ask1=1,
+    spreadYuan=1,
     scanPrice=1,
     ma20=1,
     vwap=1,
@@ -92,7 +98,14 @@ MONEY = dict(
 )
 YUAN = {"元": 1, "万": 10**4, "万元": 10**4, "亿": 10**8, "亿元": 10**8}
 SHARES = {"手": 100, "万手": 10**6, "亿手": 10**10, "股": 1, "万股": 10**4, "亿股": 10**8}
+SHARE_FIELDS = {"volumeShares", "bidShares5", "askShares5"}
 LABELS = {
+    "bid1": ("买一价", "买一报价"),
+    "ask1": ("卖一价", "卖一报价"),
+    "spreadYuan": ("买卖价差", "一档价差"),
+    "bidShares5": ("五档买量", "五档买盘量", "五档委买量"),
+    "askShares5": ("五档卖量", "五档卖盘量", "五档委卖量"),
+    "imbalance5": ("五档委比", "委比"),
     "vwap": ("当日成交均价估算", "当日成交均价", "日内成交均价", "分时均价", "当日均价"),
     "vwapGapPct": (
         "较当日成交均价",
@@ -202,6 +215,8 @@ def _other(prefix, key):
 def _fields(key, prefix, row, basis):
     fields = KEYS[key]
     k = fields[0]
+    if k in depth50.UNITS and k not in basis:
+        raise ValueError(f"{row['code']} 个股理由中的盘口数据须列入证据")
     if k == "flowWan" and not PREVIOUS.search(prefix):
         if CURRENT.search(prefix):
             k = "liveMainWan"
@@ -231,10 +246,10 @@ def _number(value):
 def _matches(key, row, number, unit):
     actual = Decimal(str(row[key]))
     if unit in SHARES:
-        if key != "volumeShares":
+        if key not in SHARE_FIELDS:
             return False
         actual /= SHARES[unit]
-    elif key == "volumeShares" and unit in ("亿", "万"):
+    elif key in SHARE_FIELDS and unit in ("亿", "万"):
         actual /= YUAN[unit]
     elif unit in YUAN:
         if key not in MONEY:
@@ -248,7 +263,7 @@ def _matches(key, row, number, unit):
         return False
     if actual == number:
         return True
-    if actual * number <= 0 or key in ("price", "scanPrice", "ma20"):
+    if actual * number <= 0 or key in ("price", "scanPrice", "ma20", "bid1", "ask1", "spreadYuan"):
         return False
     # Allow rounding at the last written place, but never flip zero/sign or infer a price.
     step = Decimal(1).scaleb(number.as_tuple().exponent)
@@ -314,6 +329,12 @@ def describe(field, label, row, rows, stage, day):
     if date_key == "at" and len(at) == 8 and isinstance(day, str):
         at = day + " " + at
     fact["asof"] = at
+    if field in depth50.UNITS and all(_number(row.get(k)) for k in depth50.UNITS):
+        fact["reference"] = (
+            f"买一 {row['bid1']:.2f} 元 · 卖一 {row['ask1']:.2f} 元 · 价差 {row['spreadYuan']:.2f} 元"
+            f" · 五档买 {row['bidShares5']:,} 股 / 卖 {row['askShares5']:,} 股"
+            f" · 委比 {row['imbalance5']:.3f}% · 挂单可撤，不表示成交或资金流向"
+        )
     if field in LIVE_FIELDS:
         fact["reference"] = "东方财富 · 盘中累计净额按成交单分类估算，与同一时段报价核对"
     if field == "sinceScanPct" and row.get("scanAt") and _number(row.get("scanPrice")):

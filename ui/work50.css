@@ -108,6 +108,10 @@
 .w50-count { grid-row:3; grid-column:2; align-self:center }
 #w50-graph { display:grid; gap:9px; min-width:0 }
 #w50-graph .sr-line button { font-size:12.5px }
+.w50-depth { margin:10px 0 13px; display:grid; gap:5px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums }
+.w50-depth>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:3px 12px; overflow-wrap:anywhere }
+.w50-depth b { color:var(--txt); font-weight:500 }
+.w50-depth i { display:block; height:4px; border-radius:2px; background:linear-gradient(90deg,var(--red) var(--bid),var(--green) var(--bid)) }
 .w50-book { display:grid; gap:4px; user-select:text }
 .w50-level { display:grid; grid-template-columns:40px minmax(58px,1fr) 1.35fr; align-items:center; text-align:right; font-size:13px }
 .w50-level small { text-align:left; font-size:12px }
