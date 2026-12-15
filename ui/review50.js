@@ -20,7 +20,7 @@
   }
   function picker(s){
     const d=s.data,r=d.report,b=d.badge,ws=b.progress||{};
-    const disabled=!!(ws.close50||ws.wide50||ws.reports50);
+    const disabled=!!(ws.close50||ws.wide50||ws.reports50||ws.studyBars50);
     const filters=r?select('day50','收盘日',Object.fromEntries(d.days.map(x=>[x.day,x.day])),r.day)+
       select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
     const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
@@ -30,7 +30,7 @@
         r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         jobs()+(!s.ideas?config(s):'')+
-        (s.actionNote?note(s.actionNote):'')+
+        (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
         (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):''),
       '','w50');
   }
@@ -39,12 +39,16 @@
     const statsRow=stats([['报价样本',fmt(r.market.n),c.listed?`清单 ${fmt(c.listed)} 只`:c.source],
       ['基础条件通过',fmt(c.eligible),'短线量价范围'],['连续 21 日日线',fmt(c.series),'波段可核对'],
       ['近期财报',fmt(c.reports),c.target+' 或更新'],['当日资金',fmt(c.flows),'仅补充说明']]);
+    const p=s.data.badge.progress||{},busy=!!(p.close50||p.wide50||p.reports50||p.cache50||p.studyBars50);
     const controls=go('settings','板块范围')+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
-       (api().live()?btn('deep','补齐沪深近期财报','btn','',!!(s.data.badge.progress?.reports50||s.data.badge.progress?.close50||s.data.badge.progress?.wide50)):'');
+       (api().live()?btn('bars','补充日线','btn','',busy)+btn('deep','补齐近期财报','btn','',busy):'');
     return block('数据范围',statsRow+
       note('主板'+(c.growth?'、创业板':'')+(c.tech?'、科创板':'')+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.online?'联网补充':'本地复盘')}`)+
       (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
       (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。其余使用本地已确认数据。内部评分只在各自样本内比较。'):'')+
+      (s.bars?warn('按最近收盘核对，向公开行情源逐只查询股票代码，每只最多 200 根日线。仅补充缺少的记录，不覆盖已确认日线。可随时停止，下次跳过已齐全的股票。')+
+         note('自选与持仓优先补足 80 个交易日，其他基础样本至少 21 日。全量需要较长时间和磁盘空间，首次建议先试 100 只。')+
+         line(btn('supply','仅自选与持仓','btn','personal')+btn('supply','接下来 100 只','primary','next')+btn('supply','全部基础样本','btn','all')+btn('cancel','取消')):'')+
       (s.deep?warn('按沪深清单分批查询当期未收齐的公开财报，每批不超过 20 只，首次可能需要数分钟。可停止并续传。')+
          line(btn('collect','开始补齐','primary')+btn('cancel','取消')):''),
        controls,'w50');
@@ -138,7 +142,7 @@
       initial:()=>({ideas:isIdeas,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
       async load(s,x){
         if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
-        s.confirm=s.deep=false;s.actionNote='';
+        s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
         await fetchReport(s,x);
       },
       view(s){
@@ -151,23 +155,26 @@
         if(a==='horizon'){s.horizon=v;return;}
         if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
-        if(a==='cancel'){s.deep=s.confirm=false;return;}
-        if(a==='deep'){s.deep=true;return;}
+        if(a==='cancel'){s.deep=s.confirm=s.bars=false;return;}
+        if(a==='deep'||a==='bars'){s.bars=a==='bars';s.deep=a==='deep';return;}
         if(a==='schedule'&&v==='full'){s.confirm=true;return;}
         let b;
         if(a==='accept'||a==='schedule'){
           b=await api().call('schedule50',{enabled:a==='accept'||v!=='off',network:a==='accept'});
           s.confirm=false;
           s.actionNote='已保存自动复盘设置';
-        }else if(a==='collect'){s.deep=false;b=await api().call('deepen50',{confirm:true});}
+        }else if(a==='supply'){s.bars=false;s.supplementNote='';b=await api().call('deepenBars50',{confirm:true,scope:v});}
+        else if(a==='collect'){s.deep=false;s.supplementNote='';b=await api().call('deepen50',{confirm:true});}
         else if(a==='stop50')b=await api().call('stopWork50',{name:v});
         else b=await api().call('refreshClose50',{online:a==='online'});
         apply(b);s.data.badge=b;
+        if(a==='supply'||a==='collect')document.getElementById('main').scrollTop=0;
       },
       receive(s,msg,draw,work,root){
         if(!root()||!s.data)return;
         progress(root,msg);
-        if(!msg.workBadge50||!['wide50','cache50','close50','reports50',undefined].includes(msg.workChanged50))return;
+        if(!msg.workBadge50||!['wide50','cache50','close50','reports50','studyBars50',undefined].includes(msg.workChanged50))return;
+        if(msg.reportNote50)s.supplementNote=msg.reportNote50;
         clearTimeout(s.refresh);
         const refresh=async()=>{
           if(!root()||s!==page.state())return;
@@ -176,7 +183,7 @@
           try{
             const d=await api().call('review50',msg.workChanged50==='close50'?{}:{day:s.data.report?.day,revision:s.data.report?.revision});
             if(s.seq!==seq||s.busy||!root()||s!==page.state())return;
-            s.data=d;s.actionNote=msg.reviewNote50||msg.reportNote50||s.actionNote;
+            s.data=d;s.actionNote=msg.reviewNote50||s.actionNote;
             preserve(root,draw);
           }catch(err){api().toast(err.message);}
         };

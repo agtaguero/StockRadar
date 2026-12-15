@@ -18,6 +18,7 @@ from . import (
     recommend50,
     research50,
     sources17,
+    supplement50,
     timing,
     trading,
 )
@@ -216,9 +217,13 @@ def _series(db, eligible, day, token):
     return out
 
 
-def _recent_bars(quotes, series, day, token, progress):
+def _recent_bars(path, quotes, series, day, token, progress, on_bars):
     fresh = {}
-    todo = [q for c, q in quotes.items() if "pct20" not in series.get(c, {})]
+    todo = [
+        q
+        for c, q in quotes.items()
+        if "pct20" not in series.get(c, {}) and q["source"] in sources17.NAMES
+    ]
     todo = sorted(todo, key=_score_order)[:COLD_BARS]
     bad = 0
     for i, q in enumerate(todo):
@@ -228,17 +233,19 @@ def _recent_bars(quotes, series, day, token, progress):
         c = q["code"]
         progress(f"核对波段日线 · {i + 1} / {len(todo)}")
         try:
-            rows = feeds.fetch_history(c, 65, include_source=True)
-            rows = [b for b in rows if b["date"] <= day]
+            rows = feeds.fetch_history(c, 100, include_source=True)
+            rows = supplement50.checked(c, rows, day, q)
+            if rows:
+                with research50.read(path) as db:
+                    if not supplement50.agrees(db, c, rows):
+                        rows = []
         except (feeds.FeedError, ValueError, OSError):
             rows = []
-        if (
-            rows
-            and rows[-1]["date"] == day
-            and mood._fen(rows[-1]["close"]) == mood._fen(q["price"])
-            and (len(rows) < 2 or mood._fen(rows[-2]["close"]) == mood._fen(q["prev"]))
-        ):
+        if rows:
+            check(token)
             fresh[c] = chart_data(rows, day)
+            if on_bars:
+                on_bars(c, rows)
             bad = 0
         else:
             bad += 1
@@ -303,7 +310,7 @@ def _lessons(r):
     return text
 
 
-def calculate(path, frame, cfg, t, simulated, online, token, progress):
+def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=None):
     """An explicit online run may fetch a bounded supplement. All data must match the close date."""
     if simulated:
         t = datetime.fromisoformat(demo.AS_OF)
@@ -317,32 +324,16 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress):
     check(token)
     coverage = breadth(got)
     supplemental = []
-    warmed = {}
-    if not simulated:
-        with research50.read(path) as db:
-            cache = market50.stored(db, "study-close")
-            if cache.get("day") == day:
-                warmed = cache["entries"]
-        for c, item in warmed.items():
-            if (
-                c in eligible
-                and "pct20" not in series.get(c, {})
-                and eligible[c]["price"] == item["price"]
-            ):
-                series[c] = item["series"]
     if online and eligible:
         todo = recommend50.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-close") as pool:
             task = pool.submit(research50.enrich, todo, t, token, progress=progress)
-            fresh = _recent_bars(eligible, series, day, token, progress)
+            fresh = _recent_bars(path, eligible, series, day, token, progress, on_bars)
             for c, r in task.result().items():
                 if r.get("notice") and r["notice"] <= day and r["period"] <= day:
                     finance.setdefault(c, {})["report"] = r
                     supplemental.append(r)
             series.update(fresh)
-            warmed.update(
-                {c: dict(price=eligible[c]["price"], series=entry) for c, entry in fresh.items()}
-            )
     check(token)
     progress("计算三个周期的候选及风险")
     groups = recommend50.select(eligible, series, finance, flows)
@@ -378,7 +369,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress):
         method=1,
     )
     r["notes"] = _lessons(r)
-    return r, got, dict(reports=supplemental, cache=dict(day=day, entries=warmed))
+    return r, got, dict(reports=supplemental)
 
 
 def _digest(report):

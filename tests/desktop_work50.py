@@ -68,7 +68,7 @@ with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
-    stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series()))
+    stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))
     stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
     stack.enter_context(patch.object(market50, "fetch", side_effect=market))
     stack.enter_context(patch.object(dossier50, "_part", side_effect=part))
@@ -173,6 +173,14 @@ await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'r
 await until(()=>all('[name=version50] option').length>=2,'version list');
 enter('version50','1');await until(()=>q('[name=version50]')?.value==='1'&&!q('.studio[aria-busy]'));
 await shot('revision');
+await act('bars');check(visible().includes('仅自选与持仓'),'explicit scope');
+q('#main').scrollTop=q('#main').scrollHeight;await shot('supply');
+await act('supply','personal');await until(()=>visible().includes('日线新增'),'resumable history');
+await until(()=>!RadarUI.state().jobs.includes('close50'),'supplement revision');
+await act('bars');await act('supply','next');
+await until(()=>q('[data-do="stop50"][data-value="studyBars50"]'),'can stop');
+await act('stop50','studyBars50');
+await until(()=>!RadarUI.state().jobs.includes('studyBars50')&&visible().includes('已停止'),'cancel download');
 await open('review50');await act('schedule','off');
 check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
 """,

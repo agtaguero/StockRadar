@@ -12,6 +12,7 @@ from . import (
     market50,
     research50,
     statements28,
+    supplement50,
     timing,
     trading,
 )
@@ -19,7 +20,9 @@ from .market50 import check, dump, stock
 
 CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "reports50"
 VIEW = "viewport50"
-JOBS = {CACHE, WIDE, CLOSE, DETAIL, DEEP, VIEW}
+BARS = "studyBars50"
+BULK = {WIDE, CLOSE, DEEP, BARS}
+JOBS = {CACHE, DETAIL, VIEW, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
@@ -33,6 +36,7 @@ OPERATIONS = {
     "stopWork50",
     "watchQuotes50",
     "deepen50",
+    "deepenBars50",
     "compare50",
 }
 
@@ -79,7 +83,15 @@ def _calculate(path, frame, cfg, simulate, online, token, post):
         with research50.read(path) as db:
             frame = market50.stored(db, "closing")
     return daily50.calculate(
-        path, frame, cfg, t, simulate, online, token, lambda msg: post("progress", msg)
+        path,
+        frame,
+        cfg,
+        t,
+        simulate,
+        online,
+        token,
+        lambda msg: post("progress", msg),
+        lambda c, rows: post("bars", (c, rows)),
     )
 
 
@@ -149,6 +161,7 @@ class Desk:
         self.section_code = ""
         self.section_quote = {}
         self.queued_bars = []
+        self.added = 0
 
     @property
     def db(self):
@@ -215,7 +228,7 @@ class Desk:
     def _wide(self, *, review=False):
         if self.simulated:
             raise ValueError("演示库仅显示合成数据")
-        if set(self.b.jobs) & {WIDE, DEEP, CLOSE}:
+        if set(self.b.jobs) & BULK:
             raise ValueError("请先等待全市场更新或停止当前任务")
         self._cancel(CACHE)
         previous = market50.stored(self.db, "directory")
@@ -231,7 +244,7 @@ class Desk:
             self._run(CACHE, "正在整理全市场快照", lambda token, post: _prepare(directory, frame, token))
 
     def _close(self, online):
-        if set(self.b.jobs) & {WIDE, DEEP, CLOSE}:
+        if set(self.b.jobs) & BULK:
             raise ValueError("正在更新收盘或补充资料，请等待完成或停止后重试")
         simulate = self.simulated
         cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
@@ -270,7 +283,7 @@ class Desk:
             or self.simulated
             or not self.cfg["enabled"]
             or getattr(self.b, "sensitive", False) is True
-            or set(self.b.jobs) & {CACHE, WIDE, DEEP, CLOSE}
+            or set(self.b.jobs) & {CACHE, *BULK}
         ):
             return
         if trading.is_session(t.date()) and t.hour == 15 and t.time() < daily50.CLOSE:
@@ -411,7 +424,7 @@ class Desk:
             return self._adopt(x.get("code"))
         if op == "stopWork50":
             name = x.get("name")
-            if name not in (WIDE, CLOSE, DETAIL, DEEP):
+            if name not in {*BULK, DETAIL}:
                 raise ValueError("请选择可停止的任务")
             self._cancel(name)
             if name == WIDE:
@@ -455,13 +468,25 @@ class Desk:
                 f"{c} · 连接公开数据源",
                 lambda token, post: dossier50.download(c, t, token, post, quick=quick),
             )
-        elif op == "deepen50":
+        elif op == "deepenBars50":
+            scope = x.get("scope")
             if (
                 self.simulated
                 or x.get("confirm") is not True
-                or WIDE in self.b.jobs
-                or CLOSE in self.b.jobs
+                or scope not in supplement50.SCOPES
+                or set(self.b.jobs) & {CACHE, *BULK}
             ):
+                raise ValueError("请先结束当前任务并确认补充日线的范围")
+            cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
+            self.added = 0
+            path, frame, t = self.path, self.frame, timing.now()
+            self._run(
+                BARS,
+                "核对最近收盘和已存日线",
+                lambda token, post: supplement50.run(path, frame, cfg, t, scope, token, post),
+            )
+        elif op == "deepen50":
+            if self.simulated or x.get("confirm") is not True or set(self.b.jobs) & {CACHE, *BULK}:
                 raise ValueError("请先完成收盘更新并确认批量下载近期财报")
             codes = sorted(self.directory.get("names", {}))
             if not codes:
@@ -522,8 +547,6 @@ class Desk:
             raise ValueError("跨过收盘日，已忽略旧结果。请重新生成")
         if extra["reports"]:
             finance28._save(self.db, extra["reports"])
-        if extra["cache"]["entries"]:
-            market50.save(self.db, "study-close", extra["cache"])
         saved, note = daily50.record(self.db, report, got)
         self.card = daily50.digest(saved)
         return f"{saved['day']} · {note} · {saved['market']['n']:,} 只收盘样本"
@@ -542,6 +565,12 @@ class Desk:
             if name == WIDE and event == "listing":
                 self.directory = arg
                 market50.save(self.db, "directory", arg)
+                return
+            if name == CLOSE and event == "bars":
+                supplement50.save(self.b.core, *arg)
+                return
+            if name == BARS and event == "bars":
+                self.added += int(bool(supplement50.save(self.b.core, *arg)))
                 return
             if name == DEEP and event == "reports":
                 finance28._save(self.db, arg)
@@ -568,6 +597,16 @@ class Desk:
             elif name == DETAIL:
                 extra["profileChanged50"] = self.section_code
                 extra["state"] = self._snapshot()
+            elif name == BARS:
+                if arg["stopped"]:
+                    self.issues[BARS] = "连续三次未取得日线，已停止。保留已完成的日线，下次可继续"
+                extra["reportNote50"] = (
+                    f"日线新增 {self.added:,} 只，已齐全 {arg['ready']:,} 只，"
+                    f"未通过或未写入 {arg['missing'] + arg['fetched'] - self.added:,} 只，"
+                    f"自选与持仓缺可用收盘 {arg['absent']:,} 只"
+                )
+                if self.added:
+                    self._close(False)
             elif name == DEEP:
                 if arg["stopped"]:
                     self.issues[DEEP] = "连续两批无有效记录，已停止。已完成的财报保留，下次可续传"
