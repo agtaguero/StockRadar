@@ -32,6 +32,7 @@ DATES = {
         "valuationDay",
     ),
     "flowWan": "flowDay",
+    **dict.fromkeys(("liveMainWan", "liveBigWan", "liveSuperWan"), "liveFlowAt"),
     "scanPrice": "scanAt",
 }
 COMPARABLE = frozenset(
@@ -85,6 +86,9 @@ MONEY = dict(
     capYi=10**8,
     operatingCashYi=10**8,
     flowWan=10**4,
+    liveMainWan=10**4,
+    liveBigWan=10**4,
+    liveSuperWan=10**4,
 )
 YUAN = {"元": 1, "万": 10**4, "万元": 10**4, "亿": 10**8, "亿元": 10**8}
 SHARES = {"手": 100, "万手": 10**6, "亿手": 10**10, "股": 1, "万股": 10**4, "亿股": 10**8}
@@ -129,6 +133,23 @@ LABELS = {
         "主力资金净流入",
         "主力资金净流出",
     ),
+    "liveMainWan": ("盘中主力净额",),
+    "liveBigWan": (
+        "大单净额",
+        "大单净流入",
+        "大单净流出",
+        "大单资金净额",
+        "大单资金净流入",
+        "大单资金净流出",
+    ),
+    "liveSuperWan": (
+        "超大单净额",
+        "超大单净流入",
+        "超大单净流出",
+        "超大单资金净额",
+        "超大单资金净流入",
+        "超大单资金净流出",
+    ),
     "roe": ("净资产收益率", "加权roe", "roe"),
     "margin": ("毛利率",),
     "debt": ("负债率", "资产负债率"),
@@ -163,8 +184,44 @@ UNAVAILABLE = re.compile(
 )
 NEGATED = re.compile(r"(?:并非|不|未|没有|无|待|缺|可能|关注|缺少|留意|未知)[^,。;!?]{0,5}$")
 SIGN = re.compile(rf"(?<![a-z0-9])(?P<key>{LABEL})(?:为|仍为|呈)(?P<sign>正|负)(?!常)")
-CURRENT_FLOW = re.compile(r"(?:当前|今天|今日|当日|盘中|实时)(?:的)?主力(?:资金)?净(?:额|流入|流出)")
-DIRECTION = re.compile(r"主力(?:资金)?净流(?P<side>入|出)(?!数据|情况|信息|方向|记录|证据|指标|与否|或)")
+CURRENT = re.compile(r"(?:当前|今天|今日|当日|盘中|日内|实时|截至目前)(?:的)?(?:累计)?$")
+PREVIOUS = re.compile(r"(?:上次收盘|上一交易日|上个交易日|昨日|昨天|昨收)(?:的)?(?:累计)?$")
+DIRECTION = re.compile(
+    r"(?P<key>(?:主力|超大单|大单)(?:资金)?净流(?P<side>入|出))(?!数据|情况|信息|方向|记录|证据|指标|与否|或)"
+)
+LIVE_FIELDS = {"liveMainWan", "liveSuperWan", "liveBigWan"}
+
+
+def _other(prefix, key):
+    # A specific previous close is a checkable flow observation, not a generic comparison.
+    if KEYS[key][0] in LIVE_FIELDS | {"flowWan"}:
+        prefix = PREVIOUS.sub("", prefix)
+    return OTHER.search(prefix)
+
+
+def _fields(key, prefix, row, basis):
+    fields = KEYS[key]
+    k = fields[0]
+    if k == "flowWan" and not PREVIOUS.search(prefix):
+        if CURRENT.search(prefix):
+            k = "liveMainWan"
+        elif "liveMainWan" in row and key != "flowwan":
+            if "flowWan" in row and ("liveMainWan" in basis) == ("flowWan" in basis):
+                raise ValueError(f"{row['code']} 主力资金证据请区分盘中和上次收盘")
+            if "liveMainWan" in basis or "flowWan" not in row:
+                k = "liveMainWan"
+    if k not in LIVE_FIELDS:
+        return fields
+    at = row.get("liveFlowAt")
+    if (
+        PREVIOUS.search(prefix)
+        or k not in basis
+        or not isinstance(at, str)
+        or not at
+        or at[:10] != row.get("at", "")[:10]
+    ):
+        raise ValueError(f"{row['code']} 盘中资金方向须引用当日本项的数据证据")
+    return (k,)
 
 
 def _number(value):
@@ -206,26 +263,18 @@ def verify(why, row, basis, units):
         prefix = text[: match.start()]
         if not OTHER.search(prefix) and not NEGATED.search(prefix):
             raise ValueError(f"{code} 个股理由引用本次未提供的消息或资金证据")
-    for match in CURRENT_FLOW.finditer(text):
-        prefix = text[: match.start()]
-        if (
-            not OTHER.search(prefix)
-            and not NEGATED.search(prefix)
-            and row.get("flowDay") != row.get("at", "")[:10]
-        ):
-            raise ValueError(f"{code} 主力资金证据未覆盖当日")
     checked = set()
     for match in AMOUNT.finditer(text):
         key = match["key"]
         prefix = text[: match.start()]
         if (
-            OTHER.search(prefix)
+            _other(prefix, key)
             or key in ("涨幅", "跌幅", "涨跌幅")
             and re.search(r"(?:\d+[日周月]|近[一两三十]日)$", prefix)
         ):
             continue
         checked.add(match.start())
-        fields = KEYS[key]
+        fields = _fields(key, prefix, row, basis)
         supplied = [field for field in fields if _number(row.get(field))]
         if not supplied:
             raise ValueError(f"{code} 个股理由缺少 {units[fields[0]]} 的数据证据")
@@ -237,9 +286,9 @@ def verify(why, row, basis, units):
             raise ValueError(f"{code} 个股理由的 {units[candidates[0]]} 与本次数据证据不符")
     for match in SIGN.finditer(text):
         prefix = text[: match.start()]
-        if OTHER.search(prefix) or NEGATED.search(prefix):
+        if _other(prefix, match["key"]) or NEGATED.search(prefix):
             continue
-        fields = KEYS[match["key"]]
+        fields = _fields(match["key"], prefix, row, basis)
         supplied = [key for key in fields if _number(row.get(key))]
         candidates = [key for key in supplied if key in basis] or supplied
         sign = 1 if match["sign"] == "正" else -1
@@ -247,11 +296,11 @@ def verify(why, row, basis, units):
             raise ValueError(f"{code} 个股理由中 {units[fields[0]]} 的方向缺少相符证据")
     for match in DIRECTION.finditer(text):
         prefix = text[: match.start()]
-        if match.start() in checked or OTHER.search(prefix) or NEGATED.search(prefix):
+        if match.start() in checked or _other(prefix, match["key"]) or NEGATED.search(prefix):
             continue
-        value = row.get("flowWan")
+        value = row.get(_fields(match["key"], prefix, row, basis)[0])
         if not _number(value) or (value if match["side"] == "入" else -value) <= 0:
-            raise ValueError(f"{code} 个股理由中的主力资金方向缺少相符证据")
+            raise ValueError(f"{code} 个股理由中的资金净流方向缺少相符证据")
 
 
 def describe(field, label, row, rows, stage, day):
@@ -265,6 +314,8 @@ def describe(field, label, row, rows, stage, day):
     if date_key == "at" and len(at) == 8 and isinstance(day, str):
         at = day + " " + at
     fact["asof"] = at
+    if field in LIVE_FIELDS:
+        fact["reference"] = "东方财富 · 盘中累计净额按成交单分类估算，与同一时段报价核对"
     if field == "sinceScanPct" and row.get("scanAt") and _number(row.get("scanPrice")):
         fact["reference"] = f"入围快照 {row['scanAt']} · {row['scanPrice']} 元 · 本次 {row['price']} 元"
     if field in ("vwap", "vwapGapPct", "volumeShares") and all(

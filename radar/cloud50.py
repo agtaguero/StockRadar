@@ -11,6 +11,7 @@ from . import (
     flow50,
     impact50,
     levels50,
+    liveflow50,
     market50,
     model29,
     modelprofile50,
@@ -37,7 +38,8 @@ LIST, MARKET, INPUTS, SERIES, TICK, CALL = (
     "cloudTick50",
     "cloudCall50",
 )
-JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL, trial50.JOB}
+MONEY = "cloudFlow50"
+JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL, MONEY, trial50.JOB}
 OPERATIONS = {
     *trial50.OPERATIONS,
     "cloud50",
@@ -54,6 +56,7 @@ TITLES = {
     INPUTS: "正在补充候选资料",
     SERIES: "后台更新候选日线、资金及公告",
     TICK: "正在核对新报价",
+    MONEY: "后台核对盘中资金时点",
     CALL: "等待云端模型回答",
 }
 STATE = {"running": "运行中", "paused": "已暂停", "finished": "周报已生成", "ended": "提前结束"}
@@ -260,6 +263,7 @@ class Desk:
         self.ticket = None
         self.auth = None
         self.directory = {}
+        self.flows = liveflow50.Cache()
         self._reset()
 
     @property
@@ -271,6 +275,7 @@ class Desk:
         return self.b.plus.desks[model29].paper
 
     def _reset(self):
+        self.flows.rows.clear()
         self.parts = []
         self.inputs = None
         self.early = {}
@@ -699,6 +704,10 @@ class Desk:
                     priceTrigger=signal,
                     nextNumber=n,
                 )
+        if kind == "decide" and s["config"].get("liveFlow"):
+            count = sum("liveFlowAt" in row for row in packet["rows"])
+            meta["liveFlowCount"] = count
+            text += f" · 盘中资金 {count}/{len(packet['rows'])}"
         paper50.event(
             s,
             t,
@@ -867,7 +876,7 @@ class Desk:
         day = s["today"]
         period = session47.window(t)
         if period != "live":
-            for name in (MARKET, INPUTS, SERIES, TICK, CALL):
+            for name in (MARKET, INPUTS, SERIES, TICK, CALL, MONEY):
                 if name in self.tasks and self.tasks[name][2] != period:
                     self._cancel(name)
             if period == "close":
@@ -945,6 +954,20 @@ class Desk:
                 self._call(s, t, "scout", request, providers=scan["providers"])
             self._ticks(s, t)
             return
+        # Start a single optional public query just ahead of an expected check.
+        # MONEY is never a prerequisite for TICK or CALL, including on a slow feed.
+        if (
+            s["config"].get("liveFlow")
+            and scan
+            and scan.get("completed")
+            and not s["rescan"]
+            and not scan.get("abandoned")
+            and MONEY not in self.tasks
+            and (_elapsed(t, s["decisionDue"]) >= -15 or levels50.requested(s, t))
+        ):
+            codes = sorted(set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]})
+            if codes and self.flows.start(t):
+                self._run(MONEY, s, t, lambda token, post: liveflow50.fetch(codes, token))
         if s["decisionDue"] > stamp(t) and not levels50.requested(s, t):
             self._ticks(s, t)
             return
@@ -1073,7 +1096,9 @@ class Desk:
                 if name == CALL:
                     self._report_error(s, t, name, "模型返回时交易时段已变化，未生成委托", meta)
                 return
-            if event != "done":
+            if name == MONEY:
+                self.flows.receive(arg if event == "done" else ({}, False), t)
+            elif event != "done":
                 self._report_error(s, t, name, str(arg)[:200], meta)
             elif name == LIST:
                 self.directory = arg
@@ -1148,7 +1173,8 @@ class Desk:
         if s["today"]["callsLeft"] < len(parts) + 1:
             self._scan_shortfall(s, t, len(parts))
             return
-        self._cancel(SERIES)
+        self._cancel(SERIES, MONEY)
+        self.flows.rows.clear()
         self.parts = parts
         self.picks = []
         self.early = {}
@@ -1184,7 +1210,9 @@ class Desk:
             if early and not signal:
                 self._commit(s)
                 return
-            packet = pilot50.decision_message(s, valid, t, self.inputs or {}, trigger=signal)
+            packet = pilot50.decision_message(
+                s, valid, t, self.inputs or {}, trigger=signal, flows=self.flows
+            )
             self._call(s, t, "decide", packet, sources={k: q["source"] for k, q in valid.items()})
         else:
             self._commit(s)

@@ -177,6 +177,7 @@
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
       toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
       detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+input('outputLimit')}</div>`+
+        toggle('liveFlow','判断前核对候选和模拟持仓的盘中资金，额外查询东方财富',c.liveFlow===1)+
         note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
         note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
@@ -195,6 +196,7 @@
       modelLine(m)+usage+parameters(p)+calculator(p.parameters,b)+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
       note(c.strictCoverage?'需要至少 5,000 只合格股票。开盘成交不足、行情延迟或风险排除可能使整天无法初选。':'要求清单至少 5,000 只且有效覆盖达到八成。实际交给模型的股票可能少于 5,000 只。')+
+      (c.liveFlow?note('允许额外查询候选和模拟持仓的公开盘中资金。仅在与独立报价相符时向模型附上当日累计主力、大单、超大单净额及时间。查不到仍可判断，模型输入可能增加。'):'')+
       (c.priceReview?note('已允许提前复查。每次判断最多提出 3 个价位，2 分钟后约每 45 秒抽样。连续两笔新报价满足才可提前询问一次，计入费用和当日额度。价位不能直接成交，午休、暂停、到期即失效。'):'')+
       (c.scans>1?note('允许模型安排再次初选，包括整轮没有入围且空仓后重选。每批均消耗请求次数。'):'')+
       note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
@@ -464,12 +466,13 @@
     const list=columns?packet.rows.map(v=>Object.fromEntries(columns.map((k,i)=>[k,v[i]]))):packet.rows;
     const other={...packet};delete other.rows;
     const ids=['code','name','at'];
-    const labels={industry:'交易所门类',scanAt:'入围报价时点',noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
+    const labels={industry:'交易所门类',scanAt:'入围报价时点',noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'上次收盘资金日期',liveFlowAt:'盘中资金时点',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
     const head=['代码与简称','报价时间','原始输入'];
     const info=table(head,list.map(v=>[name(v),e(v.at),chips(Object.entries(v)
       .filter(([k,val])=>!ids.includes(k)&&val!=null)
       .map(([k,val])=>status((d.units[k]||labels[k]||k)+' '+val)))]),'未附个股样本');
     return block('发给模型的数据',note('按当次输入保留，日期和金额以字段单位为准。表格只展示非空项。')+
+      (d.item.liveFlowCount!=null?note('盘中资金 '+fmt(d.item.liveFlowCount)+' / '+fmt(d.count)+' 只 · 东方财富按成交单大小估算，核对时以各行资金时点为准。'):'')+
       (list.some(r=>r.flowWan!=null)?note('上次收盘主力净额按东方财富成交单分类估算，请对照资金日期。'):'')+
       feedback(packet)+detail('查看批次或虚拟组合上下文',pre(other))+
       pager('snap',d.page,d.pages,d.count)+info+detail('本页原始样本',pre(packet.rows)),
@@ -623,7 +626,7 @@
         return;
       }
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0}};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,liveFlow:v.liveFlow?1:0}};
         s.preview=await api().call('previewCloud50',cfg);
         document.getElementById('main').scrollTop=0;return;
       }
@@ -737,7 +740,7 @@
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
-    if(['strictCoverage','priceReview'].includes(el.name))s.draft[el.name]=el.checked?1:0;
+    if(['strictCoverage','priceReview','liveFlow'].includes(el.name))s.draft[el.name]=el.checked?1:0;
     if(el.name==='full'){
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);

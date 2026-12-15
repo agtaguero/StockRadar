@@ -13,6 +13,7 @@ from . import (
     feeds,
     finance28,
     funds28,
+    liveflow50,
     market50,
     personal50,
     research50,
@@ -33,7 +34,7 @@ TRACK = "track50"
 BARS = "studyBars50"
 EXTRA = expand50.JOB
 BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA}
-JOBS = {CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, *BULK}
+JOBS = {CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
@@ -180,6 +181,7 @@ class Desk:
         self.full = ""
         self.viewport = 0
         self.line = timeline50.Timeline(self)
+        self.money = liveflow50.Panel(self)
         self.sections = {}
         self.section_code = ""
         self.wanted = ()
@@ -229,6 +231,7 @@ class Desk:
         self.focussed = []
         self.full = ""
         self.line = timeline50.Timeline(self)
+        self.money = liveflow50.Panel(self)
 
     def _clear_previews(self):
         self.preview_phase = None
@@ -419,6 +422,7 @@ class Desk:
     def _price_poll(self, t, *, entering=False):
         if not self.attached or self.simulated:
             return
+        self.money.poll(t)
         if not viewport50.foreground(self.b):
             self._cancel(VIEW)
             return
@@ -633,7 +637,9 @@ class Desk:
 
     def _profile(self, c):
         s = dossier50.page(self.b.core, c, self._quote(c), self.directory)
-        self._with_activity(s, timing.now())
+        t = timing.now()
+        self._with_activity(s, t)
+        self.money.apply(s, t)
         return dict(
             s,
             peers=self.sectors.profile(c),
@@ -654,8 +660,10 @@ class Desk:
             or not all(stock(c) for c in codes)
             or x.get("detail") is True
             and len(codes) != 1
-            or x.get("timeline") is True
+            or (x.get("timeline") is True or x.get("funds") is True)
             and x.get("detail") is not True
+            or x.get("timeline") is True
+            and x.get("funds") is True
         ):
             raise ValueError("只可跟踪当前行情页或单只股票")
         codes = list(dict.fromkeys(codes))
@@ -668,6 +676,9 @@ class Desk:
         self.full = full
         self.viewport = time.monotonic()
         self.line.focus(full if x.get("timeline") is True else "")
+        self.money.focus(full if x.get("funds") is True else "")
+        if self.money.focused:
+            self.money.poll(timing.now())
         if self.rate.seconds and self.rate.changed and codes:
             self._price_poll(timing.now(), entering=True)
         return dict(watching=len(self.focussed))
@@ -733,7 +744,9 @@ class Desk:
             ]
             for row in rows:
                 self._with_activity(row, t)
-            if len(rows) > 1:
+            if len(rows) == 1:
+                self.money.apply(rows[0], t)
+            else:
                 for row in rows:
                     row["quote"].pop("depth", None)
             return dict(day=market50.asof(t), items=rows)
@@ -845,14 +858,16 @@ class Desk:
                 self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
             self.section_code = c
             self.queued_bars = []
-            self.wanted = dossier50.GROUPS[group]
+            t = timing.now()
+            self.wanted = dossier50.sections(group, t)
+            if c == self.money.focused and "stock" in self.wanted:
+                self.money.poll(t, manual=True)
             if "quote" in self.wanted and self.full == c:
                 # An explicit request can also persist a zero-volume observation. It
                 # supersedes (and cancels) the foreground-only task for the same code.
                 self._cancel(VIEW)
-                self.rate.started(timing.now())
+                self.rate.started(t)
             self.sections.update({k: "请求中" for k in self.wanted})
-            t = timing.now()
             self._run(
                 DETAIL,
                 f"{c} · 连接公开数据源",
@@ -1008,6 +1023,9 @@ class Desk:
             if event == "progress":
                 self.progress[name] = str(arg)[:120]
                 self.b.send(workProgress50=self.progress.copy())
+                return
+            if name == liveflow50.JOB:
+                self.money.receive(event, arg)
                 return
             if name == timeline50.JOB:
                 self.line.receive(event, arg)

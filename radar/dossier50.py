@@ -12,6 +12,7 @@ from . import (
     finance28,
     flowfeeds28,
     funds28,
+    liveflow50,
     market50,
     mood,
     notice50,
@@ -184,10 +185,18 @@ def _part(k, c, t, token):
     raise ValueError("无此资料")
 
 
+def sections(group, t):
+    # A manual in-session money check also needs an independent quote when
+    # foreground polling has been disabled or this ticker has just been opened.
+    if group == "funds" and liveflow50.open_now(t):
+        return ("quote", *GROUPS[group])
+    return GROUPS[group]
+
+
 def download(c, t, token, post, *, group="all"):
     """Post data as each source finishes. Do not let a failing source suppress other sections."""
     statements28.code_of(c)
-    wanted = GROUPS[group]
+    wanted = sections(group, t)
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-research") as pool:
         tasks = {pool.submit(_part, k, c, t, token): k for k in wanted}
         for future in as_completed(tasks):
@@ -373,7 +382,7 @@ def page(core, c, q, directory, *, compare=False):
     if tech.get("depth", 0) < 21:
         flags.append("截至最近收盘的连续日线不足 21 根")
     if not funds.get("stock") or funds["stock"][0]["day"] != day:
-        flags.append("主力资金缺本期数据")
+        flags.append(f"缺 {day} 收盘资金记录")
     latest = finance["latest"]
     if latest["report"].get("period", "") < quality30.report_target(t.date()) or not latest[
         "report"

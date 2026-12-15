@@ -106,7 +106,7 @@
     if(s.data.items){follow(s.data.items.map(r=>r.code),false,'profile50');return;}
     if(!s.data.code){leave();return;}
     const code=s.data.code, trace=!!tracing(s);
-    await follow([code],true,'profile50',trace);
+    await follow([code],true,'profile50',trace,s.kind==='funds');
     if(!trace||s!==profile.state()||!profile.root()||tracing(s)!==code||document.hidden)return;
     const revision=++s.lineSeq;
     const snapshot=await api().call('timeline50',{code,action});
@@ -179,11 +179,20 @@
         line(note('与上期相比'),`股东户数 ${delta(m.holderChange)}　机构占比 ${delta(m.institutionChange,' 个百分点')}`)+
         (l.forecast.forecast?`<div class="w50-copy">${f.historical?status('历史预告 · 已有正式报告','wait'):status('业绩预告')} ${e(l.forecast.forecast)}${note(source(l.forecast,'预告期'))}</div>`:note('未取得业绩预告。')),'','w50');
   }
+  function intradayFlow(d){
+    const f=d.liveFlow;
+    if(!f)return '';
+    const hint=f.pending?'核对中':f.mismatch?'与当前报价不匹配或数据已过期':f.auto?'暂无可核对的资金资料':'自动更新已关闭';
+    const data=f.liveFlowAt?pairs([['主力净额',change(f.liveMainWan)],['大单',change(f.liveBigWan)],['超大单',change(f.liveSuperWan)]])+
+      note('东方财富按成交单大小估算，主力为大单和超大单合计。'):note(hint+
+        (f.retry?'，最早 '+f.retry.slice(11)+' 可再查。':!f.pending&&!f.auto?'，点击「仅更新本栏」可查。':''));
+    return block('盘中累计 · 万元',data,f.liveFlowAt?status(f.liveFlowAt+' · 已核对'):status('东方财富','wait'),'w50');
+  }
   function funds(d){
     const {stock,margin,dragon}=d.flows;
-    return block('资金流向 · 万元',
+    return `<div id="moneyNow50">${intradayFlow(d)}</div>`+block('收盘资金流向 · 万元',
       table(['交易日','主力净额','大单','超大单','连续流入','5 日净额','来源'],stock.map(r=>[e(r.day),change(r.main,1e4),change(r.big,1e4),change(r.super,1e4),
-        unit(r.streak,' 日',0),change(r.net5,1e4),e(r.source)]),'未取得个股资金记录')+note('主力资金按数据源对成交单的划分估算。连续流入需有连续交易日样本。')+
+        unit(r.streak,' 日',0),change(r.net5,1e4),e(r.source)]),'未取得收盘资金记录')+note('主力资金按数据源对成交单的划分估算。连续流入需有连续交易日样本。')+
         evidence(d,'stock'),go('funds28','查看资金明细','link',{code:d.code}),'w50')+
       block('融资融券 · 万元',table(['交易日','融资余额','融资变化','融券余额','融券变化','来源'],margin.map(r=>[e(r.day),n(r.finance/1e4),change(r.df,1e4),r.short==null?'—':n(r.short/1e4),change(r.ds,1e4),e(r.source)]),'暂无融资融券资料')+evidence(d,'margin'),'','w50')+
       block('龙虎榜 · 万元',table(['交易日','买入','卖出','净买入','原因','来源'],dragon.map(r=>[e(r.day),n(r.buy/1e4),n(r.sell/1e4),change(r.net,1e4),note(r.reason),e(r.source)]),
@@ -243,8 +252,8 @@
     };
     const before=d.items&&comparisonRows(d);
     const records=list(d);
-    prices.items.forEach(({quote,priceFlags},i)=>{
-      records[i].quote=quote;
+    prices.items.forEach(({quote,priceFlags,liveFlow},i)=>{
+      records[i].quote=quote;records[i].liveFlow=liveFlow;
       records[i].flags=[...new Set([...priceFlags,...records[i].infoFlags])];
     });
     Work50.paintRate();
@@ -259,6 +268,7 @@
     put('#price50',priceLine(d.quote,d.noTrade&&!d.quote.price?'无成交':d.quote.quality));
     put('#facts50',priceFacts(d.quote));
     put('#book50',book(d.quote));
+    put('#moneyNow50',intradayFlow(d));
     put('#stockJobs50',jobs(['detail50','viewport50']));
     put('#stockFlags50',warnings(d));
   }

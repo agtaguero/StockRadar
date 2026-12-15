@@ -6,10 +6,11 @@ from unittest.mock import patch
 
 from desktop_kit import Core, run
 from test_daily50 import DATE, quote, series
+from test_flow50 import wire
 from test_timeline50 import at, bar, packet
 
 import main
-from radar import center17, core, feeds, minute18, timing, work50
+from radar import center17, core, feeds, flow50, minute18, timing, work50
 
 CLOCK = datetime.fromisoformat(DATE + " 10:00:10")
 CODES = ("600519", "000001", "600000", "688001", "300750")
@@ -81,6 +82,13 @@ with ExitStack() as stack:
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline test")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
     stack.enter_context(patch.object(minute18, "fetch", side_effect=minutes))
+    money = stack.enter_context(
+        patch.object(
+            flow50,
+            "_batch",
+            side_effect=lambda codes: [wire(c, CLOCK, f2=10 + TICK / 100, f14=NAMES[c]) for c in codes],
+        )
+    )
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
     run(
         "ticks50",
@@ -165,6 +173,14 @@ for(const text of ['10.12','10.13','10.14']){
   await tick(text);check(chart2.isConnected&&document.activeElement===input2&&input2.value==='证券','fast quote draft');
 }
 await shot('fast');
+await act('kind','funds');
+await until(()=>q('#moneyNow50')?.innerText.includes('已核对'),'flow');
+const flows=q('#moneyNow50');
+check(flows.innerText.includes('600.00')&&flows.innerText.includes('700.00'),'separate amounts');
+flows.scrollIntoView({block:'center'});await shot('current-flow');
+await tick('10.15');
+check(!flows.innerText.includes('600.00')&&flows.innerText.includes('不匹配'),'stale flow not displayed');
+await shot('stale-flow');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 await delay(150);console.log('tick50');await delay(150);
 """,
@@ -173,5 +189,6 @@ await delay(150);console.log('tick50');await delay(150);
     )
 assert [(list(codes), book) for codes, book in CALLS] == [(list(CODES), "")] * 2 + [
     ([CODES[0]], CODES[0])
-] * 12, CALLS
+] * 13, CALLS
+money.assert_called_once_with([CODES[0]])
 assert TIMES == [33, 34, 35], TIMES

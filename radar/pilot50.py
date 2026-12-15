@@ -33,6 +33,7 @@ DEFAULTS = dict(
     outputLimit=2048,
     requestGap=11,
     strictCoverage=0,
+    liveFlow=0,
     priceReview=0,
 )
 BOUNDS = {
@@ -46,6 +47,7 @@ BOUNDS = {
     "outputLimit": (2048, 8192),
     "requestGap": (11, 90),
     "strictCoverage": (0, 1),
+    "liveFlow": (0, 1),
     "priceReview": (0, 1),
 }
 SHORTLIST = 5
@@ -90,6 +92,9 @@ UNITS = {
     "volRatio": "量比（前 5 日均量）",
     "drawdown60": "距 60 日高点（%）",
     "flowWan": "上次收盘主力净额（万元）",
+    "liveMainWan": "盘中主力净额（万元）",
+    "liveBigWan": "盘中大单净额（万元）",
+    "liveSuperWan": "盘中超大单净额（万元）",
     "roe": "加权 ROE（%）",
     "profitGrowth": "归母利润同比（%）",
     "debt": "资产负债率（%）",
@@ -160,6 +165,8 @@ DECIDE = SAFETY + (
     '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
     "flowWan 为东方财富按成交单规模估算的上一交易日主力净额，不能当作当日实时资金。"
+    "仅有 liveFlowAt 时可引用该时点估算的当日累计净额。主力为大单与超大单之和，不能识别买卖者身份。"
+    "如引用资金方向，请写明盘中或上次收盘，并在 basis 列出对应字段。"
     "noticeAt 是公开公告采集时点。公告只提供近 10 份内近 7 个自然日的标题关键词计数，可能有否定语义或遗漏，切勿据此断定利好利空。"
     "同行仅比较同一估值日、同源、同细分行业的其他股票正值，至少3家。分位越高，倍数相对越高，不说明未来上涨或下跌。"
     "reportPublished 是披露日。比较持仓时结合成本和当前时点，sinceLastPct 不表示日涨幅。"
@@ -309,7 +316,7 @@ def _safe_rows(rows):
                 or k == "industry"
                 and isinstance(v, str)
                 and v in sector50.TITLES.values()
-                or k in ("noticeAt", "scanAt")
+                or k in ("noticeAt", "scanAt", "liveFlowAt")
                 and isinstance(v, str)
                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", v)
                 or k in ("seriesDay", "flowDay", "reportDay", "reportPublished", "valuationDay")
@@ -493,14 +500,18 @@ def _fit(packet):
     for group in (
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
         ("vwap", "vwapGapPct", "volumeShares"),
+        ("liveBigWan", "liveSuperWan"),
         ("notices7", "caution7", "earnings7", "noticeAt"),
         PEERS,
         ("revenueGrowth", "margin", "operatingCashYi", "pe", "pb", "valuationDay"),
         ("location", "turnoverPct", "openPct", "peHint", "pbHint", "rangePct"),
         ("industry", "scanAt", "scanPrice", "sinceScanPct"),
+        ("liveFlowAt", "liveMainWan"),
     ):
         if len(dump(packet)) <= 65536:
             break
+        if not any(k in row for k in group for row in packet["rows"]):
+            continue
         packet.setdefault("omitted", []).extend(group)
         for row in packet["rows"]:
             for k in group:
@@ -532,7 +543,7 @@ def _since_scan(row, q, pick):
         row["industry"] = sector50.TITLES[key]
 
 
-def decision_message(state, quotes, t, extras, *, trigger=None):
+def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
     """Construct a new outbound allowlist each time. No free text from any previous call."""
     book = state["book"]
     positions = {}
@@ -559,6 +570,8 @@ def decision_message(state, quotes, t, extras, *, trigger=None):
         if avg := volume50.average(q):
             # Preserve the numerator to cents for independent verification after the request.
             row.update(avg, amountYi=round(q["amount"] / 1e8, 10), volumeShares=q["volume"])
+        if state["config"].get("liveFlow") and flows is not None:
+            row.update(flows.get(code, q, t))
         extra = extras.get(code, {})
         matches = (
             extra.get("seriesDay") == market.asof(t)

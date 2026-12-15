@@ -87,14 +87,14 @@
     if(heartbeat&&api().live())unfollow();
     heartbeat=0;observe=null;
   };
-  function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false){
+  function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false,funds=false){
     clearInterval(heartbeat);
     if(observe)document.removeEventListener('visibilitychange',observe);
     heartbeat=0;observe=null;
     if(!api().live()||api().here()!==page)return;
     const refresh=()=>{
       if(document.hidden||api().here()!==page||!api().live())return;
-      return api().call('watchQuotes50',{codes,detail,timeline}).catch(()=>{});
+      return api().call('watchQuotes50',{codes,detail,timeline,funds}).catch(()=>{});
     };
     observe=()=>{if(document.hidden)unfollow();else refresh();};
     document.addEventListener('visibilitychange',observe);

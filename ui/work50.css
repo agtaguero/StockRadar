@@ -284,3 +284,5 @@
   .w50-score-item small { grid-column:1/-1 }
   .w50-evidence summary small { display:block }
 }
+
+#moneyNow50:empty { display:none }
