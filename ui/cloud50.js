@@ -13,6 +13,7 @@
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
   const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒',outputLimit:'单次输出上限 / token'};
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
+  const practice=(sample=false)=>btn('lessonStart',sample?'自己选一次 · 示例':'自己选一次','btn',sample?'example':'archive');
   const help=()=>'<button type="button" class="link" data-help41 title="使用说明 (F1)">使用说明</button>';
   const local=()=>go('quant47','本地量化对照');
   const tagName=m=>[m.providerName,m.model].join(' · ');
@@ -257,7 +258,7 @@
       ${note('起始虚拟资金 · 元')}<strong id="capital50">${fmt(c.capital)}</strong>${note('仅限模拟 · 无实盘交易')}</div></div>`+explainer,
       '','w50 c50-hero');
     const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
-    const lesson=!d.active&&!d.trial?.running?btn('example','看示例周报','btn'):'';
+    const lesson=!d.active&&!d.trial?.running?practice(true)+btn('example','看示例周报','btn'):'';
     const check=d.demo?'':`<div id="poolCheck50" aria-live="polite">${poolInfo(s)}</div>`;
     const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+check+trialState(d)+
       (s.trialNote?note(s.trialNote):''),
@@ -671,11 +672,12 @@
     const questions=w?.checks?.length?`<div id="checks50">${w.checks.map(x=>
       `<div><b>${e(x.title)}</b><div><strong>${e(x.answer)}</strong>${note(x.detail)}</div></div>`
     ).join('')}</div>`+note('一次五日实验只说明这段时间的表现。比较多轮、不同市场环境和交易成本后，再评估能否重复。'):'';
+    const own=['ended','finished'].includes(a.status)&&a.daily.some(d=>d.choice)?practice():'';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
       (a.config.priceReview?note('提前复查 '+fmt(t.advanced||0)+' 次，已计入请求总数。'):'')+
       questions+detail('复盘说明与风险',summaryList(w.notes),!questions)+consumption(t)+calculator(s.data.parameters,null,t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
-      studyActions(s.data)+btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
-        status('已结算 '+a.daily.length+' / 5 日'),'w50');
+      own+studyActions(s.data)+btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
+        own+status('已结算 '+a.daily.length+' / 5 日'),'w50');
     const report=block('逐日对照',table(['交易日','盈亏 / 元','期末权益','累计收益','沪深 300','买 / 卖','费用','有效决策','覆盖'],
       a.daily.map(d=>[e(d.day),pnl(d.change),fen(d.equity),delta(d.rate),delta(d.benchmark),d.buys+' / '+d.sells,fen(d.costs),fmt(d.decisions),
         d.notes.length?status('有缺口','wait'):status('已采样','good')]),'尚无结算日。等待交易日收盘后核对。')+
@@ -692,7 +694,7 @@
   function example(s){
     const a=s.example,r=a.result;
     const bar=head('cloud50','五日示例周报','仅供教学 · 价格和指数均为虚构，操作与理由由人工预设。全程离线，不调用模型或写入档案。',
-      btn('leaveExample','返回五日计划','btn')+help());
+      practice(true)+btn('leaveExample','返回五日计划','btn')+help());
     const summary=block('',bar+stats([['期末权益 / 元',fen(r.equity),'本金 '+fmt(a.principal)+' 元'],
       ['累计盈亏 / 元',pnl(r.pnl),'已扣交易费用和滑点'],['收益率',delta(r.rate),'示例指数 '+percent(r.benchmark)],
       ['卖出胜率',percent(r.winRate),r.wins+' 胜 · '+r.losses+' 负']]),'','w50 c50-lesson');
@@ -727,6 +729,7 @@
   }
   function content(s){
     const d=s.data;
+    if(s.ownLesson)return PickLesson50.render(s);
     if(s.example)return example(s);
     if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
@@ -736,6 +739,7 @@
     return toolbar(s)+`<div class="stack" id="c50-body">${body}</div>`;
   }
   function reset(s){
+    PickLesson50.clear(s);
     s.archives=s.creating=s.confirm=false;
     s.trace=null;s.example=null;s.study=null;
     s.trialPreview=s.readyBatch=null;s.trialNote='';
@@ -751,6 +755,7 @@
   const cloud=register('cloud50',{
     initial:()=>({draft:{}}),
     leave(s){
+      PickLesson50.clear(s);
       discard(s.preview).catch(()=>{});
       s.preview=null;
     },
@@ -780,6 +785,7 @@
         paintPool(s);
         return false;
       }
+      if(a.startsWith('lesson'))return PickLesson50.action(s,a,v,cloud);
       if(a==='example'){
         s.example=await api().call('exampleReport50');s.exampleDay=1;
         s.previousY=document.getElementById('main').scrollTop;
@@ -942,6 +948,8 @@
       }
       if(msg.workBadge50)paintPool(s);
       if(msg.workProgress50?.checkPool50)Work50.progress(root,msg);
+      if(msg.cloudReset50)PickLesson50.clear(s);
+      if(s.ownLesson)return;
       if(msg.cloudReset50&&root()&&s.data){
         clearTimeout(s.debounce);
         const expired=s.preview||s.trialPreview||s.data.trial?.running;
@@ -966,12 +974,12 @@
       if(!msg.reviewNote50&&(!msg.cloudChanged50||!s.data.active||s.data.active!==s.data.session.id))return;
       clearTimeout(s.debounce);
       const update=async()=>{
-        if(!root()||s!==cloud.state()||s.creating||s.preview)return;
+        if(!root()||s!==cloud.state()||s.creating||s.preview||s.ownLesson)return;
         if(s.busy){s.debounce=setTimeout(update,120);return;}
         const seq=s.seq;
         try{
           const changed=await api().call('cloud50',params(s));
-          if(!root()||s!==cloud.state()||s.seq!==seq||s.busy||s.creating||s.preview)return;
+          if(!root()||s!==cloud.state()||s.seq!==seq||s.busy||s.creating||s.preview||s.ownLesson)return;
           if(changed.session?.weekly&&!s.data.session?.weekly&&!s.entry&&!s.archives){s.tab='review';s.confirm=false;}
           s.data=changed;preserve(root,draw);
         }catch(err){api().toast(err.message);}
@@ -980,6 +988,7 @@
     }
   });
   Trace50.connect(cloud.state);
+  PickLesson50.connect(cloud.state);
   document.addEventListener('invalid',ev=>{
     const section=ev.target.closest('#cloud50View details');
     if(section)section.open=true;

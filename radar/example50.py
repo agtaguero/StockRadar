@@ -109,7 +109,7 @@ def _choice(s, t, samples, case):
     )
 
 
-def show():
+def _build():
     s = paper50.new({}, {}, datetime(2026, 3, 9, 9, 30))
     prices = _INITIAL
     days = []
@@ -137,6 +137,17 @@ def show():
             )
         )
         prices = points[-1]
+    return s, days
+
+
+def practice():
+    """Provide original decision and comparison pairs to the offline practice desk."""
+    session, _ = _build()
+    return session["daily"], session["_events"]
+
+
+def show():
+    s, days = _build()
     trace = trace50.view(s)
     for group in trace["links"].values():
         for trade in group:

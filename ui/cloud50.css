@@ -133,3 +133,41 @@
 #poolCheck50 { border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:minmax(0,1fr); gap:7px }
 #poolCheck50 .sr-line { flex-wrap:wrap }
 #expiredPlan50:empty { display:none }
+
+/* Detached candidate exercise. Hidden columns are absent from the document. */
+.c50-practice { min-width:0 }
+.p50-banner { padding:16px 19px; background:linear-gradient(112deg,#12343c,#142036 76%); border:1px solid #285059; border-radius:12px }
+.p50-banner>.sr-hint { margin-top:7px }
+.p50-banner .w50-sign { background:#154446; color:#67e6d1 }
+.p50-banner:focus { outline:0 }
+.c50-practice .sr-table { min-width:0; max-height:clamp(195px,36vh,500px); scroll-padding-top:40px; font-variant-numeric:tabular-nums }
+#countPick50 { min-width:74px; color:#66e6cf; font-size:13px; font-weight:550; font-variant-numeric:tabular-nums }
+#pickGrid50 { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); gap:8px }
+#pickGrid50 th,#pickGrid50 td { padding:0 8px; height:40px }
+#pickGrid50 label { min-height:39px; padding-inline:4px; cursor:pointer }
+#pickGrid50 label:has(:disabled) { opacity:.7; cursor:default }
+#pickGrid50 th button { display:inline-flex; background:none; color:inherit; font:inherit; padding:5px 0; border:none }
+#pickGrid50 th button:hover,#pickGrid50 [aria-sort=descending] button,#pickGrid50 [aria-sort=ascending] button { color:var(--bright) }
+#pickGrid50 :is(th,td):first-child { position:sticky; left:0; background:#121d2e; z-index:1 }
+#pickGrid50 th:first-child { z-index:2 }
+#pickGrid50 tr:has(:checked) td { background:#17333f }
+#pickGrid50 tr:has(:checked) label { color:#7ce8d5 }
+.p50-choose .sr-check input { width:15px; height:15px }
+#memoPick50 { resize:vertical; line-height:1.6; min-height:54px; max-height:180px }
+.p50-why { display:grid; gap:9px; border:1px solid var(--line); border-radius:9px; background:#101c2b; padding:13px 16px; line-height:1.7; font-size:13px }
+.p50-why>div { display:grid; grid-template-columns:minmax(100px,18%) 1fr; gap:10px; overflow-wrap:anywhere }
+.p50-why b { font-weight:550; color:var(--bright) }
+.p50-why span,.p50-scores details>div { white-space:pre-wrap; overflow-wrap:anywhere }
+.p50-scores details { min-width:55px; max-width:270px }
+.p50-scores summary { color:var(--bright); cursor:pointer }
+.c50-practice .p50-result .sr-stats { grid-template-columns:repeat(4,minmax(0,1fr)) }
+@container (max-width:860px) {
+  .p50-banner { padding:11px 14px }
+  .p50-banner .w50-sign { display:none }
+  #pickGrid50 th,#pickGrid50 td { padding:0 6px; font-size:12px }
+  .p50-result .sr-table :is(th,td) { padding-inline:6px }
+}
+@container (max-width:640px) {
+  .c50-practice .p50-result .sr-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .p50-why>div { grid-template-columns:minmax(0,1fr) }
+}

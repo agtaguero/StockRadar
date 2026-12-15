@@ -41,6 +41,7 @@ from radar import (
     listings50,
     market50,
     model29,
+    picklesson50,
     research50,
     scout50,
     sql41,
@@ -53,6 +54,37 @@ from radar import (
 
 START = at(hms="09:10:00")
 END = at(hms="15:10:00")
+
+
+def revisit(desk, session):
+    """At settlement, use only frozen quotes to practice on the week's actual inputs."""
+    db = desk.db
+    prior = db.total_changes
+    q = desk.request(picklesson50.OP, dict(id=session["id"]))
+    assert q["total"] == 5 and not q["skipped"]
+    sizes = []
+    for i, day in enumerate(session["daily"]):
+        choice = day["choice"]
+        assert (
+            not q["example"] and q["step"] == i + 1 and not {"day", "now", "number", "scores"} & q.keys()
+        )
+        assert all(not {"code", "name", "buy", "close", "rate"} & row.keys() for row in q["rows"])
+        sizes.append(len(q["rows"]))
+        assert sizes[-1] == choice["buy"]["total"] + choice["other"]["total"] >= 35
+        best = max(range(sizes[-1]), key=lambda j: q["rows"][j]["pct"])
+        a = desk.request(picklesson50.OP, dict(ticket=q["ticket"], selected=[best], skip=False))
+        assert a["number"] == choice["number"] and a["day"] == day["day"]
+        assert [r["given"] for r in a["rows"]] == q["rows"]
+        assert all(not r["buy"] or len(r["facts"]) >= 2 for r in a["rows"])
+        point = a["scores"][-1]
+        assert point["model"]["mean"] == choice["buy"]["rate"]
+        assert point["mine"]["mean"] == round(a["rows"][best]["rate"], 4)
+        assert point["common"] == int(a["rows"][best]["buy"])
+        if i < 4:
+            q = desk.request(picklesson50.OP, dict(ticket=q["ticket"], next=True))
+    desk.request(picklesson50.OP, dict(ticket=q["ticket"], close=True))
+    assert db.total_changes == prior and not desk.lesson.rounds and not desk.auth
+    print("verified anonymous practice", sizes, "comparable", a["comparable"], flush=True)
 
 
 def memory(pid):
@@ -339,6 +371,7 @@ class Trial:
             assert session["status"] == "finished" and self.desk.auth is None
             assert len(session["book"]["trades"]) == 45 and not session["pending"]
             assert len(self.desk.page()["contrasts"]["rows"]) == 5
+            revisit(self.desk, session)
         assert self.work.card["day"] == day["day"] and self.work.card["n"] >= len(SYMBOLS)
         assert self.work.plan["status"] == "done" and self.paused
         assert not self.problem, self.problem

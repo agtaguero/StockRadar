@@ -17,6 +17,7 @@ from . import (
     model29,
     modelprofile50,
     paper50,
+    picklesson50,
     pilot50,
     quality30,
     score50,
@@ -43,6 +44,7 @@ MONEY = "cloudFlow50"
 JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL, MONEY, trial50.JOB}
 OPERATIONS = {
     *trial50.OPERATIONS,
+    picklesson50.OP,
     "cloud50",
     "previewCloud50",
     "discardPreview50",
@@ -274,6 +276,7 @@ class Desk:
         self.auth = None
         self.directory = {}
         self.flows = liveflow50.Cache()
+        self.lesson = picklesson50.Lesson()
         self._reset()
 
     @property
@@ -346,6 +349,9 @@ class Desk:
             return
         self.attached = True
         if self.b.core.mode != "live":
+            if self.refresh_on_attach:
+                self.refresh_on_attach = False
+                self._refresh_authority()
             return
         s = audit50.read(self.db, active=True)
         if s:
@@ -374,6 +380,8 @@ class Desk:
         self.refresh_on_attach |= bool(
             self.active or self.ticket or self.trial.ticket or self.trial.report or self.trial.config
         )
+        self.refresh_on_attach |= bool(self.lesson.ticket)
+        self.lesson.reset()
         self.attached = False
         self._disarm()
         if self.active:
@@ -617,6 +625,11 @@ class Desk:
         return self.page({"id": s["id"]})
 
     def request(self, op, x):
+        if op == picklesson50.OP:
+            if not self.attached or self._locked():
+                self.lesson.reset()
+                raise ValueError("请在解锁资料库后重新开始练习")
+            return self.lesson.request(self.db, x)
         if op == "exampleReport50":
             if x:
                 raise ValueError("教学示例不接受实验编号或输入数据")
