@@ -23,6 +23,7 @@ from radar import (
     scout50,
     timing,
     transport29,
+    usage50,
 )
 from radar.market50 import INDEX, dump, stamp
 
@@ -192,6 +193,49 @@ class Protocol(unittest.TestCase):
             with self.subTest(raw=raw[:100]), self.assertRaises(ValueError):
                 pilot50.parse(raw, "decide", p)
         self.assertEqual(pilot50.parse(dump(decision(orders=[])), "decide", p)["orders"], [])
+
+    def test_server_structured_output_matches_supported_protocol(self):
+        for kind, name in (("scout", "picks"), ("decide", "orders")):
+            shape = pilot50.schema("gpt-4o-mini", kind)
+            self.assertTrue(shape["strict"])
+            schema = shape["schema"]
+            self.assertEqual(set(schema["required"]), set(schema["properties"]))
+            self.assertFalse(schema["additionalProperties"])
+            fields = schema["properties"][name]["items"]
+            self.assertFalse(fields["additionalProperties"])
+            self.assertEqual(set(fields["required"]), set(fields["properties"]))
+            basis = fields["properties"]["basis"]["items"]["enum"]
+            self.assertNotIn("name", basis)
+            self.assertIn("price", basis)
+            self.assertEqual("roe" in basis, kind == "decide")
+            self.assertIsNone(pilot50.schema("other-api-model", kind))
+
+    def test_usage_only_permits_independent_unsigned_provider_numbers(self):
+        a = dict(
+            prompt_tokens=1500,
+            completion_tokens=121,
+            total_tokens=1621,
+            prompt_tokens_details=dict(cached_tokens=1000, note=PRIVATE),
+            metadata=SECRET,
+        )
+        valid = usage50.measured(a)
+        self.assertNotIn(PRIVATE, dump(valid))
+        self.assertNotIn(SECRET, dump(valid))
+        self.assertEqual(valid["cachedTokens"], 1000)
+        for item in (
+            None,
+            [],
+            {},
+            dict(a, total_tokens=1200),
+            dict(a, prompt_tokens=True),
+            dict(a, prompt_tokens=-1),
+            dict(a, completion_tokens=10**20),
+            dict(a, completion_tokens="121"),
+        ):
+            self.assertEqual(usage50.measured(item), {})
+        self.assertNotIn(
+            "cachedTokens", usage50.measured(dict(a, prompt_tokens_details={"cached_tokens": 1600}))
+        )
 
     def test_contract_configuration(self):
         cfg = pilot50.configuration({})
@@ -417,7 +461,8 @@ class Integration(unittest.TestCase):
     def chat(self, address, key, payload, cancel):
         self.assertEqual(address, "https://api.openai.com/v1/chat/completions")
         self.assertEqual(key, SECRET)
-        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertEqual(payload["response_format"]["type"], "json_schema")
+        self.assertIs(payload["response_format"]["json_schema"]["strict"], True)
         self.assertEqual(payload["max_completion_tokens"], 2048)
         self.assertFalse(payload["stream"])
         self.assertNotIn(SECRET, dump(payload))
@@ -449,7 +494,12 @@ class Integration(unittest.TestCase):
                 self.assertTrue(data["positions"][LAST]["sellable"])
                 answer = decision(LAST, "sell", 0)
         text = "invalid" if self.malformed else dump(answer)
-        return dict(choices=[dict(finish_reason="stop", message=dict(role="assistant", content=text))])
+        return dict(
+            choices=[dict(finish_reason="stop", message=dict(role="assistant", content=text))],
+            usage=getattr(
+                self, "usage", dict(prompt_tokens=1000, completion_tokens=200, total_tokens=1200)
+            ),
+        )
 
     def configure(self):
         self.d.models.request("saveModel29", self.profile)
@@ -501,6 +551,9 @@ class Integration(unittest.TestCase):
         self.assertEqual(len(s["daily"]), 5)
         self.assertEqual(len(s["trades"]), 2)
         self.assertEqual(s["weekly"]["totals"]["calls"], 50)
+        self.assertEqual(s["weekly"]["totals"]["reports"], 50)
+        self.assertEqual(s["weekly"]["totals"]["inputTokens"], 50000)
+        self.assertEqual(s["weekly"]["totals"]["outputTokens"], 10000)
         self.assertEqual(s["weekly"]["totals"]["waits"], 3)
         self.assertEqual(s["weekly"]["result"]["exits"], 1)
         self.assertEqual(s["weekly"]["result"]["pnl"], s["trades"][0]["pnl"])
@@ -614,6 +667,53 @@ class Integration(unittest.TestCase):
         self.assertEqual(s["today"]["orders"], 0)
         self.assertFalse(s["candidates"])
         self.assertEqual(self.actions, [])
+
+    def test_token_stop_trips_immediately_without_losing_observations_or_reset_on_resume(self):
+        self.start({"config": {"tokenLimit": 2000}})
+        self.b.drain()
+        for _ in range(12):
+            self.turn()
+        s = audit50.read(self.db)
+        self.assertIn("停止线", usage50.stop(s))
+        self.assertEqual(s["today"]["reports"], 2)
+        self.assertEqual(s["today"]["calls"], 2)
+        self.assertEqual(s["today"]["inputTokens"], 2000)
+        self.assertEqual(s["today"]["outputTokens"], 400)
+        self.assertEqual(s["today"]["decisions"], 0)
+        self.assertGreater(s["today"]["frames"], 1)
+        self.control("pause")
+        self.start({"id": s["id"]})
+        self.turn()
+        self.assertEqual(len(self.b.requests), 2)
+        self.now = at(s["dates"][0], "15:01:00")
+        self.turn()
+        self.turn()
+        self.now = at(s["dates"][1], "09:31:05")
+        for _ in range(6):
+            self.turn()
+        s = audit50.read(self.db)
+        self.assertEqual(len(self.b.requests), 4)
+        self.assertEqual(s["today"]["calls"], 2)
+        self.assertTrue(any("停止线" in msg for msg in s["daily"][0]["notes"]))
+
+    def test_missing_usage_enforces_stop_even_after_restart(self):
+        self.usage = {"prompt_tokens": 12, "secret": PRIVATE}
+        self.start({"config": {"tokenLimit": 500000}})
+        self.b.drain()
+        for _ in range(5):
+            self.turn()
+        self.assertEqual(len(self.b.requests), 1)
+        self.d.detach()
+        self.d.attach()
+        self.start({"id": 1})
+        for _ in range(5):
+            self.turn()
+        s = audit50.read(self.db)
+        self.assertIn("缺少", usage50.stop(s))
+        self.assertEqual(s["today"]["reports"], 0)
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertNotIn(PRIVATE, dump(s))
+        self.assertNotIn(SECRET, dump(s))
 
     def test_rate_and_budget_stop_before_new_call(self):
         self.wait = True

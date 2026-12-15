@@ -69,6 +69,16 @@ def report(db, key):
         "审计",
         f"预留 {t['calls']} 次请求，{t['errors']} 次异常，{t['decisions']} 次决策，{t['waits']} 次观望，{t['orders']} 笔委托，{t['rejected']} 笔未执行",
     )
+    if cfg.get("tokenLimit"):
+        item("每日用量停止线", f"{cfg['tokenLimit']:,} token，收到服务用量后检查，单次请求可能超出")
+    if t.get("reports"):
+        item(
+            "服务商用量",
+            f"输入 {t['inputTokens']:,}，输出 {t['outputTokens']:,} token，涵盖 {t['reports']} / {t['calls']} 次请求",
+            "缺少用量的请求未计，实际以服务商账单为准",
+        )
+    elif t["calls"]:
+        item("服务商用量", "未收到可核对的用量，请查看账号账单")
     section("收益与风险")
     item("模拟权益", f"{money(r['equity'])}，现金 {money(r['cash'])}，市值 {money(r['market'])}")
     item("净盈亏", f"{money(r['pnl'])}，已实现 {money(r['realized'])}，浮动 {money(r['floating'])}")

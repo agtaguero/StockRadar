@@ -10,7 +10,7 @@ from . import market50 as market
 from . import session47, timing
 from .market50 import dump
 
-DEFAULTS = dict(capital=100000, slots=5, maxPct=30, batch=600, requests=36, scans=1)
+DEFAULTS = dict(capital=100000, slots=5, maxPct=30, batch=600, requests=36, scans=1, tokenLimit=0)
 BOUNDS = {
     "capital": (10000, 10000000),
     "slots": (1, 10),
@@ -18,6 +18,7 @@ BOUNDS = {
     "batch": (200, 800),
     "requests": (4, 120),
     "scans": (1, 3),
+    "tokenLimit": (0, 100_000_000),
 }
 SHORTLIST = 5
 MAX_RESEARCH = 72
@@ -93,6 +94,36 @@ DECIDE = SAFETY + (
 )
 
 
+def schema(model, kind):
+    """Constrain supported OpenAI models at generation time. Still run independent local checks."""
+    if not re.fullmatch(
+        r"(?:gpt-4o-mini|gpt-4\.1(?:-mini|-nano)?|gpt-5(?:-mini|-nano)?)(?:-\d{4}-\d\d-\d\d)?", model
+    ) and model not in ("gpt-4o", "gpt-4o-2024-08-06", "gpt-4o-2024-11-20"):
+        return None
+
+    def obj(**properties):
+        return dict(
+            type="object", properties=properties, required=list(properties), additionalProperties=False
+        )
+
+    def array(item):
+        return dict(type="array", items=item)
+
+    text = {"type": "string"}
+    num = {"type": "integer"}
+    item = dict(
+        code=text,
+        why=text,
+        basis=array(dict(type="string", enum=list(BASE if kind == "scout" else UNITS))),
+    )
+    if kind == "scout":
+        shape = obj(view=text, picks=array(obj(**item)))
+    else:
+        order = obj(**item, side=dict(type="string", enum=["buy", "sell"]), amount=num, risk=text)
+        shape = obj(view=text, risk=text, next=num, rescan=dict(type="boolean"), orders=array(order))
+    return dict(name="stockradar_" + kind, strict=True, schema=shape)
+
+
 def configuration(raw):
     if not isinstance(raw, dict) or raw.keys() - DEFAULTS.keys():
         raise ValueError("请核对本轮云端模拟参数")
@@ -114,6 +145,7 @@ def cost_hint(config, listed):
         estimate=max(listed, market.MIN_LIST) * 92,
         chars=65536,
         outputTokens=2048,
+        tokenLimit=config["tokenLimit"],
     )
 
 

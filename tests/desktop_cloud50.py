@@ -53,7 +53,8 @@ def chat(address, key, payload, cancel):
     else:
         answer = decision(orders=[])
     return dict(
-        choices=[dict(finish_reason="stop", message=dict(role="assistant", content=json.dumps(answer)))]
+        choices=[dict(finish_reason="stop", message=dict(role="assistant", content=json.dumps(answer)))],
+        usage=dict(prompt_tokens=1234, completion_tokens=100, total_tokens=1334),
     )
 
 
@@ -129,7 +130,8 @@ field('#m29-enabled',true);await click('[data-m29=save]');
 await until(()=>q('#m29-status').innerText.includes('已保存'),'model enabled');
 await click('[data-m29=back]');await ready('cloud50');
 enter('capital','120000');check(q('#capital50').innerText.includes('120,000'),'preview updates');
-enter('capital','100000');await submit('preview');
+enter('capital','100000');enter('tokenLimit','1000000');await submit('preview');
+check(visible().includes('每日停止线')&&visible().includes('结构化输出'),'usage limit and output preview');
 check(q('[name=costs]')&&!q('[name=costs]').checked,'consent not assumed');
 check(q('main [type=submit]').disabled,'confirm disabled');
 await shot('consent');
@@ -142,6 +144,7 @@ await until(()=>q('main [data-do=number]')&&visible().includes('模拟甲'),'fir
 window.testClock50='';
 await shot('running');
 await act('section','universe');
+check(visible().includes('服务商已报用量')&&visible().includes('输入 token'),'token reports');
 check(visible().includes('5,210'),'coverage');await shot('universe');
 await act('category','market');await shot('market');
 await act('section','account');await act('number');

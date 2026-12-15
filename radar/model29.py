@@ -160,13 +160,19 @@ def _ollama(config, messages, cancel):
     return data.get("message")
 
 
-def _compatible(config, messages, cancel, *, json_object=False):
+def _compatible(config, messages, cancel, *, json_object=False, schema=None, usage=None):
     payload = dict(model=config.model, stream=False, messages=messages)
     # Newer OpenAI models use max_completion_tokens. Other providers use max_tokens.
     payload["max_completion_tokens" if config.provider == "openai" else "max_tokens"] = 2048
     if json_object and config.provider == "openai":
-        payload["response_format"] = {"type": "json_object"}
+        payload["response_format"] = (
+            {"type": "json_schema", "json_schema": schema} if schema else {"type": "json_object"}
+        )
     data = transport29.chat(config.endpoint, config.session.secret, payload, cancel)
+    if usage is not None and isinstance(data, dict):
+        from . import usage50
+
+        usage.update(usage50.measured(data.get("usage")))
     choices = data.get("choices") if isinstance(data, dict) and "error" not in data else None
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise RuntimeError("未收到标准 Chat Completions 回答，请核对地址和模型")
@@ -175,7 +181,16 @@ def _compatible(config, messages, cancel, *, json_object=False):
     return choices[0].get("message")
 
 
-def generate(config, system: str, user: str, cancel: threading.Event, *, json_object=False) -> str:
+def generate(
+    config,
+    system: str,
+    user: str,
+    cancel: threading.Event,
+    *,
+    json_object=False,
+    schema=None,
+    usage=None,
+) -> str:
     """Dispatch precisely the two previewed messages. Caller owns evidence and advice checks."""
     if not isinstance(config, _Config):
         raise ValueError("请先确认模型设置")
@@ -190,8 +205,10 @@ def generate(config, system: str, user: str, cancel: threading.Event, *, json_ob
     messages = [dict(role="system", content=system), dict(role="user", content=user)]
     with config.limits:
         invoke = _ollama if config.provider == "ollama" else _compatible
-        if json_object and config.provider == "openai":
-            message = invoke(config, messages, cancel, json_object=True)
+        if config.provider != "ollama" and (json_object or usage is not None):
+            message = invoke(
+                config, messages, cancel, json_object=json_object, schema=schema, usage=usage
+            )
         else:
             message = invoke(config, messages, cancel)
     if cancel.is_set():

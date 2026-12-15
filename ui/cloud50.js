@@ -8,10 +8,10 @@
   const category={all:'全部',trades:'决策与成交',market:'全市场初选',calls:'云端请求',issues:'异常',reports:'结算'};
   const kinds={start:'启动',consent:'本轮授权',scan:'全市场',request:'发起请求',scout:'初选判断',coverage:'覆盖情况',
     enrich:'补充资料',empty:'空仓',pause:'暂停',resume:'恢复',expire:'超时',decision:'模型判断',error:'异常',gap:'间断',
-    compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
+    usage:'服务用量',compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
   const kind=k=>status(kinds[k]||k,['error','reject','pause','expire','gap'].includes(k)?'wait':['fill','decision','finish'].includes(k)?'good':'');
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
-  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限'};
+  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭'};
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
   const help=()=>go('manual41','使用说明','link',{topic:'云端 AI 操盘'});
   const local=()=>go('quant47','本地量化对照');
@@ -57,6 +57,14 @@
       (h.total>20?pager('history',h.page,Math.ceil(h.total/20),h.total):'');
     return block('实验档案',body,note(`共 ${fmt(h.total)} 轮 · 各轮独立核算`),'w50');
   }
+  function consumption(t,limit=0){
+    const measured=t.reports>0,total=(t.inputTokens||0)+(t.outputTokens||0);
+    return stats([['服务商已报用量',measured?fmt(total):'—','输入及输出 token 合计'],
+       ['输入 token',measured?fmt(t.inputTokens):'—',t.cacheReports?'含已报缓存 '+fmt(t.cachedTokens):''],
+       ['输出 token',measured?fmt(t.outputTokens):'—'],['用量回报',fmt(t.reports||0)+' / '+fmt(t.calls),'涵盖的请求次数']])+
+       (limit?note('每日停止线 '+fmt(limit)+' token，达到后或未收到用量时停止当天新请求。'):'')+
+       (t.calls>(t.reports||0)?note('尚有请求未返回可核对的用量，仅合计已回报值。'):'');
+  }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
     const ready=m.ready&&!d.demo&&d.dates.length;
@@ -76,8 +84,8 @@
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
     const controls=form('preview',`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
-      detail('调整每批数量与每日扫描次数',`<div class="sr-grid">${input('batch')+input('scans')}</div>`+
-        note('批次越大，单次输入越长。若云服务限制上下文，可减小批次并相应提高请求上限。'))+
+      detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('tokenLimit')}</div>`+
+        note('若云服务限制上下文，可减小批次并相应提高请求上限。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
       line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
     return hero+connect+block('五日计划',timeline(d.dates)+controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
   }
@@ -90,6 +98,8 @@
         btn('cancel','取消','btn')+submit(p.id?'重新授权并恢复':'授权并启动五日模拟',true)),'c50-form');
     return block('',head('cloud50',p.id?'恢复第 '+p.id+' 轮':'核对五日实验授权',p.dates.join('　'),btn('cancel','返回','btn'))+
       modelLine(m)+usage+
+      note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
+      (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
       warn('请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+
       chips([status('虚拟本金 '+fmt(c.capital)+' 元'),status('最多 '+c.slots+' 只'),status('单只 ≤ '+c.maxPct+'%'),
         status('每批 ≤ '+c.batch+' 只'),status('每日全市场 ≤ '+c.scans+' 轮'),...(p.id?[status('当日剩余 '+p.remaining+' 次')]:[])])+
@@ -183,7 +193,7 @@
       block('最近完整一轮的候选',pageTable(s,'shortlist',['股票','入围理由','原始依据','查看'],a.candidates,
         c=>[name(c),text(c.why),proof(c.evidence),viewNumber(c.number)],'暂无已完成的入围名单',10),
         status(fmt(a.candidates.length)+' 只 · 非排名'),'w50 c50-candidates')+
-      block('调用量',stats([['当日输入字符',fmt(a.today.inputChars)],['有效返回及校验字符',fmt(a.today.outputChars)],
+      block('调用量',consumption(a.today,a.config.tokenLimit)+stats([['当日输入字符',fmt(a.today.inputChars)],['有效返回及校验字符',fmt(a.today.outputChars)],
         ['当日剩余请求',fmt(a.today.callsLeft)],['当日完整初选',fmt(a.today.scans)+' / '+fmt(a.config.scans)]])+
         note('输入按预留请求计，输出不含未收到的答复。字符数与计费 token 不等，请以服务商账单为准。'),
         btn('category','查看请求原文','link','calls'),'w50');
@@ -209,6 +219,7 @@
     const k=d.item,t=k.trade,o=k.order;
     let body='';
     if(k.answer)body+=reasoning(k.answer);
+    if(k.usage)body+=consumption({...k.usage,calls:1});
     if(o)body+=proposal(o);
     if(t)body+=line(name(t)+status(t.side)+note(t.source+' · '+t.time))+
       stats([['成交股数',fmt(t.qty)],['触发价 / 元',fen(t.quote)],['成交价 / 元',fen(t.price)],['费用 / 元',fen(t.fees)],['已实现盈亏',pnl(t.pnl)]])+
@@ -271,7 +282,7 @@
     const a=s.data.session,w=a.weekly,r=a.result,t=w?.totals;
     const title=a.status==='ended'?'提前结束报告':'五日复盘';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
-      summaryList(w.notes)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
+      summaryList(w.notes)+consumption(t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
       btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
         status('已结算 '+a.daily.length+' / 5 日'),'w50');
     const report=block('逐日对照',table(['交易日','盈亏 / 元','期末权益','累计收益','沪深 300','买 / 卖','费用','有效决策','覆盖'],

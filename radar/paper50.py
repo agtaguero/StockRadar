@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from . import execution16, ledger47, mood, pilot50, score50, session47
+from . import execution16, ledger47, mood, pilot50, score50, session47, usage50
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -27,6 +27,7 @@ def _day(s, day):
         last="",
         closes=[],
         maxSeen=0,
+        **usage50.counts(),
     )
 
 
@@ -113,6 +114,8 @@ def _closing(s, t):
         notes.append(f"连续交易期间有 {today['gaps']} 段采样间断")
     if not today["decisions"]:
         notes.append("没有收到可执行的云端决策")
+    if usage_issue := usage50.stop(s):
+        notes.append(usage_issue)
     if today["errors"]:
         notes.append(f"请求或校验异常 {today['errors']} 次")
     missing = sorted(set(book["holdings"]) - set(today["closes"]))
@@ -213,7 +216,7 @@ def review(s):
     closed = sorted((x for x in trades if x["side"] == "卖出"), key=lambda x: x["pnl"])
     all_days = s["daily"] + ([s["today"]] if len(s["daily"]) < len(s["dates"]) else [])
     counts = {
-        k: sum(d[k] for d in all_days)
+        k: sum(d.get(k, 0) for d in all_days)
         for k in (
             "calls",
             "inputChars",
@@ -224,6 +227,7 @@ def review(s):
             "rejected",
             "errors",
             "gaps",
+            *usage50.KEYS,
         )
     }
     attribution = contributions(s)

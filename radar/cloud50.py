@@ -16,6 +16,7 @@ from . import (
     session47,
     timing,
     transport29,
+    usage50,
 )
 from .market50 import INDEX, dump, stamp
 
@@ -109,6 +110,8 @@ def _caption(s, t):
         return "核实收盘价，最迟 15:05 按已有估值结算"
     if s["pending"]:
         return f"{len(s['pending'])} 笔模拟委托等待决策后的新报价"
+    if issue := usage50.stop(s):
+        return issue + "，继续跟踪持仓估值"
     if not day["callsLeft"]:
         return "今日请求已用完，继续跟踪持仓估值"
     if s["retry"] > stamp(t):
@@ -301,7 +304,7 @@ class Desk:
                 raise ValueError("请恢复本轮原有服务、模型与地址，或结束后重新启动")
             if stamp(t) < existing["clock"]:
                 raise ValueError("本机时间倒退，暂停恢复")
-            cfg = {k: existing["config"][k] for k in pilot50.DEFAULTS}
+            cfg = {k: existing["config"].get(k, v) for k, v in pilot50.DEFAULTS.items()}
             dates = existing["dates"]
         else:
             if x.get("id") is not None:
@@ -325,6 +328,8 @@ class Desk:
             check=secrets.token_urlsafe(20),
             remaining=existing["today"]["callsLeft"] if existing else cost["daily"],
             fields=pilot50.UNITS,
+            structured=meta["provider"] == "openai"
+            and pilot50.schema(meta["model"], "scout") is not None,
             scouts=pilot50.SCOUT,
             decisions=pilot50.DECIDE,
         )
@@ -412,6 +417,7 @@ class Desk:
             s["retry"] > stamp(t)
             or _elapsed(t, s["lastCall"]) < 11
             or s["today"]["callsLeft"] <= 0
+            or bool(usage50.stop(s))
             or self.auth.limits.slot.locked()
         )
 
@@ -580,7 +586,7 @@ class Desk:
                 else:
                     self._ticks(s, t)
                 return
-        elif s["pending"] or not day["callsLeft"]:
+        elif s["pending"] or not day["callsLeft"] or usage50.stop(s):
             self._ticks(s, t)
             return
         # Establish the daily universe around opening, with a new attempt on an incomplete list.
@@ -768,18 +774,32 @@ class Desk:
             self._commit(s)
 
     def _answer(self, s, t, arg, meta):
-        size, answer, error = arg
+        size, answer, error, usage = arg
         number = meta["number"]
         if number != s["serial"] or not paper50.live(s, t):
             return
         today = s["today"]
         today["outputChars"] += size
+        usage50.record(today, usage)
+        if usage:
+            paper50.event(
+                s,
+                t,
+                "usage",
+                f"#{number} 服务用量 · 输入 {usage['inputTokens']:,} · 输出 {usage['outputTokens']:,} token",
+                number=number,
+                usage=usage,
+            )
         if error:
             self._report_error(s, t, CALL, error, meta)
             return
         packet = meta["packet"]
         if meta["stage"] == "scout":
             scan = s["scan"]
+            if _elapsed(t, scan["observed"]) > pilot50.BATCH_LIFE:
+                _cancel_scan(s, t)
+                self._commit(s)
+                return
             if packet["part"] != scan["index"] + 1:
                 return
             scan["index"] += 1

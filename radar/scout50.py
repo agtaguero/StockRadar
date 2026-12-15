@@ -82,9 +82,15 @@ def quotes(codes, token, post):
 def generate(auth, kind, packet, token):
     check(token)
     prompt = pilot50.SCOUT if kind == "scout" else pilot50.DECIDE
-    raw = model29.generate(auth, prompt, dump(packet), token, json_object=True)
-    check(token)
+    usage = {}
+    schema = pilot50.schema(auth.model, kind) if auth.provider == "openai" else None
+    raw = ""
     try:
-        return len(raw), pilot50.parse(raw, kind, packet), ""
-    except ValueError as exc:
-        return len(raw), None, str(exc)
+        raw = model29.generate(
+            auth, prompt, dump(packet), token, json_object=True, schema=schema, usage=usage
+        )
+        check(token)
+        return len(raw), pilot50.parse(raw, kind, packet), "", usage
+    except (ValueError, RuntimeError) as exc:
+        check(token)
+        return len(raw), None, str(exc), usage
