@@ -24,6 +24,8 @@ _NAMES = sources17.NAMES
 _EAST = "https://push2.eastmoney.com/api/qt/"
 _EAST_HISTORY = "https://push2his.eastmoney.com/api/qt/stock/kline/get?"
 _PAGE_SIZE = 80
+# Only for complete-market Tencent/Sina requests. Below 1,850 URL characters with exchange prefixes.
+WIDE_PAGE = 200
 _MAX_BYTES = 1024 * 1024
 _BAD_DATA = (ValueError, KeyError, IndexError, TypeError, OverflowError, AttributeError, RecursionError)
 _RETRY_AFTER = 90
@@ -299,12 +301,13 @@ def _recovered(kind, sina):
         _prefer_sina_until.pop(kind, None)
 
 
-def _batches(codes):
+def _batches(codes, *, wide=False):
     symbols = list(dict.fromkeys(map(_symbol, codes)))
-    for offset in range(0, len(symbols), _PAGE_SIZE):
+    size = WIDE_PAGE if wide else _PAGE_SIZE
+    for offset in range(0, len(symbols), size):
         if offset:
             time.sleep(0.5)
-        yield symbols[offset : offset + _PAGE_SIZE]
+        yield symbols[offset : offset + size]
 
 
 def _secid(symbol):
@@ -386,7 +389,7 @@ def _fallback_rank(q, clock):
     return quality(q, clock, "live") != STALE and q["volume"] > 0, q["time"]
 
 
-def _page(symbols, provider, *, clock=None):
+def _page(symbols, provider, *, clock=None, cancel=None):
     batch = False
 
     def load():
@@ -423,13 +426,16 @@ def _page(symbols, provider, *, clock=None):
         retry=clock is not None or provider == 2,
         quote_day=clock.date() if clock else None,
         valid=usable,
+        cancel=cancel,
     )
 
 
-def fetch_quotes(codes: list[str], *, preview=None, book=None, no_trades=None) -> list[dict]:
+def fetch_quotes(
+    codes: list[str], *, preview=None, book=None, no_trades=None, wide=False, cancel=None
+) -> list[dict]:
     """Prefer valid snapshots in each session, retaining older ticks only for browsing."""
     result, errors = [], []
-    for batch in _batches(codes):
+    for batch in _batches(codes, wide=wide):
         clock = now()
         found, older, covered = {}, {}, set()
         failed = False
@@ -438,11 +444,16 @@ def fetch_quotes(codes: list[str], *, preview=None, book=None, no_trades=None) -
             errors.append("报价服务商均已暂停请求，请在限流结束后再试")
             break
         for provider in providers:
+            if cancel is not None and cancel.is_set():
+                raise InterruptedError("行情请求已停止")
             missing = [s for s in batch if s not in found and s not in covered]
             if not missing:
                 break
+            if provider == 2 and len(missing) > _PAGE_SIZE:
+                # Eastmoney has a different query/response limit. Remaining gaps go to the small pass.
+                continue
             try:
-                rows = _page(missing, provider, clock=clock)
+                rows = _page(missing, provider, clock=clock, cancel=cancel)
             except FeedError as exc:
                 failed = True
                 errors.append(f"{_NAMES[provider]}：{exc}")

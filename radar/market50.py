@@ -15,6 +15,7 @@ INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
 MIN_LIST = 5000
 MAX_LIST = 12000
+RECHECK = 960
 LIVE_FIELDS = (
     "code",
     "name",
@@ -223,35 +224,50 @@ class _Batch(list):
         self.empty_prints = {}
 
 
-def _quotes(batch):
+def _quotes(batch, cancel):
     result = _Batch()
+    result.span = len(batch)
+    wide = len(batch) > feeds._PAGE_SIZE
     try:
-        result.extend(feeds.fetch_quotes(batch, no_trades=result.empty_prints))
+        check(cancel)
+        result.extend(feeds.fetch_quotes(batch, no_trades=result.empty_prints, wide=wide, cancel=cancel))
     except feeds.FeedError:
         pass
+    # Raw response coverage measures possible truncation, not eligibility or freshness.
+    result.short = (
+        wide and len({q["code"] for q in result} | result.empty_prints.keys()) < len(batch) * 0.95
+    )
     return result
 
 
 def _pages(codes, cancel, spacing):
     # Bound both request starts and outstanding calls. No worker writes to the live connection.
     pending = deque()
-    page = 80
+    # Start with a short page to display the indices and first codes early. The second pass
+    # is always small. After a wide response falls short keep all remaining pages small.
+    width = feeds.WIDE_PAGE if len(codes) >= MIN_LIST else feeds._PAGE_SIZE
     last = 0
+    offset = 0
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-quotes") as pool:
-        for offset in range(0, len(codes), page):
+        while offset < len(codes) or pending:
+            if len(pending) >= 2 or offset == len(codes):
+                check(cancel)
+                result = pending.popleft().result()
+                check(cancel)
+                if result.short:
+                    width = feeds._PAGE_SIZE
+                yield result
+                continue
             check(cancel)
-            if len(pending) >= 2:
-                yield pending.popleft().result()
             delay = last + spacing - time.monotonic()
             if delay > 0 and cancel.wait(delay):
                 raise InterruptedError("行情请求已停止")
             check(cancel)
-            batch = codes[offset : offset + page]
-            pending.append(pool.submit(_quotes, batch))
+            size = width if offset else feeds._PAGE_SIZE
+            batch = codes[offset : offset + size]
+            pending.append(pool.submit(_quotes, batch, cancel))
+            offset += len(batch)
             last = time.monotonic()
-        for future in pending:
-            check(cancel)
-            yield future.result()
 
 
 def _capture(got, disputed, allowed, rows, clock):
@@ -308,7 +324,8 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
                 preview(phase, touched)
         return count
 
-    empty = batches = 0
+    empty = batches = processed = 0
+    reduced = False
     for page in _pages(codes, token, spacing):
         check(token)
         clock = timing.now()
@@ -316,8 +333,10 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
             raise ValueError("全市场报价跨越交易时段，请在新时段重新获取")
         batches += 1
         seen = capture(page, allowed, clock)
+        processed += getattr(page, "span", len(page))
+        reduced = reduced or getattr(page, "short", False)
         empty = 0 if seen else empty + 1
-        progress(f"核对报价 · {min(batches * 80, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
+        progress(f"核对报价 · {min(processed, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
         if empty >= 5:
             break
     check(token)
@@ -333,10 +352,10 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
         and phase == phase_key(checkpoint)
         and (
             (phase[1] == timing.LIVE and (checkpoint - start).total_seconds() < 100)
-            or (phase[1] != timing.LIVE and len(holes) >= 60)
+            or (phase[1] != timing.LIVE and (len(holes) >= 60 or reduced))
         )
     ):
-        retry = holes[:960]
+        retry = holes[:RECHECK]
     if retry:
         if spacing and token.wait(spacing):
             raise InterruptedError("行情请求已停止")
@@ -348,7 +367,7 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
                 break
             batches += 1
             capture(page, retry_codes, clock)
-            progress(f"补查缺失报价 · {min(i * 80, len(retry)):,} / {len(retry):,}")
+            progress(f"补查缺失报价 · {min(i * feeds._PAGE_SIZE, len(retry)):,} / {len(retry):,}")
     check(token)
     end = timing.now()
     if phase_key(end) != phase:
@@ -378,6 +397,7 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
             recovered=len(final - first),
             expired=len(first - final),
             conflicts=len(set(disputed).intersection(names) - final),
+            **({"smallBatches": True} if reduced else {}),
         ),
         phase=phase[1],
     )

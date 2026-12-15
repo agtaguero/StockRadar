@@ -21,8 +21,9 @@
   }
   function checkup(d){
     const c=d?.checkup;
-    if(!c||!(c.checked||c.expired||c.conflicts))return '';
+    if(!c||!(c.checked||c.expired||c.conflicts||c.smallBatches))return '';
     return note(`首轮有效报价 ${fmt(c.initial)} 只 · 补查 ${fmt(c.checked)} 只，补齐 ${fmt(c.recovered)} 只`+
+      (c.smallBatches?' · 部分响应缺项，已改用小批查询':'')+
       (c.expired?` · 取齐前过期 ${fmt(c.expired)} 只`:'')+
       (c.conflicts?` · 排除同秒冲突 ${fmt(c.conflicts)} 只`:''));
   }
