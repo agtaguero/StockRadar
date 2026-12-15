@@ -44,7 +44,7 @@
       line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
       note('常用优先只列出首页、驾驶舱、星标与安全设置。左侧顶部可临时展开全部。输入文字时页面快捷键不跳转。')+
       '<h2>快速打开页面</h2><div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>'+
-      line(submit('保存偏好')+btn('reset','恢复默认布局')),'stack'),btn('pins','管理星标','link'),'sr-tint');
+      line(submit('保存偏好')+btn('reset','重置为完整布局')),'stack'),btn('pins','管理星标','link'),'sr-tint');
   }
   function verification(r){
     if(!r)return '';
