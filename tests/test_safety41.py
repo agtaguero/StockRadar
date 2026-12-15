@@ -23,7 +23,12 @@ def manifest(**kwargs):
 @patch.object(s.host45, "WINDOWS", False)  # These fixtures model legacy Linux releases.
 class Update(unittest.TestCase):
     def test_version_order(self):
-        self.assertIn("更高", s.manifest(manifest())["result"])
+        with patch.object(s, "VERSION", "4.9.0"):
+            self.assertIn("更高", s.manifest(manifest())["result"])
+        with patch.object(s, "VERSION", "5.0.0"):
+            self.assertIn("较旧", s.manifest(manifest())["result"])
+        future = f"{int(s.VERSION.split('.')[0]) + 1}.0.0"
+        self.assertIn("更高", s.manifest(manifest(version=future))["result"])
         self.assertIn("相同", s.manifest(manifest(version=s.VERSION))["result"])
         self.assertIn("较旧", s.manifest(manifest(version="3.2.0"))["result"])
         for raw in (

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from desktop_kit import run
 
-from radar import native41, sql41
+from radar import native41, safety41, sql41
 
 
 def prepare(path):
@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory() as h, ExitStack() as stack:
     folder.mkdir()
     pack = base / "one.srb"
     log = base / "diagnostics.json"
+    future = f"{int(safety41.VERSION.split('.')[0]) + 1}.0.0"
     if os.name == "nt":
         # Windows must reject Linux metadata, including the old unsigned
         # manifest used to test the Linux upgrade notice below.
@@ -31,13 +32,13 @@ with tempfile.TemporaryDirectory() as h, ExitStack() as stack:
 
         release = WindowsRelease()
         stack.callback(release.doCleanups)
-        release.version = "4.10.0"
+        release.version = future
         release.setUp()
         latest = release.manifest
     else:
         latest = base / "new.json"
         latest.write_text(
-            json.dumps(dict(product="StockRadar", version="4.10.0", arch="amd64", sha256="a" * 64))
+            json.dumps(dict(product="StockRadar", version=future, arch="amd64", sha256="a" * 64))
         )
 
     def save(parent, title, default, ext):
