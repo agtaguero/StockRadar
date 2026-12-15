@@ -183,11 +183,53 @@ def discover(previous, local, token, progress, *, force=False):
     )
 
 
-def _quotes(batch):
+def no_trade(record, code, t):
+    """Confirm a session-specific zero-activity observation without manufacturing a quote."""
+    if (
+        not isinstance(record, dict)
+        or record.get("code") != code
+        or record.get("source") not in sources17.NAMES
+        or not stock(code)
+    ):
+        return None
     try:
-        return feeds.fetch_quotes(batch)
+        tick = datetime.fromisoformat(record["time"])
+        if (
+            tick.tzinfo is not None
+            or stamp(tick) != record["time"]
+            or tick > t
+            or not trading.is_session(tick.date())
+        ):
+            return None
+        phase = timing.phase(t)
+        if phase in (timing.CLOSED, timing.PREVIOUS):
+            ok = tick.hour >= 15 and str(tick.date()) == asof(t)
+        elif phase == timing.NOON:
+            ok = timing.fresh(record, t.replace(hour=11, minute=30, second=59, microsecond=0))
+        else:
+            ok = timing.fresh(record, t)
+        if ok:
+            return {key: record[key] for key in ("code", "time", "source")}
+    except (TypeError, KeyError, ValueError):
+        pass
+    return None
+
+
+class _Batch(list):
+    """Non-price evidence travels outside the list consumed by quote validation."""
+
+    def __init__(self):
+        super().__init__()
+        self.empty_prints = {}
+
+
+def _quotes(batch):
+    result = _Batch()
+    try:
+        result.extend(feeds.fetch_quotes(batch, no_trades=result.empty_prints))
     except feeds.FeedError:
-        return []
+        pass
+    return result
 
 
 def _pages(codes, cancel, spacing):
@@ -247,10 +289,14 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
     allowed = set(codes)
     start = timing.now()
     phase = phase_key(start)
-    got, disputed = {}, {}
+    got, disputed, empty_prints = {}, {}, {}
 
     def capture(page, scope, clock):
         count = _capture(got, disputed, scope, page, clock)
+        for code, r in getattr(page, "empty_prints", {}).items():
+            if code in scope and no_trade(r, code, clock):
+                if r["time"] > empty_prints.get(code, {}).get("time", ""):
+                    empty_prints[code] = r
         if preview:
             # Send only the changed page, including withdrawals for conflicting prints.
             touched = {
@@ -315,6 +361,11 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
         started=stamp(start),
         observed=stamp(end),
         quotes=got,
+        noTrades={
+            c: r
+            for c, r in empty_prints.items()
+            if c not in got and c not in disputed and no_trade(r, c, end)
+        },
         listed=len(names),
         date=directory["day"],
         complete=directory.get("complete", False),
@@ -335,7 +386,8 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
 def compact(frame):
     qs = frame.get("quotes", {})
     return {
-        **{k: v for k, v in frame.items() if k != "quotes"},
+        **{k: v for k, v in frame.items() if k not in ("quotes", "noTrades")},
+        "zeroVolume": len(frame.get("noTrades", {})),
         "count": sum(stock(c) for c in qs),
         "providers": dict(Counter(q["source"] for c, q in qs.items() if stock(c))),
     }

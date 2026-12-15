@@ -195,6 +195,7 @@ class Desk:
         self.directory = {}
         self.indexed = {}
         self.local_index = {}
+        self.empty_prints = {}
         self.frame = {}
         self.tracking = {}
         self.summary = {}
@@ -507,6 +508,22 @@ class Desk:
             return q
         return dict(new, preview=True)
 
+    def _with_activity(self, row, t):
+        """Annotate visible rows only. Previous closes retain their original stamps."""
+        if self.simulated or row.get("quality") == "报价冲突":
+            return row
+        c = row["code"]
+        if not self.empty_prints and not self.frame.get("noTrades"):
+            return row
+        notices = [
+            observation
+            for item in (self.empty_prints.get(c), self.frame.get("noTrades", {}).get(c))
+            if (observation := market50.no_trade(item, c, t))
+        ]
+        if notices and not market50.current(row.get("quote",row), t):
+            row["noTrade"] = max(notices, key=lambda r: r["time"])
+        return row
+
     def _market(self, x):
         scope = x.get("scope", "all")
         if scope not in ("all", "watch", "held"):
@@ -548,10 +565,13 @@ class Desk:
             latest=(lambda c: self._peek(c, t)) if preview else self._quote,
             demo=self.simulated,
         )
+        for r in result["rows"]:
+            self._with_activity(r, t)
         return dict(result, demo=self.simulated, badge=self.badge())
 
     def _profile(self, c):
         s = dossier50.page(self.b.core, c, self._quote(c), self.directory)
+        self._with_activity(s, timing.now())
         return dict(
             s,
             sections=self.sections.copy() if c == self.section_code else {},
@@ -597,7 +617,10 @@ class Desk:
             raise ValueError("请不要重复选择")
         return dict(
             items=[
-                dossier50.page(self.b.core, c, self._quote(c), self.directory, compare=True)
+                self._with_activity(
+                    dossier50.page(self.b.core, c, self._quote(c), self.directory, compare=True),
+                    timing.now(),
+                )
                 for c in codes
             ]
         )
@@ -627,6 +650,8 @@ class Desk:
                 )
                 for c in codes
             ]
+            for row in rows:
+                self._with_activity(row, t)
             if len(rows) > 1:
                 for row in rows:
                     row["quote"].pop("depth", None)
@@ -781,6 +806,13 @@ class Desk:
         c = self.section_code
         if error:
             self.sections[k] = error
+        elif k == "quote" and isinstance(data, dict) and data.get("noTrade"):
+            obs = market50.no_trade(data["noTrade"], c, timing.now())
+            if obs:
+                self.empty_prints[c] = obs
+                while len(self.empty_prints) > 240:
+                    self.empty_prints.pop(next(iter(self.empty_prints)))
+            self.sections[k] = "来源显示零成交量" if obs else "未取得有效报价"
         else:
             try:
                 if k == "bars" and self.sections.get("quote") == "请求中":

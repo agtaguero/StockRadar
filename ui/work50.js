@@ -103,6 +103,10 @@
     return true;
   }
   const ticker=r=>{
+    if(r.noTrade){
+      const t=r.noTrade,info=`${t.source} · ${t.time} 量额均为 0，原因以公司公告为准`;
+      return `<span class="w50-price" title="${e(info)}">${r.price?n(r.price):'—'}</span><small class="gold" title="${e(info)}">${r.price?'旧价 '+e(r.time.slice(5,10))+' · ':''}无成交</small>`;
+    }
     const stale=['已过期','日期未知','无报价','报价冲突'].includes(r.quality);
     const hint=r.time?[r.source||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
     const time=stale&&r.quality==='已过期'&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
@@ -112,6 +116,7 @@
   function toolbar(s){
     const b=api().state().workBadge50||{},p=b.progress||{},q=b.scope||{};
     const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.close50),cat=b.catalog||{};
+    const pending=Math.max(0,q.listed-q.count-(q.zeroVolume||0));
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
       `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
       q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
@@ -120,6 +125,7 @@
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+
       (cat.listed&&q.observed&&cat.date!==q.date?note(`可查询 ${cat.date} 沪深名录 · ${fmt(cat.listed)} 只`):'')+
       (p.wide50&&!b.namesOnly?note('核对中的报价仅供查看，更新完成后才会重新排序。'):'')+
+      (q.zeroVolume||pending?line(note([q.zeroVolume&&`${fmt(q.zeroVolume)} 只无成交`,pending&&`${fmt(pending)} 只未核实`].filter(Boolean).join(' · ')),btn('missing','查看无报价股票','link')):'')+
       checkup(q)+(cat.warning||q.warning?warn(cat.warning||q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
@@ -133,7 +139,7 @@
   const cells=(r,s)=>[
     `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
     ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
-    n(r.peHint),n(r.pbHint),n(r.capYi),r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+    n(r.peHint),n(r.pbHint),n(r.capYi),r.noTrade?btn('profile','查公告','link',r.code):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
     btn('profile','查看','link',r.code)
   ];
   function results(s){
@@ -189,9 +195,10 @@
     },
     view:marketView,
     async action(s,a,v){
-      if(a==='profile'){api().navigate('profile50',{code:v});return false;}
+      if(a==='profile'){api().navigate('profile50',{code:v,kind:s.data.rows.find(r=>r.code===v)?.noTrade?'news':undefined});return false;}
       if(a==='compare'){api().navigate('profile50',{codes:s.selected.slice()});return false;}
       if(a==='clear'){s.selected=[];return;}
+      if(a==='missing'){s.term='';s.scope='all';s.at=1;s.side='unknown';}
       if(a==='names'){apply(await api().call('updateMarket50',{namesOnly:true}));return;}
       if(a==='wide'){apply(await api().call('updateMarket50',{review:true}));return;}
       if(a==='stop50'){await stop(v);return;}

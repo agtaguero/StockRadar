@@ -151,8 +151,14 @@ def announcements(code):
 def _part(k, c, t, token):
     check(token)
     if k == "quote":
-        rows = feeds.fetch_quotes([c], book=c)
-        return next((q for q in rows if q["code"] == c and market50.valid(q)), None)
+        empty = {}
+        rows = feeds.fetch_quotes([c], book=c, no_trades=empty)
+        q = next((q for q in rows if q["code"] == c and market50.valid(q)), None)
+        at = timing.now()
+        idle = market50.no_trade(empty.get(c), c, at)
+        if idle and not market50.current(q, at):
+            return dict(noTrade=idle)
+        return q
     if k == "bars":
         return feeds.fetch_history(c, 320, include_source=True)
     if k == "company":

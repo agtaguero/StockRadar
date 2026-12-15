@@ -131,6 +131,7 @@ class _Page(dict):
     def __init__(self):
         super().__init__()
         self.references = {}
+        self.no_trades = {}
         self.books = {}
 
     def read(
@@ -146,6 +147,18 @@ class _Page(dict):
             # Do not treat a feed's indicative last price as an execution.
             if stamp.time() < opening461.MATCH:
                 return
+        if (
+            symbol not in _INDICES
+            and stamp.time() >= opening461.OPEN
+            and _number(volume) == _number(amount) == 0
+            and isinstance(name, str)
+            and 0 < len(name.strip()) <= 32
+            and _number(prev) > 0
+            and all(_number(x) in (0, _number(prev)) for x in (price, op, high, low))
+        ):
+            # A zero-volume response is evidence of no reported trades, never of a halt or price.
+            self.no_trades[symbol] = dict(code=symbol[2:], time=str(stamp), source=source)
+            return
         row = _quote(symbol, name, price, prev, op, high, low, volume, amount, str(stamp), source)
         if stamp.time() < opening461.OPEN:
             self.references[symbol] = opening461.reference(
@@ -399,7 +412,7 @@ def _page(symbols, provider, *, clock=None):
             or any(quality(q, received, "live") != STALE for q in rows.values())
         ):
             return "盘前参考"
-        if rows or rows.references:
+        if rows or rows.references or getattr(rows, "no_trades", None):
             return "时效不符"
         return False
 
@@ -413,7 +426,7 @@ def _page(symbols, provider, *, clock=None):
     )
 
 
-def fetch_quotes(codes: list[str], *, preview=None, book=None) -> list[dict]:
+def fetch_quotes(codes: list[str], *, preview=None, book=None, no_trades=None) -> list[dict]:
     """Prefer valid snapshots in each session, retaining older ticks only for browsing."""
     result, errors = [], []
     for batch in _batches(codes):
@@ -436,6 +449,14 @@ def fetch_quotes(codes: list[str], *, preview=None, book=None) -> list[dict]:
                 continue
             recovered = False
             clock = now()
+            if no_trades is not None:
+                for symbol, item in getattr(rows, "no_trades", {}).items():
+                    if (
+                        symbol in missing
+                        and item["time"] <= str(clock)
+                        and item["time"] > no_trades.get(item["code"], {}).get("time", "")
+                    ):
+                        no_trades[item["code"]] = item
             if preview is not None:
                 for symbol, item in getattr(rows, "references", {}).items():
                     ref = opening461.visible(item, clock)
@@ -479,7 +500,7 @@ def fetch_quotes(codes: list[str], *, preview=None, book=None) -> list[dict]:
         for symbol, row in older.items():
             found.setdefault(symbol, row)
         result.extend(found[s] for s in batch if s in found)
-    if codes and not result and not preview:
+    if codes and not result and not preview and not no_trades:
         if errors:
             raise FeedError("未能取得有效报价。" + "；".join(errors[: len(_NAMES)]))
         if period := opening461.stage(now()):
