@@ -42,10 +42,13 @@
   function compare(d){
     const stocks=d.items.map(r=>`<th scope="col">${name(r)}</th>`).join('');
     const rows=comparisonRows(d).map(row=>'<tr>'+row.map(cell=>`<td>${cell}</td>`).join('')+'</tr>').join('');
-    return block('横向对照',Work50.speed()+note('按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
+    const fromPicks=DeskReturn50.from('ideas50');
+    return block('横向对照',Work50.speed()+note(fromPicks?
+      '本表按各股最近可得资料展示。请核对各项日期，入选时的价格和依据可返回每日推荐查看。':
+      '按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
       `<div id="compareStatus50">${jobs(['viewport50'])}</div>
        <div class="tablewrap sr-table"><table aria-label="多股指标对照"><thead><tr><th scope="col">指标</th>${stocks}</tr></thead>
-       <tbody>${rows}</tbody></table></div>`,go('market50','返回选择','btn'),'w50 w50-compare');
+       <tbody>${rows}</tbody></table></div>`,go('market50',fromPicks?'另选股票':'返回选择','btn'),'w50 w50-compare');
   }
   function priceLine(q,badge){
     return `<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}

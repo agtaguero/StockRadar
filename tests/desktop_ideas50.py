@@ -24,12 +24,15 @@ def prepare(path):
         c.db.configure({"auto": False, "dailyBackup": False})
         db = c.db.connection
         center17.write(db, "review50", dict(enabled=False, network=False))
-        for day in (DAYS[59], "2026-12-11"):
+        for day in (DAYS[59], "2026-12-09", "2026-12-11"):
             t = datetime.fromisoformat(day + " 15:05:00")
             prices = [
                 quote(code, 10, t, name=name, low=9.77, high=10.01, open=9.83, prev=9.8)
                 for code, name in ((S, "合成甲"), (P, "合成乙"))
             ]
+            single = day == "2026-12-09"
+            if single:
+                prices = [dict(prices[0], name="超长模拟证券股份有限公司")]
             report, quotes, _ = daily50.calculate(
                 path / "live.sqlite3",
                 snapshot(*prices),
@@ -41,7 +44,7 @@ def prepare(path):
                 lambda _: None,
             )
             report["created"] = str(t)
-            assert len(report["groups"]["short"]["picks"]) == 2
+            assert len(report["groups"]["short"]["picks"]) == len(prices)
             daily50.record(db, report, quotes)
         for code in (S, P):
             c.save_bars(code, raw(code))
@@ -82,6 +85,9 @@ const latest=()=>q('#ideaTape50')?.innerText||'';
 await until(()=>latest().includes('可比 2 / 2'), 'Friday selections on Monday');
 check(latest().includes('10.21')&&latest().includes('10:12:20'),'price and timestamp');
 check(q('.w50-candidate .w50-entry strong').innerText==='10.00','original entry price');
+check(all('.w50-pick').length===2&&q('.w50-pick').innerText.includes('10.00'),'original two stocks');
+check(!q('.w50-picks').innerText.includes('10.21'),'later quotes do not modify publication');
+check(q('main button[data-do=go][data-value*=codes]'),'two stocks can compare');
 q('#ideaTape50').scrollIntoView();
 await shot('intraday');
 const offer=()=>q('[data-idea-price]');
@@ -122,7 +128,12 @@ window.ideas50_receive({viewportChanged50:true});
 await until(()=>latest().includes('9.90'),'independent price refresh');
 check(grade.isConnected&&grade.open,'evidence remains open');
 await act('horizon','long');check(!q('#ideaTape50'),'no watch list after leaving short');
+check(!q('.w50-pick')&&q('.w50-rules').open&&!q('main button[data-value*=codes]'),'open criteria on empty group');
 await act('horizon','short');await until(()=>latest().includes('10.21'));
+enter('day50','2026-12-09');await until(()=>all('.w50-pick').length===1,'single');
+check(q('.w50-pick').title.includes('超长模拟证券股份有限公司'),'full name in tooltip');
+check(!q('main button[data-do=go][data-value*="profile50"][data-value*=codes]'),'no compare with single stock');
+q('.w50-picks').scrollIntoView({block:'center'});await shot('single');
 enter('day50','2025-12-10');await until(()=>latest().includes('用本组练习'),'link after five sessions');
 check(!latest().includes('10.21'),'no price from unrelated session');
 await shot('older');

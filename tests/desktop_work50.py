@@ -148,7 +148,24 @@ for(const k of ['short','swing','long']){
   await act('horizon',k);
   check(q('.w50-candidate')&&visible().includes('主要风险'),'demo ideas '+k);
   check(visible().includes('演示行情固定在')&&!visible().includes('补算，当时')&&!visible().includes('生成于'),'synthetic date '+k);
-  await shot('demo-'+k);
+  const picks=all('.w50-pick'),codes=picks.map(el=>el.dataset.value);
+  check(codes.length===5&&codes.join()===all('.w50-candidate .w50-name').map(el=>el.dataset.v).join(),'publication order '+k);
+  q('main').scrollTop=0;await shot('demo-'+k);
+  check(picks.every(p=>p.getBoundingClientRect().bottom<=q('main').getBoundingClientRect().bottom+2),'first screen '+k);
+  const fourth=codes[3],card=q('#ideaCard-'+fourth);
+  check(card&&picks[3].innerText.includes(card.querySelector('strong').innerText),'closing price '+k);
+  await act('ideaJump',fourth);
+  await until(()=>document.activeElement===card,'focus stock '+k);
+  check(card.getBoundingClientRect().top>=q('main').getBoundingClientRect().top-2,'stock visible');
+  await act('ideaBack',fourth);
+  await until(()=>document.activeElement===picks[3],'focus list '+k);
+  if(k==='long'){
+    await click('main button[data-do=go][data-value*=codes]');await ready('profile50');
+    check(visible().includes('返回每日推荐')&&visible().includes('最近可得资料'),'compare scope');
+    check(codes.join()===all('.w50-compare th .w50-name').map(el=>el.dataset.v).join(),'same five in order');
+    await shot('compare-picks');await click('.w50-back');await ready('ideas50');
+    check(q('main [data-do=horizon].on').dataset.value===k,'same horizon');
+  }
   await act('ideaPrice');
   const cue=q('[data-idea-price]');
   check(cue&&((cue.elements.value.value==='')===(k==='long')),'level '+k+' '+cue?.innerText);

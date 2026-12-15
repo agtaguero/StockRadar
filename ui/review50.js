@@ -181,13 +181,36 @@
       ${diff?note('较上年同期　'+diff):''}
       ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
   }
+  function picks(report,horizon,items){
+    if(!items.length)return '';
+    const compare=items.length>=2&&items.length<=5?
+      go('profile50','对比最新资料','link',{codes:items.map(p=>p.code)}):'';
+    const title=`<b>${options[horizon]}名单</b>${note(report.day+' 收盘与当日涨跌 · 选择股票查看依据')}`;
+    return line(title,compare)+`<div class="w50-picks" role="group" aria-label="${e(report.day)} 入选名单">
+      ${items.map((p,i)=>{
+        const code=e(p.code),title=e(p.name+' '+p.code+' · 查看入选依据');
+        return `<button type="button" class="w50-pick" data-do="ideaJump" data-value="${code}" id="ideaJump-${code}"
+            aria-controls="ideaCard-${code}" title="${title}">
+          <span><i>${String(i+1).padStart(2,'0')}</i><b>${e(p.name)}</b></span>
+          <span><small>${code}</small><strong>${n(p.grade,1)} 分</strong></span>
+          <span>${n(p.price)}${delta(p.change)}</span>
+        </button>`;
+      }).join('')}</div>`;
+  }
+  function locate(a,v){
+    const card=a==='ideaJump';
+    const el=document.getElementById((card?'ideaCard-':'ideaJump-')+v);
+    if(!el)return;
+    el.focus({preventScroll:true});
+    el.scrollIntoView({block:card?'start':'center',inline:'nearest'});
+  }
   function candidate(r,i,day,horizon){
     const c=e(r.code),f=r.follow;
     const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
       r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
     const observed=f?line(note(f.day+(f.source?' · '+f.source+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
       `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
-    return `<section class="panel w50 w50-candidate" data-reading50="idea-${e(day)}-${e(horizon)}-${c}">
+    return `<section class="panel w50 w50-candidate" id="ideaCard-${c}" tabindex="-1" aria-label="${e(r.name)}入选依据" data-reading50="idea-${e(day)}-${e(horizon)}-${c}">
       <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
         <div class="w50-tagged">${status(r.board)}${r.industry?status(r.industry):''}</div>
         <div class="grow"></div><strong>${n(r.price)}</strong>${delta(r.change)}<b class="w50-grade">${n(r.grade,1)} 分</b></div>
@@ -195,7 +218,7 @@
       <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
       ${r.flowWan!=null?note([r.flowDay||r.time.slice(0,10),r.flowSource||'',r.bigWan!=null?'大单净额 '+n(r.bigWan)+' 万元':'',r.superWan!=null?'超大单净额 '+n(r.superWan)+' 万元':''].filter(Boolean).join(' · ')):note('当日主力净额待补充')}
       ${note(source)}${scoring(r)}${yearly(r.annual)}${observed}
-      ${line(note(r.time+' · '+r.source),watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
+      ${line(note(r.time+' · '+r.source),btn('ideaBack','回到名单','link',c)+watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
   function outcomes(s,g){
@@ -229,8 +252,10 @@
     const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].picks.length)]));
     const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
-      currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
-      note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`),'','w50');
+      picks(r,k,g.picks)+
+      note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`)+
+      currentScope(r)+`<details class="w50-evidence w50-rules" data-reading50="rules-${e(k)}" ${g.picks.length?'':'open'}>
+        <summary>筛选条件 · ${e(m.idea)}</summary>${note(m.needs)}${note(m.logic)}</details>`,'','w50');
     return criteria+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map((p,i)=>candidate(p,i,r.day,k)).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
@@ -299,6 +324,10 @@
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v){
+        if(a==='ideaJump'||a==='ideaBack'){
+          requestAnimationFrame(()=>locate(a,v));
+          return false;
+        }
         s.actionNote='';
         if(a==='ideaPrice'){
           const {day,revision}=s.data.report;
