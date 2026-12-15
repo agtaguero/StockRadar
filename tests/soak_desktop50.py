@@ -71,6 +71,8 @@ def ms(values):
 
 
 class Trial:
+    input_term = "模拟"
+
     def __init__(self, speed, days=1):
         self.days = days
         self.plan = dict(strictCoverage=1)
@@ -347,7 +349,7 @@ class Trial:
                 print("view failed", hm, self.problem, flush=True)
 
         self.win.view.page().runJavaScript(
-            """(target=>{
+            """((target,term)=>{
               if(!window.RadarUI||!RadarUI.state())return 'switch';
               if(RadarUI.here()!==target){
                 window.srProbe=null; RadarUI.navigate(target);return 'switch';
@@ -357,14 +359,16 @@ class Trial:
               const input=document.querySelector('#home-position-search,[name="search50"]');
               if(input){
                 if(!window.srProbe){
-                  input.focus(); input.value='模拟';input.dispatchEvent(new Event('input',{bubbles:true}));
+                  input.focus(); input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));
                   window.srProbe=input;
                 }
-                if(input!==window.srProbe||input.value!=='模拟')return 'lost input on '+target;
+                if(input!==window.srProbe||input.value!==term)return 'lost input on '+target;
               }
               return 'ok';
             })("""
             + json.dumps(tab)
+            + ","
+            + json.dumps(self.input_term)
             + ")",
             done,
         )

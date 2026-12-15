@@ -75,6 +75,34 @@ class Wired(Trial):
         self.counts = Counter()
         self.responses_by_kind = Counter()
         self.bytes_sent = 0
+        self.entries = {}
+        self.checked = Counter()
+
+    def verify_entries(self, data):
+        """The fixture holds at most two lots per code. Verify against previous wire payloads."""
+        references = data.get("entryChecks", [])
+        assert {x["code"] for x in references} == set(data["positions"])
+        rows = {row["code"]: row for row in data["rows"]}
+        fills = {(a["code"], a["time"]): a for a in data["activity"] if a["action"] == "buy"}
+        for ref in references:
+            code = ref["code"]
+            row = rows[code]
+            anchors = ref["anchors"]
+            assert len(anchors) == ref["lotCount"] <= 2
+            assert sum(a["remaining"] for a in anchors) == data["positions"][code]["qty"]
+            assert row["heldTrough"] <= row["price"] <= row["heldPeak"]
+            assert round(100 * (row["price"] / row["heldPeak"] - 1), 3) == row["fromHeldPeakPct"]
+            for anchor in anchors:
+                fill = fills[code, anchor["opened"]]
+                assert anchor["fillYuan"] == fill["price"] and 0 < anchor["remaining"] <= fill["qty"]
+                old = self.entries[code, anchor["decision"]]
+                assert anchor["basis"] == [
+                    dict(field=k, value=old[k], asof=old["at"]) for k in ("price", "pct")
+                ]
+                assert old["at"] < anchor["opened"] <= row["at"] <= data["now"]
+                self.checked["anchors"] += 1
+                self.checked["overnight"] += int(anchor["opened"][:10] < row["at"][:10])
+                self.checked["partial"] += int(anchor["remaining"] != fill["qty"])
 
     def answer(self, payload):
         system, user = payload["messages"]
@@ -93,16 +121,23 @@ class Wired(Trial):
         day = str(self.now().date())
         if stage == "scout":
             assert data["day"] == day
+            assert not set(data) & {"entryChecks", "activity", "positions", "account"}
             selected = self.codes[day]
             batch = {row[0] for row in data["rows"]}
             assert len(batch) == len(data["rows"]) and not batch.intersection(selected)
             selected.update(batch)
         else:
             assert self.codes[day] == set(SYMBOLS)
+            self.verify_entries(data)
         self.counts[day] += 1
         response = super().reply(self.url, SECRET, payload, threading.Event())
         if staged:
             response["choices"][0]["message"]["content"] = market50.dump(self.staged(data))
+        if stage == "decide":
+            rows = {row["code"]: row for row in data["rows"]}
+            for order in json.loads(response["choices"][0]["message"]["content"])["orders"]:
+                if order["side"] == "buy":
+                    self.entries[order["code"], sum(self.counts.values())] = rows[order["code"]]
         return response
 
     @staticmethod
@@ -163,6 +198,9 @@ class Wired(Trial):
         if self.now() >= self.end:
             session = audit50.read(self.desk.db)
             assert len(self.counts) == self.days and len(self.responses_by_kind) == 2
+            assert self.checked["anchors"] > 0 and self.checked["overnight"] >= 5 * (self.days - 1)
+            assert self.checked["partial"] == (2 * (self.days - 1) if self.rebalance else 0)
+            print("cross-checked purchase evidence", dict(self.checked), flush=True)
             for day in session["daily"]:
                 assert self.codes[day["day"]] == set(SYMBOLS)
                 assert self.counts[day["day"]] == day["calls"] == day["reports"]
