@@ -17,6 +17,7 @@ from . import (
     session47,
     timing,
     transport29,
+    trial50,
     usage50,
 )
 from .market50 import INDEX, dump, stamp
@@ -29,8 +30,9 @@ LIST, MARKET, INPUTS, SERIES, TICK, CALL = (
     "cloudTick50",
     "cloudCall50",
 )
-JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL}
+JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL, trial50.JOB}
 OPERATIONS = {
+    *trial50.OPERATIONS,
     "cloud50",
     "previewCloud50",
     "authorizeCloud50",
@@ -159,6 +161,8 @@ def _caption(s, t):
 class Desk:
     def __init__(self, b):
         self.b = b
+        self.trial = trial50.Trial(b)
+        self.refresh_on_attach = False
         self.attached = False
         self.active = None
         self.label = ""
@@ -200,6 +204,7 @@ class Desk:
             self.progress.pop(name, None)
 
     def _disarm(self):
+        self.trial.reset()
         self.auth = None
         self.ticket = None
         self._cancel()
@@ -222,8 +227,20 @@ class Desk:
             self._active(s)
         else:
             self._active(audit50.read(self.db))
+        if self.refresh_on_attach:
+            self.refresh_on_attach = False
+            self._refresh_authority()
+
+    def _refresh_authority(self):
+        if self.attached:
+            self.b.send(cloudReset50=True, cloudBadge50=self.badge(), jobs=list(self.b.jobs))
 
     def detach(self):
+        # A locked window can keep its web page. Its consent form and running badge are stale
+        # once detached, even when no more timer events are scheduled after unlocking.
+        self.refresh_on_attach |= bool(
+            self.active or self.ticket or self.trial.ticket or self.trial.report or self.trial.config
+        )
         self.attached = False
         self._disarm()
         if self.active:
@@ -278,6 +295,8 @@ class Desk:
             self._commit(s)
 
     def invalidated(self):
+        stale = bool(self.ticket or self.trial.ticket or self.trial.report or self.trial.config)
+        self.trial.reset()
         self.ticket = None
         if self.auth is not None and not self.models.current(self.auth):
             s = audit50.read(self.db, active=True)
@@ -285,6 +304,8 @@ class Desk:
             if s:
                 self._pause(s, timing.now(), "模型设置或密钥发生变化，需要重新授权")
             self._notify()
+        elif stale:
+            self._refresh_authority()
 
     def _model_status(self):
         snap = self.models.snapshot()
@@ -319,6 +340,7 @@ class Desk:
             dates=dates,
             notice=notice,
             settings=self._model_status(),
+            trial=self.trial.state(),
             defaults=pilot50.DEFAULTS,
             bounds=pilot50.BOUNDS,
             progress=self.progress.copy(),
@@ -333,6 +355,7 @@ class Desk:
         )
 
     def preview(self, x, t):
+        self.trial.ticket = None
         self.ticket = None
         settings = self._model_status()
         if not settings["ready"]:
@@ -439,6 +462,27 @@ class Desk:
         if self.b.core.mode != "live" or not self.attached:
             raise ValueError("请切换至联网行情，云端实盘行情模拟不使用演示数据")
         t = timing.now()
+        if op == trial50.STOP:
+            self.trial.reset()
+            return self.trial.state()
+        if op in (*trial50.OPERATIONS, "previewCloud50", "authorizeCloud50"):
+            if self._locked():
+                self.ticket = None
+                self.trial.reset()
+                raise ValueError("请在解锁后重新核对请求")
+            if trial50.JOB in self.b.jobs:
+                raise ValueError("先等示例完成，或停止本次示例测试")
+        if op in trial50.OPERATIONS:
+            self.ticket = None
+            if self.active or audit50.read(self.db, active=True):
+                raise ValueError("已有进行中的实验，不能发起示例测试")
+            if op == trial50.PREVIEW:
+                self.trial.ticket = None
+                settings = self._model_status()
+                if not settings["ready"]:
+                    raise ValueError(settings["reason"])
+                return self.trial.preview(self.models.prepare(), _model(settings), t)
+            return self.trial.start(x, t, self.models.current)
         if op == "previewCloud50":
             return self.preview(x, t)
         if op == "authorizeCloud50":
@@ -776,6 +820,12 @@ class Desk:
             self._commit(s)
 
     def receive(self, name, event, arg, token):
+        if name == trial50.JOB:
+            if self.attached and self.b.core.mode == "live" and not self._locked():
+                self.trial.receive(event, arg, token, self.models.current)
+            elif token is self.b.jobs.get(name):
+                self.trial.reset()
+            return
         if token is not self.b.jobs.get(name) or name not in self.tasks:
             return
         if event == "progress":

@@ -1,0 +1,135 @@
+"""A single opt-in format check. No real market request, experiment, persistent data or trade."""
+
+import json
+import secrets
+import time
+from datetime import datetime
+from functools import partial
+
+from . import paper50, pilot50, scout50
+from .market50 import dump, stamp
+
+JOB = "trialCloud50"
+PREVIEW = "previewTrial50"
+STOP = "stopTrial50"
+OPERATIONS = {JOB, PREVIEW, STOP}
+TTL = 300
+
+
+def sample():
+    """Use the real decision serializer with two fictitious, explicitly identified quotes."""
+    t = datetime(2026, 12, 14, 10, 0)
+    s = paper50.new({}, {}, t)
+    quotes = {}
+    for code, name, price in (("003987", "模拟样本甲", 10.1), ("605998", "模拟样本乙", 9.9)):
+        quotes[code] = dict(
+            code=code,
+            name=name,
+            prev=10,
+            open=10,
+            price=price,
+            high=10.25,
+            low=9.8,
+            amount=90000000,
+            volume=9000000,
+            time=stamp(t),
+        )
+    packet = pilot50.decision_message(s, quotes, t, {})
+    return dict(sample="本次仅检查格式，全部时间、证券、账户和行情均为虚构样本，不能成交。", **packet)
+
+
+def _advice(error):
+    for key, help_text in (
+        ("401", "密钥认证未通过，请核对当前服务和密钥。"),
+        ("403", "请检查账号权限、模型权限与服务区域。"),
+        ("404", "请核对 API 地址和模型名称。"),
+        ("400", "请核对模型对 Chat Completions 和输出格式的支持。"),
+        ("429", "请核对账户额度或限速，稍后再试。"),
+    ):
+        if "HTTP " + key in error:
+            return "HTTP " + key + " · " + help_text
+    for word, hint in (
+        ("TLS", "请核对系统时间、证书和服务地址。"),
+        ("连接失败", "连接失败，请检查网络及服务地址。"),
+        ("超时", "服务超时，请检查网络或更换模型。"),
+        ("截断", "回答不完整，请换用能在输出上限内作答的模型。"),
+        ("每分钟", "已达到本机每分钟请求上限，请稍后再试。"),
+        ("已有模型", "另一个模型请求正在进行，请稍后再试。"),
+        ("证据", "模型引用的证据不满足要求，请检查模型的结构化输出能力。"),
+    ):
+        if word in error:
+            return hint
+    return "未取得符合操盘协议的回答。请检查模型的 JSON 和指令遵循能力。"
+
+
+def _once(auth, raw, token, post):
+    started = time.monotonic()
+    _, answer, error, usage = scout50.generate(auth, "decide", json.loads(raw), token)
+    return dict(
+        ok=bool(answer) and not error,
+        answer=answer if not error else None,
+        seconds=round(time.monotonic() - started, 2),
+        usage=usage,
+        issue=_advice(error) if error else "",
+    )
+
+
+class Trial:
+    """A separate one-use preview cannot be redeemed as an experiment authorization."""
+
+    def __init__(self, b):
+        self.b = b
+        self.ticket = None
+        self.config = None
+        self.report = None
+
+    def reset(self):
+        self.config = self.ticket = self.report = None
+        token = self.b.jobs.pop(JOB, None)
+        if token:
+            token.set()
+
+    def state(self):
+        return dict(running=JOB in self.b.jobs, report=self.report)
+
+    def preview(self, auth, meta, t):
+        packet = sample()
+        raw = dump(packet)
+        key = secrets.token_urlsafe(20)
+        self.ticket = (auth, raw, key, time.monotonic(), t)
+        return dict(
+            check=key,
+            model=meta,
+            system=pilot50.DECIDE,
+            packet=packet,
+            chars=len(raw) + len(pilot50.DECIDE),
+            schema=pilot50.schema(auth.model, "decide") if auth.provider == "openai" else None,
+        )
+
+    def start(self, x, t, current):
+        ticket, self.ticket = self.ticket, None
+        if not ticket or x.get("confirm") is not True or x.get("costs") is not True:
+            raise ValueError("请先核对示例请求和可能产生的费用")
+        auth, raw, key, start, then = ticket
+        if (
+            x.get("check") != key
+            or not 0 <= time.monotonic() - start <= TTL
+            or not 0 <= (t - then).total_seconds() <= TTL
+            or not current(auth)
+        ):
+            raise ValueError("示例预览已失效，请重新核对")
+        self.report = None
+        self.config = auth
+        self.b.hub.run(JOB, partial(_once, auth, raw))
+        return self.state()
+
+    def receive(self, event, data, token, current):
+        if self.b.jobs.get(JOB) is not token or event not in ("error", "done"):
+            return
+        self.b.jobs.pop(JOB, None)
+        if not token.is_set() and current(self.config):
+            self.report = (
+                data if event == "done" else dict(ok=False, issue="示例测试中断，未进入操盘实验。")
+            )
+        self.config = None
+        self.b.send(cloudTrial50=self.state(), jobs=list(self.b.jobs))

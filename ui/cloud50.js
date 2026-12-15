@@ -70,9 +70,30 @@
       note('今天已开盘，今天算第 1 天。只从启动后观察，不会补做今天早些时候的交易。'):
       d.dates.length?note('从计划首日开盘开始观察，请保持应用运行、联网并处于解锁状态。'):'');
   }
+  function trialPreview(p){
+    return block('用示例试一次',modelLine(p.model)+
+      line(status('1 次模型调用','wait')+status('只发虚构样本')+status('不会产生模拟委托'))+
+      text('用两只虚构股票检查模型能否按操盘格式返回一份判断，并验证它引用的指标。不会发出初选请求或启动五日实验。')+
+      table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],p.packet.rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
+      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多输出 2,048 token。独立于五日计划的请求上限。')+
+      detail('查看完整示例与指令',pre(p.system)+pre(p.packet)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
+      form('trialConfirm',toggle('trialFee','我同意向上述服务发送一次示例，了解服务商可能计费。')+
+        line(btn('trialCancel','返回五日计划','btn'),submit('确认发送一次',true)),'c50-form'),
+        '','w50 c50-authorize');
+  }
+  function trialState(d){
+    const t=d.trial,r=t?.report;
+    if(t?.running)return line(status('正在等待一次示例判断','wait')+note('已发出的请求可能产生费用。'),btn('trialStop','停止测试','btn'));
+    if(!r)return '';
+    const result=r.ok?status('示例通过 · 回答格式有效','good'):status('示例未通过','wait');
+    return line(result+note(r.seconds!=null?'用时 '+n(r.seconds)+' 秒':''))+(r.issue?warn(r.issue):'')+
+      (r.ok?note('示例仅验证小请求的协议与证据。大批量上下文、服务限速和投资表现仍需单独验证。'):'')+
+      detail('查看示例结果与用量',(r.answer?reasoning(r.answer,true):'')+
+        (r.usage?consumption({...r.usage,calls:1}):note('没有可核实的用量回报。')));
+  }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
-    const ready=m.ready&&!d.demo&&d.dates.length;
+    const ready=m.ready&&!d.demo&&d.dates.length&&!d.trial?.running;
     const badge=d.demo?'演示库 · 仅预览':m.ready?'模型已配置，待本轮授权':'尚未配置云端模型';
     const reason=d.demo?'切换至联网行情，使用公开市场报价运行实验。':m.ready?tagName(m):m.reason;
     const action=d.demo?api().btn('mode','切换联网','primary','database'):setupModel(m.ready?'更换模型':'配置云端模型',m.ready?'btn':'primary');
@@ -85,7 +106,9 @@
     const hero=block('',`<div class="c50-cover">${headline}<div class="c50-principal">
       ${note('起始虚拟资金 · 元')}<strong id="capital50">${fmt(c.capital)}</strong>${note('仅限模拟 · 无实盘交易')}</div></div>`+explainer,
       '','w50 c50-hero');
-    const connect=block('',head('cloud50',badge,reason,action+help())+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
+    const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
+    const connect=block('',head('cloud50',badge,reason,sample+action+help())+trialState(d)+
+      (s.trialNote?note(s.trialNote):'')+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
     const full=d.partial&&d.fullDates.length>0&&s.draft.full===true;
@@ -147,16 +170,16 @@
       '','w50 c50-hero');
   }
   const proof=items=>chips((items||[]).map(x=>status(x.label+' '+x.value)));
-  function proposal(o){
+  function proposal(o,sample=false){
     const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?'卖出全部可用股数':'入围';
-    return `<article class="c50-proposal">${line(go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code})+status(direction,o.side==='sell'?'violet':'')+
+    return `<article class="c50-proposal">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
       ${text(o.why)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
   }
-  function reasoning(answer){
+  function reasoning(answer,sample=false){
     return text(answer.view)+(answer.risk?note('风险 · '+answer.risk):'')+
       (answer.next?line(status('申请 '+answer.next+' 分钟后复查')+(answer.rescan?status('申请重新扫描'):'')):'')+
-      ((answer.orders||answer.picks||[]).map(proposal).join('')||note(answer.orders?'主动观望，没有委托。':'本批没有入围标的。'));
+      ((answer.orders||answer.picks||[]).map(o=>proposal(o,sample)).join('')||note(answer.orders?'主动观望，没有委托。':'本批没有入围标的。'));
   }
   function progressStats(t){
     return stats([['云端调用',fmt(t.calls)+' 次',`还可用 ${t.callsLeft} 次`],['决策',fmt(t.decisions)+' 次','主动观望 '+t.waits+' 次'],
@@ -168,7 +191,7 @@
         a.frozen[p.code]?note(a.frozen[p.code]):status(p.opened.slice(0,10)===a.today.day?'当日买入':'已跨日')]),'当前虚拟账户没有股票');
     const r=a.result;
     return block('模拟持仓',stats([['可用现金',fen(r.cash)],['持仓市值',fen(r.market)],['已实现盈亏',pnl(r.realized)],['浮动盈亏',pnl(r.floating)]])+list+
-        (a.pending.length?detail('待成交委托 · '+a.pending.length,a.pending.map(proposal).join(''),true):''),
+        (a.pending.length?detail('待成交委托 · '+a.pending.length,a.pending.map(o=>proposal(o)).join(''),true):''),
       note(a.positions.length+' / '+a.config.slots+' 只 · 单只上限 '+a.config.maxPct+'% · 单位为元'),'w50');
   }
   function trades(s,a){
@@ -338,6 +361,7 @@
   }
   function content(s){
     const d=s.data;
+    if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
     if(!d.session||s.creating)return start(s);
     const body=s.entry?trail(s.entry):s.archives?history(s):
@@ -346,6 +370,7 @@
   }
   function reset(s){
     s.archives=s.creating=s.confirm=false;
+    s.trialPreview=null;s.trialNote='';
     s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
   }
@@ -372,6 +397,23 @@
       if(a==='archives'){s.archives=!s.archives;s.entry=null;return;}
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='askEnd'){s.confirm=true;document.getElementById('main').scrollTop=0;return;}
+      if(a==='trialAsk'){
+        s.trialNote='';s.trialPreview=await api().call('previewTrial50',{});
+        document.getElementById('main').scrollTop=0;return;
+      }
+      if(a==='trialCancel'||a==='trialStop'){
+        d.trial=await api().call('stopTrial50',{});s.trialPreview=null;
+        s.trialNote=a==='trialStop'?'已停止等待，发出的请求可能仍会计费。':'';
+        return;
+      }
+      if(a==='trialConfirm'){
+        if(!s.trialPreview||!v.trialFee)throw Error('请核对单次请求和可能产生的费用');
+        const previous=d.trial;
+        const task=await api().call('trialCloud50',{check:s.trialPreview.check,confirm:true,costs:true});
+        if(d.trial===previous)d.trial=task;
+        s.trialPreview=null;
+        return;
+      }
       if(a==='preview'||a==='resume'){
         const cfg=a==='resume'?{id}:{full:v.full===true,config:Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])]))};
         s.preview=await api().call('previewCloud50',cfg);
@@ -412,6 +454,19 @@
       await refresh(s,params(s));
     },
     receive(s,msg,draw,work,root){
+      if(msg.cloudReset50&&root()&&s.data){
+        clearTimeout(s.debounce);
+        const expired=s.preview||s.trialPreview||s.data.trial?.running;
+        s.preview=s.trialPreview=null;s.confirm=false;
+        s.trialNote=expired?'授权或示例已失效，请重新核对。':'';
+        work(owner=>refresh(owner,params(owner)));
+        return;
+      }
+      if(msg.cloudTrial50&&root()&&s.data){
+        s.data.trial=msg.cloudTrial50;
+        if(!s.busy&&!s.preview&&!s.trialPreview)preserve(root,draw);
+        return;
+      }
       if(!root()||!s.data||s.preview||s.creating||!s.data.session)return;
       const banner=root().querySelector('#progressCloud50 span');
       if(msg.cloudProgress50&&banner&&s.data.active===s.data.session.id)banner.textContent=Object.values(msg.cloudProgress50).join(' · ');
@@ -442,6 +497,6 @@
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);
     }
-    if(el.name==='costs')el.form.querySelector('[type=submit]').disabled=!el.checked;
+    if(el.name==='costs'||el.name==='trialFee')el.form.querySelector('[type=submit]').disabled=!el.checked;
   });
 })();

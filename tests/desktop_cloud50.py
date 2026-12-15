@@ -46,6 +46,8 @@ def chat(address, key, payload, cancel):
             else []
         )
         answer = dict(view="核对日内振幅、流动性与估值", picks=picks)
+    elif request.get("sample"):
+        answer = decision(request["rows"][0]["code"])
     elif request["day"] == 1:
         answer = decision(LAST)
     elif request["day"] == 2:
@@ -73,12 +75,19 @@ def counters(codes, token, post):
 
 def configure(win):
     win.updater.timer.stop()
+    detached_once = False
 
     def advance(value):
+        nonlocal detached_once
         global clock
         if not value or win.quitting or win.bridge.core.mode != "live":
             return
         desk = win.bridge.plus.desks[cloud50]
+        if value == "reattach" and not detached_once:
+            detached_once = True
+            win.bridge.plus.detach(True)
+            win.bridge.plus.attach()
+            return
         if desk.tasks:
             return
         session = audit50.read(desk.db)
@@ -144,6 +153,22 @@ field('#m29-enabled',true);await click('[data-m29=save]');
 await until(()=>q('#m29-status').innerText.includes('已保存'),'model enabled');
 await click('[data-m29=back]');await ready('cloud50');
 enter('capital','120000');check(q('#capital50').innerText.includes('120,000'),'preview updates');
+await act('trialAsk');
+check(visible().includes('模拟样本甲')&&visible().includes('模拟样本乙')&&visible().includes('1 次模型调用'),'sample preview');
+check(!q('main [name=trialFee]').checked&&q('main [type=submit]').disabled,'separate permission');
+await shot('trial-preview');await act('trialCancel');
+check(q('main [name=capital]').value==='120000','retain settings');
+await act('trialAsk');enter('trialFee',true);window.testClock50='reattach';
+await until(()=>q('main [name=capital]')&&visible().includes('示例已失效'),'reset after unlock');
+window.testClock50='';
+check(!q('main [name=trialFee]')&&q('main [name=capital]').value==='120000','reset consent only');
+await act('trialAsk');enter('trialFee',true);await submit('trialConfirm');
+await until(()=>visible().includes('示例通过'),'trial validation');
+const trial=all('main details').find(d=>d.innerText.includes('查看示例结果'));
+trial.open=true;trial.scrollIntoView({block:'center'});
+check(trial.innerText.includes('模拟样本甲')&&!trial.querySelector('[data-do=go]'),'no fake quote links');
+check(!RadarUI.state().cloudBadge50?.id,'trial never starts an experiment');
+await shot('trial-result');
 enter('capital','100000');enter('tokenLimit','1000000');enter('requestGap','15');
 check(q('#dates50').innerText.includes('12-14'),'partial start');
 enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full trading day');
@@ -221,5 +246,6 @@ await shot('archive');
     assert SECRET not in content and "api.openai.com" not in content
     assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)
     assert any("caution7" in r for p in calls if "part" not in p for r in p["rows"])
-    assert len(calls) == 50
+    assert len(calls) == 51
+    assert sum("sample" in msg for msg in calls) == 1
     assert sum(len(msg["rows"]) for msg in calls if "part" in msg) == 5 * len(SYMBOLS)
