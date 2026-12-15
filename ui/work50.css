@@ -350,3 +350,15 @@
 @media(max-width:970px) {
   .w50-picks { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)) }
 }
+
+/* Quote columns switch locally so input, comparison choices and the scroll box survive. */
+.w50-order > div { display:flex; align-items:center; gap:5px }
+.w50-order .btn { flex:none; font-size:12px; padding:8px }
+.w50-fields button { font-size:13px; padding:5px 11px }
+.w50-market .sr-table th { padding-inline:7px }
+.w50-market .sr-table td { padding-inline:9px }
+.w50-market .sr-table th button { display:inline-flex; align-items:center; gap:3px; padding:3px 0; font-size:inherit; color:inherit; background:none; border:0; cursor:pointer }
+.w50-market .sr-table th button span { font-size:11px; opacity:.5 }
+.w50-market .sr-table th[aria-sort] button,.w50-market .sr-table th button:hover { color:#98c6ff }
+.w50-market .sr-table th[aria-sort] span { opacity:1 }
+#marketMeta50:empty { display:none }

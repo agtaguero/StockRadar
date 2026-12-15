@@ -7,7 +7,7 @@ from unittest.mock import ANY, patch
 import test_daily50 as example
 from test_daily50 import DATE, P, S, quote, snapshot
 
-from radar import dossier50, feeds, statements28, timing
+from radar import dossier50, feeds, market50, statements28, timing
 from radar.market50 import stamp
 from radar.work50 import CACHE, DETAIL, VIEW
 
@@ -339,3 +339,93 @@ class Visible(unittest.TestCase):
             self.d.request("profileTicks50", dict(codes=[S]))["items"][0]["quote"]["quality"],
             timing.LIVE,
         )
+
+
+class SortedQuotes(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime.fromisoformat(DATE + " 10:00:10")
+        self.codes = [str(600000 + n) for n in range(67)]
+        self.rows = {
+            c: quote(
+                c,
+                10 + i / 100,
+                t=self.now,
+                open=10 + i / 100,
+                low=9 + i / 100,
+                high=11 + i / 100,
+                volume=1_000_000 + 100 * i,
+                amount=10_000_000 + 1000 * i,
+                capYi=200 + i,
+                peHint=-30 + i,
+                pbHint=1 + i / 100,
+                turnoverPct=i / 10,
+            )
+            for i, c in enumerate(self.codes[:-1])
+        }
+        self.directory = dict(names={c: "示例" for c in self.codes})
+
+    def query(self, **opts):
+        return market50.page(
+            market50.index(self.directory, self.rows), opts, self.now, latest=self.rows.get
+        )
+
+    def order(self, **opts):
+        return [r["code"] for p in range(1, 4) for r in self.query(page=p, **opts)["rows"]]
+
+    def test_ascending_descending_all_pages_including_unquoted_at_end(self):
+        for field in (
+            "price",
+            "pct",
+            "amount",
+            "volume",
+            "open",
+            "high",
+            "low",
+            "turnoverPct",
+            "capYi",
+            "peHint",
+            "pbHint",
+        ):
+            with self.subTest(by=field):
+                self.assertEqual(self.order(by=field, order="asc"), self.codes)
+                self.assertEqual(self.order(by=field), self.codes[-2::-1] + self.codes[-1:])
+        self.assertEqual(self.order(by="fall"), self.codes)
+        self.assertEqual(self.order(by="code"), self.codes)
+        self.assertEqual(self.order(by="code", order="desc"), self.codes[::-1])
+        for opts in (dict(by="unknown"), dict(order="up"), dict(order=1), dict(by=[])):
+            with self.assertRaises(ValueError):
+                self.query(**opts)
+
+    def test_missing_extension_stable_ties_and_unit_conflict(self):
+        a, b, c = self.codes[:3]
+        self.rows[a]["peHint"] = self.rows[b]["peHint"] = 12
+        self.rows[c].pop("peHint")
+        self.rows[a]["volume"] //= 100
+        for direction in ("asc", "desc"):
+            order = self.order(by="peHint", order=direction)
+            self.assertEqual(order[-2:], [c, self.codes[-1]])
+            self.assertEqual(order.index(a) + 1, order.index(b))
+            self.assertEqual(self.order(by="volume", order=direction)[-2:], [a, self.codes[-1]])
+        self.assertTrue(self.query(by="code")["rows"][0]["volumeConflict"])
+        self.assertFalse(self.query(by="code")["rows"][1].get("volumeConflict"))
+
+    def test_new_quotes_do_not_move_the_snapshot_or_supply_old_extensions(self):
+        first = self.codes[0]
+        revised = dict(
+            self.rows[first],
+            time=stamp(self.now + timedelta(seconds=3)),
+            volume=3_000_000,
+            amount=30_000_000,
+        )
+        revised.pop("peHint")
+        result = market50.page(
+            market50.index(self.directory, self.rows),
+            dict(by="volume", order="asc"),
+            self.now + timedelta(seconds=4),
+            latest=lambda c: revised if c == first else self.rows[c],
+        )
+        row = result["rows"][0]
+        self.assertEqual(row["code"], first)
+        self.assertGreater(row["time"], row["rankedAt"])
+        self.assertNotIn("peHint", row)
+        self.assertEqual(row["volume"], 3_000_000)

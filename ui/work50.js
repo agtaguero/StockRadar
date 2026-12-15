@@ -1,7 +1,7 @@
 /* Shared, paged market view. Never push the complete exchange list through WebChannel on a tick. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,table,register}=window.Studio;
+  const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,register}=window.Studio;
   const fmt=v=>v==null?'—':n(v,0);
   function reportValues(rows){
     const amounts=[['revenue','营业总收入 / 亿'],['parentProfit','归母净利润 / 亿'],['coreProfit','扣非归母净利润 / 亿']];
@@ -149,10 +149,19 @@
     return enter();
   }
   window.Work50={reportValues,profitContext,checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
-  const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
+  const sortNames={amount:'成交额',pct:'涨跌幅',price:'最新价',volume:'成交量',open:'今开',high:'最高',low:'最低',turnoverPct:'换手率',capYi:'总市值',peHint:'PE',pbHint:'PB',code:'证券代码'};
+  const groups={tape:['open','high','low','volume'],value:['turnoverPct','peHint','pbHint','capYi']};
+  const heads={...sortNames,code:'股票',amount:'成交额 / 亿',volume:'量 / 万股',capYi:'总市值 / 亿'};
+  const sources={tape:'看开盘、最高、最低和累计成交量',value:'查看当次报价提供的换手率、PE、PB 和总市值'};
+  const direction=s=>s.order==='desc'?'↓ 降序':'↑ 升序';
+  const orderInput=s=>`<div class="sr-field w50-order"><span>排序方式</span><div>
+      <select name="sort50" aria-label="排序方式">${Object.entries(sortNames).map(([k,v])=>`<option value="${k}" ${k===s.by?'selected':''}>${v}</option>`).join('')}</select>
+      <button type="button" class="btn" data-market-order title="切换升降序">${direction(s)}</button></div></div>`;
+  const columns=s=>`<div class="seg w50-fields" role="group" aria-label="行情列">
+    ${[['tape','量价'],['value','估值']].map(([k,label])=>`<button type="button" class="${s.fields===k?'on':''}" data-market-fields="${k}" title="${sources[k]}" aria-pressed="${s.fields===k}">${label}</button>`).join('')}</div>`;
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
-  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope,sector:s.sector,preview:true});
+  const query=s=>({term:s.term,side:s.side,by:s.by,order:s.order,page:s.at,scope:s.scope,sector:s.sector,preview:true});
   async function pull(s){
     const version=++s.serial;
     const r=await api().call('market50',query(s));
@@ -196,16 +205,43 @@
     ${pages===1?'':btn('page','上一页','link',page-1,page<=1)+
       `<input name="to" inputmode="numeric" maxlength="4" value="${page}" autocomplete="off" aria-label="跳至第几页"><small>/ ${pages} 页</small>`+
       '<button type="submit" class="link">跳转</button>'+btn('page','下一页','link',page+1,page>=pages)}</form>`;
+  const columnKeys=s=>['code','price','pct','amount',...groups[s.fields]];
+  function header(s,k){
+    const sorted=k===s.by,asc=sorted?s.order==='desc':k==='code';
+    const title=`按${sortNames[k]}${asc?'升序':'降序'}排列 · 快照排序`;
+    return `<th scope="col" ${sorted?'aria-sort="'+(asc?'descending':'ascending')+'"':''}><button type="button"
+      data-quote-sort="${k}" title="${title}" aria-label="${title}">${heads[k]}<span aria-hidden="true">${sorted?(asc?'↓':'↑'):'↕'}</span></button></th>`;
+  }
+  const headings=s=>columnKeys(s).map(k=>header(s,k)).join('')+'<th scope="col">操作</th>';
+  function scaled(value,unit,label){
+    if(!Number.isFinite(value))return '—';
+    const shown=value/unit,places=shown>0&&shown<.01?Math.min(10,1-Math.floor(Math.log10(shown))):2;
+    return `<span title="${e(n(value,label==='股'?0:2))} ${label}">${n(shown,places)}</span>`;
+  }
+  function optional(r,k){
+    if(r.quality==='报价冲突')return '—';
+    if(k==='volume')return r.volumeConflict?'<span class="gold" title="成交量单位与成交额、价格不符">待核对</span>':scaled(r.volume,1e4,'股');
+    if(!Number.isFinite(r[k]))return '—';
+    return n(r[k])+(k==='turnoverPct'?'%':'');
+  }
   const cells=(r,s)=>[
     `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
-    ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
-    n(r.peHint),n(r.pbHint),n(r.capYi),r.noTrade?btn('profile','查公告','link',r.code)+personal(r):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+    ticker(r),delta(r.change),scaled(r.amount,1e8,'元'),...groups[s.fields].map(k=>optional(r,k)),
+    r.noTrade?btn('profile','查公告','link',r.code)+personal(r):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
     btn('profile','查看','link',r.code)+personal(r)
   ];
+  function marketMeta(s){
+    const rows=s.data.rows;
+    if(!rows.length||s.fields!=='value')return '';
+    const some=rows.some(r=>r.quality!=='报价冲突'&&groups.value.some(k=>Number.isFinite(r[k])));
+    return note(some?'估值与换手率取自各自报价，横线表示缺失。PE 可能为负，排序按数值。':
+      '本页报价没有可用的换手率和估值。切到「量价」看交易数据，或点股票名查财报。');
+  }
   function results(s){
     const d=s.data;
-    const content=table(['股票','最新价','涨跌幅','成交额 / 亿','换手率','PE','PB','总市值 / 亿','操作'],
-      d.rows.map(r=>cells(r,s)),s.scope==='all'?'没有匹配的股票。可清空搜索条件或先更新行情。':'当前范围内没有符合条件的股票。请核对自选、持仓或切换到全部股票。');
+    const content=d.rows.length?`<div class="tablewrap sr-table"><table aria-label="沪深行情，按快照排序"><thead><tr>${headings(s)}</tr></thead>
+      <tbody>${d.rows.map(r=>'<tr>'+cells(r,s).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:
+      empty(s.scope==='all'?'没有匹配的股票。可清空搜索条件或先更新行情。':'当前范围内没有符合条件的股票。请核对自选、持仓或切换到全部股票。');
     const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&s.scope==='all'&&StockInput.marketCode(code)?
       line(note('本地尚无此证券'),btn('profile','查看 '+code+' 的资料','primary',code)):'';
     return shortcut+content+(d.pages>1?pager('page',d.page,d.pages,d.total):'');
@@ -228,10 +264,11 @@
   function marketView(s){
     return block('',`<div id="wideStatus50" class="w50-v">${toolbar(s)}</div>`,'','w50')+
       block('',`<div class="w50-filters">${field('search50','搜索股票',s.term,'search','maxlength="48" placeholder="名称、代码或首字母" autocomplete="off"')}
-       ${select('range50','范围',scopes,s.scope)}${tabs('side',sides,s.side)}${select('sort50','排序方式',sortNames,s.by)}</div>
-       <div class="w50-quick"><div class="w50-jump"><div id="sectorInput50">${sectorInput(s)}</div><div id="jump50">${jump(s.data)}</div></div><div id="comparison50">${compareSelector(s)}</div></div>
+       ${select('range50','范围',scopes,s.scope)}${tabs('side',sides,s.side)}${orderInput(s)}</div>
+       <div class="w50-quick">${columns(s)}<div class="w50-jump"><div id="sectorInput50">${sectorInput(s)}</div><div id="jump50">${jump(s.data)}</div></div><div id="comparison50">${compareSelector(s)}</div></div>
        <div id="sectorHint50">${sectorHint(s)}</div>
-       <div id="marketRows50" class="w50-v">${results(s)}</div>`,'','w50 w50-market');
+       <div id="marketRows50" class="w50-v">${results(s)}</div>
+       <div id="marketMeta50">${marketMeta(s)}</div>`,'','w50 w50-market');
   }
   function patchPrices(el,old,s){
     // Keep checkbox, focus, scroll position and pending page edits while a tick is processed.
@@ -275,15 +312,16 @@
       replace(document.getElementById('wideStatus50'),toolbar(s));
       if(JSON.stringify(old.sectors)!==JSON.stringify(s.data.sectors))replace(document.getElementById('sectorInput50'),sectorInput(s));
       replace(document.getElementById('sectorHint50'),sectorHint(s));
+      replace(document.getElementById('marketMeta50'),marketMeta(s));
     }catch(err){api().toast(err.message);}
   }
   const market=register('market50',{
     willEnter(s){clearTimeout(s.refresh);clearTimeout(s.debounce);s.data=null;s.serial++;},
-    initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',serial:0,selected:[]}),
+    initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',order:'desc',fields:'tape',serial:0,selected:[]}),
     async load(s,params){
       if(params.term!=null||params.sector!=null){
         s.term=String(params.term||'').slice(0,48);s.at=1;s.side='all';s.scope='all';
-        s.sector=params.sector||''; if(s.sector)s.by='pct';
+        s.sector=params.sector||''; if(s.sector){s.by='pct';s.order='desc';}
       }
       await pull(s);
     },
@@ -315,6 +353,45 @@
       }else if(msg.workBadge50)replace(document.getElementById('wideStatus50'),toolbar(s));
     }
   });
+  function showFields(s,fields,sorting=false){
+    const root=market.root(),changed=s.fields!==fields;
+    if(!root||!s.data||!groups[fields]||!changed&&!sorting)return;
+    s.fields=fields;
+    root.querySelectorAll('[data-market-fields]').forEach(b=>{
+      const selected=b.dataset.marketFields===fields;
+      b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));
+    });
+    const head=root.querySelector('#marketRows50 thead tr');
+    if(head)head.innerHTML=headings(s);
+    if(changed){
+      root.querySelectorAll('#marketRows50 tbody tr').forEach((tr,i)=>{
+        groups[fields].forEach((key,j)=>{tr.cells[4+j].innerHTML=optional(s.data.rows[i],key);});
+      });
+      replace(document.getElementById('marketMeta50'),marketMeta(s));
+    }
+  }
+  async function sortQuotes(s,key,button){
+    const root=market.root();
+    if(!root||!Object.hasOwn(sortNames,key))return;
+    const heading=button?.hasAttribute('data-quote-sort')&&document.activeElement===button;
+    s.order=key===s.by?(s.order==='desc'?'asc':'desc'):(key==='code'?'asc':'desc');
+    s.by=key;s.at=1;
+    root.querySelector('[name=sort50]').value=key;
+    root.querySelector('[data-market-order]').textContent=direction(s);
+    showFields(s,groups.value.includes(key)?'value':groups.tape.includes(key)?'tape':s.fields,true);
+    await paintMarket(s);
+    if(heading&&market.root()===root&&document.activeElement===document.body&&s.by===key){
+      root.querySelector(`[data-quote-sort="${key}"]`)?.focus({preventScroll:true});
+    }
+  }
+  document.addEventListener('click',ev=>{
+    if(!market.root())return;
+    const b=ev.target.closest('#market50View :is([data-market-order],[data-market-fields],[data-quote-sort])');
+    if(!b)return;
+    const s=market.state();
+    if(b.hasAttribute('data-market-fields'))showFields(s,b.dataset.marketFields);
+    else sortQuotes(s,b.dataset.quoteSort||s.by,b);
+  });
   function search(el){
     const s=market.state();s.term=el.value;s.at=1;s.serial++;
     clearTimeout(s.debounce);
@@ -328,7 +405,7 @@
     const s=market.state(),t=ev.target;
     if(t.matches('#market50View [name=range50]')){s.scope=t.value;s.at=1;paintMarket(s);}
     if(t.matches('#market50View [name=sector50]')){s.sector=t.value;s.at=1;paintMarket(s);}
-    if(t.matches('#market50View [name=sort50]')){s.by=t.value;s.at=1;paintMarket(s);}
+    if(t.matches('#market50View [name=sort50]'))sortQuotes(s,t.value);
     if(t.dataset.compare50){
       const c=t.dataset.compare50;
       if(t.checked&&s.selected.length>=5){t.checked=false;api().toast('最多选择 5 只股票');return;}

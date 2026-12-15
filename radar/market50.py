@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 
-from . import feeds, listings50, mood, sources17, symbols, timing, trading
+from . import feeds, listings50, mood, sources17, symbols, timing, trading, volume50
 
 INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
@@ -526,7 +526,9 @@ def entry(name, q, initial=None, *, profile=None):
     if profile:
         alias = normal(profile.get("name")).replace(" ", "")
         label = "\n".join((label, alias, normal(profile.get("full"))))
-    return (name, label, initial or initials(name).replace(" ", ""), q, change)
+    # Unit checks depend only on this snapshot. Run them in the indexing worker, not on every keystroke.
+    wrong_unit = change is not None and volume50.unit_conflict(q)
+    return (name, label, initial or initials(name).replace(" ", ""), q, change, wrong_unit)
 
 
 def page(indexed, x, t, *, latest, demo=False):
@@ -534,14 +536,33 @@ def page(indexed, x, t, *, latest, demo=False):
     term = normal(x.get("term"))
     by = x.get("by", "amount")
     side = x.get("side", "all")
+    order = x.get("order", "asc" if by == "code" else "desc")
     if (
         len(term) > 48
-        or by not in ("amount", "pct", "fall", "code", "turnoverPct", "capYi", "price")
+        or by
+        not in (
+            "amount",
+            "pct",
+            "fall",
+            "code",
+            "turnoverPct",
+            "capYi",
+            "price",
+            "open",
+            "high",
+            "low",
+            "volume",
+            "peHint",
+            "pbHint",
+        )
+        or order not in ("asc", "desc")
         or side not in ("all", "up", "down", "unknown")
     ):
         raise ValueError("请检查行情筛选条件")
-    rows = []
-    for code, (name, label, initial, q, change) in indexed.items():
+    # Sort existing code strings. Thousands of short-lived row tuples on each keypress
+    # could trigger a full cyclic collection on the UI thread after loading a large directory.
+    ranks = {}
+    for code, (_, label, initial, q, change, wrong_unit) in indexed.items():
         if term and not (term in code or term in label or term in initial):
             continue
         has = change is not None
@@ -554,28 +575,36 @@ def page(indexed, x, t, *, latest, demo=False):
             and (not has or change >= 0)
         ):
             continue
+        if by == "code":
+            ranks[code] = 0
+            continue
         v = None
-        if has:
+        if has and not q.get("priceConflict") and not (by == "volume" and not demo and wrong_unit):
             v = change if by == "pct" else -change if by == "fall" else q.get(by)
-        key = 0 if by == "code" else -v if type(v) in (int, float) and math.isfinite(v) else float("inf")
-        rows.append((key, code, name))
-    rows.sort()
+        ranks[code] = (
+            (v if order == "asc" else -v) if type(v) in (int, float) and math.isfinite(v) else math.inf
+        )
+    rows = sorted(ranks, reverse=by == "code" and order == "desc")
+    if by != "code":
+        rows.sort(key=ranks.__getitem__)  # Stable ties by code, missing values always last.
     requested = x.get("page", 1)
     if type(requested) is not int or requested < 1:
         raise ValueError("页码无效")
     pages = max(1, (len(rows) + 29) // 30)
     at = min(pages, requested)
     out = []
-    for _, c, name in rows[30 * (at - 1) : 30 * at]:
+    for c in rows[30 * (at - 1) : 30 * at]:
         q = latest(c)
         if not valid(q):
             q = {}
         original = indexed[c][3] or {}
+        units = not demo and q and (indexed[c][5] if q is original else volume50.unit_conflict(q))
         out.append(
             dict(
                 {k: q[k] for k in LIVE_FIELDS if k in q},
+                **({"volumeConflict": True} if units else {}),
                 code=c,
-                name=q.get("name") or name,
+                name=q.get("name") or indexed[c][0],
                 rankedAt=original.get("time", ""),
                 preview=q.get("preview") is True,
                 change=pct(q) if q else None,
