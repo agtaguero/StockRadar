@@ -377,7 +377,10 @@ def page(core, c, q, directory):
         tech=tech,
         chart=[dict(day=r["date"], close=r["close"], volume=r["volume"]) for r in rows],
         barSource=rows[-1].get("source") or ("模拟" if simulate else "本地") if rows else "",
-        industry=meta.get("industry") or finance["metrics"].get("industry") or quote.get("sector", ""),
+        industry=(latest["value"].get("industry") if latest["value"].get("period") == day else "")
+        or meta.get("industry")
+        or finance["metrics"].get("industry")
+        or quote.get("sector", ""),
         company=meta,
         listing=listing,
         finance=dict(

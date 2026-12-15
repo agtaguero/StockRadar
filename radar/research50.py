@@ -16,6 +16,7 @@ from . import (
     sql41,
     statements28,
     timing,
+    value50,
 )
 from .market50 import asof, check, stamp, stock
 
@@ -111,17 +112,18 @@ def chart_data(rows, day):
     return out
 
 
-def financials(db, codes, t, *, public=False):
+def financials(db, codes, t, *, public=False, close_only=False):
     """Restrict to statements already observed and published, and to dated valuations."""
     latest = {}
     day = asof(t)
+    disclosure_day = day if close_only else str(t.date())
     for section in range(0, len(codes), 350):
         chunk = codes[section : section + 350]
         sql = f"""SELECT code,kind,period,data FROM finance28
                   WHERE code IN ({",".join("?" for _ in chunk)}) AND kind IN ('value','report')
                   AND observed<=? AND period<=? AND (notice IS NULL OR notice<=?)
                   ORDER BY period DESC"""
-        for c, kind, d, raw in db.execute(sql, (*chunk, stamp(t), day, str(t.date()))):
+        for c, kind, d, raw in db.execute(sql, (*chunk, stamp(t), day, disclosure_day)):
             if kind in latest.get(c, {}):
                 continue
             r = obj(raw)
@@ -133,7 +135,7 @@ def financials(db, codes, t, *, public=False):
                 or (r.get("noticeAt") or "") > stamp(t)
                 or (public and r.get("source") != "东方财富")
                 or kind == "report"
-                and not _day(r.get("notice"))
+                and (not _day(r.get("notice")) or r["notice"] > disclosure_day)
             ):
                 continue
             latest.setdefault(c, {})[kind] = r
@@ -205,13 +207,21 @@ def cloud_inputs(path, codes, t, token):
             result[c] = chart_data(history(db, c, day, public=True), day)
             if c in flow:
                 result[c].update(flowDay=day, flowWan=round(flow[c]["main"] / 10000, 2))
-    merge_finance(result, finance, t)
+        merge_finance(result, finance, t)
+        value50.add_peers(db, t, finance, result)
     return result
+
+
+REPORT_BATCH = 40
+
+
+class Truncated(ValueError):
+    """Do not accept only some of the filing revisions for the requested symbols."""
 
 
 def latest_reports(codes, t):
     """One small read-only public request for shortlisted names. Never substitute missing dates."""
-    if not codes or len(codes) > 20 or not all(stock(c) for c in codes):
+    if not codes or len(codes) > REPORT_BATCH or not all(stock(c) for c in codes):
         raise ValueError("请核对财报批次和股票代码")
     period = quality30.report_target(t.date())
     symbols = ",".join(f'"{c}"' for c in codes)
@@ -229,7 +239,7 @@ def latest_reports(codes, t):
         sortColumns="SECURITY_CODE",
         sortTypes=1,
         columns=",".join(columns),
-        pageSize=len(codes) * 2,
+        pageSize=min(REPORT_BATCH, len(codes) * 2),
         pageNumber=1,
         filter=query,
         source="WEB",
@@ -243,8 +253,11 @@ def latest_reports(codes, t):
     ):
         return []
     rows = response["result"].get("data")
-    if not isinstance(rows, list) or len(rows) > 2 * len(codes):
+    if not isinstance(rows, list) or len(rows) > params["pageSize"]:
         return []
+    expected = response["result"].get("count", len(rows))
+    if type(expected) is not int or expected != len(rows):
+        raise Truncated("本页没有列出所有披露版本")
     now = stamp(timing.now())
     reports = []
     for row in rows:
@@ -257,7 +270,7 @@ def latest_reports(codes, t):
     return statements28.versions(reports)
 
 
-def enrich(codes, t, token, *, group=20, progress=lambda msg: None):
+def enrich(codes, t, token, *, group=20, progress=lambda msg: None, halt_on_limit=False):
     """Avoid unbounded retries when a provider declines group queries."""
     reports = {}
     misses = 0
@@ -269,7 +282,26 @@ def enrich(codes, t, token, *, group=20, progress=lambda msg: None):
         progress(f"公开财报 · {min(i + group, len(codes))} / {len(codes)}")
         try:
             rows = latest_reports(batch, t)
-        except (feeds.FeedError, ValueError, KeyError, TypeError, OSError):
+        except Truncated:
+            if len(batch) <= 20:
+                rows = []
+            else:
+                # Only split a verified pagination overflow, never retry a rate limit here.
+                check(token)
+                if token.wait(0.60):
+                    raise InterruptedError
+                smaller = enrich(
+                    batch, t, token, group=20, progress=progress, halt_on_limit=halt_on_limit
+                )
+                rows = list(smaller.values())
+        except feeds.FeedError as exc:
+            if "HTTP 429" in str(exc):
+                if halt_on_limit:
+                    raise
+                progress("财报接口请求受限，保留已核验字段")
+                break
+            rows = []
+        except (ValueError, KeyError, TypeError, OSError):
             rows = []
         check(token)
         for row in rows:

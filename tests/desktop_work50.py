@@ -7,9 +7,10 @@ from unittest.mock import patch
 from desktop_kit import offline_libraries, run
 from test_cloud50 import SYMBOLS
 from test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
+from test_value50 import valuation
 
 import main
-from radar import core, dossier50, feeds, listings50, market50, research50, timing
+from radar import core, dossier50, feeds, listings50, market50, research50, timing, value50
 
 STOCKS = {c: "示例股票" + c for c in SYMBOLS}
 STOCKS.update({S: "贵州茅台", P: "平安银行", "600000": "浦发银行", "600010": "包钢股份"})
@@ -84,6 +85,13 @@ with ExitStack() as stack:
     stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
     stack.enter_context(patch.object(market50, "fetch", side_effect=market))
     stack.enter_context(patch.object(dossier50, "_part", side_effect=part))
+    value_rows = [
+        valuation(c, PE_TTM=i + 9, SECURITY_NAME_ABBR=STOCKS[c])
+        for i, c in enumerate((P, "600000", "600010", S))
+    ]
+    stack.enter_context(
+        patch.object(value50, "_read", return_value=dict(pages=1, count=4, data=value_rows))
+    )
     stack.enter_context(
         patch.object(
             research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
@@ -233,6 +241,26 @@ await act('stop50','studyBars50');
 await until(()=>!RadarUI.state().jobs.includes('studyBars50')&&visible().includes('已停止'),'cancel download');
 await open('review50');
 check(visible().includes('持仓手工修改')&&visible().includes('当日操作'),'personal close');
+await act('deep');
+check(all('[data-do="collect"]').length===3,'explicit choice of supplements');
+q('[data-do="collect"]').scrollIntoView({block:'center'});await shot('fill-options');
+await act('collect','values');
+await until(()=>visible().includes('行业估值补齐')&&!RadarUI.state().jobs.includes('close50'),'apply valuations');
+await until(()=>visible().includes('4 只有同日估值表'),'same day values counted');
+await open('profile50',{code:'600519'});await act('kind','report');
+check(visible().includes('同行估值 · 测试行业')&&visible().includes('100.0%'),'comparable valuation');
+const samples=all('main details').find(x=>x.innerText.includes('查看同行样本'));
+check(!!samples,'examples readily available');
+samples.open=true;samples.scrollIntoView({block:'center'});await shot('industry-table');
+await open('review50');
+await act('deep');await act('collect','reports');
+await until(()=>q('[data-do="stop50"][data-value="reports50"]'),'report cancel');
+await act('stop50','reports50');
+await until(()=>!RadarUI.state().jobs.includes('reports50'),'stopped');
+await act('deep');await act('collect','all');
+await until(()=>q('[data-do="stop50"][data-value="reports50"]'),'all cancel');
+await act('stop50','reports50');
+await until(()=>!RadarUI.state().jobs.includes('reports50'),'all stopped');
 await act('schedule','off');
 check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
 """,

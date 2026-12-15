@@ -104,8 +104,13 @@
       table(['报告期','披露日期','加权 ROE','营收同比','归母净利同比','毛利率','经营现金流 / 亿','来源'],
         f.trend.map(r=>[e(r.period),e(r.notice||'—'),percent(r.roe),delta(r.revenueGrowth),delta(r.profitGrowth),percent(r.margin),yi(r.cashflow),e(r.source)]),'暂无已披露财报')+
       note('财报为年初至报告期末累计，ROE 未年化。')+evidence(d,'finance'),go('finance28','财务明细','link',{code:d.code}),'w50')+
-      block('行业估值',note(source(l.value,'估值日'))+pairs([['PE · TTM',n(m.pe)],['同行 PE 中位',n(p.pe.median)],['PB · MRQ',n(m.pb)],['同行 PB 中位',n(p.pb.median)]])+
-        note(`可比 PE ${p.pe.n} 家 · PB ${p.pb.n} 家。仅同日、同源及同行业正值样本，报价栏 PE 和 PB 口径可能不同。`),'','w50')+
+      block('同行估值'+(l.value.industry?' · '+l.value.industry:''),note(source(l.value,'估值日'))+
+        table(['指标','本股','同行中位','本股分位','可比公司'],['pe','pb'].map(k=>[k==='pe'?'PE · TTM':'PB · MRQ',
+          n(m[k]),n(p[k].median),unit(p.rank?.[k],'%',1),fmt(p[k].n)+' 家']))+
+        note('比较同日、同源、同行业的其他股票正值。至少 3 家才计算分位，数值越高表示该倍数相对越高。估值样本可能含停牌股，口径可能与行情栏不同。')+
+        (p.examples.length?`<details><summary>查看同行样本 · 按代码列前 ${p.examples.length} 家</summary>${table(['股票','PE · TTM','PB · MRQ'],p.examples.map(r=>[name(r),n(r.pe),n(r.pb)]))}</details>`:
+          note('可在「收盘复盘 → 数据范围」补充行业估值。')),
+        d.demo?'':go('review50','收盘复盘','link'),'w50')+
       block('股东与机构',stats([['股东户数',fmt(m.holders),source(l.holders,'统计日')],['机构持流通股比例',percent(m.institution),source(l.institution)]])+
         line(note('与上期相比'),`股东户数 ${delta(m.holderChange)}　机构占比 ${delta(m.institutionChange,' 个百分点')}`)+
         (l.forecast.forecast?`<div class="w50-copy">${e(l.forecast.forecast)}${note(source(l.forecast,'预告期'))}</div>`:note('未取得业绩预告。')),'','w50');

@@ -31,8 +31,10 @@ STALE_SECONDS = 120
 BATCH_LIFE = 3600
 BASE = ("price", "pct", "openPct", "rangePct", "location", "amountYi", "turnoverPct", "peHint", "pbHint")
 SERIES = ("pct5", "pct20", "ma20", "volRatio", "drawdown60")
+PEERS = ("pePeerCount", "pePeerMedian", "pePercentile", "pbPeerCount", "pbPeerMedian", "pbPercentile")
 EXTRA = (
     *SERIES,
+    *PEERS,
     "flowWan",
     "roe",
     "profitGrowth",
@@ -67,6 +69,12 @@ UNITS = {
     "debt": "资产负债率（%）",
     "pe": "PE（TTM）",
     "pb": "PB（MRQ）",
+    "pePeerCount": "同行正 PE 样本数",
+    "pePeerMedian": "同行 PE 中位数（TTM）",
+    "pePercentile": "PE 同行分位（%）",
+    "pbPeerCount": "同行正 PB 样本数",
+    "pbPeerMedian": "同行 PB 中位数（MRQ）",
+    "pbPercentile": "PB 同行分位（%）",
     "pnlPct": "模拟浮盈亏（%）",
     "revenueGrowth": "营收同比（%）",
     "operatingCashYi": "经营现金流净额（亿元）",
@@ -107,6 +115,7 @@ DECIDE = SAFETY + (
     '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
     "noticeAt 是公开公告采集时点。公告只提供近 10 份内近 7 个自然日的标题关键词计数，可能有否定语义或遗漏，切勿据此断定利好利空。"
+    "同行仅比较同一估值日、同源、同细分行业的其他股票正值，至少3家。分位越高，倍数相对越高，不说明未来上涨或下跌。"
     "reportPublished 是披露日。比较持仓时结合成本和当前时点，sinceLastPct 不表示日涨幅。"
     "account 是本轮虚拟账户，pnl 含已实现和按最近估值计算的浮动盈亏，费用已计入。"
     "sampledMaxDrawdownPct 为采样最大回撤%，benchmark 只在沪深300有可比起点和新报价时给出。"
@@ -365,6 +374,7 @@ def _fit(packet):
     for group in (
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
         ("notices7", "caution7", "earnings7", "noticeAt"),
+        PEERS,
         ("revenueGrowth", "margin", "operatingCashYi", "pe", "pb", "valuationDay"),
         ("location", "turnoverPct", "openPct", "peHint", "pbHint", "rangePct"),
     ):
@@ -406,6 +416,8 @@ def decision_message(state, quotes, t, extras):
             and mood._fen(extra.get("seriesClose")) == mood._fen(q["prev"])
         )
         for k in (*EXTRA, "seriesDay", "flowDay", "reportDay", "reportPublished", "valuationDay"):
+            if k in (*PEERS, "pe", "pb", "valuationDay") and extra.get("valuationDay") != market.asof(t):
+                continue
             if k in (*SERIES, "seriesDay") and not matches:
                 continue
             if k in extra:

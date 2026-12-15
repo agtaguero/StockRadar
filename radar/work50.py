@@ -17,6 +17,7 @@ from . import (
     timing,
     track50,
     trading,
+    value50,
 )
 from .market50 import check, dump, stock
 
@@ -102,23 +103,56 @@ def _calculate(path, frame, cfg, simulate, online, token, post):
     )
 
 
-def _deepen(path, codes, t, token, post):
-    """User-initiated, incremental, quarter-bounded. Resume uses the existing financial cache."""
+def _deepen(path, codes, t, token, post, scope="reports"):
+    """Only the UI thread publishes verified batches. Neither step needs a personal portfolio."""
     from .quality30 import report_target
 
+    day = market50.asof(t)
     with research50.read(path) as db:
         groups = research50.financials(db, codes, t)
-    todo = [
-        c
-        for c in codes
-        if groups.get(c, {}).get("report", {}).get("period", "") < report_target(t.date())
-    ]
-    n, bad = 0, 0
-    for i in range(0, len(todo), 20):
+    check(token)
+    result = dict(needed={}, issues=[])
+    if scope in ("values", "all"):
+        missing = [c for c in codes if groups.get(c, {}).get("value", {}).get("period") != day]
+        result["needed"]["value"] = len(missing)
+        try:
+            rows = list(value50.fetch(day, missing, token, post).values())
+        except InterruptedError:
+            raise
+        except (feeds.FeedError, ValueError, OSError) as exc:
+            result["issues"].append("未取得一致的估值表，保留本地记录")
+            if "HTTP 429" in str(exc):
+                result["issues"].append("已限流，停止本次查询")
+                return result
+        else:
+            for index in range(0, len(rows), 60):
+                check(token)
+                if index and token.wait(0.04):
+                    raise InterruptedError
+                post("reports", rows[index : index + 60])
+                if index % 600 == 0:
+                    post(
+                        "progress",
+                        f"保存 {day} 估值 · {min(index + 60, len(rows)):,} / {len(rows):,} 只",
+                    )
+    if scope == "values":
+        return result
+    target = report_target(t.date())
+    todo = [c for c in codes if groups.get(c, {}).get("report", {}).get("period", "") < target]
+    result["needed"]["report"] = len(todo)
+    n, bad, size = 0, 0, research50.REPORT_BATCH
+    for i in range(0, len(todo), size):
         check(token)
-        if i and token.wait(0.8):
+        if (i or scope == "all") and token.wait(0.8):
             raise InterruptedError
-        rows = research50.enrich(todo[i : i + 20], t, token)
+        if market50.asof(timing.now()) != day:
+            result["issues"].append("已跨收盘日，已完成的记录保留")
+            break
+        try:
+            rows = research50.enrich(todo[i : i + size], t, token, group=size, halt_on_limit=True)
+        except feeds.FeedError:
+            result["issues"].append("财报接口限流，已停止。已完成的财报保留，下次可继续")
+            break
         check(token)
         if rows:
             n += len(rows)
@@ -126,10 +160,11 @@ def _deepen(path, codes, t, token, post):
             post("reports", list(rows.values()))
         else:
             bad += 1
-        post("progress", f"近期财报 · {min(i + 20, len(todo)):,} / {len(todo):,} · 取得 {n:,} 只")
+        post("progress", f"近期财报 · {min(i + size, len(todo)):,} / {len(todo):,} · 取得 {n:,} 只")
         if bad >= 2:
+            result["issues"].append("连续两批无有效记录，已停止。已完成的财报保留，下次可继续")
             break
-    return dict(fetched=n, eligible=len(todo), stopped=bad >= 2)
+    return result
 
 
 def _merge(available, q):
@@ -172,6 +207,7 @@ class Desk:
         self.section_quote = {}
         self.queued_bars = []
         self.added = 0
+        self.saved = {}
 
     @property
     def db(self):
@@ -594,11 +630,23 @@ class Desk:
         elif op == "deepen50":
             if self.simulated or x.get("confirm") is not True or set(self.b.jobs) & {CACHE, *BULK}:
                 raise ValueError("请先完成收盘更新并确认批量下载近期财报")
-            codes = sorted(self.directory.get("names", {}))
-            if not codes:
-                raise ValueError("请先更新沪深全市场清单")
+            scope = x.get("scope", "reports")
+            if scope not in ("values", "reports", "all"):
+                raise ValueError("请选择补齐财报或行业估值")
+            codes = sorted(c for c in self.directory.get("names", {}) if stock(c))
             path, t = self.path, timing.now()
-            self._run(DEEP, "核对近期财报覆盖", lambda token, post: _deepen(path, codes, t, token, post))
+            if (
+                not codes
+                or not self.directory.get("complete")
+                or self.directory.get("day") not in (market50.asof(t), str(t.date()))
+            ):
+                raise ValueError("请先更新沪深全市场清单")
+            self.saved = dict(report=0, value=0)
+            self._run(
+                DEEP,
+                "核对财报与估值覆盖",
+                lambda token, post: _deepen(path, codes, t, token, post, scope),
+            )
         else:
             raise ValueError("未知工作台操作")
         self._send()
@@ -709,7 +757,7 @@ class Desk:
                 self.added += int(bool(supplement50.save(self.b.core, *arg)))
                 return
             if name == DEEP and event == "reports":
-                finance28._save(self.db, arg)
+                self.saved[arg[0]["kind"]] += finance28._save(self.db, arg)
                 return
             if event not in ("done", "error"):
                 return
@@ -753,10 +801,15 @@ class Desk:
                 if self.added:
                     self._close(False)
             elif name == DEEP:
-                if arg["stopped"]:
-                    self.issues[DEEP] = "连续两批无有效记录，已停止。已完成的财报保留，下次可续传"
-                extra["reportNote50"] = f"本次取得 {arg['fetched']} / {arg['eligible']} 只近期财报"
-                self._close(False)
+                if arg["issues"]:
+                    self.issues[DEEP] = "。".join(arg["issues"])
+                labels = dict(value="行业估值", report="近期财报")
+                extra["reportNote50"] = " · ".join(
+                    f"{labels[k]}补齐 {self.saved[k]:,} / {n:,} 只" if n else f"{labels[k]}已齐全"
+                    for k, n in arg["needed"].items()
+                )
+                if any(self.saved.values()):
+                    self._close(False)
             elif name == VIEW:
                 t = timing.now()
                 wanted = set(self.focussed)

@@ -279,9 +279,9 @@ def _local(db, frame, t, day, simulated, cfg, token):
             if r["kind"] in ("report", "value") and r["period"] <= day:
                 finance.setdefault(r["code"], {})[r["kind"]] = r
     else:
-        finance = research50.financials(
-            db, list(eligible), min(t, clock.replace(hour=23, minute=59, second=59))
-        )
+        # A weekend download can complete a Friday report. The new revision
+        # keeps its true creation time and cannot include a later disclosure.
+        finance = research50.financials(db, list(eligible), t, close_only=True)
     series = _series(db, eligible, day, token)
     flows = research50.flows(db, list(eligible), day)
     return got, conflicts, eligible, excluded, user, finance, series, flows
@@ -359,6 +359,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         conflicts=conflicts,
         series=sum("pct20" in row for row in series.values()),
         reports=sum(finance.get(c, {}).get("report", {}).get("period", "") >= target for c in eligible),
+        valuations=sum(finance.get(c, {}).get("value", {}).get("period") == day for c in eligible),
         flows=len(flows),
         listed=frame.get("listed", 0) if same else 0,
         complete=same and frame.get("complete", False),

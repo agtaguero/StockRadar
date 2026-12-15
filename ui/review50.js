@@ -49,16 +49,18 @@
       ['近期财报',fmt(c.reports),c.target+' 或更新'],['当日资金',fmt(c.flows),'仅补充说明']]);
     const p=s.data.badge.progress||{},busy=!!(p.close50||p.wide50||p.reports50||p.cache50||p.studyBars50);
     const controls=(s.ideas?'':changeScope())+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
-       (api().live()?btn('bars','补充日线','btn','',busy)+btn('deep','补齐近期财报','btn','',busy):'');
+       (api().live()?btn('bars','补充日线','btn','',busy)+btn('deep','财报与估值','btn','',busy):'');
     return block('数据范围',statsRow+
       note(boards(c)+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.online?'联网补充':'本地复盘')}`)+
       (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
+      (c.valuations!=null?note(`基础样本中 ${fmt(c.valuations)} 只有同日估值表。没有同日 PE 与 PB 时，按可用的行情估值参考并标明来源。`):'')+
       (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。其余使用本地已确认数据。内部评分只在各自样本内比较。'):'')+
       (s.bars?warn('按最近收盘核对，向公开行情源逐只查询股票代码，每只最多 200 根日线。仅补充缺少的记录，不覆盖已确认日线。可随时停止，下次跳过已齐全的股票。')+
          note('自选与持仓优先补足 80 个交易日，其他基础样本至少 21 日。全量需要较长时间和磁盘空间，首次建议先试 100 只。')+
          line(btn('supply','仅自选与持仓','btn','personal')+btn('supply','接下来 100 只','primary','next')+btn('supply','全部基础样本','btn','all')+btn('cancel','取消')):'')+
-      (s.deep?warn('按沪深清单分批查询当期未收齐的公开财报，每批不超过 20 只，首次可能需要数分钟。可停止并续传。')+
-         line(btn('collect','开始补齐','primary')+btn('cancel','取消')):''),
+      (s.deep?warn('按最新沪深清单补充东方财富公开资料。按最近收盘日读取行业估值，按披露期每批最多查 40 只财报。首次可能需要数分钟，可停止，重试时跳过已保存项目。')+
+         line(btn('collect','只补行业估值','btn','values')+btn('collect','只补近期财报','btn','reports')+
+           btn('collect','两项一起补','primary','all')+btn('cancel','取消')):''),
        controls,'w50');
   }
   const split=(a,b)=>`<div class="w50-split">${a}${b}</div>`;
@@ -257,7 +259,7 @@
           b=await api().call('cancelRetry50',{});
           s.actionNote='本次不再自动补查，下个交易日仍按设置复盘';
         }else if(a==='supply'){s.bars=false;s.supplementNote='';b=await api().call('deepenBars50',{confirm:true,scope:v});}
-        else if(a==='collect'){s.deep=false;s.supplementNote='';b=await api().call('deepen50',{confirm:true});}
+        else if(a==='collect'){s.deep=false;s.supplementNote='';b=await api().call('deepen50',{confirm:true,scope:v});}
         else if(a==='stop50')b=await api().call('stopWork50',{name:v});
         else b=await api().call('refreshClose50',{online:a==='online'});
         apply(b);s.data.badge=b;

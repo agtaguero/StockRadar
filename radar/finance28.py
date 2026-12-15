@@ -4,9 +4,8 @@ import json
 from collections import defaultdict
 from functools import lru_cache
 from random import Random
-from statistics import median
 
-from . import demo, history30, sectors, timing
+from . import demo, history30, sectors, timing, value50
 from . import statements28 as source
 
 JOB = "financeFetch28"
@@ -34,7 +33,10 @@ def _save(db, rows):
                 WHERE COALESCE(json_extract(excluded.data,'$.noticeAt'),excluded.notice,'')
                     >= COALESCE(CASE WHEN json_valid(finance28.data)
                         THEN json_extract(finance28.data,'$.noticeAt') END,finance28.notice,'')
-                    AND excluded.observed>=finance28.observed""",
+                    AND excluded.observed>=finance28.observed
+                    AND (json_extract(excluded.data,'$.source') LIKE 'CSV · %'
+                         OR COALESCE(CASE WHEN json_valid(finance28.data)
+                               THEN json_extract(finance28.data,'$.source') END,'') NOT LIKE 'CSV · %')""",
                 (
                     r["code"],
                     r["kind"],
@@ -190,31 +192,19 @@ def metrics(core, codes):
 
 
 def _peers(core, value):
-    peers = []
+    rows = ()
     if value and value.get("industry"):
         if core.mode == "demo":
-            rows = [r for r in _samples() if r["kind"] == "value"]
+            rows = (r for r in _samples() if r["kind"] == "value")
         else:
-            rows = (
-                json.loads(d)
-                for (d,) in core.db.connection.execute(
-                    "SELECT data FROM finance28 WHERE kind='value' AND period=? AND observed<=?",
-                    (value["period"], timing.now().isoformat(" ", timespec="seconds")),
-                )
+            rows = value50.industry_rows(
+                core.db.connection,
+                value["period"],
+                timing.now().isoformat(" ", timespec="seconds"),
+                value["source"],
+                value["industry"],
             )
-        peers = [
-            r
-            for r in rows
-            if r["code"] != value["code"]
-            and r["industry"] == value["industry"]
-            and r["period"] == value["period"]
-            and r["source"] == value["source"]
-        ]
-    output = dict(count=len(peers), examples=sorted(peers, key=lambda p: p["code"])[:8])
-    for key in ("pe", "pb"):
-        vals = [p[key] for p in peers if p.get(key) is not None and p[key] > 0]
-        output[key] = dict(n=len(vals), median=median(vals) if vals else None)
-    return output
+    return value50.comparison(value, rows)
 
 
 def _alerts(m):
