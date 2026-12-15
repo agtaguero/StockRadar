@@ -237,6 +237,64 @@ class Protocol(unittest.TestCase):
             "cachedTokens", usage50.measured(dict(a, prompt_tokens_details={"cached_tokens": 1600}))
         )
 
+    def test_decision_sizing_market_context_and_verified_series(self):
+        t = at()
+        s = paper50.new({}, {}, t)
+        s["scan"] = dict(
+            started=stamp(t),
+            observed=stamp(t),
+            valid=5,
+            breadth=dict(up=1, down=3, flat=1, medianPct=-0.65, annotation=PRIVATE),
+        )
+        tech = dict(seriesDay=market50.asof(t), seriesClose=10, pct20=8.4, ma20=9.7)
+        a = pilot50.decision_message(s, {FIRST: quote(t)}, t, {FIRST: tech})
+        row = a["rows"][0]
+        self.assertEqual(row["pct20"], 8.4)
+        self.assertEqual(a["snapshot"]["medianPct"], -0.65)
+        self.assertNotIn(PRIVATE, dump(a))
+        self.assertEqual(row["lot"], 100)
+        self.assertGreater(row["minBuy"], 1005)
+        self.assertNotIn("sinceLastPct", row)
+        accept(s, t, msg=decision(orders=[]), data=a)
+        after = t + timedelta(minutes=10)
+        b = pilot50.decision_message(
+            s, {FIRST: quote(after, price=10.3)}, after, {FIRST: dict(tech, seriesClose=9)}
+        )
+        row = b["rows"][0]
+        self.assertNotIn("pct20", row)
+        self.assertNotIn("seriesDay", row)
+        self.assertEqual(row["sinceLastPct"], 3.0)
+        self.assertEqual(row["elapsedMin"], 10)
+        other = "688900"
+        c = pilot50.decision_message(s, {other: quote(t, other, price=12)}, t, {})
+        self.assertEqual(c["rows"][0]["lot"], 200)
+        self.assertNotIn("minBuy", c["rows"][0])
+
+    def test_long_packets_retain_all_names_and_raw_prices(self):
+        t = at()
+        s = paper50.new({}, {}, t)
+        codes = SYMBOLS[:82]
+        stocks = {c: quote(t, code=c, price=10.51, amount=1e15, name="合成股票" * 4) for c in codes}
+        extras = {
+            c: {k: 123456789123.321 for k in pilot50.EXTRA}
+            | dict(
+                seriesDay=market50.asof(t),
+                seriesClose=10,
+                reportDay="2026-09-30",
+                reportPublished="2026-10-21",
+                valuationDay="2026-12-11",
+            )
+            for c in codes
+        }
+        facts = pilot50.decision_message(s, stocks, t, extras)
+        self.assertLessEqual(len(dump(facts)), 65536)
+        self.assertEqual([r["code"] for r in facts["rows"]], codes)
+        for r in facts["rows"]:
+            self.assertIn("price", r)
+            self.assertIn("minBuy", r)
+            for key in facts.get("omitted", []):
+                self.assertNotIn(key, r)
+
     def test_contract_configuration(self):
         cfg = pilot50.configuration({})
         self.assertEqual(cfg["capital"], 100000)

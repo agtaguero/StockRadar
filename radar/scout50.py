@@ -1,6 +1,8 @@
 """Workers for the cloud desk. No application database writes or prompt expansion here."""
 
-from . import feeds, market50, model29, pilot50, research50, timing
+from statistics import median
+
+from . import feeds, market50, model29, pilot50, research50, supplement50, timing
 from .market50 import INDEX, check, dump, stock
 
 
@@ -28,6 +30,12 @@ def sweep(directory, batch, token, post):
         missing=frame["listed"] - stats["count"],
         excluded=excluded,
         providers=stats["providers"],
+        breadth=dict(
+            up=sum(r["pct"] > 0 for r in rows),
+            down=sum(r["pct"] < 0 for r in rows),
+            flat=sum(r["pct"] == 0 for r in rows),
+            medianPct=round(median(r["pct"] for r in rows), 3),
+        ),
         parts=len(parts),
         index=0,
         seen=0,
@@ -58,7 +66,8 @@ def histories(codes, t, token, post):
         if token.is_set() or (i and token.wait(0.65)):
             return
         try:
-            rows = feeds.fetch_history(c, 65, include_source=True)
+            raw = feeds.fetch_history(c, 65, include_source=True)
+            rows = supplement50.checked(c, raw, day, None)
         except (feeds.FeedError, OSError, ValueError):
             rows = []
         check(token)

@@ -495,6 +495,11 @@ class App(unittest.TestCase):
         before = research50.cloud_inputs(self.path, [S], D, Event())[S]
         self.assertEqual(before["flowWan"], 600)
         self.assertEqual(before["roe"], 16.3)
+        self.assertEqual(before["revenueGrowth"], 7.5)
+        self.assertEqual(before["operatingCashYi"], 8.0)
+        self.assertEqual(before["reportPublished"], "2026-10-21")
+        self.assertEqual(before["margin"], 50)
+        self.assertEqual(before["seriesClose"], 10.30)
         self.assertIn("ma20", before)
         finance28._save(self.db, [report(roe=76, source="CSV · 私人")])
         funds28._save(self.db, [flow(source="个人", main=88)], True)

@@ -165,6 +165,7 @@ def _closing(s, t):
             lastMark="",
             lastClose="",
             observations={},
+            lastPrices={},
             candidates=[],
         )
 
@@ -344,6 +345,7 @@ def accept(s, decision, packet, t):
         ):
             raise ValueError("决策返回时行情已过期，需要重新观察")
     score50.freeze(s, packet, decision, t)
+    s["lastPrices"] = {c: dict(time=r["at"], price=r["price"]) for c, r in rows.items()}
     day["decisions"] += 1
     day["waits"] += int(not decision["orders"])
     day["orders"] += len(decision["orders"])

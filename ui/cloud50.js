@@ -181,6 +181,7 @@
       ['模型已答复',fmt(scan.seen),hint],['完成批次',fmt(scan.index)+' / '+fmt(scan.parts),'含重试请求 '+fmt(scan.attempts)+' 次']])+
       `<progress max="${scan.valid}" value="${scan.seen}" aria-label="已完成的股票数"></progress>`+
       note(scan.source+' · '+scan.started+' 至 '+scan.observed+(scan.completed?' · 模型完成于 '+scan.completed:''))+
+      (scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
       chips([status('未取到报价 '+fmt(scan.missing)),...exclusions.map(([k,v])=>status(k+' '+fmt(v),'wait')),
         ...Object.entries(scan.providers||{}).map(([k,v])=>status(k+' '+fmt(v)))])+
       note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。');
@@ -239,7 +240,7 @@
     const list=columns?packet.rows.map(v=>Object.fromEntries(columns.map((k,i)=>[k,v[i]]))):packet.rows;
     const other={...packet};delete other.rows;
     const ids=['code','name','at'];
-    const labels={seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',valuationDay:'估值日期'};
+    const labels={seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
     const head=['代码与简称','报价时间','原始输入'];
     const info=table(head,list.map(v=>[name(v),e(v.at),chips(Object.entries(v)
       .filter(([k,val])=>!ids.includes(k)&&val!=null)

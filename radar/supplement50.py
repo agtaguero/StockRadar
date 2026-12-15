@@ -35,10 +35,10 @@ def _valid(c, b, *, public=True):
 
 def checked(c, rows, day, q, *, public=True):
     """Only a contiguous raw-price tail ending at the checked close and previous close."""
-    if (
-        not rows
-        or not market50.stock(c)
-        or c != q.get("code")
+    if not rows or not market50.stock(c):
+        return []
+    if q is not None and (
+        c != q.get("code")
         or q.get("exRight")
         or q.get("adjusted")
         or q.get("suspended")
@@ -58,9 +58,9 @@ def checked(c, rows, day, q, *, public=True):
         if b["date"] != expected or not _valid(c, b, public=public):
             break
         close = mood._fen(b["close"])
-        if not usable and mood._fen(q["price"]) != close:
+        if q is not None and not usable and mood._fen(q["price"]) != close:
             return []
-        if len(usable) == 1 and mood._fen(q["prev"]) != close:
+        if q is not None and len(usable) == 1 and mood._fen(q["prev"]) != close:
             return []
         if usable:
             newer = usable[-1]

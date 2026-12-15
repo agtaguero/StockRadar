@@ -56,6 +56,7 @@ def history(db, code, until, limit=61, *, public=False):
             b.get("date") == day
             and _day(day)
             and not b.get("suspended")
+            and not b.get("adjusted")
             and mood._positive(b.get("volume"))
             and mood._positive(b.get("close"))
             and (not public or b.get("source") in sources17.NAMES)
@@ -96,7 +97,7 @@ def chart_data(rows, day):
         return {}
     last = usable[0]
     price = last["close"]
-    out = dict(seriesDay=last["date"], depth=len(usable))
+    out = dict(seriesDay=last["date"], seriesClose=last["close"], depth=len(usable))
     for n in (5, 10, 20, 60):
         if len(usable) >= n:
             out[f"ma{n}"] = round(sum(x["close"] for x in usable[:n]) / n, 3)
@@ -166,20 +167,29 @@ def merge_finance(extras, data, t):
             continue
         row = extras[code]
         for kind, fields, when in (
-            ("report", ("roe", "profitGrowth", "debt"), "reportDay"),
+            ("report", ("roe", "profitGrowth", "debt", "margin", "revenueGrowth"), "reportDay"),
             ("value", ("pe", "pb"), "valuationDay"),
         ):
             r = group.get(kind)
             if not r or not _day(r.get("period")):
                 continue
-            if kind == "report" and r["period"] < quality30.report_target(t.date()):
+            if kind == "report" and (
+                not quality30.report_target(t.date()) <= r["period"] <= asof(t)
+                or not _day(r.get("notice"))
+                or not r["period"] <= r["notice"] <= str(t.date())
+                or (r.get("noticeAt") or "") > stamp(t)
+            ):
                 continue
             if kind == "value" and r["period"] != asof(t):
                 continue
             if row.get(when, "") > r["period"]:
                 continue
             nums = {k: round(r[k], 3) for k in fields if number(r.get(k))}
+            if kind == "report" and number(r.get("cashflow")):
+                nums["operatingCashYi"] = round(r["cashflow"] / 1e8, 4)
             if nums:
+                if kind == "report":
+                    row["reportPublished"] = r["notice"]
                 row.update(nums, **{when: r["period"]})
 
 
