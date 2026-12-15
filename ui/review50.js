@@ -215,7 +215,7 @@
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
       currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
       note(`评分版本 ${r.method||1} · 在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
-    return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
+    return criteria+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
   function historical(s){
@@ -252,6 +252,7 @@
     const fetchReport=async(s,x={})=>{
       const r=await api().call('review50',x);
       s.data=r;
+      if(isIdeas)IdeaTape50.select(s);
       apply(r.badge);
       s.pages={};
     };
@@ -271,21 +272,22 @@
       async action(s,a,v){
         s.actionNote='';
         if(a==='history'||a==='duration'){
+          if(isIdeas)IdeaTape50.detach();
           const n=a==='duration'?Number(v):s.study?.n||({short:1,swing:20,long:120})[s.horizon];
           const study=s.study={n,result:null};s.pages.history=0;
           try{
             const reply=await api().call('track50',{n});
             if(!study.settled){study.result=reply.ready;apply(reply.badge);}
-          }catch(err){s.study=null;throw err;}
+          }catch(err){s.study=null;if(isIdeas)IdeaTape50.select(s);throw err;}
           return;
         }
         if(a==='edition'){
           const [day,version]=v.split('|');
           await fetchReport(s,{day,revision:Number(version)});
-          s.study=null;document.getElementById('main').scrollTop=0;return;
+          s.study=null;if(isIdeas)IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;
         }
-        if(a==='today'){s.study=null;document.getElementById('main').scrollTop=0;return;}
-        if(a==='horizon'){s.horizon=v;s.pages.history=0;return;}
+        if(a==='today'){s.study=null;if(isIdeas)IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;}
+        if(a==='horizon'){s.horizon=v;s.pages.history=0;if(isIdeas)IdeaTape50.select(s);return;}
         if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
         if(a==='segment'){s.segment=v;return;}
@@ -310,6 +312,7 @@
       receive(s,msg,draw,work,root){
         if(!root()||!s.data)return;
         progress(root,msg);
+        if(isIdeas&&(msg.viewportChanged50||msg.workChanged50==='viewport50'||msg.state))IdeaTape50.update(s);
         if(msg.workChanged50==='track50'){
           if(s.study&&(!msg.past50||s.study.n===msg.past50.n)){
             s.study.result=msg.past50||null;s.study.settled=true;
@@ -331,6 +334,7 @@
             const d=await api().call('review50',msg.workChanged50==='close50'?{}:{day:s.data.report?.day,revision:s.data.report?.revision});
             if(s.seq!==seq||s.busy||!root()||s!==page.state())return;
             s.data=d;s.actionNote=msg.reviewNote50||s.actionNote;
+            if(isIdeas)IdeaTape50.select(s);
             preserve(root,draw);
           }catch(err){api().toast(err.message);}
         };

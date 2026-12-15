@@ -4,14 +4,26 @@ import json
 from datetime import date
 from random import SystemRandom
 
-from . import basket50, demo, execution16, lessons50, mood, paper16, plan19, risk19, timing, trading
+from . import (
+    basket50,
+    demo,
+    execution16,
+    ideas50,
+    lessons50,
+    mood,
+    paper16,
+    plan19,
+    risk19,
+    timing,
+    trading,
+)
 
 _WARMUP = 60
 _PAGE = 30
 _PRICES = ("open", "high", "low", "close", "volume")
 _FIELDS = {
     "replayHome": {"before"},
-    "replayStart": {"size", "codes", "code", "watch", "start", "end", "days", "cash", "fixed"},
+    "replayStart": {"origin", "size", "codes", "code", "watch", "start", "end", "days", "cash", "fixed"},
     "replayBranch50": {"id", "day"},
     "replayGet": {"id"},
     "replayOrders50": {"id", "step", "orders", "reason"},
@@ -301,10 +313,26 @@ def local(core, config, token=None):
     return dict(stock, bars=bars, costs=execution16.validate_costs())
 
 
-def _start(core, x, cutoff, stamp):
+def plan(db, x, cutoff):
     config = parameters(x, cutoff)
-    snap = local(core, config)
+    if "origin" in x:
+        if not config["fixed"] or config["watch"]:
+            raise ValueError("练习原有推荐时请固定首日和股票")
+        ideas50.validate(db, x["origin"], config["codes"] or [config["code"]], x["start"], config["end"])
+        config["origin"] = dict(x["origin"])
+    return config
+
+
+def open_exercise(core, config, snap, stamp):
+    if "origin" in config:
+        ideas50.attach(core, config["origin"], snap, config["days"], _WARMUP)
     return _create(core, snap, config["days"], config["initial"], stamp)
+
+
+def _start(core, x, cutoff, stamp):
+    config = plan(core.db.connection, x, cutoff)
+    snap = local(core, config)
+    return open_exercise(core, config, snap, stamp)
 
 
 def _create(core, snap, days, initial, stamp, prefix=()):
@@ -475,6 +503,8 @@ def _view(key, info, snap, decisions):
     if info["finished"]:
         if "download" in snap:
             result["download"] = snap["download"]
+        if "origin" in snap:
+            result["origin"] = snap["origin"]
         if "basket" in snap:
             result["lesson"] = basket50.review(info, snap, decisions, _WARMUP)
             return result

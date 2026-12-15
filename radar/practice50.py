@@ -305,7 +305,7 @@ def _commit(core, cfg, snap, t):
         days = [b["date"] for b in assets[0]["bars"]]
         for asset in assets:
             validate(asset, days, cfg, db, min(cfg["end"], replay23._cutoff(core, t)))
-        return replay23._create(core, snap, cfg["days"], cfg["initial"], stamp(t))["id"]
+        return replay23.open_exercise(core, cfg, snap, stamp(t))["id"]
 
 
 def validate(snap, days, cfg, db, cutoff):
@@ -378,7 +378,7 @@ class Desk:
         t = timing.now()
         core = self.b.core
         cutoff = replay23._cutoff(core, t)
-        cfg = None if loading else replay23.parameters(p, cutoff)
+        cfg = None if loading else replay23.plan(core.db.connection, p, cutoff)
         before = x.get("before")
         path = core.home / "live.sqlite3"
         names = {code: q.get("name") for code, q in core.q.items()}

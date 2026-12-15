@@ -58,7 +58,9 @@
     const source=group('source',p.source,[['random','随机盲盘'],['watch','我的自选'],['stock','指定股票']]);
     const list=p.source==='watch'?h.watch:h.stocks;
     const count=list.length;
-    const limit=h.demo?100:120, available=coverage();
+    const cue=state.cue,limit=Math.min(h.demo?100:120,cue?.days||120),available=coverage();
+    const choices=[[10,'短线 · 10 日'],[60,'波段 · 60 日']].filter(([v])=>v<=limit);
+    if(!choices.length)choices.push([limit,`可用 ${limit} 日`]);
     const need=()=>h.warmup+Math.max(0,Number(p.days)||0);
     const tip=count?`已收录 ${fmt(count,0)} 只股票的日线，随机抽取连续有效区间。`:
       p.source==='watch'?'自选暂无本地日线，可联网抽取已有自选或切换范围。':'暂无本地日线，可直接用公开历史行情开局。';
@@ -72,17 +74,22 @@
         <small>${icon('database',14)} ${h.demo?'模拟数据 · 仅供练习':'联网库 · 独立训练记录'} ${h.first&&h.last?'　'+esc(h.first)+' 至 '+esc(h.last):''}</small>
       </div>
       <form id="rpSetup" autocomplete="off">
-        <div class="line"><h2>新建训练</h2>${source}</div>
+        ${cue?`<div class="line"><h2>练习历史推荐</h2>${act('detachCue','解除关联')}</div>
+          <div class="rp-origin50">
+            <b>${esc(cue.day)} · 第 ${cue.revision} 版 · ${cue.codes.length} 只</b>
+            <span>${cue.codes.map(esc).join('　')}</span>
+            <small>${esc(cue.first)} 起，可选 5 至 ${limit} 日。保留当时的整组名单与首日，开局后再隐藏标的。若已看过后续走势，仅作学习。</small>
+          </div>`:`<div class="line"><h2>新建训练</h2>${source}</div>
         <div class="line"><span>练习规模</span>
           ${group('sizeMode',p.size,[[1,'单股'],[2,'2 只'],[3,'3 只'],[4,'4 只'],[5,'5 只']])}</div>
         ${multi?' <small>组合训练 · 同一段行情共用一笔本金，练习选股、分仓和换仓。开局后随机排列，按字母标记。</small>':''}
         ${chosen&&multi?Basket50.entry(p):chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
-          `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}
+          `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}`}
         <div class="line"><label for="rpDays">交易日数</label>
-          ${group('preset',Number(p.days),[[10,'短线 · 10 日'],[60,'波段 · 60 日']])}
+          ${group('preset',Number(p.days),choices)}
           <input id="rpDays" name="days" type="number" value="${esc(p.days)}" min="5" max="${limit}" required></div>
         <label class="line">初始资金（元）<input name="cash" type="number" value="${esc(p.cash)}" min="1000" max="100000000" step="0.01" required></label>
-        <div><div class="line"><small>交易区间 · 留空随机</small><label class="sr-check">
+        <div ${cue?'hidden':''}><div class="line"><small>交易区间 · 留空随机</small><label class="sr-check">
           <input name="fixed" type="checkbox" ${p.fixed?'checked':''}>固定首个交易日</label></div><div class="line rp-dates">
           <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}" ${p.fixed?'required':''}> 至
           <input name="end" type="date" aria-label="最晚交易日" value="${esc(p.end)}"></div></div>
@@ -375,6 +382,8 @@
       ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${g.assets?Basket50.feedback(last):`${actions[last.action]}　${fillText(last)}`}</div>`:''}
       ${g.finished&&g.download?`<div class="rp-last rp-proof50"><b>历史快照 · ${esc(g.download.source)}</b>　${esc(g.download.asof)} 取得 · ${esc(g.download.scope)}
         <small>本局使用未复权历史日线，可能存在未标记的除权或分红。${g.download.verified?'':'部分年份缺已核验假期表，交易日按工作日估算。'}对照重练沿用本局快照。</small></div>`:''}
+      ${g.origin?`<div class="rp-last">${esc(g.origin.day)} · 第 ${g.origin.revision} 版每日推荐 · 仅作学习，不计入推荐表现
+        ${act('origin','回到原始名单')}</div>`:''}
       ${g.assets&&g.finished?Basket50.parts(g):''}
       ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(Basket50.focus(g,state.slot))}
       ${g.assets?Basket50.log(g):log(g)}`;
@@ -447,8 +456,16 @@
     requestAnimationFrame(mountChart);
     return `<div id="replay23View">${markup()}</div>`;
   };
-  window.enterReplay23=({code,id}={})=>{
-    if(code){
+  window.enterReplay23=({code,id,cue}={})=>{
+    if(cue&&Number.isInteger(cue.days)&&cue.days>=5&&cue.days<=120&&Number.isInteger(cue.revision)&&
+      Array.isArray(cue.codes)&&cue.codes.length>0&&cue.codes.length<=5&&cue.codes.every(c=>StockInput.marketCode(c))){
+      window.resetReplay23();
+      state.cue=cue;
+      const days=Math.min(cue.days,({short:5,swing:20,long:60})[cue.kind]||10);
+      Object.assign(state.form,{source:'stock',code:cue.codes[0],size:cue.codes.length,start:cue.first,fixed:true,days});
+      cue.codes.forEach((c,i)=>{state.form['pick'+i]=c;});
+      render();
+    }else if(code){
       window.resetReplay23();
       Object.assign(state.form,{source:'stock',code:String(code)});
       render();
@@ -495,11 +512,15 @@
   async function begin(network){
     const s=state,form=$('rpSetup');
     if(!form||s.busy||s.preparing||!form.reportValidity()||(!network&&form.querySelector('[type=submit]').disabled))return;
-    const {days,cash,code,start,end}=Object.fromEntries(new FormData(form));
+    const {days,cash,code=s.form.code,start,end}=Object.fromEntries(new FormData(form));
     const source=s.form.source;
     const size=s.form.size;
     const plan={days:Number(days),cash:Number(cash),code:source==='stock'&&size===1?code.normalize('NFKC').trim():'',
       watch:source==='watch',start,end,fixed:form.elements.fixed.checked};
+    if(s.cue){
+      const {day,revision,kind}=s.cue;
+      plan.origin={day,revision,kind};
+    }
     if(size>1){
       plan.size=size;
       if(source==='stock'){
@@ -530,6 +551,11 @@
     const {rp23:key,val}=button.dataset, g=state.game;
     switch(key){
       case 'online':return begin(true);
+      case 'detachCue':state.cue=null;state.error='';render();return;
+      case 'origin':{
+        const {day,revision,kind}=g.origin;
+        return ui().navigate('ideas50',{day,revision,horizon:kind});
+      }
       case 'stop':stopPreparation();render();return;
       case 'supply':{
         const code=state.form.code.trim();

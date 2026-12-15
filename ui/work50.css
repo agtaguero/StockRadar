@@ -286,3 +286,11 @@
 }
 
 #moneyNow50:empty { display:none }
+
+#ideaTape50:empty { display:none }
+#ideaTape50>.sr-line,#ideaTape50>.sr-hint { padding:9px 14px; border:1px solid var(--line); border-radius:9px; background:var(--panel) }
+#ideaTape50>.sr-line { gap:12px; flex-wrap:wrap }
+#ideaTape50 .w50-next { display:grid; gap:8px }
+.w50-next td:last-child small { display:block }
+.w50-next .gold { display:inline-block; max-width:16em; white-space:normal; overflow-wrap:anywhere }
+.w50-next .sr-line { flex-wrap:wrap }

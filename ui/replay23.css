@@ -200,3 +200,6 @@
   .rp-trend50 { height:26px }
   .rp-pool50.active button>small:last-of-type { font-size:11px }
 }
+
+.rp-origin50 { display:grid; gap:9px; padding:13px; border-radius:8px; background:#152b45; color:#bedbff }
+.rp-origin50 small { line-height:1.6; color:#a6b9ce }

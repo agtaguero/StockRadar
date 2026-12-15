@@ -171,7 +171,7 @@
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
   window.RadarUI={refreshLayout:()=>{allPages41=false;shell();},state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
-    star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
+    star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
 
   function toast(msg) {
@@ -363,6 +363,7 @@
     if(changingMode)return;
     if (page === 'minute18') window.leaveMinute18();
     if (['profile50','market50'].includes(page)&&page!==k) window.Work50.leave();
+    if (page === 'ideas50') window.IdeaTape50.detach();
     if (page === 'replay23') window.leaveReplay23();
     closeModal();
     clearTimeout(noticeTimer);

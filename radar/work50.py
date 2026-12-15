@@ -13,6 +13,7 @@ from . import (
     feeds,
     finance28,
     funds28,
+    ideas50,
     liveflow50,
     market50,
     personal50,
@@ -39,6 +40,7 @@ OPERATIONS = {
     "work50",
     "market50",
     "review50",
+    "ideaTape50",
     TRACK,
     "updateMarket50",
     "refreshClose50",
@@ -141,7 +143,9 @@ def _calculate(path, frame, cfg, simulate, online, token, post, *, expansion=Non
 
 
 def _merge(available, q):
-    if q.get("time") and q["time"] >= (available.get("time") or ""):
+    if not isinstance(available.get("time", ""), str):
+        available = {}
+    if isinstance(q.get("time"), str) and q["time"] and q["time"] >= (available.get("time") or ""):
         return q
     return available
 
@@ -752,6 +756,8 @@ class Desk:
             return dict(day=market50.asof(t), items=rows)
         if op == "compare50":
             return self._compare(x)
+        if op == "ideaTape50":
+            return ideas50.page(self, x, timing.now())
         if op == "review50":
             return dict(daily50.page(self.db, x), badge=self.badge())
         if op == TRACK:
