@@ -506,27 +506,47 @@
         ctx.arc(x(last), py(last.close), 2.7, 0, Math.PI * 2);
         ctx.fill();
       }
+      // A candle narrower than two physical pixels has no separate wick
+      // and body. Draw every high-low range (including flat days) in order
+      // on the device grid. Keep the original slots and full precision for
+      // curves, hit testing, markers and the readout.
+      const density = canvas.width / width;
+      const narrow = !minute && step * density < 2;
+      const dx = narrow ? 1 / density : body, dy = height / canvas.height;
+      const leftOf = narrow ? r => Math.floor(x(r) * density) * dx : r => x(r) - dx / 2;
+
+      // Draw the three disjoint bands in separate passes. Changing composite
+      // state per bar is expensive on software-rendered high-DPI displays.
+      ctx.globalAlpha = .8;
       for (const row of rows) {
-        const px = x(row), by = vy(row.volume);
+        const by = vy(row.volume);
         ctx.fillStyle = up(row);
-        ctx.globalAlpha = .8;
-        ctx.fillRect(px - body / 2, by, body, volBottom - by);
-        ctx.globalAlpha = 1;
-        if (!minute) {
-          // A vertical one-pixel wick does not need a fresh path/stroke per candle.
-          const open = py(row.open), close = py(row.close), high = py(row.high);
-          const y = Math.min(open, close), h = Math.max(1, Math.abs(open-close));
-          ctx.fillRect(Math.floor(px), high, 1, py(row.low) - high);
+        ctx.fillRect(leftOf(row), by, dx, volBottom - by);
+      }
+      ctx.globalAlpha = 1;
+      if (!minute) {
+        for (const row of rows) {
+          const high = py(row.high), low = py(row.low);
+          ctx.fillStyle = up(row);
+          if (narrow) {
+            ctx.fillRect(leftOf(row), high, dx, Math.max(dy, low - high));
+            continue;
+          }
+          const px = x(row), open = py(row.open), close = py(row.close);
+          const y = Math.min(open, close), h = Math.max(1, Math.abs(open - close));
+          ctx.fillRect(Math.floor(px), high, 1, low - high);
           ctx.fillRect(px - body / 2, y, body, h);
           if (row.close > row.open && body > 3 && h > 3) {
             ctx.fillStyle = BG;
             ctx.fillRect(px - body / 2 + 1, y + 1, body - 2, h - 2);
           }
         }
-        if (macH) {
+      }
+      if (macH) {
+        const zero = my(0), w = Math.min(3, dx);
+        for (const row of rows) {
           ctx.fillStyle = shade(row.macd);
-          const w = Math.min(3, body);
-          ctx.fillRect(px - w/2, my(0), w, my(row.macd) - my(0));
+          ctx.fillRect(narrow ? leftOf(row) : x(row) - w/2, zero, w, my(row.macd) - zero);
         }
       }
       for (const [key, color] of enabled) curve(rows, x, py, key, color);
