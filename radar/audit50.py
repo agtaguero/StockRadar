@@ -101,7 +101,7 @@ def journal(db, key, page=1, category="all"):
     key = _id(key)
     filters = {
         "all": "",
-        "trades": " AND kind IN ('decision','fill','reject','empty')",
+        "trades": " AND kind IN ('decision','fill','reject','empty','price')",
         "market": " AND kind IN ('scan','scout','coverage','enrich')",
         "calls": " AND kind='request'",
         "issues": " AND kind IN ('error','reject','pause','expire','gap')",
@@ -208,6 +208,7 @@ def view(s):
     return dict(
         **{k: s[k] for k in fields},
         result=paper50.summary(s),
+        watchLevels=s.get("watchLevels"),
         trajectory=curve[:-1:stride] + curve[-1:],
         positions=list(s["book"]["holdings"].values()),
         trades=s["book"]["trades"][-50:][::-1],

@@ -167,6 +167,23 @@ class Connection(unittest.TestCase):
             self.assertIsNone(result)
             self.assertEqual(usage["inputTokens"], 12742)
             self.assertEqual(len(server.calls), 4)
+            level = dict(
+                code=trade["rows"][0]["code"],
+                direction="above",
+                price=10.21,
+                why="上行后重新评估",
+                basis=["price", "pct"],
+            )
+            server.response = success(decision(orders=[], levels=[level]))
+            _, result, err, usage = send("decide", dict(trade, priceReview=True))
+            self.assertEqual(err, "")
+            self.assertEqual(result["levels"][0]["evidence"][0]["value"], 10)
+            payload = server.calls[4][2]
+            self.assertEqual(
+                payload["response_format"]["json_schema"],
+                pilot50.schema(cfg.model, "decide", levels=True),
+            )
+            self.assertIn("观察价", payload["messages"][0]["content"])
 
 
 if __name__ == "__main__":

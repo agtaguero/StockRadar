@@ -74,6 +74,12 @@ def report(db, key):
         "审计",
         f"预留 {t['calls']} 次请求，{t['errors']} 次异常，{t['decisions']} 次决策，{t['waits']} 次观望，{t['orders']} 笔委托，{t['rejected']} 笔未执行",
     )
+    if cfg.get("priceReview"):
+        item(
+            "观察价位",
+            f"预留提前复查 {t.get('advanced', 0)} 次，已含在请求总数内",
+            "只在连续两次有效报价满足后询问模型，观察价位不能直接成交",
+        )
     if cfg.get("tokenLimit"):
         item("每日用量停止线", f"{cfg['tokenLimit']:,} token，收到服务用量后检查，单次请求可能超出")
     if t.get("reports"):
@@ -169,7 +175,7 @@ def report(db, key):
     # Read small event kinds, never full untrusted settings or the batches of ~5,000 input rows.
     for event, body in db.execute(
         """SELECT id,body FROM evidence50 WHERE owner=? AND
-        kind IN ('decision','empty','fill','reject','pause','resume','compare','error','gap','coverage') ORDER BY id""",
+        kind IN ('decision','empty','fill','reject','pause','resume','compare','error','gap','coverage','price') ORDER BY id""",
         (key,),
     ):
         e = json.loads(body)
@@ -184,6 +190,11 @@ def report(db, key):
                 f"风险 {answer['risk']}，建议 {answer['next']} 分钟后再看",
             )
             rows = {x["code"]: x for x in e["request"]["rows"]}
+            if e.get("levelStatus"):
+                item("价位安排", e["levelStatus"])
+            for level in answer.get("levels", []):
+                direction = "达到或高于" if level["direction"] == "above" else "达到或低于"
+                item(f"{level['code']} {direction} {level['price']:.2f} 元", level["why"], _proof(level))
             for o in answer["orders"]:
                 c = o["code"]
                 op = f"买入预算 {o['amount']:,} 元" if o["side"] == "buy" else "卖出全部可用股数"
@@ -198,6 +209,16 @@ def report(db, key):
                         source=f"判断 #{n} 的实测字段",
                         day=row["at"],
                     )
+                )
+        elif kind == "price":
+            item(when, e["text"])
+            for r in e.get("priceTrigger", {}).get("matches", []):
+                proof = e["levels"].get("proof", {}).get(r["code"], {})
+                sources = "、".join(v["source"] for v in proof.values())
+                item(
+                    r["code"],
+                    f"观察价 {r['price']:.2f} 元",
+                    f"{r['sample']} 采样 {r['first']:.2f} 元，{r['confirmed']} 确认 {r['current']:.2f} 元 · {sources}",
                 )
         elif kind == "fill":
             f = e["trade"]

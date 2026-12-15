@@ -8,6 +8,7 @@ from . import (
     feedback50,
     holding50,
     ledger47,
+    levels50,
     mood,
     pilot50,
     score50,
@@ -30,6 +31,7 @@ def _day(s, day):
         rejected=0,
         errors=0,
         decisions=0,
+        advanced=0,
         waits=0,
         frames=0,
         gaps=0,
@@ -126,6 +128,18 @@ def expire(s, t, reason=""):
             remaining.append(order)
     changed = len(remaining) != len(s["pending"])
     s["pending"] = remaining
+    w = s.get("watchLevels")
+    if w and (reason or stamp(t) >= w["stop"] or session47.window(t) != "live"):
+        s.pop("watchLevels")
+        event(
+            s,
+            t,
+            "price",
+            f"#{w['number']} 观察价位已结束，抽样 {w['checks']} 次，未产生提前请求",
+            number=w["number"],
+            levels=w,
+        )
+        changed = True
     return changed
 
 
@@ -257,6 +271,7 @@ def review(s):
             "inputChars",
             "outputChars",
             "decisions",
+            "advanced",
             "orders",
             "waits",
             "rejected",
@@ -370,6 +385,10 @@ def accept(s, decision, packet, t):
     if not rows:
         raise ValueError("没有有效报价")
     chosen = {o["code"] for o in decision["orders"]}
+    if decision.get("levels"):
+        if not s["config"].get("priceReview") or packet.get("priceReview") is not True:
+            raise ValueError("本轮未授权观察价位")
+        chosen.update(x["code"] for x in decision["levels"])
     if not chosen <= rows.keys():
         raise ValueError("没有提供该股报价")
     for row in rows.values():
@@ -391,8 +410,23 @@ def accept(s, decision, packet, t):
     s["decisionDue"] = stamp(t + timedelta(minutes=decision["next"]))
     s["rescan"] = decision.get("rescan", False) and day["scans"] < s["config"]["scans"]
     s["outcomes"] = {}
-    s["lastDecision"] = dict(time=stamp(t), number=s["serial"], **decision)
-    event(s, t, "decision", decision["view"], number=s["serial"], answer=decision, request=packet)
+    explanation = levels50.register(s, decision, rows, t)
+    annotation = {}
+    if explanation:
+        annotation["levelStatus"] = explanation
+    if trigger := packet.get("priceTrigger"):
+        annotation["priceTrigger"] = trigger
+    s["lastDecision"] = dict(time=stamp(t), number=s["serial"], **decision, **annotation)
+    event(
+        s,
+        t,
+        "decision",
+        decision["view"],
+        number=s["serial"],
+        answer=decision,
+        request=packet,
+        **annotation,
+    )
     for order in decision["orders"]:
         detail = rows[order["code"]]
         expected = dict(

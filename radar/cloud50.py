@@ -7,6 +7,7 @@ from datetime import datetime, time, timedelta
 from . import (
     audit50,
     dossier50,
+    levels50,
     market50,
     model29,
     paper50,
@@ -85,11 +86,20 @@ def _account(core, s, rows, t):
     for o in s["pending"]:
         if _conflict(core, o["code"], o["sample"], o["proposal"]):
             conflicts.add((o["code"], o["sample"]))
+    levels = s.get("watchLevels", {})
+    for i, row in enumerate(levels.get("items", [])):
+        c = row["code"]
+        if _conflict(core, c, row["at"], row["base"]):
+            conflicts.add((c, row["at"]))
+        hit = levels.get("hits", {}).get(str(i))
+        if hit and _conflict(core, c, hit["at"], hit["value"]):
+            conflicts.add((c, hit["at"]))
     if session47.window(t) == "close":
         for c, row in s.get("sample", {}).get("rows", {}).items():
             if _conflict(core, c, row["at"], row["start"]):
                 row["issue"] = "判断前报价存在同秒冲突"
-    return paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
+    valid = paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
+    return valid, conflicts
 
 
 def _incomplete(scan):
@@ -185,6 +195,10 @@ def _caption(s, t):
             ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=pilot50.gap(s["config"]))
             caption += " · 下一批最早 " + ready.strftime("%H:%M:%S")
         return caption
+    if levels50.requested(s, t):
+        return "观察价位已触及，等待下一笔行情确认"
+    if s.get("watchLevels"):
+        return f"正在跟踪 {len(s['watchLevels']['items'])} 个观察价位 · {s['watchLevels']['stop'][11:]} 到期"
     if s["decisionDue"] > stamp(t):
         due = datetime.fromisoformat(s["decisionDue"]).time()
         if time(11, 30) <= due < time(13):
@@ -442,7 +456,7 @@ class Desk:
             structured=meta["provider"] == "openai"
             and pilot50.schema(meta["model"], "scout") is not None,
             scouts=pilot50.SCOUT,
-            decisions=pilot50.DECIDE,
+            decisions=pilot50.prompt("decide", levels=bool(cfg.get("priceReview"))),
         )
         self.ticket = (auth, preview, clock.monotonic(), stamp(t))
         return preview
@@ -564,7 +578,7 @@ class Desk:
         raw = dump(packet)
         if len(raw) > 65536:
             raise ValueError("本次研究材料超出消息限制，请减小每批数量")
-        prompt = pilot50.SCOUT if kind == "scout" else pilot50.DECIDE
+        prompt = pilot50.prompt(kind, levels=packet.get("priceReview") is True)
         # Persist a reservation BEFORE any socket may be opened. Never replay an ambiguous request.
         s["lastCall"] = stamp(t)
         s["serial"] += 1
@@ -580,6 +594,20 @@ class Desk:
             text = f"初选 {packet['part']}/{packet['parts']} · {len(packet['rows'])} 只"
         else:
             text = f"交易判断 · {len(packet['rows'])} 只新报价"
+            if signal := packet.get("priceTrigger"):
+                levels = s.pop("watchLevels")
+                today["advanced"] = today.get("advanced", 0) + 1
+                text = f"价位提前复查 · {len(packet['rows'])} 只新报价"
+                paper50.event(
+                    s,
+                    t,
+                    "price",
+                    f"#{signal['number']} 观察价位已连续确认，发起 #{n} 提前复查",
+                    number=signal["number"],
+                    levels=levels,
+                    priceTrigger=signal,
+                    nextNumber=n,
+                )
         paper50.event(
             s,
             t,
@@ -623,6 +651,7 @@ class Desk:
             codes.update(score50.needs(s) - set(s["today"]["closes"]))
         if decision:
             codes.update(p["code"] for p in s["candidates"])
+        codes.update(levels50.watching(s, t))
         self.last_tick = t
         self._run(TICK, s, t, lambda token, post: scout50.quotes(codes, token, post), decision=decision)
 
@@ -645,7 +674,9 @@ class Desk:
         )
 
     def _research(self, s, t):
-        codes = sorted(set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]})
+        codes = sorted(
+            set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]} | levels50.watching(s, t)
+        )
         if not codes:
             # A deliberate cash position still needs contemporaneous index marks for comparison.
             self._ticks(s, t)
@@ -804,7 +835,7 @@ class Desk:
                 self._call(s, t, "scout", request, providers=scan["providers"])
             self._ticks(s, t)
             return
-        if s["decisionDue"] > stamp(t):
+        if s["decisionDue"] > stamp(t) and not levels50.requested(s, t):
             self._ticks(s, t)
             return
         if not scan or scan.get("abandoned") or s["rescan"]:
@@ -996,7 +1027,11 @@ class Desk:
             self.b.plus.offer(self.directory, frame)
 
     def _mark(self, s, t, rows, meta):
-        valid = _account(self.b.core, s, rows, t)
+        valid, conflicts = _account(self.b.core, s, rows, t)
+        early = s["decisionDue"] > stamp(t)
+        signal = None
+        if early and meta["decision"] == levels50.requested(s, t):
+            signal = levels50.check(s, t, valid, conflicts)
         if not valid or (meta["decision"] and not (valid.keys() - {INDEX})):
             self._report_error(
                 s, t, TICK, "暂无有效新报价，未下单。将重新检查行情", dict(meta, marked=True)
@@ -1004,7 +1039,10 @@ class Desk:
             return
         self.tick_error = None
         if meta["decision"] and paper50.live(s, t) and not s["pending"] and not self._limited(s, t):
-            packet = pilot50.decision_message(s, valid, t, self.inputs or {})
+            if early and not signal:
+                self._commit(s)
+                return
+            packet = pilot50.decision_message(s, valid, t, self.inputs or {}, trigger=signal)
             self._call(s, t, "decide", packet, sources={k: q["source"] for k, q in valid.items()})
         else:
             self._commit(s)
@@ -1070,6 +1108,11 @@ class Desk:
                     _empty(s, t, answer)
         else:
             try:
+                for match in packet.get("priceTrigger", {}).get("matches", []):
+                    if _conflict(
+                        self.b.core, match["code"], match["sample"], match["first"]
+                    ) or _conflict(self.b.core, match["code"], match["confirmed"], match["current"]):
+                        raise ValueError("提前复查的报价发生同秒冲突，已放弃本次判断")
                 paper50.accept(s, answer, packet, t)
             except ValueError as exc:
                 self._report_error(s, t, CALL, str(exc), meta)

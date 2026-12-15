@@ -21,6 +21,7 @@ DEFAULTS = dict(
     tokenLimit=0,
     requestGap=11,
     strictCoverage=0,
+    priceReview=0,
 )
 BOUNDS = {
     "capital": (10000, 10000000),
@@ -32,10 +33,12 @@ BOUNDS = {
     "tokenLimit": (0, 100_000_000),
     "requestGap": (11, 90),
     "strictCoverage": (0, 1),
+    "priceReview": (0, 1),
 }
 SHORTLIST = 5
 MAX_RESEARCH = 72
 MAX_ORDERS = 5
+MAX_LEVELS = 3
 FREQUENCY = (2, 60)
 STALE_SECONDS = 120
 BATCH_LIFE = 3600
@@ -140,7 +143,25 @@ DECIDE = SAFETY + (
 )
 
 
-def schema(model, kind, *, empty_review=False):
+LEVELS = (
+    "\n本轮允许你设定提前复查条件。回答必须另有 levels 数组，最多 3 项，不需要时给空数组。"
+    '每项形如 {"code":"六位代码","direction":"above","price":12.34,"why":"复查理由","basis":["price","pct"]}。'
+    "限 rows 内的股票。price 是观察价（人民币元，最多两位小数），above 必须高于现价，below 必须低于现价。"
+    "每股每个方向至多一项，basis 须包括 price。观察阈值不是成交价，也不会自动下单。"
+    "首次满足时须有另一笔新报价仍达到或超过该阈值，才会提前询问一次，仍消耗剩余请求。"
+    "2 分钟后才开始抽样，直至本段连续交易结束或原定复查。时间或次数不足、请求重新初选时请返回空数组。"
+    "若收到 priceTrigger，它记录了促成本次提前判断的原始观察价和两次行情，请按最新 rows 独立判断。"
+    "为保证回答完整，各项理由和风险请控制在 50 字以内。"
+)
+
+
+def prompt(kind, *, levels=False):
+    if kind == "scout":
+        return SCOUT
+    return DECIDE + (LEVELS if levels else "")
+
+
+def schema(model, kind, *, empty_review=False, levels=False):
     """Constrain supported OpenAI models at generation time. Still run independent local checks."""
     if not re.fullmatch(
         r"(?:gpt-4o-mini|gpt-4\.1(?:-mini|-nano)?|gpt-5(?:-mini|-nano)?)(?:-\d{4}-\d\d-\d\d)?", model
@@ -166,7 +187,15 @@ def schema(model, kind, *, empty_review=False):
         shape = obj(view=text, picks=array(obj(**item)), **({"revisit": num} if empty_review else {}))
     else:
         order = obj(**item, side=dict(type="string", enum=["buy", "sell"]), amount=num, risk=text)
-        shape = obj(view=text, risk=text, next=num, rescan=dict(type="boolean"), orders=array(order))
+        extra = {}
+        if levels:
+            level = obj(
+                **item, direction=dict(type="string", enum=["above", "below"]), price=dict(type="number")
+            )
+            extra["levels"] = array(level)
+        shape = obj(
+            view=text, risk=text, next=num, rescan=dict(type="boolean"), orders=array(order), **extra
+        )
     return dict(name="stockradar_" + kind, strict=True, schema=shape)
 
 
@@ -414,7 +443,7 @@ def _fit(packet):
     return packet
 
 
-def decision_message(state, quotes, t, extras):
+def decision_message(state, quotes, t, extras, *, trigger=None):
     """Construct a new outbound allowlist each time. No free text from any previous call."""
     book = state["book"]
     positions = {}
@@ -496,6 +525,8 @@ def decision_message(state, quotes, t, extras):
             sessionEnds=session_end(t).strftime("%H:%M"),
             callsUsedBeforeThis=state["today"]["calls"],
             lastScanBatches=state["scan"].get("parts", 0),
+            **({"priceReview": True} if cfg.get("priceReview") else {}),
+            **({"priceTrigger": trigger} if trigger and cfg.get("priceReview") else {}),
             rows=_safe_rows(rows),
             activity=[
                 dict(
@@ -530,7 +561,7 @@ def _text(v):
 
 
 def parse(raw, kind, message):
-    """Fail as a unit. Never execute a partial list and never use model-supplied prices."""
+    """Fail as a unit. Never execute a partial list or use a model-supplied fill price."""
     if kind not in ("scout", "decide") or not isinstance(raw, str) or len(raw) > 16384:
         raise ValueError("回答过长或请求类型错误")
     s = raw.strip()
@@ -545,6 +576,8 @@ def parse(raw, kind, message):
     required = {"view", field} if scouting else {"view", "risk", "next", field}
     if scouting and message.get("emptyReview") is True:
         required.add("revisit")
+    if not scouting and message.get("priceReview") is True:
+        required.add("levels")
     if (
         not isinstance(a, dict)
         or not required <= a.keys()
@@ -574,17 +607,31 @@ def parse(raw, kind, message):
         rows = {r[0]: dict(zip(message["columns"], r, strict=True)) for r in message["rows"]}
     else:
         rows = {r["code"]: r for r in message["rows"]}
+    levels = a.get("levels", [])
+    if not isinstance(levels, list) or len(levels) > MAX_LEVELS:
+        raise ValueError("观察价位最多 3 项")
+    _evidence(items, rows, kind)
+    _evidence(levels, rows, "level")
+    return a
+
+
+def _evidence(items, rows, kind):
     seen = set()
     for item in items:
         keys = {"code", "basis", "why"}
-        if not scouting:
+        if kind == "decide":
             keys.update({"side", "amount", "risk"})
+        elif kind == "level":
+            keys.update({"direction", "price"})
         if not isinstance(item, dict) or item.keys() != keys or not _text(item["why"]):
             raise ValueError("每个标的都须有明确理由和字段依据")
         c = item["code"]
-        if not market.stock(c) or c not in rows or c in seen:
+        if kind == "level" and item["direction"] not in ("above", "below"):
+            raise ValueError("观察价位方向须为 above 或 below")
+        key = (c, item.get("direction"))
+        if not market.stock(c) or c not in rows or key in seen:
             raise ValueError("模型引用未提供或重复的股票代码")
-        seen.add(c)
+        seen.add(key)
         fields = item["basis"]
         r = rows[c]
         if (
@@ -599,10 +646,20 @@ def parse(raw, kind, message):
             raise ValueError(f"{c} 引用的证据不存在、为空或重复")
         item["name"] = r.get("name", "")
         item["evidence"] = [dict(field=k, label=UNITS[k], value=r[k]) for k in fields]
-        if not scouting:
+        if kind == "level":
+            price, base = mood._fen(item["price"]), mood._fen(r.get("price"))
+            if (
+                "price" not in fields
+                or not price
+                or not base
+                or price > 100_000_000
+                or (price <= base if item["direction"] == "above" else price >= base)
+            ):
+                raise ValueError("观察价须精确到分，与方向及现价相符，并引用现价证据")
+            item["price"] = price / 100
+        elif kind == "decide":
             if item["side"] not in ("buy", "sell") or not _text(item["risk"]):
                 raise ValueError("委托方向或个股风险无效")
             amt = item["amount"]
             if type(amt) is not int or (amt != 0 if item["side"] == "sell" else not 1 <= amt <= 10**7):
                 raise ValueError("模拟预算必须是整数元，卖出填零")
-    return a

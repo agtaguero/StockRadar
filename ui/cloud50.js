@@ -8,7 +8,7 @@
   const category={all:'全部',trades:'决策与成交',market:'全市场初选',calls:'云端请求',issues:'异常',reports:'结算'};
   const kinds={start:'启动',consent:'本轮授权',scan:'全市场',request:'发起请求',scout:'初选判断',coverage:'覆盖情况',
     enrich:'补充资料',empty:'空仓',pause:'暂停',resume:'恢复',expire:'超时',decision:'模型判断',error:'异常',gap:'间断',
-    usage:'服务用量',compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
+    price:'价位复查',usage:'服务用量',compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
   const kind=k=>status(kinds[k]||k,['error','reject','pause','expire','gap'].includes(k)?'wait':['fill','decision','finish'].includes(k)?'good':'');
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
   const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒'};
@@ -116,6 +116,7 @@
       (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)):'');
     const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
+      toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
       detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')}</div>`+
         note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
@@ -134,6 +135,7 @@
       modelLine(m)+usage+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
       note(c.strictCoverage?'需要至少 5,000 只合格股票。开盘成交不足、行情延迟或风险排除可能使整天无法初选。':'要求清单至少 5,000 只且有效覆盖达到八成。实际交给模型的股票可能少于 5,000 只。')+
+      (c.priceReview?note('已允许提前复查。每次判断最多提出 3 个价位，2 分钟后约每 45 秒抽样。连续两笔新报价满足才可提前询问一次，计入费用和当日额度。价位不能直接成交，午休、暂停、到期即失效。'):'')+
       (c.scans>1?note('允许模型安排再次初选，包括整轮没有入围且空仓后重选。每批均消耗请求次数。'):'')+
       note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
       (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
@@ -180,14 +182,33 @@
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
       ${text(o.why)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
   }
+  const threshold=r=>(r.direction==='above'?'≥ ':'≤ ')+n(r.price)+' 元';
+  function observePrices(answer){
+    return (answer.levels||[]).map(r=>`<article class="c50-proposal">${line(go('profile50',r.name+' '+r.code,'link',{code:r.code})+status('观察 '+threshold(r)))}
+      ${text(r.why)}${proof(r.evidence)}</article>`).join('');
+  }
+  function liveLevels(w){
+    const list=table(['代码','观察条件','判断时 / 元','最新采样 / 元','采样时间','状态'],w.items.map((r,i)=>[
+      go('profile50',r.code,'link',{code:r.code}),e(threshold(r)),n(r.base),n(r.last),
+      e(r.observed?.slice(11)||'—')+(r.source?note(r.source):''),r.invalid?status('原报价冲突','wait'):
+      w.hits?.[i]?status('等待确认','wait'):r.fresh?status('未达到'):note(w.checks?'缺本次报价':'等待采样')]));
+    return block('盘中观察价位',line(note(w.start.slice(11)+' 至 '+w.stop.slice(11)+' · 已采样 '+w.checks+' 次'),viewNumber(w.number))+list+
+      note('两笔新报价都满足时提前请求一次判断。抽样可能错过短暂变化，观察价不能直接成交。'),'','w50');
+  }
+  function triggerInfo(signal){
+    if(!signal)return '';
+    const rows=signal.matches.map(r=>[e(r.code),e(threshold(r)),n(r.first)+note(r.sample),n(r.current)+note(r.confirmed)]);
+    return line(status('价位提前复查'),viewNumber(signal.number))+table(['代码','原观察条件','首次触及 / 元','再次确认 / 元'],rows);
+  }
   function reasoning(answer,sample=false){
     return text(answer.view)+(answer.risk?note('风险 · '+answer.risk):'')+
       (answer.next?line(status('申请 '+answer.next+' 分钟后复查')+(answer.rescan?status('申请重新扫描'):'')):'')+
       (answer.revisit?note('若所有批次都未入围且空仓，建议 '+answer.revisit+' 分钟后重新扫描。'):'')+
-      ((answer.orders||answer.picks||[]).map(o=>proposal(o,sample)).join('')||note(answer.orders?'主动观望，没有委托。':'本批没有入围标的。'));
+      ((answer.orders||answer.picks||[]).map(o=>proposal(o,sample)).join('')||note(answer.orders?'主动观望，没有委托。':'本批没有入围标的。'))+
+      observePrices(answer)+(answer.levelStatus?note('当时安排 · '+answer.levelStatus):'')+triggerInfo(answer.priceTrigger);
   }
   function progressStats(t){
-    return stats([['云端调用',fmt(t.calls)+' 次',`还可用 ${t.callsLeft} 次`],['决策',fmt(t.decisions)+' 次','主动观望 '+t.waits+' 次'],
+    return stats([['云端调用',fmt(t.calls)+' 次',`还可用 ${t.callsLeft} 次`],['决策',fmt(t.decisions)+' 次','主动观望 '+t.waits+' 次'+(t.advanced?' · 提前复查 '+t.advanced+' 次':'')],
       ['提交委托',fmt(t.orders)+' 笔','未执行 '+t.rejected+' 笔'],['盘中采样',fmt(t.frames)+' 次','间断 '+t.gaps+' 段'],['当日异常',fmt(t.errors)+' 次','可回查决策记录']]);
   }
   function inventory(a){
@@ -211,7 +232,7 @@
       line(note(`最近估值 ${a.lastMark||'—'} · 本轮累计 ${fmt(a.serial)} 次请求`),
         btn('section','选股过程','link','universe')),'','w50');
     const choice=last?block('最近判断 · '+last.time,reasoning(last),viewNumber(last.number),'w50'):'';
-    return activity50+choice+inventory(a)+trades(s,a)+block('',modelLine(a.model)+simulation(),'','w50');
+    return activity50+(a.watchLevels?liveLevels(a.watchLevels):'')+choice+inventory(a)+trades(s,a)+block('',modelLine(a.model)+simulation(),'','w50');
   }
   function distribution(scan){
     const mix=scan.distribution;
@@ -270,6 +291,9 @@
     const k=d.item,t=k.trade,o=k.order;
     let body='';
     if(k.answer)body+=reasoning(k.answer);
+    if(k.levelStatus)body+=note('当时安排 · '+k.levelStatus);
+    if(k.priceTrigger||k.request?.priceTrigger)body+=triggerInfo(k.priceTrigger||k.request.priceTrigger);
+    if(k.nextNumber)body+=line(note('查看提前复查'),viewNumber(k.nextNumber));
     if(k.usage)body+=consumption({...k.usage,calls:1});
     if(o)body+=proposal(o);
     if(t)body+=line(name(t)+status(t.side)+note(t.source+' · '+t.time))+
@@ -358,6 +382,7 @@
       `<div><b>${e(x.title)}</b><div><strong>${e(x.answer)}</strong>${note(x.detail)}</div></div>`
     ).join('')}</div>`+note('一次五日实验只说明这段时间的表现。比较多轮、不同市场环境和交易成本后，再评估能否重复。'):'';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
+      (a.config.priceReview?note('提前复查 '+fmt(t.advanced||0)+' 次，已计入请求总数。'):'')+
       questions+detail('复盘说明与风险',summaryList(w.notes),!questions)+consumption(t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
       btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
         status('已结算 '+a.daily.length+' / 5 日'),'w50');
@@ -430,7 +455,7 @@
         return;
       }
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0}};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0}};
         s.preview=await api().call('previewCloud50',cfg);
         document.getElementById('main').scrollTop=0;return;
       }
@@ -508,7 +533,7 @@
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
-    if(el.name==='strictCoverage')s.draft.strictCoverage=el.checked?1:0;
+    if(['strictCoverage','priceReview'].includes(el.name))s.draft[el.name]=el.checked?1:0;
     if(el.name==='full'){
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);

@@ -29,7 +29,7 @@ calls = []
 
 
 def quotes(codes, **kwargs):
-    return [quote(clock, c, 10.5 if clock.day > 14 else 10) for c in codes]
+    return [quote(clock, c, 10.5 if clock.day > 14 else 10.3 if clock.hour == 10 else 10) for c in codes]
 
 
 def chat(address, key, payload, cancel):
@@ -48,12 +48,29 @@ def chat(address, key, payload, cancel):
         answer = dict(view="核对日内振幅、流动性与估值", picks=picks)
     elif request.get("sample"):
         answer = decision(request["rows"][0]["code"])
+    elif request.get("priceTrigger"):
+        assert request["priceTrigger"]["matches"][0]["current"] == 10.3
+        answer = decision(orders=[], view="价位确认后观察，不追加仓位")
     elif request["day"] == 1:
-        answer = decision(LAST)
+        answer = decision(LAST, next=45)
     elif request["day"] == 2:
         answer = decision(LAST, "sell", 0)
     else:
         answer = decision(orders=[])
+    if request.get("priceReview"):
+        answer["levels"] = (
+            [
+                dict(
+                    code=LAST,
+                    why="观察上涨后的波动",
+                    basis=["price", "pct"],
+                    price=10.21,
+                    direction="above",
+                )
+            ]
+            if request["day"] == 1 and not request.get("priceTrigger")
+            else []
+        )
     return dict(
         choices=[dict(finish_reason="stop", message=dict(role="assistant", content=json.dumps(answer)))],
         usage=dict(prompt_tokens=1234, completion_tokens=100, total_tokens=1334),
@@ -93,7 +110,11 @@ def configure(win):
         session = audit50.read(desk.db)
         if not session or session["status"] != "running":
             return
-        if value == "advance":
+        if value == "price":
+            if session["today"].get("advanced"):
+                return
+            clock = max(clock, at(hms="10:00:00"))
+        elif value == "advance":
             if session["book"]["trades"] or session["status"] != "running":
                 return
             clock = max(clock, at(hms="09:31:00"))
@@ -173,10 +194,13 @@ enter('capital','100000');enter('tokenLimit','1000000');enter('requestGap','15')
 check(q('#dates50').innerText.includes('12-14'),'partial start');
 check(!q('[name=strictCoverage]').checked,'coverage opt-in');
 enter('strictCoverage',true);
+check(!q('[name=priceReview]').checked,'price review off by default');enter('priceReview',true);
 enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full trading day');
 await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
 check(visible().includes('至少 5,000 只合格股票'),'strict disclosure');
+check(visible().includes('已允许提前复查'),'price review disclosure');
 await act('cancel');check(q('[name=full]').checked&&q('[name=strictCoverage]').checked,'choices preserved');
+check(q('[name=priceReview]').checked,'price draft retained');
 enter('full',false);await submit('preview');
 check(visible().includes('剩余时段'),'partial day disclosure');
 check(visible().includes('至少间隔 15 秒'),'minimum request gap');
@@ -193,6 +217,7 @@ window.testClock50='advance';
 await until(()=>q('main [data-do=number]')&&visible().includes('模拟甲'),'first fill');
 window.testClock50='';
 await shot('running');
+check(visible().includes('盘中观察价位')&&visible().includes('≥ 10.21 元'),'price review in force');
 await act('section','universe');
 check(visible().includes('服务商已报用量')&&visible().includes('输入 token'),'token reports');
 check(visible().includes('5,210'),'coverage');await shot('universe');
@@ -210,7 +235,15 @@ await act('back');await act('category','calls');await shot('journal');
 q('.c50-journal button:nth-child(2)').click();
 await until(()=>q('[data-do=snap]'),'evidence');
 await act('snap','2');await shot('samples');
-await act('section','account');window.testClock50='finish';
+await act('section','account');
+all('main .sr-block h2').find(el=>el.innerText.includes('盘中观察价位')).scrollIntoView({block:'center'});
+await shot('levels');
+window.testClock50='price';
+await until(()=>visible().includes('价位确认后观察，不追加仓位'),'price confirmation');
+window.testClock50='';
+check(visible().includes('首次触及')&&visible().includes('再次确认')&&!visible().includes('盘中观察价位'),'two ticks, consumed');
+await shot('price-trigger');
+window.testClock50='finish';
 await until(()=>visible().includes('五日复盘')&&visible().includes('个股盈亏贡献'),'settlement');
 window.testClock50='';const final=await RadarUI.call('cloud50');
 check(q('#checks50')?.innerText.includes('选股差异')&&visible().includes('委托执行'),'review evidence limits');
@@ -254,6 +287,8 @@ await shot('archive');
     assert "且合格至少 5,000 只" in content and "各板块均分" in content and "实收 5,210 只" in content
     assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)
     assert any("caution7" in r for p in calls if "part" not in p for r in p["rows"])
-    assert len(calls) == 51
+    assert "预留提前复查 1 次" in content and "观察上涨后的波动" in content
+    assert len(calls) == 52
+    assert sum("priceTrigger" in msg for msg in calls) == 1
     assert sum("sample" in msg for msg in calls) == 1
     assert sum(len(msg["rows"]) for msg in calls if "part" in msg) == 5 * len(SYMBOLS)

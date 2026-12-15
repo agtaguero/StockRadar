@@ -167,10 +167,11 @@ def quotes(codes, token, post):
 
 def generate(auth, kind, packet, token):
     check(token)
-    prompt = pilot50.SCOUT if kind == "scout" else pilot50.DECIDE
+    levels = packet.get("priceReview") is True
+    prompt = pilot50.prompt(kind, levels=levels)
     usage = {}
     schema = (
-        pilot50.schema(auth.model, kind, empty_review=packet.get("emptyReview") is True)
+        pilot50.schema(auth.model, kind, empty_review=packet.get("emptyReview") is True, levels=levels)
         if auth.provider == "openai"
         else None
     )
