@@ -198,6 +198,7 @@ class Desk:
         self.money = liveflow50.Panel(self)
         self.sections = {}
         self.section_code = ""
+        self.section_day = ""
         self.wanted = ()
         self.section_quote = {}
         self.queued_bars = []
