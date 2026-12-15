@@ -197,6 +197,8 @@ def windows_test(folder, version, proof):
             *(["test_opening461"] if (tests / "test_opening461.py").is_file() else []),
             *(["test_quant47"] if (tests / "test_quant47.py").is_file() else []),
             *(["test_input471"] if (tests / "test_input471.py").is_file() else []),
+            *(module.stem for module in sorted(tests.glob("test_*50.py"))),
+            *(["test_replay23", "test_language29"] if (tests / "test_cloud50.py").is_file() else []),
             cwd=installed,
         )
     for test in (
@@ -206,6 +208,9 @@ def windows_test(folder, version, proof):
         "desktop_opening461",
         "desktop_quant47",
         "desktop_input471",
+        *(module.stem for module in sorted(tests.glob("desktop_*50.py"))),
+        "desktop_replay23",
+        "desktop_language29",
         "windows_payload45",
     ):
         if not (tests / (test + ".py")).is_file():

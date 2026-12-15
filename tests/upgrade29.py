@@ -20,12 +20,13 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "4.7.1"
+TARGET = "5.0.0"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 BASELINE = "74039a2e5842b26d5f6d6bc7df1565140250fad5"
 SOURCES = {
+    "4.7.1": "a169c46222e00949ee0dee85c64dc59e0aafb8baf60d98427381f75b4396fa58",
     "4.7.0": "2fe37a78ffc34360e117d5f9aca7c633e8f85ed01d14671637992ad4c26fc681",
     "4.6.1": "0e088a1fef725df98380e1dff87242fd7321365026e77e31121333f08ab3a3ff",
     "4.6.0": "375a847a83f9dcefd2f0ae42ce75f604afff69c324b7c18ffd6418b4e4a4fd14",
@@ -495,7 +496,7 @@ def upgrade(args, release, folder, exe):
     check(not changed, f"{release} 升级后原表丢失或内容有变 {changed}")
     tables = {table for names in REQUIRED.values() for table in names.split()}
     extra = set(
-        "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47".split()
+        "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
     )
     missing = (tables | extra) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")

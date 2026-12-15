@@ -9,12 +9,16 @@ case "${1:-test}" in
     "${RUFF:-ruff}" check --no-cache .
     for script in ui/*.js; do node --check "$script"; done
     "$python" -B -m unittest discover -s tests -q
+    "$python" -B tests/cloud_transport50.py
     "$python" -B tests/upgrade29.py --source --baseline
     ;;
   desktop)
     for resolution in 1024x720 1440x960; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
-      for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 manual41 opening461 quant47 input471; do
+      for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 \
+          manual41 opening461 quant47 input471 work50 ticks50 cloud50 dailysetup50 \
+          history50 ratings50 dense50 practice50 runtime50 preview50 expand50 personal50 \
+          marks50 entries50 replay23 language29; do
         "$python" -B "tests/desktop_${page}.py"
       done
     done

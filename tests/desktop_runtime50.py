@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
 from PySide6.QtTest import QTest
 from test_cloud50 import SECRET, at
 
@@ -26,6 +26,11 @@ from radar import (
     tray50,
     vault41,
 )
+
+if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():
+    root = Path(sys.executable).resolve().parents[1] / "app"
+    for module in ("radar", "main"):
+        assert Path(sys.modules[module].__file__).resolve().is_relative_to(root)
 
 CLOCK = at(hms="08:30:00")
 

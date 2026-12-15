@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "4.7.1"
+VERSION = "5.0.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -20,8 +20,30 @@ DEFAULT = Path(__file__).resolve().parents[2] / "releases" / VERSION
 PAGES = "rights33 focus34 cockpit35 forward36 account37 calendar38 lab39 profile40 facts41 collector41 vault41 manual41 quant47".split()
 EXTRA = "rights42 coverage43 gaps43 delivery43 quality44 broker37 channels34 engine39 ledger37 native41 portable41 safety41 sentinel34 sql41 check41".split()
 TABLES = set(
-    "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47".split()
+    "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
 )
+MODULES50 = """
+annual50 audit50 batchtrial50 closeplan50 cloud50 contrast50 daily50 dossier50 entries50 evaluate50
+expand50 feedback50 flow50 frames50 holding50 impact50 lessons50 levels50 listings50 market50
+modelprofile50 notice50 observations50 paper50 personal50 pilot50 practice50 proof50 ratings50
+recap50 recommend50 report50 research50 score50 scout50 sector50 supplement50 timeline50 trace50
+track50 tray50 trial50 usage50 value50 viewport50 volume50 work50
+""".split()
+TESTS50 = """
+cloud_transport50 desktop_cloud50 desktop_dailysetup50 desktop_dense50 desktop_entries50
+desktop_expand50 desktop_history50 desktop_marks50 desktop_personal50 desktop_practice50
+desktop_preview50 desktop_ratings50 desktop_runtime50 desktop_ticks50 desktop_work50 soak_cloud50
+soak_desktop50 test_activity50 test_annual50 test_batchquotes50 test_batchtrial50 test_closeplan50
+test_cloud50 test_contrast50 test_daily50 test_entries50 test_expand50 test_feedback50 test_flow50
+test_impact50 test_levels50 test_listings50 test_market50 test_modelprofile50 test_notice50
+test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50
+test_preview50 test_proof50 test_ratings50 test_report50 test_resume50 test_sector50
+test_supplement50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
+test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50
+""".split()
+VIEWS50 = """
+cloud50 dailysetup50 dossier50 entries50 lesson50 portfolio50 review50 timeline50 trace50 work50
+""".split()
 
 
 def check(ok, message):
@@ -96,6 +118,12 @@ def check_files(folder, temp):
         "docs/plan-4.6.1.md",
         "docs/plan-4.7.md",
         "docs/plan-4.7.1.md",
+        "docs/plan-5.0.md",
+        "ui/cloud50.css",
+        "ui/work50.css",
+        *(f"radar/{name}.py" for name in MODULES50),
+        *(f"tests/{name}.py" for name in TESTS50),
+        *(f"ui/{name}.js" for name in VIEWS50),
         "ui/input471.js",
         "ui/home471.js",
         "ui/input471.css",
@@ -142,9 +170,19 @@ def check_files(folder, temp):
         *(
             f"packaging/windows/{name}"
             for name in (
-                "build.py", "distribute.py", "runtime.py", "launch.py", "wincheck.py",
-                "launcher.c", "StockRadar.rc", "StockRadar.manifest", "system.txt",
-                "setup.nsi", "lock.json", "README.txt", "NOTICE.txt",
+                "build.py",
+                "distribute.py",
+                "runtime.py",
+                "launch.py",
+                "wincheck.py",
+                "launcher.c",
+                "StockRadar.rc",
+                "StockRadar.manifest",
+                "system.txt",
+                "setup.nsi",
+                "lock.json",
+                "README.txt",
+                "NOTICE.txt",
             )
         ),
         "packaging/ci-linux.sh",
