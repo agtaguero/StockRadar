@@ -12,6 +12,7 @@ from . import (
     expand50,
     feeds,
     finance28,
+    funds28,
     market50,
     personal50,
     research50,
@@ -976,6 +977,8 @@ class Desk:
             raise ValueError("跨过收盘日，已忽略旧结果。请重新生成")
         if extra["reports"]:
             finance28._save(self.db, extra["reports"])
+        if extra.get("flows"):
+            funds28._save(self.db, extra["flows"], False)
         saved, note = daily50.record(self.db, report, got, contrasts=extra.get("contrasts"))
         self.tracking.clear()
         self.card = daily50.digest(saved)

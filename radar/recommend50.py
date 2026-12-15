@@ -233,6 +233,16 @@ def long(q, finance):
     )
 
 
+def add_flow(pick, f):
+    if f.get("day") == pick["time"][:10] and f.get("code") == pick["code"] and number(f.get("main")):
+        pick.update(
+            flowWan=round(f["main"] / 10000, 2), flowSource=f.get("source", ""), flowDay=f["day"]
+        )
+        for attr in ("big", "super"):
+            if number(f.get(attr)):
+                pick[attr + "Wan"] = round(f[attr] / 10000, 2)
+
+
 def select(quotes, series, finance, flows):
     groups = {k: [] for k in METHODS}
     for c, q in quotes.items():
@@ -241,9 +251,7 @@ def select(quotes, series, finance, flows):
             if not pick:
                 continue
             pick["industry"] = group.get("value", {}).get("industry") or q.get("sector", "")
-            f = flows.get(c, {})
-            if f.get("day") == q["time"][:10] and number(f.get("main")):
-                pick.update(flowWan=round(f["main"] / 10000, 2), flowSource=f.get("source", ""))
+            add_flow(pick, flows.get(c, {}))
             if pick["grade"] >= 55:
                 groups[pick["kind"]].append(pick)
     output = {}

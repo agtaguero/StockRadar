@@ -7,7 +7,7 @@ from unittest.mock import patch
 import test_daily50 as example
 from test_daily50 import DATE, D, P, S, quote, series, snapshot
 
-from radar import daily50, feeds, research50, supplement50, work50
+from radar import daily50, feeds, flow50, research50, supplement50, work50
 
 
 class Checks(unittest.TestCase):
@@ -160,7 +160,10 @@ class Supply(unittest.TestCase):
     def test_light_close_same_evidence_for_trend_profile_and_training(self):
         public = self.prepare()
         self.d.frame = snapshot(quote())
-        with patch.object(research50, "enrich", return_value={}):
+        with (
+            patch.object(research50, "enrich", return_value={}),
+            patch.object(flow50, "_batch", return_value=[]),
+        ):
             self.d._close(True)
             self.finish(work50.CLOSE)
             self.assertEqual(public.call_count, 1)

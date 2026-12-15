@@ -13,6 +13,7 @@ from radar import (
     closeplan50,
     core,
     feeds,
+    flow50,
     market50,
     research50,
     supplement50,
@@ -56,6 +57,7 @@ with ExitStack() as stack:
     for module in (main, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network disabled")))
+    stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
     stack.enter_context(patch.object(market50, "MIN_LIST", 2))
     stack.enter_context(patch.object(value50, "fetch", side_effect=values))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))

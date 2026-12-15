@@ -10,7 +10,7 @@ from test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
 from test_value50 import valuation
 
 import main
-from radar import core, dossier50, feeds, listings50, market50, research50, timing, value50
+from radar import core, dossier50, feeds, flow50, listings50, market50, research50, timing, value50
 
 STOCKS = {c: "示例股票" + c for c in SYMBOLS}
 STOCKS.update({S: "贵州茅台", P: "平安银行", "600000": "浦发银行", "600010": "包钢股份"})
@@ -84,6 +84,7 @@ with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))
     stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
     stack.enter_context(patch.object(market50, "fetch", side_effect=market))

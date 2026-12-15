@@ -23,7 +23,7 @@
       choice('extra',on(cfg.expand),{yes:'开启',no:'关闭'})):'';
     const notice='每个收盘日再查一次行业估值、最多 200 只近期财报和 100 只日线。优先补自选与持仓的日线。行情服务商会收到所查股票代码，不发金额或备注。后台可能需数分钟或更久并消耗流量。次日开盘前停止，已核实的资料保留。';
     const consent=confirm==='extra'?`<div class="w50-accept"><div>${e(notice)}</div>
-      <div class="btns">${api().btn('dailyChange50','确认每晚补资料','primary','','extra.accept')+api().btn('dailyChange50','取消','btn','','extra.cancel')}</div></div>`:confirm==='review'?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线和财报接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。应用需保持打开，完全退出期间无法执行。</div>
+      <div class="btns">${api().btn('dailyChange50','确认每晚补资料','primary','','extra.accept')+api().btn('dailyChange50','取消','btn','','extra.cancel')}</div></div>`:confirm==='review'?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线、财报和候选资金接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。应用需保持打开，完全退出期间无法执行。</div>
       <div class="btns">${api().btn('dailyChange50','开启全市场复盘','primary','','review.accept')+api().btn('dailyChange50','取消','btn','','review.cancel')}</div>
       <details><summary>同时开启每晚补资料</summary><div>${e(notice)}</div>
         ${api().btn('dailyChange50','开启全市场复盘并每晚补资料','btn','','extra.accept')}</details></div>`:'';

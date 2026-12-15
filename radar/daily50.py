@@ -12,6 +12,7 @@ from . import (
     demo,
     feeds,
     finance28,
+    flow50,
     market50,
     mood,
     observations50,
@@ -342,6 +343,15 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     check(token)
     progress("计算三个周期的候选及风险")
     groups = recommend50.select(eligible, series, finance, flows)
+    collected = flow50.closing(groups, eligible, flows, day, token, progress) if online else {}
+    check(token)
+    if collected:
+        flows.update(collected)
+        for group in groups.values():
+            for pick in group["picks"]:
+                if pick["code"] in collected:
+                    recommend50.add_flow(pick, collected[pick["code"]])
+    candidates = set(flow50.candidates(groups))
     target = quality30.report_target(date.fromisoformat(day))
     frame_day = (frame.get("observed") or "")[:10]
     same = bool(
@@ -355,6 +365,8 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         reports=sum(finance.get(c, {}).get("report", {}).get("period", "") >= target for c in eligible),
         valuations=sum(finance.get(c, {}).get("value", {}).get("period") == day for c in eligible),
         flows=len(flows),
+        candidateFlows=len(candidates.intersection(flows)),
+        candidateCount=len(candidates),
         listed=frame.get("listed", 0) if same else 0,
         complete=same and frame.get("complete", False),
         growth=cfg["growth"],
@@ -379,7 +391,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     if contrasts:
         # Different evidence must not be discarded as an unchanged closing report.
         r["contrastDigest"] = hashlib.sha256(dump(contrasts).encode()).hexdigest()
-    return r, got, dict(reports=supplemental, contrasts=contrasts)
+    return r, got, dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()))
 
 
 def _digest(report):
