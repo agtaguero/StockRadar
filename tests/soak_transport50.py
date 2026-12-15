@@ -2,6 +2,7 @@
 
 QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_transport50.py --days 5 --speed 24
 Add --rebalance to repeat the same round trip with staged entries and partial exits.
+Add --outages to inject a 429 and an unsupported trade justification each day.
 All market observations, generated decisions, credentials and reported token counts are fixtures.
 The timer, Qt renderer, model client, message framing, scheduling and ledger are the real components.
 """
@@ -39,10 +40,17 @@ class Stub(Reply):
             raw = self.rfile.read(length)
             assert len(raw) == length and PRIVATE.encode() not in raw and SECRET.encode() not in raw
             answer = trial.answer(json.loads(raw.decode()))
+            trial.bytes_sent += length
+            if answer is None:
+                self.send_response(429)
+                self.send_header("Content-Length", "0")
+                self.send_header("Retry-After", "180")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                return
             outgoing = market50.dump(answer).encode()
             chunked = trial.model.calls % 2 == 0
             trial.responses_by_kind["chunked" if chunked else "sized"] += 1
-            trial.bytes_sent += length
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Connection", "close")
@@ -67,7 +75,7 @@ class Stub(Reply):
 
 
 class Wired(Trial):
-    def __init__(self, speed, days, rebalance=False):
+    def __init__(self, speed, days, rebalance=False, outages=False):
         super().__init__(speed, days)
         self.rebalance = rebalance
         self.plan.update(rebalance=int(rebalance))
@@ -77,6 +85,49 @@ class Wired(Trial):
         self.bytes_sent = 0
         self.entries = {}
         self.checked = Counter()
+        self.outages = outages
+        self.faults = {}
+        if outages:
+            self.expected_errors = 2
+            self.missing_bills = 1
+
+    def inject(self, data, day, stage):
+        """Fail one batch and the first decision, then verify the next eligible request."""
+        if day not in self.faults:
+            assert stage == "scout" and data["part"] == 1 and "formatReminder" not in data
+            self.faults[day] = dict(busy=self.now(), batch=data["rows"])
+            self.model.calls += 1
+            return True, None
+        record = self.faults[day]
+        if "retried" not in record:
+            assert stage == "scout" and data["part"] == 1 and "formatReminder" not in data
+            assert record.pop("batch") == data["rows"]
+            record["retried"] = (self.now() - record["busy"]).total_seconds()
+            assert record["retried"] >= 180
+        if stage == "decide" and "invalid" not in record:
+            assert "formatReminder" not in data
+            self.model.calls += 1
+            record.update(invalid=self.now(), old=data["rows"][0]["at"], nr=self.model.calls)
+            obj = decision(data["rows"][0]["code"], next=9, rescan=False)
+            order = obj["orders"][0]
+            if self.rebalance:
+                order.update(sellQty=0)
+            order.update(why=PRIVATE, basis=["price", "absent"])
+            return True, dict(
+                choices=[
+                    dict(
+                        finish_reason="stop", message=dict(role="assistant", content=market50.dump(obj))
+                    )
+                ],
+                usage=dict(prompt_tokens=30000, completion_tokens=500),
+            )
+        if stage == "decide" and "corrected" not in record:
+            record["corrected"] = (self.now() - record["invalid"]).total_seconds()
+            assert record["corrected"] >= 90 and data["rows"][0]["at"] > record["old"]
+            assert data["formatReminder"] == pilot50.REMINDERS["proof"]
+        else:
+            assert "formatReminder" not in data
+        return False, None
 
     def verify_entries(self, data):
         """The fixture holds at most two lots per code. Verify against previous wire payloads."""
@@ -119,6 +170,11 @@ class Wired(Trial):
         assert payload["response_format"] == dict(type="json_schema", json_schema=target)
         assert payload["reasoning_effort"] == ("none" if stage == "scout" else "low")
         day = str(self.now().date())
+        self.counts[day] += 1
+        if self.outages:
+            injected, reply = self.inject(data, day, stage)
+            if injected:
+                return reply
         if stage == "scout":
             assert data["day"] == day
             assert not set(data) & {"entryChecks", "activity", "positions", "account"}
@@ -129,7 +185,6 @@ class Wired(Trial):
         else:
             assert self.codes[day] == set(SYMBOLS)
             self.verify_entries(data)
-        self.counts[day] += 1
         response = super().reply(self.url, SECRET, payload, threading.Event())
         if staged:
             response["choices"][0]["message"]["content"] = market50.dump(self.staged(data))
@@ -203,9 +258,22 @@ class Wired(Trial):
             print("cross-checked purchase evidence", dict(self.checked), flush=True)
             for day in session["daily"]:
                 assert self.codes[day["day"]] == set(SYMBOLS)
-                assert self.counts[day["day"]] == day["calls"] == day["reports"]
-                assert day["inputTokens"] == 30000 * day["calls"]
-                assert day["outputTokens"] == 500 * day["calls"]
+                assert self.counts[day["day"]] == day["calls"] == day["reports"] + self.missing_bills
+                assert day["inputTokens"] == 30000 * day["reports"]
+                assert day["outputTokens"] == 500 * day["reports"]
+                if self.outages:
+                    record = self.faults[day["day"]]
+                    assert record["corrected"] >= 90 and record["retried"] >= 180
+                    assert not any(t["decision"] == record["nr"] for t in session["book"]["trades"])
+                    assert "lastFailure" not in day and day["errors"] == 2
+                    print(
+                        "verified delays", day["day"], record["retried"], record["corrected"], flush=True
+                    )
+            if self.outages:
+                assert all(
+                    PRIVATE not in raw and SECRET not in raw
+                    for (raw,) in self.desk.db.execute("SELECT body FROM evidence50")
+                )
             if self.rebalance:
                 trades = session["book"]["trades"]
                 sales = [r for r in trades if r["side"] == "卖出"]
@@ -233,6 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--speed", type=int, default=24, choices=range(1, 61))
     parser.add_argument("--days", type=int, default=5, choices=(1, 2, 5))
     parser.add_argument("--rebalance", action="store_true")
+    parser.add_argument("--outages", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Wired(args.speed, args.days, args.rebalance).run(Path(tmp))
+        Wired(args.speed, args.days, args.rebalance, args.outages).run(Path(tmp))

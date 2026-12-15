@@ -72,6 +72,8 @@ def ms(values):
 
 class Trial:
     input_term = "模拟"
+    expected_errors = 0
+    missing_bills = 0
 
     def __init__(self, speed, days=1):
         self.days = days
@@ -280,11 +282,11 @@ class Trial:
             flush=True,
         )
         for i, item in enumerate(session["daily"]):
-            assert item["day"] == session["dates"][i] and not (
-                item["errors"] or item["gaps"] or item["rejected"]
-            ), item["notes"]
+            assert item["day"] == session["dates"][i]
+            assert not (item["gaps"] or item["rejected"]), item["notes"]
+            assert item["errors"] == self.expected_errors, item["notes"]
             assert item["buys"] == 5 and item["sells"] == (5 if i else 0)
-            assert 20 <= item["calls"] == item["reports"] <= 36
+            assert 20 <= item["calls"] == item["reports"] + self.missing_bills <= 36
             assert item["maxSeen"] == len(SYMBOLS)
             covered = self.desk.db.execute(
                 "SELECT max(n) FROM closes50 WHERE day=?", (item["day"],)
