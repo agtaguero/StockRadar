@@ -18,10 +18,12 @@ from . import (
     score50,
     scout50,
     session47,
+    sql41,
     timing,
     transport29,
     trial50,
     usage50,
+    work50,
 )
 from .market50 import INDEX, dump, stamp
 
@@ -222,6 +224,8 @@ class Desk:
         self.attached = False
         self.active = None
         self.label = ""
+        self.status = ""
+        self.days = 0
         self.fault = ""
         self.tasks = {}
         self.progress = {}
@@ -259,7 +263,33 @@ class Desk:
                 self.attempted.difference_update(task[3].get("codes", ()))
             self.progress.pop(name, None)
 
+    @property
+    def controls(self):
+        return getattr(getattr(self.b, "window", None), "continuity", None)
+
+    def runtime(self):
+        win = getattr(self.b, "window", None)
+        tray = (
+            self.controls.tray_available() if self.controls else getattr(win, "has_tray", False) is True
+        )
+        guard = getattr(win, "guard", None)
+        secure = sql41.active()
+        config = getattr(self.b.plus.desks.get(work50), "cfg", {})
+        return dict(
+            tray=tray,
+            hide=bool(tray and self.b.core.config["tray"]),
+            secure=secure,
+            idle=getattr(guard, "timeout", 0) if secure else 0,
+            review="full"
+            if config.get("enabled") and config.get("network")
+            else "local"
+            if config.get("enabled")
+            else "off",
+        )
+
     def _disarm(self):
+        if self.controls:
+            self.controls.invalidate()
         self.trial.reset()
         self.auth = None
         self.ticket = None
@@ -283,6 +313,8 @@ class Desk:
             self._active(s)
         else:
             self._active(audit50.read(self.db))
+        if self.controls:
+            self.controls.sync()
         if self.refresh_on_attach:
             self.refresh_on_attach = False
             self._refresh_authority()
@@ -308,15 +340,21 @@ class Desk:
                 # An interrupted write cannot grant authority. attach() always starts disarmed.
                 self.fault = "退出时未能归档暂停记录"
         self.active = None
+        if self.controls:
+            self.controls.sync()
 
     def _active(self, s):
         self.active = s["id"] if s and s["status"] in paper50.ACTIVE else None
-        self.label = STATE[s["status"]] if s else ""
+        self.status = s["status"] if s else ""
+        self.days = len(s["daily"]) if s else 0
+        self.label = STATE[self.status] if s else ""
 
     def badge(self):
         return dict(
             id=self.active,
             label=self.label,
+            status=self.status,
+            days=self.days,
             issue=self.fault,
             task=next(
                 (self.progress[k] for k in (CALL, MARKET, LIST, INPUTS) if k in self.progress), ""
@@ -324,6 +362,8 @@ class Desk:
         )
 
     def _notify(self, message=""):
+        if self.controls:
+            self.controls.sync()
         if self.attached:
             self.b.send(
                 cloudChanged50=True,
@@ -333,11 +373,19 @@ class Desk:
             )
 
     def _commit(self, s):
+        previous, days = self.status, self.days
         audit50.save(self.db, s)
         self._active(s)
         if not self.active:
             self._disarm()
         self.fault = ""
+        if self.controls and self.attached:
+            if self.status == "finished" and previous != self.status:
+                self.controls.sync("finish")
+            elif self.status == "paused" and previous == "running":
+                self.controls.sync("paused")
+            elif self.status == "running" and self.days > days:
+                self.controls.sync("close")
 
     def _pause(self, s, t, reason):
         self._disarm()
@@ -396,6 +444,7 @@ class Desk:
             dates=dates,
             notice=notice,
             settings=self._model_status(),
+            runtime=self.runtime(),
             trial=self.trial.state(),
             defaults=pilot50.DEFAULTS,
             bounds=pilot50.BOUNDS,
@@ -453,6 +502,7 @@ class Desk:
             full=full,
             partial=not existing and paper50.partial(dates, t),
             model=meta,
+            runtime=self.runtime(),
             parameters=modelprofile50.hints(meta),
             budget=cost,
             listed=size,
@@ -573,7 +623,8 @@ class Desk:
 
     def _limited(self, s, t):
         return (
-            s["retry"] > stamp(t)
+            bool(self.controls and self.controls.prompt is not None)
+            or s["retry"] > stamp(t)
             or _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"])
             or s["today"]["callsLeft"] <= 0
             or bool(usage50.stop(s))
@@ -760,6 +811,8 @@ class Desk:
             self.active = None
             self.label = "请检查本地存储"
         self.fault = issue
+        if self.controls and not self.active:
+            self.controls.sync("fault")
         self.b.services.record_error(issue)
         self._notify(issue)
 

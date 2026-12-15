@@ -93,3 +93,7 @@
 .c50-cost .sr-grid {grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
 .c50-cost input {font-variant-numeric:tabular-nums}
 .c50-cost output {color:#c7e1ff;font-weight:600;font-variant-numeric:tabular-nums}
+
+.c50-runtime {display:grid;gap:7px;border-top:1px solid #273950;padding-top:12px}
+.c50-runtime .sr-line {flex-wrap:wrap;gap:8px}
+.c50-runtime .w50-chips {align-items:center;flex-wrap:wrap}

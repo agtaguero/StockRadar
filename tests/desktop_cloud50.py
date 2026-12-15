@@ -224,6 +224,7 @@ enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full tr
 await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
 check(visible().includes('至少 5,000 只合格股票'),'strict disclosure');
 check(visible().includes('已允许提前复查'),'price review disclosure');
+check(visible().includes('资料库解锁')&&visible().includes('实验日期不顺延'),'runtime disclosure');
 check(visible().includes('4,096')&&visible().includes('初选 none'),'limits and effort preview');
 const cost=q('.c50-cost'),calc=cost.querySelector('output');
 cost.parentElement.open=true;cost.scrollIntoView({block:'center'});
@@ -252,6 +253,7 @@ await act('resume');enter('costs',true);await submit('consent');
 window.testClock50='advance';
 await until(()=>q('main [data-do=number]')&&visible().includes('模拟甲'),'first fill');
 window.testClock50='';
+check(q('.c50-runtime')?.innerText.includes('复盘设置'),'connection and lock status');
 await shot('running');
 check(visible().includes('盘中观察价位')&&visible().includes('≥ 10.21 元'),'price review in force');
 await act('section','universe');

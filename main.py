@@ -50,6 +50,7 @@ from radar import (
     service27,
     sql41,
     trading,
+    tray50,
     updater46,
     watch18,
     work50,
@@ -1120,11 +1121,14 @@ class Window(QMainWindow):
         self.quitting = False
         self.guard = native41.Guard(self)
         self.updater = updater46.Updater(self, home)
+        self.continuity = tray50.Controls(self)
         if self.has_tray:
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
             self.tray.setToolTip("观潮 StockRadar")
             menu = QMenu(self)
-            for label, handler in [("显示观潮", self.restore), ("退出", self.quit)]:
+            for label, handler in [("显示观潮", self.restore), ("退出", self.continuity.request_exit)]:
+                if label == "退出":
+                    self.continuity.install(menu)
                 action = QAction(label, self)
                 action.triggered.connect(handler)
                 menu.addAction(action)
@@ -1175,10 +1179,15 @@ class Window(QMainWindow):
         if getattr(self.bridge, "sensitive", False) or self.guard.locked:
             event.ignore()
             return
-        if self.has_tray and self.bridge.core.config["tray"] and not self.quitting:
+        if self.bridge.core.config["tray"] and not self.quitting and self.continuity.tray_available():
             self.hide()
+            self.continuity.hidden()
+            event.ignore()
+        elif not self.quitting and self.continuity.ask():
             event.ignore()
         else:
+            self.quitting = True
+            self.continuity.invalidate()
             self.bridge.timer.stop()
             self.guard.timer.stop()
             self.bridge.stop(switching=sql41.active())
@@ -1194,7 +1203,10 @@ class Window(QMainWindow):
                     for worker in writers:
                         worker.join()
 
-                native41.progress(self, "正在安全结束写入，随后退出", finish)
+                label = "正在安全结束写入，随后退出"
+                if self.bridge.services.thread_map.get("backupLocal") in writers:
+                    label = "正在完成本地备份等写入，随后退出"
+                native41.progress(self, label, finish)
             self.bridge.core.db.close()
             event.accept()
 

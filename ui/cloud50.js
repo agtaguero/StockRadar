@@ -189,7 +189,23 @@
         '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
         '授权仅适用于本轮、此模型和当前会话。请保持联网并让应用运行或驻留托盘，重启后需要重新授权。'])+
       detail('核对模型指令与可发送的指标',chips(Object.values(p.fields).map(t=>status(t)))+pre(p.scouts)+pre(p.decisions))+
-      simulation()+confirm,'','w50 c50-authorize');
+      runtime(p.runtime)+simulation()+confirm,'','w50 c50-authorize');
+  }
+  function runtime(r,showLinks=false){
+    if(!r)return '';
+    const location=r.hide?'关窗后转入托盘':r.tray?'关窗可选择转入托盘':'无系统托盘，关窗可选择最小化';
+    const mode={full:'本地及全市场复盘',local:'仅自动本地复盘',off:'每日自动复盘已关闭'}[r.review];
+    const tip=r.review==='full'?'收盘复盘会尝试核对当天全市场初选。':'要比较初选和未入围股票，请在收盘复盘页开启全市场更新，或在盘后手动更新。';
+    const privacy=r.secure&&r.idle?warn('加密库闲置 '+r.idle+' 分钟会自动锁定并暂停实验，解锁后需要重新授权。'):'';
+    return `<div class="c50-runtime">
+      ${line(chips([status(location),status(mode),...(r.secure?[status(r.idle?'自动锁定已开启':'加密资料库')]:[])]),
+        showLinks?go('review50','复盘设置')+(r.secure?go('vault41','锁定设置'):''):'')}
+      ${privacy}${note('请保持电脑唤醒、联网和资料库解锁。退出后须重新授权。错过的时段不补单，实验日期不顺延。'+tip)}
+    </div>`;
+  }
+  function sameModel(d){
+    const m=d.session.model;
+    return d.settings.ready&&m.provider===d.settings.provider&&m.model===d.settings.model&&m.endpoint===d.settings.endpoint;
   }
   function activity(d){
     const a=d.session,t=a.today,p=d.progress;
@@ -198,13 +214,13 @@
     return `<div id="progressCloud50" class="w50-progress" role="status">${latest.length?'<i></i>':''}<span>${e(insight)}</span></div>`+
       (a.status==='running'&&a.message!==d.caption?note('最近记录 · '+a.message):'')+
       (a.status==='running'&&!d.authorized?warn('本轮授权失效，请暂停后重新授权。'):'')+
-      (a.status==='paused'&&!d.settings.ready?line(warn(d.settings.reason),setupModel()):'')+
+      (a.status==='paused'&&!sameModel(d)?line(warn(d.settings.ready?'请切回本轮使用的服务、模型与地址，再恢复。':d.settings.reason),setupModel('恢复模型设置','btn')):'')+
       (a.status==='running'&&t.day===d.now.slice(0,10)&&!t.callsLeft?warn('当日请求已用完，下一交易日重新计数。'):'');
   }
   function toolbar(s){
     const d=s.data,a=d.session,r=a.result;
     const current=d.active===a.id,playing=current&&a.status==='running';
-    const options=current?(playing?btn('pause','暂停','btn'):btn('resume','恢复授权','primary','',!d.settings.ready))+
+    const options=current?(playing?btn('pause','暂停','btn'):btn('resume','恢复授权','primary','',!sameModel(d)))+
       btn('askEnd','提前结束','link'):d.active?btn('round','返回当前实验','primary',d.active):btn('create','新建实验','primary');
     const kpis=stats([['虚拟权益 / 元',fen(r.equity),'初始 '+fmt(a.config.capital)+' 元'],['累计盈亏 / 元',pnl(r.pnl),'含浮动盈亏与交易成本'],
       ['累计收益',delta(r.rate)],['沪深 300',delta(r.benchmark),r.benchmark==null?'尚无有效基准':'首个有效点位起算'],
@@ -271,7 +287,8 @@
     const a=s.data.session,t=a.today,last=a.lastDecision;
     const activity50=block(t.day+' · 运行情况',progressStats(t)+
       line(note(`最近估值 ${a.lastMark||'—'} · 本轮累计 ${fmt(a.serial)} 次请求`),
-        btn('section','选股过程','link','universe')),'','w50');
+        btn('section','选股过程','link','universe'))+
+      (['paused','running'].includes(a.status)?runtime(s.data.runtime,true):''),'','w50');
     const choice=last?block('最近判断 · '+last.time,reasoning(last),viewNumber(last.number),'w50'):'';
     return activity50+(a.watchLevels?liveLevels(a.watchLevels):'')+choice+inventory(a)+trades(s,a)+block('',modelLine(a.model)+simulation(),'','w50');
   }
