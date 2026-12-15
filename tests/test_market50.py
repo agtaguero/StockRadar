@@ -192,3 +192,82 @@ class Visible(unittest.TestCase):
         self.assertEqual(len(self.core.bars(S)), 60)
         with self.assertRaises(ValueError):
             dossier50.save(self.core, S, "quote", quote(t=self.now + timedelta(seconds=2)))
+
+    def test_detail_keeps_following_prices_while_other_sections_wait(self):
+        self.start()
+        self.d.request("updateProfile50", dict(code=S))
+        token = self.b.jobs[DETAIL]
+        self.view([S], True)
+        self.assertNotIn(VIEW, self.b.jobs)  # direct quote request already in progress
+        self.now += timedelta(seconds=1)
+        self.d.receive(DETAIL, "section", ("quote", quote(S, 10.6, t=self.now), ""), token)
+        self.view([S], True)
+        self.assertNotIn(VIEW, self.b.jobs)
+        self.now += timedelta(seconds=90)
+        self.view([S], True)
+        depth = dict(bids=[dict(price=10.49, qty=1200)], asks=[dict(price=10.51, qty=700)])
+        with patch.object(feeds, "fetch_quotes", return_value=[quote(S, 10.5, t=self.now, depth=depth)]):
+            self.finish(VIEW)
+        self.assertIs(self.b.jobs[DETAIL], token)
+        self.assertEqual(self.d.sections["finance"], "请求中")
+        self.assertEqual(
+            self.d.request("profileTicks50", dict(codes=[S]))["items"][0]["quote"]["depth"], depth
+        )
+        self.assertEqual(self.d.request("profile50", dict(code=S))["quote"]["price"], 10.5)
+        self.now += timedelta(seconds=130)
+        self.view([S], True)
+        self.d.receive(VIEW, "error", "断线", self.b.jobs[VIEW])
+        packet = self.d.request("profileTicks50", dict(codes=[S]))
+        self.assertEqual(packet["items"][0]["quote"]["quality"], timing.STALE)
+        self.assertTrue(packet["items"][0]["priceFlags"])
+        self.d.request("stopWork50", dict(name=DETAIL))
+        self.assertFalse(self.b.jobs)
+
+    def test_compare_and_visible_deltas_exclude_unneeded_data(self):
+        self.start()
+        self.core.db.watch(S, "自选", "个人计划")
+        self.core.db.save_bars(S, example.series())
+        self.now += timedelta(seconds=10)
+        self.d._cache_prices({S: quote(S, 10.50, t=self.now, depth=dict(asks=[], bids=[]))})
+        whole = self.d.request("profile50", dict(code=S))
+        with patch.object(
+            dossier50.finance28, "_peers", side_effect=AssertionError("unneeded peer table")
+        ):
+            group = self.d.request("compare50", dict(codes=[S, P]))["items"][0]
+            for key in ("name", "tech", "industry", "board", "flags"):
+                self.assertEqual(group[key], whole[key])
+            self.assertEqual(group["finance"]["metrics"], whole["finance"]["metrics"])
+            for key in ("chart", "company", "localFacts", "news"):
+                self.assertNotIn(key, group)
+            self.assertNotIn("depth", group["quote"])
+        self.assertIn("depth", whole["quote"])
+        self.assertTrue(whole["tech"])
+        with patch.object(dossier50, "page", side_effect=AssertionError("unneeded whole page")):
+            tick = self.d.request("profileTicks50", dict(codes=[P, S]))
+            self.assertEqual([r["code"] for r in tick["items"]], [P, S])
+            self.assertEqual(tick["items"][1]["quote"]["price"], 10.50)
+            self.assertNotIn("个人计划", str(tick))
+            self.assertNotIn("depth", tick["items"][1]["quote"])
+        for bad in [None, [], [S] * 2, [P, "/"], [S, {}], [f"{n:06}" for n in range(1, 7)]]:
+            with self.assertRaises(ValueError):
+                self.d.request("profileTicks50", dict(codes=bad))
+
+    def test_visible_only_conflict_survives_redundant_snapshot(self):
+        self.start()
+        self.now += timedelta(seconds=20)
+        q = quote(S, 10.2, t=self.now, depth=dict(asks=[], bids=[]))
+        self.d._cache_prices({S: q})
+        self.d._cache_prices({S: quote(S, 10.3, t=self.now)})
+        self.d._cache_prices({S: q})
+        tick = self.d.request("profileTicks50", dict(codes=[S]))["items"][0]
+        self.assertEqual(tick["quote"]["price"], 10.2)
+        self.assertNotIn("depth", tick["quote"])
+        self.assertIn("冲突", tick["quote"]["quality"])
+        with self.assertRaisesRegex(ValueError, "冲突"):
+            self.d.request("adopt50", dict(code=S))
+        self.now += timedelta(seconds=2)
+        self.d._cache_prices({S: quote(S, 10.4, t=self.now)})
+        self.assertEqual(
+            self.d.request("profileTicks50", dict(codes=[S]))["items"][0]["quote"]["quality"],
+            timing.LIVE,
+        )

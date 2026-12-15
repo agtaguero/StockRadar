@@ -65,24 +65,27 @@
     replace(el,card('market50','沪深行情',p?.wide50||market)+card('review50','收盘复盘',p?.close50||info)+
       card('ideas50','每日推荐',ideas,'amber')+card('cloud50','云端 AI 操盘',run,'teal'));
   }
-  let heartbeat=0;
+  let heartbeat=0,observe=null;
+  const unfollow=()=>api().call('watchQuotes50',{codes:[]}).catch(()=>{});
   const leave=()=>{
     clearInterval(heartbeat);
-    if(heartbeat&&api().live())api().call('watchQuotes50',{codes:[]}).catch(()=>{});
-    heartbeat=0;
+    if(observe)document.removeEventListener('visibilitychange',observe);
+    if(heartbeat&&api().live())unfollow();
+    heartbeat=0;observe=null;
   };
-  function follow(codes,detail=false){
+  function follow(codes,detail=false,page=detail?'profile50':'market50'){
     clearInterval(heartbeat);
-    heartbeat=0;
-    if(!api().live())return;
+    if(observe)document.removeEventListener('visibilitychange',observe);
+    heartbeat=0;observe=null;
+    if(!api().live()||api().here()!==page)return;
     const refresh=()=>{
-      if(document.hidden||api().here()!==(detail?'profile50':'market50'))return;
+      if(document.hidden||api().here()!==page||!api().live())return;
       api().call('watchQuotes50',{codes,detail}).catch(()=>{});
     };
-    if(api().here()===(detail?'profile50':'market50')){
-      refresh();
-      heartbeat=setInterval(refresh,35000);
-    }
+    observe=()=>{if(document.hidden)unfollow();else refresh();};
+    document.addEventListener('visibilitychange',observe);
+    refresh();
+    heartbeat=setInterval(refresh,35000);
   }
   window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};

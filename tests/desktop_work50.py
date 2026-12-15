@@ -117,6 +117,8 @@ await click('main [data-compare50="300308"]');
 await click('main [data-compare50="300502"]');
 await act('compare');await ready('profile50');
 check(visible().includes('横向对照'),'compare');await shot('compare');
+check(all('.w50-compare th .w50-name').length===2&&!visible().includes('<button'),'clickable stock names');
+await click('.w50-compare th .w50-name');await until(()=>q('.w50-mast')&&visible().includes('300308'),'compare shortcut');
 await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
 await open('review50');check(!q('.w50-candidate'),'no demo bleed');await shot('empty');

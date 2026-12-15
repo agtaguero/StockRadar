@@ -1,0 +1,125 @@
+"""Visible quote rows under the real Qt bridge. All snapshots and timestamps are synthetic."""
+
+from contextlib import ExitStack
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from desktop_kit import Core, run
+from test_daily50 import DATE, quote, series
+
+import main
+from radar import center17, core, feeds, timing, work50
+
+CLOCK = datetime.fromisoformat(DATE + " 10:00:10")
+CODES = ("600519", "000001", "600000", "688001", "300750")
+NAMES = {c: v for c, v in zip(CODES, ("示例甲", "示例乙", "示例丙", "示例丁", "示例戊"), strict=True)}
+BRIDGE = []
+CALLS = []
+TICK = 0
+
+
+def prices(codes, *, book=""):
+    CALLS.append((codes, book))
+    if TICK == 4:
+        raise feeds.FeedError("本次行情连接失败")
+    depth = {
+        side: [
+            dict(price=round(10 + TICK / 100 + sign * (i + 1) / 100, 2), qty=(i + 1) * 1000 + 100 * TICK)
+            for i in range(5)
+        ]
+        for side, sign in (("bids", -1), ("asks", 1))
+    }
+    return [
+        quote(c, 10 + TICK / 100, CLOCK, name=NAMES[c], **(dict(depth=depth) if book == c else {}))
+        for c in codes
+    ]
+
+
+def prepare(path):
+    (path / "mode").write_text("live")
+    c = Core(path)
+    try:
+        c.db.configure(dict(auto=False, dailyBackup=False, interval=15))
+        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        c.db.save_quotes([quote(k, 10, CLOCK, name=name) for k, name in NAMES.items()])
+        c.db.save_bars(CODES[0], series(CODES[0]))
+    finally:
+        c.db.close()
+
+
+def configure(win):
+    win.updater.timer.stop()
+    BRIDGE.append(win.bridge)
+
+
+original = main.LocalPage.javaScriptConsoleMessage
+
+
+def event(page, level, message, *args):
+    global CLOCK, TICK
+    if message != "tick50":
+        return original(page, level, message, *args)
+    TICK += 1
+    CLOCK += timedelta(seconds=135 if TICK == 4 else 20)
+    b = BRIDGE[0]
+    b.core.config["auto"] = True
+    b.plus.desks[work50].poll(CLOCK)
+
+
+with ExitStack() as stack:
+    for module in (main, core, timing, feeds):
+        stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
+    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline test")))
+    stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
+    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
+    run(
+        "ticks50",
+        r"""
+const codes=['600519','000001','600000','688001','300750'];
+const tick=async text=>{
+  console.log('tick50');
+  await until(()=>text==='已过期'?q('#price50')?.innerText.includes(text):
+    (q('#price50 .w50-value')||cell).innerText===text,'waiting for '+text);
+};
+await open('profile50',{codes});
+const table=q('.w50-compare .sr-table'),cell=table.querySelector('tbody tr:nth-child(3) td:nth-child(2)');
+check(cell.innerText.includes('10.00'),'initial price');
+check(all('.w50-compare th .w50-name').length===5,'valid header controls');
+check(table.scrollWidth<=table.clientWidth+2,'fit five stocks');
+await shot('five');
+const entry=q('main [name=term]');
+entry.focus();enter('term','未来');
+entry.dispatchEvent(new CompositionEvent('compositionstart',{data:'quan',bubbles:true}));
+table.scrollLeft=table.scrollWidth;table.scrollTop=150;
+const x=table.scrollLeft,y=table.scrollTop;
+for(const text of ['10.01','10.02']){
+  await tick(text);
+  check(cell.isConnected&&cell.innerText.includes(text),'same row changed');
+  check(table.scrollLeft===x&&table.scrollTop===y&&document.activeElement===entry,'focus and scroll');
+}
+entry.dispatchEvent(new CompositionEvent('compositionend',{data:'全',bubbles:true}));
+check(entry.value==='未来','existing draft');
+await click('th [data-a=profile50][data-v="600519"]');
+await until(()=>q('#price50')?.innerText.includes('10.02'));
+const chart=q('.w50-curve'),input=q('main [name=term]');
+check(chart,'history');
+input.focus();enter('term','银行');
+await tick('10.03');
+check(q('#book50 .w50-level')&&all('#book50 .w50-level').length===10,'live book');
+check(document.activeElement===input&&input.value==='银行'&&chart.isConnected,'steady graph and draft');
+await shot('new-book');
+await tick('已过期');
+check(visible().includes('本次行情连接失败'),'outage visible');
+await tick('10.05');
+check(!visible().includes('本次行情连接失败')&&!visible().includes('已过期'),'recovered');
+check(chart.isConnected&&input.value==='银行','no replaced chart');
+await shot('recovered');
+RadarUI.navigate('home');await until(()=>q('#home-position-search'));
+await delay(150);console.log('tick50');await delay(150);
+""",
+        prepare=prepare,
+        configure=configure,
+    )
+assert [(list(codes), book) for codes, book in CALLS] == [(list(CODES), "")] * 2 + [
+    ([CODES[0]], CODES[0])
+] * 3, CALLS

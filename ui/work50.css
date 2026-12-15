@@ -106,9 +106,10 @@
 .w50-news:not(:last-child) { padding-bottom:12px; border-bottom:1px solid var(--line) }
 .w50-news .tag { margin-right:10px; vertical-align:middle }
 .w50-news .sr-hint { margin-top:4px }
-.w50-compare td { vertical-align:top }
-.w50-compare th:not(:first-child) { min-width:142px }
-.w50-compare .w50-name { justify-items:end; width:100%; justify-content:end }
+.w50-compare table { table-layout:fixed }
+.w50-compare .w50-name { justify-items:end; width:100%; justify-content:end; color:var(--bright); height:auto }
+.w50-compare .w50-name b { max-width:100%; overflow-wrap:anywhere; white-space:normal }
+.w50-compare .w50-name:hover b { text-decoration:underline }
 @container(max-width:920px) {
   .w50-split { grid-template-columns:minmax(0,1fr) }
   .w50 .sr-table td,.w50 .sr-table th { padding-inline:6px }
@@ -220,3 +221,13 @@
 .w50-study-note { display:flex; align-items:center; gap:6px; min-width:8em; white-space:normal }
 .w50-study-note .link { flex:none; padding:0 }
 .w50-study-note small { line-height:1.4; font-size:12px; max-width:15em }
+
+#price50 { display:flex; align-items:center; flex-wrap:wrap; gap:7px 12px }
+#stockJobs50:empty,#stockFlags50:empty,#compareStatus50:empty { display:none }
+.w50-compare .sr-table { max-height:max(285px,calc(100vh - 320px)) }
+.w50-compare .sr-table th { box-shadow:0 4px 6px -5px #030b18 }
+.w50-compare .sr-table td { padding-block:8px; vertical-align:middle }
+.w50-compare .sr-table td:not(:first-child) { max-width:260px; white-space:normal; overflow-wrap:anywhere }
+.w50-compare .sr-table th:first-child,.w50-compare .sr-table td:first-child { padding-inline-start:8px; width:105px }
+.w50-compare .sr-table td:first-child { color:#bbcee6 }
+.w50-compare .sr-table tr:is(:nth-child(3),:nth-child(4)) td:not(:first-child) { font-size:15px; font-weight:600 }

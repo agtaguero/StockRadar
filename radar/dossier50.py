@@ -309,7 +309,28 @@ def _funds(core, c, day):
     return result
 
 
-def page(core, c, q, directory):
+def ticker(core, c, q, t, *, name=""):
+    """Refresh quote and tradability together without re-reading historical and company tables."""
+    quote = {}
+    if market50.valid(q) and q.get("code") == c:
+        quote = {k: q[k] for k in (*market50.LIVE_FIELDS, "sector", "depth") if k in q}
+        quote.update(quality=timing.quality(q, t, core.mode), change=market50.pct(q))
+    flags = []
+    if q.get("priceConflict") or price_conflict(core.db.connection, c, quote.get("time")):
+        flags.append("同秒报价冲突，暂不采用盘口，请等下一笔报价")
+        quote["quality"] = "报价冲突"
+        quote.pop("depth", None)
+    if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
+        flags.append("缺少当前交易时段的有效报价")
+    unusual = mood._exception(quote.get("name") or name or c)
+    if quote.get("exRight") or unusual:
+        flags.append(unusual or "除权除息")
+    if core.mode != "demo":
+        flags.extend(quality30.trading_halts(core.db.connection, [c], t).values())
+    return dict(code=c, quote=quote, priceFlags=flags)
+
+
+def page(core, c, q, directory, *, compare=False):
     c = statements28.code_of(c)
     simulate = core.mode == "demo"
     if simulate and c not in core.q:
@@ -328,33 +349,15 @@ def page(core, c, q, directory):
         )
         if not meta.get("full"):
             meta = listing
-    news = notice50.display(market50.stored(db, "news:" + c), c, t)
-    finance = finance28._view(core, c)
-    funds = _funds(core, c, day)
-    rows = research50.history(db, c, day, 120)
+    finance = finance28._view(core, c, include_peers=not compare)
+    funds = dict(stock=funds28._series(core, "stock", c, day)[:1]) if compare else _funds(core, c, day)
+    rows = research50.history(db, c, day, 61 if compare else 120)
     tech = research50.chart_data(rows, day)
-    quote = {}
-    if market50.valid(q) and q.get("code") == c:
-        quote = {k: q[k] for k in (*market50.LIVE_FIELDS, "sector", "depth") if k in q}
-        quote.update(quality=timing.quality(q, t, core.mode), change=market50.pct(q))
-    name = quote.get("name") or finance["name"] or directory.get("names", {}).get(c) or c
-    local_facts = [
-        dict(day=when, title=title)
-        for when, title in db.execute(
-            "SELECT saved,title FROM events29 WHERE code=? ORDER BY id DESC LIMIT 5", (c,)
-        )
-    ]
+    fallback = finance["name"] or directory.get("names", {}).get(c) or c
+    live = ticker(core, c, q, t, name=fallback)
+    quote = live["quote"]
+    name = quote.get("name") or fallback
     flags = []
-    if q.get("priceConflict") or price_conflict(db, c, quote.get("time")):
-        flags.append("同秒报价冲突，暂不采用盘口，请等下一笔报价")
-        quote["quality"] = "报价冲突"
-        quote.pop("depth", None)
-    if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
-        flags.append("缺少当前交易时段的有效报价")
-    if quote.get("exRight") or mood._exception(name):
-        flags.append(mood._exception(name) or "除权除息")
-    if not simulate:
-        flags.extend(quality30.trading_halts(db, [c], t).values())
     if tech.get("depth", 0) < 21:
         flags.append("截至最近收盘的连续日线不足 21 根")
     if not funds.get("stock") or funds["stock"][0]["day"] != day:
@@ -365,7 +368,7 @@ def page(core, c, q, directory):
     ].get("notice"):
         flags.append("缺近期有披露日的财报")
     flags.extend(finance["alerts"])
-    return dict(
+    basic = dict(
         code=c,
         name=name,
         quote=quote,
@@ -375,22 +378,43 @@ def page(core, c, q, directory):
         observed=stamp(t),
         demo=simulate,
         tech=tech,
-        chart=[dict(day=r["date"], close=r["close"], volume=r["volume"]) for r in rows],
-        barSource=rows[-1].get("source") or ("模拟" if simulate else "本地") if rows else "",
         industry=(latest["value"].get("industry") if latest["value"].get("period") == day else "")
         or meta.get("industry")
         or finance["metrics"].get("industry")
         or quote.get("sector", ""),
+        flows=funds,
+        flags=list(dict.fromkeys(live["priceFlags"] + flags)),
+        infoFlags=flags,
+    )
+    if compare:
+        # A cross-stock table needs neither full announcement text nor a per-stock peer scan.
+        quote.pop("depth", None)
+        return dict(
+            **basic,
+            finance=dict(
+                metrics=finance["metrics"],
+                latest={k: dict(period=latest[k].get("period")) for k in ("report", "value")},
+            ),
+        )
+    local_facts = [
+        dict(day=when, title=title)
+        for when, title in db.execute(
+            "SELECT saved,title FROM events29 WHERE code=? ORDER BY id DESC LIMIT 5", (c,)
+        )
+    ]
+    return dict(
+        **basic,
         company=meta,
         listing=listing,
+        chart=[dict(day=r["date"], close=r["close"], volume=r["volume"]) for r in rows],
+        barSource=rows[-1].get("source") or ("模拟" if simulate else "本地") if rows else "",
         finance=dict(
             metrics=finance["metrics"],
             latest=latest,
             trend=finance["groups"]["report"][:5],
             peers=finance["peers"],
+            historical=finance["historical"],
         ),
-        flows=funds,
-        news=news,
+        news=notice50.display(market50.stored(db, "news:" + c), c, t),
         localFacts=local_facts,
-        flags=list(dict.fromkeys(flags)),
     )

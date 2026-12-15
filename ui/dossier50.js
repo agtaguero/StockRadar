@@ -14,11 +14,11 @@
   const quoteStamp=q=>q.price?[q.time||'日期未知',q.source,q.quality].filter(Boolean).join(' · '):'暂无有效报价';
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
   const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
-  function lookup(){
-    return form('lookup',`<input name="term" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
+  function lookup(s){
+    return form('lookup',`<input name="term" value="${e(s.draft||'')}" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
         submit('查找',false,'btn')+go('market50','沪深行情')+go('star','我的自选'),'w50-lookup');
   }
-  function compare(d){
+  function comparisonRows(d){
     const entries=[
       ['所属板块',r=>e(r.board)],['行业',r=>e(r.industry||'—')],['最新价',r=>n(r.quote.price)],['涨跌幅',r=>delta(r.quote.change)],
       ['行情时间',r=>e(r.quote.time||'—')],['来源与状态',r=>e([r.quote.source,r.quote.quality].filter(Boolean).join(' · ')||'缺报价')],
@@ -33,8 +33,28 @@
       ['毛利率',r=>percent(r.finance.metrics.margin)],['风险与缺项',r=>note(r.flags.join(' · ')||'暂无标记')],
       ['操作',r=>r.quote.price?watch(r.code):go('profile50','查看资料','link',{code:r.code})]
     ];
-    return block('横向对照',note('按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
-      table(['指标',...d.items.map(name)],entries.map(([k,get])=>[e(k),...d.items.map(get)])),go('market50','返回选择','btn'),'w50 w50-compare');
+    return entries.map(([k,get])=>[e(k),...d.items.map(get)]);
+  }
+  function compare(d){
+    const stocks=d.items.map(r=>`<th scope="col">${name(r)}</th>`).join('');
+    const rows=comparisonRows(d).map(row=>'<tr>'+row.map(cell=>`<td>${cell}</td>`).join('')+'</tr>').join('');
+    const live=api().live()&&api().state().config.auto?'盘中自动更新可见报价。':'';
+    return block('横向对照',note(live+'按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
+      `<div id="compareStatus50">${jobs(['viewport50'])}</div>
+       <div class="tablewrap sr-table"><table aria-label="多股指标对照"><thead><tr><th scope="col">指标</th>${stocks}</tr></thead>
+       <tbody>${rows}</tbody></table></div>`,go('market50','返回选择','btn'),'w50 w50-compare');
+  }
+  function priceLine(q,badge){
+    return `<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}
+        ${status(badge||'待更新',/过期|未知|冲突/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`;
+  }
+  function priceFacts(q){
+    return pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],['成交额 / 亿',yi(q.amount)],
+      ['成交量 / 万股',q.volume==null?'—':n(q.volume/1e4)],['换手率',percent(q.turnoverPct)],['流通市值 / 亿',n(q.floatCapYi)],
+      ['总市值 / 亿',n(q.capYi)],['报价 PE / PB',n(q.peHint)+' / '+n(q.pbHint)]]);
+  }
+  function warnings(d){
+    return d.flags.length?`<div class="w50-chips">${d.flags.map(t=>status(t,'wait')).join('')}</div>`:'';
   }
   function mast(d){
     const q=d.quote,c=d.code,active=d.active===c;
@@ -47,15 +67,11 @@
     const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
     const trace=state?`<details class="w50-sources" ${active?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
     return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
-      line(`<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}
-        ${status(badge||'待更新',/过期|未知|冲突/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`,shortcuts)+
-      pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],['成交额 / 亿',yi(q.amount)],
-        ['成交量 / 万股',q.volume==null?'—':n(q.volume/1e4)],['换手率',percent(q.turnoverPct)],['流通市值 / 亿',n(q.floatCapYi)],
-        ['总市值 / 亿',n(q.capYi)],['报价 PE / PB',n(q.peHint)+' / '+n(q.pbHint)]])+
-      jobs(['detail50','viewport50'])+trace+
+      line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
+      `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
       (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
          !d.active&&!d.sections.quote?note('查看时按自动刷新设置跟踪本股行情。补充全部资料会访问公开数据源，各项完成后分别展示。'):'')+
-      (d.flags.length?`<div class="w50-chips">${d.flags.map(t=>status(t,'wait')).join('')}</div>`:''),
+      `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
   function graph(d,span){
@@ -94,7 +110,7 @@
     return `<div class="w50-trend">${block('收盘走势',graph(d,s.span)+info+
         note(t.seriesDay?`最近连续有效日线截至 ${t.seriesDay} · 当日成交量 / 前 5 日均量 ${n(t.volRatio)} · 距 60 日最高收盘 ${percent(t.drawdown60)}`:'最近收盘缺有效日线，暂不计算指标。')+
         evidence(d,'bars'),tabs('span',{'20':'20 日','60':'60 日','120':'120 日'},s.span),'w50')}
-      ${block('五档盘口',book(d.quote)+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`;
+      ${block('五档盘口',`<div id="book50">${book(d.quote)}</div>`+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`;
   }
   function financial(d){
     const f=d.finance,m=f.metrics,l=f.latest,p=f.peers;
@@ -113,7 +129,7 @@
         d.demo?'':go('review50','收盘复盘','link'),'w50')+
       block('股东与机构',stats([['股东户数',fmt(m.holders),source(l.holders,'统计日')],['机构持流通股比例',percent(m.institution),source(l.institution)]])+
         line(note('与上期相比'),`股东户数 ${delta(m.holderChange)}　机构占比 ${delta(m.institutionChange,' 个百分点')}`)+
-        (l.forecast.forecast?`<div class="w50-copy">${e(l.forecast.forecast)}${note(source(l.forecast,'预告期'))}</div>`:note('未取得业绩预告。')),'','w50');
+        (l.forecast.forecast?`<div class="w50-copy">${f.historical?status('历史预告 · 已有正式报告','wait'):status('业绩预告')} ${e(l.forecast.forecast)}${note(source(l.forecast,'预告期'))}</div>`:note('未取得业绩预告。')),'','w50');
   }
   function funds(d){
     const {stock,margin,dragon}=d.flows;
@@ -159,17 +175,51 @@
     const d=await request(params);
     if(s!==profile.state())return;
     s.query=params;
+    s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
     if(categories[params.kind])s.kind=params.kind;
     if(profile.root()){
       if(d.code)follow([d.code],true);
+      else if(d.items)follow(d.items.map(r=>r.code),false,'profile50');
       else leave();
     }
   }
+  const list=d=>d.items||[d];
+  const readyForTick=(old,packet)=>list(old).every((r,i)=>{
+    const item=packet.items[i];
+    return item?.code===r.code&&packet.day===r.day&&
+      !!item.quote.price===!!r.quote.price&&(!item.quote.name||item.quote.name===r.name)&&
+      item.quote.sector===r.quote.sector;
+  });
+  function paint(prices,d,root){
+    const put=(k,html)=>{
+      const el=root().querySelector(k);
+      if(el&&el.innerHTML!==html)el.innerHTML=html;
+    };
+    const before=d.items&&comparisonRows(d);
+    const records=list(d);
+    prices.items.forEach(({quote,priceFlags},i)=>{
+      records[i].quote=quote;
+      records[i].flags=[...new Set([...priceFlags,...records[i].infoFlags])];
+    });
+    if(d.items){
+      const rows=root().querySelectorAll('.w50-compare tbody tr');
+      comparisonRows(d).forEach((cells,i)=>cells.forEach((value,j)=>{
+        if(before[i][j]!==value&&rows[i]?.cells[j])rows[i].cells[j].innerHTML=value;
+      }));
+      put('#compareStatus50',jobs(['viewport50']));
+      return;
+    }
+    put('#price50',priceLine(d.quote,d.quote.quality));
+    put('#facts50',priceFacts(d.quote));
+    put('#book50',book(d.quote));
+    put('#stockJobs50',jobs(['detail50','viewport50']));
+    put('#stockFlags50',warnings(d));
+  }
   const profile=register('profile50',{
-    initial:()=>({kind:'trend',span:'60',query:{}}),
+    initial:()=>({kind:'trend',span:'60',query:{},changed:0}),
     load,
-    view:s=>lookup()+`<div class="w50-inner stack">${content(s)}</div>`,
+    view:s=>lookup(s)+`<div class="w50-inner stack">${content(s)}</div>`,
     async action(s,a,v){
       if(a==='lookup'){
         const text=v.term.normalize('NFKC').trim();
@@ -192,25 +242,43 @@
       s.data=await request(s.query);
     },
     receive(s,msg,draw,work,root){
-      if(!root()||!s.data?.code)return;
+      if(!root()||!(s.data?.code||s.data?.items))return;
       progress(root,msg);
-      if(!(msg.profileChanged50===s.data.code||msg.viewportChanged50||msg.workChanged50==='detail50'||msg.workChanged50==='reports50'))return;
+      const full=msg.profileChanged50&&list(s.data).some(r=>r.code===msg.profileChanged50)||
+        ['detail50','reports50','studyBars50','wide50','cache50','close50'].includes(msg.workChanged50);
+      if(!(full||msg.viewportChanged50||msg.workChanged50==='viewport50'))return;
       clearTimeout(s.tick);
+      s.full=s.full||full;
+      const serial=++s.changed;
+      const stale=()=>!root()||profile.state()!==s||s.changed!==serial;
       const tick=async()=>{
-        if(!root()||profile.state()!==s||!s.data.code)return;
+        if(stale())return;
         if(s.busy){s.tick=setTimeout(tick,120);return;}
         const seq=s.seq;
+        const overtaken=()=>{
+          if(stale())return true;
+          if(s.seq===seq&&!s.busy)return false;
+          s.tick=setTimeout(tick,120);return true;
+        };
         try{
+          if(!s.full&&api().live()){
+            const prices=await api().call('profileTicks50',{codes:list(s.data).map(r=>r.code)});
+            if(overtaken())return;
+            if(readyForTick(s.data,prices)){
+              paint(prices,s.data,root);
+              return;
+            }
+          }
           const d=await request(s.query);
-          if(!root()||s.seq!==seq||s.busy||profile.state()!==s)return;
-          const quick=msg.viewportChanged50&&!msg.profileChanged50&&d.code===s.data.code;
-          if(quick&&d.quote.time===s.data.quote.time&&d.quote.quality===s.data.quote.quality&&d.quote.price===s.data.quote.price&&
-              JSON.stringify(d.quote.depth)===JSON.stringify(s.data.quote.depth))return;
-          s.data=d;
+          if(overtaken())return;
+          s.data=d;s.full=false;
           Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);});
-        }catch(err){api().toast(err.message);}
+        }catch(err){if(!stale())api().toast(err.message);}
       };
-      s.tick=setTimeout(tick,110);
+      s.tick=setTimeout(tick,90);
     }
+  });
+  document.addEventListener('input',ev=>{
+    if(ev.target.matches('#profile50View [name=term]'))profile.state().draft=ev.target.value;
   });
 })();

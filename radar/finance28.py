@@ -220,11 +220,11 @@ def _alerts(m):
     return alerts, sum(m[key] is not None for key, _, _ in checks)
 
 
-def _view(core, code):
+def _view(core, code, *, include_peers=True):
     groups = _group(_load(core, [code]))
     latest = {k: (v or [{}])[0] for k, v in groups.items()}
     m = _metrics(groups, _industry(core, code))
-    peers = _peers(core, latest["value"])
+    peers = _peers(core, latest["value"]) if include_peers else None
     alerts, checked = _alerts(m)
     row = max(latest.values(), key=lambda r: r.get("observed", ""))
     return dict(

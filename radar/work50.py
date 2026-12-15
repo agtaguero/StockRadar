@@ -38,6 +38,7 @@ OPERATIONS = {
     "cancelRetry50",
     "adopt50",
     "profile50",
+    "profileTicks50",
     "updateProfile50",
     "stopWork50",
     "watchQuotes50",
@@ -336,8 +337,14 @@ class Desk:
             or not self.b.core.config["auto"]
             or not trading.automatic(t.date())
             or VIEW in self.b.jobs
-            or DETAIL in self.b.jobs
         ):
+            return
+        if (
+            DETAIL in self.b.jobs
+            and self.section_code in codes
+            and self.sections.get("quote") == "请求中"
+        ):
+            # Wait only for an overlapping price request. Reports may take several refreshes.
             return
         if self.last_prices and 0 <= (t - self.last_prices).total_seconds() < max(
             10, self.b.core.config["interval"]
@@ -403,6 +410,8 @@ class Desk:
         recent = self.prices.get(c, {})
         direct = self.section_quote if self.section_quote.get("code") == c else {}
         q = _merge(_merge(frame, local), recent)
+        if q.get("priceConflict"):
+            return q
         if q and any(
             r.get("time") == q.get("time") and r.get("price") != q.get("price") and market50.valid(r)
             for r in (frame, local, recent, direct)
@@ -503,7 +512,12 @@ class Desk:
             raise ValueError("请选择 2 至 5 只股票进行对照")
         if len(set(codes)) != len(codes):
             raise ValueError("请不要重复选择")
-        return dict(items=[self._profile(c) for c in codes])
+        return dict(
+            items=[
+                dossier50.page(self.b.core, c, self._quote(c), self.directory, compare=True)
+                for c in codes
+            ]
+        )
 
     def request(self, op, x):
         if op == "work50":
@@ -512,6 +526,26 @@ class Desk:
             return self._market(x)
         if op == "profile50":
             return self._profile(statements28.code_of(x.get("code")))
+        if op == "profileTicks50":
+            codes = x.get("codes")
+            if (
+                not isinstance(codes, list)
+                or not 1 <= len(codes) <= 5
+                or not all(stock(c) for c in codes)
+                or len(set(codes)) != len(codes)
+            ):
+                raise ValueError("只可刷新一到五只不同股票")
+            t = timing.now()
+            rows = [
+                dossier50.ticker(
+                    self.b.core, c, self._quote(c), t, name=self.directory.get("names", {}).get(c)
+                )
+                for c in codes
+            ]
+            if len(rows) > 1:
+                for row in rows:
+                    row["quote"].pop("depth", None)
+            return dict(day=market50.asof(t), items=rows)
         if op == "compare50":
             return self._compare(x)
         if op == "review50":
@@ -666,6 +700,8 @@ class Desk:
                 self.sections[k] = dossier50.save(self.b.core, c, k, data)
                 if k == "quote":
                     self.section_quote = data
+                    if self.full == c and market50.current(data, timing.now()):
+                        self.last_prices = timing.now()
                 if k == "quote" and self.queued_bars:
                     self.sections["bars"] = dossier50.save(self.b.core, c, "bars", self.queued_bars)
                     self.queued_bars = []
@@ -679,6 +715,12 @@ class Desk:
         # Keep the last visible pages when paging back. Never roll a stock back in time.
         for c, q in fresh.items():
             current = self.prices.pop(c, {})
+            if current and q.get("time") == current.get("time"):
+                if q.get("price") != current.get("price") or current.get("priceConflict"):
+                    self.prices[c] = dict(current, priceConflict=True)
+                    continue
+                if "depth" in current and "depth" not in q:
+                    q = dict(q, depth=current["depth"])
             self.prices[c] = _merge(current, q)
         while len(self.prices) > 240:
             self.prices.pop(next(iter(self.prices)))
