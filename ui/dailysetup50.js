@@ -21,13 +21,22 @@
        choice('review',current,{local:'本地',full:'本地与全市场',off:'关闭'})):'';
     const consent=confirm?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线和财报接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。</div>
       <div class="btns">${api().btn('dailyChange50','确认开启全市场复盘','primary','','review.accept')+api().btn('dailyChange50','取消','btn','','review.cancel')}</div></div>`:'';
+    const boards=d.config.growth?(d.config.tech?'all':'growth'):(d.config.tech?'tech':'main');
+    const scope=item('每日推荐范围','始终包含沪深主板。与经典、多策略选股共用。保存后从下次复盘生效，云端操盘单独看沪深全市场。',
+      choice('scope',boards,{main:'仅主板',growth:'加创业板',tech:'加科创板',all:'全部'}));
     const tray=item('关闭主窗口',d.hasTray?'驻留时继续运行。电脑休眠、应用退出或锁定时不能持续操盘。':'没有检测到系统托盘。关闭窗口会退出，请改用最小化，并保持电脑唤醒。',
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
     const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+nav+basic+review+consent+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return head+nav+basic+review+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
-  const show=()=>api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
+  const show=(focus='')=>{
+    api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
+    if(focus==='scope'){
+      const chosen=document.querySelector('#overlay .w50-options [data-v^="scope."][aria-pressed="true"]');
+      chosen?.scrollIntoView({block:'center'});chosen?.focus({preventScroll:true});
+    }
+  };
   async function change(value,el,setData){
     const root=el.closest('.w50-options'),d=api().state(),mode=d.mode;
     if(!root||root.hasAttribute('aria-busy')||el.getAttribute('aria-pressed')==='true')return;
@@ -43,6 +52,8 @@
       let result;
       if(k==='nav')result=await api().call('pref35',{nav:v});
       else if(k==='review')result=await api().call('schedule50',{enabled:v!=='off',network:v==='accept'});
+      else if(k==='scope'&&['main','growth','tech','all'].includes(v))
+        result=await api().call('settings',{growth:['growth','all'].includes(v),tech:['tech','all'].includes(v)});
       else if(k==='tray'||k==='auto')result=await api().call('settings',{[k]:v==='yes'});
       else return;
       if(api().state().mode!==mode)return;
@@ -54,6 +65,7 @@
       else if(result.mode===mode)setData(result);
       api().shell();
       if(api().here()==='settings')api().render();
+      if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
         root.innerHTML=body(api().state(),false,'已保存');
         root.querySelector('[data-v="'+k+'.'+(v==='accept'?'full':v)+'"]')?.focus({preventScroll:true});

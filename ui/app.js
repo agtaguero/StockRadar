@@ -852,7 +852,7 @@
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
- <div class="help">多策略入选至少 75 分，板块范围与经典选股共用。默认沪深主板，排除 ST 和退市标记。</div>
+ <div class="help">多策略入选至少 75 分，与经典选股和每日推荐共用板块范围。联网库默认沪深主板。云端操盘独立选择沪深全市场。</div>
  ${check('growth','纳入创业板')+check('tech','纳入科创板')}
  ${field('交易时段轮询间隔',`<select name="interval">${options([15,30,60,120].map(n=>[n,n+' 秒']),D.config.interval)}</select>`)}
  ${check('auto','联网模式自动刷新')+(live()?check('autoSweep','自动刷新时，15:30 后启动盘后全市场扫描')+'<small>首次扫描耗时较长，保持程序运行即可。已暂停的当日任务须手动继续。</small>':'')+check('desktop','桌面通知')+check('sound','触发时播放系统提示音')+check('tray','关闭窗口时最小化到托盘')}
@@ -1125,7 +1125,7 @@
       case 'finder35':return window.openFinder35();
       case 'startMarket50':return window.DeskPrefs50.wide(false);
       case 'stopMarket50':return window.DeskPrefs50.wide(true);
-      case 'dailySettings50':return window.DeskPrefs50.show();
+      case 'dailySettings50':return window.DeskPrefs50.show(v);
       case 'dailyChange50':return window.DeskPrefs50.change(v,el,setData);
       case 'allPages41':allPages41=!allPages41;shell();$('nav').scrollTop=0;return;
       case 'navGroup':{

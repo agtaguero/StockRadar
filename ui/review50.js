@@ -7,6 +7,12 @@
   const money=v=>api().hideBalance()?'••••':n(v);
   const pnl=v=>api().hideBalance()?'••••':delta(v,' 元');
   const helper=(topic)=>go('manual41','使用说明','link',{topic});
+  const boards=c=>'沪深主板'+(c.growth?'、创业板':'')+(c.tech?'、科创板':'');
+  const changeScope=()=>api().btn('dailySettings50','调整选股范围','link','','scope');
+  function currentScope(r){
+    const now=boards(api().state().config),past=boards(r.coverage);
+    return line(note('本版范围 · '+past+(now===past?'':'　下次复盘 · '+now+'。重新生成最近收盘可应用新范围。')),changeScope());
+  }
   function config(s){
     const {config:cfg,plan={}}=s.data.badge;
     if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('mode','切换联网','btn','database'));
@@ -42,10 +48,10 @@
       ['基础条件通过',fmt(c.eligible),'短线量价范围'],['连续 21 日日线',fmt(c.series),'波段可核对'],
       ['近期财报',fmt(c.reports),c.target+' 或更新'],['当日资金',fmt(c.flows),'仅补充说明']]);
     const p=s.data.badge.progress||{},busy=!!(p.close50||p.wide50||p.reports50||p.cache50||p.studyBars50);
-    const controls=go('settings','板块范围')+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
+    const controls=(s.ideas?'':changeScope())+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
        (api().live()?btn('bars','补充日线','btn','',busy)+btn('deep','补齐近期财报','btn','',busy):'');
     return block('数据范围',statsRow+
-      note('主板'+(c.growth?'、创业板':'')+(c.tech?'、科创板':'')+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.online?'联网补充':'本地复盘')}`)+
+      note(boards(c)+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.online?'联网补充':'本地复盘')}`)+
       (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
       (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。其余使用本地已确认数据。内部评分只在各自样本内比较。'):'')+
       (s.bars?warn('按最近收盘核对，向公开行情源逐只查询股票代码，每只最多 200 根日线。仅补充缺少的记录，不覆盖已确认日线。可随时停止，下次跳过已齐全的股票。')+
@@ -164,7 +170,7 @@
     const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].total)]));
     const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
-      `<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
+      currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
       note(`在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
     return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
@@ -286,6 +292,12 @@
         };
         s.refresh=setTimeout(refresh,95);
       }
+    });
+    window.addEventListener('reviewPreferences50',()=>{
+      const s=page.state();
+      if(!page.root()||!s.data||s.busy)return;
+      s.data.badge=api().state().workBadge50;
+      preserve(page.root,page.draw);
     });
     document.addEventListener('change',ev=>{
       const t=ev.target;

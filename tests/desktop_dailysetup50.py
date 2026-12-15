@@ -65,6 +65,12 @@ await option('review.full');await option('review.accept');
 check(RadarUI.state().workBadge50.config.network&&selected('review.full'),'scheduled');
 await option('review.off');check(!RadarUI.state().workBadge50.config.enabled&&selected('review.off'),'disabled');
 await option('review.local');
+check(selected('scope.main'),'live starts on main boards');
+await option('scope.all');
+check(RadarUI.state().config.growth&&RadarUI.state().config.tech&&selected('scope.all'),'all boards');
+await option('scope.growth');check(RadarUI.state().config.growth&&!RadarUI.state().config.tech,'growth only');
+await option('scope.tech');check(!RadarUI.state().config.growth&&RadarUI.state().config.tech,'tech only');
+check(!RadarUI.state().config.auto&&selected('review.local'),'preserve preferences');
 await shot('preferences');
 check(!RadarUI.state().cloudBadge50?.id,'no paid tasks');
 await option('cloud50');await ready('cloud50');
@@ -77,6 +83,7 @@ await click('#overlay [data-a=close]');
 await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
 check(links().length===9,'demo preferences remembered');
+await settings();check(selected('scope.growth'),'board settings isolated');
 """,
         prepare=offline_libraries,
         configure=lambda win: win.updater.timer.stop(),

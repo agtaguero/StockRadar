@@ -72,6 +72,12 @@ with patch.object(timing, "now", return_value=NOW):
         "history50",
         r"""
 await open('ideas50');
+await click('main [data-a=dailySettings50]');
+await click('#overlay [data-v="scope.all"]');
+await until(()=>RadarUI.state().config.tech&&RadarUI.state().config.growth);
+await click('#overlay [data-a=close]');
+check(visible().includes('本版范围 · 沪深主板')&&visible().includes('下次复盘 · 沪深主板、创业板、科创板'),'retained edition scope');
+await shot('boards');
 await act('history');
 await until(()=>visible().includes('入选日')&&q('main [data-do=edition]'),'historical results');
 check(visible().includes('未正常发布 1 日'),'publication gap');
