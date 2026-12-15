@@ -1,6 +1,7 @@
 """Maturity, no hindsight, independently verifiable prices, gaps and compressed history."""
 
 import copy
+import json
 import sqlite3
 import unittest
 from datetime import date, datetime
@@ -72,6 +73,56 @@ class Observations(unittest.TestCase):
     def pick(self):
         return self.view()["groups"]["short"]["picks"][0]
 
+    def test_single_stock_uses_only_exact_day_code_probes_and_no_secondary_copy(self):
+        order = self.db.execute("PRAGMA table_info(observations50)").fetchall()
+        self.assertEqual({c[1]: c[5] for c in order if c[5]}, {"day": 1, "code": 2})
+        self.assertFalse(any(r[3] == "c" for r in self.db.execute("PRAGMA index_list(observations50)")))
+        for sql, args in (
+            (observations50._RECENT, (S, str(START), 61)),
+            (observations50._RANGE, (S, str(START), "2025-09-09")),
+        ):
+            with self.subTest(query=sql):
+                plan = [r[-1] for r in self.db.execute("EXPLAIN QUERY PLAN " + sql, args)]
+                self.assertTrue(
+                    any("SEARCH o " in p and "day=?" in p and "code=?" in p for p in plan), plan
+                )
+                self.assertFalse(any("TEMP B-TREE" in p for p in plan), plan)
+
+    def test_old_and_new_layouts_have_identical_revisions_limits_and_gaps(self):
+        original = self.db
+        previous = sqlite3.connect(":memory:")
+        self.addCleanup(previous.close)
+        previous.executescript("""CREATE TABLE observations50(
+            code TEXT NOT NULL, day TEXT NOT NULL, price REAL NOT NULL, prev REAL NOT NULL,
+            volume REAL NOT NULL, source TEXT NOT NULL, ex INTEGER NOT NULL, conflict INTEGER NOT NULL,
+            PRIMARY KEY(code,day)) WITHOUT ROWID;
+            CREATE INDEX obsDay50 ON observations50(day);
+            CREATE TABLE bars(code TEXT,date TEXT,finalized INTEGER,data TEXT);""")
+        daily50.setup(previous)
+        following_days = list(following(START, 10))
+        expected = [str(following_days[i]) for i in (2, 5, 7)]
+
+        def collect(db):
+            self.db = db
+            self.publish()
+            for i, day in enumerate(following_days):
+                price = 10 if i in (0, 2, 5, 7, 9) else None
+                self.publish(day, price)
+                self.publish(day, price, revision=1)
+            daily50.setup(db)
+            stop = str(following_days[8])
+            tape = list(observations50.window(db, S, expected[0], stop))
+            self.assertEqual([r[0] for r in tape], expected)
+            hist = research50.history(db, S, stop, 3)
+            self.assertEqual([r["date"] for r in hist], expected)
+            return hist, tape, self.pick()
+
+        self.assertEqual(collect(previous), collect(original))
+        self.assertEqual(previous.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        self.assertTrue(
+            any(r[1] == "obsDay50" for r in previous.execute("PRAGMA index_list(observations50)"))
+        )
+
     def test_year_of_returns_first_revision_and_reduced_tape(self):
         self.publish()
         before = self.view()
@@ -100,6 +151,75 @@ class Observations(unittest.TestCase):
         self.assertEqual(
             research50.chart_data(research50.history(self.db, S, str(d)), str(d))["depth"], 61
         )
+
+    def test_market_batch_and_stock_by_stock_are_identical_across_discontinuities(self):
+        codes = [str(600000 + i) for i in range(503)]
+        days = list(map(str, following(START, 68)))
+        for d in days:
+            self.publish(d)
+        with self.db:
+            self.db.executemany(
+                "INSERT OR REPLACE INTO observations50 VALUES(?,?,10,10,1100000,'腾讯证券',?,?)",
+                (
+                    (c, d, int(n % 11 == 0 and i == 59), int(n % 17 == 0 and i == 62))
+                    for n, c in enumerate(codes)
+                    for i, d in enumerate(days)
+                    if not (n % 13 == 0 and i == 64) and not (n % 7 == 0 and i == 67)
+                ),
+            )
+            self.db.executemany(
+                "INSERT INTO bars VALUES(?,?,1,?)",
+                (
+                    (c, days[-3], json.dumps(dict(date=days[-3], volume=200000, close=10.8)))
+                    for c in codes[::19]
+                ),
+            )
+        # A quote available only today exercises the append case. Keep edge and interior
+        # codes out of the screen so the range queries cannot add out-of-scope companies.
+        qs = {
+            c: dict(price=10, prev=10, volume=2000000)
+            for c in codes[::-1]
+            if c not in {codes[0], codes[132]}
+        }
+        bulk = daily50._series(self.db, qs, days[-1], Event())
+        reference = {}
+        for c, q in qs.items():
+            reference.update(daily50._series(self.db, {c: q}, days[-1], Event()))
+        self.assertEqual(len(bulk), 501)
+        self.assertEqual(bulk, reference)
+        self.assertEqual(bulk[codes[1]]["depth"], 61)
+        self.assertEqual(bulk[codes[7]]["depth"], 61)
+        self.assertEqual(bulk[codes[11]]["depth"], 9)
+        self.assertEqual(bulk[codes[13]]["depth"], 3)
+        self.assertEqual(bulk[codes[17]]["depth"], 5)
+        self.assertEqual(bulk[codes[19]]["depth"], 2)
+        stop = Event()
+        stop.set()
+        with self.assertRaises(InterruptedError):
+            daily50._series(self.db, qs, days[-1], stop)
+
+    def test_one_price_per_day_with_independent_references_and_matching_settlement(self):
+        self.publish()
+        for d in following(START, 21):
+            self.publish(d)
+            self.publish(d, revision=2)
+        data = self.view()
+        data["groups"]["long"] = dict(picks=[dict(code=S, price=11)])
+        observations50.attach(self.db, data)
+        self.assertEqual(data["groups"]["short"]["picks"][0]["windows"][0]["change"], 0)
+        self.assertIsNone(data["groups"]["long"]["picks"][0]["windows"][0]["change"])
+        tape = observations50.tapes(self.db, data, str(d))[S]
+        self.assertEqual(len(tape), 22)
+        ordered = sorted(tape)
+        for broken in (False, True):
+            if broken:
+                tape.pop(ordered[7])
+            full = observations50._changes(tape, ordered[1:], str(START), 10, str(d), False)
+            final = observations50._changes(
+                tape, ordered[1:], str(START), 10, str(d), False, final_only=True
+            )
+            self.assertEqual(final, {str(d): full[str(d)]})
+            self.assertEqual(bool(final[str(d)]["issue"]), broken)
 
     def test_gaps_and_missing_benchmark(self):
         self.publish()

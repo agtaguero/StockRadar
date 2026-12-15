@@ -45,7 +45,7 @@ def obj(raw):
         return {}
 
 
-def history(db, code, until, limit=61, *, public=False):
+def history(db, code, until, limit=61, *, public=False, observed=None):
     """Read only the required suffix, dropping provisional, suspended and malformed bars."""
     out = []
     for day, raw in db.execute(
@@ -64,7 +64,7 @@ def history(db, code, until, limit=61, *, public=False):
             and (not public or b.get("source") in sources17.NAMES)
         ):
             out.append(b)
-    return observations50.combine(db, code, until, limit, out)
+    return observations50.combine(db, code, until, limit, out, observed=observed)
 
 
 def chart_data(rows, day):
@@ -85,10 +85,7 @@ def chart_data(rows, day):
         if (
             usable
             and usable[-1].get("prev") is not None
-            and (
-                not mood._fen(usable[-1]["prev"])
-                or mood._fen(usable[-1]["prev"]) != mood._fen(b["close"])
-            )
+            and (not (cents := mood._fen(usable[-1]["prev"])) or cents != mood._fen(b["close"]))
         ):
             break
         usable.append(b)

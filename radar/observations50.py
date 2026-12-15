@@ -10,11 +10,12 @@ KEEP = 65
 
 
 def setup(db):
+    # One transaction appends an entire day. Keep its pages together, including when
+    # encrypted. Early development databases with the reverse key keep their own index.
     db.execute("""CREATE TABLE IF NOT EXISTS observations50(
         code TEXT NOT NULL, day TEXT NOT NULL, price REAL NOT NULL, prev REAL NOT NULL,
         volume REAL NOT NULL, source TEXT NOT NULL, ex INTEGER NOT NULL, conflict INTEGER NOT NULL,
-        PRIMARY KEY(code,day)) WITHOUT ROWID""")
-    db.execute("CREATE INDEX IF NOT EXISTS obsDay50 ON observations50(day)")
+        PRIMARY KEY(day,code)) WITHOUT ROWID""")
     db.execute("CREATE TABLE IF NOT EXISTS followed50(code TEXT PRIMARY KEY) WITHOUT ROWID")
 
 
@@ -49,14 +50,43 @@ def store(db, report, quotes):
         db.execute("DELETE FROM observations50 WHERE day=? AND code NOT IN followed50", cutoff)
 
 
-def combine(db, code, until, limit, rows):
+# The first close revision is permanent. Use the covering (day, revision) index as a
+# calendar, probing the exact (day, code) key once per date. CROSS JOIN fixes the
+# outer loop even in a fresh database without SQLite planner statistics. Apply LIMIT
+# after matching the stock so suspensions do not truncate the requested history.
+_RECENT = """SELECT o.day,o.price,o.prev,o.volume,o.source,o.ex,o.conflict
+             FROM closes50 d CROSS JOIN observations50 o ON o.day=d.day
+             WHERE d.revision=1 AND o.code=? AND d.day<=? ORDER BY d.day DESC LIMIT ?"""
+_RANGE = """SELECT o.day,o.price,o.prev,o.source,o.ex,o.conflict
+            FROM closes50 d CROSS JOIN observations50 o ON o.day=d.day
+            WHERE d.revision=1 AND o.code=? AND d.day BETWEEN ? AND ? ORDER BY d.day"""
+
+
+def window(db, code, start, end):
+    return db.execute(_RANGE, (code, start, end))
+
+
+def series_batch(db, ordered, start, end):
+    """Read a bounded range of adjacent codes at once for a market-wide close review."""
+    result = {c: [] for c in ordered}
+    rows = db.execute(
+        """SELECT o.code,o.day,o.price,o.prev,o.volume,o.source,o.ex,o.conflict
+           FROM closes50 d CROSS JOIN observations50 o ON o.day=d.day
+           WHERE d.revision=1 AND d.day BETWEEN ? AND ? AND o.code BETWEEN ? AND ?""",
+        (start, end, ordered[0], ordered[-1]),
+    )
+    for r in rows:
+        if r[0] in result:
+            result[r[0]].append(r[1:])
+    return result
+
+
+def combine(db, code, until, limit, rows, *, observed=None):
     """Use public observations for missing days. A contradiction breaks the usable window."""
     merged = {r["date"]: r for r in rows}
-    for day, close, prev, volume, source, ex, conflict in db.execute(
-        """SELECT day,price,prev,volume,source,ex,conflict FROM observations50
-           WHERE code=? AND day<=? ORDER BY day DESC LIMIT ?""",
-        (code, until, limit),
-    ):
+    if observed is None:
+        observed = db.execute(_RECENT, (code, until, limit))
+    for day, close, prev, volume, source, ex, conflict in observed:
         if source not in sources17.NAMES:
             continue
         r = merged.get(day)
@@ -64,8 +94,17 @@ def combine(db, code, until, limit, rows):
             merged.pop(day, None)
             continue
         if not r:
-            r = dict(date=day, close=close, volume=volume, source=source, observed=True)
-        merged[day] = dict(r, prev=prev, exRight=bool(ex or r.get("exRight")))
+            merged[day] = dict(
+                date=day,
+                close=close,
+                volume=volume,
+                source=source,
+                observed=True,
+                prev=prev,
+                exRight=bool(ex),
+            )
+        else:
+            merged[day] = dict(r, prev=prev, exRight=bool(ex or r.get("exRight")))
     return [merged[d] for d in sorted(merged)[-limit:]]
 
 
@@ -81,18 +120,24 @@ def _sessions(day):
     return out
 
 
-def _tape(db, c, day, end):
-    return {
-        d: (p, prev, src, ex, bad)
-        for d, p, prev, src, ex, bad in db.execute(
-            """SELECT day,price,prev,source,ex,conflict FROM observations50
-           WHERE code=? AND day>=? AND day<=? ORDER BY day""",
-            (c, day, end),
-        )
-    }
+def tapes(db, report, end):
+    """Touch each day's pages together for all picks plus the benchmark."""
+    codes = {p["code"] for group in report["groups"].values() for p in group["picks"]}
+    codes.add(INDEX)
+    result = {c: {} for c in codes}
+    marks = ",".join("?" for _ in codes)
+    rows = db.execute(
+        f"""SELECT o.code,o.day,o.price,o.prev,o.source,o.ex,o.conflict
+            FROM closes50 d CROSS JOIN observations50 o ON o.day=d.day
+            WHERE d.revision=1 AND d.day BETWEEN ? AND ? AND o.code IN ({marks})""",
+        (report["day"], end, *sorted(codes)),
+    )
+    for c, d, price, prev, src, ex, bad in rows:
+        result[c][d] = price, prev, src, ex, bad
+    return result
 
 
-def _changes(tape, sessions, day, price, through, late, *, index=False):
+def _changes(tape, sessions, day, price, through, late, *, index=False, final_only=False):
     """Conservative, unadjusted close comparisons. A gap invalidates all longer horizons."""
     output = {}
     start = tape.get(day)
@@ -115,18 +160,18 @@ def _changes(tape, sessions, day, price, through, late, *, index=False):
                 issue = "价格冲突 " + d
             elif entry[3]:
                 issue = "除权除息 " + d
-            elif not index and (not mood._fen(prior) or mood._fen(prior) != mood._fen(entry[1])):
+            elif not index and (not (cents := mood._fen(prior)) or cents != mood._fen(entry[1])):
                 issue = "昨收不连续 " + d
             elif index and abs(entry[1] - prior) > 0.01:
                 issue = "指数昨收不连续 " + d
-        change = None if issue else 100 * (entry[0] / price - 1)
-        output[d] = dict(
-            day=d,
-            price=entry[0] if entry and not entry[4] else None,
-            source=entry[2] if entry else "",
-            issue=issue,
-            change=change,
-        )
+        if not final_only or d == through:
+            output[d] = dict(
+                day=d,
+                price=entry[0] if entry and not entry[4] else None,
+                source=entry[2] if entry else "",
+                issue=issue,
+                change=None if issue else 100 * (entry[0] / price - 1),
+            )
         if entry:
             prior = entry[0]
     return output
@@ -156,16 +201,16 @@ def attach(db, report):
         return
     late = report["created"] >= sessions[0] + " 09:30:00"
     benchmark = next((i for i in report["market"]["indexes"] if i["code"] == INDEX), {})
-    tape = _tape(db, INDEX, day, sessions[-1])
-    idx = _changes(tape, sessions, day, benchmark.get("price"), through, late, index=True)
+    batch = tapes(db, report, sessions[-1])
+    idx = _changes(batch[INDEX], sessions, day, benchmark.get("price"), through, late, index=True)
     seen = {}
     for group in report["groups"].values():
         for p in group["picks"]:
             c = p["code"]
-            if c not in seen:
-                tape = _tape(db, c, day, sessions[-1])
-                seen[c] = _changes(tape, sessions, day, p["price"], through, late)
-            data = seen[c]
+            key = c, p["price"]
+            if key not in seen:
+                seen[key] = _changes(batch[c], sessions, day, p["price"], through, late)
+            data = seen[key]
             p["windows"] = [
                 dict(_comparison(data[t["day"]], idx[t["day"]]), n=t["n"])
                 for t in targets

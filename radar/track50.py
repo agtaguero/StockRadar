@@ -71,10 +71,11 @@ def _as_published(db, day, following):
     return rev, row, ""
 
 
-def _end(db, c, p, days):
+def _end(batch, c, p, days):
     start, end = days[0], days[-1]
-    tape = observations50._tape(db, c, start, end)
-    return observations50._changes(tape, days[1:], start, p, end, False, index=c == INDEX)[end]
+    return observations50._changes(
+        batch[c], days[1:], start, p, end, False, index=c == INDEX, final_only=True
+    )[end]
 
 
 def _dated(db, days, token):
@@ -98,7 +99,8 @@ def _dated(db, days, token):
         result["status"] = "无有效收盘"
         return result
     idx = next((r for r in published["market"]["indexes"] if r["code"] == INDEX), {})
-    bench = _end(db, INDEX, idx.get("price"), days)
+    batch = observations50.tapes(db, published, end)
+    bench = _end(batch, INDEX, idx.get("price"), days)
     result.update(benchmark=bench["change"], benchmarkIssue=bench["issue"])
     values = {}
     for kind in recommend50.METHODS:
@@ -116,7 +118,7 @@ def _dated(db, days, token):
         for p in names:
             key = (p["code"], p["price"])
             if key not in values:
-                values[key] = _end(db, *key, days)
+                values[key] = _end(batch, *key, days)
             hit = values[key]
             if hit["issue"]:
                 if not record["issue"]:

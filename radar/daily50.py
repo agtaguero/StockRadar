@@ -198,10 +198,22 @@ def _score_order(q):
 
 def _series(db, eligible, day, token):
     out = {}
-    for n, (c, q) in enumerate(eligible.items()):
+    ordered = sorted(eligible)
+    start = day
+    # chart_data stops at a gap or 61 sessions. Standalone history keeps its full suffix.
+    bulk = len(ordered) >= 500
+    if bulk:
+        for _ in range(60):
+            start = mood._previous(start)
+    observations = {}
+    # Walk adjacent codes within each trading day's pages, regardless of feed arrival order.
+    for n, c in enumerate(ordered):
         if not n % 80:
             check(token)
-        rows = history(db, c, day)
+            if bulk:
+                observations = observations50.series_batch(db, ordered[n : n + 80], start, day)
+        q = eligible[c]
+        rows = history(db, c, day, observed=observations.get(c))
         if not rows:
             continue
         if rows[-1]["date"] == day:

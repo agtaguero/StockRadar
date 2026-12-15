@@ -7,6 +7,7 @@ from . import (
     feeds,
     market50,
     mood,
+    observations50,
     quality30,
     recommend50,
     research50,
@@ -88,9 +89,7 @@ def agrees(db, c, rows):
     ):
         if d in values and p != values[d]:
             return False
-    for d, p, bad, ex in db.execute(
-        "SELECT day,price,conflict,ex FROM observations50 WHERE code=? AND day BETWEEN ? AND ?", args
-    ):
+    for d, p, _, _, ex, bad in observations50.window(db, *args):
         if d in values and (bad or ex or values[d] != p):
             return False
     return True
