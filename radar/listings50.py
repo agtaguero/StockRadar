@@ -6,7 +6,7 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -32,6 +32,10 @@ SOURCE = "上交所与深交所上市名录"
 
 
 class Unavailable(ValueError):
+    pass
+
+
+class _Transient(Unavailable):
     pass
 
 
@@ -64,9 +68,28 @@ def _read(url):
             return data
     except HTTPError as error:
         error.close()
+        if error.code in (408, 502, 503, 504) and not (error.headers or {}).get("Retry-After"):
+            raise _Transient from None
         raise Unavailable from None
-    except (OSError, HTTPException):
+    except (OSError, HTTPException) as error:
+        reason = getattr(error, "reason", error)
+        if isinstance(
+            reason, (TimeoutError, ConnectionResetError, ConnectionAbortedError, IncompleteRead)
+        ):
+            raise _Transient from None
         raise Unavailable from None
+
+
+def _document(url, token):
+    """Retry only this resource, never earlier verified pages or a rejected response."""
+    _check(token)
+    try:
+        return _read(url)
+    except _Transient:
+        if token.wait(1.2):
+            raise InterruptedError from None
+    _check(token)
+    return _read(url)
 
 
 def _label(value, n, *, required=True):
@@ -120,7 +143,7 @@ def _shanghai(day, token):
             "CSRC_CODE": "",
             "STOCK_CODE": "",
         }
-        page = json.loads(_read(SSE + urlencode(params)))
+        page = json.loads(_document(SSE + urlencode(params), token))
         _check(token)
         meta, rows = page["pageHelp"], page["result"]
         if total is None:
@@ -229,7 +252,9 @@ def _sheet(data, day, n, token):
 
 def _shenzhen(day, token):
     _check(token)
-    table = json.loads(_read(SZSE + "/data?SHOWTYPE=JSON&CATALOGID=1110&TABKEY=tab1&PAGENO=1"))
+    table = json.loads(
+        _document(SZSE + "/data?SHOWTYPE=JSON&CATALOGID=1110&TABKEY=tab1&PAGENO=1", token)
+    )
     main = table[0]
     meta = main["metadata"]
     stamp = date.fromisoformat(meta["subname"].strip())
@@ -247,7 +272,7 @@ def _shenzhen(day, token):
     if not isinstance(sample, list) or len(sample) != min(_positive(meta["pagesize"]), n):
         raise Unavailable
     _check(token)
-    data = _read(SZSE + "?SHOWTYPE=xlsx&CATALOGID=1110&TABKEY=tab1&PAGENO=1")
+    data = _document(SZSE + "?SHOWTYPE=xlsx&CATALOGID=1110&TABKEY=tab1&PAGENO=1", token)
     _check(token)
     result = _sheet(data, day, n, token)
     if any(r["agdm"] not in result or result[r["agdm"]]["listed"] != r["agssrq"] for r in sample):

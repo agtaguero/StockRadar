@@ -2,9 +2,11 @@
 
 import io
 import json
+import ssl
 import unittest
 from threading import Event
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import test_daily50 as example
@@ -160,6 +162,62 @@ class Directory(unittest.TestCase):
             self.assertRaises(listings.Unavailable),
         ):
             listings.public(DATE, Event())
+
+
+class PublicRetry(unittest.TestCase):
+    def test_only_interrupted_page_retried(self):
+        token = Event()
+        urls = []
+
+        def read(url):
+            urls.append(url)
+            if len(urls) == 1:
+                return szse()
+            if len(urls) == 2:
+                raise listings._Transient()
+            return xlsx(GROWTH_ROW)
+
+        with (
+            patch.object(listings, "_read", read),
+            patch.object(token, "wait", return_value=False) as pause,
+        ):
+            result = listings._shenzhen(DATE, token)
+        self.assertIn(GROWTH, result)
+        self.assertEqual(len(urls), 3)
+        self.assertNotEqual(urls[0], urls[1])
+        self.assertEqual(urls[1], urls[2])
+        pause.assert_called_once()
+
+    def test_cancellation_no_retry_on_certificate_http_auth_throttling_or_protocol_error(self):
+        url = listings.SZSE
+        token = Event()
+        for exc, calls in [
+            (URLError(TimeoutError()), 2),
+            (URLError(ConnectionResetError()), 2),
+            (URLError(ssl.SSLCertVerificationError()), 1),
+            (HTTPError(url, 502, "", {}, None), 2),
+            (HTTPError(url, 302, "", {}, None), 1),
+            (HTTPError(url, 403, "", {}, None), 1),
+            (HTTPError(url, 429, "", {}, None), 1),
+            (HTTPError(url, 503, "", {"Retry-After": "60"}, None), 1),
+            (listings.Unavailable(), 1),
+        ]:
+            with (
+                self.subTest(exc=exc),
+                patch.object(listings, "build_opener") as opener,
+                patch.object(token, "wait", return_value=False),
+            ):
+                opener.return_value.open.side_effect = exc
+                with self.assertRaises(listings.Unavailable):
+                    listings._document(url, token)
+                self.assertEqual(opener.return_value.open.call_count, calls)
+        with (
+            patch.object(listings, "_read", side_effect=listings._Transient) as request,
+            patch.object(token, "wait", return_value=True),
+        ):
+            with self.assertRaises(InterruptedError):
+                listings._document(url, token)
+            request.assert_called_once()
 
 
 class EarlyDocument(unittest.TestCase):
