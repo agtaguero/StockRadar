@@ -194,6 +194,10 @@
     else if(s.data.report.kind!==s.tab){s.tab=s.data.report.kind;paint();}
   };
   window.receiveAI29=msg=>{
+    if(msg.modelReset50){
+      settle('模型授权已过期，请重新确认');
+      if(root())load();
+    }
     const a=msg.modelReply29;
     if(a&&pending&&a.ticket===pending.ticket)settle(a.error,a.text);
     if(msg.researchReady29){

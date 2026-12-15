@@ -73,7 +73,15 @@ def new(home):
 def start(win, **args):
     d = win.bridge.plus.desks[cloud50]
     win.bridge.plus.request(
-        "saveModel29", dict(provider="openai", model="gpt-6-luna", enabled=True, cloud=True, key=SECRET)
+        "saveModel29",
+        dict(
+            purpose="cloud50",
+            provider="openai",
+            model="gpt-6-luna",
+            enabled=True,
+            cloud=True,
+            key=SECRET,
+        ),
     )
     p = d.request("previewCloud50", args)
     assert p["runtime"] == d.page()["runtime"]
@@ -143,6 +151,7 @@ def run(home):
             gate.assert_called_once()
         assert not d.auth and not ctrl.prompt and audit50.read(d.db)["status"] == "paused"
         assert w.bridge.timer.isActive()
+        assert not d.models.snapshot()["enabled"] and not d.models.snapshot()["hasKey"]
         d = start(w, id=1)
         assert not w.close()
         choose(w, "暂停并退出")
@@ -183,6 +192,8 @@ def run(home):
         d = start(w, id=1)
         ctrl.request_exit()
         w.bridge.plus.request("clearModelKey29", {})
+        assert d.auth and ctrl.prompt and d.models.snapshot()["ready"]
+        w.bridge.plus.request("clearModelKey29", {"purpose": "cloud50"})
         assert ctrl.prompt is None and not d.auth and not w.quitting
         assert len(w.tray.messages) == n
         w.bridge.core.mutate("settings", {"desktop": True})

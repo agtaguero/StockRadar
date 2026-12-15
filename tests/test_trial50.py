@@ -121,7 +121,7 @@ class Trial(unittest.TestCase):
         self.assertNotIn(PRIVATE, dump(self.d.page()["trial"]))
         self.b.sensitive = False
         self.d.request(trial50.JOB, self.authorize())
-        self.b.plus.desks[model29].request("clearModelKey29", {})
+        self.b.plus.desks[model29].request("clearModelKey29", {"purpose": "cloud50"})
         self.d.invalidated()
         self.assertFalse(self.b.jobs)
         self.d.request(trial50.JOB, self.authorize())

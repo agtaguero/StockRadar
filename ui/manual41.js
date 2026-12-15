@@ -20,6 +20,7 @@
     language29:'条件选股',lab16:'策略回测、方案',manual41:'用户手册与快捷键'
   };
   function topic(k){
+    if(k==='model29'&&byId('m29-root')?.dataset.purpose==='cloud50')return topic('cloud50');
     const name=api().pages()[k];
     const action=k==='cloud50'?'section':'tab';
     const tab=document.querySelector('#'+k+'View [data-do="'+action+'"].on')?.dataset.value;

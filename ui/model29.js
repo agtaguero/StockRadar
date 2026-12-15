@@ -5,6 +5,7 @@
   const icon=k=>ui().icon(k,16), tag=(x,c)=>ui().tag(x,c);
   const button=(k,title,cls='btn',off=false)=>
     `<button type="button" data-m29="${k}" class="${cls}" ${off?'disabled':''}>${title}</button>`;
+  const request=(s,op,x={})=>ui().call(op,s.fromCloud?{...x,purpose:'cloud50'}:x);
   let state;
   window.resetModel29=()=>{
     if($('key'))$('key').value='';
@@ -25,7 +26,7 @@
       <label>密钥来源<select id="m29-auth" ${s.busy?'disabled':''}>
         <option value="memory" ${inputKey?'selected':''}>本次会话</option>
         <option value="env" ${env?'selected':''}>环境变量</option>
-        ${p.id==='compatible'?`<option value="none" ${f.auth==='none'?'selected':''}>免密 · 仅本机</option>`:''}
+        ${p.id==='compatible'&&!s.fromCloud?`<option value="none" ${f.auth==='none'?'selected':''}>免密 · 仅本机</option>`:''}
       </select></label>
       ${inputKey?`<label>API 密钥<input type="password" id="m29-key" autocomplete="new-password" spellcheck="false" maxlength="1024" ${s.busy?'disabled':''}
            placeholder="${saved?'已设置 · 留空保持，修改地址须重新输入':'仅留在内存中，关闭软件即失效'}"></label>`:
@@ -41,7 +42,7 @@
     const local=p.id==='ollama', custom=p.id==='compatible';
     const disabled=s.busy||s.saving;
     return `<section class="panel m29-settings">
-      <div class="m29-head"><h2>${icon('settings')} 模型服务</h2>${tag(local?'仅本机':'需授权',local?'good':'wait')}</div>
+      <div class="m29-head"><h2>${icon('settings')} ${s.fromCloud?'操盘专用模型':'投研模型'}</h2>${tag(local?'仅本机':s.fromCloud?'实验另行授权':'逐次确认',local?'good':'wait')}</div>
       <div class="m29-choices" role="group" aria-label="模型服务">
         ${providers.map(item=>`<button type="button" data-m29="provider" data-id="${item.id}"
           aria-pressed="${p.id===item.id}" ${disabled?'disabled':''}>${esc(item.name)}</button>`).join('')}
@@ -55,14 +56,14 @@
         '<small>请核对账号可用的模型 ID。服务须支持 Chat Completions 非流式文本对话。</small>'}
       ${custom?`<label>API 地址<input id="m29-endpoint" spellcheck="false" autocomplete="off" maxlength="320" ${disabled?'disabled':''}
           placeholder="https://api.example.com/v1" value="${esc(f.endpoint)}"></label>
-          <small>可填基础地址或完整对话地址。禁止附加密钥。仅回环地址支持 HTTP。</small>`:
+          <small>${s.fromCloud?'只可使用带密钥的云端 HTTPS 服务。':'可填基础地址或完整对话地址。仅回环地址支持 HTTP。'}地址中禁止附加密钥。</small>`:
         `<div>对话地址<code>${esc(f.endpoint)}</code></div>`}
       ${credentials(s,p)}
       <label class="m29-check"><input id="m29-enabled" type="checkbox" ${f.enabled?'checked':''} ${disabled?'disabled':''}>
-        ${local?'启用本机 Ollama':'我信任此地址，允许在本次会话内逐次确认或为云端操盘单独授权'}</label>
+        ${local?'启用本机 Ollama':s.fromCloud?'本次会话启用操盘模型。测试、示例和五日实验需另行确认':'本次会话启用投研模型，每次发送前均需确认'}</label>
       <div class="m29-actions">${button('save',icon('save')+'保存设置','primary',disabled)}
         ${button('reload','撤销修改','link',disabled||!s.dirty)}
-        ${s.data.enabled&&s.data.cloud?button('clear','关闭授权并清除会话密钥','link',s.saving):''}</div>
+        ${s.data.enabled&&s.data.cloud?button('clear',s.fromCloud?'关闭操盘模型并清除密钥':'关闭投研模型并清除密钥','link',s.saving):''}</div>
       <small id="m29-dirty">${s.dirty?'有未保存的修改。保存后方可测试。':'保存设置不会连接模型。'}</small>
     </section>`;
   }
@@ -95,17 +96,19 @@
     const s=state;
     if(!s.data)return `<div class="empty">${esc(s.error||'正在读取模型设置…')}${s.error?button('reload','重试'):''}</div>`;
     return `<div class="m29-head">${button('back',icon('undo')+(s.fromCloud?'返回云端 AI 操盘':'返回 AI 投研助手'),'link')}
-       <small>当前生效 · ${s.data.enabled?esc(s.data.providerName):'未启用模型'}</small></div>
+       <small>${s.fromCloud?'云端操盘':'AI 投研'} · ${s.data.enabled?esc(s.data.providerName):'未启用模型'}</small></div>
       <div class="m29-columns">${editor(s)}
        <div class="m29-side"><div id="m29-check">${checkPanel(s)}</div>
         <section class="panel m29-policy"><h2>${icon('tools')} 隐私与使用</h2>
-         <p>${s.fromCloud?'云端 AI 操盘需要配置有密钥的云服务，例如 OpenAI。启用后先保存，再返回操盘页试用示例或核对授权。':'优先使用本机 Ollama。云端和其他兼容服务需要单独授权。'}重启或切换行情库后授权失效。</p>
-         <p>测试与投研生成逐次确认。云端 AI 操盘还需在实验页单独授权，之后按本轮上限自动请求。更改设置会暂停运行中的云端实验。</p>
-         <p>密钥不会写入数据库。可使用专用环境变量，关闭授权不会修改系统环境。</p>
+         <p>${s.fromCloud?'仅用于云端 AI 操盘。填入密钥，勾选启用并保存。返回操盘页后，可先用示例验证格式，再核对五日授权。':'用于 AI 投研、自然语言选股等手工请求。可使用本机 Ollama。每次请求由你预览后确认。'}</p>
+         <p>${s.fromCloud?'此处修改或关闭模型会暂停运行中的实验。不会更改投研模型。':'投研与云端操盘分开设置。这里的修改不会暂停操盘实验。'}两者共用请求限制，同一时间只能发送一次，每分钟合计最多 6 次。</p>
+         <p>会话密钥不写入数据库。锁定、切换行情库或退出后需重新授权云端服务。关闭授权不会修改环境变量。</p>
         </section></div></div>`;
   }
   function draw(){
-    if($('root'))$('root').innerHTML=markup();
+    if(!$('root'))return;
+    $('root').dataset.purpose=state.fromCloud?'cloud50':'ai29';
+    $('root').innerHTML=markup();
   }
   function dirty(s){
     s.dirty=true;s.preview=null;s.error=s.note='';
@@ -115,7 +118,7 @@
   }
   async function load(s){
     try{
-      const d=await ui().call('model29');
+      const d=await request(s,'model29');
       if(s===state)sync(s,d);
     }catch(e){s.error=e.message;}
     if(s===state)draw();
@@ -124,8 +127,13 @@
   window.model29Page=()=>`<div id="m29-root">${markup()}</div>`;
   window.enterModel29=(x={})=>{window.resetModel29();state.fromCloud=x.from==='cloud50';draw();load(state);};
   window.receiveModel29=msg=>{
-    if(!msg.modelTestResult29)return;
-    const r=msg.modelTestResult29;
+    if(msg.modelReset50){
+      if($('root'))window.enterModel29({from:state.fromCloud?'cloud50':''});
+      else window.resetModel29();
+      return;
+    }
+    const r=state.fromCloud?msg.paperModelTestResult50:msg.modelTestResult29;
+    if(!r)return;
     Object.assign(state,{busy:false,note:r.note||'',error:r.error||''});draw();
   };
 
@@ -158,6 +166,12 @@
     if(k==='back')return ui().navigate(s.fromCloud?'cloud50':'ai29');
     if(s.saving||(k==='provider'&&btn.dataset.id===s.form.provider))return;
     s.error=s.note='';
+    if(k==='save'&&$('key')?.value&&!s.form.enabled){
+      const tip='密钥尚未使用。请先勾选启用，或清空密钥后只保存模型名称。';
+      $('dirty').textContent=tip;
+      $('enabled').focus();
+      return;
+    }
     try{
       if(k==='reload')return window.enterModel29({from:s.fromCloud?'cloud50':''});
       if(k==='provider'){
@@ -170,19 +184,19 @@
           cloud:f.provider!=='ollama'&&f.enabled,key:key?.value||''};
         if(key)key.value='';
         s.saving=true;draw();
-        const d=await ui().call(k==='clear'?'clearModelKey29':'saveModel29',payload);
+        const d=await request(s,k==='clear'?'clearModelKey29':'saveModel29',payload);
         sync(s,d);
         s.note=k==='clear'?'授权已关闭，会话密钥已清除。':'设置已保存，尚未连接服务。';
       }else if(k==='preview'){
-        const preview=await ui().call('previewModelTest29');
+        const preview=await request(s,'previewModelTest29');
         if(!s.dirty&&s===state)s.preview=preview;
       }else if(k==='confirm'&&s.preview&&!s.busy){
         const ticket=s.preview.ticket;
         s.preview=null;s.busy=true;s.note='正在连接，首次加载本机模型可能需要一些时间。';draw();
-        await ui().call('testModel29',{ticket,confirm:true});
+        await request(s,'testModel29',{ticket,confirm:true});
       }else if(k==='cancel'||k==='stop'){
         s.preview=null;s.note=s.busy?'正在停止…':'已取消，未发送。';
-        await ui().call('stopModelTest29');
+        await request(s,'stopModelTest29');
       }
     }catch(e){s.error=e.message;if(k==='confirm')s.busy=false;}
     finally{s.saving=false;if(s===state)draw();}

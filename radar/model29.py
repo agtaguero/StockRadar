@@ -1,5 +1,7 @@
 """Model settings and one-shot connection tests. No network access on load, save or preview."""
 
+import ipaddress
+import math
 import os
 import re
 import secrets
@@ -8,11 +10,13 @@ import time
 import unicodedata
 from collections import deque
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from . import local20, modelprofile50, transport29
 
 JOB = "modelTest29"
-JOBS = {JOB}
+PAPER_JOB = "paperModelTest50"
+JOBS = {JOB, PAPER_JOB}
 OPERATIONS = {
     "model29",
     "saveModel29",
@@ -57,6 +61,9 @@ def setup(db):
         db.execute("""CREATE TABLE IF NOT EXISTS model_settings29(
             id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL, model TEXT NOT NULL,
             endpoint TEXT NOT NULL, auth TEXT NOT NULL, local_enabled INTEGER NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS paper_model50(
+            id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL, model TEXT NOT NULL,
+            endpoint TEXT NOT NULL, auth TEXT NOT NULL CHECK(auth IN ('memory','env')))""")
 
 
 def _settings(provider, model, address, auth):
@@ -85,9 +92,18 @@ def _settings(provider, model, address, auth):
 class _Limits:
     """Share a single generation slot and request budget across tests and AI previews."""
 
+    PER_MINUTE = 6
+
     def __init__(self):
         self.slot = threading.Lock()
         self.starts = deque()
+
+    def wait(self):
+        """Advisory on the scheduler thread. The worker still enforces the limit in __enter__."""
+        starts = self.starts.copy()
+        if len(starts) < self.PER_MINUTE:
+            return 0
+        return max(0, math.ceil(starts[0] + 60 - time.monotonic()))
 
     def __enter__(self):
         if not self.slot.acquire(False):
@@ -95,7 +111,7 @@ class _Limits:
         now = time.monotonic()
         while self.starts and self.starts[0] <= now - 60:
             self.starts.popleft()
-        if len(self.starts) >= 6:
+        if len(self.starts) >= self.PER_MINUTE:
             self.slot.release()
             raise ValueError("每分钟最多请求模型 6 次，请稍后再试")
         self.starts.append(now)
@@ -252,29 +268,60 @@ def generate(
     return answer
 
 
-class Desk:
-    def __init__(self, b):
+def _cloud_address(canonical):
+    """Exclude explicitly local addresses without contacting the network to inspect a name."""
+    url = urlsplit(canonical)
+    host = url.hostname or ""
+    if url.scheme != "https" or not host or host.endswith((".localhost", ".local", ".lan")):
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host and not host.split(".")[-1].isdigit()
+    return address.is_global and not address.is_multicast
+
+
+class _Profile:
+    """One purpose, one revocable credential, one connection-test ticket."""
+
+    def __init__(self, b, limits, *, trading=False):
         self.b = b
-        self._limits = _Limits()
+        self._limits = limits
+        self.trading = trading
+        self.job = PAPER_JOB if trading else JOB
         self._session = _Session()
         self._pending = None
         self.revision = 0
         self.enabled = False
-        self.fields = ("ollama", *_PROVIDERS["ollama"][1:3], "none")
+        self.fields = (
+            ("openai", *_PROVIDERS["openai"][1:3], "memory")
+            if trading
+            else ("ollama", *_PROVIDERS["ollama"][1:3], "none")
+        )
         db = b.core.db.connection
         row = db.execute(
-            "SELECT provider,model,endpoint,auth,local_enabled FROM model_settings29 WHERE id=1"
+            "SELECT provider,model,endpoint,auth,0 FROM paper_model50 WHERE id=1"
+            if trading
+            else "SELECT provider,model,endpoint,auth,local_enabled FROM model_settings29 WHERE id=1"
         ).fetchone()
         if row:
             try:
-                self.fields = _settings(*row[:4])
+                self.fields = self._fields(*row[:4])
                 self.enabled = row[0] == "ollama" and row[4] == 1
             except ValueError:
-                pass  # Invalid saved data falls back to disabled local settings.
+                pass  # An invalid row never enables calls or reuses another profile.
+
+    def _fields(self, *args):
+        fields = _settings(*args)
+        if self.trading and (
+            fields[0] == "ollama" or fields[3] == "none" or not _cloud_address(fields[2])
+        ):
+            raise ValueError("操盘仅支持需要密钥的云端模型，请选择云服务及 HTTPS 地址")
+        return fields
 
     def _revoke(self):
-        if JOB in self.b.jobs:
-            self.b.jobs[JOB].set()
+        if self.job in self.b.jobs:
+            self.b.jobs[self.job].set()
         self._session.revoked.set()
         self._session.secret = ""
         self._session = _Session()
@@ -340,7 +387,7 @@ class Desk:
             raise ValueError("请确认是否启用模型")
         if provider != "ollama" and enabled and x.get("cloud") is not True:
             raise ValueError("请先授权本次会话使用云端或兼容 API")
-        fields = _settings(
+        fields = self._fields(
             provider,
             x.get("model"),
             x.get("endpoint", _PROVIDERS[provider][2]),
@@ -370,11 +417,18 @@ class Desk:
                 raise ValueError("请勿将密钥填写在模型名或服务地址中")
         db = self.b.core.db.connection
         with db:
-            db.execute(
-                """INSERT OR REPLACE INTO model_settings29
-                (id,provider,model,endpoint,auth,local_enabled) VALUES(1,?,?,?,?,?)""",
-                (*fields, int(provider == "ollama" and enabled)),
-            )
+            if self.trading:
+                db.execute(
+                    """INSERT OR REPLACE INTO paper_model50
+                    (id,provider,model,endpoint,auth) VALUES(1,?,?,?,?)""",
+                    fields,
+                )
+            else:
+                db.execute(
+                    """INSERT OR REPLACE INTO model_settings29
+                    (id,provider,model,endpoint,auth,local_enabled) VALUES(1,?,?,?,?,?)""",
+                    (*fields, int(provider == "ollama" and enabled)),
+                )
         self._revoke()
         self.fields, self.enabled = fields, enabled
         if enabled and auth == "memory":
@@ -384,10 +438,12 @@ class Desk:
         b = self.b
         if not isinstance(x, dict) or op not in OPERATIONS:
             raise ValueError("请检查模型设置操作")
+        if self.trading and b.core.mode != "live":
+            raise ValueError("请先切换到联网行情，再设置操盘模型")
         if op == "stopModelTest29":
             self._pending = None
-            if JOB in b.jobs:
-                b.jobs[JOB].set()
+            if self.job in b.jobs:
+                b.jobs[self.job].set()
             return dict(jobs=list(b.jobs))
         if op == "saveModel29":
             self._save(x)
@@ -395,7 +451,7 @@ class Desk:
             self._revoke()
             self.enabled = False
         elif op == "previewModelTest29":
-            if JOB in b.jobs:
+            if self.job in b.jobs:
                 raise ValueError("已有测试进行中")
             config = self.prepare()
             ticket = secrets.token_urlsafe(24)
@@ -418,20 +474,24 @@ class Desk:
                 generate(config, _TEST_SYSTEM, _TEST_USER, cancel)
                 return round(time.monotonic() - started, 2)
 
-            return b.hub.run(JOB, work)
+            return b.hub.run(self.job, work)
         providers = [
-            dict(id=k, name=v[0], model=v[1], endpoint=v[2], env=v[3]) for k, v in _PROVIDERS.items()
+            dict(id=k, name=v[0], model=v[1], endpoint=v[2], env=v[3])
+            for k, v in _PROVIDERS.items()
+            if not self.trading or k != "ollama"
         ]
+        if self.trading:
+            providers.sort(key=lambda p: p["id"] != "openai")
         return dict(
             **self.snapshot(),
             providers=providers,
             suggestions=list(modelprofile50.RATES),
-            busy=JOB in b.jobs,
+            busy=self.job in b.jobs,
         )
 
     def receive(self, name, event, data, token):
         b = self.b
-        if name != JOB or token is not b.jobs.get(name) or event == "progress":
+        if name != self.job or token is not b.jobs.get(name) or event == "progress":
             return
         del b.jobs[name]
         if token.is_set():
@@ -444,4 +504,34 @@ class Desk:
             if key and key in detail:
                 detail = "模型测试未完成，请核对地址和认证设置"
             result = dict(error=detail[:300])
-        b.send(jobs=list(b.jobs), modelTestResult29=result)
+        if self.trading:
+            b.send(jobs=list(b.jobs), paperModelTestResult50=result)
+        else:
+            b.send(jobs=list(b.jobs), modelTestResult29=result)
+
+
+class Desk(_Profile):
+    """Old unscoped clients use research only. Never import credentials into the simulator."""
+
+    def __init__(self, b):
+        limits = _Limits()
+        super().__init__(b, limits)
+        self.paper = _Profile(b, limits, trading=True)
+
+    def request(self, op, x):
+        if isinstance(x, dict) and "purpose" in x:
+            if x["purpose"] != "cloud50":
+                raise ValueError("请检查模型设置用途")
+            return self.paper.request(op, x)
+        return super().request(op, x)
+
+    def receive(self, name, event, data, token):
+        if name == PAPER_JOB:
+            return self.paper.receive(name, event, data, token)
+        return super().receive(name, event, data, token)
+
+    def detach(self):
+        for profile in (self, self.paper):
+            profile._revoke()
+            if profile.fields[0] != "ollama":
+                profile.enabled = False

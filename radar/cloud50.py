@@ -179,7 +179,7 @@ def _next_check(retry):
     return f"{retry[11:]} 后再检查"
 
 
-def _caption(s, t):
+def _caption(s, t, throttle=0):
     if s["status"] != "running":
         return s["message"]
     day = s["today"]
@@ -219,6 +219,8 @@ def _caption(s, t):
     scan = s["scan"]
     if _incomplete(scan):
         caption = f"云端初选已完成 {scan['index']} / {scan['parts']} 批"
+        if throttle:
+            return caption + f" · 本机每分钟请求已满，约 {throttle} 秒后再检查"
         if _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"]):
             ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=pilot50.gap(s["config"]))
             caption += " · 下一批最早 " + ready.strftime("%H:%M:%S")
@@ -236,6 +238,8 @@ def _caption(s, t):
         return f"模型安排 {s['decisionDue'][11:]} 后复查，限连续交易时段"
     if scan.get("completed") and not s["candidates"] and not s["book"]["holdings"]:
         return "等待空仓重新扫描" if s["rescan"] else "整轮未入围，今天只跟踪指数"
+    if throttle:
+        return f"本机每分钟请求已满，约 {throttle} 秒后再检查"
     return "等待本次行情或模型判断"
 
 
@@ -263,7 +267,7 @@ class Desk:
 
     @property
     def models(self):
-        return self.b.plus.desks[model29]
+        return self.b.plus.desks[model29].paper
 
     def _reset(self):
         self.parts = []
@@ -477,7 +481,7 @@ class Desk:
             session=audit50.view(s, curve=x.get("curve", bool(s and s["weekly"])) is True),
             contrasts=contrast50.summary(self.db, s["id"]) if s else None,
             parameters=modelprofile50.hints(s["model"]) if s else None,
-            caption=_caption(s, t) if s else "",
+            caption=_caption(s, t, self.auth.limits.wait() if self.auth else 0) if s else "",
             history=audit50.sessions(self.db, x.get("roundPage", 1)),
             journal=audit50.journal(self.db, s["id"], x.get("page", 1), x.get("category", "all"))
             if s
@@ -653,6 +657,7 @@ class Desk:
             or s["today"]["callsLeft"] <= 0
             or bool(usage50.stop(s))
             or self.auth.limits.slot.locked()
+            or self.auth.limits.wait() > 0
         )
 
     def _call(self, s, t, kind, packet, **meta):

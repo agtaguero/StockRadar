@@ -990,6 +990,36 @@ class Integration(unittest.TestCase):
         self.assertNotIn(PRIVATE, dump(s))
         self.assertNotIn(SECRET, dump(s))
 
+    def test_manual_rate_limit_keeps_the_next_order_budget_and_quotes(self):
+        clock = SimpleNamespace(monotonic=lambda: self.now.timestamp())
+        self.patch(model29, "time", clock)
+        self.configure()
+        research = self.b.plus.desks[model29]
+        research.request("saveModel29", dict(provider="ollama", enabled=True, model="demo:8b"))
+        limits = research.prepare().limits
+        for _ in range(limits.PER_MINUTE):
+            with limits:
+                pass
+        self.start()
+        self.b.drain()
+        self.assertIs(self.d.auth.limits, limits)
+        for step in (15, 15, 15, 14):
+            self.now += timedelta(seconds=step)
+            self.d.poll(self.now)
+            self.b.drain()
+            state = audit50.read(self.db)
+            self.assertEqual(state["serial"], 0)
+            self.assertEqual(state["today"]["calls"], 0)
+            self.assertEqual(self.b.requests, [])
+        self.assertIn("每分钟请求已满", self.d.page()["caption"])
+        self.assertGreater(state["today"]["frames"], 0)
+        self.assertEqual(limits.wait(), 1)
+        self.now += timedelta(seconds=1)
+        self.d.poll(self.now)
+        self.b.drain()
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertEqual(audit50.read(self.db)["today"]["calls"], 1)
+
     def test_rate_and_budget_stop_before_new_call(self):
         self.wait = True
         self.start(dict(config={"requests": 10}))

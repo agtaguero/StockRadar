@@ -34,7 +34,7 @@
     '每个交易日分批初选，统一复核候选与所有虚拟持仓的最新行情。模型可空仓，安排 2–60 分钟后复查。刷新报价不等于调用模型。达到请求上限后只跟踪估值。',
     '只在连续交易时段接受委托。成交需决策后 120 秒内的新报价，价格偏离超过 2.5% 时拒单。检查本地黑名单、停牌、涨跌停、最小申报量、T+1 和可用现金。不可重复加仓，卖出按全仓处理。',
     costs+'成交股数不超过当日累计成交量的 1%。免费快照可能延迟，无法反映排队与真实成交深度。',
-    '按北京时间运行，14:50 起新建实验从下个交易日开始。保持应用打开或驻留托盘。退出、切换行情库或更改模型后须重新授权。暂停不延长实验，不追补错过的交易。',
+    '按北京时间运行，14:50 起新建实验从下个交易日开始。保持应用打开或驻留托盘。退出、锁定、切换行情库或更改操盘模型后须重新授权。暂停不延长实验，不追补错过的交易。',
     '期末以最新可用价格估值，不强行卖出。单周结果不足以判断模型长期能力。仅供模拟研究，无券商接口。'
   ]));
   function timeline(dates,done=[],current=''){
@@ -140,7 +140,7 @@
     const headline=`<div class="c50-title"><div>${status('独立模拟账户','good')}${status('沪深 A 股')}${status('5 个交易日')}</div>
       <h2>让云端模型独立操盘一周</h2>
       <p>模型从全市场挑选候选，自主决定买卖、仓位和复查时间。每次判断保留理由、风险和当时的数据。</p></div>`;
-    const explainer=`<div class="c50-steps">${numbered(1,'连接云端模型','选择 OpenAI 等服务并启用')}
+    const explainer=`<div class="c50-steps">${numbered(1,'连接云端模型','独立配置 OpenAI 等云服务')}
       ${numbered(2,'核对预算与授权','仅本轮可自动调用，随时暂停')}
       ${numbered(3,'回看判断与盈亏','对比沪深 300，逐笔查验依据')}</div>`;
     const hero=block('',`<div class="c50-cover">${headline}<div class="c50-principal">
@@ -229,7 +229,7 @@
       (s.confirm?warn('将撤销未成交的委托，按最后可用估值生成提前结束报告，无法继续本轮。')+
         line(btn('cancel','继续本轮','btn')+btn('end','确认提前结束','danger')):'')+
       kpis+(r.comparisonIssue?note(r.comparisonIssue):'')+activity(d)+timeline(a.dates,a.daily,playing&&a.today.day===d.now.slice(0,10)?a.today.day:'')+
-      line(tabs('section',sections,s.tab),btn('sync','刷新','link','',false,'refresh')+btn('archives','实验档案','link')),
+      line(tabs('section',sections,s.tab),btn('sync','刷新','link','',false,'refresh')+btn('archives','实验档案','link')+setupModel('操盘模型')),
       '','w50 c50-hero');
   }
   function proof(items=[],compact=false){

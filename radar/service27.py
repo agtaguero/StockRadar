@@ -114,6 +114,7 @@ class Desk:
         self.b = b
         self.desks = {m: m.Desk(b) for m in DESKS}
         self.task = None
+        self.reset_models = False
 
     def attach(self):
         self.desks[work50].attach()
@@ -121,11 +122,20 @@ class Desk:
         self.desks[quant47].attach()
         self.desks[focus34].attach()
         self.desks[collector41].attach()
+        if self.reset_models:
+            self.reset_models = False
+            self.b.send(modelReset50=True)
 
     def detach(self, switch=False):
         self.desks[work50].detach()
         self.desks[practice50].detach()
         self.desks[cloud50].detach()
+        self.desks[cloud50].refresh_on_attach = True
+        self.desks[model29].detach()
+        self.desks[assistant29].preview = None
+        if assistant29.MODEL in self.b.jobs:
+            self.b.jobs[assistant29.MODEL].set()
+        self.reset_models = True
         self.desks[quant47].detach()
         self.desks[focus34].detach(switch)
         self.desks[collector41].detach(switch)
@@ -181,7 +191,11 @@ class Desk:
         for m, desk in self.desks.items():
             if op in m.OPERATIONS:
                 result = desk.request(op, x)
-                if m is model29 and op in ("saveModel29", "clearModelKey29"):
+                if (
+                    m is model29
+                    and x.get("purpose") == "cloud50"
+                    and op in ("saveModel29", "clearModelKey29")
+                ):
                     self.desks[cloud50].invalidated()
                 return result
         if op in alerts26.OPERATIONS:

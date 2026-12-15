@@ -291,7 +291,7 @@
       window.updates46.sidebar();
     }
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
-    $('title').textContent = pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
+    $('title').textContent = modelOrigin==='cloud50'?'操盘模型设置':pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
     $('query').disabled=isolated;
@@ -851,6 +851,8 @@
  <div class="line"><h3>收盘后归档</h3>${btn('nav','自动维护','btn','schedule31','schedule31')}</div>
  <p class="help">默认关闭。开启后，运行中的联网库会在交易日收盘后更新所选范围。${btn('nav','查看覆盖日历','link','','calendar31')}</p>
  <div class="line"><h3>AI 投研助手</h3>${btn('nav','模型设置','btn','model29','model29')}</div><p class="help">云端默认关闭。调用模型前会显示请求内容和目标。持仓及日志摘要可能含个人财务数据，请核对后决定是否发送。</p>
+ ${live()?`<div class="line"><h3>云端 AI 操盘</h3>${btn('cloudSettings50','操盘模型','btn','cloud50')}</div>
+ <p class="help">独立配置，研究助手无法使用这里的会话密钥。保存设置不会发起模型请求。切换或关闭操盘模型会暂停当前实验。</p>`:''}
  <div class="line"><span>已载入股票</span><span>${stocks.length} 只</span></div>
  <div class="line"><span>参与评分</span><span>${new Set(D.signals.map(s=>s.code)).size} 只</span></div>
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
@@ -1181,6 +1183,7 @@
       case 'mode':
         return popup(el.getBoundingClientRect(), ['demo', 'live'].map(k => btn('switch', (k === 'demo' ?
           '模拟行情 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
+      case 'cloudSettings50':if(live())return navigate('model29',{from:'cloud50'});return;
       case 'switchDesk50':
         if(live()||!el.closest('main')||!['market50','profile50','ideas50','review50','cloud50'].includes(page))return;
         return handle('switch','live',el);
