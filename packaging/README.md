@@ -115,9 +115,12 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 .venv/bin/python -B -u tests/soak_cloud50.py
 .venv/bin/python -B -u tests/soak_desktop50.py --speed 1 --days 1
 .venv/bin/python -B -u tests/soak_transport50.py --speed 24 --days 5
+.venv/bin/python -B -u tests/soak_ledger50.py --count 100
 ```
 
 第二条测试按正常速度约六小时，第三条按 24 倍速约 75 分钟。系统繁忙时可以改小倍速，给数据库和页面留出处理时间。第三条只允许连接进程内的 HTTPS 回环服务，轮换普通和分块传输。按日检查 5,210 只样本、模拟成交、请求计数、测试用量、自动收盘与第五日周报。输出中的时间进度按模拟交易日，轮询与页面往返延迟按实际毫秒。不能用测试盈亏、测试用量或受控响应推断真实模型的能力、费用和时延。
+
+第四条仅用内存数据库，按整数分、十进制费率和独立的买入批次队列核算合成账本。针对普通周及跨休市的五个交易日，轮流启用分批调仓。核对成交、拒单总数、回撤、费用、每日归因、周报和匿名练习的原始依据。出现差异时按输出中的 `--start` 和 `--count 1` 重现。不要使用 Python 的 `-O` 参数。
 
 ## 4.7.1 中文输入与股票选择验证
 
