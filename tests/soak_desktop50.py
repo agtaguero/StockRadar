@@ -4,6 +4,7 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_desktop50.py
 The default uses real time from 09:10 until 15:10 (six elapsed hours).
 Use --speed 24 for a roughly fifteen-minute engineering check. Accelerated runs
 keep the real Qt thread, worker pool and widget but scale polling and feed delays.
+Add --days 5 to cover Monday to Friday. Non-trading nights are skipped.
 """
 
 import argparse
@@ -23,7 +24,7 @@ from unittest.mock import patch
 from desktop_kit import Core, QApplication, QTimer, Window
 from opening_samples461 import wire
 from soak_cloud50 import Week
-from test_cloud50 import DAY, SECRET, SYMBOLS, at, directory, frame
+from test_cloud50 import SECRET, SYMBOLS, at, frame
 from test_daily50 import report, series
 
 import main
@@ -33,11 +34,13 @@ from radar import (
     core,
     feeds,
     flow50,
+    listings50,
     market50,
     model29,
     research50,
     scout50,
     timing,
+    trading,
     transport29,
     work50,
 )
@@ -68,7 +71,14 @@ def ms(values):
 
 
 class Trial:
-    def __init__(self, speed):
+    def __init__(self, speed, days=1):
+        self.days = days
+        # A 60x fast-forward leaves only five real seconds between the scheduled
+        # review and the end. Network delays scale, but SQLite, parsing and Qt do
+        # not. Keep at least 18 seconds for the full review before skipping night.
+        extra = max(0, 18 * speed - 300)
+        self.period = 21600 + extra
+        self.end = END + timedelta(days=days - 1, seconds=extra)
         self.speed = speed
         self.start = None
         self.model = Week()
@@ -88,7 +98,9 @@ class Trial:
         return (time.monotonic() - self.start) * self.speed if self.start else 0
 
     def now(self):
-        return START + timedelta(seconds=self.elapsed())
+        elapsed = self.elapsed()
+        index = min(int(elapsed // self.period), self.days - 1)
+        return START + timedelta(days=index, seconds=elapsed - index * self.period)
 
     def delay(self, seconds):
         time.sleep(seconds / self.speed)
@@ -97,7 +109,9 @@ class Trial:
         if url.startswith(feeds._QUOTES[0]):
             t = self.now()
             return "".join(
-                wire(s, t.strftime("%H:%M:%S"), matched=t.minute >= 25, prev="10.00")
+                wire(s, t.strftime("%H:%M:%S"), matched=t.minute >= 25, prev="10.00").replace(
+                    "20261214", t.strftime("%Y%m%d")
+                )
                 for s in url.split("=")[-1].split(",")
             )
         self.outside.append("HTTP")
@@ -107,10 +121,23 @@ class Trial:
         batch = Week()
         batch.t = t
         data = list(batch.quotes(codes))
-        if t.hour >= 15:
-            for row in data:
-                row.update(price=10.3, high=10.35, low=9.8, time=DAY + " 15:00:00")
+        for row in data:
+            row.update(high=10.35, low=9.75, amount=10 * row["volume"])
+            if t.hour >= 15:
+                row.update(price=10, time=str(t.date()) + " 15:00:00")
         return data
+
+    def history(self, c, *args, **kw):
+        rows = series(c, 110)
+        day = self.now().date()
+        if self.now().hour < 15:
+            day = trading.previous_session(day)
+        for bar in reversed(rows):
+            bar["date"] = str(day)
+            if day >= START.date():
+                bar.update(open=10, close=10, high=10.35, low=9.75)
+            day = trading.previous_session(day)
+        return rows
 
     def sweep(self, catalogue, token, progress, preview=None):
         started = market50.stamp(self.now())
@@ -121,16 +148,22 @@ class Trial:
         t = self.now()
         result = frame(t)
         result.update(
+            source=listings50.SOURCE,
             started=started,
             phase=timing.phase(t),
             quotes={q["code"]: q for q in self.prices([*SYMBOLS, *market50.BENCHMARKS], t)},
         )
+        # Keep the initial comparison neutral, then let subsequent quotes vary.
+        for q in result["quotes"].values():
+            q["price"] = 10.0
         return result
 
     def discover(self, previous, local, token, progress):
         if token.wait(35 / self.speed):
             raise InterruptedError
-        return directory(self.now())
+        fixture = Week()
+        fixture.t = self.now()
+        return fixture.directory()
 
     def reply(self, address, key, payload, cancel):
         self.model.t = self.now()
@@ -154,7 +187,7 @@ class Trial:
             (market50, "discover", self.discover),
             (market50, "fetch", self.sweep),
             (feeds, "fetch_quotes", lookup),
-            (feeds, "fetch_history", lambda c, *a, **kw: series(c, 110)),
+            (feeds, "fetch_history", self.history),
             (feeds, "fetch_intraday", lambda c: []),
             (feeds, "_get", self.quote_wire),
             (flow50, "_batch", lambda codes: []),
@@ -173,11 +206,12 @@ class Trial:
         self.desk = b.plus.desks[cloud50]
         self.work = b.plus.desks[work50]
         self.work.request("schedule50", dict(enabled=True, network=True))
+        self.work.request("visibleRate50", dict(seconds=5))
         self.desk.models.request(
             "saveModel29",
-            dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET),
+            dict(provider="openai", model="gpt-6-luna", enabled=True, cloud=True, key=SECRET),
         )
-        ticket = self.desk.request("previewCloud50", {})
+        ticket = self.desk.request("previewCloud50", dict(config=dict(strictCoverage=1)))
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
         b.timer.start(round(5000 / self.speed))
         print("start", self.now(), "x", self.speed, flush=True)
@@ -215,13 +249,14 @@ class Trial:
             self.hidden,
             flush=True,
         )
-        assert session["status"] == "running", session["message"]
-        if self.now() < END:
+        assert session["status"] in ("running", "finished"), session["message"]
+        assert session["status"] == "running" or len(session["daily"]) == 5
+        if self.now() < self.end:
             return
         assert not self.outside, self.outside
         assert self.pages >= {"home", "cloud50", "market50"} and self.pings > 10
-        assert len(session["daily"]) == 1, session["message"]
-        day = session["daily"][0]
+        assert len(session["daily"]) == self.days, session["message"]
+        day = session["daily"][-1]
         print(
             "summary",
             {
@@ -241,10 +276,25 @@ class Trial:
             },
             flush=True,
         )
-        assert day["day"] == DAY and not (day["errors"] or day["gaps"] or day["rejected"])
-        assert day["buys"] == 5 and self.model.scanned == day["maxSeen"] == len(SYMBOLS)
-        assert 20 <= day["calls"] == day["reports"] == self.model.calls <= 36
-        assert self.work.card["day"] == DAY and self.work.card["n"] >= len(SYMBOLS)
+        for i, item in enumerate(session["daily"]):
+            assert item["day"] == session["dates"][i] and not (
+                item["errors"] or item["gaps"] or item["rejected"]
+            ), item["notes"]
+            assert item["buys"] == 5 and item["sells"] == (5 if i else 0)
+            assert 20 <= item["calls"] == item["reports"] <= 36
+            assert item["maxSeen"] == len(SYMBOLS)
+            covered = self.desk.db.execute(
+                "SELECT max(n) FROM closes50 WHERE day=?", (item["day"],)
+            ).fetchone()[0]
+            assert covered and covered >= len(SYMBOLS), (item["day"], covered, self.work.plan)
+        assert self.model.scanned == len(SYMBOLS) * self.days
+        assert self.model.calls == sum(x["calls"] for x in session["daily"])
+        assert bool(session["weekly"]) == (self.days == 5)
+        if session["weekly"]:
+            assert session["status"] == "finished" and self.desk.auth is None
+            assert len(session["book"]["trades"]) == 45 and not session["pending"]
+            assert len(self.desk.page()["contrasts"]["rows"]) == 5
+        assert self.work.card["day"] == day["day"] and self.work.card["n"] >= len(SYMBOLS)
         assert self.work.plan["status"] == "done" and self.paused
         assert not self.problem, self.problem
         self.success = True
@@ -259,7 +309,7 @@ class Trial:
             return
         elapsed = self.elapsed()
         mark = int(elapsed // 900)
-        if self.mark != mark or self.now() >= END:
+        if self.mark != mark or self.now() >= self.end:
             self.mark = mark
             self.check()
             if self.success:
@@ -351,7 +401,7 @@ class Trial:
             timer = QTimer(self.win)
             timer.timeout.connect(self.probe)
             timer.start(max(500, round(5000 / self.speed)))
-            QTimer.singleShot(round(21600000 / self.speed) + 50000, self.win.quit)
+            QTimer.singleShot(round(self.days * self.period * 1000 / self.speed) + 50000, self.win.quit)
             app.exec()
             assert self.success and not self.problem, self.problem or "session did not complete"
 
@@ -359,5 +409,7 @@ class Trial:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speed", type=int, default=1, choices=range(1, 61))
+    parser.add_argument("--days", type=int, default=1, choices=(1, 2, 5))
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Trial(parser.parse_args().speed).run(Path(tmp))
+        Trial(args.speed, args.days).run(Path(tmp))
