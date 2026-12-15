@@ -11,6 +11,7 @@ from . import (
     paper50,
     pilot50,
     quality30,
+    score50,
     scout50,
     session47,
     timing,
@@ -475,6 +476,8 @@ class Desk:
             return
         codes = set(s["book"]["holdings"])
         codes.update(o["code"] for o in s["pending"])
+        if session47.window(t) == "close":
+            codes.update(score50.needs(s) - set(s["today"]["closes"]))
         if decision:
             codes.update(p["code"] for p in s["candidates"])
         self.last_tick = t
@@ -568,7 +571,7 @@ class Desk:
                 if name in self.tasks and self.tasks[name][2] != period:
                     self._cancel(name)
             if period == "close":
-                missing = (set(s["book"]["holdings"]) | {INDEX}) - set(day["closes"])
+                missing = (set(s["book"]["holdings"]) | {INDEX} | score50.needs(s)) - set(day["closes"])
                 if not missing and s["lastClose"]:
                     paper50.roll(s, t, confirmed=True)
                     self._commit(s)

@@ -36,6 +36,7 @@ from radar import (
     pool32,
     quality30,
     quant47,
+    report50,
     safety41,
     scanner,
     schedule31,
@@ -769,20 +770,26 @@ class Bridge(QObject):
                 self.services.daily(now())
                 state["jobs"] = list(self.jobs)
                 return encode(state)
-            if op == "exportQuant47":
-                owner = self.plus.desks[quant47]
-                report = owner.report(x.get("id"), True)
+            if op in ("exportQuant47", "exportCloud50"):
+                cloud = op == "exportCloud50"
+                desk = cloud50 if cloud else quant47
+                owner = self.plus.desks[desk]
+                key = x.get("id")
+                report = report50.report(owner.db, key) if cloud else owner.report(key, True)
+                prefix = f"云端模拟-第{key}轮" if cloud else "模拟复盘"
                 path, _ = QFileDialog.getSaveFileName(
                     self.window,
                     "导出虚拟账户与策略复盘",
-                    f"StockRadar-模拟复盘-{report['day']}.md",
+                    f"StockRadar-{prefix}-{report['day']}.md",
                     "Markdown (*.md)",
                 )
                 if not path:
                     return encode(dict(cancelled=True))
                 if not Path(path).suffix:
                     path += ".md"
-                if self.plus.desks[quant47] is not owner or getattr(guard, "locked", False) is True:
+                    if Path(path).exists():
+                        raise ValueError("同名文件已存在，请另选名称")
+                if self.plus.desks[desk] is not owner or getattr(guard, "locked", False) is True:
                     raise ValueError("当前行情库或锁定状态已变化")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="已导出本轮复盘与逐笔记录"))

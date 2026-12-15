@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from . import execution16, ledger47, mood, pilot50, session47
+from . import execution16, ledger47, mood, pilot50, score50, session47
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -122,8 +122,20 @@ def _closing(s, t):
         notes.append("沪深 300 缺确认收盘")
     if s["scan"] and s["scan"]["index"] < s["scan"]["parts"]:
         notes.append("本轮全市场初选未完成")
+    choice, comparisons = score50.score(s)
+    if choice and comparisons:
+        event(
+            s,
+            t,
+            "compare",
+            f"{day} 首次判断 · 核对 {len(comparisons)} 只候选收盘表现",
+            number=choice["number"],
+            choice=choice,
+            rows=comparisons,
+        )
     result.update(
         today,
+        choice=choice,
         change=result["pnl"] - prev,
         notes=notes,
         held=len(book["holdings"]),
@@ -323,6 +335,7 @@ def accept(s, decision, packet, t):
             or session47.window(tick) != "live"
         ):
             raise ValueError("决策返回时行情已过期，需要重新观察")
+    score50.freeze(s, packet, decision, t)
     day["decisions"] += 1
     day["waits"] += int(not decision["orders"])
     day["orders"] += len(decision["orders"])

@@ -2,7 +2,7 @@
 
 import json
 
-from . import paper50, pilot50
+from . import paper50, pilot50, score50
 from .market50 import dump
 
 
@@ -16,6 +16,9 @@ def setup(db):
         db.execute("""CREATE TABLE IF NOT EXISTS evidence50 (
            id INTEGER PRIMARY KEY, owner INTEGER NOT NULL, time TEXT NOT NULL, kind TEXT NOT NULL,
            number INTEGER, heading TEXT NOT NULL, body TEXT NOT NULL)""")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS scores50 (owner INTEGER PRIMARY KEY, summary TEXT NOT NULL)"
+        )
         db.execute("CREATE INDEX IF NOT EXISTS trail50 ON evidence50(owner,id)")
         db.execute("CREATE INDEX IF NOT EXISTS trace50 ON evidence50(owner,number)")
 
@@ -44,7 +47,8 @@ def read(db, key=None, *, active=False):
 
 def save(db, s):
     """Commit the book and its evidence in one transaction. Never acknowledge a torn write."""
-    pnl = paper50.summary(s)["pnl"]
+    result = paper50.summary(s)
+    pnl = result["pnl"]
     body = dump({k: v for k, v in s.items() if k not in ("id", "revision", "_events")})
     with db:
         if "id" in s:
@@ -61,6 +65,10 @@ def save(db, s):
                 "INSERT INTO experiments50(revision,status,first,last,pnl,body) VALUES(1,?,?,?,?,?)",
                 (s["status"], s["dates"][0], s["dates"][-1], pnl, body),
             ).lastrowid
+        db.execute(
+            "INSERT OR REPLACE INTO scores50(owner,summary) VALUES(?,?)",
+            (key, dump(score50.compact(s, result))),
+        )
         for e in s.get("_events", []):
             n = e.get("number") or e.get("order", {}).get("number") or e.get("trade", {}).get("decision")
             db.execute(
@@ -79,9 +87,10 @@ def sessions(db, page=1):
         total=total,
         page=at,
         rows=[
-            dict(id=i, status=status, first=a, last=b, pnl=pnl)
-            for i, status, a, b, pnl in db.execute(
-                "SELECT id,status,first,last,pnl FROM experiments50 ORDER BY id DESC LIMIT 20 OFFSET ?",
+            dict(id=i, status=status, first=a, last=b, pnl=pnl, **json.loads(summary or "{}"))
+            for i, status, a, b, pnl, summary in db.execute(
+                """SELECT id,status,first,last,pnl,summary FROM experiments50
+                   LEFT JOIN scores50 ON scores50.owner=experiments50.id ORDER BY id DESC LIMIT 20 OFFSET ?""",
                 ((at - 1) * 20,),
             )
         ],
@@ -96,7 +105,7 @@ def journal(db, key, page=1, category="all"):
         "market": " AND kind IN ('scan','scout','coverage','enrich')",
         "calls": " AND kind='request'",
         "issues": " AND kind IN ('error','reject','pause','expire','gap')",
-        "reports": " AND kind IN ('close','finish','end')",
+        "reports": " AND kind IN ('close','finish','end','compare')",
     }
     if not isinstance(category, str) or category not in filters:
         raise ValueError("请选择记录类型")
@@ -118,7 +127,12 @@ def journal(db, key, page=1, category="all"):
 
 def detail(db, x):
     key, event = _id(x.get("id")), x.get("event")
-    if event is not None:
+    if "comparison" in x:
+        found = db.execute(
+            "SELECT id,number,body FROM evidence50 WHERE owner=? AND number=? AND kind='compare'",
+            (key, _id(x["comparison"])),
+        ).fetchone()
+    elif event is not None:
         found = db.execute(
             "SELECT id,number,body FROM evidence50 WHERE owner=? AND id=?", (key, _id(event))
         ).fetchone()

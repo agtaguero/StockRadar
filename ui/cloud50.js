@@ -8,7 +8,7 @@
   const category={all:'全部',trades:'决策与成交',market:'全市场初选',calls:'云端请求',issues:'异常',reports:'结算'};
   const kinds={start:'启动',consent:'本轮授权',scan:'全市场',request:'发起请求',scout:'初选判断',coverage:'覆盖情况',
     enrich:'补充资料',empty:'空仓',pause:'暂停',resume:'恢复',expire:'超时',decision:'模型判断',error:'异常',gap:'间断',
-    fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
+    compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
   const kind=k=>status(kinds[k]||k,['error','reject','pause','expire','gap'].includes(k)?'wait':['fill','decision','finish'].includes(k)?'good':'');
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
   const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限'};
@@ -48,9 +48,12 @@
   function history(s){
     const h=s.data.history;
     if(!h.total)return '';
-    const body=table(['实验','首日','计划末日','状态','盈亏 / 元','操作'],
-      h.rows.map(x=>['第 '+x.id+' 轮',e(x.first),e(x.last),stateTag(x.status),pnl(x.pnl),
-        btn('round',x.id===s.data.session?.id&&!s.creating?'当前查看':'查看','link',x.id,x.id===s.data.session?.id&&!s.creating)]))+
+    const body=note('按独立实验比较，时间和本金可能不同。超额为相对沪深 300 的百分点。覆盖统计只计已结算日。')+
+      table(['轮次与模型','计划日期','状态与覆盖','净收益','超额 / 点','最大回撤','费用与成交','本金 / 元'],
+      h.rows.map(x=>[
+        btn('round','第 '+x.id+' 轮 · '+(x.id===s.data.session?.id&&!s.creating?'返回':'查看'),'link',x.id)+note(x.model||'—'),
+        e(x.first)+note('至 '+x.last),stateTag(x.status)+note(`${x.days||0} 日结算 · ${x.observed||0} 日决策 · ${x.gaps||0} 日有缺口`),
+        delta(x.rate)+note(x.pnl==null?'—':fen(x.pnl)+' 元'),delta(x.excess,''),percent(x.drawdown),fen(x.fees)+note((x.count||0)+' 笔'),fmt(x.capital)]))+
       (h.total>20?pager('history',h.page,Math.ceil(h.total/20),h.total):'');
     return block('实验档案',body,note(`共 ${fmt(h.total)} 轮 · 各轮独立核算`),'w50');
   }
@@ -192,6 +195,16 @@
          ${kind(r.kind)}<span><small>${e(r.time)}${r.number?'　#'+r.number:''}</small>${e(r.text)}</span>${icon('right',16)}</button>`).join('')}</div>`:empty('本类暂无记录'))+
       pager('journal',j.page,j.pages,j.total),note('点击一条记录，核对相关的报价、判断与执行结果。'),'w50');
   }
+  const compareNote='首次有效判断时尚未持有的候选，按买入意向分组，含拒单。比较从提供给模型的报价到确认收盘的等权涨跌，不含费用和滑点。缺数或任一组为空时不计算差值。';
+  function comparison(c,rows){
+    const group=g=>g.total?delta(g.rate)+note(`${g.count} / ${g.total} 只有收盘，${g.up} 只上涨`):note('无样本');
+    return table(['首次判断','有买入意向','未选入','差值 / 百分点','依据'],c.map(x=>[
+      e(x.now),group(x.buy),group(x.other),delta(x.difference,''),x.buy.total+x.other.total?
+       (rows?viewNumber(x.number):btn('compare','逐股核对','link',x.number)):viewNumber(x.number)]))+note(compareNote)+
+      (rows?table(['股票','买入意向','判断前报价','样本时间','收盘价','涨跌幅','来源与确认时间'],
+        rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
+         x.close?e(x.source)+note(x.priceTime):note('缺确认收盘')])):'');
+  }
   function trail(d){
     const k=d.item,t=k.trade,o=k.order;
     let body='';
@@ -202,10 +215,11 @@
       line(note('原始判断 · '+t.decided+'　决策样本 · '+t.sample+'　报价 '+n(t.proposal)))+text(t.reason)+proof(t.evidence)+
       note('风险 · '+t.risk)+note(`佣金 ${fen(t.commission)} 元 · 印花税 ${fen(t.stamp)} 元 · 过户费 ${fen(t.transfer)} 元 · 滑点 ${fen(t.slippage)} 元`);
     if(k.scan)body+=coverage(k.scan);
+    if(k.choice)body+=comparison([k.choice],k.rows);
     const links=d.links.map(x=>btn('event',(kinds[x.kind]||x.kind)+' · '+x.time.slice(11),'btn',x.id));
     const related=links.length?line(note('同一次调用'),links.join('')):'';
     const raw={...k};delete raw.request;
-    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back','返回记录','btn'))+
+    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',k.choice?'返回日报':'返回记录','btn'))+
       text(k.text,'strong')+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
       (k.request?inputs(d,k.request):'');
   }
@@ -258,7 +272,7 @@
     const title=a.status==='ended'?'提前结束报告':'五日复盘';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
       summaryList(w.notes)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
-      status('自动结算','good'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
+      btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
         status('已结算 '+a.daily.length+' / 5 日'),'w50');
     const report=block('逐日对照',table(['交易日','盈亏 / 元','期末权益','累计收益','沪深 300','买 / 卖','费用','有效决策','覆盖'],
       a.daily.map(d=>[e(d.day),pnl(d.change),fen(d.equity),delta(d.rate),delta(d.benchmark),d.buys+' / '+d.sells,fen(d.costs),fmt(d.decisions),
@@ -269,7 +283,9 @@
     const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['平仓胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
       ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+curve(a),
       status('虚拟账户')+status('沪深 300','wait'),'w50');
-    return conclusion+perf+report+(w?attribution(s,w):'');
+    const list=a.daily.map(d=>d.choice).filter(Boolean);
+    const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
+    return conclusion+perf+selection+report+(w?attribution(s,w):'');
   }
   function content(s){
     const d=s.data;
@@ -297,7 +313,11 @@
     view:s=>warn(s.data.fault)+content(s),
     async action(s,a,v){
       const d=s.data,id=d.session?.id;
-      const anchor=()=>requestAnimationFrame(()=>cloud.root()?.querySelector('#c50-body')?.scrollIntoView({block:'start'}));
+      const anchor=()=>requestAnimationFrame(()=>{
+        const main=document.getElementById('main'),target=cloud.root()?.querySelector('#c50-body');
+        if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
+      });
+      if(a==='export'){await api().call('exportCloud50',{id});return false;}
       if(a==='section'){s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;}
       if(a==='cancel'){s.preview=null;s.confirm=false;return;}
       if(a==='archives'){s.archives=!s.archives;s.entry=null;return;}
@@ -326,14 +346,14 @@
         if(result.session.weekly)s.tab='review';
         document.getElementById('main').scrollTop=0;return;
       }
-      if(['event','number','snap'].includes(a)){
-        const key=a==='number'?{number:Number(v)}:{event:a==='event'?Number(v):s.entry.event};
+      if(['event','number','snap','compare'].includes(a)){
+        const key=a==='compare'?{comparison:Number(v)}:a==='number'?{number:Number(v)}:{event:a==='event'?Number(v):s.entry.event};
         s.entry=await api().call('evidence50',{id,...key,page:a==='snap'?Number(v):1});
         s.archives=false;s.confirm=false;
         if(a!=='snap')anchor();
         return;
       }
-      if(a==='back'){s.entry=null;s.tab='journal';anchor();return;}
+      if(a==='back'){s.tab=s.entry?.item?.choice?'review':'journal';s.entry=null;anchor();return;}
       if(a==='history'){s.roundPage=Number(v);s.data.history=await api().call('cloudHistory50',{page:s.roundPage});return;}
       if(a==='journal'||a==='category'){
         if(a==='category')s.filter=v;

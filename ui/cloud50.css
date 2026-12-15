@@ -34,8 +34,12 @@
 #cloud50View .w50-head>div:not(.w50-right) { min-width:min(230px,100%) }
 #cloud50View .sr-stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr)) }
 #cloud50View .sr-stats strong { font-size:clamp(16px,1.75cqw,23px); overflow-wrap:anywhere; line-height:1.4 }
-#cloud50View .c50-hero .sr-stats { row-gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)) }
-#cloud50View .c50-hero .sr-stats>div:nth-child(5) { padding-left:0; border:0 }
+#cloud50View .c50-hero .sr-stats { row-gap:10px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+@container(min-width:676px) and (max-width:1029px) {
+  #cloud50View .c50-hero .sr-stats>div:nth-child(4) { padding-left:0; border:0 }
+  #cloud50View .c50-hero .sr-stats>div:nth-child(5) { padding-left:15px; border-left:1px solid #304363 }
+}
+#cloud50View .sr-table td>.sr-hint { display:block; margin-top:3px }
 @container(min-width:1030px) {
   #cloud50View .c50-hero .sr-stats { grid-template-columns:repeat(6,minmax(0,1fr)) }
   #cloud50View .c50-hero .sr-stats>div:nth-child(5) { padding-left:15px; border-left:1px solid #304363 }

@@ -3,6 +3,8 @@
 import json
 from contextlib import ExitStack
 from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from desktop_kit import QTimer, offline_libraries, run
@@ -91,6 +93,11 @@ def configure(win):
 
 
 with ExitStack() as stack:
+    root = Path(stack.enter_context(TemporaryDirectory()))
+    dest = root / "模拟复盘"
+    save = stack.enter_context(
+        patch.object(main.QFileDialog, "getSaveFileName", return_value=(str(dest), ""))
+    )
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", side_effect=lambda: clock))
     for m, name, fn in [
@@ -149,7 +156,12 @@ await until(()=>visible().includes('五日复盘')&&visible().includes('个股�
 window.testClock50='';const final=await RadarUI.call('cloud50');
 check(final.session.daily.length===5&&final.session.trades.length===2&&!final.authorized,'five days, two fills');
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
-await shot('weekly');await act('archives');await shot('history');
+check(visible().includes('首轮选股对照'),'same-day comparison');
+await shot('weekly');
+await act('compare');check(visible().includes('判断前报价')&&visible().includes('模拟甲'),'see each price');
+await shot('compare');await act('back');await act('export');
+await act('archives');check(visible().includes('最大回撤')&&visible().includes('5 日结算'),'history comparison');
+await shot('history');
 await act('create');await submit('preview');enter('costs',true);await submit('consent');
 await act('askEnd');await act('end');check(visible().includes('提前结束报告'),'early finish');
 await act('archives');await act('round','1');check(visible().includes('五日复盘'),'previous week');
@@ -159,5 +171,20 @@ await shot('archive');
         configure=configure,
         timeout=110000,
     )
+    save.assert_called_once()
+    content = dest.with_suffix(".md").read_text(encoding="utf-8")
+    assert all(
+        t in content
+        for t in (
+            "首",
+            "五日复盘",
+            "评估成交量与振幅",
+            "日内量价可核实",
+            "留意盘中回落",
+            "判断 #",
+            "卖出全部可用股数",
+        )
+    )
+    assert SECRET not in content and "api.openai.com" not in content
     assert len(calls) == 50
     assert sum(len(msg["rows"]) for msg in calls if "part" in msg) == 5 * len(SYMBOLS)

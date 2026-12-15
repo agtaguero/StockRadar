@@ -1,0 +1,188 @@
+"""Offline export of archived cloud experiments. No API settings, raw prompts or personal library."""
+
+import json
+import re
+import unicodedata
+
+from . import audit50, paper50, score50
+from .review47 import money
+
+
+def _clean(text):
+    value = " ".join(str(text).split())
+    value = "".join(c for c in value if not unicodedata.category(c).startswith("C"))
+    value = re.sub(r"(?:https?://|sk-)[^\s]+", "〔已隐藏〕", value, flags=re.I)
+    return value.translate(str.maketrans("<>[]\x60", "＜＞［］｀"))
+
+
+def _pct(n, suffix="%"):
+    return f"{n:+.2f}{suffix}" if n is not None else "缺数据"
+
+
+def _proof(row):
+    return "，".join(f"{e['label']} {e['value']}" for e in row["evidence"])
+
+
+def _compare(c):
+    def label(k):
+        g = c[k]
+        return f"{g['count']}/{g['total']} 只，{_pct(g['rate']) if g['total'] else '无样本'}"
+
+    diff = _pct(c["difference"], " 个百分点") if c["difference"] is not None else "不比较"
+    return f"判断 #{c['number']} · 买入意向 {label('buy')}，未选 {label('other')}，差值 {diff}"
+
+
+def report(db, key):
+    if key is None:
+        raise ValueError("请先选择一轮模拟")
+    s = audit50.read(db, key)
+    if s["status"] not in ("finished", "ended") or not s["weekly"]:
+        raise ValueError("请在实验结算或提前结束后导出")
+    cfg, model, w = s["config"], s["model"], s["weekly"]
+    r = paper50.summary(s)
+    if w["result"] != r:
+        raise ValueError("周报与账本不一致，请检查本地数据")
+    sections = []
+    facts = []
+
+    def section(title):
+        sections.append(dict(title=title, items=[]))
+
+    def item(label, value, note=""):
+        sections[-1]["items"].append(dict(label=_clean(label), value=_clean(value), note=_clean(note)))
+
+    section("实验条件")
+    item("云端模型", f"{model.get('providerName', '')} · {model.get('model', '')}")
+    item(
+        "计划", f"{s['dates'][0]} 至 {s['dates'][-1]}，实际已结算 {w['days']} 天，记录截止 {s['clock']}"
+    )
+    item(
+        "模拟约束",
+        f"起始 {cfg['capital']:,} 元，最多 {cfg['slots']} 只，单只上限 {cfg['maxPct']}%，当日买入次日方可卖出",
+    )
+    item(
+        "每日上限",
+        f"最多 {cfg['requests']} 次请求，{cfg['scans']} 轮全市场初选，单批最多 {cfg['batch']} 只",
+    )
+    t = w["totals"]
+    item(
+        "审计",
+        f"预留 {t['calls']} 次请求，{t['errors']} 次异常，{t['decisions']} 次决策，{t['waits']} 次观望，{t['orders']} 笔委托，{t['rejected']} 笔未执行",
+    )
+    section("收益与风险")
+    item("模拟权益", f"{money(r['equity'])}，现金 {money(r['cash'])}，市值 {money(r['market'])}")
+    item("净盈亏", f"{money(r['pnl'])}，已实现 {money(r['realized'])}，浮动 {money(r['floating'])}")
+    item(
+        "收益率",
+        f"{_pct(r['rate'])}，最大回撤 {r['drawdown']:.2f}%，沪深 300 {_pct(r['benchmark'])}，超额 {_pct(r['excess'], ' 个百分点')}",
+    )
+    if idx := s["index"]:
+        item(
+            "基准区间",
+            f"{idx['since']} 至 {idx['asof']}，{idx['start']} 至 {idx['mark']} 点",
+            idx["source"],
+        )
+    item(
+        "成交",
+        f"{r['count']} 笔，平仓 {r['exits']} 笔，{r['wins']} 胜 {r['losses']} 负，费用 {money(r['fees'])}，滑点 {money(r['slippage'])}",
+    )
+    for note in w["notes"]:
+        item("观察", note)
+    section("逐日结算")
+    if not s["daily"]:
+        item("无结算", "本轮在首日结算前结束")
+    for d in s["daily"]:
+        item(
+            d["day"],
+            f"当日 {money(d['change'])}，权益 {money(d['equity'])}，累计 {_pct(d['rate'])}，沪深 300 累计 {_pct(d['benchmark'])}，买 {d['buys']} 卖 {d['sells']} 笔，费用 {money(d['costs'])}",
+        )
+        item(
+            "盘中覆盖",
+            f"{d['first'] or '无'} 至 {d['last'] or '无'}，{d['frames']} 次采样，最多完成 {d['maxSeen']} 只初选，{d['decisions']} 次决策",
+            "。".join(d["notes"]),
+        )
+        if d.get("choice"):
+            item("首次判断", _compare(d["choice"]))
+    if w["attribution"]:
+        section("个股贡献")
+        for row in w["attribution"]:
+            item(
+                row["code"] + " " + row["name"],
+                f"贡献 {money(row['pnl'])}，已实现 {money(row['realized'])}，浮动 {money(row['floating'])}，费用 {money(row['fees'])}",
+            )
+        for p in s["book"]["holdings"].values():
+            item(
+                "期末持仓 " + p["code"],
+                f"{p['qty']} 股，估值单价 {money(p['mark'])}，{p['source']} · {p['asof']}",
+                s["frozen"].get(p["code"], ""),
+            )
+    section("决策与执行明细")
+    item("口径", score50.RULE)
+    # Read small event kinds, never full untrusted settings or the batches of ~5,000 input rows.
+    for event, body in db.execute(
+        """SELECT id,body FROM evidence50 WHERE owner=? AND
+        kind IN ('decision','empty','fill','reject','pause','resume','compare','error','gap','coverage') ORDER BY id""",
+        (key,),
+    ):
+        e = json.loads(body)
+        kind, when = e["kind"], e["time"]
+        n = e.get("number")
+        if kind == "decision":
+            answer = e["answer"]
+            label = "委托" if answer["orders"] else "观望"
+            item(
+                f"{when} · #{n} {label}",
+                answer["view"],
+                f"风险 {answer['risk']}，建议 {answer['next']} 分钟后再看",
+            )
+            rows = {x["code"]: x for x in e["request"]["rows"]}
+            for o in answer["orders"]:
+                c = o["code"]
+                op = f"买入预算 {o['amount']:,} 元" if o["side"] == "buy" else "卖出全部可用股数"
+                row = rows[c]
+                ref = f"J{event}-{c}"
+                item(f"{c} {row['name']}", f"{op} · {o['why']}", f"个股风险 {o['risk']} · {ref}")
+                facts.append(
+                    dict(
+                        id=ref,
+                        label=c,
+                        value=_clean(_proof(o)),
+                        source=f"判断 #{n} 的实测字段",
+                        day=row["at"],
+                    )
+                )
+        elif kind == "fill":
+            f = e["trade"]
+            result = f"，平仓 {money(f['pnl'])}" if f["pnl"] is not None else ""
+            item(
+                f"{f['time']} · #{f['decision']} {f['side']} {f['code']}",
+                f"{f['qty']} 股，报价 {money(f['quote'])}，成交价 {money(f['price'])}，费用 {money(f['fees'])}，滑点 {money(f['slippage'])}{result}",
+                f"{f['source']}，余额 {money(f['cash'])}",
+            )
+        elif kind == "reject":
+            o = e["order"]
+            item(f"{when} · #{o['number']} {o['code']} 未执行", e["text"])
+        elif kind == "compare":
+            for x in e["rows"]:
+                label = "意向" if x["buy"] else "未选"
+                item(
+                    f"{e['choice']['day']} · #{n} {label} {x['code']}",
+                    f"{x['at'][11:]} 的 {x['start']} 元至收盘 {x['close'] or '缺失'}，{_pct(x['rate'])}",
+                    x["source"],
+                )
+        else:
+            item(when, e["text"])
+    title = "提前结束报告" if s["status"] == "ended" else "五日复盘"
+    return dict(
+        mode="live",
+        title=f"云端 AI 模拟操盘 · 第 {s['id']} 轮 · {title}",
+        subtitle="独立虚拟账本，未连接券商。时间为北京时间。",
+        day=s["clock"][:10],
+        created=s["clock"],
+        sections=sections,
+        facts=facts,
+        warnings=[
+            "依赖免费行情，可能延迟或缺失。成交不模拟盘口排队。未确认价格按各日说明处理。",
+            "原始模型判断仅代表当时意见，可能有误。完整初选与逐笔依据可在本机决策记录核对。",
+        ],
+    )
