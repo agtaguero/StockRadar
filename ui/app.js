@@ -568,7 +568,6 @@
   function home() {
     const experiment=live()&&D.quantBadge47?'<div class="line">'+btn('nav','AI 自动交易 · '+esc(D.quantBadge47),'link','quant47','quant47')+'<small>独立模拟账户</small></div>':'';
     const calendarHint=experiment+(live()&&D.calendar.notice?'<div class="line"><small>'+esc(D.calendar.notice)+'</small>'+more('center17','交易日历')+'</div>':'');
-    const opening=window.opening461.panel();
     // Keep the search fields and drafts mounted across market snapshots.
     if (!$('home471') || $('home471').dataset.mode !== D.mode) {
       const card = (op,title,right,ico) => `<section class="panel home-card" data-home-card="${op}">
@@ -587,11 +586,14 @@
     const wide=hasWide&&(scope.quality!=='已过期'||!stocks.some(validSample))?scope:null;
     const recommendation=D.workBadge50?.close;
     const unloaded=live()&&!stocks.length&&!hasWide&&!recommendation?.n;
+    const firstVisit=unloaded&&D.opening&&!D.opening.rows.some(r=>r.close||r.prev||r.halt||r.matched||r.indicative);
+    const opening=window.opening461.panel(firstVisit);
     $('home471').classList.toggle('home-unloaded',unloaded);
     if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
-      $('homeIntro471').innerHTML=opening ? opening+calendarHint : calendarHint+warn(notice)+window.DeskPrefs50.empty();
+      $('homeIntro471').innerHTML=opening ? opening+calendarHint+(firstVisit?window.DeskPrefs50.empty():'')
+        : calendarHint+warn(notice)+window.DeskPrefs50.empty();
       $('homePicks471').replaceChildren();
       $('homeHeat471').innerHTML=homeFollow(null);
     } else {

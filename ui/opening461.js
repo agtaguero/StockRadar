@@ -16,9 +16,9 @@
     if (r.close) return '上次收盘';
     return r.prev ? '昨收参考' : '待补数据';
   }
-  function reason(board) {
+  function reason(board, firstVisit) {
     const step = board.label;
-    if (step==='盘前') return '展示上一交易日收盘数据。09:15 起进入开盘集合竞价。';
+    if (step==='盘前') return firstVisit?'点击「获取行情」查看上次收盘。09:15 起进入开盘集合竞价。':'展示上一交易日收盘数据。09:15 起进入开盘集合竞价。';
     if (step==='开盘集合竞价') return '买一和卖一同价时显示竞价参考，尚未成交。09:25 撮合。';
     return '仅标注已确认的开盘成交。09:30 起进入连续竞价。';
   }
@@ -41,7 +41,7 @@
       <td class="op461-source">${esc(source||'—')}<small>${esc(stamp)}</small></td>
     </tr>`;
   }
-  function panel() {
+  function panel(firstVisit=false) {
     const {state,esc,btn,icon}=RadarUI;
     const d=state(), board=d.opening;
     if (!board) return '';
@@ -54,15 +54,19 @@
     first=Math.max(0,Math.min(first,Math.floor((kept.length-1)/size)*size));
     const tabs=[['all','全部'],['stocks','个股'],['indices','指数']].map(([id,text])=>
       `<button data-a="op461Filter" data-v="${id}" aria-pressed="${id===filter}">${text}</button>`).join('');
-    return `<section class="panel op461" aria-label="盘前行情">
+    const controls=firstVisit
+      ? (busy?btn('stop','停止更新','btn'):`<small>上次收盘　${esc(board.previous)}${d.calendar.previousVerified?'':'（推算）'}</small>`)
+      : btn('nav','检查行情源','link','activity','center17')+(busy?btn('stop','停止更新','btn'):btn('refresh','获取行情','primary','refresh'));
+    const overview=`<section class="panel op461" aria-label="盘前行情">
       <div class="op461-head">
         <div><h2><i></i>${esc(board.label)}</h2><span>${board.auto?'自动刷新':'手动刷新'}</span></div>
-        <div class="btns">${btn('nav','检查行情源','link','activity','center17')}
-          ${busy?btn('stop','停止更新','btn'):btn('refresh','获取行情','primary','refresh')}</div>
+        <div class="btns">${controls}</div>
       </div>
-      <p class="op461-reason">${esc(reason(board))} 参考数据不触发交易信号。</p>
+      <p class="op461-reason">${esc(reason(board,firstVisit))} 参考数据不触发交易信号。</p>
       <ol>${parts.map(([k,h],i)=>`<li class="${i<chosen?'passed':i===chosen?'here':''}" ${i===chosen?'aria-current="step"':''}><b>${h}</b>${k}</li>`).join('')}</ol>
-      ${message?`<div role="status" class="op461-warning">${esc(d.status)}</div>`:''}
+    `;
+    if(firstVisit)return overview+'</section>';
+    return overview+`${message?`<div role="status" class="op461-warning">${esc(d.status)}</div>`:''}
       <div class="op461-tools"><div><b>上次收盘</b> ${esc(board.previous)}${d.calendar.previousVerified?'':'（推算）'}
          <span>${count} / ${board.rows.length} 项有数据</span></div><div class="op461-tabs">${tabs}</div></div>
       <div class="tablewrap"><table><thead><tr><th>证券</th><th>昨收</th>

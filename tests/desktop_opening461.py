@@ -9,7 +9,7 @@ from opening_samples461 import at, bar, wire
 import main
 from radar import core, feeds, timing
 
-clock = at("09:19:30")
+clock = at("00:01:00")
 requests = []
 history = []
 
@@ -44,7 +44,7 @@ def setup(win):
             return
         b = win.bridge
         clock = at(value)
-        b.core.config["auto"] = True
+        b.core.config["auto"] = clock >= at("09:25:00")
         # The clock steps here model normal five-second polls, not a computer resuming from sleep.
         b.services.last_seen = clock
         b.poll()
@@ -70,16 +70,25 @@ with ExitStack() as stack:
         r"""
 const {state,navigate}=RadarUI;
 const compare=()=>window.opening461.comparison({references:{tencent:state().opening.rows.find(r=>r.code==='600519')}},'tencent');
+check(state().opening.label==='盘前'&&q('#firstWide50')&&q('.w50-intro [data-a=lastCloseHelp41]'),'new day before open');
+await click('.w50-intro [data-a=lastCloseHelp41]');await ready('manual41');
+check(q('#guideBody h2').innerText.includes('上次收盘'),'help from empty');
+navigate('home');await until(()=>q('.op461')&&q('#firstWide50'));
+window.bellTime='09:19:30';
+await until(()=>state().opening?.label==='开盘集合竞价');
 check(RadarUI.live()&&!state().config.auto&&!!q('.op461'),'live pre-open');
 check(!visible().includes('休市期间')&&visible().includes('开盘集合竞价'),'trade day');
 check(visible().includes('手动刷新')&&!state().quotes.length&&!state().opening.rows.some(r=>r.prev),'no automatic download');
-await click('main [data-a=refresh]');
+check(q('.w50-intro [data-a=lastCloseHelp41]')&&q('#firstWide50 [data-a=startMarket50]'),'first use before auction');
+check(!q('.op461 table')&&all('main [data-a=refresh]').length===1,'one choice, no blank table');
+await shot('first');await click('main [data-a=refresh]');
 await until(()=>state().opening.rows.some(r=>r.indicative));
 await click('main [data-a=stop]');
 await until(()=>!state().jobs.length);
 check(visible().includes('竞价参考')&&visible().includes('10.30')&&visible().includes('10.20'),'preview');
 check(compare().includes('竞价参考 10.30')&&compare().includes('09:19:30'),'dual source indication');
 check(!state().quotes.length&&!state().picks.length,'no signals');
+check(!q('.w50-intro')&&q('.op461 table'),'real reference takes over');
 await delay(460); await shot('auction');
 await click('[data-a=op461Next]');
 check(q('.op461-foot span').innerText.includes('2 /'),'paging');
