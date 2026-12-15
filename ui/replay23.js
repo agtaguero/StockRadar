@@ -20,7 +20,7 @@
     window.leaveReplay23();
     root()?.replaceChildren();
     state={home:null,game:null,error:'',busy:false,limit:60,confirm:false,
-      form:{source:'random',code:'',days:10,cash:100000,start:'',end:''},qty:100,reason:''};
+      form:{source:'random',code:'',days:10,cash:100000,start:'',end:'',fixed:false},qty:100,reason:''};
   };
   window.resetReplay23();
   StockInput.register('replay',()=>state.home?.stocks||[]);
@@ -42,7 +42,7 @@
         <p>隐藏股票身份、交易日期和后续行情。用独立虚拟资金，检验自己的买卖判断。</p>
         <ol><li><b>看盘</b> 从 ${fmt(h.warmup,0)} 根已收盘日线开始，看量价与均线。</li>
           <li><b>决策</b> 记录理由，按次日开盘模拟撮合，计入费用和滑点。</li>
-          <li><b>复盘</b> 揭晓标的，对比买入持有收益，回看每笔交易。</li></ol>
+          <li><b>复盘</b> 揭晓标的，对比买入持有收益，回看每笔交易，换个决策再练。</li></ol>
         <small>${icon('database',14)} ${h.demo?'模拟数据 · 仅供练习':'联网库 · 仅读本地日线'} ${h.first&&h.last?'　'+esc(h.first)+' 至 '+esc(h.last):''}</small>
       </div>
       <form id="rpSetup" autocomplete="off">
@@ -53,10 +53,12 @@
           ${group('preset',Number(p.days),[[10,'短线 · 10 日'],[60,'波段 · 60 日']])}
           <input id="rpDays" name="days" type="number" value="${esc(p.days)}" min="5" max="${limit}" required></div>
         <label class="line">初始资金（元）<input name="cash" type="number" value="${esc(p.cash)}" min="1000" max="100000000" step="0.01" required></label>
-        <div><small>交易区间（可选，留空随机）</small><div class="line rp-dates">
-          <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}"> 至
+        <div><div class="line"><small>交易区间 · 留空随机</small><label class="sr-check">
+          <input name="fixed" type="checkbox" ${p.fixed?'checked':''}>固定首个交易日</label></div><div class="line rp-dates">
+          <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}" ${p.fixed?'required':''}> 至
           <input name="end" type="date" aria-label="最晚交易日" value="${esc(p.end)}"></div></div>
         <button class="primary" type="submit" ${!chosen&&!count?'disabled':''}>开始训练 ${icon('right')}</button>
+        ${h.demo?'':`<small>训练只读本地已确认的日线。${act('supply','在个股资料补日线')}</small>`}
       </form></section>`;
   }
 
@@ -64,7 +66,7 @@
     const h=state.home;
     return `<section class="panel">${caption('record','训练记录',act('refresh',icon('refresh',14)+' 刷新'))}
       ${h.history.map(g=>`<div class="rp-history">
-        <span>${ui().tag(g.finished?'已结算':'进行中',g.finished?'':'good')}　#${esc(g.id)}</span>
+        <span>${ui().tag(g.finished?'已结算':'进行中',g.finished?'':'good')}　#${esc(g.id)}${g.original?`<small>重练自 #${g.original}</small>`:''}</span>
         <span>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',14)+' 匿名标的'}
           <small>${g.finished?esc(g.start)+' 至 '+esc(g.end):'结算后揭晓'}</small></span>
         <div>${fmt(g.step,0)} / ${fmt(g.days,0)} 日${meter(g.step*100/g.days)}</div>
@@ -301,7 +303,7 @@
         <div class="line"><b>超额收益</b>${pct(g.excessPct)}</div>
         <small>基准按首日开盘买入、末日收盘估值，不计费用。剩余 ${fmt(g.shares,0)} 股按收盘价计值。</small>
         <p>成交 ${fills} 笔，未成交 ${rejected} 笔。${rejected?'请核对下方未成交原因。':fills?'回看买卖点，核对决策理由与实际执行。':'本局全程空仓，可对照基准回看观望时机。'}</p>
-        ${act('home','再练一局','primary')}</section>`;
+        ${act('restart','同一段重练','primary','1')}${act('home','选择其他行情','link')}</section>`;
   }
   function fillText(d){
     const f=d.fill;
@@ -328,11 +330,13 @@
         ${g.finished?`<small>${esc(g.start)} 至 ${esc(g.end)}</small>`:ui().tag(g.demo?'模拟数据':'本地日线')}
         <div class="grow"></div>
         <span>已完成 <b>${fmt(g.step,0)} / ${fmt(g.days,0)}</b> 日</span>${meter(g.step*100/g.days)}
-        ${g.finished?'':act('finish','提前结算','link','',!g.step)}
+        ${g.finished?'':act('finish','提前结算','link','',g.step<(g.restart||1))}
       </div>
       ${state.confirm?`<div class="notice line">按当前收盘估值结算，之后无法继续本局。${act('cancel','取消','btn')}${act('confirm','确认结算','primary')}</div>`:''}
+      ${g.original&&!g.finished?`<div class="rp-last">同段练习 · 从原局 #${g.original} 的第 ${g.restart} 天重练，之前的操作已保留。结算后显示对照。</div>`:''}
       <div class="rp-grid">${chart(g)}${g.finished?settlement(g):decide(g)}</div>
       ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${actions[last.action]}　${fillText(last)}</div>`:''}
+      ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(g)}
       ${log(g)}`;
   }
   function markup(){
@@ -394,7 +398,8 @@
     if(!root()?.contains(e.target))return;
     const el=e.target;
     if(el.form?.id==='rpSetup'){
-      state.form[el.name]=el.value;
+      state.form[el.name]=el.type==='checkbox'?el.checked:el.value;
+      if(el.name==='fixed')el.form.elements.start.required=el.checked;
       if(el.name==='days')root().querySelectorAll('[data-rp23=preset]').forEach(
         b=>b.classList.toggle('on',Number(el.value)===Number(b.dataset.val)));
     }
@@ -407,13 +412,18 @@
     const {days,cash,code,start,end}=Object.fromEntries(new FormData(e.target));
     const source=state.form.source;
     request('replayStart',{days:Number(days),cash:Number(cash),code:source==='stock'?code.trim():'',
-      watch:source==='watch',start,end});
+      watch:source==='watch',start,end,fixed:e.target.elements.fixed.checked});
   });
   document.addEventListener('click',e=>{
     const button=e.target.closest('[data-rp23]');
     if(!button||!root()?.contains(button)||state.busy)return;
     const {rp23:key,val}=button.dataset, g=state.game;
     switch(key){
+      case 'supply':{
+        const code=state.form.code.trim();
+        return ui().navigate('profile50',state.form.source==='stock'&&StockInput.marketCode(code)?{code}:{});
+      }
+      case 'restart':return request('replayBranch50',{id:g.id,day:Number(val)});
       case 'source':state.form.source=val;render();return;
       case 'preset':state.form.days=Number(val);render();return;
       case 'refresh':return request(g?'replayGet':'replayHome',g?{id:g.id}:{});

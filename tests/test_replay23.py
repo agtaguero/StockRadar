@@ -180,6 +180,85 @@ class Replay(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step(run)
 
+    def test_pinned_first_session_and_friction_reconcile(self):
+        self.switch("demo")
+        dates = [b["date"] for b in demo.history(CODE)]
+        run = self.start(start=dates[101], fixed=True)
+        for _ in range(5):
+            run = self.step(run)
+        self.assertEqual((run["start"], run["end"]), (dates[101], dates[105]))
+        self.assertEqual(run["lesson"]["invested"], 0)
+        self.assertEqual(run["lesson"]["documented"], 0)
+        self.assertTrue(run["lesson"]["passive"]["ok"])
+        for values in (
+            dict(start=""),
+            dict(start="2025-12-14"),
+            dict(start=dates[-3]),
+            dict(start=dates[-6], end=dates[-3]),
+            dict(start=dates[-6], fixed=1),
+        ):
+            with self.assertRaises(ValueError):
+                self.start(**dict(dict(fixed=True), **values))
+        self.switch("live")
+        self.core.save_bars(
+            CODE, [dict(self.bars[60], close=10.2), dict(self.bars[61], open=10.1, close=10.3)]
+        )
+        run = self.step(self.start(), "buy", qty=200, reason="记录观察")
+        run = self.step(run, "sell", qty=100)
+        run = self.call("replayFinish", id=run["id"], step=2)
+        lesson = run["lesson"]
+        self.assertEqual((lesson["invested"], lesson["documented"]), (2, 1))
+        self.assertEqual((lesson["overnight"], lesson["intraday"]), (-20, 60))
+        self.assertAlmostEqual(40 - lesson["friction"], run["pnl"])
+        self.assertAlmostEqual(lesson["friction"], run["fees"] + run["slippage"])
+        self.assertAlmostEqual(sum(d["change"] for d in lesson["daily"]), run["pnl"])
+
+    def test_repeat_a_decision_from_frozen_prefix_never_looks_ahead(self):
+        r = self.step(self.start(), "buy", qty=100, reason="成交后核对")
+
+        def request(day):
+            return self.call("replayBranch50", id=r["id"], day=day)
+
+        with self.assertRaisesRegex(ValueError, "先结算"):
+            request(1)
+        self.core.save_bars(CODE, [dict(self.bars[61], close=9.6)])
+        r = self.step(r, "sell", qty=100, reason="不可见的旧判断")
+        r = self.step(r)
+        r = self.call("replayFinish", id=r["id"], step=3)
+        for n in (0, 4, True, "1"):
+            with self.assertRaises(ValueError):
+                request(n)
+        with self.db:
+            self.db.execute("DELETE FROM bars")
+        retry = request(2)
+        self.assertEqual(retry["days"], 3)
+        self.assertEqual(retry["step"], 1)
+        self.assertEqual(retry["cash"], r["decisions"][0]["cash"])
+        self.assertEqual(retry["shares"], 100)
+        self.assertEqual(retry["fees"], r["decisions"][0]["fill"]["fees"])
+        self.assertNotIn("lesson", retry)
+        for private in (DAYS[60], DAYS[61], "不可见的旧判断", "测试股票", "100061"):
+            self.assertNotIn(private, json.dumps(retry, ensure_ascii=False))
+        with self.assertRaisesRegex(ValueError, "至少"):
+            self.call("replayFinish", id=retry["id"], step=1)
+        retry = self.step(retry)
+        self.assertEqual(retry["bars"][-1]["close"], 10)
+        retry = self.step(retry)
+        self.assertEqual(retry["end"], r["end"])
+        comp = retry["lesson"]["comparison"]
+        self.assertEqual((comp["id"], comp["changes"], comp["day"]), (r["id"], 1, 2))
+        self.assertAlmostEqual(comp["difference"], retry["equity"] - r["equity"])
+        self.assertEqual(self.call("replayGet", id=r["id"]), r)
+        other = request(1)
+        self.assertEqual((other["shares"], other["step"]), (0, 0))
+        other = self.step(other)
+        other = self.call("replayFinish", id=other["id"], step=1)
+        self.assertEqual(len(other["lesson"]["comparison"]["steps"]), 1)
+        self.assertEqual(other["lesson"]["comparison"]["equity"], r["decisions"][0]["equity"])
+        repeat = self.call("replayBranch50", id=other["id"], day=1)
+        self.assertEqual(repeat["original"], other["id"])
+        self.assertEqual(repeat["days"], 1)
+
     def test_reject_invalid_input_and_stale_step_atomically(self):
         for bad in (
             dict(code="60000０"),

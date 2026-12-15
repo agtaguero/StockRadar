@@ -64,6 +64,8 @@ SCRIPT = r"""
   await click('#rpSetup .primary');
   check(!q('#rpError').hidden&&!q('#rpChart'),'short range rejected');
   input('#rpSetup [name=start]','2025-12-11');
+  await click('#rpSetup [name=fixed]');
+  check(q('#rpSetup [name=start]').required,'fixed first execution day');
   await start();
   q('#rpChart').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
   check(q('#rpQuote').innerText.includes('T-1'),'cursor');
@@ -89,6 +91,16 @@ SCRIPT = r"""
   await shot('replay23-review');
   await act('home');await act('open');
   check(q('.rp-curve')&&title().includes('601899'),'stored snapshot');
+  check(title().includes('逐日影响与重练')&&title().includes('隔夜盈亏'),'lesson');
+  await click('[data-rp23=restart][data-val="3"]');
+  blind();
+  check(title().includes('第 3 天重练')&&document.querySelectorAll('.rp-log').length===2,'branch prefix');
+  check(!q('[data-rp23=finish]')||q('[data-rp23=finish]').disabled,'must make a new observation');
+  await act('hold');await act('hold');await act('hold');
+  check(q('.rp-curve')&&title().includes('与原局')&&title().includes('资产差额'),'comparison');
+  q('.rp50').scrollIntoView({block:'start'});await shot('replay23-lesson');
+  await click('.rp50 [data-rp23=open]');
+  check(!title().includes('与原局')&&title().includes('601899'),'original unchanged');
   await click('aside [data-v=home]');
   document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
   check(!q('#rpChart')&&RadarUI.here()==='home','leave');

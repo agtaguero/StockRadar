@@ -4,14 +4,15 @@ import json
 from datetime import date
 from random import SystemRandom
 
-from . import demo, execution16, mood, paper16, plan19, risk19, timing, trading
+from . import demo, execution16, lessons50, mood, paper16, plan19, risk19, timing, trading
 
 _WARMUP = 60
 _PAGE = 30
 _PRICES = ("open", "high", "low", "close", "volume")
 _FIELDS = {
     "replayHome": {"before"},
-    "replayStart": {"code", "watch", "start", "end", "days", "cash"},
+    "replayStart": {"code", "watch", "start", "end", "days", "cash", "fixed"},
+    "replayBranch50": {"id", "day"},
     "replayGet": {"id"},
     "replayStep": {"id", "step", "action", "qty", "reason"},
     "replayFinish": {"id", "step"},
@@ -200,12 +201,24 @@ def _start(core, x, cutoff, stamp):
     if initial < 100000:
         raise ValueError("初始资金至少 1000 元")
     start, end = x.get("start", ""), x.get("end", "")
+    fixed = x.get("fixed", False)
+    if type(fixed) is not bool or fixed and not start:
+        raise ValueError("请选择首个执行交易日")
     start = "1990-01-01" if start == "" else _date(start)
     end = cutoff if end == "" else min(_date(end), cutoff)
     if start > end:
         raise ValueError("起日不能晚于止日或最近收盘日")
     # 开始日是最早执行日。即使它是休市日，向前数 60 个交易日也正好覆盖预热。
     earliest = date.fromisoformat(start)
+    if fixed:
+        if not trading.is_session(earliest):
+            raise ValueError("首个执行日须是交易日")
+        last = earliest
+        for _ in range(days - 1):
+            last = trading.next_session(last)
+        if last.isoformat() > end:
+            raise ValueError("所选首日之后的已收盘交易日不足，请前移首日或缩短天数")
+        end = last.isoformat()
     for _ in range(_WARMUP):
         earliest = trading.previous_session(earliest)
     following = {}
@@ -223,6 +236,10 @@ def _start(core, x, cutoff, stamp):
             "请扩大区间、缩短天数、调整股票范围或补齐本地日线。"
         )
     snap = dict(stock, bars=bars, costs=execution16.validate_costs())
+    return _create(core, snap, days, initial, stamp)
+
+
+def _create(core, snap, days, initial, stamp, prefix=()):
     info = dict(
         mode=core.mode,
         demo=core.mode == "demo",
@@ -246,11 +263,43 @@ def _start(core, x, cutoff, stamp):
         benchmarkPct=0,
         excessPct=0,
     )
-    key = db.execute(
-        "INSERT INTO replay23_runs(mode, overview, snapshot, decisions) VALUES(?,?,?,'[]')",
-        (core.mode, paper16._dump(info), paper16._dump(snap)),
+    if "reference" in snap:
+        info.update(original=snap["reference"]["id"], restart=snap["reference"]["day"])
+    decisions = list(prefix)
+    if prefix:
+        latest = prefix[-1]
+        info.update(
+            {k: latest[k] for k in ("step", "cash", "shares", "equity", "returnPct", "benchmarkPct")}
+        )
+        info.update(
+            pnl=(round(latest["equity"] * 100) - initial) / 100,
+            excessPct=round(latest["returnPct"] - latest["benchmarkPct"], 6),
+        )
+        for k in ("fees", "slippage"):
+            info[k] = (
+                sum(round(d["fill"][k] * 100) for d in prefix if d["fill"] and d["fill"]["ok"]) / 100
+            )
+    key = core.db.connection.execute(
+        "INSERT INTO replay23_runs(mode, overview, snapshot, decisions) VALUES(?,?,?,?)",
+        (core.mode, paper16._dump(info), paper16._dump(snap), paper16._dump(decisions)),
     ).lastrowid
-    return _view(key, info, snap, [])
+    return _view(key, info, snap, decisions)
+
+
+def _branch(core, key, info, snap, decisions, day, stamp):
+    if not info["finished"] or not decisions or len(decisions) != info["step"]:
+        raise ValueError("请先结算原训练，再从已走过的某天重练")
+    day = _integer(day, 1, info["step"], "重练起点")
+    # Keep only prices the player has already seen, even for an early settlement.
+    # Overwrite the previous reference so repeated practice never builds a chain of snapshots.
+    frozen = dict(
+        snap,
+        bars=snap["bars"][: _WARMUP + info["step"]],
+        reference=dict(
+            id=key, day=day, path=[{k: d[k] for k in ("action", "qty", "equity")} for d in decisions]
+        ),
+    )
+    return _create(core, frozen, info["step"], round(info["initial"] * 100), stamp, decisions[: day - 1])
 
 
 def _step(x, info, snap, decisions):
@@ -325,7 +374,11 @@ def _view(key, info, snap, decisions):
     ]
     curve = [dict(step=0, equity=info["initial"], returnPct=0, benchmarkPct=0)]
     curve.extend({k: d[k] for k in curve[0]} for d in decisions)
-    return dict(info, id=key, bars=bars, curve=curve, decisions=decisions, costs=snap["costs"])
+    result = dict(info, id=key, bars=bars, curve=curve, decisions=decisions, costs=snap["costs"])
+    if info["finished"]:
+        observed = snap["bars"][_WARMUP - 1 : _WARMUP + len(decisions)]
+        result["lesson"] = lessons50.review(snap, info, decisions, observed)
+    return result
 
 
 def request(core, op, x):
@@ -350,6 +403,8 @@ def request(core, op, x):
         if not row:
             raise ValueError("当前行情库中没有这局训练")
         info, snap, decisions = map(json.loads, row)
+        if op == "replayBranch50":
+            return _branch(core, key, info, snap, decisions, x.get("day"), stamp)
         if op != "replayGet":
             if info["finished"]:
                 raise ValueError("此局训练已结束，仅供复盘")
@@ -357,7 +412,7 @@ def request(core, op, x):
                 raise ValueError("训练进度已更新，请重新读取后再决策")
             if op == "replayStep":
                 _step(x, info, snap, decisions)
-            elif not decisions:
+            elif not decisions or len(decisions) < info.get("restart", 1):
                 raise ValueError("至少完成一个交易日后才能提前结束")
             info["updated"] = stamp
             if op == "replayFinish" or info["step"] == info["days"]:
