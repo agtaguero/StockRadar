@@ -232,7 +232,19 @@
       line(tabs('section',sections,s.tab),btn('sync','刷新','link','',false,'refresh')+btn('archives','实验档案','link')),
       '','w50 c50-hero');
   }
-  const proof=items=>chips((items||[]).map(x=>status(x.label+' '+x.value)));
+  function proof(items=[],compact=false){
+    const summary=chips(items.map(x=>status(x.label+' '+x.value)));
+    if(compact||!items.some(x=>x.asof))return summary;
+    const group=items.find(x=>x.comparison)?.comparison.group;
+    const rows=items.map(x=>{
+      const c=x.comparison;
+      return [e(x.label),e(String(x.value)),e(x.asof||'—')+(x.published?note('披露 '+x.published):''),
+        c?e(String(c.median))+note('另 '+fmt(c.count)+' 只'):'—',c?fmt(c.below)+' / '+fmt(c.equal):'—'];
+    });
+    return summary+`<div class="c50-proof">${detail('核对原始数值与时点'+(group?' · '+group:''),table(['指标','当时值','报价或资料日期','参照中位数','更低 / 相同'],rows)+
+      note('取自当次请求。'+(group?'只比较同次请求中其他有值的股票，至少 3 只。资料按同一日期比较，不代表全市场或行业排名。':'没有适合横向比较的指标或样本不足。'))+
+      note('模型文字属于判断。本机核实引用字段及部分明确数字，无法验证所有观点。'))}</div>`;
+  }
   function proposal(o,sample=false){
     const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?'卖出全部可用股数':'入围';
     return `<article class="c50-proposal">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
@@ -358,7 +370,7 @@
       note('按批交给模型独立初选。入围后，用更新的报价、可用的公开财务和技术数据，以及本轮虚拟持仓统一决策。'),
       btn('category','查看各批答复','link','market'),'w50')+
       block('最近完整一轮的候选',pageTable(s,'shortlist',['股票','入围理由','原始依据','查看'],a.candidates,
-        c=>[name(c),text(c.why),proof(c.evidence),viewNumber(c.number)],'暂无已完成的入围名单',10),
+        c=>[name(c),text(c.why),proof(c.evidence,true),viewNumber(c.number)],'暂无已完成的入围名单',10),
         status(fmt(a.candidates.length)+' 只 · 非排名'),'w50 c50-candidates')+
       block('调用量',consumption(a.today,a.config.tokenLimit)+stats([['当日输入字符',fmt(a.today.inputChars)],['有效返回及校验字符',fmt(a.today.outputChars)],
         ['当日剩余请求',fmt(a.today.callsLeft)],['当日完整初选',fmt(a.today.scans)+' / '+fmt(a.config.scans)]])+
@@ -404,8 +416,10 @@
     const links=d.links.map(x=>btn('event',(kinds[x.kind]||x.kind)+' · '+x.time.slice(11),'btn',x.id));
     const related=links.length?line(note('同一次调用'),links.join('')):'';
     const raw={...k};delete raw.request;
+    const heading=k.kind==='scout'&&k.answer?.view&&k.text.endsWith(' · '+k.answer.view)?
+      k.text.slice(0,-3-k.answer.view.length):k.text;
     return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',screen?'返回逐批核对':k.choice||review?'返回日报':'返回记录','btn'))+
-      (k.answer?.view===k.text?'':text(k.text,'strong'))+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
+      (k.answer?.view===heading?'':text(heading,'strong'))+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
       (k.request?inputs(d,k.request):'');
   }
   function feedback({account:a,previous:p}){

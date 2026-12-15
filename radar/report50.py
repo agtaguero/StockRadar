@@ -20,7 +20,17 @@ def _pct(n, suffix="%"):
 
 
 def _proof(row):
-    return "，".join(f"{e['label']} {e['value']}" for e in row["evidence"])
+    entries = []
+    for e in row["evidence"]:
+        line = f"{e['label']} {e['value']}"
+        if at := e.get("asof"):
+            line += " · " + at
+        if published := e.get("published"):
+            line += " 披露 " + published
+        if peers := e.get("comparison"):
+            line += f" · {peers['group']}另 {peers['count']} 只，中位数 {peers['median']}，{peers['below']} 只更低，{peers['equal']} 只相同"
+        entries.append(line)
+    return "；".join(entries)
 
 
 def _compare(c):
@@ -249,16 +259,25 @@ def report(db, key):
                 )
     section("决策与执行明细")
     item("口径", score50.RULE)
+    item(
+        "个股理由",
+        "模型观点仅供复核。数字来自当时的输入，同批对照只含此次请求中其他可比股票，不代表全市场或同行。",
+    )
     # Read small event kinds, never full untrusted settings or the batches of ~5,000 input rows.
     for event, body in db.execute(
         """SELECT id,body FROM evidence50 WHERE owner=? AND
-        kind IN ('decision','empty','fill','reject','pause','resume','compare','error','gap','coverage','price') ORDER BY id""",
+        kind IN ('scout','decision','empty','fill','reject','pause','resume','compare','error','gap','coverage','price') ORDER BY id""",
         (key,),
     ):
         e = json.loads(body)
         kind, when = e["kind"], e["time"]
         n = e.get("number")
-        if kind == "decision":
+        if kind == "scout":
+            answer = e["answer"]
+            item(f"{when} · #{n} 初选", answer["view"], f"入围 {len(answer['picks'])} 只")
+            for pick in answer["picks"]:
+                item(f"{pick['code']} {pick.get('name', '')}", pick["why"], _proof(pick))
+        elif kind == "decision":
             answer = e["answer"]
             label = "委托" if answer["orders"] else "观望"
             item(

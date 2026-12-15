@@ -269,6 +269,11 @@ check(visible().includes('日内量价可核实')&&visible().includes('留意盘
 check(visible().includes('当时权益')&&visible().includes('本轮首次交易判断'),'decision input shows only prior state');
 check(visible().includes('模拟甲 601210')&&visible().split('评估成交量与振幅').length===2,'proposal name and single explanation');
 await shot('basis');
+const records=q('main .c50-proof details');
+records.open=true;
+records.scrollIntoView({block:'center'});
+check(records.innerText.includes('样本不足')&&records.innerText.includes('2026-12-14'),'single candidate has no rank');
+await shot('proof');
 await act('back');await act('category','calls');await shot('journal');
 q('.c50-journal button:nth-child(2)').click();
 await until(()=>q('[data-do=snap]'),'evidence');
@@ -316,6 +321,10 @@ await act('screen');check(visible().includes('逐只核对')&&visible().includes
 await shot('match');
 await click('#c50-body [data-do=number]');
 check(visible().includes('返回逐批核对')&&visible().includes('成交活跃且报价可核实'),'original accepted scout answer');
+const peers=q('main .c50-proof details');
+peers.open=true;peers.scrollIntoView({block:'center'});
+check(peers.innerText.includes('初选同批')&&peers.innerText.includes('参照中位数')&&peers.innerText.includes('更低'),'same-batch references');
+await shot('scout-proof');
 await act('back');await act('backReview');
 check(visible().includes('全市场初选对照')&&q('main .c50-cost'),'return and use reported amounts');
 check(visible().includes('持仓过程与离场时机'),'observed position path');
@@ -344,6 +353,7 @@ await shot('archive');
             "持仓过程与离场时机",
             "当天操作与不交易对照",
             "收盘依据",
+            "初选同批另",
             "评估成交量与振幅",
             "日内量价可核实",
             "留意盘中回落",

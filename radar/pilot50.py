@@ -7,7 +7,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from . import execution16, feedback50, modelprofile50, mood, session47, timing
+from . import execution16, feedback50, modelprofile50, mood, proof50, session47, timing
 from . import market50 as market
 from .market50 import dump
 
@@ -109,6 +109,8 @@ SAFETY = (
     "snapshot 里的涨跌家数和涨跌幅中位数只代表初选开始时的有效样本，以采集时点为准，不能当作最新市场。"
     "理由和风险请用简体中文，每段不超过100字，说明可观察事实与不确定性，不输出推理过程。"
     "basis 必须是本次该股票非空的原始字段名数组，2到4项，程序据此附上实测值。"
+    "why 只解释所引字段对本股选择的意义，不必抄数字。若写明数值必须与本行、单位及时点一致。"
+    "禁止臆测资金流向、公告内容或新闻，历史资金数据不能当作今日流向。假设和不确定性应放在风险说明中。"
 )
 SCOUT = SAFETY + (
     "你负责覆盖全市场的分批初选。各行是某时刻快照，不得直接下单。独立比较本批每只股票，结合五日实验期限，"
@@ -610,12 +612,12 @@ def parse(raw, kind, message):
     levels = a.get("levels", [])
     if not isinstance(levels, list) or len(levels) > MAX_LEVELS:
         raise ValueError("观察价位最多 3 项")
-    _evidence(items, rows, kind)
+    _evidence(items, rows, kind, message.get("day") if scouting else None)
     _evidence(levels, rows, "level")
     return a
 
 
-def _evidence(items, rows, kind):
+def _evidence(items, rows, kind, day=None):
     seen = set()
     for item in items:
         keys = {"code", "basis", "why"}
@@ -638,14 +640,18 @@ def _evidence(items, rows, kind):
             not isinstance(fields, list)
             or not 2 <= len(fields) <= 4
             or any(
-                not isinstance(k, str) or k not in UNITS or type(r.get(k)) not in (int, float)
+                not isinstance(k, str)
+                or k not in UNITS
+                or type(r.get(k)) not in (int, float)
+                or not math.isfinite(r[k])
                 for k in fields
             )
             or len(set(fields)) != len(fields)
         ):
             raise ValueError(f"{c} 引用的证据不存在、为空或重复")
+        proof50.verify(item["why"], r, fields, UNITS)
         item["name"] = r.get("name", "")
-        item["evidence"] = [dict(field=k, label=UNITS[k], value=r[k]) for k in fields]
+        item["evidence"] = [proof50.describe(k, UNITS[k], r, rows, kind, day) for k in fields]
         if kind == "level":
             price, base = mood._fen(item["price"]), mood._fen(r.get("price"))
             if (
