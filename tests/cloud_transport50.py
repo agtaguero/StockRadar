@@ -111,6 +111,8 @@ class Connection(unittest.TestCase):
     def check_protocol(self, server, cert):
         t = at()
         rows, _ = pilot50.population(frame(t), t)
+        for r in rows:
+            r.update(industry="C", industryGap=0)
         groups = pilot50.chunks(rows, 600)
         scout = pilot50.scout_message(dict(day=str(t.date()), parts=len(groups), index=0), groups[0])
         trade = packet(paper50.new({}, {}, t), t)
@@ -126,7 +128,9 @@ class Connection(unittest.TestCase):
         server.response = success(
             dict(
                 view="观察盘中振幅",
-                picks=[dict(code=first_code, why="当日成交与涨幅", basis=["amountYi", "pct"])],
+                picks=[
+                    dict(code=first_code, why="当日成交与同行差值", basis=["amountYi", "industryGap"])
+                ],
             )
         )
         self.assertIn("TLS", send("scout", scout)[2])
@@ -152,6 +156,10 @@ class Connection(unittest.TestCase):
                 self.assertEqual(
                     payload["response_format"]["json_schema"], pilot50.schema(cfg.model, kind)
                 )
+                shape = payload["response_format"]["json_schema"]["schema"]
+                key = "picks" if kind == "scout" else "orders"
+                fields = shape["properties"][key]["items"]["properties"]
+                self.assertEqual("industryGap" in fields["basis"]["items"]["enum"], kind == "scout")
                 self.assertEqual(payload["messages"][-1]["content"], dump(data))
                 self.assertEqual(payload["max_completion_tokens"], 2048)
                 self.assertFalse(payload["stream"])

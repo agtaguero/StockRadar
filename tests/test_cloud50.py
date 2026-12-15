@@ -229,6 +229,10 @@ class Protocol(unittest.TestCase):
             self.assertNotIn("name", basis)
             self.assertIn("price", basis)
             self.assertEqual("roe" in basis, kind == "decide")
+            self.assertEqual("industryGap" in basis, kind == "scout")
+            self.assertEqual("scanPrice" in basis, kind == "decide")
+            for key in pilot50.UNITS:
+                self.assertEqual(f'"{key}":' in pilot50.prompt(kind), key in basis, key)
             self.assertIsNone(pilot50.schema("other-api-model", kind))
 
     def test_usage_only_permits_independent_unsigned_provider_numbers(self):
