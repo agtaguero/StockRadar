@@ -44,12 +44,12 @@
     const d=s.data,r=d.report,b=d.badge,ws=b.progress||{};
     const disabled=!!(ws.close50||ws.wide50||ws.reports50||ws.studyBars50||ws.expand50);
     const filters=r?select('day50','收盘日',Object.fromEntries(d.days.map(x=>[x.day,x.day])),r.day)+
-      select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
+      select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,r.demo?`第 ${x.revision} 版 · 演示`:`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
     const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
       (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
-        r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        r?`${r.demo?'合成演示 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
@@ -184,7 +184,7 @@
   }
   function outcomes(s,g){
     const r=s.data.report,t=r.tracking;
-    if(!g.picks.length||!t)return '';
+    if(r.demo||!g.picks.length||!t)return '';
     const ready=t.targets.filter(x=>x.day&&x.day<=t.through);
     const period=s.period||String(ready.at(-1)?.n||1), range=t.targets.find(x=>x.n===Number(period));
     const controls=tabs('period',Object.fromEntries(t.targets.map(x=>[x.n,x.n+' 日'])),period);
@@ -219,6 +219,10 @@
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
   function historical(s){
+    if(s.data.report?.demo)return block('',head('ideas50','历次推荐表现','演示库只有一个合成收盘日，无法计算后续收益。',btn('today','返回名单')+helper('每日推荐'))+
+      '<p>在联网行情中，先保存收盘复盘。之后每个交易日继续更新，程序会把入选当日的名单和后续收盘价逐一对照。</p>'+
+      note('支持观察 1、5、20、60、120、250 个交易日。每份名单等权比较，列出跑赢沪深 300 的幅度、可比股票数和缺项。')+
+      line(note('每天只采用次日 09:30 前已保存的最后一版。'),api().btn('switchDesk50','切换联网','btn','database')),'','w50');
     const d=s.study.result,k=s.horizon,period=s.study.n;
     const headBar=block('',head('ideas50','历次推荐表现',
       d?'全部本机归档 · 截至 '+d.through+' · 最近 '+d.window+' 个已到期入选日':'按本机归档的每日推荐核对',
@@ -284,6 +288,7 @@
           if(isIdeas)IdeaTape50.detach();
           const n=a==='duration'?Number(v):s.study?.n||({short:1,swing:20,long:120})[s.horizon];
           const study=s.study={n,result:null};s.pages.history=0;
+          if(s.data.report?.demo)return;
           try{
             const reply=await api().call('track50',{n});
             if(!study.settled){study.result=reply.ready;apply(reply.badge);}

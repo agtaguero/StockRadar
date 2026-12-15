@@ -121,8 +121,11 @@ await open('ideas50');
 for(const k of ['short','swing','long']){
   await act('horizon',k);
   check(q('.w50-candidate')&&visible().includes('主要风险'),'demo ideas '+k);
+  check(visible().includes('演示行情固定在')&&!visible().includes('补算，当时')&&!visible().includes('生成于'),'synthetic date '+k);
   await shot('demo-'+k);
 }
+await act('history');check(visible().includes('一个合成收盘日')&&visible().includes('250 个交易日'),'demo horizon');
+await act('today');check(q('.w50-candidate')&&visible().includes('演示行情固定在'),'return demo');
 await open('profile50',{code:'600519'});await shot('demo-profile');
 const inspect=async(label)=>{
   const field=q('.w50-field');

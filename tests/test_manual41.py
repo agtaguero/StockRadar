@@ -20,11 +20,14 @@ class OfflineGuide(unittest.TestCase):
         topics = manual41.request(None, "manual41", {"path": "not-a-user-file"})["chapters"]
         self.assertGreaterEqual(len(names), 55)
         self.assertEqual(set(names), {p for t in topics for p in t["pages"]})
-        self.assertGreaterEqual(len(topics), 45)
+        self.assertGreaterEqual(len(topics), 55)
         self.assertEqual(len(topics), len({t["title"] for t in topics}))
         for t in topics:
             self.assertGreaterEqual(len(t["lines"]), 3, t["title"])
             self.assertTrue(t["pages"])
+            # The app and print companion share a deliberately small, offline syntax.
+            for line in t["lines"]:
+                self.assertNotRegex(line, r"\*\*|`|\]\(", t["title"])
         for text in (
             "Errno 2",
             "Alt + 1",

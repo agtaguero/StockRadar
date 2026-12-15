@@ -6,13 +6,14 @@
   const here=()=>api().here()==='ideas50';
   const host=()=>document.getElementById('ideaTape50');
   const ref=s=>({day:s.data.report.day,revision:s.data.report.revision,kind:s.horizon});
-  const active=s=>here()&&!s.study&&s.data?.report?.groups[s.horizon]?.picks.length>0;
+  const active=s=>here()&&!s.study&&!s.data?.report?.demo&&s.data?.report?.groups[s.horizon]?.picks.length>0;
   let timer,owner,serial=0,subscribed='';
   function detach(){
     clearTimeout(timer);owner=null;++serial;
     if(subscribed){subscribed='';Work50.leave();}
   }
   function markup(s){
+    if(s.data?.report?.demo)return note('演示行情固定在 '+s.data.report.day+' 收盘。切换联网后，可跟踪入选股票的次日表现。');
     const d=s.tape;
     if(!d)return '';
     if(d.issue)return note(d.issue+'。保留原始入选依据，不计次日对照。');
