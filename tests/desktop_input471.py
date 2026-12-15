@@ -38,7 +38,14 @@ def configure(win):
             return
         if action in ("preedit", "commit"):
             target = QApplication.focusObject()
-            if target is None:
+            if target is None or not win.view.hasFocus():
+                # The test window can briefly have no input target on startup or
+                # after another desktop takes focus. Retry the same request on
+                # the next poll. Never acknowledge it without a real Qt event.
+                if win.isVisible():
+                    win.activateWindow()
+                    win.view.setFocus()
+                page.runJavaScript("window.probeBusy471=false")
                 return
             event = QInputMethodEvent("guizhou", []) if action == "preedit" else QInputMethodEvent()
             if action == "commit":
