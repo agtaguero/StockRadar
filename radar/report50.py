@@ -62,7 +62,7 @@ def report(db, key):
     )
     item(
         "每日上限",
-        f"最多 {cfg['requests']} 次请求，{cfg['scans']} 轮全市场初选，单批最多 {cfg['batch']} 只",
+        f"最多 {cfg['requests']} 次请求，{cfg['scans']} 轮全市场初选，单批最多 {cfg['batch']} 只，最短间隔 {cfg.get('requestGap', 11)} 秒",
     )
     t = w["totals"]
     item(

@@ -132,11 +132,24 @@ def _caption(s, t):
     if not day["callsLeft"]:
         return "今日请求已用完，继续跟踪持仓估值"
     if s["retry"] > stamp(t):
+        if s["retry"][11:] == "13:00:00" and s["scan"].get("abandoned"):
+            return "上午时段不足以完成分批初选，13:00 后重新取价"
+        if s["retry"][11:] == "15:00:00" and s["scan"].get("abandoned"):
+            return "今天剩余时段不足以完成初选，继续跟踪持仓"
         return f"等待 {s['retry'][11:]} 重试"
     scan = s["scan"]
     if _incomplete(scan):
-        return f"云端初选已完成 {scan['index']} / {scan['parts']} 批"
+        caption = f"云端初选已完成 {scan['index']} / {scan['parts']} 批"
+        if _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"]):
+            ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=pilot50.gap(s["config"]))
+            caption += " · 下一批最早 " + ready.strftime("%H:%M:%S")
+        return caption
     if s["decisionDue"] > stamp(t):
+        due = datetime.fromisoformat(s["decisionDue"]).time()
+        if time(11, 30) <= due < time(13):
+            return "模型安排的复查落在午休，13:00 后重新核价"
+        if due >= session47.CUTOFF:
+            return "模型安排的复查已过委托截止时间，今天仅跟踪估值"
         return f"模型安排 {s['decisionDue'][11:]} 后复查，限连续交易时段"
     if scan.get("completed") and not s["candidates"] and not s["book"]["holdings"]:
         return "模型本轮没有选中标的，继续观察市场"
@@ -456,7 +469,7 @@ class Desk:
     def _limited(self, s, t):
         return (
             s["retry"] > stamp(t)
-            or _elapsed(t, s["lastCall"]) < 11
+            or _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"])
             or s["today"]["callsLeft"] <= 0
             or bool(usage50.stop(s))
             or self.auth.limits.slot.locked()
@@ -551,14 +564,15 @@ class Desk:
     def _research(self, s, t):
         codes = sorted(set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]})
         if not codes:
+            # A deliberate cash position still needs contemporaneous index marks for comparison.
+            self._ticks(s, t)
             return
         path = self.b.core.home / "live.sqlite3"
         if self.inputs is None:
             self._run(INPUTS, s, t, lambda token, post: scout50.supplement(path, codes, t, token, post))
             return
         self._enrich_early(s, t)
-        if not self._limited(s, t):
-            self._ticks(s, t, decision=True)
+        self._ticks(s, t, decision=not self._limited(s, t))
 
     def _rotate(self, s, t):
         if stamp(t) < s["clock"]:
@@ -676,6 +690,27 @@ class Desk:
                 self._notify()
                 return
             if not self._limited(s, t):
+                # Even an immediate answer cannot make this batch useful before the break.
+                required = (scan["parts"] - scan["index"]) * pilot50.gap(s["config"])
+                if t + timedelta(seconds=required) >= pilot50.session_end(t):
+                    _cancel_scan(s, t)
+                    self.parts = []
+                    self.picks = []
+                    self._cancel(SERIES)
+                    morning = t.hour < 12
+                    s["retry"] = stamp(
+                        t.replace(hour=13 if morning else 15, minute=0, second=0, microsecond=0)
+                    )
+                    reason = (
+                        "剩余时段不足以按间隔完成初选，午后重新取价"
+                        if morning
+                        else "剩余时段不足以完成初选，保留持仓估值"
+                    )
+                    paper50.event(s, t, "coverage", reason)
+                    self._commit(s)
+                    self._notify()
+                    self._ticks(s, t)
+                    return
                 self._call(
                     s,
                     t,

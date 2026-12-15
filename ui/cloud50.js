@@ -11,7 +11,7 @@
     usage:'服务用量',compare:'首轮对照',fill:'已成交',reject:'未执行',close:'日结',finish:'五日结算',end:'提前结束'};
   const kind=k=>status(kinds[k]||k,['error','reject','pause','expire','gap'].includes(k)?'wait':['fill','decision','finish'].includes(k)?'good':'');
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
-  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭'};
+  const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒'};
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
   const help=()=>go('manual41','使用说明','link',{topic:'云端 AI 操盘'});
   const local=()=>go('quant47','本地量化对照');
@@ -92,8 +92,8 @@
     const schedule=`<div id="dates50">${startDates(d,full)}</div>`+
       (d.partial?(d.fullDates.length?toggle('full','从下一个完整交易日开始',full):note('完整首日不可选 · '+d.fullNotice)):'');
     const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
-      detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('tokenLimit')}</div>`+
-        note('若云服务限制上下文，可减小批次并相应提高请求上限。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
+      detail('调整初选批次、每日扫描和用量停止线',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')}</div>`+
+        note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
       line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!ready)),'c50-form');
     return hero+connect+block('五日计划',controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
   }
@@ -107,6 +107,7 @@
     return block('',head('cloud50',p.id?'恢复第 '+p.id+' 轮':'核对五日实验授权',p.dates.join('　'),btn('cancel','返回','btn'))+
       (p.partial?warn('今天已经开盘，第一天将只观察剩余时段。若希望观察完整五日，可返回选择下一个完整交易日。'):p.full?note('从 '+p.dates[0]+' 开盘开始，今天不调用模型。'):'')+
       modelLine(m)+usage+
+      note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
       note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
       (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
       warn('请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+

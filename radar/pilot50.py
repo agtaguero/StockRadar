@@ -10,7 +10,9 @@ from . import execution16, mood, session47, timing
 from . import market50 as market
 from .market50 import dump
 
-DEFAULTS = dict(capital=100000, slots=5, maxPct=30, batch=600, requests=36, scans=1, tokenLimit=0)
+DEFAULTS = dict(
+    capital=100000, slots=5, maxPct=30, batch=600, requests=36, scans=1, tokenLimit=0, requestGap=11
+)
 BOUNDS = {
     "capital": (10000, 10000000),
     "slots": (1, 10),
@@ -19,6 +21,7 @@ BOUNDS = {
     "requests": (4, 120),
     "scans": (1, 3),
     "tokenLimit": (0, 100_000_000),
+    "requestGap": (11, 90),
 }
 SHORTLIST = 5
 MAX_RESEARCH = 72
@@ -97,7 +100,9 @@ DECIDE = SAFETY + (
     "sell 的 amount 固定为0，卖出该股全部可用股数。持仓在 positions，当前不能卖出的 sellable 为 false。"
     "遵守 T+1，最后一天新买无法在本轮卖出。涨跌停可能无法成交，实际由下一条有效报价撮合。"
     "根据每批返回的观察名单统一决策，不得给 rows 之外的股票下单。只观察请返回空 orders，也必须给出理由和风险。每次至多5个委托，每只一个，需同步给出该标的证据、风险。"
-    "next 是2到60分钟后复查，rescan 表示是否请求重新扫描全市场（预算允许时）。"
+    "next 是2到60个自然分钟后复查，午休顺延至13:00，14:57后不再委托。rescan 表示是否请求重新扫描全市场（预算允许时）。"
+    "remainingTradingMin 是今天剩余连续交易分钟数，不含午休。remainingCalls 是本次之后可用请求次数，重新初选也按批计次。"
+    "结合机会、时段和剩余额度，自行安排复查节奏，避免无意中过早耗尽当天请求。"
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
     '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
@@ -148,6 +153,25 @@ def configuration(raw):
     return cfg
 
 
+def session_end(t):
+    if t.hour < 12:
+        return t.replace(hour=11, minute=30, second=0, microsecond=0)
+    return datetime.combine(t.date(), session47.CUTOFF)
+
+
+def remaining(t):
+    """Continuous trading time only. The scheduled review delay is still wall time."""
+    afternoon = t.replace(hour=13, minute=0, second=0, microsecond=0)
+    start = t.replace(hour=9, minute=30, second=0, microsecond=0)
+    periods = ((start, session_end(start)), (afternoon, session_end(afternoon)))
+    seconds = sum(max(0, (b - max(t, a)).total_seconds()) for a, b in periods)
+    return round(seconds / 60, 2)
+
+
+def gap(config):
+    return config.get("requestGap", DEFAULTS["requestGap"])
+
+
 def cost_hint(config, listed):
     batches = math.ceil(max(listed, market.MIN_LIST) / config["batch"])
     return dict(
@@ -156,6 +180,7 @@ def cost_hint(config, listed):
         weekly=config["requests"] * 5,
         scans=config["scans"],
         minCalls=batches + 1,
+        minSeconds=batches * gap(config),
         estimate=max(listed, market.MIN_LIST) * 92,
         chars=65536,
         outputTokens=2048,
@@ -418,6 +443,10 @@ def decision_message(state, quotes, t, extras):
             costs=cfg["costs"],
             index300=dict(at=idx["time"], pct=market.pct(idx)) if idx else None,
             remainingCalls=max(0, state["today"]["callsLeft"] - 1),
+            remainingTradingMin=remaining(t),
+            sessionEnds=session_end(t).strftime("%H:%M"),
+            callsUsedBeforeThis=state["today"]["calls"],
+            lastScanBatches=state["scan"].get("parts", 0),
             rows=_safe_rows(rows),
             activity=[
                 dict(

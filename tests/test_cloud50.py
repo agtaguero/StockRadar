@@ -107,6 +107,25 @@ def accept(s, t, *, msg=None, data=None):
 
 
 class Protocol(unittest.TestCase):
+    def test_session_clock_and_rate_limits(self):
+        for hms, minutes in (
+            ("09:30:00", 237),
+            ("10:30:00", 177),
+            ("11:25:00", 122),
+            ("11:30:00", 117),
+            ("12:45:00", 117),
+            ("13:10:00", 107),
+            ("14:56:30", 0.5),
+            ("15:00:00", 0),
+        ):
+            self.assertEqual(pilot50.remaining(at(hms=hms)), minutes)
+        for gap in (0, 10, 91, True, "11", 30.0):
+            with self.assertRaises(ValueError):
+                pilot50.configuration(dict(requestGap=gap))
+        cfg = pilot50.configuration({"requestGap": 60})
+        self.assertEqual(pilot50.cost_hint(cfg, 5222)["minSeconds"], 540)
+        self.assertEqual(pilot50.gap({}), 11)
+
     def test_full_list_and_last_symbol_reach_model_without_user_fields(self):
         t = at()
         f = frame(t)
@@ -695,6 +714,60 @@ class Integration(unittest.TestCase):
         self.turn(86400)
         self.assertEqual(len(self.b.requests), 50)
 
+    def test_request_interval_limits_initial_scan_and_is_preserved_on_resume(self):
+        self.start({"config": {"requestGap": 60}})
+        self.b.drain()
+        for _ in range(5):
+            self.turn(5)
+            if self.b.requests:
+                break
+        self.assertEqual(len(self.b.requests), 1)
+        self.turn(59)
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertIn("下一批最早", self.d.page()["caption"])
+        self.turn(1)
+        self.assertEqual(len(self.b.requests), 2)
+        self.control("pause")
+        with self.assertRaises(ValueError):
+            self.d.preview(dict(id=1, config=dict(requestGap=11)), self.now)
+        self.assertEqual(self.d.preview(dict(id=1), self.now)["config"]["requestGap"], 60)
+
+    def test_do_not_pay_for_a_new_scan_that_cannot_fit_before_lunch(self):
+        self.now = at(hms="11:27:40")
+        self.start({"config": {"requestGap": 60}})
+        self.b.drain()
+        for _ in range(5):
+            self.turn(5)
+        self.assertFalse(self.b.requests)
+        self.assertIn("13:00", self.d.page()["caption"])
+        self.assertEqual(audit50.read(self.db)["today"]["callsLeft"], 36)
+        self.now = at(hms="13:01:00")
+        for _ in range(17):
+            self.turn(60)
+            if self.actions:
+                break
+        self.assertEqual(len(self.seen), len(SYMBOLS))
+        self.assertEqual(self.actions[0]["callsUsedBeforeThis"], 9)
+        self.assertEqual(self.actions[0]["lastScanBatches"], 9)
+        self.assertEqual(self.actions[0]["sessionEnds"], "14:57")
+        self.assertLess(self.actions[0]["remainingTradingMin"], 117)
+
+    def test_late_full_scan_defers_and_marks_the_account_without_cloud_calls(self):
+        self.now = at(hms="14:47:05")
+        self.start({"config": {"requestGap": 90}})
+        self.b.drain()
+        for _ in range(6):
+            self.turn(10)
+        self.assertFalse(self.b.requests)
+        self.assertIn("继续跟踪持仓", self.d.page()["caption"])
+        self.now = at(hms="15:00:00")
+        self.turn()
+        self.turn()
+        daily = audit50.read(self.db)["daily"][0]
+        self.assertEqual(daily["calls"], 0)
+        self.assertEqual(daily["buys"], 0)
+        self.assertEqual(daily["change"], 0)
+
     def test_choose_full_first_day_skip_mid_session_and_no_call_until_open(self):
         self.now = at(hms="14:41:26")
         d = self.d.page()
@@ -825,6 +898,12 @@ class Integration(unittest.TestCase):
         self.assertEqual(s["today"]["orders"], 0)
         self.assertFalse(s["candidates"])
         self.assertEqual(self.actions, [])
+        frames = s["today"]["frames"]
+        self.turn(45)
+        marked = audit50.read(self.db)
+        self.assertGreater(marked["today"]["frames"], frames)
+        self.assertEqual(marked["today"]["calls"], 9)
+        self.assertEqual(marked["index"]["asof"], stamp(self.now))
 
     def test_token_stop_trips_immediately_without_losing_observations_or_reset_on_resume(self):
         self.start({"config": {"tokenLimit": 2000}})
