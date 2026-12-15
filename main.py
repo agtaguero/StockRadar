@@ -25,6 +25,7 @@ from radar import (
     factors15,
     facts41,
     feeds,
+    frames50,
     host45,
     lab16,
     lab39,
@@ -36,6 +37,7 @@ from radar import (
     pool32,
     quality30,
     quant47,
+    ratings50,
     report50,
     safety41,
     scanner,
@@ -112,6 +114,8 @@ class Bridge(QObject):
         self.health41 = safety41.health(self.core.home)
         self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
         self.jobs = {}
+        self.frames = frames50.Stream()
+        self.ratings = ratings50.Warmup(self, QTimer(self))
         self.reset_schedule()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -178,10 +182,14 @@ class Bridge(QObject):
 
     def snapshot(self, record=False):
         self.last_snapshot = time.monotonic()
-        return dict(**self.core.state(record), **self.context())
+        return dict(**self.core.state(record, prepare=self.ratings.prepare), **self.context())
 
     def send(self, **kw):
-        self.changed.emit(encode(kw))
+        try:
+            self.changed.emit(encode(self.frames.pack(kw)))
+        except Exception:
+            self.frames.reset()
+            raise
 
     def capture_pool(self, t, *, notify=True):
         if self.core.mode != "live" or t.hour < 15:
@@ -268,6 +276,8 @@ class Bridge(QObject):
 
     def stop(self, *, switching=False):
         self.capture_pool(now(), notify=False)
+        self.frames.reset()
+        self.ratings.cancel()
         self.bell.cancel()
         for token in self.jobs.values():
             token.set()
@@ -747,7 +757,14 @@ class Bridge(QObject):
                 raise ValueError("请等待数据库维护或交易日历核验结束")
             if op in native41.OPS:
                 return encode(native41.request(self, op, x))
+            if op == "restoreFrame50" and self.ready:
+                self.frames.reset()
+                self.send(state=self.snapshot())
+                return encode({})
             if op == "init" or op == "mode":
+                if op == "init":
+                    self.frames.reset()
+                    self.frames.enabled = x.get("frames50") is True
                 if op == "mode":
                     if "backupLocal" in self.jobs or self.services.has_writer():
                         raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
@@ -769,7 +786,7 @@ class Bridge(QObject):
                 state = self.snapshot(record=core.mode == "demo")
                 self.services.daily(now())
                 state["jobs"] = list(self.jobs)
-                return encode(state)
+                return encode(self.frames.initial(state) if x.get("frames50") is True else state)
             if op in ("exportQuant47", "exportCloud50"):
                 cloud = op == "exportCloud50"
                 desk = cloud50 if cloud else quant47
@@ -1042,11 +1059,11 @@ class Bridge(QObject):
                     )
                 ):
                     raise ValueError("请先暂停扫描，再调整黑名单")
-            result = core.mutate(op, x)
+            result = core.mutate(op, x, prepare=self.ratings.prepare)
             if op in ("watch", "settings", "position"):
                 self.capture_pool(now())
             if op == "position" and self.check_risk():
-                result = core.state()
+                result = core.state(prepare=self.ratings.prepare)
             if (
                 op == "subscribe"
                 and core.mode == "live"

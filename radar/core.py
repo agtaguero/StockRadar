@@ -107,6 +107,23 @@ def tick_bar(q):
     )
 
 
+def _labels(quotes, clock, mode):
+    # Many CSV closes and live batches share one timestamp. Only the stamp and a positive
+    # volume affect quality. Never reuse a label across clock samples.
+    lookup = {}
+    labels = {}
+    for code, q in quotes.items():
+        when = q.get("time")
+        if not isinstance(when, str):
+            labels[code] = quality(q, clock, mode)
+            continue
+        k = (when, (q.get("volume") or 0) > 0)
+        if k not in lookup:
+            lookup[k] = quality(q, clock, mode)
+        labels[code] = lookup[k]
+    return labels
+
+
 def candidates(signals, config):
     result = []
     for style in ("短线", "波段"):
@@ -271,6 +288,8 @@ class Core:
         self.status = ""
         self.history = {}
         self.cache = {}
+        self._ratings = {}
+        self._ranking = None
         self.q = {x["code"]: x for x in self.db.quotes()}
         if mode == "demo":
             if not self.q:
@@ -527,7 +546,9 @@ class Core:
                 or data[-1]["date"]
                 < trading.previous_session(datetime.fromisoformat(q["time"]).date()).isoformat()
             ):
-                return []
+                # A missing or unusable window is also a result, until the quote or bars change.
+                self.cache[code] = []
+                return self.cache[code]
             self.cache[code] = [dict(s, code=code) for s in strategy.analyze(q, data)]
         return self.cache[code]
 
@@ -553,7 +574,50 @@ class Core:
             signals=self.analyze(code),
         )
 
-    def state(self, record=False):
+    def _classic(self, codes, *, reuse):
+        """Only reuse projections derived from the exact cached analysis and its close date."""
+        threshold = self.config["minScore"]
+        if reuse and self._ranking:
+            previous, score, result = self._ranking
+            if (
+                score == threshold
+                and previous == codes
+                and all(
+                    self.cache.get(c) is self._ratings[c][0]
+                    and self.q[c]["time"][:10] == self._ratings[c][1]
+                    for c in codes
+                )
+            ):
+                return result
+        entries = {}
+        latest = ""
+        visible = []
+        for c in codes:
+            group = self.analyze(c)
+            day = self.q[c]["time"][:10]
+            if group and day > latest:
+                latest = day
+            old = self._ratings.get(c) if reuse else None
+            brief = (
+                old[2]
+                if old and old[0] is group
+                else [
+                    {k: s[k] for k in ("code", "score", "style", "strategy", "status", "risk")}
+                    for s in group
+                ]
+            )
+            entries[c] = (group, day, brief)
+            visible.extend(brief)
+        picks = candidates(
+            [s for group, day, _ in entries.values() if day == latest for s in group], self.config
+        )
+        result = visible, latest, picks
+        if reuse:
+            self._ranking = (codes, threshold, result)
+            self._ratings = entries
+        return result
+
+    def state(self, record=False, *, prepare=None):
         from . import cockpit35
 
         cfg = self.config
@@ -566,16 +630,16 @@ class Core:
         data["subscriptions"] = self.lifecycle.subscriptions()
         data["multiWatch"] = watch18.listing(self)
         data["strategyNames"] = multi15.STRATEGIES
-        labels = {c: quality(q, t, self.mode) for c, q in self.q.items()}
+        labels = _labels(self.q, t, self.mode)
         eligible = {c for c, label in labels.items() if label not in (STALE, UNDATED)}
-        newest = max((self.q[c]["time"][:10] for c in eligible), default="")
         if phase(t) == PREVIOUS and self.mode == "live":
+            newest = max((self.q[c]["time"][:10] for c in eligible), default="")
             for c in list(eligible):
                 if self.q[c]["time"][:10] != newest:
                     eligible.discard(c)
                     labels[c] = STALE
         excluded = {w["code"] for w in data["watch"] if w["group"] == "黑名单"}
-        signals = []
+        ranked = []
         for c in sorted(self.bars_available):
             if (
                 c not in eligible
@@ -585,10 +649,15 @@ class Core:
                 or (c.startswith("68") and not cfg["tech"])
             ):
                 continue
-            signals.extend(self.analyze(c))
-        latest = max((self.q[s["code"]]["time"][:10] for s in signals), default="")
-        picks = candidates([s for s in signals if self.q[s["code"]]["time"][:10] == latest], cfg)
-        if record and not self.scan_busy:
+            ranked.append(c)
+        progress = prepare(ranked, record) if prepare else None
+        if progress:
+            signals, latest, picks = [], "", []
+        else:
+            signals, latest, picks = self._classic(
+                ranked, reuse=bool(prepare and not record and len(ranked) >= 500)
+            )
+        if record and not progress and not self.scan_busy:
             if self.mode == "live" and t.hour >= 15 and latest == str(t.date()):
                 from . import forward36
 
@@ -635,6 +704,7 @@ class Core:
                 )
         return dict(
             **data,
+            scoreStatus=progress,
             config=cfg,
             preferences35=cockpit35.preferences(self.db.connection),
             mode=self.mode,
@@ -644,17 +714,14 @@ class Core:
             report=self.last_report(),
             indices=index,
             picks=picks,
-            signals=[
-                {k: s[k] for k in ("code", "score", "style", "strategy", "status", "risk")}
-                for s in signals
-            ],
+            signals=signals,
             status=self.status,
             latest=latest,
             path=str(self.home),
             time=now().isoformat(" ", timespec="seconds"),
         )
 
-    def mutate(self, op, x):
+    def mutate(self, op, x, *, prepare=None):
         db = self.db
         code = x.get("code")
         if op in ("watch", "position", "rule", "detail", "study", "subscribe") and code not in self.q:
@@ -741,4 +808,4 @@ class Core:
             return strategy.study(self.q[code], bars, x["style"], int(x["minScore"]))
         else:
             raise ValueError("未知操作")
-        return self.state()
+        return self.state(prepare=prepare)

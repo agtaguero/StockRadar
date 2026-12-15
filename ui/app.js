@@ -195,6 +195,8 @@
       if(screen&&finish===pendingScreen){pendingScreen=null;screenProgress='';}
     }
     if (res.error) throw Error(res.error);
+    if(res.initialFrame50&&(!lastFrame50||lastFrame50.id<res.initialFrame50))
+      lastFrame50={id:res.initialFrame50,mode:res.mode,quotes:res.quotes,signals:res.signals};
     if (res.message) toast(res.message);
     return res;
   }
@@ -228,7 +230,7 @@
   }
 
   function setData(state) {
-    const switched=D?.mode!==state.mode;
+    const switched=D?.mode!==state.mode, newRows=D?.quotes!==state.quotes;
     if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
     D = state;
     if(switched){delete tabs.homeIdeas;delete tabs.homeHeat;}
@@ -236,8 +238,10 @@
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
     if(switched){StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
-    Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
-    stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
+    if(switched||newRows){
+      Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
+      stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
+    }
     latestQuoteTime = '';
     for (const q of D.opening?.rows || D.quotes) {
       const stamp = q.time || q.closeTime;
@@ -404,7 +408,9 @@
   <div class="delta num"><span>${sign(q.price-q.prev)}</span><span>${pct(ratio(q))}</span></div></div>${spark(q)}</button>`).join('')}</section>`;
   }
 
+  const scoreProgress=({remaining,total,issue})=>issue||`正在核对经典评分 · ${fixed(total-remaining,0)} / ${fixed(total,0)} 只`;
   function pickTable(list, mini = false) {
+    if(D.scoreStatus)return `<div class="sr-empty" role="status"><span data-ratings50>${esc(scoreProgress(D.scoreStatus))}</span><small>完成后显示完整排名，可先查看行情和每日推荐。</small></div>`;
     if (!list.length) return empty(live()&&D.stale?'暂无符合时效与策略要求的样本':'本期暂无符合筛选条件的股票', btn('nav', '查看筛选配置', 'link', '', 'settings'));
     return table(['股票名称', '最新价', '涨跌幅', '策略类型', '评分', ...(mini ? [] : ['风险']), '当前状态', '自选'], list.map((s,
     i) => {
@@ -628,9 +634,9 @@
     offset=Math.min(offset,Math.max(0,Math.floor((list.length-1)/50)*50));
     return `<div class="toolbar">${tab('scope',['策略精选','评分列表'])}${tab('select')}<div class="grow"></div>${btn('nav','盘后全市场扫描','btn','activity','sweep')+btn('nav','筛选配置','btn','settings','settings') + (live()?btn('scan','扫描成交活跃股','primary','select'):'')}</div>` +
       stats([
-        ['精选数量', D.picks.length],
-        ['条件满足', D.picks.filter(s => s.status === '条件满足').length],
-        ['已评分股票', new Set(D.signals.map(s => s.code)).size],
+        ['精选数量', D.scoreStatus?'—':D.picks.length],
+        ['条件满足', D.scoreStatus?'—':D.picks.filter(s => s.status === '条件满足').length],
+        ['已评分股票', D.scoreStatus?'计算中':new Set(D.signals.map(s => s.code)).size],
         ['入选门槛', D.config.minScore + ' 分']
       ]) +
       warn(`本地样本 · ${D.phase} ${esc(D.latest||'')}。仅从已载入且时效合格的股票中筛选，每种风格最多 5 只。完整扫描结果见「盘后扫描」。`) +
@@ -1164,7 +1170,7 @@
         shell.setAttribute('aria-busy','true');
         const hint=setTimeout(()=>toast('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…'),250);
         try{
-          const state=await call('mode',{mode:v});
+          const state=await call('mode',{mode:v,frames50:true});
           progress='';
           tabs={};
           sectorFilter='';
@@ -1423,6 +1429,30 @@
       }else if(e.key==='Enter')buttons[Math.max(0,active)]?.click();
     }
   });
+  // Only the ordered changed signal forms the reference chain. A synchronous operation
+  // (adding a position, for example) can replace D without changing this reference.
+  let lastFrame50=null,recovering50=false;
+  function unpack50(msg){
+    if(!msg.state)return true;
+    const {frame50:f,state:s}=msg;
+    if(!f){lastFrame50=null;return true;}
+    if(f.base&&(lastFrame50?.id!==f.base||lastFrame50.mode!==s.mode))return false;
+    for(const key of ['quotes','signals']){
+      const changes=f.changes[key];
+      if(changes){
+        const previous=lastFrame50?.[key];
+        if(!Array.isArray(previous)||!Array.isArray(changes))return false;
+        const updated=changes.length?previous.slice():previous;
+        for(const [i,row] of changes){
+          if(!Number.isInteger(i)||i<0||i>=updated.length||!row)return false;
+          updated[i]=row;
+        }
+        s[key]=updated;
+      }else if(!Array.isArray(s[key]))return false;
+    }
+    lastFrame50={id:f.id,mode:s.mode,quotes:s.quotes,signals:s.signals};
+    return true;
+  }
   async function startup(bridge) {
     api = bridge;
     let activity=0;
@@ -1438,6 +1468,14 @@
     $('query').onfocus = search;
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
+      if(!unpack50(msg)){
+        lastFrame50=null;
+        if(!recovering50){
+          recovering50=true;
+          call('restoreFrame50').catch(err=>toast(err.message)).finally(()=>{recovering50=false;});
+        }
+        return;
+      }
       if(msg.update46){window.updates46.receive(msg.update46);return;}
       if ('progress' in msg) progress = msg.progress;
       if(msg.screenProgress21||msg.screenProgress26)screenProgress=msg.screenProgress21||msg.screenProgress26;
@@ -1445,6 +1483,10 @@
       if(msg.screenResult21&&pendingScreen)pendingScreen(msg.screenResult21);
       if (msg.message && (page!=='sweep'||msg.state?.scan?.status!=='complete')) toast(msg.message);
       if (!D) return;
+      if(msg.scoreProgress50&&D.scoreStatus){
+        D.scoreStatus=msg.scoreProgress50;
+        document.querySelectorAll('[data-ratings50]').forEach(el=>{el.textContent=scoreProgress(msg.scoreProgress50);});
+      }
       if(Number.isInteger(msg.scheduleAlerts31))D.scheduleAlerts31=msg.scheduleAlerts31;
       if(msg.cloudBadge50)D.cloudBadge50=msg.cloudBadge50;
       if(msg.workBadge50)D.workBadge50=msg.workBadge50;
@@ -1487,7 +1529,7 @@
       if (msg.message && detailCode && !Q[detailCode] && !D.jobs.includes('detail')) closeModal();
     });
     try {
-      setData(await call('init'));
+      setData(await call('init',{frames50:true}));
       if(D.preferences35?.home==='cockpit35')navigate('cockpit35');else render();
       window.updates46.receive(await call('updates46',{action:'status'}));
     } catch (err) {

@@ -1,0 +1,129 @@
+"""An actual sparse WebChannel stream, delayed classic rankings and interrupted delivery."""
+
+import json
+import os
+from contextlib import ExitStack
+from datetime import timedelta
+from time import perf_counter
+from unittest.mock import patch
+
+from desktop_kit import Core, run
+from test_cloud50 import SYMBOLS
+from test_daily50 import D, quote, series
+
+import main
+from radar import center17, core, feeds, ratings50, timing
+from radar.market50 import dump
+
+N = int(os.getenv("SR_RATING_ROWS", "640"))
+assert 500 <= N <= len(SYMBOLS)
+codes = SYMBOLS[:N]
+CLOCK = [D]
+seen = []
+bridge = []
+start = []
+
+
+def prepare(path):
+    (path / "mode").write_text("live")
+    c = Core(path)
+    try:
+        c.db.configure(dict(auto=False, dailyBackup=False, growth=True, tech=True))
+        db = c.db.connection
+        center17.write(db, "review50", dict(enabled=False, network=False))
+        bars = [(b, dump(b)) for b in series(n=60)]
+        with db:
+            # Bulk fixture only. Exercise the Store's normal history triggers and a real reopen.
+            db.executemany(
+                "INSERT INTO quotes VALUES(?,?,?)",
+                (
+                    (k, q["time"], dump(q))
+                    for i, k in enumerate(codes)
+                    for q in [quote(k, name=f"合成测试{i}", source="本地 CSV", initials="HCCS")]
+                ),
+            )
+            db.executemany(
+                "INSERT INTO bars VALUES(?,?,?,?,1)",
+                ((k, b["date"], b["close"], raw) for k in codes for b, raw in bars),
+            )
+    finally:
+        c.db.close()
+    start.append(perf_counter())
+
+
+def configure(window):
+    window.updater.timer.stop()
+    bridge.append(window.bridge)
+
+    def size(raw):
+        if "frame50" in raw:
+            item = json.loads(raw)
+            if "frame50" in item:
+                seen.append((len(raw.encode()), item["frame50"]["base"]))
+
+    window.bridge.changed.connect(size)
+
+
+original = main.LocalPage.javaScriptConsoleMessage
+
+
+def event(page, level, message, *args):
+    if not message.startswith("fixture50 "):
+        return original(page, level, message, *args)
+    op = message.split(" ")[1]
+    print(op, round((perf_counter() - start[0]) * 1000, 1), "ms", flush=True)
+    b = bridge[0]
+    if op == "input":
+        # Release a deliberately slow first chunk, independent of startup speed.
+        ratings50.INTERVAL_MS = 1
+        b.ratings.timer.start(1)
+        return
+    if op == "partial":
+        CLOCK[0] += timedelta(seconds=1)
+        b.core.accept([quote(codes[-1], 10.22, t=CLOCK[0])], evaluate=False)
+    elif op == "interrupted":
+        # Drop one frame. Applying a patch to the wrong baseline would corrupt the last row.
+        CLOCK[0] += timedelta(seconds=1)
+        b.core.accept([quote(codes[-1], 10.24, t=CLOCK[0])], evaluate=False)
+        b.frames.pack(dict(state=b.snapshot()))
+    elif op == "stale":
+        CLOCK[0] += timedelta(days=1)
+    b.send(state=b.snapshot())
+
+
+with ExitStack() as stack:
+    for module in (core, timing, feeds, main):
+        stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK[0]))
+    stack.enter_context(patch.object(ratings50, "INTERVAL_MS", 30000))
+    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
+    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
+    run(
+        "ratings50",
+        r"""
+const state=()=>RadarUI.state(), size=state().quotes.length, last=()=>state().quotes.at(-1);
+check(state().scoreStatus?.remaining===size&&!state().signals.length&&!state().picks.length,'initial ranking');
+const f=q('#home-rule-search');f.focus();field('#home-rule-search','合成测试43');
+check(q('[data-choose-home]')&&visible().includes('核对经典评分'),'input before score');
+await shot('pending');
+console.info('fixture50 input');
+await until(()=>state().signals.length===2*size&&!state().scoreStatus,'complete ranking');
+check(state().picks.length>0&&state().quotes.length===size,'all picks');
+console.info('fixture50 partial');
+await until(()=>last().price===10.22,'last-row update');
+console.info('fixture50 interrupted');
+await until(()=>last().price===10.24,'recover after lost reference');
+check(q('#home-rule-search')===f&&f.value==='合成测试43','field intact');
+await shot('recovered');
+console.info('fixture50 stale');
+await until(()=>state().stale===size&&last().quality==='已过期'&&!state().signals.length,'quote expiry');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>state().mode==='demo'&&state().quotes.length<size&&!state().scoreStatus,'switch library');
+check(!visible().includes('合成测试43'),'no cross-library data');
+""",
+        prepare=prepare,
+        configure=configure,
+        timeout=110000,
+    )
+print("push sizes", seen)
+assert any(size < 20000 and base for size, base in seen)
+assert any(not base for _, base in seen)
