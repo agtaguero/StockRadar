@@ -1,0 +1,274 @@
+"""Point-in-time research inputs, shared by the close report, security profile and cloud desk."""
+
+import json
+import math
+from contextlib import closing
+from datetime import date
+from urllib.parse import urlencode
+
+from . import (
+    feeds,
+    market50,
+    mood,
+    quality30,
+    sources17,
+    sql41,
+    statements28,
+    timing,
+)
+from .market50 import asof, check, stamp, stock
+
+
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value) and abs(value) <= 1e17
+
+
+def _day(value):
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except (TypeError, ValueError):
+        return False
+
+
+def read(path):
+    return closing(sql41.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=4))
+
+
+def obj(raw):
+    try:
+        row = json.loads(raw)
+        return row if isinstance(row, dict) else {}
+    except (TypeError, ValueError, RecursionError):
+        return {}
+
+
+def history(db, code, until, limit=61, *, public=False):
+    """Read only the required suffix, dropping provisional, suspended and malformed bars."""
+    out = []
+    for day, raw in db.execute(
+        """SELECT date,data FROM bars WHERE code=? AND finalized=1 AND date<=?
+           ORDER BY date DESC LIMIT ?""",
+        (code, until, limit),
+    ):
+        b = obj(raw)
+        if (
+            b.get("date") == day
+            and _day(day)
+            and not b.get("suspended")
+            and mood._positive(b.get("volume"))
+            and mood._positive(b.get("close"))
+            and (not public or b.get("source") in sources17.NAMES)
+        ):
+            out.append(b)
+    return out[::-1]
+
+
+def chart_data(rows, day):
+    """Require a contiguous window through day. No forward filling across suspensions."""
+    expected = day
+    usable = []
+    for b in reversed(rows):
+        if b["date"] > expected:
+            continue
+        if (
+            b["date"] != expected
+            or not b.get("finalized", True)
+            or b.get("suspended")
+            or not mood._positive(b.get("volume"))
+            or not mood._positive(b.get("close"))
+        ):
+            break
+        usable.append(b)
+        if b.get("exRight") or len(usable) >= 61:
+            break
+        expected = mood._previous(expected)
+    if not usable:
+        return {}
+    last = usable[0]
+    price = last["close"]
+    out = dict(seriesDay=last["date"], depth=len(usable))
+    for n in (5, 10, 20, 60):
+        if len(usable) >= n:
+            out[f"ma{n}"] = round(sum(x["close"] for x in usable[:n]) / n, 3)
+        if len(usable) > n:
+            base = usable[n]["close"]
+            out[f"pct{n}"] = round((price / base - 1) * 100, 2)
+    if len(usable) >= 6:
+        out["volRatio"] = round(5 * last["volume"] / sum(x["volume"] for x in usable[1:6]), 3)
+    if len(usable) >= 60:
+        out["drawdown60"] = round((price / max(x["close"] for x in usable[:60]) - 1) * 100, 2)
+    return out
+
+
+def financials(db, codes, t, *, public=False):
+    """Restrict to statements already observed and published, and to dated valuations."""
+    latest = {}
+    day = asof(t)
+    for section in range(0, len(codes), 350):
+        chunk = codes[section : section + 350]
+        sql = f"""SELECT code,kind,period,data FROM finance28
+                  WHERE code IN ({",".join("?" for _ in chunk)}) AND kind IN ('value','report')
+                  AND observed<=? AND period<=? AND (notice IS NULL OR notice<=?)
+                  ORDER BY period DESC"""
+        for c, kind, d, raw in db.execute(sql, (*chunk, stamp(t), day, str(t.date()))):
+            if kind in latest.get(c, {}):
+                continue
+            r = obj(raw)
+            if (
+                r.get("code") != c
+                or r.get("kind") != kind
+                or r.get("period") != d
+                or not _day(d)
+                or (r.get("noticeAt") or "") > stamp(t)
+                or (public and r.get("source") != "东方财富")
+                or kind == "report"
+                and not _day(r.get("notice"))
+            ):
+                continue
+            latest.setdefault(c, {})[kind] = r
+    return latest
+
+
+def flows(db, codes, until, *, public=False):
+    out = {}
+    for c in codes:
+        row = db.execute(
+            """SELECT data,imported FROM funds28 WHERE code=? AND kind='stock'
+               AND day=? AND reason='' LIMIT 1""",
+            (c, until),
+        ).fetchone()
+        if not row:
+            continue
+        r = obj(row[0])
+        if (
+            r.get("code") == c
+            and r.get("day") == until
+            and number(r.get("main"))
+            and (not public or (not row[1] and r.get("source") == "东方财富"))
+        ):
+            out[c] = r
+    return out
+
+
+def merge_finance(extras, data, t):
+    for code, group in data.items():
+        if code not in extras:
+            continue
+        row = extras[code]
+        for kind, fields, when in (
+            ("report", ("roe", "profitGrowth", "debt"), "reportDay"),
+            ("value", ("pe", "pb"), "valuationDay"),
+        ):
+            r = group.get(kind)
+            if not r or not _day(r.get("period")):
+                continue
+            if kind == "report" and r["period"] < quality30.report_target(t.date()):
+                continue
+            if kind == "value" and r["period"] != asof(t):
+                continue
+            if row.get(when, "") > r["period"]:
+                continue
+            nums = {k: round(r[k], 3) for k in fields if number(r.get(k))}
+            if nums:
+                row.update(nums, **{when: r["period"]})
+
+
+def cloud_inputs(path, codes, t, token):
+    """No user watch lists, CSV text, notes, personal account data or event bodies."""
+    day = asof(t)
+    result = {}
+    with read(path) as db:
+        finance = financials(db, codes, t, public=True)
+        flow = flows(db, codes, day, public=True)
+        for c in codes:
+            check(token)
+            result[c] = chart_data(history(db, c, day, public=True), day)
+            if c in flow:
+                result[c].update(flowDay=day, flowWan=round(flow[c]["main"] / 10000, 2))
+    merge_finance(result, finance, t)
+    return result
+
+
+def latest_reports(codes, t):
+    """One small read-only public request for shortlisted names. Never substitute missing dates."""
+    if not codes or len(codes) > 20 or not all(stock(c) for c in codes):
+        raise ValueError("请核对财报批次和股票代码")
+    period = quality30.report_target(t.date())
+    symbols = ",".join(f'"{c}"' for c in codes)
+    query = f"""(REPORT_DATE='{period}')(SECURITY_CODE in ({symbols}))"""
+    columns = [
+        "SECURITY_CODE",
+        "SECURITY_NAME_ABBR",
+        "REPORT_DATE",
+        "NOTICE_DATE",
+        "CURRENCY",
+        *[field[1] for field in statements28.FIELDS["report"].values()],
+    ]
+    params = dict(
+        reportName=statements28.REPORTS["report"][0],
+        sortColumns="SECURITY_CODE",
+        sortTypes=1,
+        columns=",".join(columns),
+        pageSize=len(codes) * 2,
+        pageNumber=1,
+        filter=query,
+        source="WEB",
+        client="WEB",
+    )
+    response = json.loads(feeds._get(statements28.URL + urlencode(params)))
+    if (
+        not isinstance(response, dict)
+        or not response.get("success")
+        or not isinstance(response.get("result"), dict)
+    ):
+        return []
+    rows = response["result"].get("data")
+    if not isinstance(rows, list) or len(rows) > 2 * len(codes):
+        return []
+    now = stamp(timing.now())
+    reports = []
+    for row in rows:
+        try:
+            parsed = statements28._public("report", row, now)
+        except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+            continue
+        if parsed["code"] in codes and parsed["period"] == period and parsed.get("notice"):
+            reports.append(parsed)
+    return statements28.versions(reports)
+
+
+def enrich(codes, t, token, *, group=20, progress=lambda msg: None):
+    """Avoid unbounded retries when a provider declines group queries."""
+    reports = {}
+    misses = 0
+    for i in range(0, len(codes), group):
+        check(token)
+        if i and token.wait(0.60):
+            raise InterruptedError
+        batch = codes[i : i + group]
+        progress(f"公开财报 · {min(i + group, len(codes))} / {len(codes)}")
+        try:
+            rows = latest_reports(batch, t)
+        except (feeds.FeedError, ValueError, KeyError, TypeError, OSError):
+            rows = []
+        check(token)
+        for row in rows:
+            reports[row["code"]] = row
+        misses = 0 if rows else misses + 1
+        if misses >= 2:
+            break
+    return reports
+
+
+def latest(db, day, known):
+    """Merge daily cached public data for browsing without modifying a watch list or the bars table."""
+    merged = dict(known)
+    for c, raw in db.execute("SELECT code,data FROM quotes WHERE time>=?", (day,)):
+        q = obj(raw)
+        if (
+            q.get("code") == c
+            and market50.valid(q)
+            and q.get("time", "") > merged.get(c, {}).get("time", "")
+        ):
+            merged[c] = q
+    return merged

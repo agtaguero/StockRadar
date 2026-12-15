@@ -21,6 +21,7 @@ from radar import (
     alerts26,
     assistant29,
     calendar38,
+    cloud50,
     factors15,
     facts41,
     feeds,
@@ -168,6 +169,7 @@ class Bridge(QObject):
             scheduleAlerts31=schedule31.alert_count(self.core.db) if self.core.mode == "live" else 0,
             marketTime=self.list_time or "",
             quantBadge47=self.plus.desks[quant47].badge(),
+            cloudBadge50=self.plus.desks[cloud50].badge(),
             health41=getattr(self, "health41", []),
         )
 

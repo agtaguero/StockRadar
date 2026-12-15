@@ -1,0 +1,658 @@
+"""No network, credentials or model billing. Exercise the real scheduling and transport contract."""
+
+import json
+import tempfile
+import unittest
+from copy import deepcopy
+from datetime import datetime, timedelta
+from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from radar import (
+    audit50,
+    cloud50,
+    core,
+    feeds,
+    market50,
+    model29,
+    paper50,
+    pilot50,
+    research50,
+    scout50,
+    timing,
+    transport29,
+)
+from radar.market50 import INDEX, dump, stamp
+
+SYMBOLS = [f"{n:06d}" for n in range(1, 4000)] + [str(n) for n in range(600000, 601211)]
+FIRST, LAST = SYMBOLS[0], SYMBOLS[-1]
+DAY = "2026-12-14"
+SECRET = "fixture-session-credential"
+PRIVATE = "用户私有备注"
+
+
+def at(day=DAY, hms="09:31:10"):
+    return datetime.fromisoformat(day + " " + hms)
+
+
+def quote(t, code=FIRST, price=10, prev=10, **overrides):
+    return dict(
+        dict(
+            code=code,
+            name="模拟甲",
+            price=price,
+            prev=prev,
+            open=prev,
+            high=max(prev, price),
+            low=min(prev, price),
+            volume=1_500_000,
+            amount=16_000_000,
+            turnoverPct=0.98,
+            capYi=240,
+            pbHint=1.06,
+            peHint=21.6,
+            source="腾讯证券",
+            time=stamp(t),
+        ),
+        **overrides,
+    )
+
+
+def directory(t):
+    return dict(
+        names={c: "模拟甲" for c in SYMBOLS},
+        day=str(t.date()),
+        source="新浪全 A 清单",
+        complete=True,
+        warning="",
+    )
+
+
+def frame(t):
+    return dict(
+        listed=len(SYMBOLS),
+        date=str(t.date()),
+        complete=True,
+        source="新浪全 A 清单",
+        started=stamp(t - timedelta(seconds=42)),
+        observed=stamp(t),
+        phase=timing.LIVE,
+        quotes={c: quote(t, c, note=PRIVATE) for c in SYMBOLS},
+    )
+
+
+def decision(code=FIRST, side="buy", amount=15000, **options):
+    order = dict(
+        code=code,
+        side=side,
+        why="日内量价可核实",
+        risk="留意盘中回落",
+        amount=amount,
+        basis=["price", "pct"],
+    )
+    return dict(dict(view="评估成交量与振幅", risk="成交可能不足", next=15, orders=[order]), **options)
+
+
+def packet(s, t, code=FIRST, **params):
+    return pilot50.decision_message(s, {code: quote(t, code, **params)}, t, {})
+
+
+def accept(s, t, *, msg=None, data=None):
+    p = data or packet(s, t)
+    answer = pilot50.parse(dump(msg or decision()), "decide", p)
+    paper50.accept(s, answer, p, t)
+
+
+class Protocol(unittest.TestCase):
+    def test_full_list_and_last_symbol_reach_model_without_user_fields(self):
+        t = at()
+        f = frame(t)
+        f["quotes"][SYMBOLS[3]]["name"] = "风险ST"
+        f["quotes"][SYMBOLS[7]]["time"] = stamp(t - timedelta(seconds=121))
+        f["quotes"][SYMBOLS[17]]["suspended"] = True
+        rows, removed = pilot50.population(f, t)
+        self.assertEqual(len(rows), len(SYMBOLS) - 3)
+        self.assertEqual(sum(removed.values()), 3)
+        for batch in (200, 600, 800):
+            groups = pilot50.chunks(rows, batch)
+            self.assertEqual([r[0] for g in groups for r in g], [r["code"] for r in rows])
+            for i, g in enumerate(groups):
+                msg = pilot50.scout_message(dict(index=i, day=DAY, parts=len(groups)), g)
+                self.assertLess(len(dump(msg)), 65536)
+                self.assertNotIn(PRIVATE, dump(msg))
+                self.assertLessEqual(len(groups) * msg["limit"], pilot50.MAX_RESEARCH)
+            response = pilot50.parse(
+                dump(
+                    dict(
+                        view="偏向流动性",
+                        picks=[dict(code=LAST, why="成交活跃", basis=["pct", "amountYi"])],
+                    )
+                ),
+                "scout",
+                msg,
+            )
+            self.assertEqual(response["picks"][0]["evidence"][1]["value"], 0.16)
+        for overrides in (
+            dict(complete=False),
+            dict(listed=4999),
+            dict(listed=11000),
+            dict(date="2026-12-11"),
+            dict(phase=timing.CLOSED),
+            dict(started=stamp(t - timedelta(minutes=10))),
+        ):
+            with self.assertRaises(ValueError):
+                pilot50.population(dict(f, **overrides), t)
+
+    def test_decisions_have_independent_evidence_strict_allowlist_and_no_tool_calls(self):
+        s = paper50.new({}, {}, at())
+        q = quote(at(), memo=PRIVATE, sector=PRIVATE)
+        p = pilot50.decision_message(
+            s,
+            {FIRST: q},
+            at(),
+            {
+                FIRST: dict(
+                    roe=4, sector=PRIVATE, main=PRIVATE, pct5=float("nan"), flowDay=PRIVATE, cost=11223
+                )
+            },
+        )
+        self.assertNotIn(PRIVATE, dump(p))
+        self.assertNotIn("11223", dump(p))
+        self.assertEqual(p["rows"][0]["roe"], 4)
+        good = decision()
+        o = good["orders"][0]
+        result = pilot50.parse(dump(good), "decide", p)
+        self.assertEqual(result["orders"][0]["evidence"][0]["value"], 10)
+        for raw in (
+            "[]",
+            "not JSON",
+            '{"view":1,"view":2}',
+            dump(decision(next=True)),
+            dump(decision(next=1)),
+            dump(decision(next=61)),
+            dump(decision(risk="")),
+            dump(decision(view="https://x")),
+            dump(decision(amount=True)),
+            dump(decision(amount=-1)),
+            dump(decision(side="sell", amount=100)),
+            dump(decision(side="short")),
+            dump(decision(code="999999")),
+            dump(decision(code=[])),
+            dump(decision(orders=[o, o])),
+            dump(decision(orders=[dict(o, price=11)])),
+            dump(decision(orders=[dict(o, basis=["roe", "missing"])])),
+            dump(decision(orders=[dict(o, basis=["pct", "pct"])])),
+            dump(decision(orders=[dict(o, basis=["price"])])),
+            dump(decision(orders=[dict(o, why="")])),
+            dump(decision(tools=[])),
+            dump(decision(orders=[dict(o, risk="")])),
+        ):
+            with self.subTest(raw=raw[:100]), self.assertRaises(ValueError):
+                pilot50.parse(raw, "decide", p)
+        self.assertEqual(pilot50.parse(dump(decision(orders=[])), "decide", p)["orders"], [])
+
+    def test_contract_configuration(self):
+        cfg = pilot50.configuration({})
+        self.assertEqual(cfg["capital"], 100000)
+        self.assertEqual(pilot50.cost_hint(cfg, 5218)["minCalls"], 10)
+        for x in (
+            None,
+            dict(capital=0),
+            dict(requests=10000),
+            dict(slots=False),
+            dict(extra=True),
+            dict(batch=5000),
+            dict(scans=7),
+            dict(maxPct=101),
+        ):
+            with self.assertRaises(ValueError):
+                pilot50.configuration(x)
+
+
+class Execution(unittest.TestCase):
+    def setUp(self):
+        self.t = at()
+        self.s = paper50.new({}, {}, self.t)
+        self.later = self.t + timedelta(seconds=5)
+
+    def test_no_retroactive_fill_t1_realized_accounting_and_weekly(self):
+        s, t = self.s, self.t
+        accept(s, t)
+        paper50.mark(s, self.later, [quote(t)])
+        self.assertEqual(s["book"]["trades"], [])
+        self.assertEqual(len(s["pending"]), 1)
+        paper50.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
+        paper50.mark(s, self.later, [quote(self.later)])
+        self.assertEqual(len(s["book"]["trades"]), 1)
+        self.assertLess(s["book"]["cash"], 10_000_000)
+        self.assertGreater(paper50.summary(s)["fees"], 0)
+        sell = decision(side="sell", amount=0)
+        accept(s, self.later, msg=sell)
+        self.assertFalse(s["pending"])
+        self.assertIn("T+1", s["message"])
+        t = at(s["dates"][1])
+        paper50.roll(s, t)
+        accept(s, t, msg=sell, data=packet(s, t, price=10.3))
+        later = t + timedelta(seconds=4)
+        paper50.mark(s, later, [quote(later, price=10.4), quote(later, INDEX, 10.1)])
+        out = paper50.summary(s)
+        self.assertEqual(out["wins"], 1)
+        self.assertGreater(out["pnl"], 0)
+        self.assertEqual(out["benchmark"], 1)
+        self.assertEqual(out["realized"], out["pnl"])
+        self.assertEqual(out["floating"], 0)
+        self.assertEqual(out["cash"], 10_000_000 + out["pnl"])
+        self.assertEqual(s["book"]["trades"][-1]["age"], 1)
+        paper50.roll(s, at(s["dates"][-1], "15:06:00"))
+        self.assertEqual(s["weekly"]["days"], 5)
+        self.assertEqual(s["weekly"]["totals"]["rejected"], 1)
+        self.assertEqual(s["weekly"]["best"]["pnl"], out["pnl"])
+        self.assertFalse(paper50.roll(s, at("2026-12-21")))
+        self.assertEqual(len(s["daily"]), 5)
+
+    def test_freshness_limits_conflicts_and_volume(self):
+        for opts, kwargs, reason in (
+            (dict(price=10.4), {}, "偏离"),
+            (dict(limitUp=10), {}, "涨停"),
+            (dict(volume=1000), {}, "1%"),
+            ({}, {"blocked": {FIRST}}, "黑名单"),
+            (dict(exRight=True), {}, "除权"),
+            ({}, {"conflicts": {(FIRST, stamp(self.later))}}, "冲突"),
+            (dict(suspended=True), {}, "停牌"),
+        ):
+            s = deepcopy(self.s)
+            accept(s, self.t)
+            paper50.mark(s, self.later, [quote(self.later, **opts), quote(self.later, INDEX)], **kwargs)
+            self.assertFalse(s["book"]["trades"])
+            self.assertIn(reason, s["message"])
+        for opts in (
+            dict(time=stamp(self.later + timedelta(seconds=1))),
+            dict(source="模拟"),
+            dict(time=stamp(self.t - timedelta(minutes=3))),
+            dict(volume=0),
+            dict(low=11),
+        ):
+            s = deepcopy(self.s)
+            accept(s, self.t)
+            paper50.mark(s, self.later, [quote(self.later, **opts)])
+            self.assertFalse(s["book"]["trades"])
+            paper50.roll(s, self.t + timedelta(seconds=121))
+            self.assertFalse(s["pending"])
+            self.assertEqual(s["today"]["rejected"], 1)
+
+    def test_volume_rollback_and_halt_only_row(self):
+        for halted, reason in (({}, "累计成交量倒退"), ({FIRST: "停牌"}, "停牌")):
+            s = deepcopy(self.s)
+            paper50.mark(s, self.t, [quote(self.t)])
+            accept(s, self.t)
+            paper50.mark(s, self.later, [quote(self.later, volume=1_100_000)], halted=halted)
+            self.assertEqual(s["pending"], [])
+            self.assertIn(reason, s["message"])
+            self.assertEqual(paper50.summary(s)["equity"], 10_000_000)
+
+    def test_late_quote_does_not_replay_index_and_no_fictional_close(self):
+        s = self.s
+        accept(s, self.t)
+        paper50.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
+        paper50.mark(
+            s,
+            self.later + timedelta(seconds=1),
+            [quote(self.later, price=10.3), quote(self.later, INDEX, 10.3)],
+        )
+        self.assertEqual(s["book"]["holdings"][FIRST]["mark"], 1000)
+        self.assertEqual(s["index"]["mark"], 10)
+        paper50.roll(s, at("2026-12-21"))
+        self.assertTrue(s["daily"][0]["notes"])
+        self.assertTrue(s["weekly"]["result"]["floating"] < 0)
+        self.assertEqual(s["weekly"]["attribution"][0]["pnl"], s["weekly"]["result"]["pnl"])
+
+    def test_resume_cancel_budget_out_of_hours_and_future(self):
+        s = self.s
+        t = self.t
+        accept(s, t, msg=decision(amount=30001))
+        self.assertEqual(s["today"]["rejected"], 1)
+        accept(s, t)
+        paper50.control(s, "pause", t)
+        self.assertEqual(s["pending"], [])
+        paper50.control(s, "resume", self.later)
+        for clock in (t, at(hms="11:31:00"), at(hms="14:57:00"), at(hms="15:00:00"), at("2026-12-15")):
+            with self.assertRaises(ValueError):
+                accept(s, clock)
+        with self.assertRaises(ValueError):
+            accept(s, self.later, data=packet(s, t))
+        with self.assertRaises(ValueError):
+            accept(s, self.later + timedelta(seconds=121), data=packet(s, self.later))
+        self.assertFalse(s["pending"])
+        paper50.control(s, "end", self.later)
+        self.assertEqual(s["status"], "ended")
+        self.assertEqual(s["weekly"]["days"], 0)
+
+
+class Controlled:
+    """Deliveries use the real desk in deterministic order. Rate-limit time advances with market time."""
+
+    def __init__(self, app):
+        self.core = app
+        self.jobs = {}
+        self.work = {}
+        self.errors = []
+        self.batches = []
+        self.requests = []
+        self.hub = SimpleNamespace(run=self.launch)
+        self.services = SimpleNamespace(record_error=self.errors.append)
+        self.plus = SimpleNamespace(desks={model29: model29.Desk(self)})
+        self.d = cloud50.Desk(self)
+        self.plus.desks[cloud50] = self.d
+        self.d.attach()
+
+    def send(self, **kw):
+        if SECRET in dump(kw):
+            raise AssertionError("credential in browser packet")
+        self.batches.append(kw)
+
+    def launch(self, name, work):
+        if name in self.jobs:
+            raise AssertionError("duplicate task")
+        self.jobs[name] = Event()
+        self.work[name] = work
+
+    def finish(self, name, error=None):
+        token = self.jobs[name]
+
+        def post(event, arg):
+            self.d.receive(name, event, arg, token)
+
+        if error:
+            post("error", error)
+        else:
+            result = self.work[name](token, post)
+            post("done", result)
+
+    def drain(self):
+        for _ in range(25):
+            if not self.jobs:
+                return
+            self.finish(next(iter(self.jobs)))
+        raise AssertionError("runaway loop")
+
+
+class Integration(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = Path(tmp.name)
+        (p / "mode").write_text("live")
+        self.a = core.Core(p)
+        self.a.db.configure({"auto": False, "dailyBackup": False})
+        self.addCleanup(self.a.db.close)
+        self.db = self.a.db.connection
+        self.now = at(hms="09:30:55")
+        self.patch(timing, "now", lambda: self.now)
+        self.b = Controlled(self.a)
+        self.d = self.b.d
+        self.empty = False
+        self.wait = False
+        self.malformed = False
+        self.patch(market50, "discover", lambda *args: directory(self.now))
+        self.patch(market50, "fetch", lambda *args: frame(self.now))
+        self.patch(feeds, "fetch_quotes", self.quotes)
+        self.patch(research50, "enrich", lambda *args, **kwargs: {})
+        self.patch(scout50, "histories", lambda *args: None)
+        self.patch(transport29, "chat", self.chat)
+        self.profile = dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
+        self.seen = []
+        self.actions = []
+        self.a.db.watch("600456", "持仓观察", PRIVATE)
+
+    def patch(self, owner, name, f):
+        ctx = patch.object(owner, name, f)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def quotes(self, codes):
+        return [quote(self.now, c, 10.3 if self.now.day > 14 else 10) for c in codes]
+
+    def chat(self, address, key, payload, cancel):
+        self.assertEqual(address, "https://api.openai.com/v1/chat/completions")
+        self.assertEqual(key, SECRET)
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertEqual(payload["max_completion_tokens"], 2048)
+        self.assertFalse(payload["stream"])
+        self.assertNotIn(SECRET, dump(payload))
+        self.assertNotIn(PRIVATE, dump(payload))
+        self.assertNotIn("持仓观察", dump(payload))
+        system, user = payload["messages"]
+        data = json.loads(user["content"])
+        reserved = audit50.read(self.db, active=True)
+        self.assertEqual(reserved["serial"], len(self.b.requests) + 1)
+        self.b.requests.append(data)
+        if system["content"] == pilot50.SCOUT:
+            codes = [r[0] for r in data["rows"]]
+            self.seen.extend(codes)
+            picks = (
+                [dict(code=LAST, why="量价可复核", basis=["pct", "price"])]
+                if LAST in codes and not self.empty
+                else []
+            )
+            answer = dict(view="比较振幅与换手", picks=picks)
+        else:
+            self.assertEqual(system["content"], pilot50.DECIDE)
+            self.assertEqual([r["code"] for r in data["rows"]], [LAST])
+            self.actions.append(data)
+            if self.wait or data["day"] >= 3:
+                answer = decision(orders=[], next=45)
+            elif data["day"] == 1:
+                answer = decision(LAST)
+            else:
+                self.assertTrue(data["positions"][LAST]["sellable"])
+                answer = decision(LAST, "sell", 0)
+        text = "invalid" if self.malformed else dump(answer)
+        return dict(choices=[dict(finish_reason="stop", message=dict(role="assistant", content=text))])
+
+    def configure(self):
+        self.d.models.request("saveModel29", self.profile)
+
+    def start(self, x=None):
+        if not self.d.models.snapshot()["ready"]:
+            self.configure()
+        plan = self.d.request("previewCloud50", x or {})
+        return self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=plan["check"]))
+
+    def control(self, action):
+        return self.d.request("controlCloud50", dict(id=1, action=action, confirm=True))
+
+    def turn(self, seconds=15):
+        self.now += timedelta(seconds=seconds)
+        if self.d.auth:
+            self.d.auth.limits.starts.clear()  # 15 seconds of virtual time, not actual network use
+        self.d.poll(self.now)
+        self.b.drain()
+        self.assertEqual(self.b.errors, [])
+
+    def test_five_days_all_symbols_decisions_subsequent_fills_and_audit(self):
+        start = self.start()
+        self.assertEqual(start["session"]["config"]["capital"], 100000)
+        self.b.drain()
+        dates = start["session"]["dates"]
+        for n, d in enumerate(dates):
+            self.now = at(d, "09:31:00")
+            self.seen.clear()
+            for _ in range(17):
+                self.turn()
+            s = audit50.read(self.db)
+            self.assertEqual(s["status"], "running")
+            self.assertEqual(self.seen, SYMBOLS)
+            self.assertEqual(s["today"]["maxSeen"], len(SYMBOLS))
+            self.assertEqual(s["scan"]["seen"], len(SYMBOLS))
+            self.assertEqual(s["today"]["calls"], len(SYMBOLS) // 600 + 2)
+            self.assertEqual(s["today"]["decisions"], 1)
+            self.assertEqual(len(s["book"]["trades"]), min(2, n + 1))
+            self.assertEqual(len(self.actions), n + 1)
+            self.now = at(d, "15:00:00")
+            self.turn()
+            self.turn()
+        page = self.d.page()
+        s = page["session"]
+        self.assertEqual(s["status"], "finished")
+        self.assertFalse(page["authorized"])
+        self.assertIsNone(page["active"])
+        self.assertEqual(len(s["daily"]), 5)
+        self.assertEqual(len(s["trades"]), 2)
+        self.assertEqual(s["weekly"]["totals"]["calls"], 50)
+        self.assertEqual(s["weekly"]["totals"]["waits"], 3)
+        self.assertEqual(s["weekly"]["result"]["exits"], 1)
+        self.assertEqual(s["weekly"]["result"]["pnl"], s["trades"][0]["pnl"])
+        self.assertGreater(s["weekly"]["result"]["realized"], 0)
+        self.assertEqual(s["weekly"]["result"]["cash"], s["trades"][0]["cash"])
+        self.assertEqual(page["history"]["rows"][0]["pnl"], s["result"]["pnl"])
+        self.assertLess(len(dump(page)), 65000)
+        self.assertGreater(page["journal"]["pages"], 1)
+        for r in s["trades"]:
+            self.assertGreater(r["time"], r["decided"])
+            self.assertEqual(len(r["evidence"]), 2)
+            detail = audit50.detail(self.db, dict(id=1, number=r["decision"]))
+            self.assertEqual(detail["item"]["kind"], "decision")
+            self.assertIn("fill", [x["kind"] for x in detail["links"]])
+        result = audit50.journal(self.db, 1, 1, "calls")
+        self.assertEqual(result["total"], 50)
+        request = audit50.detail(self.db, dict(id=1, event=result["rows"][1]["id"], page=9000))
+        self.assertEqual(request["item"]["request"]["rows"][-1][0], LAST)
+        self.assertLessEqual(len(request["item"]["request"]["rows"]), 25)
+        self.assertNotIn(SECRET, dump(page))
+        for (body,) in self.db.execute(
+            "SELECT body FROM evidence50 UNION ALL SELECT body FROM experiments50"
+        ):
+            self.assertNotIn(SECRET, body)
+            self.assertNotIn(PRIVATE, body)
+        self.turn(86400)
+        self.assertEqual(len(self.b.requests), 50)
+
+    def test_authority_preview_budget_and_replay_protection(self):
+        with self.assertRaises(ValueError):
+            self.d.preview({}, self.now)
+        self.configure()
+        with self.assertRaises(ValueError):
+            self.d.preview(dict(config=dict(batch=200, requests=5)), self.now)
+        for param in ("confirm", "costs", "check", "expired", "revoked"):
+            p = self.d.preview({}, self.now)
+            values = dict(check=p["check"], costs=True, confirm=True)
+            values[param] = False
+            if param == "expired":
+                self.now += timedelta(minutes=6)
+            if param == "revoked":
+                self.configure()
+            with self.assertRaises(ValueError):
+                self.d.request("authorizeCloud50", values)
+            self.assertFalse(self.b.jobs)
+        p = self.d.preview({}, self.now)
+        values = dict(check=p["check"], costs=True, confirm=True)
+        self.d.request("authorizeCloud50", values)
+        with self.assertRaises(ValueError):
+            self.d.request("authorizeCloud50", values)
+        self.assertEqual(self.d.active, 1)
+        self.assertEqual(len(self.b.requests), 0)
+
+    def test_pause_while_in_flight_resume_with_new_consent_and_end(self):
+        self.start()
+        self.b.drain()
+        self.turn()
+        self.now += timedelta(seconds=15)
+        self.d.poll(self.now)
+        token = self.b.jobs[cloud50.CALL]
+        self.control("pause")
+        self.assertTrue(token.is_set())
+        self.assertFalse(self.b.jobs)
+        self.d.receive(cloud50.CALL, "done", (111, {}, ""), token)
+        self.assertEqual(self.d.page()["session"]["today"]["decisions"], 0)
+        self.d.models.request("saveModel29", dict(self.profile, model="different"))
+        with self.assertRaises(ValueError):
+            self.d.preview(dict(id=1), self.now)
+        self.configure()
+        self.start(dict(id=1))
+        self.assertTrue(self.d.page()["authorized"])
+        self.d.models.request("clearModelKey29", {})
+        self.d.invalidated()
+        self.assertEqual(self.d.page()["session"]["status"], "paused")
+        self.assertFalse(self.b.jobs)
+        self.control("end")
+        self.assertEqual(self.d.page()["session"]["status"], "ended")
+        self.assertEqual(self.d.page()["session"]["weekly"]["days"], 0)
+
+    def test_interrupted_session_settles_without_replaying(self):
+        self.start()
+        self.b.drain()
+        for _ in range(15):
+            self.turn()
+            if self.d.page()["session"]["pending"]:
+                break
+        self.assertTrue(audit50.read(self.db)["pending"])
+        self.assertEqual(len(self.b.requests), 10)
+        restored = Controlled(self.a)
+        self.assertIsNone(restored.d.auth)
+        s = restored.d.page()["session"]
+        self.assertEqual(s["status"], "paused")
+        self.assertFalse(s["pending"])
+        self.now = at("2026-12-21")
+        restored.d.poll(self.now)
+        s = restored.d.page()["session"]
+        self.assertEqual(s["weekly"]["days"], 5)
+        self.assertEqual(s["weekly"]["result"]["count"], 0)
+        self.assertFalse(restored.jobs)
+        self.assertEqual(len(self.b.requests), 10)
+
+    def test_model_can_abstain_and_errors_do_not_generate_orders(self):
+        self.empty = True
+        self.start()
+        self.b.drain()
+        for _ in range(24):
+            self.turn()
+        s = audit50.read(self.db)
+        self.assertEqual(s["today"]["waits"], 1)
+        self.assertEqual(s["today"]["calls"], 9)
+        self.assertEqual(s["today"]["orders"], 0)
+        self.assertFalse(s["candidates"])
+        self.assertEqual(self.actions, [])
+
+    def test_rate_and_budget_stop_before_new_call(self):
+        self.wait = True
+        self.start(dict(config={"requests": 10}))
+        self.b.drain()
+        for _ in range(15):
+            self.turn()
+        self.turn(3000)
+        s = audit50.read(self.db)
+        self.assertEqual(s["today"]["callsLeft"], 0)
+        self.assertEqual(len(self.b.requests), 10)
+        self.assertEqual(s["today"]["waits"], 1)
+        self.assertGreater(s["today"]["frames"], 2)
+
+    def test_invalid_json_pauses_after_three_without_any_decisions(self):
+        self.malformed = True
+        self.start()
+        self.b.drain()
+        for _ in range(22):
+            self.turn()
+        s = audit50.read(self.db)
+        self.assertEqual(s["status"], "paused")
+        self.assertEqual(s["today"]["calls"], 3)
+        self.assertEqual(s["today"]["decisions"], 0)
+        self.assertFalse(s["pending"])
+        self.assertEqual(self.b.jobs, {})
+
+    def test_compare_and_swap_rolls_back_account_and_audit_together(self):
+        self.start()
+        original = audit50.read(self.db)
+        old = deepcopy(original)
+        self.control("pause")
+        with self.assertRaises(ValueError):
+            audit50.save(self.db, old)
+        s = audit50.read(self.db)
+        self.assertEqual(s["status"], "paused")
+        self.db.execute("""CREATE TRIGGER fail50 BEFORE INSERT ON evidence50
+            BEGIN SELECT raise(ABORT,'failed'); END""")
+        paper50.control(s, "end", self.now)
+        with self.assertRaisesRegex(Exception, "failed"):
+            audit50.save(self.db, s)
+        self.assertEqual(audit50.read(self.db)["status"], "paused")

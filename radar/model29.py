@@ -160,10 +160,12 @@ def _ollama(config, messages, cancel):
     return data.get("message")
 
 
-def _compatible(config, messages, cancel):
+def _compatible(config, messages, cancel, *, json_object=False):
     payload = dict(model=config.model, stream=False, messages=messages)
     # Newer OpenAI models use max_completion_tokens. Other providers use max_tokens.
     payload["max_completion_tokens" if config.provider == "openai" else "max_tokens"] = 2048
+    if json_object and config.provider == "openai":
+        payload["response_format"] = {"type": "json_object"}
     data = transport29.chat(config.endpoint, config.session.secret, payload, cancel)
     choices = data.get("choices") if isinstance(data, dict) and "error" not in data else None
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
@@ -173,7 +175,7 @@ def _compatible(config, messages, cancel):
     return choices[0].get("message")
 
 
-def generate(config, system: str, user: str, cancel: threading.Event) -> str:
+def generate(config, system: str, user: str, cancel: threading.Event, *, json_object=False) -> str:
     """Dispatch precisely the two previewed messages. Caller owns evidence and advice checks."""
     if not isinstance(config, _Config):
         raise ValueError("请先确认模型设置")
@@ -188,7 +190,10 @@ def generate(config, system: str, user: str, cancel: threading.Event) -> str:
     messages = [dict(role="system", content=system), dict(role="user", content=user)]
     with config.limits:
         invoke = _ollama if config.provider == "ollama" else _compatible
-        message = invoke(config, messages, cancel)
+        if json_object and config.provider == "openai":
+            message = invoke(config, messages, cancel, json_object=True)
+        else:
+            message = invoke(config, messages, cancel)
     if cancel.is_set():
         raise InterruptedError("模型请求已停止")
     if (

@@ -1,0 +1,822 @@
+"""Five-session cloud experiments. All authority, requests and commits belong to the Qt owner."""
+
+import secrets
+import time as clock
+from datetime import datetime, time, timedelta
+
+from . import (
+    audit50,
+    market50,
+    model29,
+    paper50,
+    pilot50,
+    quality30,
+    scout50,
+    session47,
+    timing,
+    transport29,
+)
+from .market50 import INDEX, dump, stamp
+
+LIST, MARKET, INPUTS, SERIES, TICK, CALL = (
+    "cloudList50",
+    "cloudMarket50",
+    "cloudInfo50",
+    "cloudSeries50",
+    "cloudTick50",
+    "cloudCall50",
+)
+JOBS = {LIST, MARKET, INPUTS, SERIES, TICK, CALL}
+OPERATIONS = {
+    "cloud50",
+    "previewCloud50",
+    "authorizeCloud50",
+    "controlCloud50",
+    "evidence50",
+    "cloudHistory50",
+}
+TITLES = {
+    LIST: "正在核对沪深清单",
+    MARKET: "正在核对全市场报价",
+    INPUTS: "正在补充候选资料",
+    SERIES: "后台更新日线",
+    TICK: "正在核对新报价",
+    CALL: "等待云端模型回答",
+}
+STATE = {"running": "运行中", "paused": "已暂停", "finished": "周报已生成", "ended": "提前结束"}
+
+
+def _elapsed(t, stamp):
+    return (t - datetime.fromisoformat(stamp)).total_seconds() if stamp else float("inf")
+
+
+def _model(snapshot):
+    return {k: snapshot[k] for k in ("provider", "providerName", "model", "endpoint")}
+
+
+def _account(core, s, rows, t):
+    """Check current, independent constraints again at the final market-data boundary."""
+    db = core.db.connection
+    codes = [q["code"] for q in rows]
+    halted = quality30.trading_halts(db, codes, t)
+    blocked = {c for (c,) in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
+    conflicts = set()
+    for q in rows:
+        key = (q["code"], q["time"])
+        other = core.q.get(q["code"])
+        if (other and other["time"] == q["time"] and other["price"] != q["price"]) or db.execute(
+            "SELECT 1 FROM conflicts42 WHERE code=? AND stamp=? LIMIT 1", key
+        ).fetchone():
+            conflicts.add(key)
+    return paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
+
+
+def _incomplete(scan):
+    return bool(scan and not scan.get("abandoned") and scan["index"] < scan["parts"])
+
+
+def _cancel_scan(s, t):
+    scan = s["scan"]
+    if _incomplete(scan):
+        scan["abandoned"] = True
+        paper50.event(
+            s,
+            t,
+            "expire",
+            f"本批初选已中断，仅完成 {scan['index']}/{scan['parts']} 批，不据此下单",
+            scan=scan.copy(),
+        )
+
+
+def _caption(s, t):
+    if s["status"] != "running":
+        return s["message"]
+    day = s["today"]
+    if stamp(t) < s["clock"]:
+        return "本机时间倒退，已停止发送与成交"
+    if day["day"] != str(t.date()):
+        return f"等待 {day['day']} 开市"
+    if not session47.window(t):
+        return (
+            "等待收盘报价"
+            if t.hour >= 14
+            else "午休，13:00 后继续"
+            if t.time() >= time(11, 30)
+            else "等待 09:30 开盘"
+        )
+    if session47.window(t) == "close":
+        return "核实收盘价，最迟 15:05 按已有估值结算"
+    if s["pending"]:
+        return f"{len(s['pending'])} 笔模拟委托等待决策后的新报价"
+    if not day["callsLeft"]:
+        return "今日请求已用完，继续跟踪持仓估值"
+    if s["retry"] > stamp(t):
+        return f"等待 {s['retry'][11:]} 重试"
+    scan = s["scan"]
+    if _incomplete(scan):
+        return f"云端初选已完成 {scan['index']} / {scan['parts']} 批"
+    if s["decisionDue"] > stamp(t):
+        return f"模型安排 {s['decisionDue'][11:]} 后复查，限连续交易时段"
+    if scan.get("completed") and not s["candidates"] and not s["book"]["holdings"]:
+        return "模型本轮没有选中标的，继续观察市场"
+    return "等待本次行情或模型判断"
+
+
+class Desk:
+    def __init__(self, b):
+        self.b = b
+        self.attached = False
+        self.active = None
+        self.label = ""
+        self.fault = ""
+        self.tasks = {}
+        self.progress = {}
+        self.ticket = None
+        self.auth = None
+        self.directory = {}
+        self._reset()
+
+    @property
+    def db(self):
+        return self.b.core.db.connection
+
+    @property
+    def models(self):
+        return self.b.plus.desks[model29]
+
+    def _reset(self):
+        self.parts = []
+        self.inputs = None
+        self.learning = False
+        self.picks = []
+        self.last_tick = None
+        self.tick_error = None
+        self.end_day = None
+
+    def _cancel(self, *names):
+        for name in names or JOBS:
+            token = self.b.jobs.pop(name, None)
+            if token:
+                token.set()
+            self.tasks.pop(name, None)
+            self.progress.pop(name, None)
+
+    def _disarm(self):
+        self.auth = None
+        self.ticket = None
+        self._cancel()
+        self._reset()
+
+    def attach(self):
+        if self.attached:
+            return
+        self.attached = True
+        if self.b.core.mode != "live":
+            return
+        s = audit50.read(self.db, active=True)
+        if s:
+            if stamp(timing.now()) >= s["clock"]:
+                t = timing.now()
+                if s["status"] == "running":
+                    self._pause(s, t, "会话已结束，需重新授权。期间不补单")
+                elif paper50.roll(s, t):
+                    audit50.save(self.db, s)
+            self._active(s)
+        else:
+            self._active(audit50.read(self.db))
+
+    def detach(self):
+        self.attached = False
+        self._disarm()
+        if self.active:
+            try:
+                s = audit50.read(self.db, active=True)
+                if s and s["status"] == "running":
+                    self._pause(s, timing.now(), "已退出或切换资料库，请重新授权。期间不补单")
+            except Exception:
+                # An interrupted write cannot grant authority. attach() always starts disarmed.
+                self.fault = "退出时未能归档暂停记录"
+        self.active = None
+
+    def _active(self, s):
+        self.active = s["id"] if s and s["status"] in paper50.ACTIVE else None
+        self.label = STATE[s["status"]] if s else ""
+
+    def badge(self):
+        return dict(
+            id=self.active,
+            label=self.label,
+            issue=self.fault,
+            task=next(
+                (self.progress[k] for k in (CALL, MARKET, LIST, INPUTS) if k in self.progress), ""
+            ),
+        )
+
+    def _notify(self, message=""):
+        if self.attached:
+            self.b.send(
+                cloudChanged50=True,
+                cloudBadge50=self.badge(),
+                jobs=list(self.b.jobs),
+                **(dict(message=message) if message else {}),
+            )
+
+    def _commit(self, s):
+        audit50.save(self.db, s)
+        self._active(s)
+        if not self.active:
+            self._disarm()
+        self.fault = ""
+
+    def _pause(self, s, t, reason):
+        self._disarm()
+        if stamp(t) < s["clock"]:
+            t = datetime.fromisoformat(s["clock"])
+        if s["status"] == "running":
+            _cancel_scan(s, t)
+            paper50.control(s, "pause", t)
+            if s["status"] == "paused":
+                paper50.event(s, t, "pause", reason)
+            self._commit(s)
+
+    def invalidated(self):
+        self.ticket = None
+        if self.auth is not None and not self.models.current(self.auth):
+            s = audit50.read(self.db, active=True)
+            self._disarm()
+            if s:
+                self._pause(s, timing.now(), "模型设置或密钥发生变化，需要重新授权")
+            self._notify()
+
+    def _model_status(self):
+        snap = self.models.snapshot()
+        reason = snap["reason"]
+        if not snap["cloud"] or transport29.endpoint(snap["endpoint"])[1] or snap["auth"] == "none":
+            reason = "请选择 OpenAI 或其他有密钥的云端模型，本轮不使用本地模型"
+        return dict(_model(snap), ready=not reason, reason=reason)
+
+    def page(self, x=None):
+        x = x or {}
+        s = audit50.read(self.db, x.get("id"))
+        t = timing.now()
+        try:
+            dates = session47.schedule(t)
+            notice = ""
+        except ValueError as exc:
+            dates = []
+            notice = str(exc)
+        return dict(
+            demo=self.b.core.mode != "live",
+            active=self.active,
+            now=stamp(t),
+            dates=dates,
+            notice=notice,
+            settings=self._model_status(),
+            defaults=pilot50.DEFAULTS,
+            bounds=pilot50.BOUNDS,
+            progress=self.progress.copy(),
+            fault=self.fault,
+            authorized=self.auth is not None and self.models.current(self.auth),
+            session=audit50.view(s),
+            caption=_caption(s, t) if s else "",
+            history=audit50.sessions(self.db, x.get("roundPage", 1)),
+            journal=audit50.journal(self.db, s["id"], x.get("page", 1), x.get("category", "all"))
+            if s
+            else None,
+        )
+
+    def preview(self, x, t):
+        self.ticket = None
+        settings = self._model_status()
+        if not settings["ready"]:
+            raise ValueError(settings["reason"])
+        auth = self.models.prepare()
+        meta = _model(settings)
+        existing = audit50.read(self.db, active=True)
+        if existing:
+            if x.get("id") != existing["id"] or existing["status"] != "paused":
+                raise ValueError("请先暂停或结束当前实验")
+            if existing["model"] != meta:
+                raise ValueError("请恢复本轮原有服务、模型与地址，或结束后重新启动")
+            if stamp(t) < existing["clock"]:
+                raise ValueError("本机时间倒退，暂停恢复")
+            cfg = {k: existing["config"][k] for k in pilot50.DEFAULTS}
+            dates = existing["dates"]
+        else:
+            if x.get("id") is not None:
+                raise ValueError("此轮已结束，请新建")
+            cfg = pilot50.configuration(x.get("config", {}))
+            dates = session47.schedule(t)
+        directory = market50.stored(self.db, "directory")
+        size = len(directory.get("names", {})) if directory.get("complete") else 0
+        cost = pilot50.cost_hint(cfg, size or 5300)
+        if cost["daily"] < cost["minCalls"]:
+            raise ValueError(
+                f"完整初选和首次决策预计至少需要 {cost['minCalls']} 次请求，请增大批次或调整上限"
+            )
+        preview = dict(
+            id=existing["id"] if existing else None,
+            config=cfg,
+            dates=dates,
+            model=meta,
+            budget=cost,
+            listed=size,
+            check=secrets.token_urlsafe(20),
+            remaining=existing["today"]["callsLeft"] if existing else cost["daily"],
+            fields=pilot50.UNITS,
+            scouts=pilot50.SCOUT,
+            decisions=pilot50.DECIDE,
+        )
+        self.ticket = (auth, preview, clock.monotonic(), stamp(t))
+        return preview
+
+    def _authorize(self, x, t):
+        ticket, self.ticket = self.ticket, None
+        if not ticket or x.get("confirm") is not True or x.get("costs") is not True:
+            raise ValueError("请先核对本轮授权范围与费用")
+        auth, plan, created, then = ticket
+        if (
+            x.get("check") != plan["check"]
+            or clock.monotonic() - created > 300
+            or stamp(t) < then
+            or _elapsed(t, then) > 300
+            or not self.models.current(auth)
+        ):
+            raise ValueError("授权预览失效，请重新确认参数与模型")
+        s = audit50.read(self.db, active=True)
+        if plan["id"] is None and not s and session47.schedule(t) == plan["dates"]:
+            s = paper50.new(plan["config"], plan["model"], t)
+        elif s and s["id"] == plan["id"] and s["status"] == "paused" and s["model"] == plan["model"]:
+            paper50.control(s, "resume", t)
+            _cancel_scan(s, t)
+        else:
+            raise ValueError("日期或实验状态已变化，请重新预览")
+        self._disarm()
+        if s["status"] == "running":
+            paper50.event(
+                s,
+                t,
+                "consent",
+                "已确认本轮自动请求、公开资料范围和可能的模型费用",
+                model=s["model"],
+                config=s["config"],
+                dates=s["dates"],
+            )
+        self._commit(s)
+        if self.active:
+            self.auth = auth
+        self._notify()
+        self.poll(t)
+        return self.page({"id": s["id"]})
+
+    def request(self, op, x):
+        if op == "cloud50":
+            return self.page(x)
+        if op == "cloudHistory50":
+            return audit50.sessions(self.db, x.get("page", 1))
+        if op == "evidence50":
+            return audit50.detail(self.db, x)
+        if self.b.core.mode != "live" or not self.attached:
+            raise ValueError("请切换至联网行情，云端实盘行情模拟不使用演示数据")
+        t = timing.now()
+        if op == "previewCloud50":
+            return self.preview(x, t)
+        if op == "authorizeCloud50":
+            return self._authorize(x, t)
+        if (
+            op != "controlCloud50"
+            or x.get("confirm") is not True
+            or x.get("action") not in ("pause", "end")
+        ):
+            raise ValueError("请确认暂停或提前结束")
+        s = audit50.read(self.db, x.get("id"))
+        if not s or s["id"] != x.get("id") or s["id"] != self.active:
+            raise ValueError("本轮已结束，请刷新")
+        self._disarm()
+        if stamp(t) < s["clock"]:
+            t = datetime.fromisoformat(s["clock"])
+        _cancel_scan(s, t)
+        paper50.control(s, x["action"], t)
+        self._commit(s)
+        self._notify()
+        return self.page({"id": s["id"]})
+
+    def _run(self, name, s, t, work, **meta):
+        self.tasks[name] = (s["id"], str(t.date()), session47.window(t), meta)
+        self.progress[name] = TITLES[name]
+        self.b.hub.run(name, work)
+
+    def _limited(self, s, t):
+        return (
+            s["retry"] > stamp(t)
+            or _elapsed(t, s["lastCall"]) < 11
+            or s["today"]["callsLeft"] <= 0
+            or self.auth.limits.slot.locked()
+        )
+
+    def _call(self, s, t, kind, packet, **meta):
+        if self._limited(s, t) or not paper50.live(s, t) or not self.models.current(self.auth):
+            return
+        raw = dump(packet)
+        if len(raw) > 65536:
+            raise ValueError("本次研究材料超出消息限制，请减小每批数量")
+        prompt = pilot50.SCOUT if kind == "scout" else pilot50.DECIDE
+        # Persist a reservation BEFORE any socket may be opened. Never replay an ambiguous request.
+        s["lastCall"] = stamp(t)
+        s["serial"] += 1
+        n = s["serial"]
+        today = s["today"]
+        today["calls"] += 1
+        today["callsLeft"] -= 1
+        size = len(raw) + len(prompt)
+        today["inputChars"] += size
+        if kind == "scout":
+            s["scan"]["attempts"] += 1
+            s["scan"]["sent"] += len(packet["rows"])
+            text = f"初选 {packet['part']}/{packet['parts']} · {len(packet['rows'])} 只"
+        else:
+            text = f"交易判断 · {len(packet['rows'])} 只新报价"
+        paper50.event(
+            s,
+            t,
+            "request",
+            f"#{n} {text} · 已预留 1 次请求",
+            number=n,
+            stage=kind,
+            prompt=prompt,
+            request=packet,
+            chars=size,
+            model=s["model"],
+            **meta,
+        )
+        self._commit(s)
+        auth = self.auth
+        self._run(
+            CALL,
+            s,
+            t,
+            lambda token, post: scout50.generate(auth, kind, packet, token),
+            stage=kind,
+            number=n,
+            packet=packet,
+        )
+        self._notify()
+
+    def _ticks(self, s, t, decision=False):
+        if TICK in self.tasks:
+            return
+        interval = 5 if s["pending"] else (20 if session47.window(t) == "close" else 45)
+        if (
+            not decision
+            and self.last_tick
+            and 0 <= (t - self.last_tick).total_seconds() < interval
+            and session47.window(self.last_tick) == session47.window(t)
+        ):
+            return
+        codes = set(s["book"]["holdings"])
+        codes.update(o["code"] for o in s["pending"])
+        if decision:
+            codes.update(p["code"] for p in s["candidates"])
+        self.last_tick = t
+        self._run(TICK, s, t, lambda token, post: scout50.quotes(codes, token, post), decision=decision)
+
+    def _research(self, s, t):
+        codes = sorted(set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]})
+        if not codes:
+            return
+        path = self.b.core.home / "live.sqlite3"
+        if self.inputs is None:
+            self._run(INPUTS, s, t, lambda token, post: scout50.supplement(path, codes, t, token, post))
+            return
+        if not self.learning:
+            self.learning = True
+            needed = [c for c in codes if "pct20" not in self.inputs.get(c, {})]
+            if needed:
+                self._run(SERIES, s, t, lambda token, post: scout50.histories(needed, t, token, post))
+        if not self._limited(s, t):
+            self._ticks(s, t, decision=True)
+
+    def _rotate(self, s, t):
+        if stamp(t) < s["clock"]:
+            self._pause(s, t, "本机时间倒退，已暂停云端请求，请先校时")
+            self._notify()
+            return False
+        today = s["today"]["day"]
+        if (
+            s["status"] == "running"
+            and today == str(t.date())
+            and t.time() >= session47.FINAL
+            and not s["lastClose"]
+            and session47.window(t) == "close"
+            and self.auth
+        ):
+            # One bounded attempt if the app was sleeping at the bell.
+            self.end_day = self.end_day or t
+            if (t - self.end_day).total_seconds() < 45:
+                self._ticks(s, t)
+                return False
+        if paper50.roll(s, t):
+            closed = s["status"] == "finished" or s["today"]["day"] != today
+            if closed:
+                self._cancel()
+                self._reset()
+            self._commit(s)
+            self._notify("云端模拟 · " + s["message"] if closed else "")
+        return s["status"] == "running" and s["today"]["day"] == str(t.date())
+
+    def poll(self, t):
+        if not self.attached or not self.active or self.b.core.mode != "live" or self._locked():
+            return
+        try:
+            s = audit50.read(self.db, active=True)
+            if not s:
+                self._active(None)
+                self._disarm()
+                return
+            if s["status"] == "running" and not self.models.current(self.auth):
+                self._pause(s, t, "本轮授权已失效，请重新授权")
+                self._notify()
+                return
+            if self._rotate(s, t):
+                self._advance(s, t)
+        except Exception:
+            self._failure()
+
+    def _locked(self):
+        guard = getattr(getattr(self.b, "window", None), "guard", None)
+        return getattr(self.b, "sensitive", False) is True or getattr(guard, "locked", False) is True
+
+    def _failure(self):
+        self._disarm()
+        issue = "云端模拟更新未完成，已停止请求。请检查磁盘或数据完整性后恢复。"
+        try:
+            s = audit50.read(self.db, active=True)
+            if s:
+                self._pause(s, timing.now(), issue)
+        except Exception:
+            self.active = None
+            self.label = "请检查本地存储"
+        self.fault = issue
+        self.b.services.record_error(issue)
+        self._notify(issue)
+
+    def _advance(self, s, t):
+        day = s["today"]
+        period = session47.window(t)
+        if period != "live":
+            for name in (MARKET, INPUTS, SERIES, TICK, CALL):
+                if name in self.tasks and self.tasks[name][2] != period:
+                    self._cancel(name)
+            if period == "close":
+                missing = (set(s["book"]["holdings"]) | {INDEX}) - set(day["closes"])
+                if not missing and s["lastClose"]:
+                    paper50.roll(s, t, confirmed=True)
+                    self._commit(s)
+                    self._reset()
+                    self._notify("云端模拟 · " + s["message"])
+                else:
+                    self._ticks(s, t)
+                return
+        elif s["pending"] or not day["callsLeft"]:
+            self._ticks(s, t)
+            return
+        # Establish the daily universe around opening, with a new attempt on an incomplete list.
+        if self.directory.get("day") != day["day"]:
+            if (
+                time(9, 10) <= t.time() < session47.CUTOFF
+                and LIST not in self.tasks
+                and stamp(t) >= s["retry"]
+            ):
+                previous = market50.stored(self.db, "directory")
+                if previous.get("day") == day["day"] and previous.get("complete"):
+                    self.directory = previous
+                else:
+                    self._run(LIST, s, t, lambda token, post: scout50.collect(previous, token, post))
+        if period != "live":
+            return
+        if (
+            s["retry"] > stamp(t)
+            or set(self.tasks) & {LIST, MARKET, CALL, INPUTS}
+            or self.directory.get("day") != day["day"]
+        ):
+            self._ticks(s, t)
+            return
+        scan = s["scan"]
+        if _incomplete(scan) and (not self.parts or _elapsed(t, scan["observed"]) > pilot50.BATCH_LIFE):
+            _cancel_scan(s, t)
+            self._commit(s)
+            self._notify()
+        if _incomplete(scan):
+            if day["callsLeft"] < scan["parts"] - scan["index"] + 1:
+                self._pause(s, t, "剩余额度不足以完成所有批次及决策，已停止请求。次日重置后可恢复")
+                self._notify()
+                return
+            if not self._limited(s, t):
+                self._call(
+                    s,
+                    t,
+                    "scout",
+                    pilot50.scout_message(scan, self.parts[scan["index"]]),
+                    providers=scan["providers"],
+                )
+            self._ticks(s, t)
+            return
+        if s["decisionDue"] > stamp(t):
+            self._ticks(s, t)
+            return
+        if not scan or scan.get("abandoned") or s["rescan"]:
+            if (
+                s["rescan"]
+                and scan
+                and day["callsLeft"] < scan["parts"] + 1
+                and not scan.get("abandoned")
+            ):
+                s["rescan"] = False
+                paper50.event(s, t, "coverage", "本日余额不足以重新初选，继续跟踪已有观察名单")
+                self._commit(s)
+                self._notify()
+            else:
+                directory = self.directory
+                batch = s["config"]["batch"]
+                self._run(MARKET, s, t, lambda token, post: scout50.sweep(directory, batch, token, post))
+                self._ticks(s, t)
+                return
+        self._research(s, t)
+        self._ticks(s, t)
+
+    def _report_error(self, s, t, name, reason, meta):
+        if name == SERIES:
+            return
+        if name == INPUTS:
+            self.inputs = {}
+            paper50.event(s, t, "gap", "补充资料不可用，仅使用有时间戳的公开报价")
+            self._commit(s)
+            return
+        if name == TICK and not meta.get("decision"):
+            if self.tick_error and (t - self.tick_error).total_seconds() < 180:
+                return
+            self.tick_error = t
+        is_call = name == CALL
+        s["today"]["errors"] += 1
+        # Do not block marks or order expiry while observing the backoff.
+        if is_call:
+            s["errors"] += 1
+        delay = 300 if name in (LIST, MARKET) else 90 if is_call else 45
+        if name != TICK or meta.get("decision"):
+            s["retry"] = stamp(t + timedelta(seconds=delay))
+        paper50.event(s, t, "error", reason, number=meta.get("number"), stage=meta.get("stage", name))
+        if is_call and (s["errors"] >= 3 or any(f"HTTP {n}" in reason for n in (400, 401, 403, 404))):
+            self._pause(s, t, f"{reason}。已暂停，检查模型配置后可恢复")
+        else:
+            self._commit(s)
+
+    def receive(self, name, event, arg, token):
+        if token is not self.b.jobs.get(name) or name not in self.tasks:
+            return
+        if event == "progress":
+            if not token.is_set():
+                self.progress[name] = str(arg)[:100]
+                self.b.send(cloudProgress50=self.progress.copy(), cloudBadge50=self.badge())
+            return
+        if event == "feature":
+            if not token.is_set() and self.inputs is not None:
+                c, item = arg
+                self.inputs.setdefault(c, {}).update(item)
+            return
+        key, day, phase, meta = self.tasks.pop(name)
+        self.b.jobs.pop(name, None)
+        self.progress.pop(name, None)
+        try:
+            if token.is_set() or not self.attached or key != self.active or self.b.core.mode != "live":
+                return
+            s = audit50.read(self.db, active=True)
+            t = timing.now()
+            if not s or s["status"] != "running" or s["id"] != key:
+                return
+            if self._locked() or not self.models.current(self.auth):
+                self._pause(s, t, "应用已锁定或本轮授权已失效，未继续操作")
+                return
+            if s["today"]["day"] != day or str(t.date()) != day or stamp(t) < s["clock"]:
+                return
+            if name not in (LIST, SERIES) and phase != session47.window(t):
+                if name == CALL:
+                    self._report_error(s, t, name, "模型返回时交易时段已变化，未生成委托", meta)
+                return
+            if event != "done":
+                self._report_error(s, t, name, str(arg)[:200], meta)
+            elif name == LIST:
+                self.directory = arg
+                market50.save(self.db, "directory", arg)
+            elif name == MARKET:
+                self._start_scan(s, t, *arg)
+            elif name == INPUTS:
+                self.inputs = arg
+                paper50.event(
+                    s,
+                    t,
+                    "enrich",
+                    f"候选及持仓 {len(arg)} 只，财报 {sum('roe' in x for x in arg.values())} 只，已确认日线 {sum('pct20' in x for x in arg.values())} 只",
+                )
+                self._commit(s)
+            elif name == TICK:
+                self._mark(s, t, arg, meta)
+            elif name == CALL:
+                self._answer(s, t, arg, meta)
+        except Exception:
+            self._failure()
+            return
+        finally:
+            self._notify()
+
+    def _start_scan(self, s, t, frame, scan, parts):
+        if _elapsed(t, scan["observed"]) > pilot50.STALE_SECONDS:
+            self._report_error(s, t, MARKET, "市场报价已过期，待重新获取", {})
+            return
+        if s["today"]["callsLeft"] < len(parts) + 1:
+            self._pause(s, t, f"本次需要 {len(parts)} 批初选及至少一次决策。剩余额度不足，未发送")
+            return
+        self._cancel(SERIES)
+        self.parts = parts
+        self.picks = []
+        self.learning = False
+        self.inputs = None
+        s.update(scan=scan, rescan=False, retry="")
+        paper50.event(
+            s,
+            t,
+            "scan",
+            f"沪深 {scan['listed']} 只 · 有效 {scan['valid']} 只 · {scan['parts']} 批",
+            scan=scan.copy(),
+        )
+        self._commit(s)
+        if hasattr(self.b.plus, "offer"):
+            self.b.plus.offer(self.directory, frame)
+
+    def _mark(self, s, t, rows, meta):
+        valid = _account(self.b.core, s, rows, t)
+        if not valid or (meta["decision"] and not (valid.keys() - {INDEX})):
+            self._report_error(s, t, TICK, "暂无有效新报价，未下单。将重新检查行情", meta)
+            return
+        self.tick_error = None
+        if meta["decision"] and paper50.live(s, t) and not s["pending"] and not self._limited(s, t):
+            packet = pilot50.decision_message(s, valid, t, self.inputs or {})
+            self._call(s, t, "decide", packet, sources={k: q["source"] for k, q in valid.items()})
+        else:
+            self._commit(s)
+
+    def _answer(self, s, t, arg, meta):
+        size, answer, error = arg
+        number = meta["number"]
+        if number != s["serial"] or not paper50.live(s, t):
+            return
+        today = s["today"]
+        today["outputChars"] += size
+        if error:
+            self._report_error(s, t, CALL, error, meta)
+            return
+        packet = meta["packet"]
+        if meta["stage"] == "scout":
+            scan = s["scan"]
+            if packet["part"] != scan["index"] + 1:
+                return
+            scan["index"] += 1
+            scan["seen"] += len(packet["rows"])
+            today["maxSeen"] = max(today["maxSeen"], scan["seen"])
+            names = {r[0]: r[1] for r in packet["rows"]}
+            self.picks.extend(dict(p, number=number, name=names[p["code"]]) for p in answer["picks"])
+            paper50.event(
+                s,
+                t,
+                "scout",
+                f"第 {scan['index']} 批 · 入围 {len(answer['picks'])} 只 · {answer['view']}",
+                number=number,
+                answer=answer,
+            )
+            if scan["index"] == scan["parts"]:
+                if scan["seen"] != scan["valid"]:
+                    raise ValueError("初选未覆盖所有批次")
+                today["scans"] += 1
+                scan["completed"] = stamp(t)
+                s["candidates"] = self.picks
+                self.parts = []
+                self.picks = []
+                paper50.event(
+                    s,
+                    t,
+                    "coverage",
+                    f"云端已完成 {scan['seen']} 只初选，保留 {len(s['candidates'])} 只",
+                    scan=scan.copy(),
+                )
+                if not s["candidates"] and not s["book"]["holdings"]:
+                    today["waits"] += 1
+                    today["decisions"] += 1
+                    paper50.event(s, t, "empty", "各批均未入围，本次保持空仓。可查阅初选依据")
+        else:
+            try:
+                paper50.accept(s, answer, packet, t)
+            except ValueError as exc:
+                self._report_error(s, t, CALL, str(exc), meta)
+                return
+            self.last_tick = None
+        s.update(retry="", errors=0)
+        self._commit(s)

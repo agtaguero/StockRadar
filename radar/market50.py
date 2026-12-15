@@ -1,0 +1,317 @@
+"""Dated A-share snapshots. Listing pages establish membership, never trade prices."""
+
+import json
+import math
+import time
+import unicodedata
+from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
+from . import feeds, mood, sources17, timing, trading
+
+INDEX = "sh000300"
+BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
+MIN_LIST = 5000
+MAX_LIST = 12000
+LIVE_FIELDS = (
+    "code",
+    "name",
+    "price",
+    "prev",
+    "open",
+    "high",
+    "low",
+    "volume",
+    "amount",
+    "time",
+    "source",
+    "suspended",
+    "adjusted",
+    "exRight",
+    "peHint",
+    "pbHint",
+    "turnoverPct",
+    "floatCapYi",
+    "capYi",
+    "limitUp",
+    "limitDown",
+)
+
+
+def setup(db):
+    with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS market50(
+          kind TEXT PRIMARY KEY, observed TEXT NOT NULL, body TEXT NOT NULL)""")
+
+
+def dump(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def stamp(t):
+    return t.isoformat(" ", timespec="seconds")
+
+
+def asof(t):
+    d = t.date()
+    return str(d if t.hour >= 15 and trading.is_session(d) else trading.previous_session(d))
+
+
+def stored(db, kind):
+    row = db.execute("SELECT body FROM market50 WHERE kind=?", (kind,)).fetchone()
+    if row:
+        return json.loads(row[0])
+    return {}
+
+
+def save(db, kind, value):
+    with db:
+        db.execute(
+            "INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (kind, stamp(timing.now()), dump(value))
+        )
+
+
+def check(cancel):
+    if cancel.is_set():
+        raise InterruptedError("本次更新已取消")
+
+
+def pct(q):
+    return round((q["price"] / q["prev"] - 1) * 100, 3)
+
+
+def classify(code):
+    return (
+        "科创板"
+        if code.startswith("68")
+        else "创业板"
+        if code.startswith("30")
+        else "沪市主板"
+        if code.startswith("60")
+        else "深市主板"
+    )
+
+
+def stock(code):
+    return isinstance(code, str) and bool(mood._STOCK.fullmatch(code))
+
+
+def valid(q):
+    if not isinstance(q, dict) or not (stock(q.get("code")) or q.get("code") in BENCHMARKS):
+        return False
+    if not isinstance(q.get("name"), str) or not 0 < len(q["name"].strip()) <= 32:
+        return False
+    if not all(
+        mood._positive(q.get(k)) for k in ("open", "high", "low", "price", "prev", "volume", "amount")
+    ):
+        return False
+    return q["low"] <= min(q["price"], q["open"]) <= max(q["price"], q["open"]) <= q[
+        "high"
+    ] and not q.get("suspended")
+
+
+def current(q, t):
+    if not valid(q) or q.get("source") not in sources17.NAMES or q.get("adjusted"):
+        return False
+    try:
+        tick = datetime.fromisoformat(q["time"])
+        return (
+            tick.tzinfo is None
+            and tick <= t
+            and timing.quality(q, t, "live") not in (timing.STALE, timing.UNDATED)
+        )
+    except (TypeError, KeyError, ValueError):
+        return False
+
+
+def discover(previous, local, token, progress, *, force=False):
+    """Last known directory is retained when paging fails or stops suspiciously early."""
+    today = str(timing.now().date())
+    if (
+        not force
+        and previous.get("day") == today
+        and previous.get("complete")
+        and len(previous.get("names", {})) >= MIN_LIST
+    ):
+        return previous
+    names = {}
+    failure = ""
+    try:
+        for chunk in feeds.iter_market():
+            check(token)
+            for item in chunk:
+                c = item.get("code")
+                if stock(c) and item.get("name"):
+                    names[c] = item["name"]
+            progress(f"更新沪深清单 · {len(names):,} 只")
+            if len(names) > MAX_LIST:
+                raise ValueError("沪深清单长度异常")
+        if len(names) < MIN_LIST:
+            failure = f"仅取得 {len(names):,} 个代码"
+    except (feeds.FeedError, ValueError):
+        failure = "清单请求未完成"
+    check(token)
+    if not failure:
+        return dict(names=names, day=today, complete=True, source="新浪全 A 清单", warning="")
+    if previous.get("complete") and len(previous.get("names", {})) >= MIN_LIST:
+        return dict(previous, warning=f"{failure}，沿用 {previous['day']} 的清单")
+    # A subset can still serve a price browser and a labelled local close report.
+    names.update({c: q["name"] for c, q in local.items() if stock(c) and q.get("name")})
+    if not names:
+        raise ValueError(f"{failure}，暂无本地股票。请检查网络后重试。")
+    return dict(
+        names=names,
+        day=today,
+        complete=False,
+        source="部分清单与本地股票",
+        warning=failure + "，覆盖不完整",
+    )
+
+
+def _quotes(batch):
+    try:
+        return feeds.fetch_quotes(batch)
+    except feeds.FeedError:
+        return []
+
+
+def _pages(codes, cancel, spacing):
+    # Bound both request starts and outstanding calls. No worker writes to the live connection.
+    pending = deque()
+    page = 80
+    last = 0
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-quotes") as pool:
+        for offset in range(0, len(codes), page):
+            check(cancel)
+            if len(pending) >= 2:
+                yield pending.popleft().result()
+            delay = last + spacing - time.monotonic()
+            if delay > 0 and cancel.wait(delay):
+                raise InterruptedError("行情请求已停止")
+            check(cancel)
+            batch = codes[offset : offset + page]
+            pending.append(pool.submit(_quotes, batch))
+            last = time.monotonic()
+        for future in pending:
+            check(cancel)
+            yield future.result()
+
+
+def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
+    """Keep each original timestamp. Filter at receipt AND again at the decision boundary."""
+    names = directory["names"]
+    codes = [*BENCHMARKS, *sorted(names)]
+    start = timing.now()
+    got = {}
+    empty = 0
+    for n, page in enumerate(_pages(codes, token, spacing), 1):
+        check(token)
+        clock = timing.now()
+        seen = 0
+        for row in page:
+            if not current(row, clock):
+                continue
+            c = row["code"]
+            if c not in names and c not in BENCHMARKS:
+                continue
+            got[c] = {k: row[k] for k in LIVE_FIELDS if k in row}
+            seen += 1
+        empty = 0 if seen else empty + 1
+        progress(f"核对报价 · {min(n * 80, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
+        if empty >= 5:
+            break
+    check(token)
+    end = timing.now()
+    if not any(stock(c) for c in got):
+        raise ValueError("未取得符合当前交易时段的报价，已保留上次快照。可检查行情源后重试。")
+    return dict(
+        started=stamp(start),
+        observed=stamp(end),
+        quotes=got,
+        listed=len(names),
+        date=directory["day"],
+        complete=directory.get("complete", False),
+        source=directory["source"],
+        warning=directory.get("warning", ""),
+        batches=n,
+        phase=timing.phase(end),
+    )
+
+
+def compact(frame):
+    qs = frame.get("quotes", {})
+    return {
+        **{k: v for k, v in frame.items() if k != "quotes"},
+        "count": sum(stock(c) for c in qs),
+        "providers": dict(Counter(q["source"] for q in qs.values())),
+    }
+
+
+def normal(v):
+    return unicodedata.normalize("NFKC", str(v or "")).strip().upper()
+
+
+def initials(name):
+    from pypinyin import Style, lazy_pinyin
+
+    return "".join(lazy_pinyin(name, style=Style.FIRST_LETTER)).upper()
+
+
+def index(directory, quotes):
+    names = dict(directory.get("names", {}))
+    names.update({c: q["name"] for c, q in quotes.items() if stock(c)})
+    return {c: (n, normal(n), initials(n)) for c, n in names.items()}
+
+
+def page(indexed, quotes, x, t, *, demo=False):
+    term = normal(x.get("term"))
+    by = x.get("by", "amount")
+    side = x.get("side", "all")
+    if (
+        len(term) > 48
+        or by not in ("amount", "pct", "fall", "code", "turnoverPct", "capYi", "price")
+        or side not in ("all", "up", "down", "unknown")
+    ):
+        raise ValueError("请检查行情筛选条件")
+    rows = []
+    for code, (name, label, initial) in indexed.items():
+        if term and not (term in code or term in label or term in initial):
+            continue
+        q = quotes.get(code)
+        has = valid(q)
+        change = pct(q) if has else None
+        if (
+            side == "unknown"
+            and has
+            or side == "up"
+            and (not has or change <= 0)
+            or side == "down"
+            and (not has or change >= 0)
+        ):
+            continue
+        v = None
+        if has:
+            v = change if by == "pct" else -change if by == "fall" else q.get(by)
+        key = 0 if by == "code" else -v if type(v) in (int, float) and math.isfinite(v) else float("inf")
+        rows.append((key, code, change, name))
+    rows.sort()
+    requested = x.get("page", 1)
+    if type(requested) is not int or requested < 1:
+        raise ValueError("页码无效")
+    pages = max(1, (len(rows) + 29) // 30)
+    at = min(pages, requested)
+    out = []
+    for _, c, change, name in rows[30 * (at - 1) : 30 * at]:
+        q = quotes.get(c, {}) if change is not None else {}
+        out.append(
+            dict(
+                {k: q[k] for k in LIVE_FIELDS if k in q},
+                code=c,
+                name=name,
+                change=change,
+                board=classify(c),
+                quality=timing.quality(q, t, "demo" if demo else "live") if q else "无报价",
+            )
+        )
+    return dict(total=len(rows), page=at, pages=pages, rows=out)

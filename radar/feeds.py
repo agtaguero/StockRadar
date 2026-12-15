@@ -155,6 +155,27 @@ class _Page(dict):
         self[symbol] = row
 
 
+def _stock_fields(row, fields):
+    """Optional quote fields. Missing or changed extensions never invalidate a price."""
+    if not row or len(fields) < 49 or row["code"] in _INDICES:
+        return
+    for key, position, low, high in (
+        ("turnoverPct", 38, 0, 500),
+        ("peHint", 39, -1e6, 1e6),
+        ("floatCapYi", 44, 0.0001, 1e7),
+        ("capYi", 45, 0.0001, 1e7),
+        ("pbHint", 46, -1e6, 1e6),
+        ("limitUp", 47, row["prev"], 2 * row["prev"]),
+        ("limitDown", 48, 0.01, row["prev"]),
+    ):
+        try:
+            n = float(fields[position])
+        except (ValueError, TypeError):
+            continue
+        if low <= n <= high and (n or key == "turnoverPct"):
+            row[key] = n
+
+
 def _parse_quotes(text, symbols, sina):
     rows = _Page()
     pattern = ("hq_str_" if sina else "v_") + r'([a-z]{2}[0-9]{6})="([^"\n]*)"'
@@ -205,6 +226,7 @@ def _parse_quotes(text, symbols, sina):
                     f[9],
                     f[19],
                 )
+                _stock_fields(rows.get(symbol), f)
         except _BAD_DATA:
             continue
     return rows

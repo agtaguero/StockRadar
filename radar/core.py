@@ -181,6 +181,7 @@ class Core:
             archive25,
             assets25,
             assistant29,
+            audit50,
             calendar38,
             center17,
             cockpit35,
@@ -198,6 +199,7 @@ class Core:
             lab16,
             lab39,
             language29,
+            market50,
             model29,
             paper16,
             plan19,
@@ -229,10 +231,12 @@ class Core:
         replay23.setup(self.db.connection)
         for module in (
             assistant29,
+            audit50,
             events29,
             finance28,
             funds28,
             language29,
+            market50,
             model29,
             archive25,
             assets25,

@@ -1,0 +1,200 @@
+"""Owner-thread journal and atomic accounting for opt-in cloud paper experiments."""
+
+import json
+
+from . import paper50, pilot50
+from .market50 import dump
+
+
+def setup(db):
+    with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS experiments50 (
+           id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, status TEXT NOT NULL,
+           first TEXT NOT NULL, last TEXT NOT NULL, pnl INTEGER NOT NULL, body TEXT NOT NULL)""")
+        db.execute("""CREATE UNIQUE INDEX IF NOT EXISTS one_running50 ON experiments50((1))
+                   WHERE status IN ('running','paused')""")
+        db.execute("""CREATE TABLE IF NOT EXISTS evidence50 (
+           id INTEGER PRIMARY KEY, owner INTEGER NOT NULL, time TEXT NOT NULL, kind TEXT NOT NULL,
+           number INTEGER, heading TEXT NOT NULL, body TEXT NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS trail50 ON evidence50(owner,id)")
+        db.execute("CREATE INDEX IF NOT EXISTS trace50 ON evidence50(owner,number)")
+
+
+def _id(value):
+    if type(value) is not int or not 1 <= value < 2**53:
+        raise ValueError("记录编号无效")
+    return value
+
+
+def read(db, key=None, *, active=False):
+    query = "SELECT id,revision,body FROM experiments50"
+    params = ()
+    if active:
+        query += " WHERE status IN ('running','paused')"
+    elif key is not None:
+        query += " WHERE id=?"
+        params = (_id(key),)
+    row = db.execute(query + " ORDER BY id DESC LIMIT 1", params).fetchone()
+    if row is None:
+        if key is not None:
+            raise ValueError("找不到此轮云端实验")
+        return None
+    return dict(json.loads(row[2]), id=row[0], revision=row[1])
+
+
+def save(db, s):
+    """Commit the book and its evidence in one transaction. Never acknowledge a torn write."""
+    pnl = paper50.summary(s)["pnl"]
+    body = dump({k: v for k, v in s.items() if k not in ("id", "revision", "_events")})
+    with db:
+        if "id" in s:
+            key, rev = s["id"], s["revision"] + 1
+            saved = db.execute(
+                "UPDATE experiments50 SET revision=?,status=?,pnl=?,body=? WHERE id=? AND revision=?",
+                (rev, s["status"], pnl, body, key, s["revision"]),
+            )
+            if saved.rowcount != 1:
+                raise ValueError("模拟账户已更新，请刷新后重试")
+        else:
+            rev = 1
+            key = db.execute(
+                "INSERT INTO experiments50(revision,status,first,last,pnl,body) VALUES(1,?,?,?,?,?)",
+                (s["status"], s["dates"][0], s["dates"][-1], pnl, body),
+            ).lastrowid
+        for e in s.get("_events", []):
+            n = e.get("number") or e.get("order", {}).get("number") or e.get("trade", {}).get("decision")
+            db.execute(
+                "INSERT INTO evidence50(owner,time,kind,number,heading,body) VALUES(?,?,?,?,?,?)",
+                (key, e["time"], e["kind"], n, e["text"], dump(e)),
+            )
+    s.update(id=key, revision=rev)
+    s.pop("_events", None)
+    return s
+
+
+def sessions(db, page=1):
+    total = db.execute("SELECT count(*) FROM experiments50").fetchone()[0]
+    at = min(_id(page), max(1, (total + 19) // 20))
+    return dict(
+        total=total,
+        page=at,
+        rows=[
+            dict(id=i, status=status, first=a, last=b, pnl=pnl)
+            for i, status, a, b, pnl in db.execute(
+                "SELECT id,status,first,last,pnl FROM experiments50 ORDER BY id DESC LIMIT 20 OFFSET ?",
+                ((at - 1) * 20,),
+            )
+        ],
+    )
+
+
+def journal(db, key, page=1, category="all"):
+    key = _id(key)
+    filters = {
+        "all": "",
+        "trades": " AND kind IN ('decision','fill','reject','empty')",
+        "market": " AND kind IN ('scan','scout','coverage','enrich')",
+        "calls": " AND kind='request'",
+        "issues": " AND kind IN ('error','reject','pause','expire','gap')",
+        "reports": " AND kind IN ('close','finish','end')",
+    }
+    if not isinstance(category, str) or category not in filters:
+        raise ValueError("请选择记录类型")
+    condition = " FROM evidence50 WHERE owner=?" + filters[category]
+    total = db.execute("SELECT count(*)" + condition, (key,)).fetchone()[0]
+    at = min(_id(page), max(1, (total + 11) // 12))
+    rows = db.execute(
+        "SELECT id,time,kind,number,heading" + condition + " ORDER BY id DESC LIMIT 12 OFFSET ?",
+        (key, (at - 1) * 12),
+    )
+    return dict(
+        page=at,
+        pages=max(1, (total + 11) // 12),
+        total=total,
+        category=category,
+        rows=[dict(id=i, time=t, kind=k, number=n, text=h) for i, t, k, n, h in rows],
+    )
+
+
+def detail(db, x):
+    key, event = _id(x.get("id")), x.get("event")
+    if event is not None:
+        found = db.execute(
+            "SELECT id,number,body FROM evidence50 WHERE owner=? AND id=?", (key, _id(event))
+        ).fetchone()
+    else:
+        found = db.execute(
+            """SELECT id,number,body FROM evidence50 WHERE owner=? AND number=?
+                   AND kind IN ('decision','scout','request') ORDER BY id DESC LIMIT 1""",
+            (key, _id(x.get("number"))),
+        ).fetchone()
+    if not found:
+        raise ValueError("找不到本轮对应记录")
+    event, number, body = found
+    item = json.loads(body)
+    linked = []
+    if number:
+        for i, r in db.execute(
+            "SELECT id,body FROM evidence50 WHERE owner=? AND number=? ORDER BY id", (key, number)
+        ):
+            other = json.loads(r)
+            if i != event:
+                linked.append(dict(id=i, time=other["time"], kind=other["kind"], text=other["text"]))
+    packet = item.get("request", {})
+    rows = packet.get("rows", [])
+    count = len(rows)
+    at = min(_id(x.get("page", 1)), max(1, (count + 24) // 25))
+    if rows:
+        packet["rows"] = rows[25 * (at - 1) : 25 * at]
+    return dict(
+        id=key,
+        event=event,
+        number=number,
+        item=item,
+        links=linked,
+        page=at,
+        pages=max(1, (count + 24) // 25),
+        count=count,
+        units=pilot50.UNITS,
+    )
+
+
+def view(s):
+    """Small display DTO. Full evidence and per-call rows are paged independently."""
+    if not s:
+        return None
+    fields = (
+        "id",
+        "config",
+        "model",
+        "status",
+        "dates",
+        "created",
+        "today",
+        "daily",
+        "scan",
+        "message",
+        "since",
+        "lastMark",
+        "lastCall",
+        "lastDecision",
+        "decisionDue",
+        "weekly",
+        "index",
+        "candidates",
+        "pending",
+        "serial",
+        "frozen",
+        "retry",
+        "rescan",
+        "clock",
+    )
+    curve = s["trajectory"]
+    stride = max(1, (len(curve) + 249) // 250)
+    return dict(
+        **{k: s[k] for k in fields},
+        result=paper50.summary(s),
+        trajectory=curve[:-1:stride] + curve[-1:],
+        positions=list(s["book"]["holdings"].values()),
+        trades=s["book"]["trades"][-50:][::-1],
+    )

@@ -12,6 +12,7 @@ from . import (
     bars32,
     calendar31,
     calendar38,
+    cloud50,
     cockpit35,
     collector41,
     cycle27,
@@ -39,6 +40,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    cloud50,
     quant47,
     collector41,
     facts41,
@@ -110,17 +112,20 @@ class Desk:
         self.task = None
 
     def attach(self):
+        self.desks[cloud50].attach()
         self.desks[quant47].attach()
         self.desks[focus34].attach()
         self.desks[collector41].attach()
 
     def detach(self, switch=False):
+        self.desks[cloud50].detach()
         self.desks[quant47].detach()
         self.desks[focus34].detach(switch)
         self.desks[collector41].detach(switch)
         self.desks[refresh30].detach()
 
     def poll(self, t):
+        self.desks[cloud50].poll(t)
         self.desks[quant47].poll(t)
         self.desks[focus34].poll(t)
         self.desks[collector41].poll(t)
@@ -164,7 +169,10 @@ class Desk:
             raise ValueError("正在批量更新，请等更新完成或先停止，再单独更新或导入")
         for m, desk in self.desks.items():
             if op in m.OPERATIONS:
-                return desk.request(op, x)
+                result = desk.request(op, x)
+                if m is model29 and op in ("saveModel29", "clearModelKey29"):
+                    self.desks[cloud50].invalidated()
+                return result
         if op in alerts26.OPERATIONS:
             return alerts26.request(c, op, x)
         if op == "stopScreen26":
