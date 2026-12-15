@@ -71,14 +71,14 @@
     return note('推理参数 · '+(trial?'':'初选 '+a.scout+'，')+'交易判断 '+a.decide+'。申请的输出上限包含模型推理用量。');
   }
   // What-if calculator only. These inputs live outside both authorization forms.
-  function charges(input,output,inRate,outRate,daily){
+  function charges(input,output,inRate,outRate,daily,projected=false){
     if([input,output,inRate,outRate].some(v=>v==null||v===''||!Number.isFinite(+v)||+v<0)||
         !Number.isSafeInteger(+input)||!Number.isSafeInteger(+output)||+input>1e9||+output>1e9||
         +inRate>1e6||+outRate>1e6)return '请补全有效的单价与用量。';
     const amount=(input*inRate+output*outRate)/1e6;
     const value=v=>v>0&&v<.0001?'不足 0.0001':v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:4});
     return daily?'一次约 '+value(amount)+' 美元 · 每天按 '+fmt(daily)+' 次约 '+value(amount*daily)+' 美元 · 五天约 '+value(amount*daily*5)+' 美元':
-      '已报用量折算约 '+value(amount)+' 美元';
+      (projected?'初选约 ':'已报用量折算约 ')+value(amount)+' 美元';
   }
   function calculator(info,budget,t){
     if(!budget&&!t?.reports)return '';
@@ -110,26 +110,45 @@
       d.dates.length?note('从计划首日开盘开始观察，请保持应用运行、联网并处于解锁状态。'):'');
   }
   function trialPreview(p){
-    return block('用示例试一次',modelLine(p.model)+
+    const back=btn('trialCancel','返回五日计划','btn');
+    if(p.preparing||p.issue)return block('本机准备初选样本',line(p.issue?warn(p.issue):note('正在模拟 5,300 只股票的分批，只在本机计算。'),back),'','w50');
+    const batch=p.kind==='scout',sample=p.packet,items=sample.rows;
+    const toggleTask=tabs('trialType',{decide:'交易判断 · 2 只',scout:'批量初选'},p.kind);
+    const explain=batch?
+      text('按 5,300 只虚构股票分成 '+fmt(sample.parts)+' 批。仅发送第 '+sample.part+' 批的 '+fmt(items.length)+' 只，用于检查上下文和回答格式。')+
+      note('代码均为占位符。示例行情与对应公司无关。批量测试的费用可能较高。')+
+      line(note('本次最多入围 '+sample.limit+' 只，只显示前三行。可展开完整示例。'),btn('batchSize','调整每批数量','link')):
+      text('用两只虚构股票检查模型能否按操盘格式返回一份判断，并验证它引用的指标。不会发出初选请求或启动五日实验。');
+    const rows=batch?items.slice(0,3).map(row=>Object.fromEntries(sample.columns.map((k,i)=>[k,row[i]]))):items;
+    const effort=batch&&p.parameters?.scout?note('推理参数 · 初选 '+p.parameters.scout+'。输出上限包含推理用量。'):batch?'':parameters(p,true);
+    return block('用示例试一次',modelLine(p.model)+toggleTask+
       line(status('1 次模型调用','wait')+status('只发虚构样本')+status('不会产生模拟委托'))+
-      text('用两只虚构股票检查模型能否按操盘格式返回一份判断，并验证它引用的指标。不会发出初选请求或启动五日实验。')+
-      table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],p.packet.rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
-      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多申请 '+fmt(p.outputLimit)+' 个输出 token。独立于五日计划的请求上限。')+parameters(p,true)+
-      (p.packet.priceReview?note('本次也会检查提前复查的回答格式。'):'')+
-      detail('查看完整示例与指令',pre(p.system)+pre(p.packet)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
-      form('trialConfirm',toggle('trialFee','我同意向上述服务发送一次示例，了解服务商可能计费。')+
-        line(btn('trialCancel','返回五日计划','btn'),submit('确认发送一次',true)),'c50-form'),
+      explain+table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
+      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多申请 '+fmt(p.outputLimit)+' 个输出 token。独立于五日计划的请求上限。')+effort+
+      (sample.priceReview?note('本次也会检查提前复查的回答格式。'):'')+
+      detail('查看完整示例与指令',pre(p.system)+pre(sample)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
+      form('trialConfirm',toggle('trialFee',batch?'我同意向上述服务发送这批虚构股票，了解大批量输入可能产生较高费用。':'我同意向上述服务发送一次示例，了解服务商可能计费。')+
+        line(back,submit('确认发送一次',true)),'c50-form'),
         '','w50 c50-authorize');
   }
   function trialState(d){
     const t=d.trial,r=t?.report;
+    if(t?.preparing)return note('正在本机生成虚构样本，未请求模型。');
     if(t?.running)return line(status('正在等待一次示例判断','wait')+note('已发出的请求可能产生费用。'),btn('trialStop','停止测试','btn'));
     if(!r)return '';
-    const result=r.ok?status('示例通过 · 回答格式有效','good'):status('示例未通过','wait');
-    return line(result+note(r.seconds!=null?'用时 '+n(r.seconds)+' 秒':''))+(r.issue?warn(r.issue):'')+
-      (r.ok?note('示例仅验证小请求的协议与证据。大批量上下文、服务限速和投资表现仍需单独验证。'):'')+
+    const batch=r.kind==='scout',u=r.usage,result=r.ok?status('示例通过 · 回答格式有效','good'):status('示例未通过','wait');
+    let hint='';
+    if(batch&&r.ok&&u?.inputTokens){
+      const tokens=(u.inputTokens+u.outputTokens)*r.parts,rates=r.parameters?.rates;
+      const cost=rates?'按 '+rates.day+' 标准文本价，'+charges(u.inputTokens*r.parts,u.outputTokens*r.parts,rates.input,rates.output,0,true)+'。':'';
+      hint=note('如 '+fmt(r.parts)+' 批都用这么多，一轮初选约 '+fmt(tokens)+' token。'+cost+'未计后续交易判断、重选、缓存或税费。真实用量随数据和回复变化。');
+    }
+    const check=batch?'只检查了这一次批量初选。连续请求的限速、实际投资表现仍需单独验证。':
+      '小请求已验证。还可以在「用示例试一次」中测试一批虚构股票的初选。';
+    return line(result+note((batch?'批量初选 · '+fmt(r.rows)+' 只':'交易判断')+(r.seconds!=null?' · '+n(r.seconds)+' 秒':'')))+
+      (r.issue?warn(r.issue):'')+hint+(r.ok?note(check):batch?note('可核对上下文和限速，或在五日计划里减小每批数量。'):'')+
       detail('查看示例结果与用量',(r.answer?reasoning(r.answer,true):'')+
-        (r.usage?consumption({...r.usage,calls:1}):note('没有可核实的用量回报。')));
+        (u?.inputTokens!=null?consumption({...u,calls:1}):note('没有可核实的用量回报。')));
   }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
@@ -541,7 +560,7 @@
   function reset(s){
     s.archives=s.creating=s.confirm=false;
     s.trace=null;
-    s.trialPreview=null;s.trialNote='';
+    s.trialPreview=s.readyBatch=null;s.trialNote='';
     s.returnReview=s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
   }
@@ -572,14 +591,26 @@
       if(a==='archives'){s.contrast=null;s.archives=!s.archives;s.entry=null;return;}
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='askEnd'){s.confirm=true;document.getElementById('main').scrollTop=0;return;}
-      if(a==='trialAsk'){
-        s.trialNote='';s.trialPreview=await api().call('previewTrial50',{
-          priceReview:s.draft.priceReview===1,outputLimit:Number(s.draft.outputLimit??d.defaults.outputLimit)
+      if(a==='trialAsk'||a==='trialType'){
+        if(a==='trialType'&&s.trialPreview?.kind===v)return false;
+        const batch=Number(s.draft.batch??d.defaults.batch),scout=a==='trialType'&&v==='scout';
+        if(scout&&(!Number.isInteger(batch)||batch<d.bounds.batch[0]||batch>d.bounds.batch[1]))
+          throw Error('请返回五日计划，在「调整初选批次」中填写 '+d.bounds.batch.join(' 至 ')+' 之间的整数。');
+        s.trialNote='';s.readyBatch=null;
+        const p=await api().call('previewTrial50',{
+          ...(scout?{batch}:{priceReview:s.draft.priceReview===1}),
+          outputLimit:Number(s.draft.outputLimit??d.defaults.outputLimit)
         });
+        s.trialPreview=p.preparing&&p.handle===s.readyBatch?.handle?s.readyBatch:p;
+        s.readyBatch=null;
         document.getElementById('main').scrollTop=0;return;
       }
-      if(a==='trialCancel'||a==='trialStop'){
-        d.trial=await api().call('stopTrial50',{});s.trialPreview=null;
+      if(a==='trialCancel'||a==='trialStop'||a==='batchSize'){
+        d.trial=await api().call('stopTrial50',{});s.trialPreview=s.readyBatch=null;
+        if(a==='batchSize')requestAnimationFrame(()=>{
+          const input=cloud.root()?.querySelector('form[data-submit=preview] [name=batch]');
+          if(input){input.closest('details').open=true;input.scrollIntoView({block:'center'});input.focus();}
+        });
         s.trialNote=a==='trialStop'?'已停止等待，发出的请求可能仍会计费。':'';
         return;
       }
@@ -658,14 +689,19 @@
       if(msg.cloudReset50&&root()&&s.data){
         clearTimeout(s.debounce);
         const expired=s.preview||s.trialPreview||s.data.trial?.running;
-        s.preview=s.trialPreview=null;s.confirm=false;
+        s.preview=s.trialPreview=s.readyBatch=null;s.confirm=false;
         s.trialNote=expired?'授权或示例已失效，请重新核对。':'';
         work(owner=>refresh(owner,params(owner)));
         return;
       }
       if(msg.cloudTrial50&&root()&&s.data){
         s.data.trial=msg.cloudTrial50;
-        if(!s.busy&&!s.preview&&!s.trialPreview)preserve(root,draw);
+        const p=msg.cloudSample50;
+        if(p&&s.trialPreview?.preparing&&p.handle===s.trialPreview.handle){
+          s.trialPreview=p;
+          if(!s.busy)draw();
+        }else if(p&&s.busy)s.readyBatch=p;
+        else if(!s.busy&&!s.preview&&!s.trialPreview)preserve(root,draw);
         return;
       }
       if(!root()||!s.data||s.preview||s.creating||!s.data.session)return;

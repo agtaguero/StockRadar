@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 from functools import partial
 
-from . import modelprofile50, paper50, pilot50, scout50
+from . import batchtrial50, modelprofile50, paper50, pilot50, scout50
 from .market50 import dump, stamp
 
 JOB = "trialCloud50"
@@ -62,10 +62,21 @@ def _advice(error):
     return "未取得符合操盘协议的回答。请检查模型的 JSON 和指令遵循能力。"
 
 
-def _once(auth, raw, limit, token, post):
+def _batch(size, token, post):
+    # No access to a profile or any model credentials from this worker.
+    if not token.is_set():
+        return batchtrial50.sample(size)
+
+
+def _once(auth, kind, raw, limit, token, post):
     started = time.monotonic()
-    _, answer, error, usage = scout50.generate(auth, "decide", json.loads(raw), token, limit=limit)
+    packet = json.loads(raw)
+    _, answer, error, usage = scout50.generate(auth, kind, packet, token, limit=limit)
     return dict(
+        kind=kind,
+        parts=packet.get("parts", 1),
+        rows=len(packet["rows"]),
+        parameters=modelprofile50.hints(dict(provider=auth.provider, model=auth.model)),
         ok=bool(answer) and not error,
         answer=answer if not error else None,
         seconds=round(time.monotonic() - started, 2),
@@ -82,32 +93,48 @@ class Trial:
         self.ticket = None
         self.config = None
         self.report = None
+        self.pending = None
 
     def reset(self):
-        self.config = self.ticket = self.report = None
+        self.pending = self.config = self.ticket = self.report = None
         token = self.b.jobs.pop(JOB, None)
         if token:
             token.set()
 
     def state(self):
-        return dict(running=JOB in self.b.jobs, report=self.report)
+        return dict(
+            running=JOB in self.b.jobs,
+            report=self.report,
+            **({"preparing": True} if self.pending else {}),
+        )
 
     def preview(self, auth, meta, t, options=None):
         x = {} if options is None else options
         if (
             not isinstance(x, dict)
-            or x.keys() - {"priceReview", "outputLimit"}
+            or x.keys() - {"priceReview", "outputLimit", "batch"}
+            or ("batch" in x and x.get("priceReview"))
             or type(x.get("priceReview", False)) is not bool
         ):
             raise ValueError("请核对示例测试参数")
         limit = modelprofile50.output_limit(x.get("outputLimit", 2048))
-        levels = x.get("priceReview", False)
-        packet = sample(levels)
-        system = pilot50.prompt("decide", levels=levels)
+        if "batch" in x:
+            size = pilot50.configuration(dict(batch=x["batch"]))["batch"]
+            handle = secrets.token_urlsafe(12)
+            self.pending = (handle, meta, t, limit)
+            self.config = auth
+            self.b.hub.run(JOB, partial(_batch, size))
+            return dict(preparing=True, handle=handle)
+        return self._ready(auth, meta, t, limit, "decide", sample(x.get("priceReview", False)))
+
+    def _ready(self, auth, meta, t, limit, kind, packet):
+        levels = packet.get("priceReview") is True
+        system = pilot50.prompt(kind, levels=levels)
         raw = dump(packet)
         key = secrets.token_urlsafe(20)
-        self.ticket = (auth, raw, limit, key, time.monotonic(), t)
+        self.ticket = (auth, kind, raw, limit, key, time.monotonic(), t)
         return dict(
+            kind=kind,
             check=key,
             model=meta,
             system=system,
@@ -115,7 +142,7 @@ class Trial:
             parameters=modelprofile50.hints(meta),
             packet=packet,
             chars=len(raw) + len(system),
-            schema=pilot50.schema(auth.model, "decide", levels=levels)
+            schema=pilot50.schema(auth.model, kind, levels=levels)
             if auth.provider == "openai"
             else None,
         )
@@ -124,7 +151,7 @@ class Trial:
         ticket, self.ticket = self.ticket, None
         if not ticket or x.get("confirm") is not True or x.get("costs") is not True:
             raise ValueError("请先核对示例请求和可能产生的费用")
-        auth, raw, limit, key, start, then = ticket
+        auth, kind, raw, limit, key, start, then = ticket
         if (
             x.get("check") != key
             or not 0 <= time.monotonic() - start <= TTL
@@ -134,16 +161,25 @@ class Trial:
             raise ValueError("示例预览已失效，请重新核对")
         self.report = None
         self.config = auth
-        self.b.hub.run(JOB, partial(_once, auth, raw, limit))
+        self.b.hub.run(JOB, partial(_once, auth, kind, raw, limit))
         return self.state()
 
     def receive(self, event, data, token, current):
         if self.b.jobs.get(JOB) is not token or event not in ("error", "done"):
             return
         self.b.jobs.pop(JOB, None)
-        if not token.is_set() and current(self.config):
+        extra = {}
+        if self.pending:
+            handle, meta, t, limit = self.pending
+            self.pending = None
+            if not token.is_set() and event == "done" and data and current(self.config):
+                preview = self._ready(self.config, meta, t, limit, "scout", data)
+            else:
+                preview = dict(issue="本机样本准备中断。服务商未收到请求，请重新核对。")
+            extra["cloudSample50"] = dict(handle=handle, **preview)
+        elif not token.is_set() and current(self.config):
             self.report = (
                 data if event == "done" else dict(ok=False, issue="示例测试中断，未进入操盘实验。")
             )
         self.config = None
-        self.b.send(cloudTrial50=self.state(), jobs=list(self.b.jobs))
+        self.b.send(cloudTrial50=self.state(), jobs=list(self.b.jobs), **extra)

@@ -60,6 +60,9 @@ def chat(address, key, payload, cancel):
             if LAST in {r[0] for r in rows}
             else []
         )
+        if request.get("sample"):
+            symbol = rows[-1][0]
+            picks = [dict(code=symbol, why="观察价格与成交活跃度", basis=["price", "amountYi"])]
         answer = dict(view="核对日内振幅、流动性与估值", picks=picks)
     elif request.get("sample"):
         answer = decision(request["rows"][0]["code"])
@@ -259,6 +262,23 @@ trial.open=true;trial.scrollIntoView({block:'center'});
 check(trial.innerText.includes('模拟样本甲')&&!trial.querySelector('[data-do=go]'),'no fake quote links');
 check(!RadarUI.state().cloudBadge50?.id,'trial never starts an experiment');
 await shot('trial-result');
+await act('trialAsk');enter('trialFee',true);await act('trialType','scout');
+await until(()=>visible().includes('5,300 只虚构股票')&&q('main [name=trialFee]'),'batch preview');
+check(!q('main [name=trialFee]').checked&&q('main [type=submit]').disabled,'new permission for batch');
+check(q('main .c50-json').textContent.includes('全市场的分批初选'),'scout prompt');
+await shot('batch-preview');
+await act('batchSize');
+await until(()=>document.activeElement?.name==='batch','go to batch settings');
+enter('batch','350');await act('trialAsk');await act('trialType','scout');
+await until(()=>visible().includes('分成 16 批')&&q('main [name=trialFee]'),'new batch count');
+enter('trialFee',true);await submit('trialConfirm');
+await until(()=>visible().includes('一轮初选约 21,344 token'),'sample usage projection');
+const batchDetail=all('main details').find(d=>d.innerText.includes('查看示例结果'));
+batchDetail.open=true;batchDetail.scrollIntoView({block:'center'});
+check(batchDetail.innerText.includes('观察价格与成交活跃度')&&!batchDetail.querySelector('[data-do=go]'),'only batch samples');
+await shot('batch-result');
+check(!RadarUI.state().cloudBadge50?.id,'sample batch does not start experiment');
+enter('batch','600');
 enter('capital','100000');enter('outputLimit','4096');enter('tokenLimit','1000000');enter('requestGap','15');
 check(q('#dates50').innerText.includes('12-14'),'partial start');
 check(!q('[name=strictCoverage]').checked,'coverage opt-in');
@@ -465,7 +485,9 @@ await shot('archive');
         for r in p["rows"]
     )
     assert "预留提前复查 1 次" in content and "观察上涨后的波动" in content
-    assert len(calls) == 52
+    assert len(calls) == 53
     assert sum("priceTrigger" in msg for msg in calls) == 1
-    assert sum("sample" in msg for msg in calls) == 1
-    assert sum(len(msg["rows"]) for msg in calls if "part" in msg) == 5 * len(SYMBOLS)
+    assert sum("sample" in msg for msg in calls) == 2
+    assert sum(len(msg["rows"]) for msg in calls if "part" in msg and "sample" not in msg) == 5 * len(
+        SYMBOLS
+    )
