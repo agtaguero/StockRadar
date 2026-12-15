@@ -31,6 +31,7 @@
     const options=(list,value)=>list.map(([k,t])=>`<option value="${k}" ${value===k?'selected':''}>${t}</option>`).join('');
     const pc=d.total?Math.round(d.ready*100/d.total):0;
     const east=d.sources[2].enabled;
+    const units=d.quantityFix||{};
     return `<div class="stack" id="center17View">
       <div class="line c17head"><div><strong>${online?'联网库':'模拟库'}　·　${esc(d.latest||'暂无收盘日')}</strong>
       <small>按已确认的不复权日线统计，覆盖率以本地股票为准</small></div>
@@ -56,6 +57,11 @@
       <section class="panel c17rows">
       <div class="line"><div>交易日历　${esc(d.calendar.coverage)}<small>${esc(d.calendar.label)} · 下一交易日 ${esc(d.calendar.next)}${d.calendar.nextVerified?'':'（推算）'}</small></div>${button('calendar17',busy('calendar17')?'核验中…':'核验后续年度','btn','refresh',!online||busy('calendar17'))}</div>
       ${online && d.calendar.notice?'<p class="help">'+esc(d.calendar.notice)+'</p>':''}
+      ${online&&(units.quotes||units.bars||units.provisional||units.skipped)?`<details class="pad" id="quantityFix50">
+         <summary>科创板成交量核对 · ${esc(units.time)}</summary>
+         <p>升级时已按股修正腾讯证券的 ${fmt(units.quotes,0)} 条行情、${fmt(units.bars,0)} 条确认日线和 ${fmt(units.provisional,0)} 条未收盘日线。</p>
+         <p class="help">旧版把部分成交股数当成手数再乘了 100。价格、个人持仓和过往报告保持不变。确认日线保留修订前的版本。</p>
+         ${units.skipped?`<p>另有 ${fmt(units.skipped,0)} 条腾讯记录未换算，请核对来源、时间和单位。示例　${esc(units.examples.join('，'))}</p>`:''}</details>`:''}
       ${d.conflicts?.length?`<details class="pad"><summary>同刻报价差异 · 最近 ${d.conflicts.length} 条</summary><p class="help">同一时刻的两个有效价格不一致。保留先到的有效报价，请与交易所收盘及日线核对。</p>${d.conflicts.map(x=>`<p>${esc(x.code)}　${esc(x.stamp)}<small>保留 ${esc(x.origin)} ${fmt(x.kept,2)}　另报 ${esc(x.alternative)} ${fmt(x.proposed,2)}</small></p>`).join('')}</details>`:''}
       ${d.adjusted?.length?`<details class="pad"><summary>峰值权益调整 · 最近 ${d.adjusted.length} 条</summary>${d.adjusted.map(x=>`<p>${esc(x.code)}　${esc(x.day)}　${x.owner.startsWith('rule:')?'回撤规则':'手工持仓'}<small>${esc(x.note)}　${fmt(x.before,2)} → ${x.adjusted==null?'待核':fmt(x.adjusted,2)}</small></p>`).join('')}</details>`:''}
       <div class="line"><div>本地维护<small>清理内存不删除日线。整理数据库前会自动备份。</small></div><div class="btns">${button('clearCache17','清理缓存')}${button('compact17',busy('compact17')?'整理中…':'整理数据库','btn','database',busy('compact17'))}</div></div>

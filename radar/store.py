@@ -5,7 +5,7 @@ import math
 from datetime import date, datetime
 from pathlib import Path
 
-from . import bars32, rights42
+from . import bars32, rights42, volume50
 from . import sql41 as sqlite3
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
@@ -200,6 +200,8 @@ class Store:
                     "CREATE INDEX IF NOT EXISTS bars_for_review ON bars(code, date, finalized, close)"
                 )
                 self._bars32 = bars32.setup(self._db, check_clock=not demo)
+                if not demo:
+                    volume50.migrate(self._db)
         except Exception:
             self._db.close()
             raise

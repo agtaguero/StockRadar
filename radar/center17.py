@@ -4,7 +4,7 @@ import json
 from contextlib import closing
 from datetime import date
 
-from . import feeds, maintenance, quality, timing, trading
+from . import feeds, maintenance, quality, timing, trading, volume50
 from . import sql41 as sqlite3
 from .core import STOCK, tick_bar
 
@@ -51,6 +51,7 @@ def stats(core):
         auto=read(db, "auto17", False),
         report=read(db, "report17", ""),
         cached=len(core.cache) + len(core.intra),
+        quantityFix=volume50.status(db) if core.mode == "live" else {},
     )
 
 
