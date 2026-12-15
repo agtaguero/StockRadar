@@ -322,6 +322,34 @@
     footer();
   }
 
+  const timelyLabels=new Set(['模拟收盘','盘中','午间快照','收盘快照','上次收盘']);
+  function personalStatus(){
+    const wallet=page==='wallet',items=wallet?D.positions:D.watch,book=D.personal50;
+    if(!book||book.mode!==D.mode)return;
+    if(!items.length)return {label:wallet?'尚未录入持仓':'尚未添加自选',empty:true,hint:'可以按名称或代码查找股票'};
+    // Reuse the row's quality label or the actual valuation decision. Workbench
+    // updates can be newer than the local quotes used for monitoring rules.
+    let first='',last='',count=0,period='';
+    for(const {code} of items){
+      const local=Q[code];
+      if(!local)continue;
+      const q=book.quotes?.[code]||local;
+      if(wallet?book.positions?.[code]?.value==null:
+        !timelyLabels.has(q.quality)||q.priceConflict||q.adjusted||q.suspended)continue;
+      if(!q.time||q.time.slice(0,10)!==book.day)continue;
+      count++;
+      if(!first||q.time<first)first=q.time;
+      if(!last||q.time>last)last=q.time;
+      period=period&&period!==q.quality?'报价':q.quality;
+    }
+    const missing=items.length-count;
+    const label=wallet?'持仓 · 已估值':count?'自选 · '+period:'自选 · 可用报价';
+    const range=first===last?first:first+'–'+last.slice(11);
+    const hint=missing?missing+' 只'+(wallet?'未估值，见持仓明细':'待补行情或核对报价时间'):
+      D.opening?'按上次收盘统计，盘前参考价另列':'按全部'+(wallet?'持仓':'自选')+'统计，不受筛选影响';
+    return {label:`${label} ${count}/${items.length} 只`,range,hint,missing};
+  }
+
   function footer() {
     const info=D.workBadge50,scope=info?.scope;
     if(live()&&(['market50','ideas50','review50','profile50'].includes(page)||page==='home'&&scope?.count&&!stocks.length&&!D.opening)){
@@ -341,14 +369,22 @@
       $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">按已收盘日线练习 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
       return;
     }
-    const stamp = latestQuoteTime;
-    const delayed = !stamp || Date.parse(D.time.replace(' ', 'T')) - Date.parse(stamp.replace(' ', 'T')) >
-    120000;
-    const status = D.opening?.label || (live() ? D.phase + (D.stale?' · '+D.stale+' 只过期或无日期':'') : '离线演示');
+    const personal=live()&&(page==='star'||page==='wallet')&&personalStatus();
+    const local=live()&&page==='home'&&!D.opening;
+    const stamp=latestQuoteTime;
+    const delayed=personal?!!personal.missing:!stamp||
+      Date.parse(D.time.replace(' ', 'T'))-Date.parse(stamp.replace(' ', 'T'))>120000;
+    const status=personal?.label||D.opening?.label||(live()?D.phase+(D.stale?' · '+(local?'本地 ':'')+D.stale+' 只过期或无日期':''):'离线演示');
+    const when=personal?.empty?'':personal?(personal.range?'报价 '+personal.range+' CST':'暂无可用报价'):
+      page==='paper16'?'按账户日期结算 · 仅模拟资金':
+      (D.opening?'盘前数据　':local?'本地报价　':'最新报价　')+(stamp||'—')+' CST';
+    const hint=personal?.hint||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':
+      local&&stamp?'自选与持仓的报价时间见明细':stamp?'行情源可能延迟，请核对报价时间':'等待数据');
     const running=D.jobs.includes('replay32')?'正在逐日核对历史池和日线':D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('calendar31')?'正在统计历史覆盖':D.jobs.includes('joint30')?'正在核对联合回测数据':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
+    const detail=esc(running||progress||D.status||hint);
     $('footer').innerHTML =
-      `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
-   <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':(D.opening?'盘前数据　':'最新报价　')+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':stamp?'行情源可能延迟，请核对报价时间':'等待数据'))}</span>
+      `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${esc(status)}</span>
+   <span>${esc(when)}</span><span class="grow" title="${detail}">${detail}</span>
    ${D.jobs.includes('sweep')?btn('nav','扫描进度','link','','sweep'):D.jobs.some(k=>['refresh','tick','scan','market','detail'].includes(k))?btn('stop','停止更新','link'):''}<span class="flex smallGap">${icon('database',13)} 本地存储</span><span>监测规则　${D.rules.filter(r=>r.enabled).length+D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length}</span>`;
   }
 
@@ -674,7 +710,7 @@
 
 
   function clockLabel(q){
-    const stale=!['模拟收盘','盘中','午间快照','收盘快照','上次收盘'].includes(q.quality);
+    const stale=!timelyLabels.has(q.quality);
     return `<div class="stamp ${stale?'gold':'dim'}" title="${esc(quoteTime(q))} · ${esc(q.source||'来源待核对')}">${esc(q.quality)}　${esc(q.time?.slice(5)||q.ticktime||'—')}</div>`;
   }
 

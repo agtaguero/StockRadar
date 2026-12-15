@@ -71,6 +71,7 @@ await click('#overlay [data-a=close]');
 RadarUI.navigate('wallet');
 const term=q('#termPersonal50');
 edit(term,'PAYH');check(visible().includes('平安银行')&&visible().includes('300'),'known pending identity');
+check(q('#footer').innerText.includes('已估值 0/1')&&q('#footer').innerText.includes('暂无可用报价'),'pending without a fake time');
 edit(term,'无此持仓');check(!q('#personalRows50 tbody tr')&&q('[data-personal50=clear]'),'filter pending');
 edit(term,'');await click('#personalRows50 [data-a=hide]');
 check(!q('#personalRows50').innerText.includes('12.35'),'no cost leak');
