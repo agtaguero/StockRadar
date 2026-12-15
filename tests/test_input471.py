@@ -36,3 +36,49 @@ class InputMethods(unittest.TestCase):
         self.check_modules(XDG_SESSION_TYPE="wayland", GTK_IM_MODULE="fcitx")
         self.check_modules(QT_QPA_PLATFORM="wayland", XMODIFIERS="@im=ibus")
         self.check_modules("fcitx;ibus", QT_IM_MODULE="fcitx", WAYLAND_DISPLAY="wayland-0")
+
+    def test_fcitx_without_ibus_package_uses_session_portal_only_for_qapplication(self):
+        for settings in (
+            {"QT_IM_MODULE": "fcitx5"},
+            {"XMODIFIERS": "@im=fcitx"},
+            {"GTK_IM_MODULE": "fcitx"},
+            {"QT_IM_MODULES": "wayland;fcitx;ibus"},
+        ):
+            env = dict(DBUS_SESSION_BUS_ADDRESS="session", **settings)
+            with (
+                patch.dict(os.environ, env, clear=True),
+                patch("sys.platform", "linux"),
+                patch("shutil.which", return_value=None) as which,
+            ):
+                with host45.qt_input_setup():
+                    self.assertEqual(
+                        os.environ["QT_IM_MODULES"], settings.get("QT_IM_MODULES", "fcitx;ibus")
+                    )
+                    self.assertEqual(os.environ["IBUS_USE_PORTAL"], "1")
+                    which.assert_called_once_with("ibus-daemon")
+                self.assertEqual(dict(os.environ), env)
+
+    def test_portal_respects_explicit_choice_native_or_regular_ibus(self):
+        base = {"DBUS_SESSION_BUS_ADDRESS": "session", "XMODIFIERS": "@im=fcitx"}
+        for overrides, installed, platform in (
+            ({"QT_IM_MODULES": "fcitx"}, None, "linux"),
+            ({"IBUS_USE_PORTAL": "custom"}, None, "linux"),
+            ({"IBUS_ADDRESS_FILE": "my-file"}, None, "linux"),
+            ({"IBUS_ADDRESS": "my-address"}, None, "linux"),
+            ({"QT_IM_MODULE": "ibus"}, None, "linux"),
+            ({"XDG_SESSION_TYPE": "wayland"}, None, "linux"),
+            ({"DBUS_SESSION_BUS_ADDRESS": ""}, None, "linux"),
+            ({}, "/usr/bin/ibus-daemon", "linux"),
+            ({}, None, "win32"),
+        ):
+            env = dict(base, **overrides)
+            with (
+                patch.dict(os.environ, env, clear=True),
+                patch("sys.platform", platform),
+                patch("shutil.which", return_value=installed),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "startup"):
+                    with host45.qt_input_setup():
+                        self.assertEqual(os.environ.get("IBUS_USE_PORTAL"), env.get("IBUS_USE_PORTAL"))
+                        raise RuntimeError("startup")
+                self.assertEqual(dict(os.environ), env)

@@ -1,8 +1,10 @@
 """OS differences for the desktop and its independent workers. No Qt dependency."""
 
 import os
+import shutil
 import stat
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
@@ -30,6 +32,37 @@ def configure_input_method():
         env["QT_IM_MODULES"] = "fcitx;ibus"
     elif module == "ibus" and not env.get("QT_IM_MODULE"):
         env["QT_IM_MODULES"] = "ibus"
+
+
+@contextmanager
+def qt_input_setup():
+    """Let Qt construct its input context, without changing apps later opened from here."""
+    if sys.platform != "linux":
+        yield
+        return
+    env = os.environ
+    keys = ("QT_IM_MODULES", "IBUS_USE_PORTAL")
+    original = {key: env.get(key) for key in keys}
+    try:
+        configure_input_method()
+        modules = env.get("QT_IM_MODULES", "").lower().split(";")
+        # Qt 6.8's direct IBus backend refuses to connect unless ibus-daemon is
+        # installed. Fcitx 5's own IBus frontend also exposes a session bus portal.
+        if (
+            "ibus" in modules
+            and any(m in modules for m in ("fcitx", "fcitx5"))
+            and env.get("DBUS_SESSION_BUS_ADDRESS")
+            and not any(k in env for k in ("IBUS_USE_PORTAL", "IBUS_ADDRESS_FILE", "IBUS_ADDRESS"))
+            and not shutil.which("ibus-daemon")
+        ):
+            env["IBUS_USE_PORTAL"] = "1"
+        yield
+    finally:
+        for key, value in original.items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
 
 
 def profile():

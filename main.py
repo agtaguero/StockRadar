@@ -1293,8 +1293,8 @@ def run():
         build_opener(HTTPSHandler(context=ctx))
         print("HTTPS OK")
         return 0
-    host45.configure_input_method()
-    app = QApplication(sys.argv[:1])
+    with host45.qt_input_setup():
+        app = QApplication(sys.argv[:1])
     app.setApplicationName("StockRadar")
     app.setDesktopFileName("stockradar")
     if host45.WINDOWS:
