@@ -184,6 +184,42 @@
       detail('查看示例结果与用量',(r.answer?reasoning(r.answer,true):'')+
         (u?.inputTokens!=null?consumption({...u,calls:1}):note('没有可核实的用量回报。')));
   }
+  function poolInfo(s){
+    const badge=api().state().workBadge50||{},r=badge.poolCheck;
+    const task=Work50.jobs(['checkPool50']);
+    if(badge.progress?.checkPool50)return task;
+    const check=btn('checkPool50',r?'重新检查':'联网检查股票池','btn','',false,'refresh');
+    if(!r||task)return task+line(note('先看多少只符合初选条件。只查询公开清单和行情，无需密钥。'),check);
+    const c={...s.data.defaults,...s.draft},strict=c.strictCoverage===1;
+    const eligible=r.enough&&(!strict||r.strict);
+    const stage=r.live?'盘中样本':'上次收盘样本';
+    const headline=status(stage,r.live?'':'wait')+' '+e(r.day)+'　'+status(fmt(r.valid)+' / '+fmt(r.listed)+' 只符合条件',eligible?'good':'wait');
+    const reasons=Object.entries(r.excluded).map(([k,v])=>k+' '+fmt(v)+' 只');
+    const sources=Object.entries(r.providers).map(([k,v])=>k+' '+fmt(v)+' 只');
+    const counts=`清单 ${fmt(r.listed)} 只，取得报价 ${fmt(r.quoted)} 只。未取得 ${fmt(r.missing)} 只有效报价，其中 ${fmt(r.noTrades)} 只无成交。`;
+    const detailText=note('检查于 '+r.checked+' · '+r.source+' '+r.directoryDay+' · '+sources.join('、'))+
+      note(counts)+note(reasons.length?'报价中另排除 · '+reasons.join('、'):'已取得的报价均符合检查条件。')+
+      note('本次没有请求模型。正式初选会重新核实当天的名录和盘中行情，数量可能变化。');
+    let message='';
+    if(!r.enough)message=warn('样本中符合条件的股票不足八成，正式初选遇到该情况会等待重查。');
+    else if(!r.strict)message=note(strict?'已选择至少 5,000 只。正式初选若不足，会等待 15 分钟再查。':'样本不足 5,000 只。勾选下方的严格数量要求后，数量不足会等待重查。');
+    if(eligible){
+      const min=r.parts+1,requests=Number(c.requests);
+      const text=`按每批最多 ${fmt(r.batch)} 只，本次样本分 ${r.parts} 批，初选和首次判断至少需要 ${min} 次请求。`;
+      message+=Number(c.batch)!==r.batch?note('每批数量已更改，重新检查可核对当前批数。'):
+        requests<min?warn(text+'超过当前每日请求上限。'):note(text+'授权前还会按完整清单估算。');
+    }
+    return line(headline,check)+message+detail('核对报价覆盖与排除原因',detailText);
+  }
+  function paintPool(s){
+    const box=document.getElementById('poolCheck50');
+    if(!box||!s.data)return;
+    const html=poolInfo(s);
+    if(box.lastContent===html)return;
+    const open=box.querySelector('details')?.open;
+    box.lastContent=html;box.innerHTML=html;
+    if(open&&box.querySelector('details'))box.querySelector('details').open=true;
+  }
   function start(s){
     const d=s.data,c={...d.defaults,...s.draft},m=d.settings;
     const ready=m.ready&&!d.demo&&d.dates.length&&!d.trial?.running;
@@ -201,7 +237,8 @@
       '','w50 c50-hero');
     const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
     const lesson=!d.active&&!d.trial?.running?btn('example','看示例周报','btn'):'';
-    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+trialState(d)+
+    const check=d.demo?'':`<div id="poolCheck50" aria-live="polite">${poolInfo(s)}</div>`;
+    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+check+trialState(d)+
       (s.trialNote?note(s.trialNote):'')+(d.notice?warn(d.notice)+go('center17','核对交易日历'):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
@@ -707,6 +744,12 @@
         const main=document.getElementById('main'),target=cloud.root()?.querySelector('#c50-body');
         if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
       });
+      if(a==='checkPool50'||a==='stop50'&&v==='checkPool50'){
+        if(a==='stop50')await Work50.stop(v);
+        else Work50.apply(await api().call('checkPool50',{batch:Number(s.draft.batch??d.defaults.batch)}));
+        paintPool(s);
+        return false;
+      }
       if(a==='example'){
         s.example=await api().call('exampleReport50');s.exampleDay=1;
         s.previousY=document.getElementById('main').scrollTop;
@@ -860,6 +903,8 @@
       await refresh(s,params(s));
     },
     receive(s,msg,draw,work,root){
+      if(msg.workBadge50)paintPool(s);
+      if(msg.workProgress50?.checkPool50)Work50.progress(root,msg);
       if(msg.cloudReset50&&root()&&s.data){
         clearTimeout(s.debounce);
         const expired=s.preview||s.trialPreview||s.data.trial?.running;
@@ -912,6 +957,7 @@
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
     if(['strictCoverage','priceReview','liveFlow','rebalance'].includes(el.name))s.draft[el.name]=el.checked?1:0;
+    if(['requests','batch','strictCoverage'].includes(el.name))paintPool(s);
     if(el.name==='full'){
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);

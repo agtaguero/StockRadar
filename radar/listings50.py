@@ -250,7 +250,7 @@ def _sheet(data, day, n, token):
     return result
 
 
-def _shenzhen(day, token):
+def _shenzhen(day, token, *, for_close=False):
     _check(token)
     table = json.loads(
         _document(SZSE + "/data?SHOWTYPE=JSON&CATALOGID=1110&TABKEY=tab1&PAGENO=1", token)
@@ -264,7 +264,12 @@ def _shenzhen(day, token):
         or meta["tabkey"] != "tab1"
         or meta["name"] != "A股列表"
         or stamp > current
-        or stamp < (current if trading.is_session(current) else trading.previous_session(current))
+        or stamp
+        < (
+            current
+            if trading.is_session(current) and not for_close
+            else trading.previous_session(current)
+        )
     ):
         raise Unavailable
     n = _positive(meta["recordcount"])
@@ -277,27 +282,37 @@ def _shenzhen(day, token):
     result = _sheet(data, day, n, token)
     if any(r["agdm"] not in result or result[r["agdm"]]["listed"] != r["agssrq"] for r in sample):
         raise Unavailable
-    return result
+    return stamp.isoformat(), result
 
 
-def public(day, token):
-    """Accept only two complete lists. Reject a mixed-day download or a partial response."""
+def public(day, token, *, for_close=False):
+    """Keep the date of the published SZSE sheet. Only a previous close may use an older one."""
     _check(token)
     try:
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-listed") as pool:
-            jobs = [pool.submit(fetch, day, token) for fetch in (_shanghai, _shenzhen)]
-            sh, sz = (j.result() for j in jobs)
+            sh_job = pool.submit(_shanghai, day, token)
+            sz_job = pool.submit(_shenzhen, day, token, for_close=for_close)
+            sh = sh_job.result()
+            published, sz = sz_job.result()
         _check(token)
         t = timing.now()
-        if day != str(t.date()) or len(sh) < 2000 or len(sz) < 2500:
+        if day != str(t.date()) or (for_close and timing.phase(t) != timing.PREVIOUS):
+            raise Unavailable
+        if published < day and timing.phase(t) != timing.PREVIOUS:
+            raise Unavailable
+        if len(sh) < 2000 or len(sz) < 2500:
             raise Unavailable
         profiles = {**sh, **sz}
+        if for_close:
+            cutoff = str(trading.previous_session(t.date()))
+            profiles = {c: p for c, p in profiles.items() if p["listed"] <= cutoff}
         return dict(
             names={c: p["name"] for c, p in profiles.items()},
-            day=day,
+            day=str(trading.previous_session(t.date())) if for_close else published,
             complete=True,
             source=SOURCE,
-            warning="",
+            szseDay=published,
+            warning="仅供上次收盘参考，盘中会重新核对当天清单" if for_close else "",
             profiles=profiles,
             observed=t.isoformat(" ", timespec="seconds"),
         )

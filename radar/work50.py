@@ -35,7 +35,8 @@ VIEW = "viewport50"
 TRACK = "track50"
 BARS = "studyBars50"
 EXTRA = expand50.JOB
-BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA}
+POOL = "checkPool50"
+BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA, POOL}
 JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
 OPERATIONS = {
     "work50",
@@ -44,6 +45,7 @@ OPERATIONS = {
     "ideaTape50",
     TRACK,
     "updateMarket50",
+    POOL,
     "refreshClose50",
     "schedule50",
     "cancelRetry50",
@@ -100,7 +102,7 @@ def _prepare(directory, frame, token):
 
 
 def _load(previous, local, prior, token, post, *, names_only=False):
-    directory = market50.discover(previous, local, token, lambda msg: post("progress", msg))
+    directory = market50.for_quotes(previous, local, token, lambda msg: post("progress", msg))
     check(token)
     if directory is not previous or not prior:
         post("listing", (directory, market50.index(directory, prior), dump(directory)))
@@ -178,6 +180,7 @@ class Desk:
         self.personal_cache = {}
         self.tracking = {}
         self.summary = {}
+        self.pool_check = None
         self.card = {}
         self.progress = {}
         self.issues = {}
@@ -240,6 +243,7 @@ class Desk:
             self._run(CACHE, "正在打开上次行情", lambda token, post: _cached(path, token, post))
 
     def detach(self):
+        self.pool_check = None
         self.entries = entries50.Batch()
         self.rate = viewport50.Rate()
         self.reader = viewport50.OnOpen()
@@ -356,6 +360,7 @@ class Desk:
             unpriced=self._unpriced(),
             expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
+            poolCheck=None if self.simulated else self.pool_check,
             viewport=self.rate.badge(timing.now()),
             autoProfile=self.reader.enabled,
             ranking=self.board.badge(timing.now()),
@@ -863,7 +868,7 @@ class Desk:
             if name == DETAIL:
                 self.reader.pending = False
                 self.sections = {k: v if v != "请求中" else "已停止" for k, v in self.sections.items()}
-            self.issues[name] = "更新已停止，保留已完成的资料"
+            self.issues[name] = "股票池检查已停止" if name == POOL else "更新已停止，保留已完成的资料"
         elif op == "cancelRetry50":
             if (
                 self.simulated
@@ -896,6 +901,21 @@ class Desk:
                     self._cancel(WIDE)
                 self.review_after = False
                 self._cancel(CLOSE)
+        elif op == POOL:
+            from . import pilot50, scout50
+
+            if self.simulated:
+                raise ValueError("请先切换至联网行情")
+            if set(self.b.jobs) & {*BULK, "cloudMarket50", "cloudList50"}:
+                raise ValueError("请等待正在进行的市场任务完成，或先停止该任务")
+            batch = scout50.check_batch(x.get("batch", pilot50.DEFAULTS["batch"]))
+            previous = self.directory
+            self.pool_check = None
+            self._run(
+                POOL,
+                "正在核对沪深清单",
+                lambda token, post: scout50.check_pool(previous, batch, token, post),
+            )
         elif op == "updateMarket50":
             self._wide(review=x.get("review") is True, names_only=x.get("namesOnly") is True)
         elif op == "refreshClose50":
@@ -1238,7 +1258,9 @@ class Desk:
                 self._send(workChanged50=name)
                 return
             extra = {}
-            if name in (CACHE, WIDE):
+            if name == POOL:
+                self.pool_check = arg
+            elif name in (CACHE, WIDE):
                 if arg is not None and self._received_frame(arg):
                     if self._complete_personal(self.frame.get("quotes")):
                         extra["state"] = self._snapshot()

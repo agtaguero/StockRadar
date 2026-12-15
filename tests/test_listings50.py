@@ -128,7 +128,8 @@ class Directory(unittest.TestCase):
     def test_szse_sheet_ignores_declared_A1_dimension_checks_count_date_and_codes(self):
         sheet = xlsx(GROWTH_ROW)
         with patch.object(listings, "_read", side_effect=[szse(), sheet]):
-            rows = listings._shenzhen(DATE, Event())
+            stamp, rows = listings._shenzhen(DATE, Event())
+        self.assertEqual(stamp, DATE)
         self.assertEqual(rows[GROWTH]["full"], "示例股份有限公司")
         for info, book in (
             (szse("2026-12-11"), sheet),
@@ -145,6 +146,49 @@ class Directory(unittest.TestCase):
             ):
                 listings._shenzhen(DATE, Event())
 
+    def test_szse_accepts_previous_session_only_for_price_browser_at_rest(self):
+        sheet = xlsx(GROWTH_ROW)
+        for day, close, allowed in (
+            (DATE, True, True),
+            ("2026-12-11", True, True),
+            ("2026-12-11", False, False),
+            ("2026-12-10", True, False),
+            ("2026-12-15", True, False),
+        ):
+            with (
+                self.subTest(day, close=close),
+                patch.object(listings, "_read", side_effect=[szse(day), sheet]),
+            ):
+                if allowed:
+                    stamp, rows = listings._shenzhen(DATE, Event(), for_close=close)
+                    self.assertEqual(stamp, day)
+                    self.assertEqual(list(rows), [GROWTH])
+                else:
+                    with self.assertRaises(listings.Unavailable):
+                        listings._shenzhen(DATE, Event(), for_close=close)
+
+    def test_public_at_rest_checks_clock_and_preserves_actual_sheets(self):
+        before = example.D.replace(hour=9, minute=10)
+        published = "2026-12-11"
+        sh = {str(n): dict(name="沪样本", listed="2022-09-30") for n in range(600000, 602320)}
+        sz = {f"{n:06d}": dict(name="深样本", listed=published) for n in range(1, 2901)}
+        sh[S] = dict(name="当日上市", listed=DATE)
+        with (
+            patch.object(listings, "_shanghai", return_value=sh),
+            patch.object(listings, "_shenzhen", return_value=(published, sz)),
+            patch.object(listings.timing, "now", return_value=before) as now,
+        ):
+            result = listings.public(DATE, Event(), for_close=True)
+            self.assertEqual(result["day"], published)
+            self.assertEqual(result["szseDay"], published)
+            self.assertNotIn(S, result["names"])
+            self.assertEqual(len(result["names"]), len(sh) + len(sz) - 1)
+            now.return_value = example.D
+            with self.assertRaises(listings.Unavailable):
+                listings.public(DATE, Event(), for_close=True)
+            with self.assertRaises(listings.Unavailable):
+                listings.public(DATE, Event())
+
     def test_partial_invalid_cancelled_and_previous_day(self):
         def bad(url):
             return sse(S) if url.startswith(listings.SSE) else b"<html>unavailable</html>"
@@ -158,7 +202,7 @@ class Directory(unittest.TestCase):
         get.assert_not_called()
         with (
             patch.object(listings, "_shanghai", return_value={}),
-            patch.object(listings, "_shenzhen", return_value={}),
+            patch.object(listings, "_shenzhen", return_value=(DATE, {})),
             self.assertRaises(listings.Unavailable),
         ):
             listings.public(DATE, Event())
@@ -181,7 +225,8 @@ class PublicRetry(unittest.TestCase):
             patch.object(listings, "_read", read),
             patch.object(token, "wait", return_value=False) as pause,
         ):
-            result = listings._shenzhen(DATE, token)
+            stamp, result = listings._shenzhen(DATE, token)
+        self.assertEqual(stamp, DATE)
         self.assertIn(GROWTH, result)
         self.assertEqual(len(urls), 3)
         self.assertNotEqual(urls[0], urls[1])

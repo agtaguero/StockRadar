@@ -129,3 +129,6 @@
 .t50-linked { display:grid; gap:7px; min-width:0 }
 .t50-linked>b { font-weight:550 }
 .t50 .tablewrap { min-width:0 }
+
+#poolCheck50 { border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:minmax(0,1fr); gap:7px }
+#poolCheck50 .sr-line { flex-wrap:wrap }

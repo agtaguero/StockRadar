@@ -9,6 +9,7 @@ JOB = "boardCycle50"
 KEY = "marketRanking50"
 MINUTES = (0, 5, 10, 15)
 RIVALS = {
+    "checkPool50",
     "wide50",
     "cache50",
     "close50",

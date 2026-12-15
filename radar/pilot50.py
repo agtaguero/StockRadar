@@ -387,8 +387,8 @@ def _safe_rows(rows):
     ]
 
 
-def population(frame, t):
-    """Initial scan inputs are never used for fills. Eligibility uses the batch receipt clock."""
+def live_sample(frame, t):
+    """Both the optional check and actual trading require a fresh, same-session receipt."""
     if not frame.get("complete") or frame["listed"] < market.MIN_LIST:
         raise ValueError("本轮要求完整的沪深清单（5000 只以上）。当前清单不足，未调用模型。")
     if (
@@ -408,13 +408,17 @@ def population(frame, t):
         raise ValueError("全市场采集耗时过长，需重新获取")
     if session47.window(start) != "live" or start.hour < 12 <= t.hour:
         raise ValueError("采集跨越交易时段，请重新获取")
+    return eligible(frame, t, "live")
+
+
+def eligible(frame, t, period):
     rows = []
     excluded = {}
     for c, q in sorted(frame["quotes"].items()):
         if not market.stock(c):
             continue
         try:
-            reason = session47._check(q, t, False, "live")
+            reason = session47._check(q, t, False, period)
         except (TypeError, ValueError, KeyError, OverflowError):
             reason = "异常数据"
         if reason:
@@ -422,8 +426,16 @@ def population(frame, t):
             continue
         if c == q["code"]:
             rows.append(fact(q))
+        else:
+            excluded["代码不符"] = excluded.get("代码不符", 0) + 1
     if len(rows) > frame["listed"]:
         raise ValueError("报价数量和清单不符")
+    return rows, excluded
+
+
+def population(frame, t):
+    """A close sample must never become eligible for model requests."""
+    rows, excluded = live_sample(frame, t)
     if len(rows) < frame["listed"] * 0.80:
         raise ValueError(f"可研究报价覆盖不足八成（{len(rows)} / {frame['listed']}），暂停本次初选")
     return rows, excluded

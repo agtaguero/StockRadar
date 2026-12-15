@@ -128,20 +128,57 @@ def current(q, t):
         return False
 
 
-def discover(previous, local, token, progress, *, force=False):
+def for_quotes(previous, local, token, progress):
+    """Only price browsing at rest may reuse the preceding trading day's listing."""
+    t = timing.now()
+    if timing.phase(t) != timing.PREVIOUS:
+        return discover(previous, local, token, progress)
+    directory = discover(previous, local, token, progress, for_close=True)
+    if phase_key(t) != phase_key(timing.now()):
+        raise ValueError("清单核对跨越开盘或换日，请重新获取")
+    # A directory acquired for the new trading day may include IPOs without a prior close.
+    cutoff = asof(t)
+    profiles = directory.get("profiles", {})
+    new = {c for c, p in profiles.items() if p.get("listed", "") > cutoff}
+    if new:
+        names = {c: n for c, n in directory["names"].items() if c not in new}
+        directory = dict(
+            directory,
+            profiles={c: p for c, p in profiles.items() if c not in new},
+            names=names,
+            day=cutoff,
+            warning="已排除上次收盘后上市的股票，盘中会重新核对当天清单",
+            complete=bool(directory.get("complete") and len(names) >= MIN_LIST),
+        )
+    if directory.get("day") == cutoff:
+        return dict(directory, closeOnly=cutoff)
+    return directory
+
+
+def discover(previous, local, token, progress, *, force=False, for_close=False):
     """Last known directory is retained when paging fails or stops suspiciously early."""
     check(token)
-    today = str(timing.now().date())
+    now = timing.now()
+    today = str(now.date())
+    if for_close and timing.phase(now) != timing.PREVIOUS:
+        raise ValueError("已进入新的行情时段，请重新获取")
+    previous_day = asof(now) if for_close else today
     if (
         not force
-        and previous.get("day") == today
+        and previous.get("day") in (today, previous_day)
         and previous.get("complete")
         and len(previous.get("names", {})) >= MIN_LIST
     ):
+        if for_close and previous.get("day") != today:
+            return dict(previous, warning="沿用上次收盘清单，盘中会重新核对当天清单")
         return previous
     progress("正在核对上交所与深交所上市名录")
     try:
-        result = listings50.public(today, token)
+        result = (
+            listings50.public(today, token, for_close=True)
+            if for_close
+            else listings50.public(today, token)
+        )
         check(token)
         if len(result["names"]) >= MIN_LIST:
             progress(f"已核实沪深名录 · {len(result['names']):,} 只")
@@ -306,6 +343,10 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
     allowed = set(codes)
     start = timing.now()
     phase = phase_key(start)
+    if directory.get("closeOnly") and (
+        phase[1] != timing.PREVIOUS or directory["closeOnly"] != asof(start)
+    ):
+        raise ValueError("上次收盘清单已过期，请重新获取当日清单")
     got, disputed, empty_prints = {}, {}, {}
 
     def capture(page, scope, clock):

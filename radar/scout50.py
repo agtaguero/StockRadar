@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from statistics import median
 
 from . import (
@@ -14,6 +15,7 @@ from . import (
     pilot50,
     research50,
     sector50,
+    session47,
     supplement50,
     timing,
     transport29,
@@ -28,11 +30,7 @@ def collect(previous, token, post):
     return directory
 
 
-def sweep(directory, batch, token, post):
-    frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
-    t = timing.now()
-    check(token)
-    rows, excluded = pilot50.population(frame, t)
+def _split(directory, frame, rows, batch):
     sectors = sector50.Snapshot(directory, frame, eligible={r["code"] for r in rows})
     for row in rows:
         if comp := sectors.comparison(row["code"]):
@@ -40,6 +38,15 @@ def sweep(directory, batch, token, post):
     parts = pilot50.chunks(rows, batch)
     if not parts or len(parts) > pilot50.MAX_RESEARCH:
         raise ValueError("初选批次超出可用范围，已停止。请增大每批数量")
+    return sectors, parts
+
+
+def sweep(directory, batch, token, post):
+    frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
+    t = timing.now()
+    check(token)
+    rows, excluded = pilot50.population(frame, t)
+    sectors, parts = _split(directory, frame, rows, batch)
     stats = market50.compact(frame)
     scan = dict(
         day=frame["date"],
@@ -69,6 +76,87 @@ def sweep(directory, batch, token, post):
         attempts=0,
     )
     return frame, scan, parts
+
+
+def check_batch(batch):
+    lo, hi = pilot50.BOUNDS["batch"]
+    if type(batch) is not int or not lo <= batch <= hi:
+        raise ValueError(f"每批数量须为 {lo} 至 {hi} 之间的整数")
+    return batch
+
+
+def check_pool(previous, batch, token, post):
+    """A fresh, public-only diagnostic. Return counts, never quotes, parts or model input."""
+    check_batch(batch)
+    started = timing.now()
+    if timing.phase(started) == timing.NOON:
+        raise ValueError("午间休市，13:00 后可重新核对盘中范围")
+    if timing.phase(started) == timing.LIVE and session47.window(started) != "live":
+        raise ValueError("已离开模型判断时段，请在下午开盘或收盘后检查")
+    check(token)
+    directory = market50.for_quotes(previous, {}, token, lambda msg: post("progress", msg))
+    if market50.phase_key(started) != market50.phase_key(timing.now()):
+        raise ValueError("清单核对跨越交易时段，请重新检查股票池")
+    day = str(started.date())
+    if not directory.get("complete") or directory.get("day") not in (
+        day,
+        market50.asof(started) if timing.phase(started) == timing.PREVIOUS else day,
+    ):
+        raise ValueError("没能核实匹配交易日的完整清单，检查未使用自选或本地子集")
+    frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
+    t = timing.now()
+    check(token)
+    if (
+        not frame.get("complete")
+        or frame["listed"] != len(directory["names"])
+        or frame["listed"] < market50.MIN_LIST
+        or frame["date"] != directory["day"]
+        or (frame["phase"] != timing.PREVIOUS and frame["date"] != str(t.date()))
+        or market50.phase_key(started) != market50.phase_key(t)
+        or timing.phase(t) != frame.get("phase")
+    ):
+        raise ValueError("清单或时段已变化，请重新检查股票池")
+    live = frame["phase"] == timing.LIVE
+    if live:
+        day = frame["date"]
+        rows, excluded = pilot50.live_sample(frame, t)
+    elif frame["phase"] in (timing.PREVIOUS, timing.CLOSED):
+        day = market50.asof(t)
+        # When checking at the weekend the clock still has to match Friday's close.
+        cutoff = min(t, datetime.fromisoformat(day + " 23:59:59"))
+        rows, excluded = pilot50.eligible(frame, cutoff, "close")
+    else:
+        raise ValueError("请在连续交易时段或收盘后检查")
+    check(token)
+    stats = market50.compact(frame)
+    count = len(rows)
+    if stats["count"] != count + sum(excluded.values()) or stats["count"] > frame["listed"]:
+        raise ValueError("报价和清单数量不符，未估算初选范围")
+    enough = count >= frame["listed"] * 0.80
+    parts = 0
+    if enough:
+        post("progress", "按正式初选规则核对分批数量")
+        _, groups = _split(directory, frame, rows, batch)
+        parts = len(groups)
+    check(token)
+    return dict(
+        checked=market50.stamp(t),
+        day=day,
+        live=live,
+        source=frame["source"],
+        directoryDay=frame["date"],
+        providers=stats["providers"],
+        listed=frame["listed"],
+        quoted=stats["count"],
+        missing=frame["listed"] - stats["count"],
+        noTrades=stats["zeroVolume"],
+        excluded=excluded,
+        valid=count,
+        enough=enough,
+        strict=enough and count >= market50.MIN_LIST,
+        batch=batch,
+        parts=parts,
+    )
 
 
 def supplement(path, codes, t, token, post):
