@@ -244,7 +244,7 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){portfolio.leave();DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     if(switched||newRows){
       Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
       stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
@@ -416,6 +416,7 @@
     closeModal();
     clearTimeout(noticeTimer);
     $('toast').textContent='';
+    if((page==='star'||page==='wallet')&&page!==k)portfolio.leave();
     modelOrigin=k==='model29'&&params?.from==='cloud50'?'cloud50':null;
     page = k;
     let group;
@@ -829,7 +830,7 @@
     }
   });
   const portfolio=window.makePortfolio50({
-    state:()=>D,quote:personalQuote,positions:()=>holdings(),hidden:()=>hideBalance,
+    state:()=>D,quote:personalQuote,positions:()=>holdings(),hidden:()=>hideBalance,starred,
     groups:()=>tab('watch',['全部',...groups]),tab:()=>tabs.watch,
     clockLabel,star,tag,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc
   });

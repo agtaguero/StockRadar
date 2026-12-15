@@ -140,7 +140,8 @@
     if(column&&detail)reading={code:codes[0],column};
     const refresh=()=>{
       if(document.hidden||api().here()!==page||!api().live())return;
-      return api().call('watchQuotes50',{codes,detail,timeline,funds,column,ranking:page==='market50'}).catch(()=>{});
+      const personal=page==='star'||page==='wallet'?page:'';
+      return api().call('watchQuotes50',{codes,detail,timeline,funds,column,personal,ranking:page==='market50'}).catch(()=>{});
     };
     const enter=()=>{const task=refresh();scheduleColumn();return task;};
     observe=()=>{if(document.hidden)unfollow();else enter();};

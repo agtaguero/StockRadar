@@ -10,6 +10,24 @@ KEY = "visibleQuoteSeconds50"
 CHOICES = (0, 5, 10)
 
 
+def personal_codes(core, page, codes):
+    """Limit an extra list refresh to still-owned, previously quoted symbols."""
+    if not codes or not core.config["auto"]:
+        return []
+    slots = ",".join("?" for _ in codes)
+    if page == "star":
+        sql = f"SELECT code FROM watch WHERE code IN ({slots}) AND group_name!='黑名单'"
+    elif page == "wallet":
+        sql = (
+            f"SELECT code FROM positions WHERE code IN ({slots}) "
+            "AND NOT EXISTS (SELECT 1 FROM watch WHERE watch.code=positions.code AND group_name='黑名单')"
+        )
+    else:
+        raise ValueError("请选择自选或持仓页")
+    eligible = {c for (c,) in core.db.connection.execute(sql, codes)}
+    return [c for c in codes if c in core.q and c in eligible]
+
+
 def foreground(b):
     win = getattr(b, "window", None)
     if (

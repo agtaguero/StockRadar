@@ -1,11 +1,42 @@
 /* Keep the active input mounted while live quotes, sorting or page contents change. */
 'use strict';
-window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag,tab,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc})=>{
+window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,star,tag,tab,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc})=>{
   const size=30;
   const byId=id=>document.getElementById(id);
   const norm=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
   const pending=code=>state().workBadge50?.unpriced?.[code]||{code,name:'待补行情'};
   const shield=html=>hidden()?'••••':html;
+  let requested='',waiting=0,following=false;
+  function leave(){
+    clearTimeout(waiting);
+    requested='';
+    if(following)window.Work50.leave();
+    following=false;
+  }
+  function track(root,page,lines){
+    const rate=root.querySelector('.personal-rate50');
+    if(!rate)return;
+    const {config,workBadge50}=state(),v=workBadge50?.viewport;
+    const enabled=config.auto&&v?.seconds;
+    const codes=enabled?lines.map(r=>r.code).filter(code=>code&&starred(code)?.group!=='黑名单').sort():[];
+    const label=!config.auto?'自动刷新已关':!enabled?'跟随 '+config.interval+' 秒':
+      !codes.length?'报价设置':v.retry?'重试 '+v.retry.slice(11):'本页约 '+v.seconds+' 秒';
+    if(rate.textContent!==label)rate.textContent=label;
+    const help=enabled&&!codes.length?'当前页没有可加快刷新的股票。':'';
+    const title=help+'点击调整盘中报价间隔。只加快当前页已有报价的股票，跳过黑名单。';
+    if(rate.title!==title)rate.title=title;
+    const key=codes.length&&!root.composing?page+codes.join(','):'';
+    if(requested===key)return;
+    leave();
+    if(!key)return;
+    requested=key;
+    // Wait for a filter or page change to settle. Only codes cross the bridge.
+    waiting=setTimeout(()=>{
+      if(requested!==key||!root.isConnected||window.RadarUI.here()!==page)return;
+      following=true;
+      window.Work50.follow(codes,false,page);
+    },500);
+  }
   function filters(wallet){
     const sort=wallet?{base:'按持仓市值',gain:'浮盈从高到低',loss:'浮亏从大到小',dailyGain:'当日盈利从高到低',dailyLoss:'当日亏损从大到小'}:{base:'默认顺序'};
     Object.assign(sort,{up:'涨幅从高到低',down:'跌幅从大到小',code:'按证券代码'});
@@ -33,7 +64,9 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   }
   function query(items,s,watch=false){
     const mode=byId('sortPersonal50').value;
-    const term=norm(byId('termPersonal50').value);
+    // A quote may arrive while the input method still owns the text.
+    if(!s.composing)s.committedTerm=norm(byId('termPersonal50').value);
+    const term=s.committedTerm||'';
     const rows=term?items.filter(x=>matches(x,term,watch)):items.slice();
     if(mode==='code')rows.sort((a,b)=>a.code.localeCompare(b.code));
     if(['gain','loss','dailyGain','dailyLoss'].includes(mode)){
@@ -57,7 +90,8 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     const pager=pages===1?'':`<div class="line pagination"><small>第 ${s.at} / ${pages} 页</small>
       <div class="flex"><button class="btn" data-personal50="-1" ${s.at===1?'disabled':''}>上一页</button>
       <button class="btn" data-personal50="1" ${s.at===pages?'disabled':''}>下一页</button></div></div>`;
-    const count=`<small role="status">${term?'匹配 '+total+' / '+items.length:'共 '+total} 只</small>`;
+    const rate=state().mode==='live'?btn('dailySettings50','报价设置','link personal-rate50','','rate'):'';
+    const count=`<small role="status">${term?'匹配 '+total+' / '+items.length:'共 '+total} 只</small>`+rate;
     return {rows:rows.slice((s.at-1)*size,s.at*size),total,count,pager,term};
   }
   const actions=(code,items)=>`<div class="personal-actions50">${items.map(([action,label])=>btn(action,label,'link','',code)).join('')}</div>`;
@@ -207,7 +241,15 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       main.innerHTML=`<div id="personal50" class="stack" data-page="${page}" data-mode="${mode}">${filters(walletPage)}<div id="personalRows50" class="stack"></div></div>`;
       root=byId('personal50');
       root.at=1;
-      byId('termPersonal50').addEventListener('input',()=>{root.at=1;paint(page);});
+      const search=byId('termPersonal50');
+      const apply=()=>{root.at=1;paint(page);};
+      const composing=()=>{root.composing=true;leave();};
+      search.addEventListener('compositionstart',composing);
+      search.addEventListener('compositionend',()=>{root.composing=false;apply();});
+      search.addEventListener('input',event=>{
+        if(event.isComposing)composing();
+        else if(!root.composing)apply();
+      });
       byId('sortPersonal50').addEventListener('change',()=>{root.at=1;paint(page);});
       root.addEventListener('click',ev=>{
         const button=ev.target.closest('[data-personal50]');
@@ -218,7 +260,9 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
         paint(page);main.scrollTop=0;
       });
     }
-    updateRows(root,walletPage?wallet(root):watch(root));
+    const next=walletPage?wallet(root):watch(root);
+    updateRows(root,next);
+    track(root,page,next.lines);
   }
-  return {paint};
+  return {paint,leave};
 };

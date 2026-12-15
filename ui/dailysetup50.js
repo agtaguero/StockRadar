@@ -15,7 +15,7 @@
       choice('nav',prefs.nav||'all',{daily:'只看工作台',all:'全部',pinned:'常用'}));
     const basic=item('盘中自动刷新',live?'按 '+d.config.interval+' 秒间隔刷新个人行情与当前页面，可能受源站延迟影响。':'切换至联网行情后，可更新沪深股票、跟踪自选与持仓。',
       live?choice('auto',on(d.config.auto),{yes:'开启',no:'关闭'}):api().btn('switchLive50','切换联网','primary','database','live'));
-    const rate=live?item('当前页面刷新','沪深行情、个股、多股对比或推荐在前台时更新可见报价。需开启盘中自动刷新。较快的间隔会增加请求量，限流或无报价时自动放慢。',
+    const rate=live?item('当前页面刷新','需开启盘中自动刷新。沪深行情、个股、对比和推荐会更新当前报价。选约 5 或 10 秒还会加快自选和持仓当前页，向行情商查询最多 30 只已有报价的股票，跳过黑名单。请求量增加，遇限流会放慢。',
       choice('rate',String(d.workBadge50?.viewport?.seconds||0),{0:'跟随',5:'约 5 秒',10:'约 10 秒'})):'';
     const profile=live?item('打开个股时更新','仅更新当前股票正在查看的栏目。会向相应公开来源发送股票代码，收盘后也生效。与盘中自动刷新分开设置。',
       choice('profile',on(d.workBadge50?.autoProfile),{no:'手动',yes:'自动更新本栏'})):'';
@@ -80,7 +80,7 @@
       }else if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
-      if(api().here()==='settings')api().render();
+      if(api().here()==='settings'||['star','wallet'].includes(api().here())&&['auto','rate'].includes(k))api().render();
       if(['rate','auto','ranking','profile'].includes(k))Work50.paintRate();
       if(k==='profile')Work50.scheduleColumn();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));

@@ -197,6 +197,7 @@ class Desk:
         self.board = board50.Cycle(self)
         self.focussed = []
         self.full = ""
+        self.personal_page = ""
         self.viewport = 0
         self.line = timeline50.Timeline(self)
         self.money = liveflow50.Panel(self)
@@ -255,6 +256,7 @@ class Desk:
             self._cancel(name)
         self.focussed = []
         self.full = ""
+        self.personal_page = ""
         self.line = timeline50.Timeline(self)
         self.money = liveflow50.Panel(self)
 
@@ -700,13 +702,21 @@ class Desk:
     def visible(self):
         if time.monotonic() - self.viewport > 75 or self.simulated:
             return [], ""
+        if self.personal_page:
+            if not self.rate.seconds:
+                return [], ""
+            return viewport50.personal_codes(self.b.core, self.personal_page, self.focussed), ""
         return self.focussed, self.full
 
     def _follow(self, x):
         codes = x.get("codes", [])
+        personal = x.get("personal", "")
         column = x.get("column", "")
         if (
             not isinstance(codes, list)
+            or personal not in ("", "star", "wallet")
+            or personal
+            and (x.get("ranking") or x.get("detail"))
             or not isinstance(column, str)
             or column
             and (column not in self.reader.columns or x.get("detail") is not True)
@@ -724,13 +734,16 @@ class Desk:
         ):
             raise ValueError("只可跟踪当前行情页或单只股票")
         codes = list(dict.fromkeys(codes))
+        if personal:
+            codes = viewport50.personal_codes(self.b.core, personal, codes) if self.rate.seconds else []
         full = codes[0] if x.get("detail") is True else ""
-        if set(self.focussed) != set(codes) or full != self.full:
+        if set(self.focussed) != set(codes) or full != self.full or personal != self.personal_page:
             self._cancel(VIEW)
             self.issues.pop(VIEW, None)
             self.rate.changed = True
         self.focussed = codes
         self.full = full
+        self.personal_page = personal
         self.viewport = time.monotonic()
         if self.reader.visit(full, column):
             self._stop_reading()
@@ -853,6 +866,8 @@ class Desk:
             if self.simulated:
                 raise ValueError("请先切换到联网行情")
             self.rate.set(self.db, x.get("seconds"))
+            if self.personal_page and not self.rate.seconds:
+                self._follow({})
             self._send(viewportChanged50=True)
             return self.badge()
         if op == "adopt50":
@@ -1327,9 +1342,9 @@ class Desk:
                     self._close(False)
             elif name == VIEW:
                 t = timing.now()
-                if not viewport50.active(self.b, t) or not self.visible()[0]:
+                wanted = set(self.visible()[0])
+                if not viewport50.active(self.b, t) or not wanted:
                     return
-                wanted = set(self.focussed)
                 fresh = {q["code"]: q for q in arg if market50.current(q, t) and q["code"] in wanted}
                 self.issues.pop(VIEW, None)
                 if len(fresh) < len(wanted):
@@ -1338,7 +1353,7 @@ class Desk:
                     )
                 self.rate.received(t, bool(fresh))
                 self._cache_prices(fresh)
-                if self._complete_personal(fresh):
+                if not self.personal_page and self._complete_personal(fresh):
                     extra["state"] = self._snapshot()
                 self._send(viewportChanged50=True, **extra)
                 return

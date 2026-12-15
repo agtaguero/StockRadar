@@ -41,6 +41,90 @@ class Focused(unittest.TestCase):
     def result(self, c=S):
         self.d.receive(VIEW, "done", [quote(c, t=self.now)], self.b.jobs[VIEW])
 
+    def test_personal_tracking_is_optional_never_sends_notes_or_unpriced_stocks(self):
+        extra = "600036"
+        self.core.q.update({S: quote(S, 10, t=self.now), P: quote(P, 11, t=self.now)})
+        self.core.db.watch(S, "自选", "private")
+        self.core.db.watch(P, "黑名单")
+        self.core.db.watch(extra, "自选")
+        args = dict(personal="star", codes=[S, P, S, extra, "600002"])
+        self.assertEqual(self.d.request("watchQuotes50", args), {"watching": 0})
+        self.assertFalse(self.tick(31))
+        self.set_rate()
+        self.assertEqual(self.d.request("watchQuotes50", args), {"watching": 1})
+        token = self.b.jobs[VIEW]
+        self.d.request("watchQuotes50", args)
+        self.assertIs(self.b.jobs[VIEW], token)
+        self.now += timedelta(seconds=1)
+        with patch.object(feeds, "fetch_quotes", return_value=[quote(S, 10.2, t=self.now)]) as fetch:
+            self.finish(VIEW)
+        fetch.assert_called_once_with([S], book="", cancel=token)
+        self.assertEqual(self.d.personal()["quotes"][S]["price"], 10.2)
+        self.assertEqual(self.core.q[S]["price"], 10)
+        self.assertNotIn(extra, self.core.q)
+        self.assertTrue(self.tick(5))
+        token = self.b.jobs[VIEW]
+        self.set_rate(0)
+        self.assertTrue(token.is_set())
+        self.assertFalse(self.tick(35))
+        self.assertFalse(self.d.focussed)
+
+    def test_personal_prices_recheck_membership_at_send_and_receipt(self):
+        self.core.q.update({c: quote(c, 10, t=self.now) for c in [S, P]})
+        self.core.db.watch(S, "自选")
+        self.core.db.position(S, 9.3, 100)
+        self.core.db.position(P, 9.7, 200)
+        self.set_rate(10)
+        self.d.request("watchQuotes50", dict(personal="star", codes=[S, P]))
+        self.assertEqual(self.d.visible(), ([S], ""))
+        token = self.b.jobs[VIEW]
+        self.d.request("watchQuotes50", dict(personal="wallet", codes=[S, P]))
+        self.assertTrue(token.is_set())
+        self.assertEqual(self.d.visible(), ([S, P], ""))
+        self.core.db.watch(P, "黑名单")
+        self.assertTrue(self.tick(5))
+        with patch.object(
+            feeds, "fetch_quotes", return_value=[quote(S, t=self.now), quote(P, t=self.now)]
+        ) as fetch:
+            self.finish(VIEW)
+        self.assertEqual(fetch.call_args.args, ([S],))
+        self.assertNotIn(P, self.d.prices)
+        self.assertFalse(self.tick(5))
+        self.assertTrue(self.tick(5))
+        self.core.db.watch(S, "黑名单")
+        self.d.receive(VIEW, "done", [quote(S, 11, t=self.now)], self.b.jobs[VIEW])
+        self.assertNotEqual(self.d.prices[S]["price"], 11)
+        self.assertFalse(self.tick(10))
+        self.assertFalse(self.d.visible()[0])
+        self.core.db.watch(S, "自选")
+        self.assertTrue(self.tick(10))
+        self.core.db.position(S, 0, 0)
+        self.assertFalse(self.tick(5))
+
+    def test_personal_list_rejects_mixed_requests_and_obeys_auto_preference(self):
+        for extra in [
+            dict(personal=4),
+            dict(personal="other"),
+            dict(personal="star", detail=True),
+            dict(personal="wallet", ranking=True),
+            dict(personal="wallet", funds=True),
+            dict(personal="star", codes=[P] * 31),
+        ]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.d.request("watchQuotes50", {"codes": [P], **extra})
+        self.set_rate(5)
+        self.core.q[P] = quote(P, t=self.now)
+        self.core.db.watch(P, "自选")
+        self.core.config["auto"] = False
+        args = dict(personal="star", codes=[P])
+        self.d.request("watchQuotes50", args)
+        self.assertFalse(self.tick(5))
+        self.core.config["auto"] = True
+        self.d.request("watchQuotes50", args)
+        self.assertIn(VIEW, self.b.jobs)
+        self.core.config["auto"] = False
+        self.assertFalse(self.tick(5))
+
     def test_setting_is_local_to_live_library_and_does_not_change_other_intervals(self):
         self.assertEqual(self.d.badge()["viewport"]["seconds"], 0)
         self.assertEqual(self.set_rate(10)["seconds"], 10)
