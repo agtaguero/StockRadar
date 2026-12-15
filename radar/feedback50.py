@@ -1,11 +1,14 @@
 """A small, numeric feedback loop. Never replay model prose, broker data or diagnostics."""
 
-from . import ledger47
+from . import ledger47, lots50
 from .market50 import INDEX, stamp, stock
 
 # Local explanations may contain private filters, a note, or an upstream error.
 # Only publish predetermined outcomes for the immediately preceding decision.
 REJECTIONS = {
+    lots50.EXCEEDS: "追加额度不足",
+    lots50.UNAVAILABLE: "T+1 可卖股数不足",
+    lots50.INVALID: "股数不合规",
     "没有该股模拟持仓": "无持仓",
     "当日买入，T+1 尚不可卖": "T+1 不可卖",
     "本轮不重复加仓": "不加仓",
@@ -44,6 +47,7 @@ def previous(s, t):
                 code=c,
                 action=order["side"],
                 budget=order["amount"],
+                **({"sellQty": order["sellQty"]} if type(order.get("sellQty")) is int else {}),
                 result=status if status in ALLOWED else "无确认结果",
             )
         )

@@ -125,6 +125,11 @@ def report(db, key):
         "模拟约束",
         f"起始 {cfg['capital']:,} 元，最多 {cfg['slots']} 只，单只上限 {cfg['maxPct']}%，当日买入次日方可卖出",
     )
+    if cfg.get("rebalance"):
+        item(
+            "分批调仓",
+            "可追加或减仓，按先买先卖分摊含费成本，单次卖出费用按股数分摊。胜率按卖出成交笔数统计。",
+        )
     item(
         "每日上限",
         f"最多 {cfg['requests']} 次请求，{cfg['scans']} 轮全市场初选，单批最多 {cfg['batch']} 只，最短间隔 {cfg.get('requestGap', 11)} 秒",
@@ -179,7 +184,7 @@ def report(db, key):
         )
     item(
         "成交",
-        f"{r['count']} 笔，平仓 {r['exits']} 笔，{r['wins']} 胜 {r['losses']} 负，费用 {money(r['fees'])}，滑点 {money(r['slippage'])}",
+        f"{r['count']} 笔，卖出 {r['exits']} 笔，{r['wins']} 胜 {r['losses']} 负，费用 {money(r['fees'])}，滑点 {money(r['slippage'])}",
     )
     for note in w["notes"]:
         item("观察", note)
@@ -223,6 +228,11 @@ def report(db, key):
                 f"{p['qty']} 股，估值单价 {money(p['mark'])}，{p['source']} · {p['asof']}",
                 s["frozen"].get(p["code"], ""),
             )
+            for batch in p.get("lots", []):
+                item(
+                    f"买入判断 #{batch['decision']}",
+                    f"{batch['opened']}，剩余 {batch['qty']} 股，含费成本 {money(batch['cost'])}",
+                )
     if w.get("paths"):
         section("持仓过程与离场时机")
         item(
@@ -233,7 +243,7 @@ def report(db, key):
             high, low = row["high"], row["low"]
             item(
                 f"{row['code']} {row['name']} · 买入判断 #{row['number']}",
-                f"{row['start']['time']} 至 {row['last']['time']}，共 {row['n']} 次采样，已实现或期末估值盈亏 {money(row['net'])}",
+                f"{row['qty']} 股，{row['start']['time']} 至 {row['last']['time']}，共 {row['n']} 次采样，已实现或期末估值盈亏 {money(row['net'])}",
                 f"最高 {_pct(high['change'])}（{high['time']}，{high['source']}），最低 {_pct(low['change'])}（{low['time']}，{low['source']}）",
             )
             if best := row["best"]:
@@ -245,7 +255,12 @@ def report(db, key):
                     else "本轮未卖出",
                 )
             else:
-                item("可卖采样", "未取得可卖报价，不评估离场")
+                item(
+                    "可卖采样",
+                    "涉及拆分或合并批次，不比较最佳离场"
+                    if row.get("split")
+                    else "未取得可卖报价，不评估离场",
+                )
     screening = contrast50.summary(db, key)
     if screening["rows"]:
         section("全市场初选对照")
@@ -303,7 +318,10 @@ def report(db, key):
                 item(f"{level['code']} {direction} {level['price']:.2f} 元", level["why"], _proof(level))
             for o in answer["orders"]:
                 c = o["code"]
-                op = f"买入预算 {o['amount']:,} 元" if o["side"] == "buy" else "卖出全部可用股数"
+                if o["side"] == "buy":
+                    op = f"买入预算 {o['amount']:,} 元"
+                else:
+                    op = f"卖出 {o['sellQty']:,} 股" if o.get("sellQty") else "卖出全部可用股数"
                 row = rows[c]
                 ref = f"J{event}-{c}"
                 item(f"{c} {row['name']}", f"{op} · {o['why']}", f"个股风险 {o['risk']} · {ref}")
@@ -328,12 +346,23 @@ def report(db, key):
                 )
         elif kind == "fill":
             f = e["trade"]
-            result = f"，平仓 {money(f['pnl'])}" if f["pnl"] is not None else ""
+            result = f"，本笔已实现盈亏 {money(f['pnl'])}" if f["pnl"] is not None else ""
             item(
                 f"{f['time']} · #{f['decision']} {f['side']} {f['code']}",
                 f"{f['qty']} 股，报价 {money(f['quote'])}，成交价 {money(f['price'])}，费用 {money(f['fees'])}，滑点 {money(f['slippage'])}{result}",
                 f"{f['source']}，余额 {money(f['cash'])}",
             )
+            if "afterQty" in f:
+                item(
+                    "持仓变化",
+                    f"{f['beforeQty']} 股 → {f['afterQty']} 股，成交后按 T+1 可卖 {f['sellableAfter']} 股",
+                )
+            for entry in f.get("allocations", []):
+                item(
+                    f"本次分摊 · 买入判断 #{entry['decision']}",
+                    f"{entry['qty']} 股，含费买入成本 {money(entry['cost'])}，卖出费用 {money(entry['fees'])}，已实现盈亏 {money(entry['pnl'])}",
+                    entry["opened"],
+                )
         elif kind == "reject":
             o = e["order"]
             item(f"{when} · #{o['number']} {o['code']} 未执行", e["text"])

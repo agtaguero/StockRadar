@@ -21,6 +21,7 @@ case "${1:-test}" in
           marks50 entries50 replay23 language29; do
         "$python" -B "tests/desktop_${page}.py"
       done
+      SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
     done
     ;;
   build)

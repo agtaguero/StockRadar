@@ -10,6 +10,7 @@ from . import (
     impact50,
     ledger47,
     levels50,
+    lots50,
     mood,
     pilot50,
     score50,
@@ -305,10 +306,14 @@ def review(s):
         notes.append("本轮没有成交，无法用本轮检验交易收益。可核对观望、拒单和数据缺口。")
     paths = holding50.summarize(s)
     if paths:
+        if s["config"].get("rebalance"):
+            if sum(item["net"] for item in paths) != r["pnl"]:
+                raise ValueError(lots50.CORRUPT)
+            notes.append("分批调仓按先买先卖核算，胜率按卖出笔数计算。拆分或合并的批次不比较最佳离场。")
         notes.append(holding50.conclusion(paths))
     if closed:
         notes.append(
-            f"已平仓每笔平均 {r['realized'] / len(closed) / 100:+,.2f} 元。对照盈亏贡献和原始假设，检查是否由单笔交易主导。"
+            f"每笔卖出平均盈亏 {r['realized'] / len(closed) / 100:+,.2f} 元。对照盈亏贡献和原始假设，检查是否由单笔交易主导。"
         )
     if r["excess"] is not None:
         notes.append(f"相对沪深 300 为 {r['excess']:+.2f} 个百分点，基准自首个有效盘中点位计算。")
@@ -392,6 +397,19 @@ def accept(s, decision, packet, t, *, sources=None):
     rows = {r["code"]: r for r in packet["rows"]}
     if not rows:
         raise ValueError("没有有效报价")
+    staged = bool(s["config"].get("rebalance"))
+    if staged != (packet.get("rebalance") is True):
+        raise ValueError("分批调仓与已授权方案不符")
+    for order in decision["orders"]:
+        if (
+            staged != ("sellQty" in order)
+            or staged
+            and (
+                type(order["sellQty"]) is not int
+                or (order["sellQty"] != 0 if order["side"] == "buy" else order["sellQty"] <= 0)
+            )
+        ):
+            raise ValueError("必须按已授权的委托格式明确卖出数量")
     chosen = {o["code"] for o in decision["orders"]}
     if decision.get("levels"):
         if not s["config"].get("priceReview") or packet.get("priceReview") is not True:
@@ -463,7 +481,7 @@ def live(s, t):
     )
 
 
-def _budget(s, o, t, blocked):
+def _budget(s, o, t, blocked, *, price=None):
     c = o["code"]
     book = s["book"]
     cfg = s["config"]
@@ -473,11 +491,17 @@ def _budget(s, o, t, blocked):
     if o["side"] == "sell":
         if not pos:
             return "没有该股模拟持仓"
+        if cfg.get("rebalance"):
+            return lots50.validate_sale(pos, o.get("sellQty"), str(t.date()))
         if pos["opened"][:10] >= str(t.date()):
             return "当日买入，T+1 尚不可卖"
     else:
         if pos:
-            return "本轮不重复加仓"
+            if not cfg.get("rebalance"):
+                return "本轮不重复加仓"
+            cap = lots50.capacity(cfg, pos, price or mood._fen(o["proposal"]))
+            if o["amount"] * 100 > cap:
+                return lots50.EXCEEDS
         if c in blocked:
             return "已在本地黑名单，禁止买入"
         if o["amount"] * 100 > cfg["capital"] * cfg["maxPct"]:
@@ -487,7 +511,7 @@ def _budget(s, o, t, blocked):
 
 def _fill(s, o, q, t, blocked):
     code = o["code"]
-    why = _budget(s, o, t, blocked)
+    why = _budget(s, o, t, blocked, price=mood._fen(q["price"]))
     if why:
         return why
     buy = o["side"] == "buy"
@@ -497,7 +521,7 @@ def _fill(s, o, q, t, blocked):
     if abs(q["price"] / o["proposal"] - 1) > 0.02500001:
         return "相对决策报价偏离超过 2.5%，请重新观察"
     if buy:
-        if len(book["holdings"]) >= cfg["slots"]:
+        if not p and len(book["holdings"]) >= cfg["slots"]:
             return "已满仓位上限"
         if book["cash"] < o["amount"] * 100:
             return "可用现金不足，未擅自缩减预算"
@@ -505,15 +529,29 @@ def _fill(s, o, q, t, blocked):
         return "触及涨停，禁止买入"
     if not buy and q.get("limitDown") and q["price"] <= q["limitDown"]:
         return "触及跌停，禁止卖出"
-    action = dict(budget=o["amount"]) if buy else dict(sell_qty=p["qty"])
+    staged = cfg.get("rebalance")
+    action = dict(budget=o["amount"]) if buy else dict(sell_qty=o["sellQty"] if staged else p["qty"])
     fill = execution16.match_tick(q, **action, costs=cfg["costs"])
     if not fill["ok"]:
         return fill["reason"]
     if fill["qty"] * 100 > q["volume"]:
         return "股数超过当日累计成交量的 1%"
+    pnl, allocations = None, []
     if not buy:
-        del book["holdings"][code]
-    pnl = None if buy else round(fill["cashFlow"] * 100) - p["cost"]
+        basis = p["cost"]
+        if staged:
+            updated, allocations, basis, pnl = lots50.sell(
+                p, fill["qty"], round(fill["price"] * 100), round(fill["fees"] * 100), str(t.date())
+            )
+            if pnl != round(fill["cashFlow"] * 100) - basis:
+                raise ValueError(lots50.CORRUPT)
+            if updated:
+                book["holdings"][code] = updated
+            else:
+                del book["holdings"][code]
+        else:
+            del book["holdings"][code]
+            pnl = round(fill["cashFlow"] * 100) - basis
     trade = ledger47._record(book, q, fill, o["why"], pnl=pnl)
     trade.update(
         decision=o["number"],
@@ -526,7 +564,7 @@ def _fill(s, o, q, t, blocked):
         budget=o["amount"],
     )
     if buy:
-        book["holdings"][code] = dict(
+        fresh = dict(
             code=code,
             name=q["name"],
             qty=trade["qty"],
@@ -538,10 +576,20 @@ def _fill(s, o, q, t, blocked):
             asof=q["time"],
             source=q["source"],
         )
-        holding50.opening(book["holdings"][code], q, o["number"])
+        holding50.opening(fresh, q, o["number"])
+        book["holdings"][code] = lots50.add(p, fresh, o["number"]) if staged else fresh
     else:
+        trade.update(entryTime=p["opened"], invested=basis, age=number - p["entry"])
+        if staged:
+            trade["allocations"] = allocations
+        else:
+            trade["path"] = p.get("path")
+    if staged:
+        current = book["holdings"].get(code)
         trade.update(
-            entryTime=p["opened"], invested=p["cost"], age=number - p["entry"], path=p.get("path")
+            beforeQty=p["qty"] if p else 0,
+            afterQty=current["qty"] if current else 0,
+            sellableAfter=lots50.available(current, str(t.date())) if current else 0,
         )
     feedback50.outcome(s, o, feedback50.FILLED)
     event(s, t, "fill", f"{trade['side']} {trade['name']} {trade['qty']} 股", trade=trade)

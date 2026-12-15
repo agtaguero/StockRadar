@@ -10,6 +10,7 @@ from datetime import datetime
 from . import (
     execution16,
     feedback50,
+    lots50,
     modelprofile50,
     mood,
     proof50,
@@ -35,6 +36,7 @@ DEFAULTS = dict(
     strictCoverage=0,
     liveFlow=0,
     priceReview=0,
+    rebalance=0,
 )
 BOUNDS = {
     "capital": (10000, 10000000),
@@ -49,6 +51,7 @@ BOUNDS = {
     "strictCoverage": (0, 1),
     "liveFlow": (0, 1),
     "priceReview": (0, 1),
+    "rebalance": (0, 1),
 }
 SHORTLIST = 5
 MAX_RESEARCH = 72
@@ -151,18 +154,29 @@ SCOUT = SAFETY + (
     "不能据此推断细分行业或上涨原因。basis 只能填有值的数字字段，不能引用 industry。"
     "仅返回存在于本批的代码，code 以字符串给出。字段单位：" + dump(SCOUT_UNITS)
 )
-DECIDE = SAFETY + (
-    "你是这一轮唯一的交易决策者，目标是在五个交易日控制回撤并评估相对沪深300的表现。"
-    "根据本轮剩余时间、市场和组合，自行决定是否买卖、标的、买入预算以及下次复查时间，可全程空仓。"
+_STANDARD = (
     "仅对 rows 中的代码发出委托。buy 的 amount 为整数人民币预算，不得超过现金或单只上限，不加仓。"
     "sell 的 amount 固定为0，卖出该股全部可用股数。持仓在 positions，当前不能卖出的 sellable 为 false。"
+)
+_STAGED = (
+    "允许分批买卖。每笔必须有 amount（整数人民币元）和 sellQty（整数股数）。"
+    "buy 时 sellQty 为0，amount 是本次新增含费预算，须在 minBuy 以上且不超过现金或 perStock。"
+    "追加同股不得超过 positions 中的 extraYuan，按剩余含费成本与所持市值较高者扣减单股上限。"
+    "sell 时 amount 为0，sellQty 必须是正整数，不超过 positions 中该股的 sellableQty。"
+    "当天新增股票不可卖。卖出旧股按先买先卖分配，股数须不少于 lot 且按 step 递增，零股只能一次卖清。"
+    "追加或减仓时请说明为何调整仓位。卖出 netPnl 按该笔所对应的买入成本计算。"
+)
+_DECIDE = SAFETY + (
+    "你是这一轮唯一的交易决策者，目标是在五个交易日控制回撤并评估相对沪深300的表现。"
+    "根据本轮剩余时间、市场和组合，自行决定是否买卖、标的、买入预算以及下次复查时间，可全程空仓。"
+    "{rules}"
     "遵守 T+1，最后一天新买无法在本轮卖出。涨跌停可能无法成交，实际由下一条有效报价撮合。"
     "根据每批返回的观察名单统一决策，不得给 rows 之外的股票下单。只观察请返回空 orders，也必须给出理由和风险。每次至多5个委托，每只一个，需同步给出该标的证据、风险。"
     "next 是2到60个自然分钟后复查，午休顺延至13:00，14:57后不再委托。rescan 表示是否请求重新扫描全市场（预算允许时）。"
     "remainingTradingMin 是今天剩余连续交易分钟数，不含午休。remainingCalls 是本次之后可用请求次数，重新初选也按批计次。"
     "结合机会、时段和剩余额度，自行安排复查节奏，避免无意中过早耗尽当天请求。"
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
-    '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
+    '[{"code":"六位代码","side":"buy","amount":10000,{qty}"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
     "flowWan 为东方财富按成交单规模估算的上一交易日主力净额，不能当作当日实时资金。"
     "仅有 liveFlowAt 时可引用该时点估算的当日累计净额。主力为大单与超大单之和，不能识别买卖者身份。"
@@ -184,6 +198,9 @@ DECIDE = SAFETY + (
 )
 
 
+DECIDE = _DECIDE.replace("{rules}", _STANDARD).replace("{qty}", "")
+STAGED = _DECIDE.replace("{rules}", _STAGED).replace("{qty}", '"sellQty":0,')
+
 LEVELS = (
     "\n本轮允许你设定提前复查条件。回答必须另有 levels 数组，最多 3 项，不需要时给空数组。"
     '每项形如 {"code":"六位代码","direction":"above","price":12.34,"why":"复查理由","basis":["price","pct"]}。'
@@ -196,13 +213,13 @@ LEVELS = (
 )
 
 
-def prompt(kind, *, levels=False):
+def prompt(kind, *, levels=False, rebalance=False):
     if kind == "scout":
         return SCOUT
-    return DECIDE + (LEVELS if levels else "")
+    return (STAGED if rebalance else DECIDE) + (LEVELS if levels else "")
 
 
-def schema(model, kind, *, empty_review=False, levels=False):
+def schema(model, kind, *, empty_review=False, levels=False, rebalance=False):
     """Constrain supported OpenAI models at generation time. Still run independent local checks."""
     if not modelprofile50.structured(model):
         return None
@@ -225,7 +242,13 @@ def schema(model, kind, *, empty_review=False, levels=False):
     if kind == "scout":
         shape = obj(view=text, picks=array(obj(**item)), **({"revisit": num} if empty_review else {}))
     else:
-        order = obj(**item, side=dict(type="string", enum=["buy", "sell"]), amount=num, risk=text)
+        order = obj(
+            **item,
+            side=dict(type="string", enum=["buy", "sell"]),
+            amount=num,
+            risk=text,
+            **({"sellQty": num} if rebalance else {}),
+        )
         extra = {}
         if levels:
             level = obj(
@@ -313,6 +336,9 @@ def _safe_rows(rows):
             if v is not None
             and (
                 k in ("code", "at", "name")
+                or k == "step"
+                and type(v) is int
+                and v in (1, 100)
                 or k == "industry"
                 and isinstance(v, str)
                 and v in sector50.TITLES.values()
@@ -464,6 +490,9 @@ def _execution_facts(row, q, state):
     code = q["code"]
     qty = execution16.minimum(code)
     row["lot"] = qty
+    staged = state["config"].get("rebalance")
+    if staged:
+        row["step"] = execution16.step(code)
     prev = state.get("lastPrices", {}).get(code)
     if prev and prev["time"] < q["time"] and prev["time"][:10] == q["time"][:10]:
         row["sinceLastPct"] = round(100 * (q["price"] / prev["price"] - 1), 3)
@@ -474,7 +503,7 @@ def _execution_facts(row, q, state):
         )
     if (
         qty * 100 > q["volume"]
-        or code in state["book"]["holdings"]
+        or (not staged and code in state["book"]["holdings"])
         or q.get("limitUp")
         and q["price"] >= q["limitUp"]
     ):
@@ -558,6 +587,16 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             quoted=c in quotes,
             sellable=c in quotes and h["opened"][:10] < str(t.date()) and c not in state["frozen"],
         )
+        if state["config"].get("rebalance"):
+            fresh = c in quotes and c not in state["frozen"]
+            qty = lots50.available(h, str(t.date())) if fresh else 0
+            positions[c].update(
+                sellable=bool(qty),
+                sellableQty=qty,
+                extraYuan=lots50.capacity(state["config"], h, mood._fen(quotes[c]["price"])) // 100
+                if fresh
+                else 0,
+            )
     picks = {p["code"]: p for p in state.get("candidates", []) if isinstance(p, dict) and "code" in p}
     rows = []
     for code, q in sorted(quotes.items()):
@@ -637,6 +676,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             callsUsedBeforeThis=state["today"]["calls"],
             lastScanBatches=state["scan"].get("parts", 0),
             **({"priceReview": True} if cfg.get("priceReview") else {}),
+            **({"rebalance": True} if cfg.get("rebalance") else {}),
             **({"priceTrigger": trigger} if trigger and cfg.get("priceReview") else {}),
             rows=_safe_rows(rows),
             activity=[
@@ -721,7 +761,13 @@ def parse(raw, kind, message):
     levels = a.get("levels", [])
     if not isinstance(levels, list) or len(levels) > MAX_LEVELS:
         raise ValueError("观察价位最多 3 项")
-    _evidence(items, rows, kind, message.get("day") if scouting else None)
+    _evidence(
+        items,
+        rows,
+        kind,
+        message.get("day") if scouting else None,
+        rebalance=message.get("rebalance") is True,
+    )
     if scouting:
         for item in items:
             r = rows[item["code"]]
@@ -742,13 +788,15 @@ def parse(raw, kind, message):
     return a
 
 
-def _evidence(items, rows, kind, day=None):
+def _evidence(items, rows, kind, day=None, *, rebalance=False):
     seen = set()
     units = SCOUT_UNITS if kind == "scout" else DECISION_UNITS
     for item in items:
         keys = {"code", "basis", "why"}
         if kind == "decide":
             keys.update({"side", "amount", "risk"})
+            if rebalance:
+                keys.add("sellQty")
         elif kind == "level":
             keys.update({"direction", "price"})
         if not isinstance(item, dict) or item.keys() != keys or not _text(item["why"]):
@@ -796,3 +844,9 @@ def _evidence(items, rows, kind, day=None):
             amt = item["amount"]
             if type(amt) is not int or (amt != 0 if item["side"] == "sell" else not 1 <= amt <= 10**7):
                 raise ValueError("模拟预算必须是整数元，卖出填零")
+            if rebalance:
+                qty = item["sellQty"]
+                if type(qty) is not int or (
+                    qty != 0 if item["side"] == "buy" else not 1 <= qty <= 10**9
+                ):
+                    raise ValueError("分批调仓须按整数股数卖出，买入的 sellQty 必须填零")

@@ -2,7 +2,7 @@
 
 import json
 
-from . import contrast50, impact50, paper50, pilot50, score50, trace50
+from . import contrast50, impact50, lots50, paper50, pilot50, score50, trace50
 from .market50 import dump
 
 
@@ -50,6 +50,8 @@ def read(db, key=None, *, active=False):
 
 def save(db, s):
     """Commit the book and its evidence in one transaction. Never acknowledge a torn write."""
+    if s["config"].get("rebalance") and s["status"] != "paused":
+        lots50.reconcile(s["book"], s["config"]["capital"] * 100)
     result = paper50.summary(s)
     pnl = result["pnl"]
     body = dump({k: v for k, v in s.items() if k not in ("id", "revision", "_events")})
@@ -176,6 +178,20 @@ def detail(db, x):
     )
 
 
+def _positions(s):
+    for code, pos in s["book"]["holdings"].items():
+        if not s["config"].get("rebalance"):
+            yield pos
+            continue
+        day = s["today"]["day"]
+        allowed = lots50.available(pos, day)
+        yield dict(
+            pos,
+            lots=[{k: lot[k] for k in ("opened", "qty", "cost", "decision")} for lot in pos["lots"]],
+            available=0 if code in s["frozen"] else allowed,
+        )
+
+
 def view(s, *, curve=False):
     """Small display DTO. Full evidence and per-call rows are paged independently."""
     if not s:
@@ -212,6 +228,9 @@ def view(s, *, curve=False):
         impact=impact50.summarize(s["daily"]),
         watchLevels=s.get("watchLevels"),
         trace=trace50.view(s) if curve else None,
-        positions=list(s["book"]["holdings"].values()),
-        trades=s["book"]["trades"][-50:][::-1],
+        positions=list(_positions(s)),
+        trades=[
+            {k: v for k, v in row.items() if k != "allocations"}
+            for row in s["book"]["trades"][-50:][::-1]
+        ],
     )

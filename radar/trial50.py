@@ -16,10 +16,10 @@ OPERATIONS = {JOB, PREVIEW, STOP}
 TTL = 300
 
 
-def sample(levels=False):
+def sample(levels=False, rebalance=False):
     """Use the real decision serializer with two fictitious, explicitly identified quotes."""
     t = datetime(2026, 12, 14, 10, 0)
-    s = paper50.new({"priceReview": int(levels)}, {}, t)
+    s = paper50.new({"priceReview": int(levels), "rebalance": int(rebalance)}, {}, t)
     quotes = {}
     for code, name, price in (("003987", "模拟样本甲", 10.1), ("605998", "模拟样本乙", 9.9)):
         quotes[code] = dict(
@@ -112,8 +112,9 @@ class Trial:
         x = {} if options is None else options
         if (
             not isinstance(x, dict)
-            or x.keys() - {"priceReview", "outputLimit", "batch"}
-            or ("batch" in x and x.get("priceReview"))
+            or x.keys() - {"priceReview", "outputLimit", "batch", "rebalance"}
+            or ("batch" in x and (x.get("priceReview") or x.get("rebalance")))
+            or type(x.get("rebalance", False)) is not bool
             or type(x.get("priceReview", False)) is not bool
         ):
             raise ValueError("请核对示例测试参数")
@@ -125,11 +126,19 @@ class Trial:
             self.config = auth
             self.b.hub.run(JOB, partial(_batch, size))
             return dict(preparing=True, handle=handle)
-        return self._ready(auth, meta, t, limit, "decide", sample(x.get("priceReview", False)))
+        return self._ready(
+            auth,
+            meta,
+            t,
+            limit,
+            "decide",
+            sample(x.get("priceReview", False), x.get("rebalance", False)),
+        )
 
     def _ready(self, auth, meta, t, limit, kind, packet):
         levels = packet.get("priceReview") is True
-        system = pilot50.prompt(kind, levels=levels)
+        rebalance = packet.get("rebalance") is True
+        system = pilot50.prompt(kind, levels=levels, rebalance=rebalance)
         raw = dump(packet)
         key = secrets.token_urlsafe(20)
         self.ticket = (auth, kind, raw, limit, key, time.monotonic(), t)
@@ -142,7 +151,7 @@ class Trial:
             parameters=modelprofile50.hints(meta),
             packet=packet,
             chars=len(raw) + len(system),
-            schema=pilot50.schema(auth.model, kind, levels=levels)
+            schema=pilot50.schema(auth.model, kind, levels=levels, rebalance=rebalance)
             if auth.provider == "openai"
             else None,
         )

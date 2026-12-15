@@ -32,7 +32,7 @@
   const simulation=()=>detail('模拟执行规则与风险',summaryList([
     '只使用当日沪深 A 股清单及可核实的公开行情。至少 5,000 只股票的清单且有效报价覆盖达到 80% 才可初选。缺项、停牌和无效报价会减少实际范围。',
     '每个交易日分批初选，统一复核候选与所有虚拟持仓的最新行情。模型可空仓，安排 2–60 分钟后复查。刷新报价不等于调用模型。达到请求上限后只跟踪估值。',
-    '只在连续交易时段接受委托。成交需决策后 120 秒内的新报价，价格偏离超过 2.5% 时拒单。检查本地黑名单、停牌、涨跌停、最小申报量、T+1 和可用现金。不可重复加仓，卖出按全仓处理。',
+    '只在连续交易时段接受委托。成交需决策后 120 秒内的新报价，价格偏离超过 2.5% 时拒单。检查本地黑名单、停牌、涨跌停、最小申报量、T+1 和可用现金。默认不重复加仓，卖出按整仓处理。授权分批调仓后可追加预算和指定卖出股数。',
     costs+'成交股数不超过当日累计成交量的 1%。免费快照可能延迟，无法反映排队与真实成交深度。',
     '按北京时间运行，14:50 起新建实验从下个交易日开始。保持应用打开或驻留托盘。退出、锁定、切换行情库或更改操盘模型后须重新授权。暂停不延长实验，不追补错过的交易。',
     '期末以最新可用价格估值，不强行卖出。单周结果不足以判断模型长期能力。仅供模拟研究，无券商接口。'
@@ -126,6 +126,7 @@
       explain+table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
       note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多申请 '+fmt(p.outputLimit)+' 个输出 token。独立于五日计划的请求上限。')+effort+
       (sample.priceReview?note('本次也会检查提前复查的回答格式。'):'')+
+      (sample.rebalance?note('本次也会检查分批调仓格式，每笔分别注明预算和卖出股数。'):'')+
       detail('查看完整示例与指令',pre(p.system)+pre(sample)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
       form('trialConfirm',toggle('trialFee',batch?'我同意向上述服务发送这批虚构股票，了解大批量输入可能产生较高费用。':'我同意向上述服务发送一次示例，了解服务商可能计费。')+
         line(back,submit('确认发送一次',true)),'c50-form'),
@@ -176,6 +177,7 @@
     const controls=form('preview',schedule+`<div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
       toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
+      toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1)+
       detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+input('outputLimit')}</div>`+
         toggle('liveFlow','判断前核对候选和模拟持仓的盘中资金，额外查询东方财富',c.liveFlow===1)+
         note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
@@ -196,6 +198,7 @@
       modelLine(m)+usage+parameters(p)+calculator(p.parameters,b)+
       note(`两次自动请求至少间隔 ${fmt(c.requestGap)} 秒。按 ${fmt(b.batches)} 批计算，从首批初选到首次交易判断至少需 ${fmt(b.minSeconds)} 秒。另需采集行情和等待答复。`)+
       note(c.strictCoverage?'需要至少 5,000 只合格股票。开盘成交不足、行情延迟或风险排除可能使整天无法初选。':'要求清单至少 5,000 只且有效覆盖达到八成。实际交给模型的股票可能少于 5,000 只。')+
+      note(c.rebalance?'分批调仓已开启。追加时按持仓市值与含费成本较高者占用单只额度。模型须指定卖出股数，按先买先卖分摊成本。当日新增部分仍受 T+1 限制，每笔单独收费。':'不重复加仓。卖出时按整仓处理。')+
       (c.liveFlow?note('允许额外查询候选和模拟持仓的公开盘中资金。仅在与独立报价相符时向模型附上当日累计主力、大单、超大单净额及时间。查不到仍可判断，模型输入可能增加。'):'')+
       (c.priceReview?note('已允许提前复查。每次判断最多提出 3 个价位，2 分钟后约每 45 秒抽样。连续两笔新报价满足才可提前询问一次，计入费用和当日额度。价位不能直接成交，午休、暂停、到期即失效。'):'')+
       (c.scans>1?note('允许模型安排再次初选，包括整轮没有入围且空仓后重选。每批均消耗请求次数。'):'')+
@@ -268,7 +271,8 @@
   }
   const origin=c=>c.origin?note(`入围快照 ${c.origin.at} · ${n(c.origin.price)} 元${c.origin.category?' · '+c.origin.category+' · 相对同行 '+(c.origin.gap>0?'+':'')+c.origin.gap+' 个百分点':''}`):'';
   function proposal(o,sample=false){
-    const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?'卖出全部可用股数':'入围';
+    const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?
+      (o.sellQty?'卖出 '+fmt(o.sellQty)+' 股':'卖出全部可用股数'):'入围';
     return `<article class="c50-proposal">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
       ${text(o.why)}${origin(o)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
@@ -305,11 +309,17 @@
   function inventory(a){
     const list=table(['股票','股数','含费成本价','估值价','市值 / 元','浮动盈亏','估值时间','来源','状态'],
       a.positions.map(p=>[name(p),fmt(p.qty),n(p.cost/100/p.qty,3),fen(p.mark),fen(p.mark*p.qty),pnl(p.mark*p.qty-p.cost),e(p.asof),e(p.source),
-        a.frozen[p.code]?note(a.frozen[p.code]):status(p.opened.slice(0,10)===a.today.day?'当日买入':'已跨日')]),'当前虚拟账户没有股票');
+        a.frozen[p.code]?note(a.frozen[p.code]):p.available!=null?status('可卖 '+fmt(p.available)+' 股',p.available?'good':'wait'):
+          status(p.opened.slice(0,10)===a.today.day?'当日买入':'已跨日')]),'当前虚拟账户没有股票');
+    const lots=a.positions.flatMap(p=>(p.lots||[]).map(r=>[name(p),e(r.opened),fmt(r.qty),fen(r.cost),
+      r.opened.slice(0,10)===a.today.day?status('当日买入','wait'):status('已跨日'),viewNumber(r.decision)]));
+    const stockLots=lots.length?detail('查看剩余买入批次 · '+fmt(lots.length)+' 批',
+      table(['股票','买入时间','剩余股数','含费成本 / 元','批次','买入依据'],lots)+
+      note('按 '+a.today.day+' 计算 T+1 可卖数量。实际卖出还需核对行情、限价与成交量，按先买先卖分配成本。')):'';
     const r=a.result;
-    return block('模拟持仓',stats([['可用现金',fen(r.cash)],['持仓市值',fen(r.market)],['已实现盈亏',pnl(r.realized)],['浮动盈亏',pnl(r.floating)]])+list+
+    return block('模拟持仓',stats([['可用现金',fen(r.cash)],['持仓市值',fen(r.market)],['已实现盈亏',pnl(r.realized)],['浮动盈亏',pnl(r.floating)]])+list+stockLots+
         (a.pending.length?detail('待成交委托 · '+a.pending.length,a.pending.map(o=>proposal(o)).join(''),true):''),
-      note(a.positions.length+' / '+a.config.slots+' 只 · 单只上限 '+a.config.maxPct+'% · 单位为元'),'w50');
+      note(a.positions.length+' / '+a.config.slots+' 只 · 单只上限 '+a.config.maxPct+'% · '+(a.config.rebalance?'分批调仓':'整仓卖出')+' · 单位为元'),'w50');
   }
   const effects=a=>(a?.daily||[]).flatMap(d=>d.impact?.rows||[]);
   const impactOf=(a,t)=>effects(a).find(r=>r.code===t.code&&r.decision===t.decision&&r.time===t.time);
@@ -436,6 +446,12 @@
       stats([['成交股数',fmt(t.qty)],['触发价 / 元',fen(t.quote)],['成交价 / 元',fen(t.price)],['费用 / 元',fen(t.fees)],['已实现盈亏',pnl(t.pnl)]])+
       line(note('原始判断 · '+t.decided+'　决策样本 · '+t.sample+'　报价 '+n(t.proposal)))+text(t.reason)+proof(t.evidence)+
       note('风险 · '+t.risk)+note(`佣金 ${fen(t.commission)} 元 · 印花税 ${fen(t.stamp)} 元 · 过户费 ${fen(t.transfer)} 元 · 滑点 ${fen(t.slippage)} 元`);
+    if(t?.afterQty!=null)body+=line(note('持仓变化 · '+fmt(t.beforeQty)+' 股 → '+fmt(t.afterQty)+' 股'),
+      note('成交后按 T+1 可卖 '+fmt(t.sellableAfter)+' 股'));
+    if(t?.allocations?.length)body+=text('本次卖出分摊 · 元','strong')+
+      table(['对应买入','买入时间','股数','含费成本','卖出费用','已实现盈亏'],
+        t.allocations.map(b=>[viewNumber(b.decision),e(b.opened),fmt(b.qty),fen(b.cost),fen(b.fees),pnl(b.pnl)]))+
+      note('按先买先卖匹配原始买入批次，本次卖出按总量收一次费用，再按股数分摊。');
     if(t||k.kind==='decision'){
       const linked=t?[impactOf(a,t)].filter(Boolean):effects(a).filter(r=>r.decision===d.number);
       if(linked.length)body+=text('与当日不交易对照 · 元','strong')+linked.map(r=>impactTrade(r,false)).join('');
@@ -490,9 +506,9 @@
     const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+x.source);
     return block('持仓过程与离场时机',
       pageTable(s,'paths',['股票 / 判断','估值高点','估值低点','持仓盈亏 / 元','最佳可卖 / 元','与卖出差额 / 元'],w.paths,x=>[
-        name(x)+note(x.n+' 次采样')+viewNumber(x.number),point(x.high),point(x.low),
-        pnl(x.net)+note(x.exit?'已平仓':'期末估值')+(x.exit?viewNumber(x.exit):''),
-        x.best?pnl(x.best.pnl)+note(x.best.time.slice(5,16))+note('可卖 '+x.available+' 次'):note('无可卖报价'),
+        name(x)+note(fmt(x.qty)+' 股 · '+x.n+' 次采样')+viewNumber(x.number),point(x.high),point(x.low),
+        pnl(x.net)+note(x.exit?'已卖出':'期末估值')+(x.exit?viewNumber(x.exit):''),
+        x.best?pnl(x.best.pnl)+note(x.best.time.slice(5,16))+note('可卖 '+x.available+' 次'):note(x.split?'拆分或合并，不作比较':'无可卖报价'),
         x.gap==null?'—':fen(x.gap)],'',6)+
       note('高低点只取持有期间实际采到的报价，按含费买入成本计算。最佳可卖比较通过 T+1、时段、限价与成交量检查的报价，扣除卖出费用和滑点。')+
       note('差额是按最佳采样卖出与模型卖出的净盈亏之差。模型在交易时无法预知高低点，采样也可能遗漏实际波动。'),'','w50');
@@ -544,7 +560,7 @@
       a.daily.map(d=>detail(d.day+' · '+d.decisions+' 次判断 · '+d.held+' 只持仓',progressStats(d)+
         (d.notes.length?summaryList(d.notes):'')+(d.comparisonIssue?note('当日累计对照 · '+d.comparisonIssue):'')+note(`盘中首末采样 ${d.first||'—'} 至 ${d.last||'—'} · 期末持仓 ${d.holdings.join('、')||'无'}`)+
         coverage(d.marketReview))).join(''),'','w50');
-    const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['平仓胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
+    const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['卖出胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
       ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+Trace50.render(s,a),
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
@@ -608,7 +624,7 @@
           throw Error('请返回五日计划，在「调整初选批次」中填写 '+d.bounds.batch.join(' 至 ')+' 之间的整数。');
         s.trialNote='';s.readyBatch=null;
         const p=await api().call('previewTrial50',{
-          ...(scout?{batch}:{priceReview:s.draft.priceReview===1}),
+          ...(scout?{batch}:{priceReview:s.draft.priceReview===1,rebalance:s.draft.rebalance===1}),
           outputLimit:Number(s.draft.outputLimit??d.defaults.outputLimit)
         });
         s.trialPreview=p.preparing&&p.handle===s.readyBatch?.handle?s.readyBatch:p;
@@ -633,7 +649,7 @@
         return;
       }
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,liveFlow:v.liveFlow?1:0}};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,rebalance:v.rebalance?1:0,liveFlow:v.liveFlow?1:0}};
         s.preview=await api().call('previewCloud50',cfg);
         document.getElementById('main').scrollTop=0;return;
       }
@@ -747,7 +763,7 @@
       s.draft[el.name]=el.value;
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
-    if(['strictCoverage','priceReview','liveFlow'].includes(el.name))s.draft[el.name]=el.checked?1:0;
+    if(['strictCoverage','priceReview','liveFlow','rebalance'].includes(el.name))s.draft[el.name]=el.checked?1:0;
     if(el.name==='full'){
       s.draft.full=el.checked;
       document.getElementById('dates50').innerHTML=startDates(s.data,el.checked);

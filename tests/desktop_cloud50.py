@@ -1,6 +1,7 @@
 """Exercise the real desktop, timer, workers and web bridge using a virtual market clock."""
 
 import json
+import os
 from contextlib import ExitStack
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from radar import (
     work50,
 )
 
+STAGED = os.getenv("SR_TEST_STAGE50") == "1"
 clock = at(hms="09:31:00")
 calls = []
 
@@ -40,7 +42,8 @@ def listed():
 
 
 def quotes(codes, **kwargs):
-    return [quote(clock, c, 10.5 if clock.day > 14 else 10.3 if clock.hour == 10 else 10) for c in codes]
+    price = 10.5 if clock.day > 14 else 10.3 if clock.hour == 10 else 10
+    return [quote(clock, c, price, prev=10.5 if clock.day > 15 else 10) for c in codes]
 
 
 def chat(address, key, payload, cancel):
@@ -76,6 +79,16 @@ def chat(address, key, payload, cancel):
         answer = decision(LAST, "sell", 0)
     else:
         answer = decision(orders=[])
+    if "part" not in request:
+        assert bool(request.get("rebalance")) == STAGED
+        assert ("sellQty" in json.dumps(payload["response_format"])) == STAGED
+        if STAGED:
+            for order in answer["orders"]:
+                order["sellQty"] = 500 if order["side"] == "sell" else 0
+            if not request.get("sample") and request["day"] > 1:
+                pos = request["positions"][LAST]
+                assert pos["sellableQty"] == (1400 if request["day"] == 2 else 900)
+                assert "lots" not in pos
     if request.get("priceReview"):
         answer["levels"] = (
             [
@@ -197,6 +210,7 @@ with ExitStack() as stack:
     run(
         "cloud50",
         r"""
+const staged=STAGED_TEST;
 await open('cloud50');
 check(visible().includes('仅预览')&&q('main [type=submit]').disabled,'no demo network');
 await shot('intro');
@@ -255,7 +269,11 @@ field('#m29-enabled',true);await click('[data-m29=save]');
 await until(()=>q('#m29-status').innerText.includes('已保存'),'model re-enabled');
 await click('[data-m29=back]');await ready('cloud50');
 check(q('main [name=capital]').value==='120000','keep plan across model settings');
-await act('trialAsk');enter('trialFee',true);await submit('trialConfirm');
+check(!q('main [name=rebalance]').checked,'staged orders need opt-in');
+if(staged)enter('rebalance',true);
+await act('trialAsk');
+check(visible().includes('本次也会检查分批调仓格式')===staged,'sample contract');
+enter('trialFee',true);await submit('trialConfirm');
 await until(()=>visible().includes('示例通过'),'trial validation');
 const trial=all('main details').find(d=>d.innerText.includes('查看示例结果'));
 trial.open=true;trial.scrollIntoView({block:'center'});
@@ -289,6 +307,7 @@ enter('full',true);check(q('#dates50').innerText.includes('12-21'),'next full tr
 await submit('preview');check(visible().includes('今天不调用模型'),'full preview');
 check(visible().includes('至少 5,000 只合格股票'),'strict disclosure');
 check(visible().includes('已允许提前复查'),'price review disclosure');
+check(visible().includes('分批调仓已开启')===staged,'staged order disclosure');
 check(visible().includes('资料库解锁')&&visible().includes('实验日期不顺延'),'runtime disclosure');
 check(visible().includes('4,096')&&visible().includes('初选 none'),'limits and effort preview');
 const cost=q('.c50-cost'),calc=cost.querySelector('output');
@@ -326,6 +345,12 @@ const checkHelp=async title=>{
   await click('.help41 [data-a=close]');
 };
 await shot('running');
+if(staged){
+  const lots=all('main details').find(d=>d.querySelector('summary')?.innerText.includes('查看剩余买入批次'));
+  lots.open=true;lots.scrollIntoView({block:'center'});
+  check(lots.innerText.includes('1,400')&&visible().includes('可卖 0 股'),'newly acquired shares');
+  await shot('buy-lots');
+}
 await checkHelp('云端 AI 操盘');
 await act('section','review');
 await until(()=>q('main [data-path50]')?.ariaValueText,'live curve loads on demand');
@@ -452,6 +477,22 @@ check(visible().includes('全市场初选对照')&&q('main .c50-cost'),'return a
 check(visible().includes('持仓过程与离场时机'),'observed position path');
 all('main .sr-block h2').find(el=>el.innerText.includes('持仓过程')).scrollIntoView();
 await shot('exit-timing');
+if(staged){
+  check(visible().includes('拆分或合并，不作比较'),'no full liquidation counterfactual');
+  check(final.session.positions[0].available===900&&final.session.trades[0].qty===500,'remaining shares');
+  await act('section','account');
+  const lots=all('main details').find(d=>d.querySelector('summary')?.innerText.includes('查看剩余买入批次'));
+  lots.open=true;lots.scrollIntoView({block:'center'});
+  check(lots.innerText.includes('900')&&visible().includes('可卖 900 股'),'remaining shares now sellable');
+  await shot('sale-lots');
+  await act('section','journal');await act('category','trades');
+  all('.c50-journal button').find(r=>r.innerText.includes('已成交')&&r.innerText.includes('卖出')).click();
+  await until(()=>visible().includes('本次卖出分摊'),'allocation evidence');
+  check(visible().includes('持仓变化 · 1,400 股 → 900 股')&&visible().includes('卖出费用'),'matched purchase');
+  all('main tr').find(r=>r.innerText.includes('卖出费用')).scrollIntoView({block:'center'});
+  await shot('partial');
+  await act('section','review');
+}
 await act('compare');check(visible().includes('判断前报价')&&visible().includes('模拟甲'),'see each price');
 await shot('compare');await act('back');await act('export');
 await act('archives');check(visible().includes('最大回撤')&&visible().includes('5 日结算'),'history comparison');
@@ -460,7 +501,7 @@ await act('create');await submit('preview');enter('costs',true);await submit('co
 await act('askEnd');await act('end');check(visible().includes('提前结束报告'),'early finish');
 await act('archives');await act('round','1');check(visible().includes('五日复盘'),'previous week');
 await shot('archive');
-""",
+""".replace("STAGED_TEST", "true" if STAGED else "false"),
         prepare=offline_libraries,
         configure=configure,
         timeout=110000,
@@ -480,9 +521,11 @@ await shot('archive');
             "日内量价可核实",
             "留意盘中回落",
             "判断 #",
-            "卖出全部可用股数",
+            "卖出 500 股" if STAGED else "卖出全部可用股数",
         )
     )
+    if STAGED:
+        assert "本次分摊 · 买入判断 #" in content and "1400 股 → 900 股" in content
     assert SECRET not in content and "api.openai.com" not in content
     assert "且合格至少 5,000 只" in content and "各板块均分" in content and "实收 5,210 只" in content
     assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)

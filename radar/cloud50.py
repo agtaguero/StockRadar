@@ -546,7 +546,9 @@ class Desk:
             structured=meta["provider"] == "openai"
             and pilot50.schema(meta["model"], "scout") is not None,
             scouts=pilot50.SCOUT,
-            decisions=pilot50.prompt("decide", levels=bool(cfg.get("priceReview"))),
+            decisions=pilot50.prompt(
+                "decide", levels=bool(cfg.get("priceReview")), rebalance=bool(cfg.get("rebalance"))
+            ),
         )
         self.ticket = (auth, preview, clock.monotonic(), stamp(t))
         return preview
@@ -674,7 +676,9 @@ class Desk:
         raw = dump(packet)
         if len(raw) > 65536:
             raise ValueError("本次研究材料超出消息限制，请减小每批数量")
-        prompt = pilot50.prompt(kind, levels=packet.get("priceReview") is True)
+        prompt = pilot50.prompt(
+            kind, levels=packet.get("priceReview") is True, rebalance=packet.get("rebalance") is True
+        )
         # Persist a reservation BEFORE any socket may be opened. Never replay an ambiguous request.
         s["lastCall"] = stamp(t)
         s["serial"] += 1

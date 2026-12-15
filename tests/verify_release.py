@@ -24,7 +24,7 @@ TABLES = set(
 )
 MODULES50 = """
 annual50 audit50 basket50 batchtrial50 board50 closeplan50 cloud50 contrast50 daily50 dossier50 entries50 evaluate50
-expand50 feedback50 flow50 frames50 holding50 ideas50 impact50 lessons50 levels50 listings50 liveflow50 market50
+expand50 feedback50 flow50 frames50 holding50 ideas50 impact50 lessons50 levels50 listings50 liveflow50 lots50 market50
 modelprofile50 notice50 observations50 paper50 personal50 pilot50 practice50 press50 proof50 ratings50
 recap50 recommend50 report50 research50 score50 scout50 sector50 supplement50 timeline50 trace50
 track50 tray50 trial50 usage50 value50 viewport50 volume50 work50
@@ -35,7 +35,7 @@ desktop_expand50 desktop_history50 desktop_ideas50 desktop_marks50 desktop_perso
 desktop_preview50 desktop_ratings50 desktop_return50 desktop_runtime50 desktop_ticks50 desktop_work50 soak_cloud50
 soak_desktop50 soak_transport50 test_activity50 test_annual50 test_basket50 test_batchquotes50 test_batchtrial50 test_board50 test_closeplan50
 test_cloud50 test_contrast50 test_daily50 test_entries50 test_expand50 test_feedback50 test_flow50
-test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_market50 test_modelprofile50 test_notice50
+test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_lots50 test_market50 test_modelprofile50 test_notice50
 test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50
 test_press50 test_preview50 test_proof50 test_ratings50 test_report50 test_resume50 test_sector50
 test_supplement50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 test_universe50
