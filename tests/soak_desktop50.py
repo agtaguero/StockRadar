@@ -5,6 +5,7 @@ The default uses real time from 09:10 until 15:10 (six elapsed hours).
 Use --speed 24 for a roughly fifteen-minute engineering check. Accelerated runs
 keep the real Qt thread, worker pool and widget but scale polling and feed delays.
 Add --days 5 to cover Monday to Friday. Non-trading nights are skipped.
+Add --lists to exercise the watchlist, holdings and personal close alongside the model.
 Add --encrypted to simulate regular user activity in a temporary encrypted profile
 and verify the account and archived reports after closing and unlocking it again.
 """
@@ -36,6 +37,7 @@ from radar import (
     audit50,
     cloud50,
     core,
+    daily50,
     feeds,
     flow50,
     listings50,
@@ -54,6 +56,7 @@ from radar import (
 
 START = at(hms="09:10:00")
 END = at(hms="15:10:00")
+NOTE = "SR-LIST-CHECK-PERSONAL-ONLY"
 
 
 def revisit(desk, session):
@@ -170,6 +173,8 @@ class Trial:
         self.problem = ""
         self.success = False
         self.paused = False
+        self.lists = False
+        self.list_days = {}
 
     def elapsed(self):
         return (time.monotonic() - self.start) * self.speed if self.start else 0
@@ -243,6 +248,8 @@ class Trial:
         return fixture.directory()
 
     def reply(self, address, key, payload, cancel):
+        if self.lists:
+            assert NOTE not in json.dumps(payload, ensure_ascii=False)
         self.model.t = self.now()
         result = self.model.reply(address, key, payload, cancel)
         self.delay(2 + self.model.calls % 7)
@@ -282,6 +289,8 @@ class Trial:
         self.start = time.monotonic()
         self.desk = b.plus.desks[cloud50]
         self.work = b.plus.desks[work50]
+        if self.lists:
+            self.prepare_lists(b)
         self.work.request("schedule50", dict(enabled=True, network=True))
         self.work.request("visibleRate50", dict(seconds=5))
         self.desk.models.request(
@@ -292,6 +301,42 @@ class Trial:
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
         b.timer.start(round(5000 / self.speed))
         print("start", self.now(), "x", self.speed, flush=True)
+
+    def prepare_lists(self, bridge):
+        db = bridge.core.db
+        for c in SYMBOLS[-65:]:
+            db.watch(c, "自选", NOTE)
+        for c in SYMBOLS[-6:]:
+            db.position(c, 9.28, 100, stamp="2026-12-11 14:15:00")
+        bridge.send(state=bridge.snapshot())
+        receive = self.work.receive
+
+        def observe(name, event, arg, token):
+            kind = self.work.personal_page
+            wanted = self.work.visible()[0] if name == work50.VIEW and kind else []
+            result = receive(name, event, arg, token)
+            if event == "done" and wanted:
+                now = self.now()
+                if all(market50.current(self.work.prices.get(c, {}), now) for c in wanted):
+                    day = self.list_days.setdefault(str(now.date()), {"star": 0, "wallet": 0})
+                    day[kind] += 1
+            return result
+
+        self.work.receive = observe
+
+    def verify_lists(self, session):
+        print("list refreshes", self.list_days, flush=True)
+        assert self.pages >= {"star", "wallet"} and len(self.list_days) == self.days
+        assert NOTE not in json.dumps(session, ensure_ascii=False)
+        for day, seen in self.list_days.items():
+            assert min(seen.values()) > 0, (day, seen)
+            report = daily50.page(self.desk.db, {"day": day})["report"]
+            account = report["personal"]
+            assert report["day"] == day and account["watchN"] == account["watchPriced"] == 65
+            assert account["count"] == 6 and not account["missingN"]
+            for r in account["holdings"]:
+                assert (r["cost"], r["qty"]) == (9.28, 100)
+                assert round(r["value"], 2) == round(r["qty"] * r["price"], 2)
 
     def check(self):
         session = audit50.read(self.desk.db)
@@ -333,6 +378,8 @@ class Trial:
         assert not self.outside, self.outside
         assert self.pages >= {"home", "cloud50", "market50"} and self.pings > 10
         assert len(session["daily"]) == self.days, session["message"]
+        if self.lists:
+            self.verify_lists(session)
         day = session["daily"][-1]
         print(
             "summary",
@@ -416,6 +463,8 @@ class Trial:
             tab = "cloud50"
         elif "10:32" <= hm < "11:32":
             tab = "market50"
+        elif self.lists and "13:35" <= hm < "13:51":
+            tab = "star" if hm < "13:43" else "wallet"
         self.pending = True
         sent = time.perf_counter()
 
@@ -439,7 +488,7 @@ class Trial:
               }
               const body=document.querySelector('main');
               if(!body||body.scrollWidth>body.clientWidth+2)return 'overflow';
-              const input=document.querySelector('#home-position-search,[name="search50"]');
+              const input=document.querySelector('#home-position-search,[name="search50"],#termPersonal50');
               if(input){
                 if(!window.srProbe){
                   input.focus(); input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -451,7 +500,7 @@ class Trial:
             })("""
             + json.dumps(tab)
             + ","
-            + json.dumps(self.input_term)
+            + json.dumps("" if tab in ("star", "wallet") else self.input_term)
             + ")",
             done,
         )
@@ -510,6 +559,9 @@ if __name__ == "__main__":
     parser.add_argument("--speed", type=int, default=1, choices=range(1, 61))
     parser.add_argument("--days", type=int, default=1, choices=(1, 2, 5))
     parser.add_argument("--encrypted", action="store_true")
+    parser.add_argument("--lists", action="store_true")
     args = parser.parse_args()
+    trial = Trial(args.speed, args.days)
+    trial.lists = args.lists
     with tempfile.TemporaryDirectory() as tmp:
-        Trial(args.speed, args.days).run(Path(tmp), encrypted=args.encrypted)
+        trial.run(Path(tmp), encrypted=args.encrypted)
