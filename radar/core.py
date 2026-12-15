@@ -659,7 +659,16 @@ class Core:
         db = self.db
         code = x.get("code")
         if op in ("watch", "position", "rule", "detail", "study", "subscribe") and code not in self.q:
-            raise ValueError("请先选择或加载股票")
+            # A delisting or missing quote must not make an existing personal record impossible to remove.
+            removing = (op == "watch" and x.get("group") == "") or (
+                op == "position" and x.get("qty") in (0, "0")
+            )
+            table = "watch" if op == "watch" else "positions"
+            if (
+                not removing
+                or not db.connection.execute(f"SELECT 1 FROM {table} WHERE code=?", (code,)).fetchone()
+            ):
+                raise ValueError("请先选择或加载股票")
         if op in ("watch", "position", "rule", "subscribe") and code in INDICES:
             raise ValueError("请选择个股")
         if op == "watch":

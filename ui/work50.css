@@ -161,3 +161,17 @@
   .w50-idea .link svg { display:none }
   #homePicks471 .w50-name { max-width:88px }
 }
+
+.personal-filters50,.personal-panel50 .panelTop,.personal-panel50 .seg { flex-wrap:wrap; row-gap:8px }
+.personal-filters50 label { display:flex; align-items:center; position:relative; min-width:min(100%,220px); flex:1; max-width:400px }
+.personal-filters50 label svg { position:absolute; left:11px; color:#87a0c1; pointer-events:none }
+.personal-filters50 input { width:100%; min-width:0; padding-left:35px }
+.personal-filters50 select { flex:0 0 auto }
+.personal-note50 { color:#aec2dc; max-width:22vw; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.personal-label50 { width:120px; overflow-wrap:anywhere }
+.personal-actions50 { display:inline-flex; gap:12px; align-items:center; vertical-align:middle }
+.personal-actions50+.flag { margin-left:8px }
+#personal50 .meter i { background:linear-gradient(90deg,#3f75c2,#5c9efa) }
+#personal50 .personal-panel50 .panelTop .link { font-size:13px }
+.personal-panel50 td:first-child,.personal-panel50 th:first-child { position:sticky; left:0; background:var(--panel); z-index:1 }
+.personal-panel50 th:first-child { z-index:2 }

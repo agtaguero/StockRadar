@@ -346,8 +346,9 @@
     deferredPage = null;
     shell();
     if (page==='home') return home();
+    if (page==='star'||page==='wallet')return portfolio.paint(page);
     $('main').innerHTML =
-      `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,star:watch,wallet,study,record,settings})[page]()}</div>`;
+      `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,study,record,settings})[page]()}</div>`;
   }
 
   function navigate(k,params={}) {
@@ -703,7 +704,7 @@
     const entries=D.subscriptions;
     if(!entries.length)return empty('还未设置策略提醒。选择一只股票，跟踪确认和失效两个时点。',btn('follow','添加策略提醒','primary','bell'));
     return table(['股票名称','风格','提醒时点','当前状态','原失效参考','最近观察','操作'],entries.map(s=>row(s.code,[
-      named(Q[s.code]),s.style,s.closeOnly?'仅收盘':'盘中及收盘',s.enabled?stateTag(s.status):tag('已暂停','wait'),
+      named(Q[s.code]||{code:s.code,name:'待更新'}),s.style,s.closeOnly?'仅收盘':'盘中及收盘',s.enabled?stateTag(s.status):tag('已暂停','wait'),
       fixed(s.stop),`<small>${esc(s.time?.slice(5)||'等待有效报价')}</small>`,
       btn('toggleStrategy',s.enabled?'暂停':'启用','link','',s.id)+'　'+btn('follow','设置','link','',s.code+'|'+s.style)+'　'+btn('removeStrategy','移除','link','',s.id)
     ],s.style)));
@@ -729,7 +730,7 @@
         warn('跟踪 12 项策略。初次观察建立基线，后续仅提醒状态变化。未加载日线、竞价或板块数据时，部分策略需等待数据。')+
         panel(top('多策略订阅',`<small>共 ${list.length} 条</small>`)+(!list.length?empty('可从多策略选股的评分依据中直接订阅，也可在此添加。',btn('nav','多策略选股','btn','spark','multi')):
           table(['股票','策略','提醒时点','状态','失效参考','最近观察','操作'],list.map((s,i)=>row(s.code,[
-            named(Q[s.code]),esc(s.strategy),s.closeOnly?'仅收盘':'盘中及收盘',stateTag(s.state),fixed(s.stop),
+            named(Q[s.code]||{code:s.code,name:'待更新'}),esc(s.strategy),s.closeOnly?'仅收盘':'盘中及收盘',stateTag(s.state),fixed(s.stop),
             `<small>${esc(s.last?.slice(5,16)||'—')}</small>`,btn('toggle18',s.enabled?'暂停':'启用','link','',i)+'　'+btn('subscribe18','设置','link','',s.code+'|'+s.strategy)+'　'+btn('remove18','移除','link','',s.code+'|'+s.strategy)
           ])))));
     }
@@ -742,53 +743,15 @@
       warn(info)+panel(top(title,`<small>${events?'展示最近 200 条':'已启用 '+list.filter(r=>r.enabled).length+' 条'}</small>`)+
         (strategy?strategyTable():!list.length?empty(events?'尚无触发记录':'请添加第一条监测规则'):events?
          table(['股票名称','~提醒内容','触发时间','依据','状态'],list.map(a=>row(a.code,[named(Q[a.code]||{code:a.code,name:'待更新'}),'~'+esc(a.message.startsWith(Q[a.code]?.name+' · ')?a.message.slice(Q[a.code].name.length+3):a.message),a.time,a.evidence?btn('evidence','信号快照','link','eye',a.id):'—',a.read?'已读':tag('未读')],a.evidence?.style))):
-         table(['股票名称','监测条件','最新价','冷却时间','状态','操作'],list.map(r=>row(r.code,[named(Q[r.code]),types[r.kind]+' '+r.value+(['above','below'].includes(r.kind)?' 元':'%'),fixed(Q[r.code].price),r.cooldown+' 分钟',tag(r.enabled?'已启用':'已暂停',r.enabled?'good':'wait'),
+         table(['股票名称','监测条件','最新价','冷却时间','状态','操作'],list.map(r=>row(r.code,[named(Q[r.code]||{code:r.code,name:'待更新'}),types[r.kind]+' '+r.value+(['above','below'].includes(r.kind)?' 元':'%'),fixed(Q[r.code]?.price),r.cooldown+' 分钟',tag(r.enabled?'已启用':'已暂停',r.enabled?'good':'wait'),
           `<div class="btns" style="justify-content:end">${btn('toggle',r.enabled?'暂停':'启用','link','',r.id)+btn('editRule','编辑','link','',r.id)+btn('remove','删除','link','',r.id)}</div>`])))));
   }
 
-  function watch() {
-    const list = D.watch.filter(w => !tabs.watch || tabs.watch === '全部' || w.group === tabs.watch);
-    return `<div class="toolbar">${tab('watch',['全部',...groups])}<div class="grow"></div>${btn('qualityFrom30','数据质量','btn','quality30','watch')+btn('watch','添加自选','primary','add')}</div>` +
-      panel(top('我的自选', `<small>共 ${list.length} 只</small>`) + (!list.length ? empty('该分组还没有自选股') : table([
-        '股票名称', '分组', '最新价', '涨跌幅', '~我的笔记', '操作'
-      ], list.map(w => {
-        const q = Q[w.code];
-        if(!q)return row('',[named({code:w.code,name:'待更新'}),tag(w.group),'—','—','~'+esc(w.note||'—'),btn('profile50','补充行情','link','',w.code)+'　'+btn('clearWatch','移除','link','',w.code)]);
-        return row(w.code, [named(q), tag(w.group), fixed(q.price)+clockLabel(q), num(ratio(q)),
-          `~<div title="${esc(w.note)}" style="max-width:24vw;overflow:hidden;text-overflow:ellipsis" class="dim">${esc(w.note||'—')}</div>`,
-          btn('profile50','资料','link','',w.code)+'　'+btn('planFrom19','计划','link','',w.code)+'　'+btn('watch', '编辑', 'link', '', w.code) + '　' + btn('rule', '监测', 'link', '', w.code) +
-          '　' + star(w.code)
-        ]);
-      }))));
-  }
-
-  function wallet() {
-    const {
-      list,
-      mv,
-      gain,
-      today
-    } = holdings();
-    const missing = D.positions.filter(p=>!Q[p.code]);
-    const warning = missing.length ? warn('以下持仓尚未取得报价，统计仅包括有报价的持仓。请先刷新行情。'+
-      missing.map(p=>esc(p.code)).join('、')) : '';
-    if (missing.length && !list.length) return warning + noData();
-    return warning + stats([
-        ['持仓市值（元）', fixed(mv)],
-        ['当日盈亏（元）', num(today, false)],
-        ['累计浮盈亏（元）', num(gain, false)],
-        ['浮动盈亏率', mv ? num(gain / (mv - gain) * 100) : '—']
-      ]) +
-      warn('当日盈亏按当前持股数量和昨收价估算，未计入日内交易、税费和分红。持仓权重按股票市值计算。') +
-      panel(top('持仓明细', btn('qualityFrom30','数据质量','link','quality30','positions')+btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0)+btn('position', '添加持仓', 'primary', 'add')) + (!list.length ? empty('尚未录入持仓') : table([
-        '股票名称', '股数', '成本价', '最新价', '市值占比', '浮盈亏', '盈亏率', '操作'
-      ], list.map(p => row(p.code, [named(p.q), fixed(p.qty, 0), fixed(p.cost, 3), fixed(p.q.price)+clockLabel(p.q), fixed(
-        p.mv / mv * 100) + '%', num(p.gain, false), num((p.q.price / p.cost - 1) * 100), btn(
-        'position', '编辑', 'link', '', p.code) + '　' + btn('profile50','资料','link','',p.code)+'　'+btn('rule', '监测', 'link', '', p.code)+'　'+btn('planFrom19','计划','link','',p.code)]))))) +
-      (list.length ? panel(top('集中度观察') +
-        `<div class="pad stack">${list.map((p,i)=>`<div class="flex"><span style="width:120px">${esc(p.q.name)}</span><div class="meter"><i style="width:${100*p.mv/mv}%;background:${palette[i%6]}"></i></div>${p.mv/mv>.35?tag('超过 35%','wait'):''} ${fixed(p.mv/mv*100)}%</div>`).join('')}</div>`
-        ) : '');
-  }
+  const portfolio=window.makePortfolio50({
+    state:()=>D,quote:code=>Q[code],positions:()=>holdings(),hidden:()=>hideBalance,
+    groups:()=>tab('watch',['全部',...groups]),tab:()=>tabs.watch,
+    clockLabel,star,tag,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc
+  });
   const horizons = ['1', '3', '5', '10', '20'];
   let studyRows = [];
 

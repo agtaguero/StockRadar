@@ -460,6 +460,19 @@ class App(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.d.request("market50", x)
 
+    def test_existing_personal_rows_can_be_removed_while_quote_is_missing(self):
+        self.core.db.watch(P, "自选")
+        self.core.db.position(P, 12.1, 300)
+        self.assertNotIn(P, self.core.q)
+        self.core.mutate("watch", dict(code=P, group=""))
+        self.core.mutate("position", dict(code=P, cost=1, qty=0))
+        self.assertFalse(self.db.execute("SELECT * FROM watch").fetchall())
+        self.assertFalse(self.db.execute("SELECT * FROM positions").fetchall())
+        with self.assertRaisesRegex(ValueError, "请先选择"):
+            self.core.mutate("position", dict(code=P, cost=1, qty=0))
+        with self.assertRaisesRegex(ValueError, "请先选择"):
+            self.core.mutate("watch", dict(code=P, group="自选"))
+
     def test_live_view_only_fetches_visible_set_and_does_not_expand_core(self):
         self.now = at = datetime.fromisoformat(DATE + " 10:00:00")
         self.d.cfg["enabled"] = False
