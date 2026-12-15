@@ -57,6 +57,42 @@
   }
   const split=(a,b)=>`<div class="w50-split">${a}${b}</div>`;
   const rows=(list,blank)=>table(['股票','收盘','涨跌幅','成交 / 亿'],list.map(r=>[name(r),n(r.price),delta(r.change),n(r.amountYi)]),blank);
+  function groups(s,r){
+    const d=r.segments;
+    if(!d||!d.boards.length)return '';
+    const by=s.segment||'boards',industry=by==='sectors';
+    const text=industry?(d.matched?`${d.day} · ${d.source} · 匹配 ${fmt(d.matched)} / ${fmt(r.market.n)} 只。按交易所行业大类合并，类内公司差异较大。`:
+      '这一版缺少同日交易所行业资料。仍可按上市板块查看。'):'按交易板块分别统计全部有效收盘。每只股票权重相同，按涨跌中位数排序。';
+    const body=pageTable(s,'groups-'+by,[industry?'交易所行业':'上市板块','样本','涨跌中位数','上涨 / 平 / 下跌','上涨占比','成交 / 亿'],d[by],
+      a=>[e(a.name),fmt(a.n),delta(a.median),`<span class="up">${fmt(a.up)}</span> / ${fmt(a.flat)} / <span class="dn">${fmt(a.down)}</span>`,
+          `<div class="w50-ratio"><span><i style="width:${a.ratio}%"></i></span>${n(a.ratio,1)}%</div>`,fmt(a.amountYi)],'缺少可核对的行业资料',6);
+    return block('涨跌分布',body+note(text),tabs('segment',{boards:'上市板块',sectors:'行业门类'},by),'w50');
+  }
+  const localCode=c=>go('profile50',c,'link',{code:c});
+  function activity(s,r){
+    const a=r?.personal?.activity;
+    if(!a||!(a.trades||a.edits.count||a.other))return '';
+    const hide=api().hideBalance();
+    let body='';
+    if(a.trades){
+      body=stats([['成交记录',fmt(a.trades)+' 笔'],['买入金额',money(a.buy)],['卖出金额',money(a.sell)],
+        ['已知费用',a.trades===a.unknown?'—':money(a.fees),a.unknown?fmt(a.unknown)+' 笔缺费用':'按已录入费用']]);
+      if(!hide){
+        body+=pageTable(s,'trades',['股票','方向','笔数','股数','成交均价','成交金额','相对收盘差额'],a.rows,
+          o=>[localCode(o.code),o.side==='buy'?'买入':'卖出',fmt(o.count),fmt(o.qty),n(o.avg,3),n(o.gross),o.issue?e(o.issue):pnl(o.diff)],'',6);
+        if(a.groups>a.rows.length)body+=note('按成交额列前 '+fmt(a.rows.length)+' 组，全部记录见交割单账本。');
+      }
+      body+=note('仅计本版生成时账本中已确认的当日买卖。差额按买入低于收盘或卖出高于收盘记正，未扣费，不代表可实现盈亏。');
+    }
+    if(a.other)body+=note('另有 '+fmt(a.other)+' 笔其他账本业务，未计入买卖。');
+    const ed=a.edits;
+    if(ed.count){
+      body+=note(`持仓手工修改 ${ed.count} 次，涉及 ${ed.codes} 只。只核对修改前后的股数，不当作成交。`);
+      if(!hide)body+=pageTable(s,'edits',['股票','原股数','修改后','修改次数','最后修改'],ed.rows,
+        o=>[localCode(o.code),fmt(o.old),fmt(o.qty),fmt(o.count),e(o.time)],'',6)+(ed.codes>ed.rows.length?note('仅列最近修改的 50 只。'):'');
+    }
+    return block('当日操作',body,go('account37','查看交割单')+go('cloud50','另看 AI 模拟'),'w50');
+  }
   function summary(s){
     const r=s.data.report,m=r.market,p=r.personal;
     const body=stats([['上涨',`<span class="up">${fmt(m.up)}</span>`,'占比 '+n(m.ratio,1)+'%'],['平盘',fmt(m.flat)],['下跌',`<span class="dn">${fmt(m.down)}</span>`],
@@ -77,6 +113,7 @@
     return block(m.trend,body,status(r.demo?'模拟样本':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
       block('复盘要点',list,go('cockpit35','记录明日计划','link',{tab:'after'}),'w50')+
       block('我的组合',mine,go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
+      activity(s,r)+groups(s,r)+
       split(block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'),
        block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+scope(s);
   }
@@ -149,7 +186,7 @@
       },
       view(s){
         const r=s.data.report;
-        return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn'))):
+        return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn')))+(!s.ideas?activity(s,r):''):
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v){
@@ -157,6 +194,7 @@
         if(a==='horizon'){s.horizon=v;return;}
         if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
+        if(a==='segment'){s.segment=v;return;}
         if(a==='cancel'){s.deep=s.confirm=s.bars=false;return;}
         if(a==='deep'||a==='bars'){s.bars=a==='bars';s.deep=a==='deep';return;}
         if(a==='schedule'&&v==='full'){s.confirm=true;return;}

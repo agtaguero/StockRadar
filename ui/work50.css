@@ -213,3 +213,7 @@
 .w50-intro small { font-size:13px; line-height:1.6 }
 .w50-intro .btns { gap:18px }
 #firstState50 { color:#ffc46d; font-size:13px; line-height:1.7; overflow-wrap:anywhere }
+
+.w50-ratio { display:inline-flex; gap:7px; align-items:center; font-variant-numeric:tabular-nums }
+.w50-ratio>span { background:var(--edge,#304059); width:58px; height:6px; border-radius:5px; overflow:hidden }
+.w50-ratio i { display:block; height:100%; background:#709fec }

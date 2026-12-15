@@ -9,7 +9,7 @@ from test_cloud50 import SYMBOLS
 from test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
 
 import main
-from radar import core, dossier50, feeds, market50, research50, timing
+from radar import core, dossier50, feeds, listings50, market50, research50, timing
 
 STOCKS = {c: "示例股票" + c for c in SYMBOLS}
 STOCKS.update({S: "贵州茅台", P: "平安银行", "600000": "浦发银行", "600010": "包钢股份"})
@@ -17,7 +17,17 @@ DEPTH = {
     side: [dict(price=round(10.3 + sign * (i + 1) / 100, 2), qty=1100 * (i + 1)) for i in range(5)]
     for side, sign in (("bids", -1), ("asks", 1))
 }
-PUBLIC = dict(names=STOCKS, day=DATE, complete=True, warning="", source="新浪全 A 清单")
+PUBLIC = dict(
+    names=STOCKS,
+    day=DATE,
+    complete=True,
+    warning="",
+    source=listings50.SOURCE,
+    profiles={
+        S: dict(industry="制造业", listed="2001-08-27"),
+        P: dict(industry="J 金融业", listed="1991-04-03"),
+    },
+)
 
 
 def market(*args):
@@ -191,6 +201,9 @@ check(q('form[data-inline-home] [name=code]').value==='600010','correct draft');
 await click('[data-cancel-home]');
 await until(()=>!RadarUI.state().jobs.includes('close50'),'daily supplement');
 await open('review50');await shot('review');check(visible().includes('5,210'),'full close');
+await act('segment','sectors');
+check(visible().includes('J 金融业')&&visible().includes('C 制造业'),'same-day exchange groups');
+q('main [data-do=segment]').scrollIntoView({block:'center'});await shot('groups');
 await open('ideas50');
 for(const k of ['short','swing','long']){
   await act('horizon',k);check(q('.w50-candidate')&&visible().includes('下一步观察'),'live ideas '+k);
@@ -211,7 +224,9 @@ await act('bars');await act('supply','next');
 await until(()=>q('[data-do="stop50"][data-value="studyBars50"]'),'can stop');
 await act('stop50','studyBars50');
 await until(()=>!RadarUI.state().jobs.includes('studyBars50')&&visible().includes('已停止'),'cancel download');
-await open('review50');await act('schedule','off');
+await open('review50');
+check(visible().includes('持仓手工修改')&&visible().includes('当日操作'),'personal close');
+await act('schedule','off');
 check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
 """,
         prepare=offline_libraries,

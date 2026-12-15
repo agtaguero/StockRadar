@@ -15,6 +15,7 @@ from . import (
     mood,
     observations50,
     quality30,
+    recap50,
     recommend50,
     research50,
     sources17,
@@ -134,7 +135,12 @@ def breadth(qs):
 def portfolio(db, qs, watch, day):
     holdings = []
     missing = []
-    changed = {c for (c,) in db.execute("SELECT DISTINCT code FROM change35 WHERE time>=?", (day,))}
+    changed = {
+        c
+        for (c,) in db.execute(
+            "SELECT DISTINCT code FROM change35 WHERE time>=? AND time<?", (day, day + " 24:00:00")
+        )
+    }
     later = {
         c for (c,) in db.execute("SELECT DISTINCT code FROM change35 WHERE time>?", (day + " 15:00:00",))
     }
@@ -257,12 +263,16 @@ def _recent_bars(path, quotes, series, day, token, progress, on_bars):
 def _local(db, frame, t, day, simulated, cfg, token):
     got, conflicts = _eod(db, frame, t, day, simulated)
     check(token)
-    watch = dict(db.execute("SELECT code,group_name FROM watch"))
+    # The user's watchlist, manual changes and active ledger batches must describe one snapshot.
+    with db:
+        db.execute("BEGIN")
+        watch = dict(db.execute("SELECT code,group_name FROM watch"))
+        user = portfolio(db, got, watch, day)
+        user["activity"] = recap50.activity(db, got, day)
     blocked = {c for c, v in watch.items() if v == "黑名单"}
     clock = datetime.fromisoformat(day + " 15:00:00")
     halted = quality30.trading_halts(db, list(got), clock)
     eligible, excluded = recommend50.universe(got, cfg, blocked, halted)
-    user = portfolio(db, got, watch, day)
     finance = {}
     if simulated:
         for r in finance28._samples():
@@ -321,6 +331,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         got, conflicts, eligible, excluded, user, finance, series, flows = _local(
             db, frame, t, day, simulated, cfg, token
         )
+        segments = recap50.segments(db, got, day, simulated)
     check(token)
     coverage = breadth(got)
     supplemental = []
@@ -364,6 +375,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         online=online,
         market=coverage,
         personal=user,
+        segments=segments,
         groups=groups,
         coverage=scope,
         method=1,

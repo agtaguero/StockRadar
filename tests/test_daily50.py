@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import (
+    broker37,
     core,
     daily50,
     demo,
@@ -18,6 +19,7 @@ from radar import (
     funds28,
     listings50,
     market50,
+    recap50,
     recommend50,
     research50,
     timing,
@@ -318,6 +320,93 @@ class App(unittest.TestCase):
         return daily50.calculate(
             self.path, frame or {}, self.core.config, self.now, False, False, Event(), lambda _: None
         )
+
+    def test_board_and_exchange_categories_use_only_matching_day(self):
+        quotes = [quote(), quote(P, 9.80), quote("302132", 10), quote("688001", 10.4), quote(INDEX)]
+        directory = dict(
+            day=DATE,
+            complete=True,
+            source=listings50.SOURCE,
+            profiles={
+                S: dict(industry="金融业", listed="2000-01-01"),
+                P: dict(industry="J 金融业", listed=DATE),
+                "688001": dict(industry="制造业", listed="2026-12-15"),
+                "302132": dict(industry="另外口径", listed="2020-12-01"),
+            },
+        )
+        market50.save(self.db, "directory", directory)
+        r, got, _ = self.calculate(snapshot(*quotes))
+        seg = r["segments"]
+        self.assertEqual(seg["matched"], 2)
+        self.assertEqual(len(seg["boards"]), 4)
+        self.assertEqual(seg["boards"][0]["name"], "科创板")
+        self.assertEqual(
+            seg["sectors"],
+            [dict(name="J 金融业", n=2, up=1, down=1, flat=0, ratio=50.0, median=0.5, amountYi=16.0)],
+        )
+        self.assertFalse(recap50.segments(self.db, got, DATE, True)["matched"])
+        for extra in (
+            dict(day="2026-12-15"),
+            dict(day="2026-12-11"),
+            dict(complete=False),
+            dict(source="其他"),
+        ):
+            market50.save(self.db, "directory", dict(directory, **extra))
+            self.assertFalse(recap50.segments(self.db, got, DATE, False)["sectors"])
+
+    def test_statement_and_edits_are_isolated_and_signed_at_close(self):
+        records = [
+            dict(side="deposit", amount="15000"),
+            dict(code=S, side="buy", price="10.10", qty=100, fee="5"),
+            dict(code=S, side="buy", price="10.20", qty=200),
+            dict(code=P, side="sell", price="10.32", qty=200, fee="6.2"),
+            dict(code=P, side="buy", price=10, qty=300, date="2026-12-11", name=DATE),
+            dict(code=S, side="buy", price=10, qty=1000),
+        ]
+        self.db.execute("INSERT INTO batches37 VALUES(1,'import',?,6,'')", (stamp(D),))
+        for i, row in enumerate(records):
+            x = broker37.normalize(
+                dict(dict(date=DATE, time="11:00:00", ref="个人流水号", strategy="私人策略"), **row), D
+            )
+            self.db.execute(
+                "INSERT INTO fills37(batch,signature,body,active) VALUES (1,?,?,?)",
+                (str(i), dump(x), int(i != 5)),
+            )
+        self.core.db.position(S, 7.77, 1200, stamp=DATE + " 11:31:00")
+        self.core.db.position(S, 7.71, 1400, stamp=DATE + " 14:12:00")
+        frame = snapshot(quote(), quote(P))
+        daily, bars, _ = self.calculate(frame)
+        p = daily["personal"]
+        self.assertIsNone(p["dayPnl"])
+        a = p["activity"]
+        self.assertEqual(
+            [a[k] for k in ("trades", "other", "unknown", "buy", "sell", "fees")],
+            [3, 1, 1, 3050, 2064, 11.2],
+        )
+        self.assertEqual([o["diff"] for o in a["rows"]], [40, 4])
+        self.assertEqual(a["edits"]["rows"], [dict(code=S, time="14:12:00", old=0, qty=1400, count=2)])
+        self.assertNotIn("私人策略", dump(daily))
+        self.assertNotIn("个人流水号", dump(daily))
+        daily50.record(self.db, daily, bars)
+        self.db.execute("UPDATE fills37 SET active=0")
+        self.db.commit()
+        again, _, _ = self.calculate(frame)
+        self.assertEqual(again["personal"]["activity"]["trades"], 0)
+        self.assertEqual(daily50.page(self.db)["report"]["personal"]["activity"], a)
+
+    def test_unobserved_trades_and_ex_dividend_are_not_scored(self):
+        row = dict(time="09:25:00", hasTime=True, side="buy", gross=100000, price=10, qty=100)
+        for q, trade in (
+            (None, row),
+            (quote(exRight=True), row),
+            (quote(), dict(row, hasTime=False)),
+            (quote(), dict(row, time="15:05:00")),
+            (quote(), dict(row, time="12:30:00")),
+            (quote(), dict(row, price=18)),
+        ):
+            self.assertIsInstance(recap50._gap(q, trade), str)
+        self.assertEqual(recap50._gap(quote(), row), 3000)
+        self.assertEqual(recap50._gap(quote(), dict(row, side="sell")), -3000)
 
     def test_daily_automatic_at_close_no_duplicate_and_after_reopen(self):
         self.seed()

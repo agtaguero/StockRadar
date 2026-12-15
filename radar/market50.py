@@ -383,8 +383,8 @@ def entry(name, q, initial=None, *, profile=None):
     change = pct(q) if valid(q) else None
     label = normal(name)
     if profile:
-        alias = normal(profile["name"]).replace(" ", "")
-        label = "\n".join((label, alias, normal(profile["full"])))
+        alias = normal(profile.get("name")).replace(" ", "")
+        label = "\n".join((label, alias, normal(profile.get("full"))))
     return (name, label, initial or initials(name).replace(" ", ""), q, change)
 
 
