@@ -33,6 +33,18 @@ FIELDS = {
     "institution": {"institution": ("机构合计占流通股(%)", "FREESHARES_RATIO")},
     "forecast": {"forecast": ("预告内容", "PREDICT_CONTENT")},
 }
+# Optional public-only cells. They share the filing's revision and never change CSV v2.8.
+REPORT_AMOUNTS = {
+    "revenue": ("营业总收入(元)", "TOTALOPERATEREVE"),
+    "parentProfit": ("归母净利润(元)", "PARENTNETPROFIT"),
+    "coreProfit": ("扣非归母净利润(元)", "KCFJCXSYJLR"),
+}
+REPORT_EXTRA = {
+    **REPORT_AMOUNTS,
+    "coreGrowth": ("扣非归母净利润同比(%)", "KCFJCXSYJLRTZ"),
+    "basicEps": ("基本每股收益(元)", "EPSJB"),
+    "bookPerShare": ("每股净资产(元)", "BPS"),
+}
 REPORTS = {
     "report": ("RPT_F10_FINANCE_MAINFINADATA", "REPORT_DATE"),
     "value": ("RPT_VALUEANALYSIS_DET", "TRADE_DATE"),
@@ -119,7 +131,7 @@ def _number(key, value):
         raise ValueError("机构占比应在 0 至 100 之间")
     if key == "debt" and n < 0:
         raise ValueError("资产负债率不能为负")
-    if key != "cashflow" and abs(n) > 1e9:
+    if key != "cashflow" and key not in REPORT_AMOUNTS and abs(n) > 1e9:
         raise ValueError("比例或倍数超出范围")
     return n
 
@@ -227,6 +239,21 @@ def _read(kind, query, size):
     return rows
 
 
+def supplement(row):
+    """A missing optional cell must not drop a valid statement or borrow another revision."""
+    if row.get("kind") != "report" or row.get("source") != "东方财富":
+        return {}
+    values = {}
+    for key in REPORT_EXTRA:
+        if type(row.get(key)) not in (float, int):
+            continue
+        try:
+            values[key] = _number(key, row[key])
+        except (ValueError, OverflowError):
+            continue
+    return values
+
+
 def _public(kind, row, observed):
     if kind == "report" and row.get("CURRENCY") != "CNY":
         raise ValueError("缺少人民币口径")
@@ -238,7 +265,7 @@ def _public(kind, row, observed):
     fields = {k: row.get(v[1]) for k, v in FIELDS[kind].items()}
     if kind == "forecast" and fields["forecast"]:
         fields["forecast"] = " ".join(fields["forecast"].split())[:600]
-    return _record(
+    record = _record(
         kind,
         row["SECURITY_CODE"],
         row["SECURITY_NAME_ABBR"],
@@ -248,6 +275,15 @@ def _public(kind, row, observed):
         observed,
         fields,
     )
+    if kind == "report":
+        for k, (_, column) in REPORT_EXTRA.items():
+            try:
+                value = _number(k, row.get(column))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if value is not None:
+                record[k] = value
+    return record
 
 
 def versions(rows):

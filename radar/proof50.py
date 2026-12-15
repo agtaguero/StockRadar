@@ -11,11 +11,12 @@ import unicodedata
 from decimal import Decimal
 from statistics import median
 
-from . import depth50
+from . import depth50, research50
 
 # The original unit of each field remains authoritative even when a label is abbreviated.
 DATES = {
     **dict.fromkeys(("pct5", "pct20", "ma20", "volRatio", "drawdown60"), "seriesDay"),
+    **dict.fromkeys(research50.DISCLOSURE_UNITS, "reportDay"),
     **dict.fromkeys(("notices7", "earnings7", "caution7"), "noticeAt"),
     **dict.fromkeys(
         ("roe", "margin", "debt", "profitGrowth", "revenueGrowth", "operatingCashYi"), "reportDay"
@@ -57,6 +58,7 @@ COMPARABLE = frozenset(
         "margin",
         "debt",
         "profitGrowth",
+        "coreGrowth",
         "revenueGrowth",
     )
 )
@@ -78,6 +80,7 @@ PERCENTS = frozenset(
         "margin",
         "debt",
         "profitGrowth",
+        "coreGrowth",
         "revenueGrowth",
         "pnlPct",
         "sinceLastPct",
@@ -96,6 +99,11 @@ MONEY = dict(
     amountYi=10**8,
     capYi=10**8,
     operatingCashYi=10**8,
+    revenueYi=10**8,
+    parentProfitYi=10**8,
+    coreProfitYi=10**8,
+    basicEps=1,
+    bookPerShare=1,
     flowWan=10**4,
     liveMainWan=10**4,
     liveBigWan=10**4,
@@ -174,13 +182,34 @@ LABELS = {
     "roe": ("净资产收益率", "加权roe", "roe"),
     "margin": ("毛利率",),
     "debt": ("负债率", "资产负债率"),
-    "profitGrowth": ("归母利润同比", "净利润同比", "归母净利润同比"),
-    "revenueGrowth": ("营收同比", "营业收入同比"),
+    "profitGrowth": (
+        "归母利润同比",
+        "净利润同比",
+        "归母净利润同比",
+        "归母净利润增长率",
+        "归母净利同比",
+        "归母净利增长率",
+    ),
+    "revenueGrowth": ("营收同比", "营业收入同比", "营业总收入同比", "营收增长率", "营业总收入增长率"),
+    "revenueYi": ("营收", "营业总收入"),
+    "parentProfitYi": ("归母净利润", "归母净利", "归母利润"),
+    "coreProfitYi": ("扣非归母净利润", "扣非净利润", "扣非归母净利", "扣非净利"),
+    "coreGrowth": (
+        "扣非归母净利润同比",
+        "扣非净利润同比",
+        "扣非净利同比",
+        "扣非归母净利同比",
+        "扣非归母净利润增长率",
+        "扣非净利润增长率",
+    ),
+    "basicEps": ("基本每股收益", "基本eps"),
+    "bookPerShare": ("每股净资产",),
     "operatingCashYi": ("经营现金流净额",),
     "pnlPct": ("浮盈", "浮亏", "浮动盈亏率"),
     "pe": ("市盈率ttm", "pe(ttm)", "滚动市盈率"),
     "pb": ("市净率mrq", "pb(mrq)"),
 }
+GROWTH = {"parentProfitYi": "profitGrowth", "coreProfitYi": "coreGrowth", "revenueYi": "revenueGrowth"}
 KEYS = {alias: (key,) for key, names in LABELS.items() for alias in names}
 KEYS.update({key.lower(): (key,) for key in LABELS})
 KEYS.update(
@@ -193,7 +222,7 @@ KEYS.update(
 )
 LABEL = "|".join(re.escape(key) for key in sorted(KEYS, key=len, reverse=True))
 AMOUNT = re.compile(
-    rf"(?<![a-z0-9])(?P<key>{LABEL})(?:为|是|约为|约|达|:|=|增长|下降)?"
+    rf"(?<![a-z0-9])(?P<key>{LABEL})(?P<verb>为|是|约为|约|达|:|=|增长|下降|下滑|减少)?"
     r"(?P<value>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
     r"(?P<unit>亿元|万元|元|万股|亿股|股|万手|亿手|手|亿|万|%|倍|个百分点)?(?![\d.])"
 )
@@ -307,12 +336,19 @@ def verify(why, row, basis, units):
             continue
         checked.add(match.start())
         fields = _fields(key, prefix, row, basis)
+        # 营收增长7% refers to the growth field. A change in yuan isn't the reported total.
+        if fields[0] in GROWTH and match["verb"] in ("增长", "下降", "下滑", "减少"):
+            fields = (GROWTH[fields[0]],)
         supplied = [field for field in fields if _number(row.get(field))]
         if not supplied:
             raise ValueError(f"{code} 个股理由缺少 {units[fields[0]]} 的数据证据")
         candidates = [field for field in supplied if field in basis] or supplied
         number = Decimal(match["value"].replace(",", ""))
-        if key.endswith(("跌幅", "下跌", "净流出", "低开", "浮亏")) or "下降" in match[0]:
+        if key.endswith(("跌幅", "下跌", "净流出", "低开", "浮亏")) or match["verb"] in (
+            "下降",
+            "下滑",
+            "减少",
+        ):
             number = -abs(number)
         if not any(_matches(field, row, number, match["unit"]) for field in candidates):
             raise ValueError(f"{code} 个股理由的 {units[candidates[0]]} 与本次数据证据不符")

@@ -35,7 +35,9 @@
       ['毛利率',r=>percent(r.finance.metrics.margin)],['风险与缺项',r=>note(r.flags.join(' · ')||'暂无标记')],
       ['操作',r=>r.quote.price?watch(r.code):go('profile50','查看资料','link',{code:r.code})]
     ];
-    return entries.map(([k,get])=>[e(k),...d.items.map(get)]);
+    const rows=entries.map(([k,get])=>[e(k),...d.items.map(get)]);
+    rows.splice(-2,0,...Work50.reportValues(d.items.map(r=>r.finance.figures)));
+    return rows;
   }
   function compare(d){
     const stocks=d.items.map(r=>`<th scope="col">${name(r)}</th>`).join('');
@@ -171,13 +173,31 @@
         evidence(d,'bars'),tabs('span',{minute:'分时',d20:'20 日',d60:'60 日',d120:'120 日'},minute?'minute':'d'+s.span),'w50')}
       ${block('五档盘口',`<div id="book50">${book(d.quote)}</div>`+evidence(d,'quote'),d.quote.price?direct('minute18',d.code,'分钟 K'):'','w50')}</div>`+sectorComparison(d);
   }
+  function filingFigures(f){
+    const rows=f.trend.filter(r=>r.source==='东方财富');
+    const columns=items=>{
+      const extra=Work50.reportValues(items);
+      if(!extra.length)return '';
+      const dates=items.map(r=>e(r.period)),disclosure=['披露日',...items.map(r=>e(r.notice||'—'))];
+      return table(['指标',...dates],[...extra,disclosure]);
+    };
+    const recent=columns(rows.slice(0,5));
+    const earlier=[5,9].map(i=>columns(rows.slice(i,i+4))).join('');
+    if(!recent&&!earlier)return '';
+    return Work50.profitContext(f.figures)+`<details class="w50-evidence w50-figures">
+      <summary>营收、归母与扣非净利润、每股指标　<small>公开财报 ${rows.length} 期</small></summary>
+      <div class="w50-v">${recent}
+      ${earlier&&recent?`<details><summary>更早的财报原值</summary>${earlier}</details>`:earlier}
+      ${note('东方财富 · 人民币。每股净资产取期末值。收入、利润和每股收益为年初起累计。悬停查看原数，横线代表缺项。')}</div></details>`;
+  }
   function financial(d){
     const f=d.finance,m=f.metrics,l=f.latest,p=f.peers;
     return block('经营与盈利能力',note(source(l.report))+
       pairs([['加权 ROE',percent(m.roe)],['营收同比',delta(m.revenueGrowth)],['归母净利同比',delta(m.profitGrowth)],['资产负债率',percent(m.debt)],
         ['经营现金流 / 亿',yi(m.cashflow)],['毛利率',percent(m.margin)],['毛利率同比',delta(m.marginChange,' 个百分点')]])+
+      filingFigures(f)+
       table(['报告期','披露日期','加权 ROE','营收同比','归母净利同比','毛利率','经营现金流 / 亿','来源'],
-        f.trend.map(r=>[e(r.period),e(r.notice||'—'),percent(r.roe),delta(r.revenueGrowth),delta(r.profitGrowth),percent(r.margin),yi(r.cashflow),e(r.source)]),'暂无已披露财报')+
+        f.trend.slice(0,5).map(r=>[e(r.period),e(r.notice||'—'),percent(r.roe),delta(r.revenueGrowth),delta(r.profitGrowth),percent(r.margin),yi(r.cashflow),e(r.source)]),'暂无已披露财报')+
       note('财报为年初至报告期末累计，ROE 未年化。')+evidence(d,'finance'),go('finance28','财务明细','link',{code:d.code}),'w50')+
       block('同行估值'+(l.value.industry?' · '+l.value.industry:''),note(source(l.value,'估值日'))+
         table(['指标','本股','同行中位','本股分位','可比公司'],['pe','pb'].map(k=>[k==='pe'?'PE · TTM':'PB · MRQ',

@@ -328,7 +328,10 @@ def _detail(row):
             label = LABELS[k]
             parts.append(f"{label[:-1]} {row[k]:,}{label[-1]}")
     else:
-        for k, (label, _) in statements28.FIELDS[kind].items():
+        fields = statements28.FIELDS[kind]
+        if kind == "report":
+            fields = {**fields, **statements28.REPORT_EXTRA}
+        for k, (label, _) in fields.items():
             value = row.get(k)
             if value is not None:
                 if isinstance(value, (float, int)):

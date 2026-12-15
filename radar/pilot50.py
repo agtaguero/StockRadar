@@ -85,6 +85,7 @@ PEERS = ("pePeerCount", "pePeerMedian", "pePercentile", "pbPeerCount", "pbPeerMe
 EXTRA = (
     *SERIES,
     *PEERS,
+    *research50.DISCLOSURE_UNITS,
     "flowWan",
     "roe",
     "profitGrowth",
@@ -131,6 +132,7 @@ UNITS = {
     "pnlPct": "模拟浮盈亏（%）",
     "revenueGrowth": "营收同比（%）",
     "operatingCashYi": "经营现金流净额（亿元）",
+    **research50.DISCLOSURE_UNITS,
     "margin": "毛利率（%）",
     "notices7": "近 10 份公告中 7 日内样本数",
     "caution7": "上述样本风险相关词命中数",
@@ -199,6 +201,7 @@ _DECIDE = SAFETY + (
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
     '[{"code":"六位代码","side":"buy","amount":10000,{qty}"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
+    "reportPublished 是财报披露日。财报收入、利润、每股收益和现金流为年初起累计值，不能当成单季或年化值。区分归母和扣非归母净利润。"
     "有 bid1 时附上 at 时刻五档摘要。spreadYuan 为卖一减买一。imbalance5 为买卖挂单差除以总挂单量的百分比。"
     "免费挂单数量可能按手取整，也可能撤销，不能据此推断资金流向或保证成交。引用盘口时要在 basis 中列出该项，且同时引用至少一项非盘口证据。"
     "flowWan 为东方财富按成交单规模估算的上一交易日主力净额，不能当作当日实时资金。"
@@ -554,6 +557,7 @@ def _execution_facts(row, q, state):
 def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
+        tuple(research50.DISCLOSURE_UNITS),
         tuple(depth50.UNITS),
         ("entryChecks",),
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),

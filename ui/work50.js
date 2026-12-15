@@ -3,6 +3,25 @@
   'use strict';
   const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,table,register}=window.Studio;
   const fmt=v=>v==null?'—':n(v,0);
+  function reportValues(rows){
+    const amounts=[['revenue','营业总收入 / 亿'],['parentProfit','归母净利润 / 亿'],['coreProfit','扣非归母净利润 / 亿']];
+    const fields=amounts.concat([['coreGrowth','扣非净利同比'],['basicEps','基本每股收益 / 元'],['bookPerShare','每股净资产 / 元']]);
+    const has=(r,k)=>Number.isFinite(r?.[k]);
+    const cell=(r,k)=>{
+      if(!has(r,k))return '—';
+      const v=r[k],amount=amounts.some(([key])=>key===k),val=amount?v/1e8:v;
+      const precision=!v||Math.abs(val)>=.01?2:Math.min(12,1-Math.floor(Math.log10(Math.abs(val))));
+      const show=n(val,precision)+(k==='coreGrowth'?'%':'');
+      return `<span title="${e(v)}${k==='coreGrowth'?'%':' 元'}">${show}</span>`;
+    };
+    return fields.filter(([k])=>rows.some(r=>has(r,k))).map(([k,label])=>[label,...rows.map(r=>cell(r,k))]);
+  }
+  function profitContext(r){
+    if(!Number.isFinite(r?.parentProfit)||!Number.isFinite(r?.coreProfit))return '';
+    if(r.parentProfit>0&&r.coreProfit<0)return warn('归母净利润为正，扣除非经常性损益后为负。请核对本期非经常性损益明细。');
+    if(r.parentProfit<0&&r.coreProfit>0)return warn('归母净利润为负，扣除非经常性损益后为正。请核对本期非经常性损益明细。');
+    return '';
+  }
   const icon=(s,size=18)=>api().icon(s,size);
   const head=(symbol,title,sub,actions='')=>`<div class="w50-head">
     <span class="w50-sign">${icon(symbol,23)}</span><div><h2>${e(title)}</h2>${note(sub)}</div>
@@ -133,7 +152,7 @@
     heartbeat=setInterval(refresh,35000);
     return enter();
   }
-  window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
+  window.Work50={reportValues,profitContext,checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};

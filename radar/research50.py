@@ -161,6 +161,17 @@ def flows(db, codes, until, *, public=False):
     return out
 
 
+# The report currency is CNY. The model sees amounts in 100 million yuan.
+DISCLOSURE_UNITS = {
+    "revenueYi": "累计营业总收入（亿元）",
+    "parentProfitYi": "累计归母净利润（亿元）",
+    "coreProfitYi": "累计扣非归母净利润（亿元）",
+    "coreGrowth": "扣非归母净利润同比（%）",
+    "basicEps": "基本每股收益（元）",
+    "bookPerShare": "期末每股净资产（元）",
+}
+
+
 def merge_finance(extras, data, t):
     for code, group in data.items():
         if code not in extras:
@@ -185,8 +196,19 @@ def merge_finance(extras, data, t):
             if row.get(when, "") > r["period"]:
                 continue
             nums = {k: round(r[k], 3) for k in fields if number(r.get(k))}
-            if kind == "report" and number(r.get("cashflow")):
-                nums["operatingCashYi"] = round(r["cashflow"] / 1e8, 4)
+            if kind == "report":
+                if row.get(when) == r["period"] and row.get("reportPublished", "") > r["notice"]:
+                    continue
+                if number(r.get("cashflow")):
+                    nums["operatingCashYi"] = round(r["cashflow"] / 1e8, 4)
+                for key, value in statements28.supplement(r).items():
+                    if key in statements28.REPORT_AMOUNTS:
+                        nums[key + "Yi"] = round(value / 1e8, 10)
+                    else:
+                        nums[key] = round(value, 6)
+                # Never carry a missing amount or ratio across revisions.
+                for k in (*fields, "operatingCashYi", *DISCLOSURE_UNITS, when, "reportPublished"):
+                    row.pop(k, None)
             if nums:
                 if kind == "report":
                     row["reportPublished"] = r["notice"]
@@ -236,6 +258,7 @@ def period_reports(codes, period):
         "NOTICE_DATE",
         "CURRENCY",
         *[field[1] for field in statements28.FIELDS["report"].values()],
+        *[field[1] for field in statements28.REPORT_EXTRA.values()],
     ]
     params = dict(
         reportName=statements28.REPORTS["report"][0],

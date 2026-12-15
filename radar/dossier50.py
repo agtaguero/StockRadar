@@ -460,6 +460,7 @@ def page(core, c, q, directory, *, compare=False):
         flags=list(dict.fromkeys(live["priceFlags"] + flags)),
         infoFlags=flags,
     )
+    figures = statements28.supplement(latest["report"])
     if compare:
         # A cross-stock table needs neither full announcement text nor a per-stock peer scan.
         quote.pop("depth", None)
@@ -467,6 +468,7 @@ def page(core, c, q, directory, *, compare=False):
             **basic,
             finance=dict(
                 metrics=finance["metrics"],
+                figures=figures,
                 latest={k: dict(period=latest[k].get("period")) for k in ("report", "value")},
             ),
         )
@@ -485,7 +487,8 @@ def page(core, c, q, directory, *, compare=False):
         finance=dict(
             metrics=finance["metrics"],
             latest=latest,
-            trend=finance["groups"]["report"][:5],
+            figures=figures,
+            trend=finance["groups"]["report"],
             peers=finance["peers"],
             historical=finance["historical"],
         ),

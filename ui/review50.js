@@ -169,13 +169,15 @@
       ['cashflow','经营现金流 / 亿'],['margin','毛利率'],['debt','资产负债率']];
     const pct=(k,v)=>v==null?'—':k==='cashflow'?n(v/1e8):n(v)+'%';
     const values=metrics.map(([k,label])=>[label,...d.rows.map(r=>pct(k,r[k]))]);
-    values.push(['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(r.source||'—'))]);
+    const extra=Work50.reportValues(d.rows);
+    values.push(...extra,['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(r.source||'—'))]);
     const terms={roe:'加权 ROE',margin:'毛利率',debt:'资产负债率'};
     const diff=Object.entries(d.delta).map(([k,v])=>terms[k]+' '+(v>0?'+':'')+n(v)+' 个百分点').join('　');
     const label=(x,t)=>x.n?t+' '+x.positive+' / '+x.n+' 期':t+' · 缺资料';
     return `<details class="w50-evidence w50-annual"><summary>三年同期财报　${d.n} / 3 期
       <small>${e(label(d.profit,'归母利润增长'))}　${e(label(d.cash,'经营现金流为正'))}</small></summary>
-      <div class="w50-v">${table(['累计口径',...d.rows.map(r=>r.period)],values)}
+      <div class="w50-v">${table([extra.length?'报告期':'累计口径',...d.rows.map(r=>r.period)],values)}
+      ${extra.length?Work50.profitContext(d.rows[0])+note('金额为人民币。每股净资产取期末值。收入、利润、每股收益和现金流为年初起累计。悬停查看原数。'):''}
       ${diff?note('较上年同期　'+diff):''}
       ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
   }

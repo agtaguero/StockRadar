@@ -40,6 +40,7 @@ def _cut(p, day, now):
     for k in KEYS:
         if research50.number(p.get(k)):
             evidence[k] = p[k]
+    evidence.update(statements28.supplement(p))
     return evidence if len(evidence) > 3 else None
 
 

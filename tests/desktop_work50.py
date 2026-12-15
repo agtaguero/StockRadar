@@ -18,6 +18,14 @@ DEPTH = {
     side: [dict(price=round(10.3 + sign * (i + 1) / 100, 2), qty=1100 * (i + 1)) for i in range(5)]
     for side, sign in (("bids", -1), ("asks", 1))
 }
+FIGURES = dict(
+    revenue=235.4e8,
+    parentProfit=15.2e8,
+    coreProfit=-0.3e8,
+    coreGrowth=-115.7,
+    basicEps=0,
+    bookPerShare=7.265,
+)
 PUBLIC = dict(
     names=STOCKS,
     day=DATE,
@@ -45,7 +53,20 @@ def part(k, c, *_):
     if k == "quote":
         return quote(c, name=STOCKS[c], depth=DEPTH)
     if k == "finance":
-        return dict(rows=[report(c)], partial=[])
+        rows = [report(c, **FIGURES)]
+        if c == "601208":
+            for i in range(1, 12):
+                year, quarter = divmod(2026 * 4 + 2 - i, 4)
+                period = f"{year}-" + ("03-31", "06-30", "09-30", "12-31")[quarter]
+                notice = (
+                    f"{year + 1}-03-22"
+                    if quarter == 3
+                    else f"{year}-" + ("04-25", "07-25", "10-25")[quarter]
+                )
+                rows.append(
+                    report(c, period=period, notice=notice, **dict(FIGURES, revenue=(250 - i) * 1e8))
+                )
+        return dict(rows=rows, partial=[])
     if k == "company":
         sleep(0.4)  # several independent bridge messages arrive while the query is being typed
         return dict(
@@ -90,7 +111,8 @@ with ExitStack() as stack:
             research50,
             "period_reports",
             side_effect=lambda codes, period: [
-                report(c, period=period, notice=period[:4] + "-10-25", profitGrowth=2.3) for c in codes
+                report(c, period=period, notice=period[:4] + "-10-25", profitGrowth=2.3, **FIGURES)
+                for c in codes
             ],
         )
     )
@@ -107,7 +129,9 @@ with ExitStack() as stack:
     )
     stack.enter_context(
         patch.object(
-            research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+            research50,
+            "enrich",
+            side_effect=lambda codes, *a, **kw: {c: report(c, **FIGURES) for c in codes},
         )
     )
     run(
@@ -274,6 +298,7 @@ for(const k of ['short','swing','long']){
 }
 await click('.w50-annual summary');
 check(q('.w50-annual').innerText.includes('2024-09-30')&&q('.w50-annual').innerText.includes('3 / 3 期'),'same periods on long candidates');
+check(q('.w50-annual').innerText.includes('扣非归母净利润')&&q('.w50-annual').innerText.includes('扣除非经常性损益后为负'),'same revisions in annual');
 q('.w50-annual').scrollIntoView({block:'center'});await shot('annual');
 check(visible().includes('候选跟踪'),'term observations');
 await act('history');
@@ -359,6 +384,15 @@ check(visible().includes('打开时更新本栏'),'current preference');
 await shot('auto-column');
 await act('kind','report');
 await until(()=>visible().includes('2026-09-30'),'settled finance query');
+await click('main .w50-figures summary');
+const figures=q('.w50-figures');
+check(visible().includes('扣除非经常性损益后为负')&&figures.innerText.includes('-0.30')&&
+  figures.innerText.includes('基本每股收益')&&figures.innerText.includes('0.00')&&
+  figures.querySelector('[title="23540000000 元"]'),'amounts, conflicting signs and zero disclosures');
+figures.scrollIntoView({block:'center'});await shot('figures');
+await click('.w50-figures details summary');
+check(figures.innerText.includes('2023-12-31')&&figures.innerText.includes('2024-03-22')&&
+  figures.querySelectorAll('table').length===3&&figures.innerText.includes('239.00'),'older disclosures in place');
 await toggleColumn('no');
 await open('profile50',{code:'601209',kind:'trend'});
 await delay(950);
