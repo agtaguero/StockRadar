@@ -3,6 +3,8 @@
 QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_transport50.py --days 5 --speed 24
 Add --rebalance to repeat the same round trip with staged entries and partial exits.
 Add --outages to inject a 429 and an unsupported trade justification each day.
+Alternatively, use --slow to delay valid replies, including one timeout per day.
+--slow --speed 1 --days 1 uses the real 90-second client deadline.
 Add --encrypted to exercise an encrypted profile and verify persisted results.
 All market observations, generated decisions, credentials and reported token counts are fixtures.
 The timer, Qt renderer, model client, message framing, scheduling and ledger are the real components.
@@ -32,6 +34,7 @@ class Stub(Reply):
 
     def do_POST(self):
         trial = self.server.trial
+        self.late = False
         try:
             assert self.path == PATH and self.client_address[0] == HOST
             assert self.headers.get("Authorization") == "Bearer " + SECRET
@@ -40,8 +43,11 @@ class Stub(Reply):
             assert 0 < length < 320000
             raw = self.rfile.read(length)
             assert len(raw) == length and PRIVATE.encode() not in raw and SECRET.encode() not in raw
-            answer = trial.answer(json.loads(raw.decode()))
+            request = json.loads(raw.decode())
+            answer = trial.answer(request)
             trial.bytes_sent += length
+            if trial.slow:
+                self.late = trial.delay_reply(request, answer)
             if answer is None:
                 self.send_response(429)
                 self.send_header("Content-Length", "0")
@@ -68,6 +74,10 @@ class Stub(Reply):
                 self.end_headers()
                 self.wfile.write(outgoing)
         except Exception as exc:
+            if self.late and isinstance(exc, OSError):
+                # A client that stopped waiting can already have closed this TLS socket.
+                self.close_connection = True
+                return
             trial.problem = (
                 f"local TLS fixture failed at request {sum(trial.counts.values())}: {type(exc).__name__}"
             )
@@ -76,7 +86,7 @@ class Stub(Reply):
 
 
 class Wired(Trial):
-    def __init__(self, speed, days, rebalance=False, outages=False):
+    def __init__(self, speed, days, rebalance=False, outages=False, slow=False):
         super().__init__(speed, days)
         self.rebalance = rebalance
         self.plan.update(rebalance=int(rebalance))
@@ -87,10 +97,35 @@ class Wired(Trial):
         self.entries = {}
         self.checked = Counter()
         self.outages = outages
+        self.slow = slow
         self.faults = {}
         if outages:
             self.expected_errors = 2
             self.missing_bills = 1
+        if slow:
+            self.expected_errors = self.missing_bills = 1
+
+    def delay_reply(self, request, answer):
+        data = json.loads(request["messages"][1]["content"])
+        day = str(self.now().date())
+        if "part" in data:
+            self.delay(12 + 4 * (data["part"] % 6))
+            return False
+        first = data["rows"][0]["at"]
+        if day not in self.faults:
+            response = json.loads(answer["choices"][0]["message"]["content"])
+            assert response["orders"]
+            self.faults[day] = dict(first=first, number=sum(self.counts.values()), sent=data["now"])
+            self.delay(102)
+            print("delayed order sent after deadline", self.now(), flush=True)
+            return True
+        row = self.faults[day]
+        if "retried" not in row:
+            assert first > row["first"] and "formatReminder" not in data
+            row["retried"] = data["now"]
+            print("new observation after timeout", row, flush=True)
+        self.delay(10 + 6 * (self.model.calls % 7))
+        return False
 
     def inject(self, data, day, stage):
         """Fail one batch and the first decision, then verify the next eligible request."""
@@ -229,6 +264,9 @@ class Wired(Trial):
     def fake_services(self, stack):
         connect, self.wire = socket.create_connection, transport29.chat
         super().fake_services(stack)
+        if self.slow and self.speed != 1:
+            # Simulated time and wall-clock HTTP deadlines must progress together.
+            stack.enter_context(patch.object(transport29, "_TIMEOUT", transport29._TIMEOUT / self.speed))
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         server = stack.enter_context(HTTPServer((HOST, 0), Stub))
         server.trial = self
@@ -262,6 +300,11 @@ class Wired(Trial):
                 assert self.counts[day["day"]] == day["calls"] == day["reports"] + self.missing_bills
                 assert day["inputTokens"] == 30000 * day["reports"]
                 assert day["outputTokens"] == 500 * day["reports"]
+                if self.slow:
+                    late = self.faults[day["day"]]
+                    assert late["sent"] < late["retried"]
+                    assert all(t["decision"] != late["number"] for t in session["book"]["trades"])
+                    assert "lastFailure" not in day and day["errors"] == 1
                 if self.outages:
                     record = self.faults[day["day"]]
                     assert record["corrected"] >= 90 and record["retried"] >= 180
@@ -302,10 +345,12 @@ if __name__ == "__main__":
     parser.add_argument("--speed", type=int, default=24, choices=range(1, 61))
     parser.add_argument("--days", type=int, default=5, choices=(1, 2, 5))
     parser.add_argument("--rebalance", action="store_true")
-    parser.add_argument("--outages", action="store_true")
+    fault = parser.add_mutually_exclusive_group()
+    fault.add_argument("--outages", action="store_true")
+    fault.add_argument("--slow", action="store_true")
     parser.add_argument("--encrypted", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Wired(args.speed, args.days, args.rebalance, args.outages).run(
+        Wired(args.speed, args.days, args.rebalance, args.outages, args.slow).run(
             Path(tmp), encrypted=args.encrypted
         )
