@@ -162,6 +162,7 @@ class Desk:
         self.viewport = 0
         self.sections = {}
         self.section_code = ""
+        self.wanted = ()
         self.section_quote = {}
         self.queued_bars = []
         self.added = 0
@@ -341,9 +342,16 @@ class Desk:
         return sum(stock(c) and daily50._close(q, day, t, False) for c, q in self.b.core.q.items())
 
     def _quote(self, c):
-        q = _merge(self.frame.get("quotes", {}).get(c, {}), self.b.core.q.get(c, {}))
-        q = _merge(q, self.prices.get(c, {}))
-        direct = self.section_quote
+        frame = self.frame.get("quotes", {}).get(c, {})
+        local = self.b.core.q.get(c, {})
+        recent = self.prices.get(c, {})
+        direct = self.section_quote if self.section_quote.get("code") == c else {}
+        q = _merge(_merge(frame, local), recent)
+        if q and any(
+            r.get("time") == q.get("time") and r.get("price") != q.get("price") and market50.valid(r)
+            for r in (frame, local, recent, direct)
+        ):
+            return dict(q, priceConflict=True)
         if (
             direct.get("code") == c
             and direct.get("price") == q.get("price")
@@ -358,6 +366,8 @@ class Desk:
         if self.simulated and c not in self.b.core.q:
             raise ValueError("演示库没有这只股票")
         q = self._quote(c)
+        if q.get("priceConflict") or dossier50.price_conflict(self.db, c, q.get("time")):
+            raise ValueError("同秒报价冲突，请等下一笔报价后再试")
         if not market50.valid(q):
             raise ValueError("暂缺有效报价，请先在个股资料中更新行情")
         if not self.simulated and q is not self.b.core.q.get(c):
@@ -509,16 +519,24 @@ class Desk:
             if self.simulated:
                 raise ValueError("请在联网行情中更新")
             c = statements28.code_of(x.get("code"))
-            quick = x.get("quick") is True
+            group = "quick" if x.get("quick") is True else x.get("group", "all")
+            if not isinstance(group, str) or group not in dossier50.GROUPS:
+                raise ValueError("请选择要更新的个股资料")
             self._cancel(DETAIL)
+            if c != self.section_code:
+                self.sections = {}
+                self.section_quote = {}
+            else:
+                self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
             self.section_code = c
             self.queued_bars = []
-            self.sections = {k: "请求中" for k in (["quote"] if quick else dossier50.SECTIONS)}
+            self.wanted = dossier50.GROUPS[group]
+            self.sections.update({k: "请求中" for k in self.wanted})
             t = timing.now()
             self._run(
                 DETAIL,
                 f"{c} · 连接公开数据源",
-                lambda token, post: dossier50.download(c, t, token, post, quick=quick),
+                lambda token, post: dossier50.download(c, t, token, post, group=group),
             )
         elif op == "deepenBars50":
             scope = x.get("scope")
@@ -552,23 +570,25 @@ class Desk:
 
     def _section(self, arg):
         k, data, error = arg
+        if k not in self.wanted:
+            return
         c = self.section_code
         if error:
             self.sections[k] = error
         else:
             try:
-                if k == "quote":
-                    self.section_quote = data
                 if k == "bars" and self.sections.get("quote") == "请求中":
                     self.queued_bars = data
                 self.sections[k] = dossier50.save(self.b.core, c, k, data)
+                if k == "quote":
+                    self.section_quote = data
                 if k == "quote" and self.queued_bars:
                     self.sections["bars"] = dossier50.save(self.b.core, c, "bars", self.queued_bars)
                     self.queued_bars = []
             except (KeyError, TypeError, ValueError, RuntimeError):
                 self.sections[k] = "资料未通过校验"
-        n = sum(v != "请求中" for v in self.sections.values())
-        self.progress[DETAIL] = f"{c} · {n}/{len(self.sections)} · {dossier50.SECTIONS[k]}"
+        n = sum(self.sections[k] != "请求中" for k in self.wanted)
+        self.progress[DETAIL] = f"{c} · {n}/{len(self.wanted)} · {dossier50.SECTIONS[k]}"
         self._send(profileChanged50=c, section50=k)
 
     def _received_frame(self, arg):

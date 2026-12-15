@@ -355,7 +355,11 @@ def page(indexed, x, t, *, latest, demo=False):
                 rankedAt=original.get("time", ""),
                 change=pct(q) if q else None,
                 board=classify(c),
-                quality=timing.quality(q, t, "demo" if demo else "live") if q else "无报价",
+                quality="报价冲突"
+                if q.get("priceConflict")
+                else timing.quality(q, t, "demo" if demo else "live")
+                if q
+                else "无报价",
             )
         )
     return dict(total=len(rows), page=at, pages=pages, rows=out)

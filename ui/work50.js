@@ -91,9 +91,9 @@
     return true;
   }
   const ticker=r=>{
-    const stale=['已过期','日期未知','无报价'].includes(r.quality);
+    const stale=['已过期','日期未知','无报价','报价冲突'].includes(r.quality);
     const hint=r.time?[r.source||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
-    const time=stale&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
+    const time=stale&&r.quality==='已过期'&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
     return `<span class="w50-price ${stale?'dim':''}" title="${e(hint)}">${n(r.price)}</span>`+
       `<small title="${e(hint)}" class="${stale?'gold':'dim'}">${e(time)}</small>`;
   };

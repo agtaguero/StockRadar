@@ -175,6 +175,8 @@ check(!q('.w50-news img')&&!q('.w50-copy script')&&visible().includes('<img src=
 check(q('main [data-do=detailSource]')&&q('main [data-do=sourcePDF]'),'fixed verified links');
 await shot('company');
 await act('detailSource');await act('sourcePDF');
+await act('section','news');await until(()=>!RadarUI.state().jobs.includes('detail50'),'targeted refresh');
+await until(()=>q('main [data-do=sourcePDF]'),'public source after refresh');
 enter('term','浦发');await submit('lookup');check(visible().includes('浦发银行'),'lookup in full list');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 const top=q('#query');top.focus();field('#query','payh');

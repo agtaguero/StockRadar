@@ -44,11 +44,11 @@
       btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
     const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+
       direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):'';
-    const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误/.test(v)?'wait':'')).join('');
+    const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
     const trace=state?`<details class="w50-sources" ${active?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
     return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
       line(`<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}
-        ${status(badge||'待更新',/过期|未知/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`,shortcuts)+
+        ${status(badge||'待更新',/过期|未知|冲突/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`,shortcuts)+
       pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],['成交额 / 亿',yi(q.amount)],
         ['成交量 / 万股',q.volume==null?'—':n(q.volume/1e4)],['换手率',percent(q.turnoverPct)],['流通市值 / 亿',n(q.floatCapYi)],
         ['总市值 / 亿',n(q.capYi)],['报价 PE / PB',n(q.peHint)+' / '+n(q.pbHint)]])+
@@ -139,7 +139,8 @@
     if(!d.code)return block('',empty('搜索沪深 A 股，或从行情、自选、推荐中打开个股资料。',go('market50','浏览沪深行情','btn')));
     const tabs50=tabs('kind',categories,s.kind);
     const tail={trend,report:financial,funds,news:company}[s.kind](d,s);
-    return mast(d)+line(tabs50,go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
+    const reload=d.demo?'':btn('section','仅更新本栏','btn',s.kind,!!d.active,'refresh');
+    return mast(d)+line(tabs50,reload+go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
   }
   const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};
   async function load(s,params){
@@ -177,7 +178,7 @@
       if(a==='span'){s.span=v;return;}
       if(a==='kind'){s.kind=v;return;}
       if(a==='stop50')await stop(v);
-      else apply(await api().call('updateProfile50',{code:s.data.code,quick:a==='quick'}));
+      else apply(await api().call('updateProfile50',{code:s.data.code,group:a==='section'?v:a==='quick'?'quick':'all'}));
       s.data=await request(s.query);
     },
     receive(s,msg,draw,work,root){

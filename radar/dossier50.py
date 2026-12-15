@@ -15,9 +15,12 @@ from . import (
     market50,
     mood,
     notice50,
+    quality,
     quality30,
     research50,
+    sources17,
     statements28,
+    supplement50,
     timing,
 )
 from .market50 import check, stamp
@@ -31,6 +34,15 @@ SECTIONS = {
     "news": "最近公告",
     "margin": "融资融券",
     "dragon": "龙虎榜",
+}
+
+GROUPS = {
+    "quick": ("quote",),
+    "trend": ("quote", "bars"),
+    "report": ("finance",),
+    "funds": ("stock", "margin", "dragon"),
+    "news": ("company", "news"),
+    "all": tuple(SECTIONS),
 }
 
 
@@ -165,10 +177,10 @@ def _part(k, c, t, token):
     raise ValueError("无此资料")
 
 
-def download(c, t, token, post, *, quick=False):
+def download(c, t, token, post, *, group="all"):
     """Post data as each source finishes. Do not let a failing source suppress other sections."""
     statements28.code_of(c)
-    wanted = ["quote"] if quick else list(SECTIONS)
+    wanted = GROUPS[group]
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-research") as pool:
         tasks = {pool.submit(_part, k, c, t, token): k for k in wanted}
         for future in as_completed(tasks):
@@ -196,23 +208,68 @@ def download(c, t, token, post, *, quick=False):
     return c
 
 
+def price_conflict(db, c, tick):
+    return bool(
+        tick
+        and db.execute(
+            "SELECT 1 FROM conflicts42 WHERE code=? AND stamp=? LIMIT 1", (c, tick)
+        ).fetchone()
+    )
+
+
 def _bars(core, c, rows):
     t = timing.now()
     q = core.q.get(c, {})
-    bars = timing.finalize_series(rows, q, t)
+    if price_conflict(core.db.connection, c, q.get("time")) or not market50.current(q, t):
+        q = {}
+    if (
+        not isinstance(rows, list)
+        or len(rows) > 320
+        or any(
+            not quality.valid_bar(b, c) or b.get("source") not in sources17.NAMES or b.get("adjusted")
+            for b in rows
+        )
+        or any(a["date"] >= b["date"] for a, b in zip(rows, rows[1:]))
+    ):
+        return "日线证券、来源或量价未通过核对"
+    bars = [b for b in timing.finalize_series(rows, q, t) if b["finalized"]]
     if not bars:
-        return "暂无日线"
-    core.save_bars(c, bars)
-    return f"{len(bars)} 根日线"
+        return "暂无已确认日线"
+    if not supplement50.agrees(core.db.connection, c, bars):
+        return "与已确认收盘有冲突，保留已有日线"
+    added = supplement50.save(core, c, bars)
+    pending = (
+        "，当日待确认"
+        if rows[-1]["date"] == str(t.date()) and bars[-1]["date"] != rows[-1]["date"]
+        else ""
+    )
+    return f"核对 {len(bars)} 根，补充 {added} 根{pending}"
 
 
 def save(core, c, key, data):
     db = core.db.connection
     if key == "quote":
-        if data["code"] != c:
-            raise ValueError("代码不符")
+        if (
+            data["code"] != c
+            or not market50.valid(data)
+            or data.get("source") not in sources17.NAMES
+            or data.get("adjusted")
+        ):
+            raise ValueError("报价或来源不符")
+        t = timing.now()
+        tick = data.get("time")
+        if (
+            not research50._day((tick or "")[:10])
+            or stamp(datetime.fromisoformat(tick)) != tick
+            or tick > stamp(t)
+        ):
+            raise ValueError("报价日期或时间无法核对")
         core.accept([data], evaluate=False)
-        return timing.quality(data, timing.now(), "live")
+        if price_conflict(db, c, tick):
+            return "同秒报价冲突，沿用先到价"
+        if core.q.get(c, {}).get("time", "") > tick:
+            return "已有更新的报价"
+        return timing.quality(data, t, "live")
     if key == "bars":
         return _bars(core, c, data)
     if key == "finance":
@@ -278,6 +335,10 @@ def page(core, c, q, directory):
         )
     ]
     flags = []
+    if q.get("priceConflict") or price_conflict(db, c, quote.get("time")):
+        flags.append("同秒报价冲突，暂不采用盘口，请等下一笔报价")
+        quote["quality"] = "报价冲突"
+        quote.pop("depth", None)
     if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
         flags.append("缺少当前交易时段的有效报价")
     if quote.get("exRight") or mood._exception(name):

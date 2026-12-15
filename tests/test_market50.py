@@ -7,9 +7,9 @@ from unittest.mock import patch
 import test_daily50 as example
 from test_daily50 import DATE, P, S, quote, snapshot
 
-from radar import feeds
+from radar import dossier50, feeds
 from radar.market50 import stamp
-from radar.work50 import CACHE, VIEW
+from radar.work50 import CACHE, DETAIL, VIEW
 
 
 class Visible(unittest.TestCase):
@@ -104,3 +104,70 @@ class Visible(unittest.TestCase):
         self.assertEqual(len(self.d.prices), 240)
         self.assertNotIn("600000", self.d.prices)
         self.assertFalse(self.core.q)
+
+    def test_section_update_is_limited_and_preserves_local_import(self):
+        original = dict(example.series()[8], source="本地 CSV", note="手动核对")
+        self.core.save_bars(S, [original])
+
+        def one(k, *args):
+            return {"quote": quote(), "bars": example.series()}[k]
+
+        with patch.object(dossier50, "_part", side_effect=one) as call:
+            self.d.request("updateProfile50", dict(code=S, group="trend"))
+            self.finish(DETAIL)
+            self.assertCountEqual([a.args[0] for a in call.call_args_list], ["quote", "bars"])
+            self.assertEqual(self.core.bars(S)[8], original)
+            self.assertEqual(len(self.core.bars(S)), 61)
+            self.assertFalse(self.db.execute("SELECT 1 FROM bars32 WHERE version>1 LIMIT 1").fetchone())
+        with patch.object(
+            dossier50, "_part", return_value={"rows": [example.report()], "partial": []}
+        ) as call:
+            self.d.request("updateProfile50", dict(code=S, group="report"))
+            self.finish(DETAIL)
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(call.call_args.args[0], "finance")
+            self.assertEqual(set(self.d.sections), {"quote", "bars", "finance"})
+            self.assertEqual(
+                self.d.request("profile50", dict(code=S))["finance"]["metrics"]["roe"], 16.3
+            )
+        with self.assertRaisesRegex(ValueError, "资料"):
+            self.d.request("updateProfile50", dict(code=S, group=[]))
+
+    def test_invalid_bars_overwrite_nothing_mismatched_close_and_pending_auction(self):
+        bars = example.series()
+        changed = dict(bars[10], close=bars[10]["close"] + 0.01, source="本地 CSV")
+        self.core.save_bars(S, [changed])
+        self.assertIn("冲突", dossier50.save(self.core, S, "bars", bars))
+        self.assertEqual(self.core.bars(S), [changed])
+        for broken in (
+            [dict(bars[2], code=S)],
+            [dict(bars[3], source="未知")],
+            list(reversed(bars)),
+            [bars[2], bars[2]],
+        ):
+            self.assertIn("未通过", dossier50.save(self.core, P, "bars", broken))
+            self.assertFalse(self.core.bars(P))
+        self.assertIn("待确认", dossier50.save(self.core, P, "bars", bars))
+        self.assertEqual(len(self.core.bars(P)), 60)
+
+    def test_same_second_conflict_is_visible_and_not_used_for_depth_or_closing_bar(self):
+        self.start()
+        a = quote(S, 10.8, t=self.now, depth={"bids": [], "asks": []})
+        b = quote(S, 10.3, t=self.now)
+        self.d.prices[S] = b
+        self.assertEqual(self.d.request("market50", dict(term=S))["rows"][0]["quality"], "报价冲突")
+        with self.assertRaisesRegex(ValueError, "冲突"):
+            self.d.request("adopt50", dict(code=S))
+        self.now = example.D
+        a["time"] = b["time"] = stamp(self.now)
+        dossier50.save(self.core, S, "quote", a)
+        self.assertIn("冲突", dossier50.save(self.core, S, "quote", b))
+        self.d.prices.clear()
+        d = self.d.request("profile50", dict(code=S))
+        self.assertNotIn("depth", d["quote"])
+        self.assertEqual(d["quote"]["quality"], "报价冲突")
+        self.assertTrue(any("冲突" in flag for flag in d["flags"]))
+        self.assertIn("待确认", dossier50.save(self.core, S, "bars", example.series()))
+        self.assertEqual(len(self.core.bars(S)), 60)
+        with self.assertRaises(ValueError):
+            dossier50.save(self.core, S, "quote", quote(t=self.now + timedelta(seconds=2)))
