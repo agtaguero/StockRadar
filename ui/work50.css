@@ -251,3 +251,19 @@
 #sectorHint50:empty,#sectorInput50:empty { display:none }
 #sectorInput50 select { max-width:150px; padding-block:5px; font-size:13px }
 .w50-peers details { margin-top:10px }
+
+.modal.entries50 { width:790px }
+#entries50 [hidden] { display:none }
+#entries50 textarea { width:100%; min-height:120px; resize:vertical; font:14px/1.6 monospace }
+#entries50 label { font-size:14px; color:var(--txt) }
+#entries50 small { line-height:1.65 }
+#entries50 .seg { align-self:flex-start; flex-wrap:wrap }
+#entries50 .batch-list50 { overflow:auto; max-height:min(352px,36vh); border:1px solid var(--line); border-radius:8px }
+#entries50 table { width:100%; min-width:0 }
+#entries50 :is(th,td) { height:42px; padding:8px; text-align:left; white-space:normal; overflow-wrap:anywhere }
+#entries50 :is(th,td):first-child { width:34px }
+#entries50 :is(th,td):nth-child(2) { width:52px }
+#entries50 :is(th,td):nth-child(3) { width:32% }
+#entries50 :is(th,td):last-child { width:28% }
+#entries50 td small { display:block }
+#entries50 [type=checkbox] { width:16px; height:16px; vertical-align:middle }

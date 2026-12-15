@@ -15,7 +15,7 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       <label>${icon('search',16)}<input type="search" aria-label="筛选${wallet?'持仓':'自选'}" id="termPersonal50" maxlength="60" placeholder="${hint}" autocomplete="off"></label>
       <select id="sortPersonal50" aria-label="排序方式">${Object.entries(sort).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <div class="grow"></div>${btn('nav','沪深行情','link','market50','market50')}
-      ${wallet?'':btn('qualityFrom30','数据质量','btn','quality30','watch')}${action}</div>`;
+      ${wallet?'':btn('qualityFrom30','数据质量','btn','quality30','watch')}${btn('bulkPersonal50','批量添加')}${action}</div>`;
   }
   function query(items,s,watch=false){
     const mode=byId('sortPersonal50').value;

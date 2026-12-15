@@ -8,6 +8,7 @@ from . import (
     closeplan50,
     daily50,
     dossier50,
+    entries50,
     expand50,
     feeds,
     finance28,
@@ -50,6 +51,8 @@ OPERATIONS = {
     "deepen50",
     "deepenBars50",
     "compare50",
+    "previewPersonal50",
+    "insertPersonal50",
 }
 
 
@@ -155,6 +158,7 @@ class Desk:
         self.local_index = {}
         self.empty_prints = {}
         self.frame = {}
+        self.entries = entries50.Batch()
         self.personal_cache = {}
         self.tracking = {}
         self.summary = {}
@@ -212,6 +216,7 @@ class Desk:
             self._run(CACHE, "正在打开上次行情", lambda token, post: _cached(path, token, post))
 
     def detach(self):
+        self.entries = entries50.Batch()
         self.attached = False
         self.tracking.clear()
         for name in JOBS:
@@ -279,9 +284,24 @@ class Desk:
                 and not q.get("priceConflict")
                 and not q.get("suspended")
                 and market50.current(q, now)
-                and not dossier50.price_conflict(self.db, code, q["time"])
             ):
-                quotes.append(dict(q))
+                copied = dict(q)
+                entry = self.indexed.get(code)
+                if entry and entry[0] == q["name"] and not copied.get("initials"):
+                    copied["initials"] = entry[2]
+                quotes.append(copied)
+        if len(quotes) > 16:
+            ticks = [q["time"] for q in quotes]
+            conflicts = {
+                (c, ts)
+                for c, ts in self.db.execute(
+                    "SELECT code,stamp FROM conflicts42 WHERE stamp BETWEEN ? AND ?",
+                    (min(ticks), max(ticks)),
+                )
+            }
+            quotes = [q for q in quotes if (q["code"], q["time"]) not in conflicts]
+        else:
+            quotes = [q for q in quotes if not dossier50.price_conflict(self.db, q["code"], q["time"])]
         if not quotes:
             return False
         self.b.core.accept(quotes, evaluate=False)
@@ -665,7 +685,25 @@ class Desk:
             ]
         )
 
+    def _add_personal(self, x):
+        added = self.entries.insert(self, x)
+        message = f"已添加 {len(added)} 只" + ("自选股" if x["kind"] == "watch" else "持仓")
+        try:
+            self._complete_personal(added)
+        except Exception as exc:
+            self.b.services.record_error(exc)
+            message += "，行情待补充"
+        if hasattr(self.b, "capture_pool"):
+            self.b.capture_pool(timing.now())
+        if x["kind"] == "position" and hasattr(self.b, "check_risk"):
+            self.b.check_risk()
+        return dict(added=len(added), message=message, state=self._snapshot())
+
     def request(self, op, x):
+        if op == "previewPersonal50":
+            return self.entries.preview(self, x)
+        if op == "insertPersonal50":
+            return self._add_personal(x)
         if op == "work50":
             return self.badge()
         if op == "market50":

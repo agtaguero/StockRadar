@@ -762,6 +762,16 @@
           `<div class="btns" style="justify-content:end">${btn('toggle',r.enabled?'暂停':'启用','link','',r.id)+btn('editRule','编辑','link','',r.id)+btn('remove','删除','link','',r.id)}</div>`])))));
   }
 
+  const batchEntries=window.makeEntries50({
+    state:()=>D,modal,call,esc,tag,groups:()=>groups,closeModal,
+    done:(result,group)=>{
+      if(group&&page==='star')tabs.watch=group;
+      const input=$('termPersonal50');
+      if(input)input.value='';
+      if($('personal50'))$('personal50').at=1;
+      update(result);
+    }
+  });
   const portfolio=window.makePortfolio50({
     state:()=>D,quote:personalQuote,positions:()=>holdings(),hidden:()=>hideBalance,
     groups:()=>tab('watch',['全部',...groups]),tab:()=>tabs.watch,
@@ -1289,6 +1299,7 @@
       case 'import':
         update(await call('import'));
         return;
+      case 'bulkPersonal50': return batchEntries(page==='wallet');
       case 'watch':
       case 'position':
       case 'rule':
