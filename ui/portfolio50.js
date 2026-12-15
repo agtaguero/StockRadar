@@ -64,6 +64,8 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   const missingActions=(code,remove)=>actions(code,[['profile50','补充行情'],
     ...(state().mode==='live'?[[remove==='clearPos'?'position':'watch','编辑']]:[]),[remove,'移除']]);
   const blank=()=>empty('没有匹配的股票，试试其他名称或代码','<button class="link" type="button" data-personal50="clear">清空筛选</button>');
+  // The price columns start at cell 2 and stop before priceEnd.
+  const line=(code,cells,priceEnd=0)=>({code,cells,priceEnd,html:row(code,cells)});
   function watch(s){
     const group=tab();
     const all=state().watch;
@@ -75,9 +77,9 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     const lines=rows.map(w=>{
       const q=quote(w.code);
       const text=`~<div class="personal-note50" title="${esc(w.note)}">${esc(w.note||'—')}</div>`;
-      if(!q)return row('',[named(pending(w.code)),tag(w.group),tag('待补行情','wait'),'—',text,missingActions(w.code,'clearWatch')]);
-      return row(w.code,[named(q),tag(w.group),fixed(q.price)+clockLabel(q),num(ratio(q)),text,
-        actions(w.code,[['profile50','资料'],['planFrom19','计划'],['watch','编辑'],['rule','监测']])+star(w.code)]);
+      if(!q)return line('',[named(pending(w.code)),tag(w.group),tag('待补行情','wait'),'—',text,missingActions(w.code,'clearWatch')]);
+      return line(w.code,[named(q),tag(w.group),fixed(q.price)+clockLabel(q),num(ratio(q)),text,
+        actions(w.code,[['profile50','资料'],['planFrom19','计划'],['watch','编辑'],['rule','监测']])+star(w.code)],4);
     });
     return {frame:panel(body,'personal-panel50'),heading:top('我的自选',count,'star',groups()),lines,pager};
   }
@@ -102,14 +104,14 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     const minor=html=>`<div class="stamp dim">${html}</div>`;
     const position=p=>{
       const heldQty=shield(fixed(p.qty,0))+minor(shield(fixed(p.cost,3)));
-      if(!p.q)return row('',[named(pending(p.code)),heldQty,tag('待补行情','wait'),'—','—','—',missingActions(p.code,'clearPos')]);
+      if(!p.q)return line('',[named(pending(p.code)),heldQty,tag('待补行情','wait'),'—','—','—',missingActions(p.code,'clearPos')]);
       const stock=typeof p.mv==='number',priced=p.gain!=null;
       const value=stock?shield(fixed(p.mv))+minor(shield(fixed(p.mv/mv*100)+'%')):'—';
       const change=p.today!=null?shield(num(p.today,false)):p.status?tag(p.status,'wait'):'—';
       const profit=priced?shield(num(p.gain,false))+minor(shield(num((p.q.price/p.cost-1)*100))):'—';
       const price=fixed(p.q.price)+(stock?'　'+num(ratio(p.q)):'')+clockLabel(p.q);
-      return row(p.code,[named(p.q),heldQty,price,value,change,profit,
-        actions(p.code,[['position','编辑'],['profile50','资料'],['rule','监测'],['planFrom19','计划']])]);
+      return line(p.code,[named(p.q),heldQty,price,value,change,profit,
+        actions(p.code,[['position','编辑'],['profile50','资料'],['rule','监测'],['planFrom19','计划']])],6);
     };
     const body=rows.length?table(['股票名称','股数 / 成本','最新价 / 涨跌幅','市值 / 占比','当日参考盈亏','浮盈亏 / 比例','操作'],[]):
       term?blank():empty('尚未录入持仓',btn('position','添加持仓','link','add'));
@@ -118,17 +120,33 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       `<div class="pad stack">${list.slice(0,8).map(p=>`<div class="flex">
         <span class="personal-label50">${esc(p.q.name)}</span><div class="meter"><i style="width:${100*p.mv/mv}%"></i></div>
         ${p.mv/mv>.35?tag('超过 35%','wait'):''} ${fixed(p.mv/mv*100)}%</div>`).join('')}</div>`):'';
-    const frame=values+warn(coverage+noQuotes+message)+panel(body,'personal-panel50')+concentration;
-    return {frame,heading,lines:rows.map(position),pager};
+    const prefix=values+warn(coverage+noQuotes+message);
+    return {frame:panel(body,'personal-panel50'),prefix,concentration,heading,lines:rows.map(position),pager};
   }
-  function paintLines(body,previous,lines){
-    // Only reuse an identical rendered row, including prices, notes, clock
-    // labels and available actions. Never match just by position in the page.
-    const reusable=new Map(previous.map((line,i)=>[line,body.rows[i]]));
+  function updatePrices(tr,old,next){
+    if(!next||old.html===next.html||tr.dataset.code!==old.code||old.priceEnd!==next.priceEnd)return old.html;
+    const a=old.cells,b=next.cells;
+    if(tr.cells.length!==a.length||a.length!==b.length)return old.html;
+    // The name, group or share count, notes and action targets must still match.
+    for(let i=0;i<b.length;i++)if((i<2||i>=next.priceEnd)&&a[i]!==b[i])return old.html;
+    for(let i=2;i<next.priceEnd;i++)if(a[i]!==b[i])tr.cells[i].innerHTML=b[i];
+    return next.html;
+  }
+  function paintLines(body,previous,desired){
+    const lines=desired.map(r=>r.html);
+    if(!previous.length||body.rows.length!==previous.length){
+      body.innerHTML=lines.join('');
+      return;
+    }
+    const perStock=new Map(desired.filter(r=>r.code).map(r=>[r.code,r]));
+    const reusable=new Map(previous.map((r,i)=>{
+      const tr=body.rows[i];
+      return [updatePrices(tr,r,perStock.get(r.code)),tr];
+    }));
     const needed=new Set(lines);
     const fresh=lines.filter(line=>!reusable.has(line));
     if(fresh.length===lines.length||reusable.size!==previous.length||
-       needed.size!==lines.length||body.rows.length!==previous.length){
+       needed.size!==lines.length){
       body.innerHTML=lines.join('');
       return;
     }
@@ -137,7 +155,7 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       buffer.innerHTML=fresh.join('');
       fresh.forEach((line,i)=>reusable.set(line,buffer.rows[i]));
     }
-    for(const line of previous)if(!needed.has(line))reusable.get(line).remove();
+    for(const [line,tr] of reusable)if(!needed.has(line))tr.remove();
     let current=body.firstElementChild;
     for(const line of lines){
       const next=reusable.get(line);
@@ -148,13 +166,23 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   function updateRows(root,next){
     const target=byId('personalRows50'),last=root.previous;
     const same=last?.frame===next.frame;
-    const sameRows=same&&last.lines.length===next.lines.length&&next.lines.every((s,i)=>s===last.lines[i]);
-    if(sameRows&&last.heading===next.heading&&last.pager===next.pager)return;
+    const sameRows=same&&last.lines.length===next.lines.length&&next.lines.every((r,i)=>r.html===last.lines[i].html);
+    if(sameRows&&last.heading===next.heading&&last.pager===next.pager&&
+       last.prefix===next.prefix&&last.concentration===next.concentration)return;
     const active=document.activeElement;
     const focused=target.contains(active)&&active.matches('button');
     const x=!same&&target.querySelector('.tablewrap')?.scrollLeft;
     if(!same)target.innerHTML=next.frame;
     const section=target.querySelector('.personal-panel50');
+    // Totals and weights change even when the visible set of stocks stays put.
+    if(!same||last.prefix!==next.prefix){
+      while(section.previousSibling)section.previousSibling.remove();
+      if(next.prefix)section.insertAdjacentHTML('beforebegin',next.prefix);
+    }
+    if(!same||last.concentration!==next.concentration){
+      while(section.nextSibling)section.nextSibling.remove();
+      if(next.concentration)section.insertAdjacentHTML('afterend',next.concentration);
+    }
     if(!same||last.heading!==next.heading){
       section.querySelector('.panelTop')?.remove();
       section.insertAdjacentHTML('afterbegin',next.heading);
