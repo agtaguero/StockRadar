@@ -19,6 +19,13 @@
     return keys.map(k=>p[k]?`<div class="w50-progress" role="status"><i></i><span data-progress50="${k}">${e(p[k])}</span>
       ${['cache50','viewport50'].includes(k)?'':btn('stop50','停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
   }
+  function checkup(d){
+    const c=d?.checkup;
+    if(!c||!(c.checked||c.expired||c.conflicts))return '';
+    return note(`首轮有效报价 ${fmt(c.initial)} 只 · 补查 ${fmt(c.checked)} 只，补齐 ${fmt(c.recovered)} 只`+
+      (c.expired?` · 取齐前过期 ${fmt(c.expired)} 只`:'')+
+      (c.conflicts?` · 排除同秒冲突 ${fmt(c.conflicts)} 只`:''));
+  }
   const apply=badge=>{if(badge)api().state().workBadge50=badge;};
   const stop=async key=>apply(await api().call('stopWork50',{name:key}));
   const progress=(root,msg)=>{
@@ -77,7 +84,7 @@
       heartbeat=setInterval(refresh,35000);
     }
   }
-  window.Work50={head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow};
+  window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
@@ -106,7 +113,7 @@
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50||p.studyBars50||p.close50),'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+
-      (q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
+      checkup(q)+(q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
   const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可对照'),

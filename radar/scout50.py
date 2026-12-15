@@ -31,6 +31,7 @@ def sweep(directory, batch, token, post):
         missing=frame["listed"] - stats["count"],
         excluded=excluded,
         providers=stats["providers"],
+        checkup=stats.get("checkup", {}),
         breadth=dict(
             up=sum(r["pct"] > 0 for r in rows),
             down=sum(r["pct"] < 0 for r in rows),

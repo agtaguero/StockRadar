@@ -212,32 +212,90 @@ def _pages(codes, cancel, spacing):
             yield future.result()
 
 
+def _capture(got, disputed, allowed, rows, clock):
+    """Drop duplicate conflicting prints. Only a later timestamp can resolve a conflict."""
+    accepted = 0
+    for row in rows:
+        if not current(row, clock) or row["code"] not in allowed:
+            continue
+        code, tick = row["code"], row["time"]
+        old = got.get(code)
+        if tick <= disputed.get(code, "") or old and old["time"] > tick:
+            continue
+        if old and old["time"] == tick and old["price"] != row["price"]:
+            disputed[code] = tick
+            del got[code]
+            continue
+        got[code] = {k: row[k] for k in LIVE_FIELDS if k in row}
+        accepted += 1
+    return accepted
+
+
+def _phase(t):
+    key = timing.phase(t)
+    return t.date(), key, key == timing.LIVE and t.hour >= 12
+
+
+def _fresh(got, clock):
+    return {c: q for c, q in got.items() if current(q, clock)}
+
+
 def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
-    """Keep each original timestamp. Filter at receipt AND again at the decision boundary."""
+    """Check the clock on receipt and at completion. Only revisit a bounded set of gaps once."""
     names = directory["names"]
     codes = [*BENCHMARKS, *sorted(names)]
+    allowed = set(codes)
     start = timing.now()
-    got = {}
-    empty = 0
-    for n, page in enumerate(_pages(codes, token, spacing), 1):
+    phase = _phase(start)
+    got, disputed = {}, {}
+    empty = batches = 0
+    for page in _pages(codes, token, spacing):
         check(token)
         clock = timing.now()
-        seen = 0
-        for row in page:
-            if not current(row, clock):
-                continue
-            c = row["code"]
-            if c not in names and c not in BENCHMARKS:
-                continue
-            got[c] = {k: row[k] for k in LIVE_FIELDS if k in row}
-            seen += 1
+        if _phase(clock) != phase:
+            raise ValueError("全市场报价跨越交易时段，请在新时段重新获取")
+        batches += 1
+        seen = _capture(got, disputed, allowed, page, clock)
         empty = 0 if seen else empty + 1
-        progress(f"核对报价 · {min(n * 80, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
+        progress(f"核对报价 · {min(batches * 80, len(codes)):,} / {len(codes):,} · 有效 {len(got):,}")
         if empty >= 5:
             break
     check(token)
+    checkpoint = timing.now()
+    got = _fresh(got, checkpoint)
+    first = set(got).intersection(names)
+    holes = [c for c in codes if c not in got]
+    # Avoid chasing a broad outage, parked securities after close or running down a slow live set.
+    retry = []
+    if (
+        len(first) >= len(names) * 0.80
+        and empty < 5
+        and phase == _phase(checkpoint)
+        and (
+            (phase[1] == timing.LIVE and (checkpoint - start).total_seconds() < 100)
+            or (phase[1] != timing.LIVE and len(holes) >= 60)
+        )
+    ):
+        retry = holes[:960]
+    if retry:
+        if spacing and token.wait(spacing):
+            raise InterruptedError("行情请求已停止")
+        retry_codes = set(retry)
+        for i, page in enumerate(_pages(retry, token, spacing), 1):
+            check(token)
+            clock = timing.now()
+            if _phase(clock) != phase:
+                break
+            batches += 1
+            _capture(got, disputed, retry_codes, page, clock)
+            progress(f"补查缺失报价 · {min(i * 80, len(retry)):,} / {len(retry):,}")
+    check(token)
     end = timing.now()
-    if not any(stock(c) for c in got):
+    if _phase(end) != phase:
+        raise ValueError("全市场报价跨越交易时段，请在新时段重新获取")
+    got = _fresh(got, end)
+    final = set(got).intersection(names)
+    if not final:
         raise ValueError("未取得符合当前交易时段的报价，已保留上次快照。可检查行情源后重试。")
     return dict(
         started=stamp(start),
@@ -248,8 +306,15 @@ def fetch(directory, token, progress=lambda msg: None, *, spacing=0.55):
         complete=directory.get("complete", False),
         source=directory["source"],
         warning=directory.get("warning", ""),
-        batches=n,
-        phase=timing.phase(end),
+        batches=batches,
+        checkup=dict(
+            initial=len(first),
+            checked=len(set(retry).intersection(names)),
+            recovered=len(final - first),
+            expired=len(first - final),
+            conflicts=len(set(disputed).intersection(names) - final),
+        ),
+        phase=phase[1],
     )
 
 
@@ -258,7 +323,7 @@ def compact(frame):
     return {
         **{k: v for k, v in frame.items() if k != "quotes"},
         "count": sum(stock(c) for c in qs),
-        "providers": dict(Counter(q["source"] for q in qs.values())),
+        "providers": dict(Counter(q["source"] for c, q in qs.items() if stock(c))),
     }
 
 

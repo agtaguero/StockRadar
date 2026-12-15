@@ -606,11 +606,30 @@ class Desk:
         self.progress[DETAIL] = f"{c} · {n}/{len(self.wanted)} · {dossier50.SECTIONS[k]}"
         self._send(profileChanged50=c, section50=k)
 
+    def _cache_prices(self, fresh):
+        # Keep the last visible pages when paging back. Never roll a stock back in time.
+        for c, q in fresh.items():
+            current = self.prices.pop(c, {})
+            self.prices[c] = _merge(current, q)
+        while len(self.prices) > 240:
+            self.prices.pop(next(iter(self.prices)))
+
     def _received_frame(self, arg):
         directory, frame, indexed, body, summary = arg
         if self.frame.get("observed", "") > frame.get("observed", ""):
             return False
         if body:
+            if (
+                frame.get("phase") in (timing.LIVE, timing.NOON)
+                and frame.get("phase") == self.frame.get("phase")
+                and summary.get("count", 0) < self.summary.get("count", 0) * 0.8
+                and market50.headline(self.summary, timing.now()).get("quality") == frame["phase"]
+            ):
+                self.issues[WIDE] = (
+                    f"本次只核实 {summary.get('count', 0):,} 只，保留上一次仍有效的行情快照"
+                )
+                self._cache_prices({c: q for c, q in frame["quotes"].items() if c in self.focussed})
+                return False
             if (
                 frame.get("phase") in (timing.CLOSED, timing.PREVIOUS)
                 and self.frame.get("phase") in (timing.CLOSED, timing.PREVIOUS)
@@ -719,12 +738,7 @@ class Desk:
                     self.issues[VIEW] = (
                         f"本次未取得 {len(wanted) - len(fresh)} / {len(wanted)} 只的有效报价，请核对时间与来源"
                     )
-                # Keep the last visible pages when paging back. Never roll a stock back in time.
-                for c, q in fresh.items():
-                    current = self.prices.pop(c, {})
-                    self.prices[c] = _merge(current, q)
-                while len(self.prices) > 240:
-                    self.prices.pop(next(iter(self.prices)))
+                self._cache_prices(fresh)
                 self._send(viewportChanged50=True)
                 return
             self._send(workChanged50=name, **extra)

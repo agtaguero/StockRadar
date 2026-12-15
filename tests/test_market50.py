@@ -7,7 +7,7 @@ from unittest.mock import patch
 import test_daily50 as example
 from test_daily50 import DATE, P, S, quote, snapshot
 
-from radar import dossier50, feeds
+from radar import dossier50, feeds, timing
 from radar.market50 import stamp
 from radar.work50 import CACHE, DETAIL, VIEW
 
@@ -58,6 +58,27 @@ class Visible(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.d.request("market50", dict(scope="SQL"))
         self.assertFalse(self.core.q)
+
+    def test_market_outage_preserves_only_a_still_fresh_snapshot(self):
+        self.now = datetime.fromisoformat(DATE + " 10:01:00")
+        directory = dict(names={P: "平安银行", S: "贵州茅台"})
+
+        def take(rows):
+            f = dict(snapshot(*rows), phase=timing.LIVE, observed=stamp(self.now))
+            self.d.offer(directory, f)
+            self.finish(CACHE)
+
+        take([quote(S, t=self.now), quote(P, t=self.now)])
+        self.d.focussed = [P]
+        self.now += timedelta(seconds=30)
+        take([quote(P, 10.1, t=self.now)])
+        self.assertEqual(self.d.summary["count"], 2)
+        self.assertEqual(self.d._quote(P)["price"], 10.1)
+        self.assertIn("保留", str(self.d.issues))
+        self.now += timedelta(seconds=130)
+        take([quote(P, 10.2, t=self.now)])
+        self.assertEqual(self.d.summary["count"], 1)
+        self.assertEqual(self.d._quote(P)["price"], 10.2)
 
     def test_switch_aborts_stale_response_and_first_next_visible_tick_refreshes(self):
         self.start()
