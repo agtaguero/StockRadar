@@ -2,7 +2,7 @@
 
 import unittest
 from datetime import datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import test_daily50 as example
 from test_daily50 import DATE, P, S, quote, snapshot
@@ -105,15 +105,18 @@ class Visible(unittest.TestCase):
             feeds, "fetch_quotes", return_value=[quote(P, 10.2, t=self.now - timedelta(seconds=10))]
         ) as call:
             self.finish(VIEW)
-        call.assert_called_once_with([P], book=P)
+        call.assert_called_once_with([P], book=P, cancel=ANY)
         self.assertEqual(self.d._quote(P)["price"], 10.6)
         self.view([S])
+        self.assertNotIn(VIEW, self.b.jobs)
+        self.now += timedelta(seconds=5)
+        self.d.poll(self.now)
         self.d.receive(VIEW, "error", "网络暂不可用", self.b.jobs[VIEW])
         self.assertIn(VIEW, self.d.issues)
         self.view([])
         self.assertFalse(self.b.jobs)
         self.assertNotIn(VIEW, self.d.issues)
-        self.assertEqual(self.d.prices[P]["time"], stamp(self.now - timedelta(seconds=5)))
+        self.assertEqual(self.d.prices[P]["time"], stamp(self.now - timedelta(seconds=10)))
 
     def test_quote_cache_is_bounded_to_eight_pages_and_does_not_extend_core(self):
         self.start()

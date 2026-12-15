@@ -27,7 +27,7 @@ def minutes(c, q, bars, mode, t):
     return packet(*[bar(i, 10 + ((i + 2) % 9) / 100) for i in range(1, last + 1) if i != 8])
 
 
-def prices(codes, *, book=""):
+def prices(codes, *, book="", cancel=None):
     CALLS.append((codes, book))
     if TICK == 4:
         raise feeds.FeedError("本次行情连接失败")
@@ -69,7 +69,7 @@ def event(page, level, message, *args):
     if message != "tick50":
         return original(page, level, message, *args)
     TICK += 1
-    CLOCK += timedelta(seconds=135 if TICK == 4 else 20)
+    CLOCK += timedelta(seconds=135 if TICK == 4 else 5 if TICK >= 12 else 20)
     b = BRIDGE[0]
     b.core.config["auto"] = True
     b.plus.desks[work50].poll(CLOCK)
@@ -123,11 +123,14 @@ check(avg()?.textContent==='10.0000'&&avg().title.includes('80,000,000 股')&&q(
 check(q('#book50 .w50-level')&&all('#book50 .w50-level').length===10,'live book');
 check(document.activeElement===input&&input.value==='银行'&&chart.isConnected,'steady graph and draft');
 await shot('new-book');
+RadarUI.state().config.auto=true;
 await tick('已过期');
+check(q('.w50-speed').innerText.includes('再试'),'backoff explains retry time');
 check(avg()?.textContent==='—','stale quotient withheld');
 check(visible().includes('本次行情连接失败'),'outage visible');
 await tick('10.05');
 check(avg()?.textContent==='10.0000','average recovers');
+check(!q('.w50-speed').innerText.includes('再试'),'normal interval restored');
 check(!visible().includes('本次行情连接失败')&&!visible().includes('已过期'),'recovered');
 check(chart.isConnected&&input.value==='银行','no replaced chart');
 await shot('recovered');
@@ -151,6 +154,17 @@ await tick('10.09');await tick('10.10');await tick('10.11');
 check(q('.w50-count').innerText.includes('33 / 34'),'minute paused only');
 await act('refreshLine');await until(()=>q('.w50-count')?.innerText.includes('34 / 35'),'manual resume');
 await act('span','d20');check(visible().includes('20 日'),'back to daily');
+await click('.w50-speed');
+await until(()=>q('#overlay [data-v="rate.5"]'));
+await click('#overlay [data-v="rate.5"]');
+await until(()=>q('main .w50-speed').innerText.includes('约 5 秒'),'fast preview enabled');
+await click('#overlay [data-a=close]');
+const chart2=q('.w50-curve'),input2=q('main [name=term]');
+input2.focus();enter('term','证券');
+for(const text of ['10.12','10.13','10.14']){
+  await tick(text);check(chart2.isConnected&&document.activeElement===input2&&input2.value==='证券','fast quote draft');
+}
+await shot('fast');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 await delay(150);console.log('tick50');await delay(150);
 """,
@@ -159,5 +173,5 @@ await delay(150);console.log('tick50');await delay(150);
     )
 assert [(list(codes), book) for codes, book in CALLS] == [(list(CODES), "")] * 2 + [
     ([CODES[0]], CODES[0])
-] * 9, CALLS
+] * 12, CALLS
 assert TIMES == [33, 34, 35], TIMES

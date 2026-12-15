@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from radar import (
     broker37,
@@ -600,7 +600,7 @@ class App(unittest.TestCase):
         self.d.poll(at)
         with patch.object(feeds, "fetch_quotes", return_value=[quote(t=at)]) as fetch:
             self.finish(work50.VIEW)
-        fetch.assert_called_once_with([S], book=S)
+        fetch.assert_called_once_with([S], book=S, cancel=ANY)
         self.assertEqual(self.d._quote(S)["time"], stamp(at))
         self.assertEqual(self.core.q, {})
         self.d.request("watchQuotes50", dict(codes=[]))

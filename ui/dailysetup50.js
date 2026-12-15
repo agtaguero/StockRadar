@@ -15,6 +15,8 @@
       choice('nav',prefs.nav||'all',{daily:'只看工作台',all:'全部',pinned:'常用'}));
     const basic=item('盘中自动刷新',live?'按 '+d.config.interval+' 秒间隔刷新个人行情与当前页面，可能受源站延迟影响。':'切换至联网行情后，可更新沪深股票、跟踪自选与持仓。',
       live?choice('auto',on(d.config.auto),{yes:'开启',no:'关闭'}):api().btn('switchLive50','切换联网','primary','database','live'));
+    const rate=live?item('当前页面刷新','沪深行情、个股资料或多股对比在前台时生效。需开启盘中自动刷新。较快的间隔会增加请求量，限流或无报价时自动放慢。',
+      choice('rate',String(d.workBadge50?.viewport?.seconds||0),{0:'跟随',5:'约 5 秒',10:'约 10 秒'})):'';
     const review=live?item('收盘复盘与每日推荐',!cfg.enabled?'自动复盘已关闭，仍可手动生成。':
         (plan.upcoming?'下次 '+plan.upcoming.slice(0,16)+'。':'日历待核验。')+
         (cfg.network?'先用本地资料，再取全市场行情。':'只使用本机已有资料。可选择全市场扩大覆盖。'),
@@ -34,11 +36,11 @@
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
     const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+nav+basic+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return head+nav+basic+rate+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
   const show=(focus='')=>{
     api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
-    if(['scope','review','extra'].includes(focus)){
+    if(['scope','review','extra','rate'].includes(focus)){
       const chosen=document.querySelector(`#overlay .w50-options [data-v^="${focus}."][aria-pressed="true"]`);
       chosen?.scrollIntoView({block:'center'});chosen?.focus({preventScroll:true});
     }
@@ -57,6 +59,7 @@
     try{
       let result;
       if(k==='nav')result=await api().call('pref35',{nav:v});
+      else if(k==='rate'&&['0','5','10'].includes(v))result=await api().call('visibleRate50',{seconds:Number(v)});
       else if(k==='extra'&&['accept','no'].includes(v))result=await api().call('schedule50',{enabled:true,network:true,expand:v==='accept',confirmExpansion:v==='accept'});
       else if(k==='review')result=await api().call('schedule50',{enabled:v!=='off',network:v==='accept'});
       else if(k==='scope'&&['main','growth','tech','all'].includes(v))
@@ -68,10 +71,11 @@
         api().state().preferences35=result;
         api().refreshLayout();
         document.getElementById('nav').scrollTop=0;
-      }else if(k==='review'||k==='extra')Work50.apply(result);
+      }else if(k==='review'||k==='extra'||k==='rate')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
       if(api().here()==='settings')api().render();
+      if(['rate','auto'].includes(k))Work50.paintRate();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
         root.innerHTML=body(api().state(),false,'已保存');

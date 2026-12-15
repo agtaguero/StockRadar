@@ -23,6 +23,7 @@ from . import (
     timing,
     track50,
     trading,
+    viewport50,
 )
 from .market50 import check, dump, stock
 
@@ -49,6 +50,7 @@ OPERATIONS = {
     "updateProfile50",
     "stopWork50",
     "watchQuotes50",
+    "visibleRate50",
     "deepen50",
     "deepenBars50",
     "compare50",
@@ -173,7 +175,7 @@ class Desk:
         self.review_after = False
         self.prices = {}
         self._clear_previews()
-        self.last_prices = None
+        self.rate = viewport50.Rate()
         self.focussed = []
         self.full = ""
         self.viewport = 0
@@ -207,6 +209,7 @@ class Desk:
         self.plan = closeplan50.load(self.db, timing.now())
         if not self.simulated:
             self.expansion.load(self.db)
+            self.rate.load(self.db)
         if self.simulated:
             if not self.card:
                 self._close(False)
@@ -218,6 +221,7 @@ class Desk:
 
     def detach(self):
         self.entries = entries50.Batch()
+        self.rate = viewport50.Rate()
         self.attached = False
         self.tracking.clear()
         for name in JOBS:
@@ -325,6 +329,7 @@ class Desk:
             unpriced=self._unpriced(),
             expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
+            viewport=self.rate.badge(timing.now()),
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
             scope=market50.headline(self.summary, timing.now()) or catalog,
@@ -411,19 +416,20 @@ class Desk:
         if codes and not full:
             self.b.send(previewQuotes50=True)
 
-    def _price_poll(self, t):
-        if not self.attached or self.simulated or getattr(self.b, "sensitive", False) is True:
+    def _price_poll(self, t, *, entering=False):
+        if not self.attached or self.simulated:
             return
-        self._expire_previews(t)
-        self.line.poll(t)
+        if not viewport50.foreground(self.b):
+            self._cancel(VIEW)
+            return
+        if not entering:
+            self._expire_previews(t)
+            self.line.poll(t)
         codes, full = self.visible()
-        if (
-            not codes
-            or timing.phase(t) != timing.LIVE
-            or not self.b.core.config["auto"]
-            or not trading.automatic(t.date())
-            or VIEW in self.b.jobs
-        ):
+        if not codes or not viewport50.active(self.b, t):
+            self._cancel(VIEW)
+            return
+        if VIEW in self.b.jobs:
             return
         if (
             DETAIL in self.b.jobs
@@ -432,12 +438,8 @@ class Desk:
         ):
             # Wait only for an overlapping price request. Reports may take several refreshes.
             return
-        if self.last_prices and 0 <= (t - self.last_prices).total_seconds() < max(
-            10, self.b.core.config["interval"]
-        ):
-            return
-        self.last_prices = t
-        self.b.hub.run(VIEW, lambda token, post: feeds.fetch_quotes(codes, book=full))
+        if self.rate.due(t, self.b.core.config["interval"]):
+            self.b.hub.run(VIEW, lambda token, post: feeds.fetch_quotes(codes, book=full, cancel=token))
 
     def poll(self, t):
         self._price_poll(t)
@@ -661,13 +663,13 @@ class Desk:
         if set(self.focussed) != set(codes) or full != self.full:
             self._cancel(VIEW)
             self.issues.pop(VIEW, None)
-            # The next five-second desktop tick fetches this new page. Repeated heartbeats
-            # keep the configured interval and do not cancel an in-flight request.
-            self.last_prices = None
+            self.rate.changed = True
         self.focussed = codes
         self.full = full
         self.viewport = time.monotonic()
         self.line.focus(full if x.get("timeline") is True else "")
+        if self.rate.seconds and self.rate.changed and codes:
+            self._price_poll(timing.now(), entering=True)
         return dict(watching=len(self.focussed))
 
     def _compare(self, x):
@@ -757,6 +759,12 @@ class Desk:
             return dict(badge=self.badge(), ready=cached)
         if op == "watchQuotes50":
             return self._follow(x)
+        if op == "visibleRate50":
+            if self.simulated:
+                raise ValueError("请先切换到联网行情")
+            self.rate.set(self.db, x.get("seconds"))
+            self._send(viewportChanged50=True)
+            return self.badge()
         if op == "adopt50":
             return self._adopt(x.get("code"))
         if op == "stopWork50":
@@ -838,6 +846,11 @@ class Desk:
             self.section_code = c
             self.queued_bars = []
             self.wanted = dossier50.GROUPS[group]
+            if "quote" in self.wanted and self.full == c:
+                # An explicit request can also persist a zero-volume observation. It
+                # supersedes (and cancels) the foreground-only task for the same code.
+                self._cancel(VIEW)
+                self.rate.started(timing.now())
             self.sections.update({k: "请求中" for k in self.wanted})
             t = timing.now()
             self._run(
@@ -912,7 +925,9 @@ class Desk:
                 if k == "quote":
                     self.section_quote = data
                     if self.full == c and market50.current(data, timing.now()):
-                        self.last_prices = timing.now()
+                        self.rate.started(timing.now())
+                        self.rate.received(timing.now(), True)
+                        self.issues.pop(VIEW, None)
                 if k == "quote" and self.queued_bars:
                     self.sections["bars"] = dossier50.save(self.b.core, c, "bars", self.queued_bars)
                     self.queued_bars = []
@@ -1042,6 +1057,8 @@ class Desk:
             if name == WIDE:
                 self._clear_previews()
             if event == "error":
+                if name == VIEW:
+                    self.rate.received(timing.now(), False, str(arg))
                 self._retry(name)
                 self.issues[name] = str(arg)[:220]
                 if name == EXTRA:
@@ -1102,6 +1119,8 @@ class Desk:
                     self._close(False)
             elif name == VIEW:
                 t = timing.now()
+                if not viewport50.active(self.b, t) or not self.visible()[0]:
+                    return
                 wanted = set(self.focussed)
                 fresh = {q["code"]: q for q in arg if market50.current(q, t) and q["code"] in wanted}
                 self.issues.pop(VIEW, None)
@@ -1109,6 +1128,7 @@ class Desk:
                     self.issues[VIEW] = (
                         f"本次未取得 {len(wanted) - len(fresh)} / {len(wanted)} 只的有效报价，请核对时间与来源"
                     )
+                self.rate.received(t, bool(fresh))
                 self._cache_prices(fresh)
                 if self._complete_personal(fresh):
                     extra["state"] = self._snapshot()

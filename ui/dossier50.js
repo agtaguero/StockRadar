@@ -39,8 +39,7 @@
   function compare(d){
     const stocks=d.items.map(r=>`<th scope="col">${name(r)}</th>`).join('');
     const rows=comparisonRows(d).map(row=>'<tr>'+row.map(cell=>`<td>${cell}</td>`).join('')+'</tr>').join('');
-    const live=api().live()&&api().state().config.auto?'盘中自动更新可见报价。':'';
-    return block('横向对照',note(live+'按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
+    return block('横向对照',Work50.speed()+note('按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
       `<div id="compareStatus50">${jobs(['viewport50'])}</div>
        <div class="tablewrap sr-table"><table aria-label="多股指标对照"><thead><tr><th scope="col">指标</th>${stocks}</tr></thead>
        <tbody>${rows}</tbody></table></div>`,go('market50','返回选择','btn'),'w50 w50-compare');
@@ -82,7 +81,7 @@
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
       `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
       (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
-         !d.active&&!d.sections.quote?note('查看时按自动刷新设置跟踪本股行情。补充全部资料会访问公开数据源，各项完成后分别展示。'):'')+
+         line(Work50.speed(),!d.active&&!d.sections.quote?note('补充全部资料会访问公开数据源，各项完成后分别展示。'):''))+
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
@@ -248,6 +247,7 @@
       records[i].quote=quote;
       records[i].flags=[...new Set([...priceFlags,...records[i].infoFlags])];
     });
+    Work50.paintRate();
     if(d.items){
       const rows=root().querySelectorAll('.w50-compare tbody tr');
       comparisonRows(d).forEach((cells,i)=>cells.forEach((value,j)=>{

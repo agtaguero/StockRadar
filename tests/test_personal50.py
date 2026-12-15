@@ -111,9 +111,10 @@ class Personal(unittest.TestCase):
 
     def test_visible_tick_applies_to_unpriced_record_without_prior_directory(self):
         self.save()
-        self.d.focussed = [P, S]
+        self.now = D.replace(hour=10)
+        self.d.request("watchQuotes50", dict(codes=[P, S]))
         token = self.b.jobs[work50.VIEW] = Event()
-        self.d.receive(work50.VIEW, "done", [quote(), quote(P)], token)
+        self.d.receive(work50.VIEW, "done", [quote(t=self.now), quote(P, t=self.now)], token)
         self.assertEqual(list(self.core.q), [P])
         self.assertTrue(self.packets[-1]["viewportChanged50"])
         self.assertEqual(self.packets[-1]["state"]["quotes"][0]["code"], P)
