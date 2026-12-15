@@ -315,13 +315,13 @@
   function proposal(o,sample=false){
     const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?
       (o.sellQty?'卖出 '+fmt(o.sellQty)+' 股':'卖出全部可用股数'):'入围';
-    return `<article class="c50-proposal">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
+    return `<article class="c50-proposal" data-reading50="order-${e(o.code)}-${e(o.side||'pick')}-${e(o.accepted||o.origin?.at||'')}">${line((sample?status(o.name||'合成示例'):go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code}))+status(direction,o.side==='sell'?'violet':'')+
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
       ${text(o.why)}${origin(o)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
   }
   const threshold=r=>(r.direction==='above'?'≥ ':'≤ ')+n(r.price)+' 元';
   function observePrices(answer){
-    return (answer.levels||[]).map(r=>`<article class="c50-proposal">${line(go('profile50',r.name+' '+r.code,'link',{code:r.code})+status('观察 '+threshold(r)))}
+    return (answer.levels||[]).map(r=>`<article class="c50-proposal" data-reading50="price-${e(r.code)}-${e(r.direction)}">${line(go('profile50',r.name+' '+r.code,'link',{code:r.code})+status('观察 '+threshold(r)))}
       ${text(r.why)}${proof(r.evidence)}</article>`).join('');
   }
   function liveLevels(w){
@@ -451,7 +451,7 @@
       note('按批交给模型独立初选。入围后，用更新的报价、可用的公开财务和技术数据，以及本轮虚拟持仓统一决策。'),
       btn('category','查看各批答复','link','market'),'w50')+
       block('最近完整一轮的候选',pageTable(s,'shortlist',['股票','入围理由','原始依据','查看'],a.candidates,
-        c=>[name(c),text(c.why)+origin(c),proof(c.evidence,true),viewNumber(c.number)],'暂无已完成的入围名单',10),
+        c=>[name(c),text(c.why)+origin(c),`<div data-reading50="picked-${e(c.code)}-${e(c.number)}">${proof(c.evidence,true)}</div>`,viewNumber(c.number)],'暂无已完成的入围名单',10),
         status(fmt(a.candidates.length)+' 只 · 非排名'),'w50 c50-candidates')+
       block('调用量',consumption(a.today,a.config.tokenLimit)+stats([['当日输入字符',fmt(a.today.inputChars)],['有效返回及校验字符',fmt(a.today.outputChars)],
         ['当日剩余请求',fmt(a.today.callsLeft)],['当日完整初选',fmt(a.today.scans)+' / '+fmt(a.config.scans)]])+

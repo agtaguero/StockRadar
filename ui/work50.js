@@ -89,13 +89,9 @@
   function preserve(root,draw){
     const el=root();
     if(!el)return;
-    const main=document.getElementById('main'), y=main.scrollTop;
-    const expanded=[...el.querySelectorAll('details')].map(t=>t.open);
-    const scroll=[...el.querySelectorAll('.tablewrap')].map(t=>[t.scrollTop,t.scrollLeft]);
+    const view=DeskReturn50.reading(el);
     draw();
-    root()?.querySelectorAll('details').forEach((t,i)=>{if(expanded[i]!=null)t.open=expanded[i];});
-    root()?.querySelectorAll('.tablewrap').forEach((t,i)=>{if(scroll[i])[t.scrollTop,t.scrollLeft]=scroll[i];});
-    main.scrollTop=y;
+    DeskReturn50.restore(root(),view);
   }
   function refreshHome(s){
     const el=document.getElementById('workbench50');

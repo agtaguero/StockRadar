@@ -154,6 +154,27 @@ for(const k of ['short','swing','long']){
   check(cue&&((cue.elements.value.value==='')===(k==='long')),'level '+k+' '+cue?.innerText);
   await click('[data-idea-price] [data-a=close]');
 }
+{
+  const root=()=>q('#ideas50View'),cards=()=>all('main .w50-candidate');
+  const code=el=>el.querySelector('.w50-name').dataset.v;
+  const original=cards().map(x=>x.outerHTML),second=code(cards()[1]);
+  const score=card=>card.querySelector('details summary'),expanded=()=>cards().find(c=>c.querySelector('details[open]'));
+  const target=score(cards()[1]);
+  target.click();target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+  await delay(90);
+  const y=target.getBoundingClientRect().top;
+  const reorder=order=>Work50.preserve(root,()=>{
+    cards().forEach((item,i)=>{if(i>=order.length)item.remove();else item.outerHTML=original[order[i]];});
+  });
+  reorder([1,0,2,3,4]);await delay(90);
+  check(code(expanded())===second&&score(cards()[0])===document.activeElement,'keyboard follows stock');
+  check(Math.abs(score(cards()[0]).getBoundingClientRect().top-y)<7,'stock stays in view');
+  await click('main .w50-candidate .w50-name');await ready('profile50');
+  await click('.w50-back');await ready('ideas50');
+  await until(()=>expanded()&&code(expanded())===second,'return after list order changed');
+  check(code(cards()[1])===second,'actual report order restored');
+  reorder([0,2,3,4]);check(!expanded(),'missing pick never opens its neighbour');
+}
 await act('history');check(visible().includes('一个合成收盘日')&&visible().includes('250 个交易日'),'demo horizon');
 await act('today');check(q('.w50-candidate')&&visible().includes('演示行情固定在'),'return demo');
 await open('profile50',{code:'600519'});await shot('demo-profile');
@@ -335,6 +356,16 @@ check(visible().includes('同行估值 · 测试行业')&&visible().includes('10
 const samples=all('main details').find(x=>x.innerText.includes('查看同行样本'));
 check(!!samples,'examples readily available');
 samples.open=true;samples.scrollIntoView({block:'center'});await shot('industry-table');
+{
+  const root=()=>q('#profile50View');
+  const input=q('main [name=term]');input.focus();enter('term','查询草稿');
+  Work50.preserve(root,()=>{
+    samples.insertAdjacentHTML('beforebegin','<details><summary>新增资料</summary></details>');
+    samples.open=false;
+  });
+  check(samples.open&&!samples.previousElementSibling.open,'new panel does not borrow expansion');
+  check(input===document.activeElement&&input.value==='查询草稿','focus stays with draft');
+}
 await open('review50');
 await act('deep');await act('collect','reports');
 await until(()=>q('[data-do="stop50"][data-value="reports50"]'),'report cancel');

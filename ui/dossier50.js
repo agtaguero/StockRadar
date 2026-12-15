@@ -184,7 +184,7 @@
     const recent=columns(rows.slice(0,5));
     const earlier=[5,9].map(i=>columns(rows.slice(i,i+4))).join('');
     if(!recent&&!earlier)return '';
-    return Work50.profitContext(f.figures)+`<details class="w50-evidence w50-figures">
+    return Work50.profitContext(f.figures)+`<details class="w50-evidence w50-figures" data-reading50="figures">
       <summary>营收、归母与扣非净利润、每股指标　<small>公开财报 ${rows.length} 期</small></summary>
       <div class="w50-v">${recent}
       ${earlier&&recent?`<details><summary>更早的财报原值</summary>${earlier}</details>`:earlier}
@@ -203,7 +203,7 @@
         table(['指标','本股','同行中位','本股分位','可比公司'],['pe','pb'].map(k=>[k==='pe'?'PE · TTM':'PB · MRQ',
           n(m[k]),n(p[k].median),unit(p.rank?.[k],'%',1),fmt(p[k].n)+' 家']))+
         note('比较同日、同源、同行业的其他股票正值。至少 3 家才计算分位，数值越高表示该倍数相对越高。估值样本可能含停牌股，口径可能与行情栏不同。')+
-        (p.examples.length?`<details><summary>查看同行样本 · 按代码列前 ${p.examples.length} 家</summary>${table(['股票','PE · TTM','PB · MRQ'],p.examples.map(r=>[name(r),n(r.pe),n(r.pb)]))}</details>`:
+        (p.examples.length?`<details data-reading50="valuation"><summary>查看同行样本 · 按代码列前 ${p.examples.length} 家</summary>${table(['股票','PE · TTM','PB · MRQ'],p.examples.map(r=>[name(r),n(r.pe),n(r.pb)]))}</details>`:
           note('可在「收盘复盘 → 数据范围」补充行业估值。')),
         d.demo?'':go('review50','收盘复盘','link'),'w50')+
       block('股东与机构',stats([['股东户数',fmt(m.holders),source(l.holders,'统计日')],['机构持流通股比例',percent(m.institution),source(l.institution)]])+

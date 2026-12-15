@@ -3,16 +3,65 @@
   'use strict';
   const allowed=new Set(['home','market50','star','wallet','ideas50','review50','cloud50']);
   const $=id=>document.getElementById(id), api=()=>window.RadarUI;
-  const tables=()=>[...$('main').querySelectorAll('.tablewrap,.sr-table')];
-  const details=()=>[...$('main').querySelectorAll('details')];
+  // Only index structural redraws. A changed row order must not transfer an open proof
+  // or a horizontal scroll position to a different security.
+  function indexed(root){
+    const keys=new Map(),nodes=new Map();
+    for(const el of root.querySelectorAll('[data-reading50],details,.tablewrap,.sr-table')){
+      const parent=el.parentElement?.closest('[data-reading50],details');
+      const kind=el.tagName==='DETAILS'?'details':el.matches('.tablewrap,.sr-table')?'table':'item';
+      const label=el.dataset.reading50||el.id||(kind==='details'?
+        el.querySelector(':scope > summary')?.textContent:el.querySelector('thead')?.textContent);
+      if(!label)continue;
+      const key=JSON.stringify([keys.get(parent),kind,label]);
+      keys.set(el,key);
+      // Ambiguous titles stay at their default rather than opening someone else's detail.
+      nodes.set(key,nodes.has(key)?null:el);
+    }
+    return nodes;
+  }
+  function reading(root){
+    const main=$('main'),top=main.scrollTop,sections=new Map(),tables=new Map();
+    const active=document.activeElement,bounds=main.getBoundingClientRect();
+    let anchor=null,focus=null;
+    for(const [key,el] of indexed(root)){
+      if(!el)continue;
+      const isDetail=el.tagName==='DETAILS';
+      if(isDetail)sections.set(key,el.open);
+      else if(el.matches('.tablewrap,.sr-table'))tables.set(key,[el.scrollTop,el.scrollLeft]);
+      const card=el.classList.contains('w50-candidate');
+      if(!isDetail&&!card)continue;
+      const target=isDetail?el.querySelector(':scope > summary'):el.querySelector('.w50-name');
+      if(target&&target===active)focus=key;
+      if((!top||anchor)&&focus!==key)continue;
+      if(focus!==key&&!card&&(!el.open||!el.dataset.reading50))continue;
+      const rect=(focus===key?target:el).getBoundingClientRect();
+      if(rect.bottom>bounds.top&&rect.top<bounds.bottom)anchor={key,y:rect.top,control:focus===key};
+    }
+    return {top,sections,tables,focus,anchor};
+  }
+  function restore(root,p){
+    if(!root||!p)return;
+    const main=$('main'),nodes=indexed(root);
+    for(const [key,open] of p.sections){
+      const el=nodes.get(key);
+      if(el)el.open=open;
+    }
+    for(const [key,[y,x]] of p.tables){
+      const el=nodes.get(key);
+      if(el){el.scrollTop=y;el.scrollLeft=x;}
+    }
+    const control=el=>el?.querySelector(el.tagName==='DETAILS'?':scope > summary':'.w50-name');
+    if(p.focus&&document.activeElement===document.body)control(nodes.get(p.focus))?.focus({preventScroll:true});
+    const a=p.anchor,el=a&&nodes.get(a.key),ref=a?.control?control(el):el;
+    main.scrollTop=ref?.getClientRects().length?main.scrollTop+ref.getBoundingClientRect().top-a.y:p.top;
+  }
   let point=null,seq=0;
   const clear=()=>{point=null;++seq;};
   function capture(from,mode){
     if(!allowed.has(from))return null;
     const book=$('personal50');
-    return {from,mode,top:$('main').scrollTop,
-      tables:tables().map(el=>[el.scrollTop,el.scrollLeft]),
-      opened:details().map(el=>el.open),
+    return {from,mode,view:reading($('main')),
       draft:$('jump50')?.querySelector('input')?.value,
       personal:book&&{at:book.at,term:$('termPersonal50').value,sort:$('sortPersonal50').value}};
   }
@@ -46,12 +95,7 @@
     }
     const to=$('jump50')?.querySelector('input');
     if(to&&p.draft!==undefined)to.value=p.draft;
-    const sections=details();
-    if(sections.length===p.opened.length)sections.forEach((el,i)=>{el.open=p.opened[i];});
-    tables().forEach((el,i)=>{
-      if(p.tables[i]){el.scrollTop=p.tables[i][0];el.scrollLeft=p.tables[i][1];}
-    });
-    $('main').scrollTop=p.top;
+    restore($('main'),p.view);
   }
-  window.DeskReturn50={clear,visit,button,go,finish,from:key=>point?.from===key};
+  window.DeskReturn50={clear,visit,button,go,finish,reading,restore,from:key=>point?.from===key};
 })();

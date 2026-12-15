@@ -160,7 +160,7 @@
     const parts=r.breakdown.map(x=>`<div class="w50-score-item"><b>${e(x.label)}</b>
       <span class="w50-score-line"><i style="width:${Math.min(100,Math.max(0,x.earned/x.weight*100))}%"></i></span>
       <span>${n(x.earned,1)} / ${n(x.weight,0)}</span><small>${e(x.basis)}</small></div>`).join('');
-    return `<details class="w50-evidence"><summary>逐项评分　${n(r.grade,1)} / 100</summary>
+    return `<details class="w50-evidence" data-reading50="grade"><summary>逐项评分　${n(r.grade,1)} / 100</summary>
       <div class="w50-v">${parts}${note('每项按比例乘满分，最低 0 分。先合计再保留一位小数，分项尾差按余数大小分配。')}</div></details>`;
   }
   function yearly(d){
@@ -174,20 +174,20 @@
     const terms={roe:'加权 ROE',margin:'毛利率',debt:'资产负债率'};
     const diff=Object.entries(d.delta).map(([k,v])=>terms[k]+' '+(v>0?'+':'')+n(v)+' 个百分点').join('　');
     const label=(x,t)=>x.n?t+' '+x.positive+' / '+x.n+' 期':t+' · 缺资料';
-    return `<details class="w50-evidence w50-annual"><summary>三年同期财报　${d.n} / 3 期
+    return `<details class="w50-evidence w50-annual" data-reading50="annual"><summary>三年同期财报　${d.n} / 3 期
       <small>${e(label(d.profit,'归母利润增长'))}　${e(label(d.cash,'经营现金流为正'))}</small></summary>
       <div class="w50-v">${table([extra.length?'报告期':'累计口径',...d.rows.map(r=>r.period)],values)}
       ${extra.length?Work50.profitContext(d.rows[0])+note('金额为人民币。每股净资产取期末值。收入、利润、每股收益和现金流为年初起累计。悬停查看原数。'):''}
       ${diff?note('较上年同期　'+diff):''}
       ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
   }
-  function candidate(r,i){
+  function candidate(r,i,day,horizon){
     const c=e(r.code),f=r.follow;
     const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
       r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
     const observed=f?line(note(f.day+(f.source?' · '+f.source+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
       `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
-    return `<section class="panel w50 w50-candidate">
+    return `<section class="panel w50 w50-candidate" data-reading50="idea-${e(day)}-${e(horizon)}-${c}">
       <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
         <div class="w50-tagged">${status(r.board)}${r.industry?status(r.industry):''}</div>
         <div class="grow"></div><strong>${n(r.price)}</strong>${delta(r.change)}<b class="w50-grade">${n(r.grade,1)} 分</b></div>
@@ -231,7 +231,7 @@
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
       currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
       note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`),'','w50');
-    return criteria+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
+    return criteria+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map((p,i)=>candidate(p,i,r.day,k)).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
   function historical(s){
