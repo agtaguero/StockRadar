@@ -1,0 +1,172 @@
+"""Loopback integration test for a cloud-style chat exchange. Run with PYTHONPATH=.
+
+Uses short-lived credentials generated in this process and no upstream service.
+Does not enable loopback in the cloud desk. Only the wire client sees this URL.
+"""
+
+import ipaddress
+import json
+import os
+import ssl
+import threading
+import unittest
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from test_cloud50 import FIRST, PRIVATE, SECRET, at, decision, frame, packet
+
+from radar import model29, paper50, pilot50, scout50
+from radar.market50 import dump
+
+HOST = "127.0.0.1"
+PATH = "/v1/chat/completions"
+
+
+def temporary_server_cert(folder):
+    """A certificate with only a loopback subject. Trust only inside this test process."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    root = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "StockRadar ephemeral fixture")])
+    now = datetime.now(timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(root)
+        .issuer_name(root)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=2))
+        .not_valid_after(now + timedelta(minutes=10))
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(HOST))]), critical=False
+        )
+        .sign(key, hashes.SHA256())
+    )
+    pem = folder / "test.crt"
+    pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    tmp = folder / "test.pem"
+    tmp.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        )
+    )
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(pem, tmp)
+    tmp.unlink()
+    return ctx, str(pem)
+
+
+class Reply(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.calls.append(
+            (self.path, self.headers.get("Authorization") == "Bearer " + SECRET, data)
+        )
+        code, reply = self.server.response
+        body = dump(reply).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def success(answer, reason="stop"):
+    return 200, dict(
+        choices=[dict(message=dict(role="assistant", content=dump(answer)), finish_reason=reason)],
+        usage=dict(
+            prompt_tokens=12742,
+            completion_tokens=160,
+            total_tokens=12902,
+            prompt_tokens_details=dict(cached_tokens=1024),
+            unrelated=PRIVATE,
+        ),
+    )
+
+
+class Connection(unittest.TestCase):
+    def test_loopback(self):
+        with TemporaryDirectory() as tmp, HTTPServer((HOST, 0), Reply) as server:
+            ctx, cert = temporary_server_cert(Path(tmp))
+            server.socket = ctx.wrap_socket(server.socket, server_side=True)
+            server.calls = []
+            worker = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+            worker.start()
+            try:
+                self.check_protocol(server, cert)
+            finally:
+                server.shutdown()
+                worker.join(5)
+                self.assertFalse(worker.is_alive())
+
+    def check_protocol(self, server, cert):
+        t = at()
+        rows, _ = pilot50.population(frame(t), t)
+        groups = pilot50.chunks(rows, 600)
+        scout = pilot50.scout_message(dict(day=str(t.date()), parts=len(groups), index=0), groups[0])
+        trade = packet(paper50.new({}, {}, t), t)
+        session = model29._Session()
+        session.secret = SECRET
+        url = f"https://{HOST}:{server.server_port}{PATH}"
+        cfg = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+
+        def send(kind, data):
+            return scout50.generate(cfg, kind, data, threading.Event())
+
+        server.response = success(
+            dict(
+                view="观察盘中振幅",
+                picks=[dict(code=FIRST, why="当日成交与涨幅", basis=["amountYi", "pct"])],
+            )
+        )
+        self.assertIn("TLS", send("scout", scout)[2])
+        self.assertEqual(server.calls, [])
+        with patch.dict(os.environ, {"SSL_CERT_FILE": cert}):
+            _, result, err, usage = send("scout", scout)
+            self.assertEqual(err, "")
+            self.assertEqual(result["picks"][0]["code"], FIRST)
+            self.assertEqual(usage["cachedTokens"], 1024)
+            self.assertNotIn(PRIVATE, dump(usage))
+            server.response = success(decision())
+            _, result, err, usage = send("decide", trade)
+            self.assertEqual(err, "")
+            self.assertEqual(result["orders"][0]["evidence"][0]["value"], 10)
+            self.assertEqual(len(server.calls), 2)
+            for (path, credential_ok, payload), kind, data in zip(
+                server.calls, ("scout", "decide"), (scout, trade), strict=True
+            ):
+                self.assertEqual(path, PATH)
+                self.assertTrue(credential_ok)
+                self.assertNotIn(SECRET, dump(payload))
+                self.assertNotIn(PRIVATE, dump(payload))
+                self.assertEqual(
+                    payload["response_format"]["json_schema"], pilot50.schema(cfg.model, kind)
+                )
+                self.assertEqual(payload["messages"][-1]["content"], dump(data))
+                self.assertEqual(payload["max_completion_tokens"], 2048)
+                self.assertFalse(payload["stream"])
+            server.response = 429, dict(error=PRIVATE)
+            _, result, err, usage = send("decide", trade)
+            self.assertIn("HTTP 429", err)
+            self.assertIsNone(result)
+            self.assertNotIn(PRIVATE, err)
+            self.assertEqual(usage, {})
+            server.response = success(decision(), "length")
+            _, result, err, usage = send("decide", trade)
+            self.assertIn("截断", err)
+            self.assertIsNone(result)
+            self.assertEqual(usage["inputTokens"], 12742)
+            self.assertEqual(len(server.calls), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

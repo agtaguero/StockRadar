@@ -6,7 +6,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from . import execution16, mood, session47, timing
+from . import execution16, feedback50, mood, session47, timing
 from . import market50 as market
 from .market50 import dump
 
@@ -108,6 +108,11 @@ DECIDE = SAFETY + (
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
     "noticeAt 是公开公告采集时点。公告只提供近 10 份内近 7 个自然日的标题关键词计数，可能有否定语义或遗漏，切勿据此断定利好利空。"
     "reportPublished 是披露日。比较持仓时结合成本和当前时点，sinceLastPct 不表示日涨幅。"
+    "account 是本轮虚拟账户，pnl 含已实现和按最近估值计算的浮动盈亏，费用已计入。"
+    "sampledMaxDrawdownPct 为采样最大回撤%，benchmark 只在沪深300有可比起点和新报价时给出。"
+    "missingQuotes 列出本次无有效新报价或冻结的持仓，只能沿用原估值。"
+    "previous 是上次交易判断及委托结果，空数组表示主动观望。只有已成交计入资金和持仓。不要重放旧委托。"
+    "activity 为最近十笔已成交记录，卖出 netPnl 是对应平仓净盈亏。"
     "minBuy 包含费用和滑点，仅按当前快照估计，留出价格变化余量。不提供 minBuy 时不要买入。"
     "缺失字段不可用。金额均为人民币元，另有标注的除外。字段含义：" + dump(UNITS)
 )
@@ -382,7 +387,10 @@ def decision_message(state, quotes, t, extras):
             costYuan=round(h["cost"] / 100 / h["qty"], 3),
             mark=h["mark"] / 100,
             asof=h["asof"],
-            sellable=h["opened"][:10] < str(t.date()) and c not in state["frozen"],
+            opened=h["opened"],
+            frozen=c in state["frozen"],
+            quoted=c in quotes,
+            sellable=c in quotes and h["opened"][:10] < str(t.date()) and c not in state["frozen"],
         )
     rows = []
     for code, q in sorted(quotes.items()):
@@ -438,6 +446,8 @@ def decision_message(state, quotes, t, extras):
             initial=cfg["capital"],
             cash=book["cash"] / 100,
             positions=positions,
+            account=feedback50.account(state, quotes),
+            previous=feedback50.previous(state, t),
             maxStocks=cfg["slots"],
             perStock=int(cfg["capital"] * cfg["maxPct"] / 100),
             costs=cfg["costs"],
@@ -455,6 +465,8 @@ def decision_message(state, quotes, t, extras):
                     action="buy" if r["side"] == "买入" else "sell",
                     qty=r["qty"],
                     price=r["price"] / 100,
+                    fees=r["fees"] / 100,
+                    netPnl=r["pnl"] / 100 if r["pnl"] is not None else None,
                 )
                 for r in book["trades"][-10:]
             ],
@@ -538,6 +550,7 @@ def parse(raw, kind, message):
             or len(set(fields)) != len(fields)
         ):
             raise ValueError(f"{c} 引用的证据不存在、为空或重复")
+        item["name"] = r.get("name", "")
         item["evidence"] = [dict(field=k, label=UNITS[k], value=r[k]) for k in fields]
         if not scouting:
             if item["side"] not in ("buy", "sell") or not _text(item["risk"]):

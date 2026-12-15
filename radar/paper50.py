@@ -2,7 +2,18 @@
 
 from datetime import datetime, time, timedelta
 
-from . import evaluate50, execution16, holding50, ledger47, mood, pilot50, score50, session47, usage50
+from . import (
+    evaluate50,
+    execution16,
+    feedback50,
+    holding50,
+    ledger47,
+    mood,
+    pilot50,
+    score50,
+    session47,
+    usage50,
+)
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -94,7 +105,8 @@ def summary(s):
     return result
 
 
-def _reject(s, t, order, reason):
+def _reject(s, t, order, reason, *, result=None):
+    feedback50.outcome(s, order, result or feedback50.REJECTIONS.get(reason, feedback50.OTHER))
     s["today"]["rejected"] += 1
     event(s, t, "reject", reason, order=order)
 
@@ -103,7 +115,13 @@ def expire(s, t, reason=""):
     remaining = []
     for order in s["pending"]:
         if reason or stamp(t) > order["expires"] or session47.window(t) != "live":
-            _reject(s, t, order, reason or "委托已过期或连续交易时段已结束")
+            _reject(
+                s,
+                t,
+                order,
+                reason or "委托已过期或连续交易时段已结束",
+                result=feedback50.CANCELLED if reason else feedback50.EXPIRED,
+            )
         else:
             remaining.append(order)
     changed = len(remaining) != len(s["pending"])
@@ -366,6 +384,7 @@ def accept(s, decision, packet, t):
     day["orders"] += len(decision["orders"])
     s["decisionDue"] = stamp(t + timedelta(minutes=decision["next"]))
     s["rescan"] = decision.get("rescan", False) and day["scans"] < s["config"]["scans"]
+    s["outcomes"] = {}
     s["lastDecision"] = dict(time=stamp(t), number=s["serial"], **decision)
     event(s, t, "decision", decision["view"], number=s["serial"], answer=decision, request=packet)
     for order in decision["orders"]:
@@ -474,6 +493,7 @@ def _fill(s, o, q, t, blocked):
         trade.update(
             entryTime=p["opened"], invested=p["cost"], age=number - p["entry"], path=p.get("path")
         )
+    feedback50.outcome(s, o, feedback50.FILLED)
     event(s, t, "fill", f"{trade['side']} {trade['name']} {trade['qty']} 股", trade=trade)
     return ""
 

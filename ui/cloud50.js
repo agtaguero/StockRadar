@@ -115,6 +115,7 @@
         status('每批 ≤ '+c.batch+' 只'),status('每日全市场 ≤ '+c.scans+' 轮'),...(p.id?[status('当日剩余 '+p.remaining+' 次')]:[])])+
       summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、可用财务及技术指标、沪深 300 和本轮虚拟账本。',
         '入围后会查询候选与模拟持仓的日线和公开公告。仅发送公告采集时间、样本数量及标题关键词计数，标题与正文不发送。',
+        '交易判断会附上本轮估值与盈亏、模拟持仓、最近十笔成交和上次委托结果。只发送固定结果类别，不回传模型原文和本地拒单详情。',
         '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
         '授权仅适用于本轮、此模型和当前会话。请保持联网并让应用运行或驻留托盘，重启后需要重新授权。'])+
       detail('核对模型指令与可发送的指标',chips(Object.values(p.fields).map(t=>status(t)))+pre(p.scouts)+pre(p.decisions))+
@@ -148,7 +149,7 @@
   const proof=items=>chips((items||[]).map(x=>status(x.label+' '+x.value)));
   function proposal(o){
     const direction=o.side==='buy'?'买入 · 预算 '+fmt(o.amount)+' 元':o.side==='sell'?'卖出全部可用股数':'入围';
-    return `<article class="c50-proposal">${line(go('profile50',o.code,'link',{code:o.code})+status(direction,o.side==='sell'?'violet':'')+
+    return `<article class="c50-proposal">${line(go('profile50',o.name?o.name+' '+o.code:o.code,'link',{code:o.code})+status(direction,o.side==='sell'?'violet':'')+
       (o.accepted?note(o.accepted+' 提交 · '+o.expires.slice(11)+' 到期'):''))}
       ${text(o.why)}${proof(o.evidence)}${o.risk?note('风险 · '+o.risk):''}</article>`;
   }
@@ -243,8 +244,18 @@
     const related=links.length?line(note('同一次调用'),links.join('')):'';
     const raw={...k};delete raw.request;
     return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',k.choice?'返回日报':'返回记录','btn'))+
-      text(k.text,'strong')+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
+      (k.answer?.view===k.text?'':text(k.text,'strong'))+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
       (k.request?inputs(d,k.request):'');
+  }
+  function feedback({account:a,previous:p}){
+    if(!a)return '';
+    const past=p?line(note('上次交易判断 · '+p.at),p.orders.length?chips(p.orders.map(o=>
+      status(o.code+' '+(o.action==='buy'?'买入':'卖出')+' · '+o.result,o.result==='已成交'?'good':'wait'))):status('主动观望')):note('本轮首次交易判断');
+    const ref=a.benchmark;
+    return stats([['当时权益 / 元',n(a.equity)],['已实现 / 元',delta(a.realized,'')],['浮动 / 元',delta(a.floating,'')],
+      ['采样最大回撤',percent(a.sampledMaxDrawdownPct)],['沪深 300',ref?delta(ref.returnPct):'—']])+
+      (a.missingQuotes.length?warn('本次沿用旧估值或冻结的模拟持仓 · '+a.missingQuotes.join('、')):'')+
+      (ref?note('沪深 300 采样区间 · '+ref.since+' 至 '+ref.asof):note('本次没有可比的基准起点或最新指数报价。'))+past;
   }
   function inputs(d,packet){
     const columns=packet.columns;
@@ -257,7 +268,7 @@
       .filter(([k,val])=>!ids.includes(k)&&val!=null)
       .map(([k,val])=>status((d.units[k]||labels[k]||k)+' '+val)))]),'未附个股样本');
     return block('发给模型的数据',note('按当次输入保留，日期和金额以字段单位为准。表格只展示非空项。')+
-      detail('查看批次或虚拟组合上下文',pre(other))+
+      feedback(packet)+detail('查看批次或虚拟组合上下文',pre(other))+
       pager('snap',d.page,d.pages,d.count)+info+detail('本页原始样本',pre(packet.rows)),
       note('共 '+fmt(d.count)+' 只 · 每页 25 只'),'w50 c50-inputs');
   }
