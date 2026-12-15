@@ -98,6 +98,40 @@ for(const page of ['star','wallet']){
  check(q('#termPersonal50').value===term&&q('#sortPersonal50').value==='code','restored '+page);
  check(q('#main').scrollTop===y,'vertical position restored '+page);
 }
+// Repeat a query and apply independent updates to the same temporary records.
+RadarUI.navigate('star');
+await until(()=>q('#termPersonal50'));
+{
+ const edit=text=>field('#termPersonal50',text);
+ const code='600001',name='示例00',book=RadarUI.state();
+ const item=book.watch.find(w=>w.code===code),quote=book.quotes.find(w=>w.code===code);
+ const original={name:quote.name,initials:quote.initials,price:quote.price};
+ const body=()=>q('#personalRows50 tbody');
+ const first=()=>body()?.rows[0];
+ const btn=()=>q('#personalRows50 [data-a=profile50][data-v="600001"]');
+ field('#sortPersonal50','code');edit('６');
+ const row=first(),second=body().rows[1];
+ edit('6000');check(first()===row&&row.dataset.code===code,'same visible rows are reused');
+ item.note='新备注 <img src=demo>';edit('重点回看');
+ check(first()===second&&first().dataset.code==='600002'&&!btn(),'old note removed, matching stock preserved');
+ edit('新备注');
+ check(body().rows.length===1&&first().innerText.includes('<img')&&!first().querySelector('img'),'changed escaped note');
+ item.note='重点回看';edit(name);
+ check(body().rows.length===1&&btn(),'restored note and name');
+ quote.name='新名称';quote.initials='XMC';
+ edit(name);check(!body(),'old name gone');edit('ｘｍｃ');
+ check(first().innerText.includes('新名称'),'new name and initials');
+ edit('');btn().focus();quote.price=10.99;
+ field('#sortPersonal50','up');
+ check(first().dataset.code===code&&first().innerText.includes('10.99'),'latest price controls sort order');
+ check(btn()===document.activeElement,'keyboard focus follows the action on the same stock');
+ quote.price=10.97;edit('');
+ check(first().innerText.includes('10.97')&&btn()===document.activeElement,'price change without reordering');
+ quote.price=10.01;edit('');
+ check(first().dataset.code==='600085'&&!btn(),'reordered to next page');
+ check(!document.activeElement.closest('tbody'),'never give another stock the previous focus');
+ Object.assign(quote,original);
+}
 RadarUI.navigate('home');
 await open('profile50',{code:'600001'});
 check(back()?.innerText.includes('市场总览'),'home shortcut');

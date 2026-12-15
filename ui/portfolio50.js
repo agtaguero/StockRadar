@@ -17,14 +17,24 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       <div class="grow"></div>${btn('nav','沪深行情','link','market50','market50')}
       ${wallet?'':btn('qualityFrom30','数据质量','btn','quality30','watch')}${btn('bulkPersonal50','批量添加')}${action}</div>`;
   }
+  // A live quote can change without modifying a note or the search terms.
+  // Check all four values, even when a watch entry survives a price refresh.
+  const index=new WeakMap();
+  function matches(item,term,watch){
+    const code=item.code, q=item.q||quote(code)||pending(code);
+    const note=watch?item.note:'';
+    let entry=index.get(item);
+    if(!entry||entry.code!==code||entry.name!==q.name||entry.initials!==q.initials||entry.note!==note){
+      const terms=[code,q.name,q.initials,note].map(norm).join('\n');
+      entry={code,name:q.name,initials:q.initials,note,terms};
+      index.set(item,entry);
+    }
+    return entry.terms.includes(term);
+  }
   function query(items,s,watch=false){
     const mode=byId('sortPersonal50').value;
     const term=norm(byId('termPersonal50').value);
-    const rows=items.filter(x=>{
-      if(!term)return true;
-      const q=quote(x.code)||pending(x.code);
-      return [x.code,q?.name,q?.initials,watch?x.note:''].some(v=>norm(v).includes(term));
-    });
+    const rows=term?items.filter(x=>matches(x,term,watch)):items.slice();
     if(mode==='code')rows.sort((a,b)=>a.code.localeCompare(b.code));
     if(['gain','loss','dailyGain','dailyLoss'].includes(mode)){
       const key=mode.startsWith('daily')?'today':'gain';
@@ -32,10 +42,14 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       rows.sort((a,b)=>a[key]==null||b[key]==null?Number(a[key]==null)-Number(b[key]==null):k*(a[key]-b[key]));
     }
     if(mode==='up'||mode==='down'){
+      const change=new Map(),direction=mode==='up'?-1:1;
+      for(const x of rows){
+        const q=x.q||quote(x.code);
+        change.set(x,q?direction*ratio(q):Infinity);
+      }
       rows.sort((x,y)=>{
-        const a=quote(x.code),b=quote(y.code);
-        if(!a||!b)return Number(!!b)-Number(!!a);
-        return (ratio(a)-ratio(b))*(mode==='up'?-1:1);
+        const a=change.get(x),b=change.get(y);
+        return a===b?0:a-b;
       });
     }
     const total=rows.length,pages=Math.max(1,Math.ceil(total/size));
@@ -52,18 +66,20 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   const blank=()=>empty('没有匹配的股票，试试其他名称或代码','<button class="link" type="button" data-personal50="clear">清空筛选</button>');
   function watch(s){
     const group=tab();
-    const list=state().watch.filter(x=>!group||group==='全部'||x.group===group);
+    const all=state().watch;
+    const list=group&&group!=='全部'?all.filter(x=>x.group===group):all;
     const {rows,count,pager,term}=query(list,s,true);
     const body=!rows.length?term?blank():empty('该分组还没有自选股',btn('nav','去沪深行情选股','link','','market50')):table([
       '股票名称','分组','最新价','涨跌幅','~我的笔记','操作'
-    ],rows.map(w=>{
+    ],[]);
+    const lines=rows.map(w=>{
       const q=quote(w.code);
       const text=`~<div class="personal-note50" title="${esc(w.note)}">${esc(w.note||'—')}</div>`;
       if(!q)return row('',[named(pending(w.code)),tag(w.group),tag('待补行情','wait'),'—',text,missingActions(w.code,'clearWatch')]);
       return row(w.code,[named(q),tag(w.group),fixed(q.price)+clockLabel(q),num(ratio(q)),text,
         actions(w.code,[['profile50','资料'],['planFrom19','计划'],['watch','编辑'],['rule','监测']])+star(w.code)]);
-    }));
-    return panel(top('我的自选',count,'star',groups())+body+pager,'personal-panel50');
+    });
+    return {frame:panel(body,'personal-panel50'),heading:top('我的自选',count,'star',groups()),lines,pager};
   }
   function wallet(s){
     const {items,list,mv,gain,today,day,dayCount,gainCount,basis}=positions();
@@ -95,15 +111,66 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
       return row(p.code,[named(p.q),heldQty,price,value,change,profit,
         actions(p.code,[['position','编辑'],['profile50','资料'],['rule','监测'],['planFrom19','计划']])]);
     };
-    const body=rows.length?table(['股票名称','股数 / 成本','最新价 / 涨跌幅','市值 / 占比','当日参考盈亏','浮盈亏 / 比例','操作'],rows.map(position)):
+    const body=rows.length?table(['股票名称','股数 / 成本','最新价 / 涨跌幅','市值 / 占比','当日参考盈亏','浮盈亏 / 比例','操作'],[]):
       term?blank():empty('尚未录入持仓',btn('position','添加持仓','link','add'));
     const coverage=items.length?`估值日 ${esc(day)} · 已估值 ${list.length} / ${items.length} 只 · 当日可比 ${dayCount} 只。`:'';
     const concentration=held&&!hidden()?panel(top('集中度观察',list.length>8?'<small>按市值展示前 8 只</small>':'')+
       `<div class="pad stack">${list.slice(0,8).map(p=>`<div class="flex">
         <span class="personal-label50">${esc(p.q.name)}</span><div class="meter"><i style="width:${100*p.mv/mv}%"></i></div>
         ${p.mv/mv>.35?tag('超过 35%','wait'):''} ${fixed(p.mv/mv*100)}%</div>`).join('')}</div>`):'';
-    return values+warn(coverage+noQuotes+message)+
-      panel(heading+body+pager,'personal-panel50')+concentration;
+    const frame=values+warn(coverage+noQuotes+message)+panel(body,'personal-panel50')+concentration;
+    return {frame,heading,lines:rows.map(position),pager};
+  }
+  function paintLines(body,previous,lines){
+    // Only reuse an identical rendered row, including prices, notes, clock
+    // labels and available actions. Never match just by position in the page.
+    const reusable=new Map(previous.map((line,i)=>[line,body.rows[i]]));
+    const needed=new Set(lines);
+    const fresh=lines.filter(line=>!reusable.has(line));
+    if(fresh.length===lines.length||reusable.size!==previous.length||
+       needed.size!==lines.length||body.rows.length!==previous.length){
+      body.innerHTML=lines.join('');
+      return;
+    }
+    if(fresh.length){
+      const buffer=document.createElement('tbody');
+      buffer.innerHTML=fresh.join('');
+      fresh.forEach((line,i)=>reusable.set(line,buffer.rows[i]));
+    }
+    for(const line of previous)if(!needed.has(line))reusable.get(line).remove();
+    let current=body.firstElementChild;
+    for(const line of lines){
+      const next=reusable.get(line);
+      if(current!==next)body.insertBefore(next,current);
+      current=next.nextElementSibling;
+    }
+  }
+  function updateRows(root,next){
+    const target=byId('personalRows50'),last=root.previous;
+    const same=last?.frame===next.frame;
+    const sameRows=same&&last.lines.length===next.lines.length&&next.lines.every((s,i)=>s===last.lines[i]);
+    if(sameRows&&last.heading===next.heading&&last.pager===next.pager)return;
+    const active=document.activeElement;
+    const focused=target.contains(active)&&active.matches('button');
+    const x=!same&&target.querySelector('.tablewrap')?.scrollLeft;
+    if(!same)target.innerHTML=next.frame;
+    const section=target.querySelector('.personal-panel50');
+    if(!same||last.heading!==next.heading){
+      section.querySelector('.panelTop')?.remove();
+      section.insertAdjacentHTML('afterbegin',next.heading);
+    }
+    if(!same||last.pager!==next.pager){
+      section.querySelector('.pagination')?.remove();
+      if(next.pager)section.insertAdjacentHTML('beforeend',next.pager);
+    }
+    if(!sameRows&&next.lines.length)paintLines(section.querySelector('tbody'),same?last.lines:[],next.lines);
+    root.previous=next;
+    if(x&&next.lines.length)section.querySelector('.tablewrap').scrollLeft=x;
+    if(focused&&active!==document.activeElement){
+      const {a,v,personal50}=active.dataset;
+      const match=[...section.querySelectorAll('button')].find(b=>b.dataset.a===a&&b.dataset.v===v&&b.dataset.personal50===personal50);
+      if(match&&!match.disabled)match.focus({preventScroll:true});
+    }
   }
   function paint(page){
     const main=byId('main'), walletPage=page==='wallet',mode=state().mode;
@@ -123,11 +190,7 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
         paint(page);main.scrollTop=0;
       });
     }
-    const target=byId('personalRows50'), markup=walletPage?wallet(root):watch(root);
-    if(markup===root.previous)return;
-    const x=target.querySelector('.tablewrap')?.scrollLeft||0;
-    target.innerHTML=markup;root.previous=markup;
-    if(x&&target.querySelector('.tablewrap'))target.querySelector('.tablewrap').scrollLeft=x;
+    updateRows(root,walletPage?wallet(root):watch(root));
   }
   return {paint};
 };
