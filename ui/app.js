@@ -170,7 +170,7 @@
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
   window.RadarUI={refreshLayout:()=>{allPages41=false;shell();},state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
-    star,starred,call,toast,hideBalance:()=>hideBalance,security50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
+    star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
 
   function toast(msg) {
@@ -199,15 +199,17 @@
     return res;
   }
 
+  async function adopt50(code){
+    const before=D.mode;
+    const result=await call('adopt50',{code});
+    if(D.mode!==before||result.state.mode!==before)return false;
+    setData(result.state);
+    shell();
+    return !!Q[code];
+  }
   async function security50(op,code) {
     if(!/^\d{6}$/.test(code))throw Error('请输入沪深 A 股代码');
-    const before=D.mode;
-    if(!Q[code]||['detail','position','rule'].includes(op)){
-      const result=await call('adopt50',{code});
-      if(D.mode!==before||result.state.mode!==before) return;
-      setData(result.state);
-      shell();
-    }
+    if((!Q[code]||['detail','position','rule'].includes(op))&&!await adopt50(code))return;
     if(op==='star'&&!starred(code)){
       const res=await call('watch',{code,group:'自选'});
       if(res.mode!==D.mode)return;
@@ -216,6 +218,7 @@
       for(const item of document.querySelectorAll('main [data-a=direct50][data-op=star]')){
         if(item.dataset.v===code)item.outerHTML=window.Work50.watch(code);
       }
+      if(page==='home')home();
       toast('已加入自选');
       return;
     }
@@ -228,6 +231,7 @@
     const switched=D?.mode!==state.mode;
     if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
     D = state;
+    if(switched){delete tabs.homeIdeas;delete tabs.homeHeat;}
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
@@ -301,6 +305,16 @@
   }
 
   function footer() {
+    const info=D.workBadge50,scope=info?.scope;
+    if(live()&&(['market50','ideas50','review50','profile50'].includes(page)||page==='home'&&scope?.count&&!stocks.length&&!D.opening)){
+      const report=['ideas50','review50'].includes(page), profile=page==='profile50';
+      const label=report?'收盘研究':profile?'个股资料':scope?.count?'沪深快照':'本地行情';
+      const detail=report?(info?.close?.n?'最新复盘 '+info.close.day+' · 页内可选日期与版本':'以已确认的收盘数据为准'):
+        profile?'各项资料以所列日期和来源为准':scope?.count?
+        `${scope.quality} · ${fixed(scope.count,0)} 只 · 报价截至 ${scope.last}`:'按需更新全市场，报价可能有延迟';
+      $('footer').innerHTML=`<span class="flex smallGap ${!report&&!profile&&scope?.quality==='已过期'?'gold':'blue'}"><i class="dot"></i>${esc(label)}</span><span class="grow">${esc(detail)}</span><span>北京时间</span><span>${icon('database',13)} 本地存储</span>`;
+      return;
+    }
     if(page==='quant47'||page==='cloud50'){
       $('footer').innerHTML='<span class="flex smallGap blue"><i class="dot"></i>'+ (live()?'联网模拟':'合成演示')+'</span><span class="grow">独立虚拟账本 · 北京时间 · 不连接券商</span><span>'+icon('database',13)+' 本地存储</span>';
       return;
@@ -316,7 +330,7 @@
     const running=D.jobs.includes('replay32')?'正在逐日核对历史池和日线':D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('calendar31')?'正在统计历史覆盖':D.jobs.includes('joint30')?'正在核对联合回测数据':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     $('footer').innerHTML =
       `<span class="flex smallGap ${live()&&delayed?'gold':'blue'}"><i class="dot"></i>${status}</span>
-   <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':(D.opening?'盘前数据　':'最新报价　')+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':'等待数据'))}</span>
+   <span>${page==='paper16'?'按账户日期结算 · 仅模拟资金':(D.opening?'盘前数据　':'最新报价　')+esc(stamp||'—')+' CST'}</span><span class="grow">${esc(running||progress||D.status||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':stamp?'行情源可能延迟，请核对报价时间':'等待数据'))}</span>
    ${D.jobs.includes('sweep')?btn('nav','扫描进度','link','','sweep'):D.jobs.some(k=>['refresh','tick','scan','market','detail'].includes(k))?btn('stop','停止更新','link'):''}<span class="flex smallGap">${icon('database',13)} 本地存储</span><span>监测规则　${D.rules.filter(r=>r.enabled).length+D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length}</span>`;
   }
 
@@ -475,16 +489,55 @@
   function validSample(q) {
     return !['已过期','日期未知'].includes(q.quality) && q.volume>0 && q.price>0 && q.prev>0;
   }
-  function breadth() {
-    const list=stocks.filter(validSample), n=list.length;
-    const up=list.filter(q=>q.price>q.prev).length, down=list.filter(q=>q.price<q.prev).length;
+  function breadth(scope) {
+    const list=scope?[]:stocks.filter(validSample), n=scope?.count||list.length;
+    const up=scope?scope.up:list.filter(q=>q.price>q.prev).length;
+    const down=scope?scope.down:list.filter(q=>q.price<q.prev).length;
     const flat=n-up-down, c=D.calendar;
-    return panel(`<div class="srMarketBar"><strong>样本涨跌</strong>
+    return panel(`<div class="srMarketBar"><strong>${scope?'沪深快照':'样本涨跌'}</strong>
         ${n?`<span class="up">涨 ${up}</span><div class="srMeter">${[up,flat,down].map((count,i)=>count?`<i style="flex:${count};background:var(--${['red','muted','green'][i]})"></i>`:'').join('')}</div>
           <span class="dim">平 ${flat}</span><span class="dn">跌 ${down}</span>`:'<div class="grow dim">暂无有效样本</div>'}
-        ${live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextVerified?'':'（推算）'}</small>`:tag('模拟样本','wait')}
-        ${more('mood','市场情绪')}${more('review50','收盘复盘')}</div>`);
+        ${scope?tag(scope.quality+' · '+scope.last.slice(5,16),scope.quality==='已过期'?'wait':''):live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextVerified?'':'（推算）'}</small>`:tag('模拟样本','wait')}
+        ${scope?more('market50','查看行情'):more('mood','市场情绪')}${more('review50','收盘复盘')}</div>`);
   }
+  function homeIndices(scope){
+    if(!scope?.indices?.length||D.indices.length&&D.indices.some(q=>q.time>=scope.last))return indices();
+    return `<section class="indices">${scope.indices.map(q=>`<div class="card" title="${esc(q.source+' · '+q.time)}">
+      <div class="indexTitle">${esc(q.name)} <small>${esc(q.time.slice(11,16))}</small></div>
+      <div class="${color(ratio(q))}"><div class="indexPrice">${fixed(q.price)}</div>
+      <div class="delta num"><span>${sign(q.price-q.prev)}</span><span>${pct(ratio(q))}</span></div></div></div>`).join('')}</section>`;
+  }
+
+  function homeIdeas(r){
+    const kinds={short:'短线',swing:'波段',long:'长线'};
+    const rows=Object.entries(kinds).map(([kind,title])=>{
+      const p=r.leaders[kind]?.[0];
+      const open=btn('homeIdea50',tag(title,kind==='swing'?'violet':kind==='long'?'good':''),'w50-kind','',kind);
+      if(!p)return `<div class="w50-idea">${open}<span class="dim">暂无达标候选</span><div class="grow"></div>${btn('homeIdea50','核对数据','link','',kind)}</div>`;
+      return `<div class="w50-idea">${open}${window.Work50.name(p)}
+        <button data-a="homeIdea50" data-v="${kind}" class="w50-reason" title="${esc(p.risk)}">
+          <b>${esc(p.points.slice(0,2).join(' · '))}</b><small>${esc(p.watch)}</small></button>
+        <div class="w50-close"><b>${fixed(p.price)}</b>${num(p.change)}</div>${window.Work50.watch(p.code)}</div>`;
+    }).join('');
+    return top('每日推荐',btn('homeSwitch50','经典精选','more','','classic')+more('ideas50'),'ideas50',tag(r.day+' 收盘'))+
+      `<div class="w50 w50-home-leads">${rows}<small>各周期展示 1 只。点选依据查看同组候选与风险，价格取当日收盘。</small></div>`;
+  }
+
+  function homeFollow(scope){
+    const list=D.watch.filter(w=>w.group!=='黑名单');
+    const liquid=!list.length&&scope?.liquid?.length;
+    const data=liquid?scope.liquid:list.slice(0,5).map(w=>Q[w.code]||{code:w.code,name:'待更新'});
+    const title=liquid?'成交活跃':'我的自选';
+    const tools=(stocks.length?btn('homeSwitch50','板块热度','more','','heat'):'')+
+      btn('watch','添加自选','more','add')+more('star',liquid?'我的自选':'查看全部');
+    const info=liquid?tag('快照 · '+scope.last.slice(5,16)):tag(list.length+' 只');
+    return top(title,tools,liquid?'market50':'star',info)+(!data.length?empty('加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
+      table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点','操作'],data.map(q=>row(Q[q.code]?q.code:'',[
+        window.Work50.name(q),fixed(q.price),q.price?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?clockLabel(q):'—',
+        liquid?window.Work50.watch(q.code):btn('profile50','资料','link','',q.code)+(q.price?'　'+btn('rule','监测','link','',q.code):'')
+      ]))));
+  }
+
   function home() {
     const experiment=live()&&D.quantBadge47?'<div class="line">'+btn('nav','AI 自动交易 · '+esc(D.quantBadge47),'link','quant47','quant47')+'<small>独立模拟账户</small></div>':'';
     const calendarHint=experiment+(live()&&D.calendar.notice?'<div class="line"><small>'+esc(D.calendar.notice)+'</small>'+more('center17','交易日历')+'</div>':'');
@@ -502,7 +555,11 @@
         <div class="grid"><section class="panel" id="homeHeat471"></section>
         ${card('position','持仓概览',more('wallet','持仓详情'),'wallet')}</div></div>`;
     }
-    const unloaded=live()&&!stocks.length;
+    const scope=D.workBadge50?.scope;
+    const hasWide=live()&&scope?.count>0;
+    const wide=hasWide&&(scope.quality!=='已过期'||!stocks.some(validSample))?scope:null;
+    const recommendation=D.workBadge50?.close;
+    const unloaded=live()&&!stocks.length&&!hasWide&&!recommendation?.n;
     $('home471').classList.toggle('home-unloaded',unloaded);
     if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
@@ -514,10 +571,14 @@
       const intro=live()||D.preferences35?.guide41?'':panel(
         '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
         btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
-      $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice()+indices()+breadth();
-      $('homePicks471').innerHTML=top('经典精选',more('multi','多策略选股'),'spark',tab('home'))+
+      $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice()+homeIndices(wide)+breadth(wide);
+      const daily=recommendation?.n&&(tabs.homeIdeas?tabs.homeIdeas==='daily':live());
+      $('homePicks471').innerHTML=daily?homeIdeas(recommendation):
+        top('经典精选',(recommendation?.n?btn('homeSwitch50','每日推荐','more','','daily'):'')+more('multi','多策略选股'),'spark',tab('home'))+
         pickTable(filter('home',D.picks).slice(0,5),true);
-      $('homeHeat471').innerHTML=top('板块热度',more('sector'),'grid')+heat();
+      const showWatch=tabs.homeHeat?tabs.homeHeat==='watch':live();
+      $('homeHeat471').innerHTML=showWatch||!stocks.length?homeFollow(wide):
+        top('板块热度',btn('homeSwitch50','我的自选','more','','watch')+more('sector'),'grid')+heat();
     }
     window.Work50.refreshHome(D);
     homeCards.refresh();
@@ -925,7 +986,7 @@
   }
 
   function editor(op, code, rule, inline = false) {
-    if (!stocks.length) return toast('请先在行情中心加载股票');
+    if(!stocks.length&&!D.workBadge50?.scope?.count)return toast('当前没有股票，请先在沪深行情更新全市场或在顶部输入代码查询');
     const q = Q[code];
     if (code && !q) return toast('当前未载入这只股票，请先刷新行情');
     const p = D.positions.find(p => p.code === code), w = starred(code);
@@ -1027,6 +1088,13 @@
       case 'cached50':
         $('query').value='';$('query').blur();
         return navigate('profile50',{code:v});
+      case 'homeSwitch50':
+        tabs[['watch','heat'].includes(v)?'homeHeat':'homeIdeas']=v;
+        return home();
+      case 'homeIdea50':{
+        const r=D.workBadge50?.close;
+        return navigate('ideas50',{horizon:v,day:r?.day,revision:r?.revision});
+      }
       case 'profile50':return navigate('profile50',{code:v});
       case 'direct50':return security50(el.dataset.op,v);
       case 'detail':return detail(v,true,el.dataset.style);
@@ -1413,7 +1481,7 @@
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){
         window.Work50.refreshHome(D);
-        if(msg.workChanged50==='cache50'||msg.workChanged50==='wide50')homeCards.refresh();
+        if(['cache50','wide50','close50'].includes(msg.workChanged50))home();
       }
       if(typeof msg.quantBadge47==='string'&&D.quantBadge47!==msg.quantBadge47){
         D.quantBadge47=msg.quantBadge47;

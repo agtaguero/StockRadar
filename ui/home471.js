@@ -87,7 +87,7 @@ window.makeHomeCards471 = function(deps) {
       ${s.page+1}/${pages}<button type="button" data-home-step="1" ${s.page+1<pages?'':'disabled'}>下一页</button></span>` : '';
     const load = data.mode==='live' && StockInput.marketCode(term) && !quote(term)&&!s.codes.includes(term);
     const hint = load ? `<button class="link" data-a="load" data-v="${term}">联网查询 ${term}</button>`
-      : !stocks().length&&!choices ? '请先在沪深行情更新股票'
+      : !stocks().length&&!data.workBadge50?.scope?.count&&!choices ? '请先在沪深行情更新股票'
       : candidates.length>3 ? '继续输入缩小范围' : !choices && !rows.length ? '请换名称、代码或简拼' : '';
     replace(s.status,term ? `<span>${status}</span>${paging || (hint ? `<span>${hint}</span>` : '')}` : '');
     replace(s.summary,term && !rows.length ? '' : rule(op)
@@ -220,7 +220,7 @@ window.makeHomeCards471 = function(deps) {
   }
   function refresh() {
     for (const root of document.querySelectorAll('main [data-home-card]')) {
-      root.querySelector('.home-add').disabled = !stocks().length;
+      root.querySelector('.home-add').disabled = !stocks().length&&!state().workBadge50?.scope?.count;
       draw(records.get(root) || listen(root));
     }
   }

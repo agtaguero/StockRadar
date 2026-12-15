@@ -249,6 +249,39 @@ def compact(frame):
     }
 
 
+def overview(frame):
+    """Off-thread breadth of the last snapshot. Retain only a few public rows for home."""
+    if not frame:
+        return {}
+    out = compact(frame)
+    data = frame.get("quotes", {})
+    stocks = [q for c, q in data.items() if stock(c) and valid(q)]
+    if not stocks:
+        return dict(out, count=0)
+
+    def item(q):
+        return {k: q[k] for k in ("code", "name", "price", "prev", "amount", "time", "source")}
+
+    return dict(
+        out,
+        first=min(q["time"] for q in stocks),
+        last=max(q["time"] for q in stocks),
+        up=sum(q["price"] > q["prev"] for q in stocks),
+        down=sum(q["price"] < q["prev"] for q in stocks),
+        count=len(stocks),
+        indices=[item(data[c]) for c in (*BENCHMARKS[1:], INDEX) if valid(data.get(c))],
+        liquid=[item(q) for q in sorted(stocks, key=lambda q: (-q["amount"], q["code"]))[:5]],
+    )
+
+
+def headline(summary, t):
+    if not summary.get("count"):
+        return summary
+    # Re-check both bounds after sleep, on startup and when crossing a trading session.
+    limits = [timing.quality(dict(time=summary[key], volume=1), t, "live") for key in ("first", "last")]
+    return dict(summary, quality=limits[0] if limits[0] == limits[1] else timing.STALE)
+
+
 def normal(v):
     return unicodedata.normalize("NFKC", str(v or "")).strip().upper()
 

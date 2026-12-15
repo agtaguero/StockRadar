@@ -141,3 +141,23 @@
 #popup [data-a=cached50] small:last-child { color:#9fc4fa }
 #popup [data-a=cached50] { font-size:13px }
 #c50-body { scroll-margin-top:14px }
+
+/* The dated recommendation and watch cards stay mounted alongside both home editors. */
+#homeHeat471 .panelTop,#homePicks471 .panelTop { flex-wrap:wrap; row-gap:6px }
+.w50-home-leads { display:grid; padding:0 18px 14px; gap:4px; grid-template-columns:minmax(0,1fr) }
+.w50-home-leads>small { line-height:1.6; font-size:12px; margin-top:6px }
+.w50-idea { display:flex; align-items:center; gap:14px; min-height:66px; border-bottom:1px solid var(--line) }
+.w50-idea .w50-reason { display:grid; gap:4px; min-width:0; flex:1; text-align:left; padding:6px 0; line-height:1.5 }
+.w50-idea .w50-reason>* { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; max-width:100% }
+.w50-reason b,.w50-close b { font-weight:500; font-size:13.5px }
+.w50-idea .w50-close { display:grid; text-align:right; gap:4px; font-size:13px }
+.w50-idea .w50-reason:hover b,.w50-idea .w50-kind:hover { color:#88bdff }
+#homeHeat471 .w50-name,#homePicks471 .w50-name { text-align:left; flex:0 1 auto; max-width:106px; min-width:58px }
+#homeHeat471 .w50-name b,#homePicks471 .w50-name b { white-space:normal }
+#homeHeat471 td:has(.w50-name) { text-align:left }
+@media(max-width:1200px) {
+  .w50-home-leads { padding:0 14px 12px }
+  .w50-idea { gap:9px }
+  .w50-idea .link svg { display:none }
+  #homePicks471 .w50-name { max-width:88px }
+}

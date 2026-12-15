@@ -46,14 +46,14 @@ def _cached(path, token, post):
         directory = market50.stored(db, "directory")
         frame = market50.stored(db, "snapshot")
     check(token)
-    return directory, frame, _catalogue(directory, frame), ""
+    return directory, frame, _catalogue(directory, frame), "", market50.overview(frame)
 
 
 def _prepare(directory, frame, token):
     check(token)
     indexed = _catalogue(directory, frame)
     check(token)
-    return directory, frame, indexed, dump(frame)
+    return directory, frame, indexed, dump(frame), market50.overview(frame)
 
 
 def _load(previous, local, token, post):
@@ -200,7 +200,7 @@ class Desk:
     def badge(self):
         return dict(
             close=self.card,
-            scope=self.summary,
+            scope=market50.headline(self.summary, timing.now()),
             config=self.cfg,
             progress=self.progress.copy(),
             issues=self.issues.copy(),
@@ -215,7 +215,7 @@ class Desk:
     def _wide(self, *, review=False):
         if self.simulated:
             raise ValueError("演示库仅显示合成数据")
-        if WIDE in self.b.jobs or DEEP in self.b.jobs:
+        if set(self.b.jobs) & {WIDE, DEEP, CLOSE}:
             raise ValueError("请先等待全市场更新或停止当前任务")
         self._cancel(CACHE)
         previous = market50.stored(self.db, "directory")
@@ -231,8 +231,8 @@ class Desk:
             self._run(CACHE, "正在整理全市场快照", lambda token, post: _prepare(directory, frame, token))
 
     def _close(self, online):
-        if CLOSE in self.b.jobs:
-            raise ValueError("收盘复盘正在生成")
+        if set(self.b.jobs) & {WIDE, DEEP, CLOSE}:
+            raise ValueError("正在更新收盘或补充资料，请等待完成或停止后重试")
         simulate = self.simulated
         cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
         path = self.path
@@ -495,7 +495,7 @@ class Desk:
         self._send(profileChanged50=c, section50=k)
 
     def _received_frame(self, arg):
-        directory, frame, indexed, body = arg
+        directory, frame, indexed, body, summary = arg
         if self.frame.get("observed", "") > frame.get("observed", ""):
             return False
         if body:
@@ -512,7 +512,7 @@ class Desk:
                     return False
             _save_frame(self.db, frame, body)
         self.frame, self.indexed, self.directory = frame, indexed, directory
-        self.summary = market50.compact(frame) if frame else {}
+        self.summary = summary
         return True
 
     def _received_close(self, arg):

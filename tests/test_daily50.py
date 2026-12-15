@@ -418,6 +418,22 @@ class App(unittest.TestCase):
         self.d.request("schedule50", dict(enabled=False, network=True))
         self.assertFalse(self.d.cfg["network"])
 
+    def test_home_snapshot_keeps_prices_dated_without_pushing_every_row(self):
+        f = snapshot(quote(S, 10.0), quote(P, 9.8), quote("600000", 10.1), quote(INDEX))
+        overview = market50.overview(f)
+        self.assertNotIn("quotes", overview)
+        self.assertEqual((overview["count"], overview["up"], overview["down"]), (3, 1, 1))
+        self.assertEqual(overview["indices"][0]["code"], INDEX)
+        self.assertEqual(market50.headline(overview, D)["quality"], timing.CLOSED)
+        self.assertEqual(
+            market50.headline(overview, D + timedelta(hours=16))["quality"], timing.PREVIOUS
+        )
+        self.assertEqual(market50.headline(overview, D + timedelta(hours=20))["quality"], timing.STALE)
+        self.assertNotIn("quality", overview)
+        self.d._close(False)
+        with self.assertRaises(ValueError):
+            self.d._wide(review=True)
+
     def test_cached_frame_paging_and_isolated_adoption(self):
         many = {
             f"{i:06d}": quote(f"{i:06d}", name="示例" + str(i), price=10 + i % 9 / 10)

@@ -17,7 +17,7 @@
   function jobs(keys=['wide50','cache50','close50','reports50']){
     const b=api().state().workBadge50||{},p=b.progress||{},issues=b.issues||{};
     return keys.map(k=>p[k]?`<div class="w50-progress" role="status"><i></i><span data-progress50="${k}">${e(p[k])}</span>
-      ${k==='cache50'?'':btn('stop50','停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
+      ${['cache50','viewport50'].includes(k)?'':btn('stop50','停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
   }
   const apply=badge=>{if(badge)api().state().workBadge50=badge;};
   const stop=async key=>apply(await api().call('stopWork50',{name:key}));
@@ -99,7 +99,7 @@
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
       `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:'已载入的本地行情 · 首次收齐全市场约需 2–4 分钟';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
-      (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50),'refresh'));
+      (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50||p.close50),'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','viewport50'])+
       (q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`全市场按快照排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
       go('market','行情中心')+go('assets25','ETF 与北交所'));

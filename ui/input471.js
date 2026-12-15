@@ -44,6 +44,7 @@
   const indexes = new WeakMap();
   const normalize = value => String(value ?? '').normalize('NFKC').trim().toUpperCase();
   const pageSize = 12;
+  let version=0, timer, loading=false, queued=false;
   let active, menu, ready, matches = [], index = -1, offset = 0;
   const pools = new Map();
 
@@ -116,6 +117,7 @@
   }
 
   function close() {
+    clearTimeout(timer);version++;loading=false;queued=false;
     monitor.disconnect();
     if (active) {
       active.setAttribute('aria-expanded','false');
@@ -148,7 +150,7 @@
       `<div role="option" id="stk-${offset+i}" data-item="${offset+i}" aria-selected="false"
         aria-posinset="${offset+i+1}" aria-setsize="${matches.length}">
         <span>${esc(q.name || q.code)}</span><small>${esc(q.code)}</small></div>`);
-    const hint = strict(active) ? '未匹配已载入的股票，可换名称、代码或首字母' : '没有匹配，仍可直接输入代码';
+    const hint = loading ? '正在检索沪深行情…' : strict(active) ? '未匹配已载入的股票，可换名称、代码或首字母' : '没有匹配，仍可直接输入代码';
     menu.innerHTML = `<div id="stock-choices" role="listbox" aria-label="匹配股票">${choices.join('')}</div>` +
       (!matches.length ? `<div class="stock-hint" role="status">${hint}</div>` : '') +
       (matches.length <= pageSize ? '' : `<div class="stock-pages">
@@ -187,13 +189,46 @@
     matches = find(source(el), query, q => allowed(kind, q.code) && (!digits || q.code.startsWith(query)));
     index = -1;
     offset = 0;
+    const id=++version;
+    clearTimeout(timer);
+    const more=kind==='loaded'&&['watch','rule','position'].includes(el.form?.dataset.form)&&
+      ui().live()&&ui().state().workBadge50?.scope?.count;
+    loading=!!more&&matches.length<pageSize;
+    queued=false;
     paint();
+    if(loading)timer=setTimeout(async()=>{
+      let result;
+      try{result=await ui().call('market50',{term:query});}
+      catch{ /* Keep existing choices available when the library changes. */ }
+      if(id!==version||active!==el||!el.isConnected||composing.has(el))return;
+      loading=false;
+      const seen=new Set(matches.map(q=>q.code));
+      for(const q of result?.rows||[]){
+        if(q.price&&!seen.has(q.code))matches.push({...q,cached50:true});
+      }
+      if(queued&&matches.length){choose(0);return;}
+      // Do not take a keyboard selection away if the local menu was already in use.
+      const y=menu.scrollTop;
+      paint();place();
+      if(index>=0){
+        const choice=menu.querySelector('#stk-'+index);
+        if(choice){choice.setAttribute('aria-selected','true');el.setAttribute('aria-activedescendant',choice.id);}
+        menu.scrollTop=y;
+      }
+    },query?80:0);
   }
-  function choose(i) {
+  async function choose(i) {
     const el = active, q = matches[i];
     if (!q) return;
     close();
     if (!el.isConnected) return;
+    if(q.cached50){
+      const id=version, original=el.value;
+      try{
+        if(!await ui().adopt50(q.code))return;
+      }catch(err){if(el.isConnected)ui().toast(err.message);return;}
+      if(id!==version||composing.has(el)||!el.isConnected||el.value!==original)return;
+    }
     el.value = q.code;
     el.dispatchEvent(new Event('input',{bubbles:true}));
     if (!strict(el)) el.dispatchEvent(new Event('change',{bubbles:true}));
@@ -280,6 +315,7 @@
     if (ev.key === 'Enter') {
       if (index < 0 && (selected(el) || !el.value.trim())) return close();
       if (matches.length) choose(index < 0 ? offset : index);
+      else if(loading)queued=true;
       else if (!strict(el)) {close();el.form?.requestSubmit();}
       return;
     }
