@@ -8,7 +8,7 @@ from unittest.mock import patch
 import test_daily50 as daily
 from test_daily50 import D, P, S, quote, snapshot
 
-from radar import core, maintenance, market50, work50
+from radar import core, maintenance, market50, timing, work50
 
 
 class Personal(unittest.TestCase):
@@ -236,6 +236,69 @@ class Personal(unittest.TestCase):
         self.core.q[P] = self.d.frame["quotes"][P]
         self.d.frame = snapshot(dict(self.core.q[P], priceConflict=True))
         self.assertEqual(self.d.personal()["quotes"][P], {"quality": "报价冲突"})
+
+    def test_one_time_label_per_batch_never_promotes_ineligible_quotes(self):
+        tick = D.replace(hour=11, minute=28, second=59)
+        self.now = tick + timedelta(seconds=120)
+        codes = ("000002", P, S, "600000", "600001", "600002", "600003")
+        for code in codes:
+            self.core.db.watch(code, "自选")
+            self.core.q[code] = quote(code, 10, tick - timedelta(minutes=2))
+        batch = {c: quote(c, t=tick) for c in codes}
+        for c, attrs in (
+            (codes[0], dict(volume=0)),
+            (codes[3], dict(volume=0)),
+            (codes[4], dict(source="未知来源")),
+            (codes[5], dict(suspended=True)),
+            (codes[6], dict(adjusted=True)),
+        ):
+            batch[c].update(attrs)
+        self.d.frame = dict(quotes=batch)
+        with patch.object(timing, "quality", wraps=timing.quality) as quality:
+            result = self.d.personal()["quotes"]
+            self.assertEqual(quality.call_count, 1)
+        self.assertEqual(set(result), {P, S})
+        self.assertEqual(result[P]["quality"], timing.LIVE)
+        self.now += timedelta(seconds=1)
+        noon = self.d.personal()["quotes"]
+        self.assertEqual(set(noon), {P, S})
+        self.assertEqual(noon[S]["quality"], timing.NOON)
+        self.now = D.replace(hour=13, minute=0)
+        self.assertFalse(self.d.personal()["quotes"])
+        # A fresh snapshot after the break can include a previously suspended share.
+        self.d.frame = snapshot(quote(codes[5], 10.22, self.now))
+        self.assertEqual(self.d.personal()["quotes"][codes[5]]["price"], 10.22)
+        self.now += timedelta(days=1)
+        self.assertFalse(self.d.personal()["quotes"])
+
+    def test_expired_batch_preserves_conflicts_and_valuations_from_newer_sources(self):
+        self.now = D.replace(hour=10)
+        tick = self.now - timedelta(seconds=121)
+        codes = [f"600{i:03}" for i in range(600)]
+        with self.db:
+            self.db.executemany("INSERT INTO watch VALUES(?,'自选','')", [(c,) for c in codes])
+            self.db.execute(
+                "INSERT INTO conflicts42 VALUES(NULL,?,?,10.30,10.31,'腾讯证券','新浪财经')",
+                (codes[0], str(tick)),
+            )
+        self.core.q.update({c: quote(c, 10, tick - timedelta(minutes=1)) for c in codes})
+        self.d.frame = dict(quotes={c: quote(c, t=tick) for c in codes})
+        self.d.frame["quotes"][codes[1]]["priceConflict"] = True
+        self.core.db.position(S, 9.25, 100)
+        self.d._cache_prices({S: quote(S, 10.11, self.now)})
+        with patch.object(self.d, "_quote", wraps=self.d._quote) as merge:
+            result = self.d.personal()
+            self.assertLessEqual(merge.call_count, 3)
+        self.assertEqual(set(result["quotes"]), {codes[0], codes[1], S})
+        for c in codes[:2]:
+            self.assertEqual(result["quotes"][c], dict(quality="报价冲突"))
+        self.assertEqual(result["positions"][S]["value"], 1011)
+        self.core.db.position(S, 10, 300)
+        self.assertEqual(self.d.personal()["positions"][S]["floating"], 33)
+        self.d.prices.clear()
+        result = self.d.personal()
+        self.assertNotIn(S, result["quotes"])
+        self.assertEqual(result["positions"][S], dict(status=timing.STALE))
 
     def test_only_complete_updates_advance_the_personal_reference(self):
         from radar import frames50

@@ -1,6 +1,7 @@
 """Read-only marks for the working portfolio. Do not advance rules or fill virtual orders here."""
 
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import chain
 
 from . import demo, market50, mood, sources17, timing, trading
 
@@ -25,7 +26,15 @@ def mark(q, cost, qty, changed):
     )
 
 
-def _status(q, t, mode, conflicts):
+def _quality(q, t, mode, labels):
+    """Only positive-volume quotes share labels, and only within one clock sample."""
+    tick = q.get("time")
+    if tick not in labels:
+        labels[tick] = timing.quality(q, t, mode)
+    return labels[tick]
+
+
+def _status(q, t, mode, conflicts, labels):
     if not q:
         return "待补行情"
     if q.get("priceConflict") or (q["code"], q.get("time")) in conflicts:
@@ -34,7 +43,7 @@ def _status(q, t, mode, conflicts):
         return "停牌待核对"
     if not market50.valid(q) or q.get("adjusted"):
         return "报价待核对"
-    quality = timing.quality(q, t, mode)
+    quality = _quality(q, t, mode, labels)
     if quality not in _TIMELY:
         return quality
     if mode == "demo":
@@ -55,7 +64,7 @@ def view(desk, t):
     else:
         day = str(trading.previous_session(t.date()) if timing.phase(t) == timing.PREVIOUS else t.date())
     positions = {c: (cost, qty) for c, cost, qty in db.execute("SELECT code,cost,qty FROM positions")}
-    watches = {c for (c,) in db.execute("SELECT code FROM watch")}
+    watches = [c for (c,) in db.execute("SELECT code FROM watch") if c not in positions]
     output = dict(mode=mode, day=day, positions={}, quotes={})
     if not positions and not watches:
         return output
@@ -74,8 +83,9 @@ def view(desk, t):
     overrides = output["quotes"]
     labels = {}
     direct = desk.section_quote.get("code")
-    for c in positions.keys() | watches:
+    for c in chain(positions, watches):
         old = core.q.get(c, {})
+        q = None
         if (
             c not in positions
             and c not in desk.prices
@@ -91,23 +101,32 @@ def view(desk, t):
                 tick == local and old.get("price") == new.get("price") and not new.get("priceConflict")
             ):
                 continue
-            # A full-market snapshot is immutable until the next accepted frame.
-            # Recompute validity on every clock sample, including stops and midnight.
-            cached = desk.personal_cache.get(c)
+            # Only a newer, undisputed quote can override the local price here.
+            # Price conflicts still need to be shown even after the quote expires.
             if (
                 tick > local
-                and cached
-                and cached[0] is new
-                and cached[1] == old.get("initials")
+                and new.get("code") == c
+                and not new.get("priceConflict")
                 and (c, tick) not in conflicts
             ):
-                if tick not in labels:
-                    labels[tick] = timing.quality(new, t, mode)
-                if cached[2]["quality"] == labels[tick] and tick[:10] == day:
+                if tick[:10] != day or not mood._positive(new.get("volume")):
+                    continue
+                quality = _quality(new, t, mode, labels)
+                if quality not in _TIMELY:
+                    continue
+                cached = desk.personal_cache.get(c)
+                if (
+                    cached
+                    and cached[0] is new
+                    and cached[1] == old.get("initials")
+                    and cached[2]["quality"] == quality
+                ):
                     overrides[c] = cached[2]
                     continue
-        q = desk._quote(c) if old else {}
-        issue = _status(q, t, mode, conflicts)
+                q = new
+        if q is None:
+            q = desk._quote(c) if old else {}
+        issue = _status(q, t, mode, conflicts, labels)
         if not issue and (q.get("time") or "")[:10] != day:
             issue = timing.STALE
         if c in positions:
@@ -130,7 +149,7 @@ def view(desk, t):
                 price=q["price"],
                 prev=q["prev"],
                 time=q["time"],
-                quality=timing.quality(q, t, mode),
+                quality=_quality(q, t, mode, labels),
                 source=q["source"],
                 initials=q.get("initials") or old.get("initials", ""),
             )
