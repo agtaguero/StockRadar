@@ -24,7 +24,7 @@ from radar import (
     transport29,
 )
 
-clock = at(hms="09:30:02")
+clock = at(hms="09:31:00")
 calls = []
 
 
@@ -177,6 +177,8 @@ await act('snap','2');await shot('samples');
 await act('section','account');window.testClock50='finish';
 await until(()=>visible().includes('五日复盘')&&visible().includes('个股盈亏贡献'),'settlement');
 window.testClock50='';const final=await RadarUI.call('cloud50');
+check(q('#checks50')?.innerText.includes('选股差异')&&visible().includes('委托执行'),'review evidence limits');
+check(!final.session.weekly.totals.errors,'clean provider responses');
 check(final.session.daily.length===5&&final.session.trades.length===2&&!final.authorized,'five days, two fills');
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
 check(visible().includes('首轮选股对照'),'same-day comparison');

@@ -2,7 +2,7 @@
 
 from datetime import datetime, time, timedelta
 
-from . import execution16, holding50, ledger47, mood, pilot50, score50, session47, usage50
+from . import evaluate50, execution16, holding50, ledger47, mood, pilot50, score50, session47, usage50
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -88,7 +88,10 @@ def summary(s):
     out = ledger47.summary(s["book"], s["config"]["capital"] * 100)
     idx = s["index"]
     base = round(100 * (idx["mark"] / idx["start"] - 1), 4) if idx else None
-    return dict(out, benchmark=base, excess=round(out["rate"] - base, 4) if base is not None else None)
+    result = dict(out, benchmark=base, excess=round(out["rate"] - base, 4) if base is not None else None)
+    if s["status"] not in ACTIVE:
+        return evaluate50.qualified(s, result, s["dates"][-1])
+    return result
 
 
 def _reject(s, t, order, reason):
@@ -114,7 +117,7 @@ def _closing(s, t):
     expire(s, t, "交易日结束，未补单")
     book = s["book"]
     trades = [r for r in book["trades"] if r["time"][:10] == day]
-    result = summary(s)
+    result = evaluate50.qualified(s, summary(s), day)
     prev = s["daily"][-1]["pnl"] if s["daily"] else 0
     notes = []
     if not today["frames"]:
@@ -279,6 +282,7 @@ def review(s):
     return dict(
         result=r,
         totals=counts,
+        checks=evaluate50.checks(s, r, counts, attribution),
         attribution=attribution,
         paths=paths,
         notes=notes,

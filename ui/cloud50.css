@@ -82,3 +82,9 @@
   .c50-days>div { padding:6px }
   .c50-steps small { display:inline; margin-left:8px }
 }
+
+#checks50 { display:grid; gap:0; border-block:1px solid var(--line) }
+#checks50>div { display:grid; grid-template-columns:minmax(100px,15%) minmax(0,1fr); gap:10px; padding:11px 0; line-height:1.6 }
+#checks50>div+div { border-top:1px solid var(--line) }
+#checks50>div>b { color:var(--bright); font-weight:500 }
+#checks50 strong { display:block; font-size:14px; margin-bottom:3px }

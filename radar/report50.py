@@ -98,6 +98,10 @@ def report(db, key):
     )
     for note in w["notes"]:
         item("观察", note)
+    if w.get("checks"):
+        section("这个实验能说明什么")
+        for check in w["checks"]:
+            item(check["title"], check["answer"], check["detail"])
     section("逐日结算")
     if not s["daily"]:
         item("无结算", "本轮在首日结算前结束")

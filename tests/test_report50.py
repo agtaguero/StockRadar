@@ -9,6 +9,7 @@ from pathlib import Path
 from test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, quote
 
 from radar import assistant29, audit50, paper50, pilot50, report50, score50
+from radar.market50 import INDEX
 
 
 class Choice(unittest.TestCase):
@@ -110,6 +111,59 @@ class Choice(unittest.TestCase):
             clock,
         )
         self.assertFalse(score50.needs(s))
+
+    def test_missing_final_index_does_not_compare_with_a_stale_intraday_sample(self):
+        s = self.s
+        paper50.mark(s, self.t, [quote(self.t, INDEX, 3000)])
+        paper50.mark(s, self.end, [quote(self.end, INDEX, 3100)])
+        paper50.roll(s, self.end, confirmed=True)
+        self.assertAlmostEqual(s["daily"][0]["benchmark"], 3.3333)
+        paper50.roll(s, at(s["dates"][-1], "15:06:00"))
+        self.assertIsNone(s["daily"][-1]["benchmark"])
+        self.assertIsNone(s["weekly"]["result"]["benchmark"])
+        self.assertIsNone(s["weekly"]["result"]["excess"])
+        self.assertIn("沪深 300", s["weekly"]["result"]["comparisonIssue"])
+        audit50.save(self.db, s)
+        self.assertIsNone(audit50.sessions(self.db)["rows"][0]["excess"])
+        file = report50.report(self.db, s["id"])
+        items = [row for group in file["sections"] for row in group["items"]]
+        self.assertTrue(any(row["value"] == "暂不比较" for row in items))
+
+    def test_missing_final_holding_keeps_valuation_but_never_gives_a_spurious_excess(self):
+        s = self.s
+        paper50.mark(s, self.t, [quote(self.t, INDEX, 3000)])
+        self.propose()
+        later = self.t + timedelta(seconds=5)
+        paper50.mark(s, later, [quote(later)])
+        for i, day in enumerate(s["dates"]):
+            close = at(day, "15:01:00")
+            rows = [quote(close, INDEX, 3060)]
+            if i < 4:
+                rows.extend([quote(close, FIRST), quote(close, LAST, 9.6)])
+            paper50.mark(s, close, rows)
+            paper50.roll(s, close, confirmed=True)
+        r = s["weekly"]["result"]
+        self.assertGreater(r["market"], 0)
+        self.assertEqual(r["benchmark"], 2)
+        self.assertIsNone(r["excess"])
+        self.assertIn(FIRST, r["comparisonIssue"])
+        details = {row["title"]: row for row in s["weekly"]["checks"]}
+        self.assertIn("4 日", details["实际运行"]["detail"])
+        self.assertIn("+4.00", details["选股差异"]["answer"])
+
+    def test_early_end_and_index_after_first_trade(self):
+        s = self.s
+        self.propose()
+        later = self.t + timedelta(seconds=5)
+        paper50.mark(s, later, [quote(later)])
+        later += timedelta(seconds=6)
+        paper50.mark(s, later, [quote(later, INDEX, 3000)])
+        paper50.mark(s, self.end, [quote(self.end, INDEX, 3200), quote(self.end, FIRST)])
+        paper50.roll(s, self.end, confirmed=True)
+        self.assertIn("晚于", s["daily"][0]["comparisonIssue"])
+        paper50.control(s, "end", self.end)
+        self.assertIn("提前", s["weekly"]["result"]["comparisonIssue"])
+        self.assertIsNone(s["weekly"]["result"]["excess"])
 
     def test_empty_no_authority_to_export_pending_and_unsafe_settings(self):
         s = self.s

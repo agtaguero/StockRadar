@@ -199,6 +199,9 @@ class Week:
             assert s["weekly"]["totals"]["decisions"] == self.decisions
             assert s["weekly"]["totals"]["inputTokens"] == 30000 * self.calls
             assert len(s["weekly"]["paths"]) == 25
+            assert "5 / 5 日" in s["weekly"]["checks"][0]["answer"]
+            assert stmt["excess"] is not None and not stmt["comparisonIssue"]
+            assert all(not day["comparisonIssue"] for day in s["daily"])
             assert sum(r["net"] for r in s["weekly"]["paths"]) == stmt["pnl"]
             cash = 100000 * 100
             entries = {}

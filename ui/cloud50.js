@@ -136,11 +136,11 @@
       btn('askEnd','提前结束','link'):d.active?btn('round','返回当前实验','primary',d.active):btn('create','新建实验','primary');
     const kpis=stats([['虚拟权益 / 元',fen(r.equity),'初始 '+fmt(a.config.capital)+' 元'],['累计盈亏 / 元',pnl(r.pnl),'含浮动盈亏与交易成本'],
       ['累计收益',delta(r.rate)],['沪深 300',delta(r.benchmark),r.benchmark==null?'尚无有效基准':'首个有效点位起算'],
-      ['超额收益',points(r.excess)],['最大回撤',percent(r.drawdown)]]);
+      ['超额收益',points(r.excess),r.comparisonIssue?'暂不比较':''],['最大回撤',percent(r.drawdown),'按采样估值']]);
     return block('',head('cloud50','第 '+a.id+' 轮 · '+stateName[a.status],tagName(a.model)+' · '+a.dates[0]+' 至 '+a.dates.at(-1),options+help())+
       (s.confirm?warn('将撤销未成交的委托，按最后可用估值生成提前结束报告，无法继续本轮。')+
         line(btn('cancel','继续本轮','btn')+btn('end','确认提前结束','danger')):'')+
-      kpis+activity(d)+timeline(a.dates,a.daily,playing&&a.today.day===d.now.slice(0,10)?a.today.day:'')+
+      kpis+(r.comparisonIssue?note(r.comparisonIssue):'')+activity(d)+timeline(a.dates,a.daily,playing&&a.today.day===d.now.slice(0,10)?a.today.day:'')+
       line(tabs('section',sections,s.tab),btn('sync','刷新','link','',false,'refresh')+btn('archives','实验档案','link')),
       '','w50 c50-hero');
   }
@@ -304,15 +304,18 @@
   function statement(s){
     const a=s.data.session,w=a.weekly,r=a.result,t=w?.totals;
     const title=a.status==='ended'?'提前结束报告':'五日复盘';
+    const questions=w?.checks?.length?`<div id="checks50">${w.checks.map(x=>
+      `<div><b>${e(x.title)}</b><div><strong>${e(x.answer)}</strong>${note(x.detail)}</div></div>`
+    ).join('')}</div>`+note('一次五日实验只说明这段时间的表现。比较多轮、不同市场环境和交易成本后，再评估能否重复。'):'';
     const conclusion=w?block(title,stats([['已结算',w.days+' 日'],['云端请求',fmt(t.calls)],['有效决策',fmt(t.decisions)],['委托总数',fmt(t.orders)],['异常',fmt(t.errors)]])+
-      summaryList(w.notes)+consumption(t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
+      questions+detail('复盘说明与风险',summaryList(w.notes),!questions)+consumption(t)+note('本轮输入 '+fmt(t.inputChars)+' 字符，返回 '+fmt(t.outputChars)+' 字符。实际用量和费用以服务商为准。'),
       btn('export','导出复盘文件','btn'),'w50'):block('五日复盘',note('第五个交易日结算后自动生成周报，实际覆盖时间和未成交原因会单独列示。'),
         status('已结算 '+a.daily.length+' / 5 日'),'w50');
     const report=block('逐日对照',table(['交易日','盈亏 / 元','期末权益','累计收益','沪深 300','买 / 卖','费用','有效决策','覆盖'],
       a.daily.map(d=>[e(d.day),pnl(d.change),fen(d.equity),delta(d.rate),delta(d.benchmark),d.buys+' / '+d.sells,fen(d.costs),fmt(d.decisions),
         d.notes.length?status('有缺口','wait'):status('已采样','good')]),'尚无结算日。等待交易日收盘后核对。')+
       a.daily.map(d=>detail(d.day+' · '+d.decisions+' 次判断 · '+d.held+' 只持仓',progressStats(d)+
-        (d.notes.length?summaryList(d.notes):'')+note(`盘中首末采样 ${d.first||'—'} 至 ${d.last||'—'} · 期末持仓 ${d.holdings.join('、')||'无'}`)+
+        (d.notes.length?summaryList(d.notes):'')+(d.comparisonIssue?note('当日累计对照 · '+d.comparisonIssue):'')+note(`盘中首末采样 ${d.first||'—'} 至 ${d.last||'—'} · 期末持仓 ${d.holdings.join('、')||'无'}`)+
         coverage(d.marketReview))).join(''),'','w50');
     const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['平仓胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
       ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+curve(a),
