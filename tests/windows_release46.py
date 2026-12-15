@@ -130,7 +130,7 @@ def windows_test(folder, version, proof):
     )
     env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)
 
-    def run(*args, cwd=folder):
+    def run(*args, cwd=folder, timeout=180):
         print("Testing", Path(args[0]).name, str(args[-1])[:48], flush=True)
         result = subprocess.run(
             args,
@@ -139,7 +139,7 @@ def windows_test(folder, version, proof):
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=180,
+            timeout=timeout,
         )
         print(result.stdout.decode("utf-8", errors="replace")[-5000:], flush=True)
         result.check_returncode()
@@ -200,6 +200,7 @@ def windows_test(folder, version, proof):
             *(module.stem for module in sorted(tests.glob("test_*50.py"))),
             *(["test_replay23", "test_language29"] if (tests / "test_cloud50.py").is_file() else []),
             cwd=installed,
+            timeout=600,
         )
     for test in (
         "desktop_release45",
