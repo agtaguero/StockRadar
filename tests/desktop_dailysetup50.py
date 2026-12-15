@@ -1,0 +1,83 @@
+"""Test the first-use flow and the separation of daily settings and paid requests."""
+
+from contextlib import ExitStack
+from unittest.mock import patch
+
+from desktop_kit import offline_libraries, run
+from test_daily50 import D
+
+import main
+from radar import core, feeds, market50, timing
+
+
+def pending(previous, local, token, progress):
+    progress("测试清单 · 等待服务")
+    token.wait(10)
+    raise InterruptedError
+
+
+with ExitStack() as stack:
+    for module in (main, core, feeds, timing):
+        stack.enter_context(patch.object(module, "now", return_value=D))
+    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("Unexpected network")))
+    stack.enter_context(patch.object(market50, "discover", side_effect=pending))
+    run(
+        "dailysetup50",
+        r"""
+const action=v=>'#overlay [data-v="'+v+'"]';
+const option=async v=>{await click(action(v));await until(()=>!q('.w50-options[aria-busy]'))};
+const selected=v=>q(action(v))?.getAttribute('aria-pressed')==='true';
+const links=()=>all('#nav [data-a=nav]').map(a=>a.dataset.v);
+const settings=async()=>{await click('#tools [data-a=dailySettings50]');await until(()=>q('.w50-options'))};
+await until(()=>q('.welcome41'));
+await shot('welcome');
+const pins=JSON.stringify(RadarUI.state().preferences35.pins);
+await settings();
+check(!q(action('review.full'))&&q(action('live')),'demo only');
+await option('nav.daily');
+check(selected('nav.daily')&&links().join(',')==='home,market50,profile50,star,wallet,review50,ideas50,cloud50,replay23','personal navigation '+links());
+check(JSON.stringify(RadarUI.state().preferences35.pins)===pins,'existing pins');
+await shot('demo');
+await click('#overlay [data-a=close]');
+await click('#nav [data-a=allPages41]');check(links().length>30,'all pages');
+await click('#nav [data-a=allPages41]');check(links().length===9,'back to personal');
+await settings();
+await option('live');
+await until(()=>RadarUI.live()&&!q('#shell').inert&&!q('.w50-options'));
+check(links().length>30,'unrelated live setting');
+await shot('first-live');
+await until(()=>!RadarUI.state().jobs.includes('close50'),'local review complete');
+await click('#firstWide50 [data-a=startMarket50]');
+await until(()=>q('#firstState50').innerText.includes('测试清单'),'market progress');
+await click('#firstWide50 [data-a=stopMarket50]');
+await until(()=>q('#firstState50').innerText.includes('已停止')&&!RadarUI.state().jobs.includes('wide50'),'stop');
+check(!RadarUI.state().workBadge50.config.network,'manual load leaves schedule alone');
+await settings();
+check(selected('auto.no')&&selected('review.local'),'isolated defaults');
+await option('nav.daily');
+await option('auto.yes');check(selected('auto.yes')&&RadarUI.state().config.auto,'auto on');
+await option('auto.no');check(selected('auto.no')&&!RadarUI.state().config.auto,'auto off');
+await option('review.full');
+check(selected('review.local')&&!RadarUI.state().workBadge50.config.network,'no network before consent');
+await shot('consent');
+await option('review.cancel');check(!q(action('review.accept')),'cancel');
+await option('review.full');await option('review.accept');
+check(RadarUI.state().workBadge50.config.network&&selected('review.full'),'scheduled');
+await option('review.off');check(!RadarUI.state().workBadge50.config.enabled&&selected('review.off'),'disabled');
+await option('review.local');
+await shot('preferences');
+check(!RadarUI.state().cloudBadge50?.id,'no paid tasks');
+await option('cloud50');await ready('cloud50');
+check(!q('.w50-options'),'navigate');
+await click('#nav [data-v=home]');await settings();
+check(selected('review.local')&&selected('nav.daily'),'restored');
+await option('settings');await until(()=>RadarUI.here()==='settings');
+await settings();await option('nav.all');check(links().length>30,'restore all');
+await click('#overlay [data-a=close]');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>!RadarUI.live()&&!q('#shell').inert);
+check(links().length===9,'demo preferences remembered');
+""",
+        prepare=offline_libraries,
+        configure=lambda win: win.updater.timer.stop(),
+    )

@@ -45,6 +45,7 @@
   function refreshHome(s){
     const el=document.getElementById('workbench50');
     if(!el)return;
+    window.DeskPrefs50.paint(s);
     const {close:r,scope,progress:p,config}=s.workBadge50||{}, live=s.mode==='live';
     const cloud=s.cloudBadge50||{};
     const card=(k,title,text,style='')=>`<button class="w50-shortcut ${style}" type="button" data-a="nav" data-v="${k}">

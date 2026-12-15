@@ -51,7 +51,7 @@ def save(db, x):
             raise ValueError("请选择查找功能的组合键")
         p["finder"] = x["finder"]
     if "nav" in x:
-        if x["nav"] not in ("all", "pinned"):
+        if x["nav"] not in ("all", "pinned", "daily"):
             raise ValueError("请选择导航方式")
         p["nav"] = x["nav"]
     if "prioritize" in x:

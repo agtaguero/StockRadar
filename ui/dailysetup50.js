@@ -1,0 +1,95 @@
+/* Each setting is committed separately, in the currently displayed library only. */
+(() => {
+  'use strict';
+  const {api,note,status,e}=Studio;
+  const item=(title,help,control)=>`<section><div><b>${e(title)}</b>${note(help)}</div>${control}</section>`;
+  const choice=(key,value,options)=>`<div class="seg">${Object.entries(options).map(([k,title])=>
+    `<button data-a="dailyChange50" data-v="${key}.${k}" type="button" aria-pressed="${value===k}" class="${value===k?'on':''}">${e(title)}</button>`).join('')}</div>`;
+  const link=(page,title)=>api().btn('nav',title,'link','',page);
+  const on=value=>value?'yes':'no';
+  function body(d,confirm,saved){
+    const live=d.mode==='live',prefs=d.preferences35||{},cfg=d.workBadge50?.config||{},plan=d.workBadge50?.plan||{};
+    const current=cfg.enabled?(cfg.network?'full':'local'):'off';
+    const head=`<div class="w50-context">${status(live?'联网行情':'模拟行情',live?'good':'wait')}${note('只应用于当前行情库。点选后立即保存。')}<span role="status">${e(saved)}</span></div>`;
+    const nav=item('左侧导航','工作台保留行情、个股、自选、持仓、复盘、推荐、操盘和训练。随时可展开全部功能。',
+      choice('nav',prefs.nav||'all',{daily:'只看工作台',all:'全部',pinned:'常用'}));
+    const basic=item('盘中自动刷新',live?'按 '+d.config.interval+' 秒间隔刷新个人行情与当前页面，可能受源站延迟影响。':'切换至联网行情后，可更新沪深股票、跟踪自选与持仓。',
+      live?choice('auto',on(d.config.auto),{yes:'开启',no:'关闭'}):api().btn('switchLive50','切换联网','primary','database','live'));
+    const review=live?item('收盘复盘与每日推荐',!cfg.enabled?'自动复盘已关闭，仍可手动生成。':
+        (plan.upcoming?'下次 '+plan.upcoming.slice(0,16)+'。':'日历待核验。')+
+        (cfg.network?'先用本地资料，再取全市场行情。':'只使用本机已有资料。可选择全市场扩大覆盖。'),
+       choice('review',current,{local:'本地',full:'本地与全市场',off:'关闭'})):'';
+    const consent=confirm?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线和财报接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。</div>
+      <div class="btns">${api().btn('dailyChange50','确认开启全市场复盘','primary','','review.accept')+api().btn('dailyChange50','取消','btn','','review.cancel')}</div></div>`:'';
+    const tray=item('关闭主窗口',d.hasTray?'驻留时继续运行。电脑休眠、应用退出或锁定时不能持续操盘。':'没有检测到系统托盘。关闭窗口会退出，请改用最小化，并保持电脑唤醒。',
+      d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
+    const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
+      link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
+    return head+nav+basic+review+consent+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+  }
+  const show=()=>api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
+  async function change(value,el,setData){
+    const root=el.closest('.w50-options'),d=api().state(),mode=d.mode;
+    if(!root||root.hasAttribute('aria-busy')||el.getAttribute('aria-pressed')==='true')return;
+    const [k,v]=value.split('.');
+    if(k==='review'&&(v==='full'||v==='cancel')){
+      root.innerHTML=body(d,v==='full','');
+      const prompt=root.querySelector('.w50-accept');
+      if(prompt)prompt.scrollIntoView({block:'nearest'});
+      return;
+    }
+    root.setAttribute('aria-busy','true');
+    try{
+      let result;
+      if(k==='nav')result=await api().call('pref35',{nav:v});
+      else if(k==='review')result=await api().call('schedule50',{enabled:v!=='off',network:v==='accept'});
+      else if(k==='tray'||k==='auto')result=await api().call('settings',{[k]:v==='yes'});
+      else return;
+      if(api().state().mode!==mode)return;
+      if(k==='nav'){
+        api().state().preferences35=result;
+        api().refreshLayout();
+        document.getElementById('nav').scrollTop=0;
+      }else if(k==='review')Work50.apply(result);
+      else if(result.mode===mode)setData(result);
+      api().shell();
+      if(api().here()==='settings')api().render();
+      if(root.isConnected){
+        root.innerHTML=body(api().state(),false,'已保存');
+        root.querySelector('[data-v="'+k+'.'+(v==='accept'?'full':v)+'"]')?.focus({preventScroll:true});
+      }
+    }finally{root.removeAttribute('aria-busy');}
+  }
+  function empty(){
+    const {btn}=api();
+    return `<section class="panel w50 w50-intro">
+      <div><h2>先同步一份行情</h2>${note('输入六位代码可单查一只股票。演示账本、自选和持仓与这里分开保存。')}</div>
+      <section><div><b>快速看盘</b>${note('指数、常用股票和你关注的证券。先看行情时间，再加入自选或录入持仓。')}</div>${btn('refresh','获取行情','primary','refresh')}</section>
+      <section><div><b>浏览沪深市场</b>${note('分批获取沪深 A 股清单与报价。休市时会补收盘资料和推荐，可能需要几分钟。')}</div><div id="firstWide50">${btn('startMarket50','更新全市场','btn','market50')}</div></section>
+      <div role="status" hidden id="firstState50"></div>
+      <div class="btns">${link('center17','检查行情源')+btn('lastCloseHelp41','上次收盘帮助','link')+btn('import','导入日线 CSV','link')+btn('switch','返回演示','link','','demo')}</div>
+    </section>`;
+  }
+  function paint(d){
+    const status=document.getElementById('firstState50');
+    if(!status)return;
+    const {progress:p={},issues:err={}}=d.workBadge50||{},busy=d.jobs.some(k=>['tick','market','refresh','scan'].includes(k));
+    const quick=document.querySelector('.w50-intro [data-a=refresh]'),wide=document.getElementById('firstWide50');
+    quick.disabled=busy;
+    const op=p.wide50?'stopMarket50':'startMarket50';
+    if(wide.firstElementChild?.dataset.a!==op)wide.innerHTML=api().btn(op,p.wide50?'停止更新':'更新全市场','btn',p.wide50?'':'market50');
+    wide.firstElementChild.disabled=!!(p.close50||p.reports50||p.studyBars50);
+    const text=[p.wide50||err.wide50||p.close50,busy?'正在更新个人行情…':d.status].filter(Boolean).join('　·　');
+    if(status.textContent!==text)status.textContent=text;
+    status.hidden=!text;
+  }
+  async function wide(stop){
+    if(!api().live())return;
+    const current=api().state().mode;
+    const b=await (stop?api().call('stopWork50',{name:'wide50'}):api().call('updateMarket50',{review:true}));
+    if(current!==api().state().mode)return;
+    Work50.apply(b);
+    if(api().here()==='home')Work50.refreshHome(api().state());
+  }
+  window.DeskPrefs50={show,change,empty,paint,wide};
+})();

@@ -187,3 +187,29 @@
   .w50-market .w50-filters .sr-field:last-child { flex:0 1 162px }
   .w50-quick .sr-line,.w50-jump { gap:8px }
 }
+
+.w50-settings { font-size:13px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; padding:6px 8px; border-radius:7px }
+.w50-settings:hover { background:#1a2c47; color:var(--txt) }
+.w50-preferences.modal { width:690px }
+.w50-context,.w50-actions,.w50-options>section { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+.w50-options>section { padding:15px 0; border-bottom:1px solid var(--line) }
+.w50-options>section>div:first-child { flex:1 1 255px; min-width:0; display:grid; gap:4px }
+.w50-options>section b { font-weight:550 }
+.w50-options .seg button { padding-block:7px }
+.w50-options small { font-size:12.5px; line-height:1.6 }
+.w50-options [role=status] { margin-left:auto; color:#56dbc3; font-size:13px }
+.w50-context { padding-bottom:12px; border-bottom:1px solid var(--line) }
+.w50-actions { padding-top:12px }
+.w50-accept { display:grid; gap:9px; padding:12px 14px; background:#342a1a; color:#ffcf86; line-height:1.65; font-size:13px; border-radius:9px }
+.w50-options[aria-busy] { cursor:progress }
+.w50-options button:focus-visible { outline:2px solid #68a2ff; outline-offset:1px }
+@media(max-width:1120px){.w50-settings { padding-inline:3px }}
+
+.w50-intro { padding:18px 20px; display:grid; gap:14px; background:linear-gradient(110deg,#15253c,#101a2a 78%) }
+.w50-intro h2 { font-size:17px; margin-bottom:5px }
+.w50-intro>section { display:flex; align-items:center; gap:20px; padding-top:14px; border-top:1px solid var(--line) }
+.w50-intro>section>div:first-child { flex:1; display:grid; gap:3px }
+.w50-intro .btn,.w50-intro .primary { min-width:128px }
+.w50-intro small { font-size:13px; line-height:1.6 }
+.w50-intro .btns { gap:18px }
+#firstState50 { color:#ffc46d; font-size:13px; line-height:1.7; overflow-wrap:anywhere }

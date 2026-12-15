@@ -260,10 +260,11 @@
     const active=navParent(page);
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
-    const quick=pref.nav==='pinned'&&!allPages41;
+    const daily=pref.nav==='daily',custom=daily||pref.nav==='pinned',quick=custom&&!allPages41;
     const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings'&&k!=='manual41');
-    const switching=pref.nav==='pinned'?btn('allPages41',quick?'全部功能':'仅常用功能','nav-heading','', ''):'';
-    const markup=switching+(quick?quickLinks:Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
+    const switching=custom?btn('allPages41',quick?'全部功能':daily?'只看工作台':'仅常用功能','nav-heading','', ''):'';
+    const dailyLinks=Object.keys(pages).slice(0,Object.keys(pages).indexOf('cockpit35'));
+    const markup=switching+(quick?(daily?dailyLinks:quickLinks):Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
       const label=!quick&&navGroups[k];
       if(label) group=k;
       const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
@@ -296,7 +297,8 @@
     ];
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
-    const tools = btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
+    const deskSettings=(page==='home'||page==='settings')?btn('dailySettings50','日常设置','w50-settings','settings'):'';
+    const tools = deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
       `<button title="刷新行情" data-a="refresh" class="tool ${D.jobs.length?'spin':''}">${icon('refresh',19)}</button>
     <button title="提醒中心" data-a="inbox" class="tool">${icon('bell',21)}${unread?'<i class="unread"></i>':''}</button>`;
@@ -565,13 +567,13 @@
     if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
-      $('homeIntro471').innerHTML=opening ? opening+calendarHint : calendarHint+warn(notice)+noData();
+      $('homeIntro471').innerHTML=opening ? opening+calendarHint : calendarHint+warn(notice)+window.DeskPrefs50.empty();
       $('homePicks471').replaceChildren();
       $('homeHeat471').replaceChildren();
     } else {
       const intro=live()||D.preferences35?.guide41?'':panel(
-        '<div><h3>用 3 分钟熟悉观潮</h3><small>先用模拟行情查看选股理由、导入演示账单。任意页面按 F1 查看帮助。</small></div>'+
-        btn('startGuide41','快速上手','primary','manual41')+btn('dismissGuide41','不再显示','link'),'welcome41');
+        '<div><h3>先试一次看盘与复盘</h3><small>当前是合成行情。切换联网后，可以按交易日自动复盘，或开设独立的云端模拟账户。</small></div>'+
+        btn('startGuide41','快速上手','primary','manual41')+btn('switchLive50','切换联网','btn','database','live')+btn('dismissGuide41','不再显示','link'),'welcome41');
       $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice()+homeIndices(wide)+breadth(wide);
       const daily=recommendation?.n&&(tabs.homeIdeas?tabs.homeIdeas==='daily':live());
       $('homePicks471').innerHTML=daily?homeIdeas(recommendation):
@@ -1121,7 +1123,11 @@
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
       case 'finder35':return window.openFinder35();
-      case 'allPages41':allPages41=!allPages41;return shell();
+      case 'startMarket50':return window.DeskPrefs50.wide(false);
+      case 'stopMarket50':return window.DeskPrefs50.wide(true);
+      case 'dailySettings50':return window.DeskPrefs50.show();
+      case 'dailyChange50':return window.DeskPrefs50.change(v,el,setData);
+      case 'allPages41':allPages41=!allPages41;shell();$('nav').scrollTop=0;return;
       case 'navGroup':{
         const group=v.slice(6);
         if(collapsed.has(group))collapsed.delete(group);
@@ -1146,6 +1152,7 @@
       case 'mode':
         return popup(el.getBoundingClientRect(), ['demo', 'live'].map(k => btn('switch', (k === 'demo' ?
           '模拟行情 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
+      case 'switchLive50':return handle('switch','live',el);
       case 'switch': {
         if (v === D.mode||changingMode) return;
         const transition=changingMode={next:''};
@@ -1460,6 +1467,7 @@
         else refreshMarket();
       } else if (msg.jobs) {
         D.jobs = msg.jobs;
+        if(page==='home')window.DeskPrefs50.paint(D);
         shell()
       } else if(Number.isInteger(msg.scheduleAlerts31)){
         if(page==='radar'&&tabs.radar==='触发记录')refreshMarket();else shell();

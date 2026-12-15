@@ -39,7 +39,7 @@
     const p=api().state().preferences35,choices={'':'不绑定',...api().pages()};
     return block('当前行情库的工作区',form('layout',
       '<div class="sr-grid">'+select('home','启动首页',{home:'市场总览',cockpit35:'交易驾驶舱'},p.home)+
-      select('nav','左侧导航',{all:'显示所有功能',pinned:'常用优先'},p.nav)+
+      select('nav','左侧导航',{all:'显示所有功能',daily:'只看工作台',pinned:'常用优先'},p.nav)+
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
       line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
       note('常用优先只列出首页、驾驶舱、星标与安全设置。左侧顶部可临时展开全部。输入文字时页面快捷键不跳转。')+
