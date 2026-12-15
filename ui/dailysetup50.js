@@ -17,6 +17,8 @@
       live?choice('auto',on(d.config.auto),{yes:'开启',no:'关闭'}):api().btn('switchLive50','切换联网','primary','database','live'));
     const rate=live?item('当前页面刷新','沪深行情、个股、多股对比或推荐在前台时更新可见报价。需开启盘中自动刷新。较快的间隔会增加请求量，限流或无报价时自动放慢。',
       choice('rate',String(d.workBadge50?.viewport?.seconds||0),{0:'跟随',5:'约 5 秒',10:'约 10 秒'})):'';
+    const profile=live?item('打开个股时更新','仅更新当前股票正在查看的栏目。会向相应公开来源发送股票代码，收盘后也生效。与盘中自动刷新分开设置。',
+      choice('profile',on(d.workBadge50?.autoProfile),{no:'手动',yes:'自动更新本栏'})):'';
     const ranking=live?item('全市场排行','开启盘中自动刷新且「沪深行情」在前台时，定期查询沪深 5,000 多只股票，更新行情排序与行业统计。会增加请求量，离页自动停止。',
       choice('ranking',String(d.workBadge50?.ranking?.minutes||0),{0:'手动',5:'5 分',10:'10 分',15:'15 分'})):'';
     const review=live?item('收盘复盘与每日推荐',!cfg.enabled?'自动复盘已关闭，仍可手动生成。':
@@ -38,11 +40,11 @@
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
     const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+nav+basic+rate+ranking+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return head+nav+basic+rate+profile+ranking+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
   const show=(focus='')=>{
     api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
-    if(['scope','review','extra','rate','ranking'].includes(focus)){
+    if(['scope','review','extra','rate','profile','ranking'].includes(focus)){
       const chosen=document.querySelector(`#overlay .w50-options [data-v^="${focus}."][aria-pressed="true"]`);
       chosen?.scrollIntoView({block:'center'});chosen?.focus({preventScroll:true});
     }
@@ -61,6 +63,7 @@
     try{
       let result;
       if(k==='nav')result=await api().call('pref35',{nav:v});
+      else if(k==='profile'&&['yes','no'].includes(v))result=await api().call('autoProfile50',{enabled:v==='yes'});
       else if(k==='ranking'&&['0','5','10','15'].includes(v))result=await api().call('rankingRate50',{minutes:Number(v)});
       else if(k==='rate'&&['0','5','10'].includes(v))result=await api().call('visibleRate50',{seconds:Number(v)});
       else if(k==='extra'&&['accept','no'].includes(v))result=await api().call('schedule50',{enabled:true,network:true,expand:v==='accept',confirmExpansion:v==='accept'});
@@ -74,11 +77,12 @@
         api().state().preferences35=result;
         api().refreshLayout();
         document.getElementById('nav').scrollTop=0;
-      }else if(k==='review'||k==='extra'||k==='rate'||k==='ranking')Work50.apply(result);
+      }else if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
       if(api().here()==='settings')api().render();
-      if(['rate','auto','ranking'].includes(k))Work50.paintRate();
+      if(['rate','auto','ranking','profile'].includes(k))Work50.paintRate();
+      if(k==='profile')Work50.scheduleColumn();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
         root.innerHTML=body(api().state(),false,'已保存');

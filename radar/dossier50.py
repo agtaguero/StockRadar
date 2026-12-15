@@ -198,10 +198,10 @@ def sections(group, t):
     return GROUPS[group]
 
 
-def download(c, t, token, post, *, group="all"):
+def download(c, t, token, post, *, group="all", parts=None):
     """Post data as each source finishes. Do not let a failing source suppress other sections."""
     statements28.code_of(c)
-    wanted = sections(group, t)
+    wanted = sections(group, t) if parts is None else parts
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-research") as pool:
         tasks = {pool.submit(_part, k, c, t, token): k for k in wanted}
         for future in as_completed(tasks):

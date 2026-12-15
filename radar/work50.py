@@ -55,6 +55,8 @@ OPERATIONS = {
     "stopWork50",
     "watchQuotes50",
     "visibleRate50",
+    "autoProfile50",
+    "readVisible50",
     "rankingRate50",
     "deepen50",
     "deepenBars50",
@@ -187,6 +189,7 @@ class Desk:
         self.prices = {}
         self._clear_previews()
         self.rate = viewport50.Rate()
+        self.reader = viewport50.OnOpen()
         self.board = board50.Cycle(self)
         self.focussed = []
         self.full = ""
@@ -223,6 +226,7 @@ class Desk:
         if not self.simulated:
             self.expansion.load(self.db)
             self.rate.load(self.db)
+            self.reader.load(self.db)
             self.board.load()
         if self.simulated:
             if not self.card:
@@ -236,6 +240,7 @@ class Desk:
     def detach(self):
         self.entries = entries50.Batch()
         self.rate = viewport50.Rate()
+        self.reader = viewport50.OnOpen()
         self.board = board50.Cycle(self)
         self.attached = False
         self.tracking.clear()
@@ -252,6 +257,8 @@ class Desk:
         self.names_only = False
 
     def _cancel(self, name):
+        if name == DETAIL:
+            self.reader.automatic = False
         if name == WIDE:
             self._clear_previews()
         token = self.b.jobs.pop(name, None)
@@ -348,6 +355,7 @@ class Desk:
             expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
             viewport=self.rate.badge(timing.now()),
+            autoProfile=self.reader.enabled,
             ranking=self.board.badge(timing.now()),
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
@@ -462,6 +470,7 @@ class Desk:
             self.b.hub.run(VIEW, lambda token, post: feeds.fetch_quotes(codes, book=full, cancel=token))
 
     def poll(self, t):
+        self._read_visible(t)
         self._price_poll(t)
         self.board.poll(t, _prepare)
         if (
@@ -671,8 +680,12 @@ class Desk:
 
     def _follow(self, x):
         codes = x.get("codes", [])
+        column = x.get("column", "")
         if (
             not isinstance(codes, list)
+            or not isinstance(column, str)
+            or column
+            and (column not in self.reader.columns or x.get("detail") is not True)
             or type(x.get("ranking", False)) is not bool
             or x.get("ranking")
             and x.get("detail") is True
@@ -695,6 +708,8 @@ class Desk:
         self.focussed = codes
         self.full = full
         self.viewport = time.monotonic()
+        if self.reader.visit(full, column):
+            self._stop_reading()
         self.board.visit(x.get("ranking") is True)
         self.line.focus(full if x.get("timeline") is True else "")
         self.money.focus(full if x.get("funds") is True else "")
@@ -795,6 +810,18 @@ class Desk:
             return dict(badge=self.badge(), ready=cached)
         if op == "watchQuotes50":
             return self._follow(x)
+        if op == "autoProfile50":
+            if self.simulated:
+                raise ValueError("请先切换到联网行情")
+            self.reader.set(self.db, x.get("enabled"))
+            if not self.reader.enabled:
+                self._stop_reading()
+            return self.badge()
+        if op == "readVisible50":
+            if self.reader.target == (x.get("code"), x.get("column")):
+                self._read_visible(timing.now())
+                return dict(wait=self.reader.delay_ms())
+            return {}
         if op == "rankingRate50":
             return self.board.set(x.get("minutes"))
         if op == "visibleRate50":
@@ -827,6 +854,7 @@ class Desk:
             if name == EXTRA:
                 self.expansion.finish(self.db, "stopped")
             if name == DETAIL:
+                self.reader.pending = False
                 self.sections = {k: v if v != "请求中" else "已停止" for k, v in self.sections.items()}
             self.issues[name] = "更新已停止，保留已完成的资料"
         elif op == "cancelRetry50":
@@ -877,29 +905,8 @@ class Desk:
             group = "quick" if x.get("quick") is True else x.get("group", "all")
             if not isinstance(group, str) or group not in dossier50.GROUPS:
                 raise ValueError("请选择要更新的个股资料")
-            self._cancel(DETAIL)
-            if c != self.section_code:
-                self.sections = {}
-                self.section_quote = {}
-            else:
-                self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
-            self.section_code = c
-            self.queued_bars = []
             t = timing.now()
-            self.wanted = dossier50.sections(group, t)
-            if c == self.money.focused and "stock" in self.wanted:
-                self.money.poll(t, manual=True)
-            if "quote" in self.wanted and self.full == c:
-                # An explicit request can also persist a zero-volume observation. It
-                # supersedes (and cancels) the foreground-only task for the same code.
-                self._cancel(VIEW)
-                self.rate.started(t)
-            self.sections.update({k: "请求中" for k in self.wanted})
-            self._run(
-                DETAIL,
-                f"{c} · 连接公开数据源",
-                lambda token, post: dossier50.download(c, t, token, post, group=group),
-            )
+            self._update_profile(c, t, dossier50.sections(group, t))
         elif op == "deepenBars50":
             scope = x.get("scope")
             if (
@@ -945,6 +952,81 @@ class Desk:
             self._send()
         return self.badge()
 
+    def _readable(self):
+        return (
+            self.attached
+            and not self.simulated
+            and self.reader.enabled
+            and self.reader.target
+            and self.visible()[1] == self.reader.target[0]
+            and viewport50.foreground(self.b)
+        )
+
+    def _stop_reading(self):
+        if self.reader.automatic:
+            self._cancel(DETAIL)
+            self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
+            self.queued_bars = []
+            self._send(workChanged50=DETAIL)
+
+    def _read_visible(self, t):
+        if not (self.reader.pending or self.reader.automatic):
+            return
+        if not self._readable():
+            self._stop_reading()
+            return
+        if DETAIL in self.b.jobs or not self.reader.pending or self.reader.delay_ms():
+            return
+        c, column = self.reader.target
+        day = market50.asof(t)
+        # Foreground streaming already handles the book in-session. Don't ask for
+        # intraday net flows here. They have their own price and timestamp checks.
+        parts = list(self.reader.missing(c, dossier50.GROUPS[column], day))
+        if "bars" in parts:
+            rows = research50.history(self.db, c, day, 120)
+            if len(rows) == 120 and rows[-1]["date"] == day:
+                parts.remove("bars")
+        if "quote" in parts:
+            q = self.b.core.q.get(c)
+            if (
+                VIEW in self.b.jobs
+                or self.rate.retry
+                and t < self.rate.retry
+                or q
+                and q.get("depth")
+                and market50.current(q, t)
+            ):
+                parts.remove("quote")
+        if parts:
+            self._update_profile(c, t, tuple(parts), automatic=True)
+            self._send(workChanged50=DETAIL)
+
+    def _update_profile(self, c, t, parts, *, automatic=False):
+        self._cancel(DETAIL)
+        if c != self.section_code:
+            self.sections = {}
+            self.section_quote = {}
+        else:
+            self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
+        self.section_code = c
+        self.section_day = market50.asof(t)
+        self.queued_bars = []
+        self.wanted = parts
+        if not automatic and c == self.money.focused and "stock" in parts:
+            self.money.poll(t, manual=True)
+        if "quote" in parts and self.full == c:
+            # A manual refresh supersedes the foreground-only task for the same code.
+            self._cancel(VIEW)
+            self.rate.started(t)
+        self.reader.started(c, automatic)
+        self.sections.update({k: "请求中" for k in parts})
+        title = "正在更新当前栏目" if automatic else "连接公开数据源"
+        self._run(
+            DETAIL,
+            f"{c} · {title}",
+            lambda token, post: dossier50.download(c, t, token, post, parts=parts),
+        )
+
     def _section(self, arg):
         k, data, error = arg
         if k not in self.wanted:
@@ -975,6 +1057,7 @@ class Desk:
                     self.queued_bars = []
             except (KeyError, TypeError, ValueError, RuntimeError):
                 self.sections[k] = "资料未通过校验"
+        self.reader.received(c, k, self.section_day, error)
         n = sum(self.sections[k] != "请求中" for k in self.wanted)
         self.progress[DETAIL] = f"{c} · {n}/{len(self.wanted)} · {dossier50.SECTIONS[k]}"
         self._send(profileChanged50=c, section50=k)
@@ -1047,6 +1130,9 @@ class Desk:
         if token is not self.b.jobs.get(name) or token.is_set() or not self.attached:
             return
         try:
+            if name == DETAIL and self.reader.automatic and not self._readable():
+                self._stop_reading()
+                return
             if name == board50.JOB:
                 self.board.receive(event, arg, timing.now())
                 return
@@ -1104,6 +1190,8 @@ class Desk:
             self.progress.pop(name, None)
             if name == WIDE:
                 self._clear_previews()
+            if name == DETAIL:
+                self.reader.automatic = False
             if event == "error":
                 if name == VIEW:
                     self.rate.received(timing.now(), False, str(arg))

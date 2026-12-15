@@ -1,6 +1,7 @@
 """Refresh the foreground page separately from the full watchlist and cloud budget."""
 
 from datetime import timedelta
+from time import monotonic
 
 from . import center17, timing, trading
 from .market50 import stamp
@@ -81,3 +82,69 @@ class Rate:
         return dict(
             seconds=self.seconds, retry=stamp(self.retry) if self.retry and self.retry > t else ""
         )
+
+
+class OnOpen:
+    """One opt-in public data check per visited stock and tab, separate from quote streaming."""
+
+    key = "refreshOpenColumn50"
+    columns = {"trend", "report", "funds", "news", "press"}
+    # Coalesce repeated visits, including a return after a manual update.
+    ttl = dict(quote=30, bars=1800, company=3600, finance=1800, news=120, press=120)
+
+    def __init__(self):
+        self.enabled = False
+        self.target = None
+        self.pending = False
+        self.automatic = False
+        self.earliest = self.pause = 0
+        self.recent = {}
+
+    def load(self, db):
+        self.enabled = center17.read(db, self.key, False) is True
+
+    def set(self, db, enabled):
+        if type(enabled) is not bool:
+            raise ValueError("请确认是否在打开个股时更新所看栏目")
+        center17.write(db, self.key, enabled)
+        if self.enabled != enabled:
+            self.enabled = enabled
+            self.arm()
+
+    def arm(self):
+        self.pending = bool(self.enabled and self.target)
+        self.earliest = monotonic() + 0.5
+
+    def visit(self, code, column):
+        target = (code, column) if code and column else None
+        if target == self.target:
+            return False
+        self.target = target
+        self.arm()
+        return True
+
+    def delay_ms(self):
+        if self.pending and self.enabled:
+            delay = max(self.pause, self.earliest) - monotonic()
+            if delay > 0:
+                return int(delay * 1000) + 1
+        return 0
+
+    def missing(self, code, parts, day):
+        self.pending = False
+        now = monotonic()
+        return tuple(k for k in parts if self.recent.get((code, k, day), 0) <= now)
+
+    def started(self, code, automatic):
+        self.automatic = automatic
+        if automatic or self.target and self.target[0] == code:
+            self.pending = False
+        if automatic:
+            self.pause = monotonic() + 3
+
+    def received(self, code, key, day, issue=""):
+        self.recent[code, key, day] = monotonic() + (60 if issue else self.ttl.get(key, 600))
+        while len(self.recent) > 1200:
+            self.recent.pop(next(iter(self.recent)))
+        if any(term in issue for term in ("限流", "HTTP 429", "HTTP 403")):
+            self.pause = monotonic() + 60

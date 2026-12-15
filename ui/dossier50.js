@@ -9,7 +9,7 @@
   const change=(v,scale=1)=>v==null?'—':delta(v/scale,'');
   const yi=v=>v==null?'—':n(v/1e8);
   const percent=v=>unit(v,'%');
-  const source=(r,label='报告期')=>!r?.period?'尚无 '+label+' 资料':
+  const source=(r,label='报告期')=>!r?.period?'尚无'+label+'资料':
     label+' '+r.period+(r.notice?' · '+r.notice+' 披露':'')+' · '+r.source+(r.observed?' · '+r.observed+' 取得':'');
   const quoteStamp=(q,badge)=>q.price?[q.time||'日期未知',q.source,badge===q.quality?'':q.quality].filter(Boolean).join(' · '):'暂无有效报价';
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
@@ -74,7 +74,7 @@
       active?btn('stop50','停止更新','btn','detail50'):
       btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
     const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+
-      direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):'';
+      direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):Work50.personal(d);
     const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
     const trace=state?`<details class="w50-sources" ${active?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
     return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
@@ -82,7 +82,7 @@
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
       `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
       (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
-         line(Work50.speed(),!d.active&&!d.sections.quote?note('补充全部资料会访问公开行情、财报、公告和资讯等来源，分项展示。'):''))+
+         line(Work50.speed()+Work50.profileRate(),!d.active&&!d.sections.quote?note('补充全部资料会访问行情、财报、公告和资讯等公开来源。'):''))+
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
@@ -107,7 +107,7 @@
     if(s.data.items){follow(s.data.items.map(r=>r.code),false,'profile50');return;}
     if(!s.data.code){leave();return;}
     const code=s.data.code, trace=!!tracing(s);
-    await follow([code],true,'profile50',trace,s.kind==='funds');
+    await follow([code],true,'profile50',trace,s.kind==='funds',s.kind);
     if(!trace||s!==profile.state()||!profile.root()||tracing(s)!==code||document.hidden)return;
     const revision=++s.lineSeq;
     const snapshot=await api().call('timeline50',{code,action});
@@ -126,7 +126,7 @@
   }
   function book(q){
     const sides=q.depth;
-    if(!sides)return empty('当前报价未附盘口。联网后可点刷新盘口，部分来源仅返回价格。');
+    if(!sides)return empty(api().live()?'暂无五档数据。可点「刷新盘口」重试，部分来源只提供价格。':'演示样本没有五档数据。');
     const max=Math.max(1,...sides.asks.map(x=>x.qty),...sides.bids.map(x=>x.qty));
     const show=(side,k)=>side.map(({price,qty},i)=>`<div class="w50-level"><small>${k}${i+1}</small>
       <b class="${price>q.prev?'up':price<q.prev?'dn':''}">${n(price)}</b>
@@ -209,7 +209,7 @@
     const desc=m.full?pairs([[l.full&&l.source===m.source?'行业门类':'行业',e(m.industry||'—')],['所在地',e(m.province||'—')],['成立日期',e(m.founded||'—')],['上市日期',e(m.listed||'—')]])+
       `<div class="w50-copy">${e(m.business||'暂无主营业务描述')}</div>`+
       (m.intro?`<details><summary>公司简介</summary><div class="w50-copy">${e(m.intro)}</div></details>`:'')+note(m.source+' · '+m.observed+' 取得'):
-      note(d.demo?'合成样本不含上市公司介绍。':'当前没有公司资料，联网后可在上方补充。');
+      note(d.demo?'合成样本不含上市公司介绍。':'暂无公司资料，可点「仅更新本栏」查询。');
     const events=rows.length?rows.map(r=>`<article class="w50-news"><div>${status(r.kind)}${e(r.title)}</div>
        ${line(note(`${r.at?'发布 '+r.at+' · ':''}公告日 ${r.date} · ${r.source}`),
           r.ref&&!d.demo?btn('detailSource','公告详情 ↗','link',r.ref)+btn('sourcePDF','原文 PDF ↗','link',r.ref):'')}</article>`).join('')+note('获取于 '+d.news.time):empty('尚未取得公开公告标题');
@@ -330,7 +330,7 @@
         await followChart(s,a==='stopLine'?'stop':'refresh');return;
       }
       if(a==='stop50')await stop(v);
-      else {if(a==='section'&&v==='news')s.kind='news';apply(await api().call('updateProfile50',{code:s.data.code,group:a==='section'?v:a==='quick'?'quick':'all'}));}
+      else {if(a==='section'&&v==='news'&&s.kind!=='news'){s.kind='news';await followChart(s,'view');}apply(await api().call('updateProfile50',{code:s.data.code,group:a==='section'?v:a==='quick'?'quick':'all'}));}
       s.data=await request(s.query);
     },
     receive(s,msg,draw,work,root){

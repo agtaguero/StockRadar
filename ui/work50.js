@@ -10,6 +10,7 @@
   const direct=(op,code,text,cls='link',ico='')=>`<button type="button" class="${cls}" data-a="direct50" data-op="${e(op)}" data-v="${e(code)}">${ico?icon(ico,15):''}${e(text)}</button>`;
   const name=r=>`<button type="button" class="w50-name" data-a="profile50" data-v="${e(r.code)}"><b>${e(r.name)}</b><small>${e(r.code)}</small></button>`;
   const watch=c=>direct('star',c,api().starred(c)?'已自选':'自选',api().starred(c)?'link gold':'link','star');
+  const personal=r=>!api().live()?'':api().btn('watch',api().starred(r.code)?'编辑':'自选','link','',r.code)+api().btn('position','持仓','link','',r.code);
   const pager=(action,page,pages,count)=>line(note(`共 ${fmt(count)} 条　·　第 ${fmt(page)} / ${fmt(pages)} 页`),
     btn(action,'首页','btn',1,page<=1)+btn(action,'上一页','btn',page-1,page<=1)+
     btn(action,'下一页','btn',page+1,page>=pages)+btn(action,'末页','btn',pages,page>=pages));
@@ -29,7 +30,7 @@
   }
   function speedLabel(){
     const state=api().state(),v=state.workBadge50?.viewport;
-    if(!state.config.auto)return '自动刷新已关闭';
+    if(!state.config.auto)return '报价 · 盘中自动刷新已关';
     return '可见报价 · 盘中约 '+(v?.seconds||state.config.interval)+' 秒'+(v?.retry?' · 放慢至 '+v.retry.slice(11)+' 再试':'');
   }
   const speed=()=>api().live()?api().btn('dailySettings50',speedLabel(),'link w50-speed','','rate'):'';
@@ -40,8 +41,11 @@
       r.running?'核对中':r.retry?r.retry.slice(11,16)+' 后重试':'';
     return '排行 · '+r.minutes+' 分钟'+(next?' · '+next:'');
   }
+  const openLabel=()=>api().state().workBadge50?.autoProfile?'资料 · 打开时更新本栏':'资料 · 手动更新';
+  const profileRate=()=>api().live()?api().btn('dailySettings50',openLabel(),'link w50-open-rate','','profile'):'';
   const ranking=()=>api().live()?api().btn('dailySettings50',rankingLabel(),'link w50-ranking','','ranking'):'';
   function paintRate(){
+    for(const el of document.querySelectorAll('main .w50-open-rate'))el.textContent=openLabel();
     for(const el of document.querySelectorAll('main .w50-ranking')){
       const label=rankingLabel();
       if(el.textContent!==label)el.textContent=label;
@@ -91,29 +95,45 @@
     replace(el,card('market50','沪深行情',p?.wide50||market)+card('review50','收盘复盘',p?.close50||p?.expand50||info)+
       card('ideas50','每日推荐',ideas,'amber')+card('cloud50','云端 AI 操盘',run,'teal'));
   }
-  let heartbeat=0,observe=null;
+  let heartbeat=0,observe=null,settled=0,reading=null;
+  function scheduleColumn(){
+    clearTimeout(settled);
+    if(!reading||!api().live()||!api().state().workBadge50?.autoProfile)return;
+    const current=reading;
+    const run=async()=>{
+      if(current!==reading||api().here()!=='profile50'||!api().live()||document.hidden)return;
+      try{
+        const {wait}=await api().call('readVisible50',current);
+        if(wait>0&&current===reading&&api().state().workBadge50?.autoProfile)
+          settled=setTimeout(run,wait+80);
+      }catch(err){if(current===reading)api().toast(err.message);}
+    };
+    settled=setTimeout(run,700);
+  }
   const unfollow=()=>api().call('watchQuotes50',{codes:[]}).catch(()=>{});
   const leave=()=>{
     clearInterval(heartbeat);
     if(observe)document.removeEventListener('visibilitychange',observe);
     if(heartbeat&&api().live())unfollow();
-    heartbeat=0;observe=null;
+    heartbeat=0;observe=null;reading=null;clearTimeout(settled);
   };
-  function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false,funds=false){
+  function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false,funds=false,column=''){
     clearInterval(heartbeat);
     if(observe)document.removeEventListener('visibilitychange',observe);
-    heartbeat=0;observe=null;
+    heartbeat=0;observe=null;reading=null;clearTimeout(settled);
     if(!api().live()||api().here()!==page)return;
+    if(column&&detail)reading={code:codes[0],column};
     const refresh=()=>{
       if(document.hidden||api().here()!==page||!api().live())return;
-      return api().call('watchQuotes50',{codes,detail,timeline,funds,ranking:page==='market50'}).catch(()=>{});
+      return api().call('watchQuotes50',{codes,detail,timeline,funds,column,ranking:page==='market50'}).catch(()=>{});
     };
-    observe=()=>{if(document.hidden)unfollow();else refresh();};
+    const enter=()=>{const task=refresh();scheduleColumn();return task;};
+    observe=()=>{if(document.hidden)unfollow();else enter();};
     document.addEventListener('visibilitychange',observe);
     heartbeat=setInterval(refresh,35000);
-    return refresh();
+    return enter();
   }
-  window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate};
+  window.Work50={checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
@@ -161,7 +181,6 @@
     ${pages===1?'':btn('page','上一页','link',page-1,page<=1)+
       `<input name="to" inputmode="numeric" maxlength="4" value="${page}" autocomplete="off" aria-label="跳至第几页"><small>/ ${pages} 页</small>`+
       '<button type="submit" class="link">跳转</button>'+btn('page','下一页','link',page+1,page>=pages)}</form>`;
-  const personal=r=>!api().live()?'':api().btn('watch',api().starred(r.code)?'编辑':'自选','link','',r.code)+api().btn('position','持仓','link','',r.code);
   const cells=(r,s)=>[
     `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
     ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',

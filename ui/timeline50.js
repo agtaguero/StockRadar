@@ -84,7 +84,11 @@
   }
   function graph(d,span){
     const rows=d.chart.slice(-span);
-    if(rows.length<2)return empty('可用日线不足。联网后可在上方补充全部资料。');
+    if(rows.length<2){
+      const msg=rows.length?'仅有 '+rows[0].day+' 的收盘记录，至少需要两天。':'暂无已确认的日线。';
+      const update=d.demo?'':btn('section',d.sections.bars==='请求中'?'正在补日线…':'补日线与盘口','btn','trend',!!d.active,'refresh');
+      return line(note(msg),update);
+    }
     const points=rows.map((r,i)=>({label:r.day,slot:i+1,close:r.close,volume:r.volume}));
     return plot(d.code+':'+span,points,false,null)+
       note(`${d.barSource} · 未复权收盘价 · 日线按已有日期排列，停牌或缺日可能不连续`);

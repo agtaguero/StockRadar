@@ -327,6 +327,33 @@ await until(()=>all('#marketRows50 tbody tr').length===30&&q('#sectorHint50').in
 await shot('industry');
 await act('allSectors');
 check(!q('[name=sector50]').value&&!q('#sectorHint50').textContent.trim(),'clear sector');
+await open('profile50',{code:'688981',kind:'trend'});
+check(q('#w50-graph [data-do=section]')&&q('.w50-open-rate'),'empty state with manual controls');
+check(!RadarUI.state().workBadge50.autoProfile,'no implied fetching');
+await click('main [data-a=position][data-v="688981"]');
+await until(()=>q('form[data-form=position] [name=manualCode50]')?.value==='688981','record without fetching');
+await click('#overlay [data-a=close]');
+await shot('missing-bars');
+await open('profile50',{code:'601207',kind:'trend'});
+await click('#w50-graph [data-do=section]');
+await until(()=>q('#w50-graph .w50-field')&&all('.w50-level').length===10,'manual daily bars');
+await open('profile50',{code:'601208',kind:'trend'});
+const toggleColumn=async v=>{
+  await click('main .w50-open-rate');
+  await click('#overlay [data-v="profile.'+v+'"]');
+  await until(()=>RadarUI.state().workBadge50.autoProfile===(v==='yes'),'toggle column');
+  await click('#overlay [data-a=close]');
+};
+await toggleColumn('yes');
+await until(()=>q('#w50-graph .w50-field')&&all('.w50-level').length===10,'auto bars after close');
+check(visible().includes('打开时更新本栏'),'current preference');
+await shot('auto-column');
+await act('kind','report');
+await until(()=>visible().includes('2026-09-30'),'settled finance query');
+await toggleColumn('no');
+await open('profile50',{code:'601209',kind:'trend'});
+await delay(950);
+check(!q('#w50-graph .w50-field')&&!all('.w50-level').length,'stopped at next ticker');
 """,
         prepare=offline_libraries,
         configure=lambda win: win.updater.timer.stop(),

@@ -158,3 +158,158 @@ class Focused(unittest.TestCase):
         self.d.receive(DETAIL, "section", ("quote", quote(t=self.now), ""), token)
         self.assertFalse(self.tick(2))
         self.assertTrue(self.tick(3))
+
+
+class OnOpen(unittest.TestCase):
+    launch = f.App.launch
+    finish = f.App.finish
+
+    def setUp(self):
+        f.App.setUp(self)
+        self.d.cfg["enabled"] = False
+        self.core.config["auto"] = False
+        self.clock = 50.0
+        self.enterContext(patch.object(viewport50, "monotonic", side_effect=lambda: self.clock))
+        self.b.window = SimpleNamespace(
+            guard=SimpleNamespace(locked=False),
+            isVisible=lambda: True,
+            isMinimized=lambda: False,
+        )
+
+    def select(self, code=S, column="trend"):
+        self.d.request("watchQuotes50", dict(codes=[code], detail=True, column=column))
+
+    def enable(self, value=True):
+        return self.d.request("autoProfile50", dict(enabled=value))["autoProfile"]
+
+    def wake(self, seconds=0.7, code=S, column="trend"):
+        self.clock += seconds
+        self.d.request("readVisible50", dict(code=code, column=column))
+        return DETAIL in self.b.jobs
+
+    def test_disabled_and_only_the_active_view_can_trigger(self):
+        self.select()
+        self.assertFalse(self.wake())
+        self.assertFalse(self.d.badge()["autoProfile"])
+        for bad in ("yes", 1, [], None, {}):
+            with self.assertRaises(ValueError):
+                self.enable(bad)
+        for bad in ("all", "quick", 1, [], None, {}):
+            with self.assertRaises(ValueError):
+                self.select(S, bad)
+        with self.assertRaises(ValueError):
+            self.d.request("watchQuotes50", dict(codes=[S, P], column="trend"))
+        self.assertTrue(self.enable())
+        self.assertFalse(self.wake(0.4))
+        self.select(P, "report")
+        self.assertFalse(self.wake())
+        self.assertTrue(self.wake(code=P, column="report"))
+        self.assertEqual(self.d.wanted, ("finance",))
+        token = self.b.jobs[DETAIL]
+        self.d.detach()
+        self.assertTrue(token.is_set())
+        self.d.attach()
+        self.assertTrue(self.d.badge()["autoProfile"])
+        self.assertFalse(self.wake(code=P, column="report"))
+        self.assertFalse(self.enable(False))
+
+    def test_automatic_cancels_while_manual_updates_continue(self):
+        self.enable()
+        self.select()
+        self.assertTrue(self.wake())
+        old = self.b.jobs[DETAIL]
+        self.assertEqual(self.d.wanted, ("quote", "bars"))
+        self.select(S, "news")
+        self.assertTrue(old.is_set())
+        self.d.receive(DETAIL, "section", ("quote", quote(), ""), old)
+        self.assertNotIn(S, self.core.q)
+        self.assertFalse(self.wake(column="news"))
+        self.assertTrue(self.wake(3, column="news"))
+        self.assertEqual(self.d.wanted, ("company", "news"))
+        token = self.b.jobs[DETAIL]
+        self.d.request("updateProfile50", dict(code=S, group="quick"))
+        self.assertTrue(token.is_set())
+        manual = self.b.jobs[DETAIL]
+        self.select(P)
+        self.d.poll(self.now)
+        self.enable(False)
+        self.assertFalse(manual.is_set())
+        with patch.object(feeds, "fetch_quotes", return_value=[quote()]):
+            self.finish(DETAIL)
+        self.assertIn(S, self.core.q)
+        self.assertFalse(self.wake(6, P))
+
+    def test_switching_off_minimizing_locking_and_leaving_end_automatic_work(self):
+        self.enable()
+        self.select()
+        self.wake()
+        old = self.b.jobs[DETAIL]
+        self.b.window.guard.locked = True
+        self.d.receive(DETAIL, "section", ("quote", quote(), ""), old)
+        self.assertTrue(old.is_set())
+        self.assertNotIn(S, self.core.q)
+        self.select(P)
+        self.assertFalse(self.wake(4, P))
+        self.b.window.guard.locked = False
+        self.d.poll(self.now)
+        token = self.b.jobs[DETAIL]
+        self.b.window.isMinimized = lambda: True
+        self.d.poll(self.now)
+        self.assertTrue(token.is_set())
+        self.b.window.isMinimized = lambda: False
+        self.select()
+        self.assertTrue(self.wake(4))
+        token = self.b.jobs[DETAIL]
+        self.d.request("watchQuotes50", dict(codes=[]))
+        self.assertTrue(token.is_set())
+        self.select()
+        self.assertTrue(self.wake(4))
+        token = self.b.jobs[DETAIL]
+        self.enable(False)
+        self.assertTrue(token.is_set())
+        self.enable()
+        self.assertTrue(self.wake(4))
+        self.d.request("stopWork50", dict(name=DETAIL))
+        self.select()
+        self.assertFalse(self.wake(5))
+
+    def test_complete_data_reuses_daily_bars_and_repeated_visits_are_quiet(self):
+        self.core.db.save_bars(S, f.series(n=120))
+        self.enable()
+        self.select()
+        self.assertTrue(self.wake())
+        self.assertEqual(self.d.wanted, ("quote",))
+        with patch.object(feeds, "fetch_quotes", return_value=[quote()]):
+            self.finish(DETAIL)
+        self.select(P)
+        self.select()
+        self.assertFalse(self.wake(4))
+        self.assertFalse(self.wake(40))
+        self.select(P)
+        self.select()
+        self.assertTrue(self.wake(1))
+        self.assertEqual(self.d.wanted, ("quote",))
+
+    def test_throttling_also_applies_across_companies_and_columns(self):
+        self.enable()
+        self.select(S, "press")
+        self.assertTrue(self.wake(column="press"))
+        self.assertEqual(self.d.wanted, ("press",))
+        token = self.b.jobs[DETAIL]
+        self.d.receive(DETAIL, "section", ("press", None, "HTTP 429"), token)
+        self.d.receive(DETAIL, "done", S, token)
+        self.select(P, "funds")
+        self.assertFalse(self.wake(59, P, "funds"))
+        self.assertTrue(self.wake(1, P, "funds"))
+        self.assertEqual(self.d.wanted, ("stock", "margin", "dragon"))
+
+    def test_stream_in_flight_keeps_priority_over_automatic_book(self):
+        self.enable()
+        self.core.config["auto"] = True
+        self.now = datetime.fromisoformat(DATE + " 10:00:00")
+        self.d.request("visibleRate50", dict(seconds=5))
+        self.select()
+        existing = self.b.jobs[VIEW]
+        self.assertTrue(self.wake())
+        self.assertEqual(self.d.wanted, ("bars",))
+        self.assertFalse(existing.is_set())
