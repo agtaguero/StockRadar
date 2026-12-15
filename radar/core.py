@@ -186,6 +186,7 @@ class Core:
             center17,
             cockpit35,
             collector41,
+            daily50,
             diary20,
             events29,
             facts41,
@@ -232,6 +233,7 @@ class Core:
         for module in (
             assistant29,
             audit50,
+            daily50,
             events29,
             finance28,
             funds28,

@@ -1,0 +1,317 @@
+"""Fast cached security dossier, updated section by section on explicit request."""
+
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from urllib.parse import urlencode
+
+from . import (
+    demo,
+    feeds,
+    finance28,
+    flowfeeds28,
+    funds28,
+    market50,
+    mood,
+    quality30,
+    research50,
+    statements28,
+    timing,
+)
+from .market50 import check, stamp
+
+SECTIONS = {
+    "quote": "行情与盘口",
+    "bars": "日线",
+    "company": "公司概况",
+    "stock": "个股资金",
+    "finance": "财报与同行",
+    "news": "最近公告",
+    "margin": "融资融券",
+    "dragon": "龙虎榜",
+}
+
+
+def _text(value, limit=200):
+    if not isinstance(value, str):
+        return ""
+    return " ".join("".join(ch if ch.isprintable() else " " for ch in value).split())[:limit]
+
+
+def company(code):
+    c = statements28.code_of(code)
+    fields = "SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,ORG_NAME,EM2016,PROVINCE,LISTING_DATE,FOUND_DATE,MAIN_BUSINESS,ORG_PROFILE"
+    params = dict(
+        reportName="RPT_F10_BASIC_ORGINFO",
+        columns=fields,
+        filter=f'(SECURITY_CODE="{c}")',
+        pageNumber=1,
+        pageSize=1,
+        source="WEB",
+        client="WEB",
+    )
+    raw = json.loads(feeds._get(statements28.URL + urlencode(params)))
+    data = (raw.get("result") or {}).get("data", [])
+    if (
+        not raw.get("success")
+        or not isinstance(data, list)
+        or len(data) != 1
+        or not isinstance(data[0], dict)
+    ):
+        raise ValueError("公司信息不可用")
+    r = data[0]
+    if (
+        r.get("SECURITY_CODE") != c
+        or r.get("SECUCODE") != c + (".SH" if c.startswith("6") else ".SZ")
+        or not _text(r.get("ORG_NAME"))
+    ):
+        raise ValueError("公司代码或名称不符")
+    info = dict(
+        code=c,
+        full=_text(r["ORG_NAME"]),
+        industry=_text(r.get("EM2016")),
+        province=_text(r.get("PROVINCE"), 30),
+        business=_text(r.get("MAIN_BUSINESS"), 500),
+        intro=_text(r.get("ORG_PROFILE"), 900),
+        source="东方财富",
+        observed=stamp(timing.now()),
+    )
+    for k, f in (("listed", "LISTING_DATE"), ("founded", "FOUND_DATE")):
+        day = _text(r.get(f), 10)
+        info[k] = day if research50._day(day) and day <= info["observed"][:10] else ""
+    return info
+
+
+def announcements(code):
+    """Read ten public headline records only. Never forward remote HTML or executable links."""
+    c = statements28.code_of(code)
+    params = dict(sr=-1, page_size=10, page_index=1, ann_type="A", stock_list=c)
+    data = json.loads(
+        feeds._get("https://np-anotice-stock.eastmoney.com/api/security/ann?" + urlencode(params))
+    )
+    rows = data["data"]["list"]
+    if not isinstance(rows, list) or len(rows) > 10:
+        raise ValueError("公告响应异常")
+    now = stamp(timing.now())
+    good = {}
+    for r in rows:
+        if not isinstance(r, dict) or not isinstance(r.get("codes"), list):
+            continue
+        ref = _text(r.get("art_code"), 40)
+        title = _text(r.get("title_ch") or r.get("title"), 280)
+        issued = _text(r.get("notice_date"), 10)
+        displayed = _text(r.get("display_time"), 19)
+        if (
+            not re.fullmatch(r"AN[0-9]{12,25}", ref)
+            or not title
+            or not research50._day(issued)
+            or not any(isinstance(x, dict) and x.get("stock_code") == c for x in r["codes"])
+        ):
+            continue
+        if displayed:
+            try:
+                if stamp(datetime.fromisoformat(displayed)) != displayed or displayed > now:
+                    continue
+            except ValueError:
+                continue
+        elif issued > now[:10]:
+            continue
+        kind = next(
+            (_text(x.get("column_name"), 40) for x in r.get("columns", []) if isinstance(x, dict)), ""
+        )
+        good[ref] = dict(
+            kind=kind or "公告",
+            title=title,
+            code=c,
+            date=issued,
+            at=displayed,
+            source="东方财富 · " + ref,
+        )
+    if rows and not good:
+        raise ValueError("本批公告未通过证券与时点核对")
+    return dict(
+        code=c, rows=sorted(good.values(), key=lambda r: r["at"] or r["date"], reverse=True), time=now
+    )
+
+
+def _part(k, c, t, token):
+    check(token)
+    if k == "quote":
+        rows = feeds.fetch_quotes([c], book=c)
+        return next((q for q in rows if q["code"] == c and market50.valid(q)), None)
+    if k == "bars":
+        return feeds.fetch_history(c, 320, include_source=True)
+    if k == "company":
+        return company(c)
+    if k == "news":
+        return announcements(c)
+    if k == "finance":
+        return statements28.fetch(c, token, lambda *_: None)
+    if k in ("stock", "margin", "dragon"):
+        result, error = flowfeeds28.fetch(k, c, market50.asof(t), token, lambda *_: None)
+        if (
+            not result
+            and k == "stock"
+            and error
+            and not any(x in error for x in ("401", "403", "429"))
+            and not token.wait(1.1)
+        ):
+            result, error = flowfeeds28.fetch(k, c, market50.asof(t), token, lambda *_: None)
+        if not result and error:
+            raise feeds.FeedError(error)
+        return result
+    raise ValueError("无此资料")
+
+
+def download(c, t, token, post, *, quick=False):
+    """Post data as each source finishes. Do not let a failing source suppress other sections."""
+    statements28.code_of(c)
+    wanted = ["quote"] if quick else list(SECTIONS)
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-research") as pool:
+        tasks = {pool.submit(_part, k, c, t, token): k for k in wanted}
+        for future in as_completed(tasks):
+            check(token)
+            part = tasks[future]
+            try:
+                result = future.result()
+                check(token)
+                if not result:
+                    raise ValueError("缺少数据")
+                post("section", (part, result, ""))
+            except feeds.FeedError as exc:
+                issue = str(exc).replace(c + " · ", "")[:96]
+                post("section", (part, None, issue or "来源暂不可用"))
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                IndexError,
+                RuntimeError,
+            ):
+                post("section", (part, None, "未取得有效记录，沿用已有资料"))
+    return c
+
+
+def _bars(core, c, rows):
+    t = timing.now()
+    q = core.q.get(c, {})
+    bars = timing.finalize_series(rows, q, t)
+    if not bars:
+        return "暂无日线"
+    core.save_bars(c, bars)
+    return f"{len(bars)} 根日线"
+
+
+def save(core, c, key, data):
+    db = core.db.connection
+    if key == "quote":
+        if data["code"] != c:
+            raise ValueError("代码不符")
+        core.accept([data], evaluate=False)
+        return timing.quality(data, timing.now(), "live")
+    if key == "bars":
+        return _bars(core, c, data)
+    if key == "finance":
+        n = finance28._save(db, data["rows"])
+        missing = len(data["partial"])
+        return f"更新 {n} 条" + (f"，{missing} 项未取全" if missing else "")
+    if key in ("stock", "margin", "dragon"):
+        if any(r["code"] != c or r["kind"] != key for r in data):
+            raise ValueError("代码不符")
+        n = funds28._save(db, data, False)
+        return f"更新 {n} 条"
+    if key in ("news", "company") and data.get("code") == c:
+        if key == "news":
+            data = dict(
+                data,
+                rows=[
+                    r
+                    for r in data.get("rows", [])
+                    if r["code"] == c and (r.get("at") or r["date"]) <= stamp(timing.now())
+                ],
+            )
+            if not data["rows"] and market50.stored(db, f"news:{c}").get("rows"):
+                return "本次未检索到新公告，沿用已有资料"
+        market50.save(db, f"{key}:{c}", data)
+        return "已更新" if key == "company" else f"近 {len(data['rows'])} 份"
+    raise ValueError("资料项不匹配")
+
+
+def _funds(core, c, day):
+    result = {}
+    for k in ("stock", "margin", "dragon"):
+        rows = funds28._series(core, k, c, day)
+        result[k] = rows[:5] if k == "stock" else rows[:2]
+    return result
+
+
+def page(core, c, q, directory):
+    c = statements28.code_of(c)
+    simulate = core.mode == "demo"
+    if simulate and c not in core.q:
+        raise ValueError("模拟库中没有这只股票")
+    t = datetime.fromisoformat(demo.AS_OF) if simulate else timing.now()
+    day = market50.asof(t)
+    db = core.db.connection
+    meta = market50.stored(db, "company:" + c)
+    news = market50.stored(db, "news:" + c)
+    finance = finance28._view(core, c)
+    funds = _funds(core, c, day)
+    rows = research50.history(db, c, day, 120)
+    tech = research50.chart_data(rows, day)
+    quote = {}
+    if market50.valid(q) and q.get("code") == c:
+        quote = {k: q[k] for k in (*market50.LIVE_FIELDS, "sector", "depth") if k in q}
+        quote.update(quality=timing.quality(q, t, core.mode), change=market50.pct(q))
+    name = quote.get("name") or finance["name"] or directory.get("names", {}).get(c) or c
+    local_facts = [
+        dict(day=when, title=title)
+        for when, title in db.execute(
+            "SELECT saved,title FROM events29 WHERE code=? ORDER BY id DESC LIMIT 5", (c,)
+        )
+    ]
+    flags = []
+    if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
+        flags.append("缺少当前交易时段的有效报价")
+    if quote.get("exRight") or mood._exception(name):
+        flags.append(mood._exception(name) or "除权除息")
+    if not simulate:
+        flags.extend(quality30.trading_halts(db, [c], t).values())
+    if tech.get("depth", 0) < 21:
+        flags.append("截至最近收盘的连续日线不足 21 根")
+    if not funds.get("stock") or funds["stock"][0]["day"] != day:
+        flags.append("主力资金缺本期数据")
+    latest = finance["latest"]
+    if latest["report"].get("period", "") < quality30.report_target(t.date()) or not latest[
+        "report"
+    ].get("notice"):
+        flags.append("缺近期有披露日的财报")
+    flags.extend(finance["alerts"])
+    return dict(
+        code=c,
+        name=name,
+        quote=quote,
+        known=c in core.q,
+        board=market50.classify(c),
+        day=day,
+        observed=stamp(t),
+        demo=simulate,
+        tech=tech,
+        chart=[dict(day=r["date"], close=r["close"], volume=r["volume"]) for r in rows],
+        barSource=rows[-1].get("source") or ("模拟" if simulate else "本地") if rows else "",
+        industry=meta.get("industry") or finance["metrics"].get("industry") or quote.get("sector", ""),
+        company=meta,
+        finance=dict(
+            metrics=finance["metrics"],
+            latest=latest,
+            trend=finance["groups"]["report"][:5],
+            peers=finance["peers"],
+        ),
+        flows=funds,
+        news=news,
+        localFacts=local_facts,
+        flags=list(dict.fromkeys(flags)),
+    )

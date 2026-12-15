@@ -131,6 +131,7 @@ class _Page(dict):
     def __init__(self):
         super().__init__()
         self.references = {}
+        self.books = {}
 
     def read(
         self, symbol, name, price, prev, op, high, low, volume, amount, stamp, source, bid=None, ask=None
@@ -153,6 +154,37 @@ class _Page(dict):
             if not row["volume"]:
                 return
         self[symbol] = row
+
+
+def _book(fields, sina):
+    """Extract a five-level quote only for a requested symbol. Never use display depth for fills."""
+    sides = []
+    try:
+        for side in range(2):
+            orders = []
+            for rank in range(5):
+                offset = side * 10 + rank * 2
+                if sina:
+                    price, qty = _number(fields[11 + offset]), _number(fields[10 + offset])
+                else:
+                    price, qty = _number(fields[9 + offset]), 100 * _number(fields[10 + offset])
+                if not price and not qty:
+                    break
+                if price <= 0 or qty <= 0 or not float(qty).is_integer() or qty > 1e12:
+                    return None
+                if orders and (
+                    (side == 0 and price >= orders[-1]["price"])
+                    or (side == 1 and price <= orders[-1]["price"])
+                ):
+                    return None
+                orders.append(dict(price=price, qty=int(qty)))
+            sides.append(orders)
+    except (IndexError, TypeError, ValueError, OverflowError):
+        return None
+    bids, asks = sides
+    if not (bids or asks) or (bids and asks and bids[0]["price"] >= asks[0]["price"]):
+        return None
+    return dict(bids=bids, asks=asks)
 
 
 def _stock_fields(row, fields):
@@ -227,6 +259,8 @@ def _parse_quotes(text, symbols, sina):
                     f[19],
                 )
                 _stock_fields(rows.get(symbol), f)
+            if symbol in rows and symbol not in _INDICES:
+                rows.books[symbol] = (f, sina)
         except _BAD_DATA:
             continue
     return rows
@@ -379,7 +413,7 @@ def _page(symbols, provider, *, clock=None):
     )
 
 
-def fetch_quotes(codes: list[str], *, preview=None) -> list[dict]:
+def fetch_quotes(codes: list[str], *, preview=None, book=None) -> list[dict]:
     """Prefer valid snapshots in each session, retaining older ticks only for browsing."""
     result, errors = [], []
     for batch in _batches(codes):
@@ -428,6 +462,10 @@ def fetch_quotes(codes: list[str], *, preview=None) -> list[dict]:
                         continue
                 elif stamp.time() < opening461.OPEN and not opening461.stage(clock):
                     continue
+                if book and q["code"] == book and symbol in getattr(rows, "books", {}):
+                    depth = _book(*rows.books[symbol])
+                    if depth:
+                        q["depth"] = depth
                 if not _usable(q, clock):
                     if symbol not in older or _fallback_rank(q, clock) > _fallback_rank(
                         older[symbol], clock
@@ -727,14 +765,15 @@ def _market_page(url, page):
             time.sleep(1.5)
 
 
-def iter_market() -> Iterator[list[dict]]:
-    """Stream Sina's A-share pages. Its ticktime contains no date, so time stays empty."""
+def iter_market(*, listing_only=False) -> Iterator[list[dict]]:
+    """Directory reads must not discard suspended stocks or names without a trade yet."""
     seen = set()
+    page_size = 100 if listing_only else _PAGE_SIZE
     for page in range(1, 201):
         if page > 1:
             time.sleep(0.5)
         url = (
-            f"{_SINA_LIST}Market_Center.getHQNodeData?page={page}&num={_PAGE_SIZE}"
+            f"{_SINA_LIST}Market_Center.getHQNodeData?page={page}&num={page_size}"
             "&sort=symbol&asc=1&node=hs_a&symbol=&_s_r_a=page"
         )
         rows = _market_page(url, page)
@@ -747,6 +786,13 @@ def iter_market() -> Iterator[list[dict]]:
             try:
                 symbol = _symbol(item["code"])
                 if symbol in seen or symbol != item["symbol"] or symbol in _INDICES:
+                    continue
+                if listing_only:
+                    name = item["name"]
+                    if not isinstance(name, str) or not 0 < len(name.strip()) <= 32:
+                        continue
+                    batch.append(dict(code=symbol[2:], name=name.strip()))
+                    seen.add(symbol)
                     continue
                 row = _quote(
                     symbol,
@@ -774,6 +820,6 @@ def iter_market() -> Iterator[list[dict]]:
                 raise FeedError(f"{period} · 沪深列表尚无完整成交报价，请先查看盘前行情，开盘后再试")
             raise FeedError(f"新浪全 A 第 {page} 页无有效新报价")
         yield batch
-        if len(rows) < _PAGE_SIZE:
+        if len(rows) < page_size:
             return
     raise FeedError("新浪全 A 页数异常，已停止获取")

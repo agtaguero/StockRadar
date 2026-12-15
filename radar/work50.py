@@ -1,0 +1,588 @@
+"""Market, automatic closing review and security detail desks. All downloads are cancellable."""
+
+import time
+from datetime import datetime, timedelta
+
+from . import (
+    center17,
+    daily50,
+    dossier50,
+    feeds,
+    finance28,
+    market50,
+    research50,
+    statements28,
+    timing,
+    trading,
+)
+from .market50 import check, dump, stock
+
+CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "reports50"
+VIEW = "viewport50"
+JOBS = {CACHE, WIDE, CLOSE, DETAIL, DEEP, VIEW}
+OPERATIONS = {
+    "work50",
+    "market50",
+    "review50",
+    "updateMarket50",
+    "refreshClose50",
+    "schedule50",
+    "adopt50",
+    "profile50",
+    "updateProfile50",
+    "stopWork50",
+    "watchQuotes50",
+    "deepen50",
+    "compare50",
+}
+
+
+def _catalogue(directory, frame):
+    return market50.index(directory, frame.get("quotes", {}))
+
+
+def _cached(path, token, post):
+    with research50.read(path) as db:
+        directory = market50.stored(db, "directory")
+        frame = market50.stored(db, "snapshot")
+    check(token)
+    return directory, frame, _catalogue(directory, frame), ""
+
+
+def _prepare(directory, frame, token):
+    check(token)
+    indexed = _catalogue(directory, frame)
+    check(token)
+    return directory, frame, indexed, dump(frame)
+
+
+def _load(previous, local, token, post):
+    directory = market50.discover(previous, local, token, lambda msg: post("progress", msg))
+    post("listing", directory)
+    check(token)
+    frame = market50.fetch(directory, token, lambda msg: post("progress", msg))
+    return _prepare(directory, frame, token)
+
+
+def _save_frame(db, frame, body):
+    with db:
+        names = ["snapshot"]
+        if frame["phase"] in (timing.CLOSED, timing.PREVIOUS):
+            names.append("closing")
+        for k in names:
+            db.execute("INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (k, frame["observed"], body))
+
+
+def _calculate(path, frame, cfg, simulate, online, token, post):
+    t = timing.now()
+    if not simulate and frame.get("phase") not in (timing.CLOSED, timing.PREVIOUS):
+        with research50.read(path) as db:
+            frame = market50.stored(db, "closing")
+    return daily50.calculate(
+        path, frame, cfg, t, simulate, online, token, lambda msg: post("progress", msg)
+    )
+
+
+def _deepen(path, codes, t, token, post):
+    """User-initiated, incremental, quarter-bounded. Resume uses the existing financial cache."""
+    from .quality30 import report_target
+
+    with research50.read(path) as db:
+        groups = research50.financials(db, codes, t)
+    todo = [
+        c
+        for c in codes
+        if groups.get(c, {}).get("report", {}).get("period", "") < report_target(t.date())
+    ]
+    n, bad = 0, 0
+    for i in range(0, len(todo), 20):
+        check(token)
+        if i and token.wait(0.8):
+            raise InterruptedError
+        rows = research50.enrich(todo[i : i + 20], t, token)
+        check(token)
+        if rows:
+            n += len(rows)
+            bad = 0
+            post("reports", list(rows.values()))
+        else:
+            bad += 1
+        post("progress", f"近期财报 · {min(i + 20, len(todo)):,} / {len(todo):,} · 取得 {n:,} 只")
+        if bad >= 2:
+            break
+    return dict(fetched=n, eligible=len(todo), stopped=bad >= 2)
+
+
+def _merge(available, q):
+    if q.get("time") and q["time"] >= available.get("time", ""):
+        return q
+    return available
+
+
+def _lite(core):
+    return {c: dict(name=q.get("name", "")) for c, q in core.q.items() if stock(c)}
+
+
+class Desk:
+    def __init__(self, b):
+        self.b = b
+        self.attached = False
+        self.cfg = {"enabled": True, "network": False}
+        self.directory = {}
+        self.indexed = {}
+        self.local_index = {}
+        self.frame = {}
+        self.summary = {}
+        self.card = {}
+        self.progress = {}
+        self.issues = {}
+        self.requested = ""
+        self.auto_day = ""
+        self.redo = None
+        self.review_after = False
+        self.prices = {}
+        self.last_prices = None
+        self.focussed = []
+        self.full = ""
+        self.viewport = 0
+        self.sections = {}
+        self.section_code = ""
+        self.section_quote = {}
+        self.queued_bars = []
+
+    @property
+    def db(self):
+        return self.b.core.db.connection
+
+    @property
+    def path(self):
+        return self.b.core.home / f"{self.b.core.mode}.sqlite3"
+
+    @property
+    def simulated(self):
+        return self.b.core.mode == "demo"
+
+    def attach(self):
+        if self.attached:
+            return
+        self.attached = True
+        self.cfg = {**self.cfg, **center17.read(self.db, "review50", {})}
+        self.card = daily50.digest(daily50.page(self.db)["report"])
+        self.auto_day = center17.read(self.db, "autoClose50", "")
+        if self.simulated:
+            if not self.card:
+                self._close(False)
+        elif self.db.execute(
+            "SELECT 1 FROM market50 WHERE kind IN ('directory','snapshot') LIMIT 1"
+        ).fetchone():
+            path = self.path
+            self._run(CACHE, "正在打开上次行情", lambda token, post: _cached(path, token, post))
+
+    def detach(self):
+        self.attached = False
+        for name in JOBS:
+            self._cancel(name)
+        self.focussed = []
+
+    def _cancel(self, name):
+        token = self.b.jobs.pop(name, None)
+        if token:
+            token.set()
+        self.progress.pop(name, None)
+
+    def _run(self, name, title, work):
+        if name in self.b.jobs:
+            raise ValueError("该任务已在运行")
+        self.issues.pop(name, None)
+        self.progress[name] = title
+        self.b.hub.run(name, work)
+
+    def badge(self):
+        return dict(
+            close=self.card,
+            scope=self.summary,
+            config=self.cfg,
+            progress=self.progress.copy(),
+            issues=self.issues.copy(),
+        )
+
+    def _send(self, **extra):
+        self.b.send(jobs=list(self.b.jobs), workBadge50=self.badge(), **extra)
+
+    def _snapshot(self):
+        return self.b.snapshot() if hasattr(self.b, "snapshot") else self.b.core.state()
+
+    def _wide(self, *, review=False):
+        if self.simulated:
+            raise ValueError("演示库仅显示合成数据")
+        if WIDE in self.b.jobs or DEEP in self.b.jobs:
+            raise ValueError("请先等待全市场更新或停止当前任务")
+        self._cancel(CACHE)
+        previous = market50.stored(self.db, "directory")
+        local = _lite(self.b.core)
+        self.review_after = review
+        self._run(WIDE, "正在获取沪深清单", lambda token, post: _load(previous, local, token, post))
+
+    def offer(self, directory, frame):
+        """Reuse the same public snapshot as the cloud session. Never send private state back."""
+        if not self.attached or self.simulated or WIDE in self.b.jobs or CACHE in self.b.jobs:
+            return
+        if self.frame.get("observed", "") < frame["observed"]:
+            self._run(CACHE, "正在整理全市场快照", lambda token, post: _prepare(directory, frame, token))
+
+    def _close(self, online):
+        if CLOSE in self.b.jobs:
+            raise ValueError("收盘复盘正在生成")
+        simulate = self.simulated
+        cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
+        path = self.path
+        frame = self.frame
+        self._run(
+            CLOSE,
+            "正在整理收盘资料",
+            lambda token, post: _calculate(path, frame, cfg, simulate, online, token, post),
+        )
+
+    def _price_poll(self, t):
+        if not self.attached or self.simulated or getattr(self.b, "sensitive", False) is True:
+            return
+        codes, full = self.visible()
+        if (
+            not codes
+            or timing.phase(t) != timing.LIVE
+            or not self.b.core.config["auto"]
+            or not trading.automatic(t.date())
+            or VIEW in self.b.jobs
+            or DETAIL in self.b.jobs
+        ):
+            return
+        if self.last_prices and 0 <= (t - self.last_prices).total_seconds() < max(
+            10, self.b.core.config["interval"]
+        ):
+            return
+        self.last_prices = t
+        self.b.hub.run(VIEW, lambda token, post: feeds.fetch_quotes(codes, book=full))
+
+    def poll(self, t):
+        self._price_poll(t)
+        if (
+            not self.attached
+            or self.simulated
+            or not self.cfg["enabled"]
+            or getattr(self.b, "sensitive", False) is True
+            or set(self.b.jobs) & {CACHE, WIDE, DEEP, CLOSE}
+        ):
+            return
+        if trading.is_session(t.date()) and t.hour == 15 and t.time() < daily50.CLOSE:
+            return
+        day = daily50.due(t)
+        if not trading.automatic(datetime.fromisoformat(day).date()):
+            return
+        try:
+            if self.requested != day:
+                self.requested = day
+                self.redo = t + timedelta(minutes=2)
+                if self.card.get("day") != day or not self.card.get("n"):
+                    self._close(False)
+                    self._send()
+                    return
+            if self.redo and t >= self.redo:
+                self.redo = None
+                if not self.card.get("n") and any(
+                    q.get("time", "").startswith(day + " 15:") for q in self.b.core.q.values()
+                ):
+                    self._close(False)
+                    self._send()
+                    return
+            if (
+                self.cfg["network"]
+                and self.auto_day != day
+                and timing.phase(t) in (timing.CLOSED, timing.PREVIOUS)
+            ):
+                self.auto_day = day
+                center17.write(self.db, "autoClose50", day)
+                self._wide(review=True)
+                self._send()
+        except Exception:
+            self.issues[CLOSE] = "自动复盘未执行，请检查本地存储或手动刷新"
+            self._send()
+
+    def _quote(self, c):
+        q = _merge(self.frame.get("quotes", {}).get(c, {}), self.b.core.q.get(c, {}))
+        q = _merge(q, self.prices.get(c, {}))
+        direct = self.section_quote
+        if (
+            direct.get("code") == c
+            and direct.get("price") == q.get("price")
+            and direct.get("time") == q.get("time")
+            and "depth" in direct
+        ):
+            return direct
+        return q
+
+    def _adopt(self, c):
+        c = statements28.code_of(c)
+        if self.simulated and c not in self.b.core.q:
+            raise ValueError("演示库没有这只股票")
+        q = self._quote(c)
+        if not market50.valid(q):
+            raise ValueError("暂缺有效报价，请先在个股资料中更新行情")
+        if not self.simulated and q is not self.b.core.q.get(c):
+            self.b.core.accept([dict(q)], evaluate=False)
+        if c not in self.b.core.q:
+            raise ValueError("行情尚未核实，暂不能加入。请刷新后重试")
+        return dict(code=c, state=self._snapshot())
+
+    def _market(self, x):
+        quotes = self.frame.get("quotes", {}).copy()
+        indexed = self.indexed.copy()
+        for c, q in self.b.core.q.items():
+            if not stock(c):
+                continue
+            quotes[c] = _merge(quotes.get(c, {}), q)
+            active = quotes[c]
+            if c not in indexed or indexed[c][3] is not active:
+                if c not in self.local_index or self.local_index[c][3] is not active:
+                    n = active["name"]
+                    self.local_index[c] = market50.entry(
+                        n, active, market50.normal(active.get("initials") or n)
+                    )
+                indexed[c] = self.local_index[c]
+        for c, q in self.prices.items():
+            if c in indexed:
+                quotes[c] = _merge(quotes.get(c, {}), q)
+        result = market50.page(indexed, quotes, x, timing.now(), demo=self.simulated)
+        return dict(result, demo=self.simulated, badge=self.badge())
+
+    def _profile(self, c):
+        s = dossier50.page(self.b.core, c, self._quote(c), self.directory)
+        return dict(
+            s,
+            sections=self.sections.copy() if c == self.section_code else {},
+            active=self.section_code if DETAIL in self.b.jobs else "",
+        )
+
+    def visible(self):
+        if time.monotonic() - self.viewport > 75 or self.simulated:
+            return [], ""
+        return self.focussed, self.full
+
+    def _follow(self, x):
+        codes = x.get("codes", [])
+        if (
+            not isinstance(codes, list)
+            or len(codes) > 30
+            or not all(stock(c) for c in codes)
+            or x.get("detail") is True
+            and len(codes) != 1
+        ):
+            raise ValueError("只可跟踪当前行情页或单只股票")
+        if self.focussed != codes:
+            self._cancel(VIEW)
+            if x.get("detail") is True:
+                self.last_prices = None
+        self.focussed = list(dict.fromkeys(codes))
+        self.full = codes[0] if x.get("detail") is True else ""
+        self.viewport = time.monotonic()
+        return dict(watching=len(self.focussed))
+
+    def _compare(self, x):
+        codes = x.get("codes", [])
+        if not isinstance(codes, list) or not 2 <= len(codes) <= 5 or not all(stock(c) for c in codes):
+            raise ValueError("请选择 2 至 5 只股票进行对照")
+        if len(set(codes)) != len(codes):
+            raise ValueError("请不要重复选择")
+        return dict(items=[self._profile(c) for c in codes])
+
+    def request(self, op, x):
+        if op == "work50":
+            return self.badge()
+        if op == "market50":
+            return self._market(x)
+        if op == "profile50":
+            return self._profile(statements28.code_of(x.get("code")))
+        if op == "compare50":
+            return self._compare(x)
+        if op == "review50":
+            return dict(daily50.page(self.db, x), badge=self.badge())
+        if op == "watchQuotes50":
+            return self._follow(x)
+        if op == "adopt50":
+            return self._adopt(x.get("code"))
+        if op == "stopWork50":
+            name = x.get("name")
+            if name not in (WIDE, CLOSE, DETAIL, DEEP):
+                raise ValueError("请选择可停止的任务")
+            self._cancel(name)
+            if name == WIDE:
+                self.review_after = False
+            if name == DETAIL:
+                self.sections = {k: v if v != "请求中" else "已停止" for k, v in self.sections.items()}
+            self.issues[name] = "更新已停止，保留已完成的资料"
+        elif op == "schedule50":
+            if self.simulated or any(type(x.get(k)) is not bool for k in ("network", "enabled")):
+                raise ValueError("请在联网行情中选择复盘方式")
+            cfg = dict(enabled=x["enabled"], network=x["enabled"] and x["network"])
+            center17.write(self.db, "review50", cfg)
+            self.cfg = cfg
+            self.requested = ""
+            if not cfg["network"]:
+                if self.review_after:
+                    self._cancel(WIDE)
+                self.review_after = False
+                self._cancel(CLOSE)
+        elif op == "updateMarket50":
+            self._wide(review=x.get("review") is True)
+        elif op == "refreshClose50":
+            if x.get("online") is True:
+                if self.simulated or timing.phase(timing.now()) not in (timing.CLOSED, timing.PREVIOUS):
+                    raise ValueError("请在交易日收盘后或开盘前更新全市场收盘。盘中可查看已有复盘")
+                self._wide(review=True)
+            else:
+                self._close(False)
+        elif op == "updateProfile50":
+            if self.simulated:
+                raise ValueError("请在联网行情中更新")
+            c = statements28.code_of(x.get("code"))
+            quick = x.get("quick") is True
+            self._cancel(DETAIL)
+            self.section_code = c
+            self.queued_bars = []
+            self.sections = {k: "请求中" for k in (["quote"] if quick else dossier50.SECTIONS)}
+            t = timing.now()
+            self._run(
+                DETAIL,
+                f"{c} · 连接公开数据源",
+                lambda token, post: dossier50.download(c, t, token, post, quick=quick),
+            )
+        elif op == "deepen50":
+            if (
+                self.simulated
+                or x.get("confirm") is not True
+                or WIDE in self.b.jobs
+                or CLOSE in self.b.jobs
+            ):
+                raise ValueError("请先完成收盘更新并确认批量下载近期财报")
+            codes = sorted(self.directory.get("names", {}))
+            if not codes:
+                raise ValueError("请先更新沪深全市场清单")
+            path, t = self.path, timing.now()
+            self._run(DEEP, "核对近期财报覆盖", lambda token, post: _deepen(path, codes, t, token, post))
+        else:
+            raise ValueError("未知工作台操作")
+        self._send()
+        return self.badge()
+
+    def _section(self, arg):
+        k, data, error = arg
+        c = self.section_code
+        if error:
+            self.sections[k] = error
+        else:
+            try:
+                if k == "quote":
+                    self.section_quote = data
+                if k == "bars" and self.sections.get("quote") == "请求中":
+                    self.queued_bars = data
+                self.sections[k] = dossier50.save(self.b.core, c, k, data)
+                if k == "quote" and self.queued_bars:
+                    self.sections["bars"] = dossier50.save(self.b.core, c, "bars", self.queued_bars)
+                    self.queued_bars = []
+            except (KeyError, TypeError, ValueError, RuntimeError):
+                self.sections[k] = "资料未通过校验"
+        n = sum(v != "请求中" for v in self.sections.values())
+        self.progress[DETAIL] = f"{c} · {n}/{len(self.sections)} · {dossier50.SECTIONS[k]}"
+        self._send(profileChanged50=c, section50=k)
+
+    def _received_frame(self, arg):
+        directory, frame, indexed, body = arg
+        if self.frame.get("observed", "") > frame.get("observed", ""):
+            return False
+        if body:
+            if (
+                frame.get("phase") in (timing.CLOSED, timing.PREVIOUS)
+                and self.frame.get("phase") in (timing.CLOSED, timing.PREVIOUS)
+                and self.frame.get("quotes")
+                and len(frame["quotes"]) < len(self.frame["quotes"])
+            ):
+                prev = max(q["time"][:10] for q in self.frame["quotes"].values())
+                now = max(q["time"][:10] for q in frame["quotes"].values())
+                if prev == now:
+                    self.issues[WIDE] = "本次收盘覆盖较少，保留上次收盘快照"
+                    return False
+            _save_frame(self.db, frame, body)
+        self.frame, self.indexed, self.directory = frame, indexed, directory
+        self.summary = market50.compact(frame) if frame else {}
+        return True
+
+    def _received_close(self, arg):
+        report, got, extra = arg
+        if not self.simulated and report["day"] != market50.asof(timing.now()):
+            self.requested = ""
+            raise ValueError("跨过收盘日，已忽略旧结果。请重新生成")
+        if extra["reports"]:
+            finance28._save(self.db, extra["reports"])
+        if extra["cache"]["entries"]:
+            market50.save(self.db, "study-close", extra["cache"])
+        saved, note = daily50.record(self.db, report, got)
+        self.card = daily50.digest(saved)
+        return f"{saved['day']} · {note} · {saved['market']['n']:,} 只收盘样本"
+
+    def receive(self, name, event, arg, token):
+        if token is not self.b.jobs.get(name) or token.is_set() or not self.attached:
+            return
+        try:
+            if event == "progress":
+                self.progress[name] = str(arg)[:120]
+                self.b.send(workProgress50=self.progress.copy())
+                return
+            if name == DETAIL and event == "section":
+                self._section(arg)
+                return
+            if name == WIDE and event == "listing":
+                self.directory = arg
+                market50.save(self.db, "directory", arg)
+                return
+            if name == DEEP and event == "reports":
+                finance28._save(self.db, arg)
+                return
+            if event not in ("done", "error"):
+                return
+            self.b.jobs.pop(name, None)
+            self.progress.pop(name, None)
+            if event == "error":
+                self.issues[name] = str(arg)[:220]
+                if name == WIDE:
+                    self.review_after = False
+                self._send(workChanged50=name)
+                return
+            extra = {}
+            if name in (CACHE, WIDE):
+                self._received_frame(arg)
+                if name == WIDE and self.review_after:
+                    self.review_after = False
+                    if timing.phase(timing.now()) in (timing.CLOSED, timing.PREVIOUS):
+                        self._close(True)
+            elif name == CLOSE:
+                extra["reviewNote50"] = self._received_close(arg)
+            elif name == DETAIL:
+                extra["profileChanged50"] = self.section_code
+                extra["state"] = self._snapshot()
+            elif name == DEEP:
+                if arg["stopped"]:
+                    self.issues[DEEP] = "连续两批无有效记录，已停止。已完成的财报保留，下次可续传"
+                extra["reportNote50"] = f"本次取得 {arg['fetched']} / {arg['eligible']} 只近期财报"
+                self._close(False)
+            elif name == VIEW:
+                self.issues.pop(VIEW, None)
+                self.prices = {q["code"]: q for q in arg if market50.current(q, timing.now())}
+                self.b.send(jobs=list(self.b.jobs), viewportChanged50=True)
+                return
+            self._send(workChanged50=name, **extra)
+        except Exception as exc:
+            self._cancel(name)
+            self.issues[name] = (
+                str(exc)[:150] if isinstance(exc, ValueError) else "任务未完成，请检查资料与磁盘空间"
+            )
+            self.b.services.record_error(self.issues[name])
+            self._send(workChanged50=name)

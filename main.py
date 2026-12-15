@@ -49,6 +49,7 @@ from radar import (
     trading,
     updater46,
     watch18,
+    work50,
     workbench15,
 )
 from radar.core import INDICES, STOCK, Core, now, tick_bar
@@ -170,6 +171,7 @@ class Bridge(QObject):
             marketTime=self.list_time or "",
             quantBadge47=self.plus.desks[quant47].badge(),
             cloudBadge50=self.plus.desks[cloud50].badge(),
+            workBadge50=self.plus.desks[work50].badge(),
             health41=getattr(self, "health41", []),
         )
 

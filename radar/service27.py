@@ -36,10 +36,12 @@ from . import (
     replay32,
     rights33,
     tester26,
+    work50,
 )
 from .services import BLOCKING
 
 DESKS = (
+    work50,
     cloud50,
     quant47,
     collector41,
@@ -112,12 +114,14 @@ class Desk:
         self.task = None
 
     def attach(self):
+        self.desks[work50].attach()
         self.desks[cloud50].attach()
         self.desks[quant47].attach()
         self.desks[focus34].attach()
         self.desks[collector41].attach()
 
     def detach(self, switch=False):
+        self.desks[work50].detach()
         self.desks[cloud50].detach()
         self.desks[quant47].detach()
         self.desks[focus34].detach(switch)
@@ -125,6 +129,7 @@ class Desk:
         self.desks[refresh30].detach()
 
     def poll(self, t):
+        self.desks[work50].poll(t)
         self.desks[cloud50].poll(t)
         self.desks[quant47].poll(t)
         self.desks[focus34].poll(t)
@@ -132,6 +137,9 @@ class Desk:
         self.desks[calendar38].poll(t)
         self.desks[refresh30].poll(t)
         self.desks[data25].poll(t)
+
+    def offer(self, directory, frame):
+        self.desks[work50].offer(directory, frame)
 
     def observe(self, codes):
         b = self.b

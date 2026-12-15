@@ -7,6 +7,7 @@ import unicodedata
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
 
 from . import feeds, mood, sources17, timing, trading
 
@@ -138,7 +139,7 @@ def discover(previous, local, token, progress, *, force=False):
     names = {}
     failure = ""
     try:
-        for chunk in feeds.iter_market():
+        for chunk in feeds.iter_market(listing_only=True):
             check(token)
             for item in chunk:
                 c = item.get("code")
@@ -252,6 +253,7 @@ def normal(v):
     return unicodedata.normalize("NFKC", str(v or "")).strip().upper()
 
 
+@lru_cache(maxsize=12000)
 def initials(name):
     from pypinyin import Style, lazy_pinyin
 
@@ -261,7 +263,13 @@ def initials(name):
 def index(directory, quotes):
     names = dict(directory.get("names", {}))
     names.update({c: q["name"] for c, q in quotes.items() if stock(c)})
-    return {c: (n, normal(n), initials(n)) for c, n in names.items()}
+    return {c: entry(n, quotes.get(c)) for c, n in names.items()}
+
+
+def entry(name, q, initial=None):
+    # Price dictionaries are immutable snapshots. A replaced row invalidates only that symbol.
+    change = pct(q) if valid(q) else None
+    return (name, normal(name), initial or initials(name), q, change)
 
 
 def page(indexed, quotes, x, t, *, demo=False):
@@ -275,12 +283,12 @@ def page(indexed, quotes, x, t, *, demo=False):
     ):
         raise ValueError("请检查行情筛选条件")
     rows = []
-    for code, (name, label, initial) in indexed.items():
+    for code, (name, label, initial, original, cached) in indexed.items():
         if term and not (term in code or term in label or term in initial):
             continue
         q = quotes.get(code)
-        has = valid(q)
-        change = pct(q) if has else None
+        change = cached if q is original else pct(q) if valid(q) else None
+        has = change is not None
         if (
             side == "unknown"
             and has
