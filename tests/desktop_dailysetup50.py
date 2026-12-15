@@ -101,6 +101,19 @@ await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
 check(links().length===9,'demo preferences remembered');
 await settings();check(selected('scope.growth'),'board settings isolated');
+await click('#overlay [data-a=close]');
+for(const page of ['market50','profile50','review50','ideas50']){
+  await open(page,page==='profile50'?{code:'300308'}:{});
+  if(page==='profile50')check(visible().includes('300308'),'demo stock');
+  await click('main [data-a=switchDesk50]');
+  await until(()=>RadarUI.live()&&!q('#shell').inert);
+  await ready(page);
+  check(RadarUI.here()===page&&!visible().includes('300308')&&!visible().includes('合成演示'),'new library only '+page);
+  check(!RadarUI.state().workBadge50.config.network&&!RadarUI.state().cloudBadge50?.id,'no new consents');
+  await click('#tools [data-a=mode]');await click('[data-a=switch][data-v=demo]');
+  await until(()=>!RadarUI.live()&&!q('#shell').inert);
+  check(RadarUI.here()==='home','top menu respects home preference');
+}
 """,
         prepare=offline_libraries,
         configure=lambda win: win.updater.timer.stop(),

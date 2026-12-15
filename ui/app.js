@@ -1181,10 +1181,13 @@
       case 'mode':
         return popup(el.getBoundingClientRect(), ['demo', 'live'].map(k => btn('switch', (k === 'demo' ?
           '模拟行情 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
+      case 'switchDesk50':
+        if(live()||!el.closest('main')||!['market50','profile50','ideas50','review50','cloud50'].includes(page))return;
+        return handle('switch','live',el);
       case 'switchLive50':return handle('switch','live',el);
       case 'switch': {
         if (v === D.mode||changingMode) return;
-        const transition=changingMode={next:''};
+        const transition=changingMode={next:el.dataset.a==='switchDesk50'?page:''};
         const shell=$('shell');
         const main=$('main'),previous=document.createDocumentFragment();
         previous.append(...main.childNodes);

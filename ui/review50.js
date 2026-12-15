@@ -29,7 +29,7 @@
   }
   function config(s){
     const {config:cfg,plan={}}=s.data.badge;
-    if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('mode','切换联网','btn','database'));
+    if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('switchDesk50','切换联网','btn','database'));
     const mode=cfg.enabled?(cfg.network?'full':'local'):'off';
     const desc={local:'应用开启或驻留托盘时，每个交易日 15:05 先按本地数据复盘。重新打开会检查最近收盘。',
       full:'15:05 先用本地记录复盘，随后下载沪深清单、报价，并补充部分财报与日线。完全退出期间无法更新。',
@@ -46,7 +46,7 @@
     const filters=r?select('day50','收盘日',Object.fromEntries(d.days.map(x=>[x.day,x.day])),r.day)+
       select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
     const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
-      (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):'');
+      (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
         r?`${r.demo?'合成演示':'收盘资料'} · 生成于 ${r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+

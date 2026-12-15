@@ -70,7 +70,7 @@
   function mast(d){
     const q=d.quote,c=d.code,active=d.active===c;
     const badge=d.demo?'模拟收盘':d.noTrade&&!q.price?'无成交':q.quality;
-    const commands=d.demo?api().btn('mode','切换联网','btn','database'):
+    const commands=d.demo?api().btn('switchDesk50','切换联网','btn','database'):
       active?btn('stop50','停止更新','btn','detail50'):
       btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
     const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('detail',c,'K 线','btn','market')+

@@ -189,9 +189,11 @@ with ExitStack() as stack:
 await open('cloud50');
 check(visible().includes('仅预览')&&q('main [type=submit]').disabled,'no demo network');
 await shot('intro');
-await click('main [data-a=mode]');await click('[data-a=switch][data-v=live]');
+enter('capital','125000');enter('strictCoverage',true);
+await click('main [data-a=switchDesk50]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
-await open('cloud50');
+await ready('cloud50');
+check(!q('main [name=strictCoverage]').checked,'demo choices do not cross libraries');
 check(q('main [name=capital]').value==='100000','ten thousand x10');
 check(q('main [type=submit]').disabled,'no cloud model');
 await shot('setup');

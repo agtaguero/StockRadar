@@ -136,7 +136,7 @@
     const ready=m.ready&&!d.demo&&d.dates.length&&!d.trial?.running;
     const badge=d.demo?'演示库 · 仅预览':m.ready?'模型已配置，待本轮授权':'尚未配置云端模型';
     const reason=d.demo?'切换至联网行情，使用公开市场报价运行实验。':m.ready?tagName(m):m.reason;
-    const action=d.demo?api().btn('mode','切换联网','primary','database'):setupModel(m.ready?'更换模型':'配置云端模型',m.ready?'btn':'primary');
+    const action=d.demo?api().btn('switchDesk50','切换联网','primary','database'):setupModel(m.ready?'更换模型':'配置云端模型',m.ready?'btn':'primary');
     const headline=`<div class="c50-title"><div>${status('独立模拟账户','good')}${status('沪深 A 股')}${status('5 个交易日')}</div>
       <h2>让云端模型独立操盘一周</h2>
       <p>模型从全市场挑选候选，自主决定买卖、仓位和复查时间。每次判断保留理由、风险和当时的数据。</p></div>`;
