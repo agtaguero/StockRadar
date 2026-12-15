@@ -171,6 +171,15 @@ class _Page(dict):
         self[symbol] = row
 
 
+def _trade_unit(symbol, provider=0):
+    """Shares per reported trade unit. Tencent STAR *turnover* is already in shares.
+
+    This applies to traded quantities only. Tencent book levels are quoted in lots
+    even on STAR. Sina's stock fields are read separately, directly in shares.
+    """
+    return 1 if provider == 0 and symbol.startswith(("sh688", "sh689")) else 100
+
+
 def _book(fields, sina):
     """Extract a five-level quote only for a requested symbol. Never use display depth for fills."""
     sides = []
@@ -266,7 +275,7 @@ def _parse_quotes(text, symbols, sina):
                     f[5],
                     f[33],
                     f[34],
-                    _number(f[6]) * 100,
+                    _number(f[6]) * _trade_unit(symbol),
                     amount,
                     stamp,
                     "腾讯证券",
@@ -551,7 +560,7 @@ def fetch_quote_pairs(codes: list[str]) -> tuple[list[dict], list[str]]:
     return result, errors
 
 
-def _daily(rows, sina):
+def _daily(rows, sina, *, unit=100):
     if not isinstance(rows, list) or not rows:
         raise ValueError("缺少日线")
     bars = {}
@@ -564,7 +573,7 @@ def _daily(rows, sina):
             )
         else:
             day, op, close, high, low, volume = row[:6]
-            volume = _number(volume) * 100
+            volume = _number(volume) * unit
         day = _iso_day(day)
         if day.year < 1990 or day > today or not is_session(day):
             raise ValueError("日线日期无效")
@@ -637,7 +646,8 @@ def fetch_history(code: str, limit: int = 150, *, include_source: bool = False) 
     )
 
     def parse(payload, provider):
-        rows = _daily(_raw_days(payload, provider, symbol), provider == 1)[-limit:]
+        raw = _raw_days(payload, provider, symbol)
+        rows = _daily(raw, provider == 1, unit=_trade_unit(symbol, provider))[-limit:]
         if include_source:
             for row in rows:
                 row["source"] = _NAMES[provider]
@@ -670,7 +680,7 @@ def _range_page(symbol, provider, first, last):
     if raw == []:
         # A pre-listing window is explicitly empty. A missing series is a parse error.
         return []
-    bars = _daily(raw, provider == 1)
+    bars = _daily(raw, provider == 1, unit=_trade_unit(symbol, provider))
     left, right = first.isoformat(), last.isoformat()
     if provider == 1:
         if len(bars) >= count and previous_session(date.fromisoformat(bars[0]["date"])) >= first:
@@ -734,6 +744,7 @@ def _tencent_minutes(data, symbol):
     if not data or symbol not in data or not data[symbol]["data"]:
         return []
     points = {}
+    unit = _trade_unit(symbol)
     for item in data[symbol]["data"]["data"]:
         clock, price, total = item.split()[:3]
         if len(clock) != 4:
@@ -741,7 +752,7 @@ def _tencent_minutes(data, symbol):
         clock = datetime.strptime(clock, "%H%M").strftime("%H:%M")
         price = _number(price)
         if price:
-            points[clock] = (price, int(_number(total) * 100))
+            points[clock] = (price, int(_number(total) * unit))
     result, previous = [], 0
     for clock, (price, total) in sorted(points.items()):
         if total < previous:
