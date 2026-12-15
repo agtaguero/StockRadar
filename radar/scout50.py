@@ -60,6 +60,34 @@ def supplement(path, codes, t, token, post):
     return fields
 
 
+def merge_features(row, incoming):
+    """Treat each history as one coherent window. A lagging response cannot shift the cutoff."""
+    when = incoming.get("noticeAt")
+    if when and when > row.get("noticeAt", ""):
+        for key in ("noticeAt", "notices7", "caution7", "earnings7"):
+            row.pop(key, None)
+            if key in incoming:
+                row[key] = incoming[key]
+    day = incoming.get("seriesDay")
+    if not day or day < row.get("seriesDay", "") or row.get("blockedDay", "") >= day:
+        return
+    same = day == row.get("seriesDay")
+    conflict = incoming.get("blockedDay") == day or (
+        same
+        and any(
+            row[k] != incoming[k] for k in ("seriesClose", *pilot50.SERIES) if k in row and k in incoming
+        )
+    )
+    if not conflict and same and row.get("depth", 0) > incoming.get("depth", 0):
+        return
+    for key in ("seriesDay", "seriesClose", "depth", *pilot50.SERIES):
+        row.pop(key, None)
+        if not conflict and key in incoming:
+            row[key] = incoming[key]
+    if conflict:
+        row["seriesDay"] = row["blockedDay"] = day
+
+
 def prepare(path, codes, t, token, post, disabled):
     """While the model works through later batches, gather bounded public inputs for early picks."""
     day = market50.asof(t)

@@ -48,7 +48,8 @@ def score(session):
         last = session["observations"].get(c)
         close = None
         if (
-            last
+            not row.get("issue")
+            and last
             and c in today["closes"]
             and last["time"][:10] == today["day"]
             and last["time"][11:] >= "15:00:00"

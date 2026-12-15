@@ -224,7 +224,7 @@
        (rows?viewNumber(x.number):btn('compare','逐股核对','link',x.number)):viewNumber(x.number)]))+note(compareNote)+
       (rows?table(['股票','买入意向','判断前报价','样本时间','收盘价','涨跌幅','来源与确认时间'],
         rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
-         x.close?e(x.source)+note(x.priceTime):note('缺确认收盘')])):'');
+         x.close?e(x.source)+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
   }
   function trail(d){
     const k=d.item,t=k.trade,o=k.order;

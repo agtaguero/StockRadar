@@ -133,6 +133,43 @@ class News(unittest.TestCase):
             scout50.notices([FIRST], token, post)
             fn.assert_not_called()
 
+    def test_history_atomic_merge_newer_notice_and_no_mix_after_disagreement(self):
+        row = dict(
+            seriesDay="2026-12-11",
+            seriesClose=10.0,
+            depth=61,
+            pct5=2.0,
+            pct20=2.0,
+            roe=12,
+            noticeAt=stamp(self.t),
+            notices7=2,
+            caution7=1,
+            earnings7=0,
+        )
+        scout50.merge_features(
+            row,
+            dict(
+                seriesDay="2026-12-11",
+                seriesClose=10.0,
+                depth=3,
+                title=PRIVATE,
+                noticeAt=stamp(self.t - timedelta(seconds=4)),
+                notices7=7,
+            ),
+        )
+        self.assertEqual(row["depth"], 61)
+        self.assertEqual(row["notices7"], 2)
+        self.assertNotIn(PRIVATE, str(row))
+        scout50.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=9.8, depth=60, pct20=4))
+        self.assertNotIn("pct20", row)
+        self.assertNotIn("seriesClose", row)
+        scout50.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=10.0, depth=61, pct20=5))
+        self.assertNotIn("pct20", row)
+        scout50.merge_features(row, dict(seriesDay="2026-12-14", seriesClose=10.2, depth=4))
+        self.assertEqual(row["seriesClose"], 10.2)
+        self.assertNotIn("pct5", row)
+        self.assertEqual(row["roe"], 12)
+
     def test_slow_section_cannot_replace_newer_public_notice(self):
         dossier50.save(self.core, FIRST, "news", self.news)
         old = dict(

@@ -899,6 +899,47 @@ class Integration(unittest.TestCase):
         self.assertFalse(s["pending"])
         self.assertEqual(self.b.jobs, {})
 
+    def test_order_rejected_if_original_decision_tick_later_contested_even_after_outage(self):
+        self.start()
+        for _ in range(20):
+            self.turn()
+            s = audit50.read(self.db, active=True)
+            if s["pending"]:
+                break
+        order = s["pending"][0]
+        self.d.tick_error = self.now
+        earlier = datetime.fromisoformat(order["sample"])
+        self.a.db.save_quotes([quote(earlier, LAST, 10)])
+        self.a.db.save_quotes([quote(earlier, LAST, 10.1)])
+        self.now += timedelta(seconds=10)
+        self.d._mark(s, self.now, [], dict(decision=False))
+        s = audit50.read(self.db, active=True)
+        self.assertEqual(s["today"]["rejected"], 1)
+        self.assertFalse(s["pending"])
+        self.assertIn("冲突", s["sample"]["rows"][LAST]["issue"])
+        self.turn()
+        self.assertFalse(audit50.read(self.db)["book"]["trades"])
+        self.now = at(hms="15:00:01")
+        self.turn()
+        self.turn()
+        self.assertEqual(audit50.read(self.db)["daily"][0]["choice"]["buy"]["count"], 0)
+
+    def test_cancelled_midday_research_reopens_when_trading_resumes(self):
+        self.start()
+        self.b.drain()
+        s = audit50.read(self.db, active=True)
+        s["candidates"] = [dict(code=LAST)]
+        self.d._enrich_early(s, self.now)
+        self.assertIn(LAST, self.d.attempted)
+        old = self.b.jobs[cloud50.SERIES]
+        self.now = at(hms="11:31:00")
+        self.d._advance(s, self.now)
+        self.assertTrue(old.is_set())
+        self.assertNotIn(LAST, self.d.attempted)
+        self.now = at(hms="13:10:00")
+        self.d._enrich_early(s, self.now)
+        self.assertIsNot(old, self.b.jobs[cloud50.SERIES])
+
     def test_compare_and_swap_rolls_back_account_and_audit_together(self):
         self.start()
         original = audit50.read(self.db)

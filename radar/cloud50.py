@@ -57,20 +57,36 @@ def _model(snapshot):
     return {k: snapshot[k] for k in ("provider", "providerName", "model", "endpoint")}
 
 
+def _conflict(core, c, at, price):
+    seen = core.q.get(c, {})
+    return bool(seen.get("time") == at and seen.get("price") != price) or dossier50.price_conflict(
+        core.db.connection, c, at
+    )
+
+
 def _account(core, s, rows, t):
-    """Check current, independent constraints again at the final market-data boundary."""
+    """A late contradiction of the decision sample invalidates even an otherwise fresh fill."""
     db = core.db.connection
+    rows = [
+        q
+        for q in rows
+        if isinstance(q, dict) and (market50.stock(q.get("code")) or q.get("code") == INDEX)
+    ]
     codes = [q["code"] for q in rows]
     halted = quality30.trading_halts(db, codes, t)
     blocked = {c for (c,) in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
-    conflicts = set()
-    for q in rows:
-        key = (q["code"], q["time"])
-        other = core.q.get(q["code"])
-        if (other and other["time"] == q["time"] and other["price"] != q["price"]) or db.execute(
-            "SELECT 1 FROM conflicts42 WHERE code=? AND stamp=? LIMIT 1", key
-        ).fetchone():
-            conflicts.add(key)
+    conflicts = {
+        (q["code"], q["time"])
+        for q in rows
+        if isinstance(q.get("time"), str) and _conflict(core, q["code"], q["time"], q.get("price"))
+    }
+    for o in s["pending"]:
+        if _conflict(core, o["code"], o["sample"], o["proposal"]):
+            conflicts.add((o["code"], o["sample"]))
+    if session47.window(t) == "close":
+        for c, row in s.get("sample", {}).get("rows", {}).items():
+            if _conflict(core, c, row["at"], row["start"]):
+                row["issue"] = "判断前报价存在同秒冲突"
     return paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
 
 
@@ -165,7 +181,9 @@ class Desk:
             token = self.b.jobs.pop(name, None)
             if token:
                 token.set()
-            self.tasks.pop(name, None)
+            task = self.tasks.pop(name, None)
+            if name == SERIES and task:
+                self.attempted.difference_update(task[3].get("codes", ()))
             self.progress.pop(name, None)
 
     def _disarm(self):
@@ -703,6 +721,9 @@ class Desk:
             return
         if name == TICK and not meta.get("decision"):
             if self.tick_error and (t - self.tick_error).total_seconds() < 180:
+                # Suppress the repeated notice only. Rejections and frozen positions are final.
+                if meta.get("marked") or s.get("_events"):
+                    self._commit(s)
                 return
             self.tick_error = t
         is_call = name == CALL
@@ -743,9 +764,9 @@ class Desk:
             if c not in self.tasks[name][3]["codes"]:
                 return
             if event == "feature":
-                self.early.setdefault(c, {}).update(item)
+                scout50.merge_features(self.early.setdefault(c, {}), item)
                 if self.inputs is not None:
-                    self.inputs.setdefault(c, {}).update(item)
+                    scout50.merge_features(self.inputs.setdefault(c, {}), item)
             else:
                 try:
                     dossier50.save(self.b.core, c, "news", item)
@@ -789,7 +810,7 @@ class Desk:
             elif name == INPUTS:
                 for code, row in self.early.items():
                     if code in arg:
-                        arg[code].update(row)
+                        scout50.merge_features(arg[code], row)
                 self.inputs = arg
                 paper50.event(
                     s,
@@ -837,7 +858,9 @@ class Desk:
     def _mark(self, s, t, rows, meta):
         valid = _account(self.b.core, s, rows, t)
         if not valid or (meta["decision"] and not (valid.keys() - {INDEX})):
-            self._report_error(s, t, TICK, "暂无有效新报价，未下单。将重新检查行情", meta)
+            self._report_error(
+                s, t, TICK, "暂无有效新报价，未下单。将重新检查行情", dict(meta, marked=True)
+            )
             return
         self.tick_error = None
         if meta["decision"] and paper50.live(s, t) and not s["pending"] and not self._limited(s, t):

@@ -578,6 +578,12 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
         left = []
         for o in s["pending"]:
             code = o["code"]
+            if (code, o["sample"]) in conflicts:
+                original = s.get("sample", {}).get("rows", {}).get(code)
+                if original and original["at"] == o["sample"]:
+                    original["issue"] = "判断前报价存在同秒冲突"
+                _reject(s, t, o, "判断前报价存在同秒冲突，撤销委托")
+                continue
             q = quotes.get(code)
             if not q or q["time"] <= o["accepted"]:
                 reason = (halted or {}).get(code) or missing.get(code)
