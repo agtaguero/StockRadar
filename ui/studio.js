@@ -81,9 +81,10 @@
       }
     }
     const load=(owner,params)=>spec.load?spec.load(owner,params):api().call(key,params).then(data=>{owner.data=data;});
-    const enter=(params={})=>work(async owner=>{
+    const enter=(params={},resume=false)=>work(async owner=>{
       owner.params=params;
-      await load(owner,params);
+      if(resume&&spec.resume&&owner.data)await spec.resume(owner);
+      else await load(owner,params);
     });
     const handle=async (act,v,el)=>{
       if(s.busy)return;

@@ -239,7 +239,7 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     if(switched||newRows){
       Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
       stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
@@ -363,8 +363,9 @@
       `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,study,record,settings})[page]()}</div>`;
   }
 
-  function navigate(k,params={}) {
+  function navigate(k,params={},mark=null) {
     if(changingMode)return;
+    const back=DeskReturn50.visit(page,k,D.mode,mark);
     if (page === 'minute18') window.leaveMinute18();
     if (['profile50','market50'].includes(page)&&page!==k) window.Work50.leave();
     if (page === 'ideas50') window.IdeaTape50.detach();
@@ -389,7 +390,9 @@
     desk.enter(k);
     multi.enter(k);
     lab.enter(k);
-    if(extensions[k])window[extensions[k].enter](params);
+    const enter=extensions[k]&&window[extensions[k].enter];
+    const entered=enter&&(back?enter(params,true):enter(params));
+    if(back)DeskReturn50.finish(back,entered,portfolio).catch(()=>toast('未能恢复列表位置'));
     if(k==='plan19')window.enterPlan19(params);
     if(k==='minute18')window.enterMinute18(params);
     if(k==='center17')window.enterCenter17();
@@ -1176,6 +1179,7 @@
         navigate('tools');
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
+      case 'backList50':return DeskReturn50.go();
       case 'finder35':return window.openFinder35();
       case 'startMarket50':return window.DeskPrefs50.wide(false);
       case 'stopMarket50':return window.DeskPrefs50.wide(true);
@@ -1479,6 +1483,11 @@
   });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;
+    if(page==='profile50'&&e.key==='ArrowLeft'&&e.altKey&&!e.isComposing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
+        !e.target.closest?.('input,select,textarea,[contenteditable],[role=slider]')&&
+        !$('overlay').firstChild&&!document.querySelector('dialog[open]')&&$('main').querySelector('.w50-back')){
+      e.preventDefault();DeskReturn50.go();return;
+    }
     if(!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
         e.target.closest?.('.w50-nav-options')&&['ArrowLeft','ArrowRight'].includes(e.key)){
       e.preventDefault();

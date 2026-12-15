@@ -51,14 +51,14 @@
     clearTimeout(timer);
     timer=setTimeout(()=>{if(owner)read(owner);},ms);
   }
-  async function read(s){
+  async function read(s,preload=false){
     if(!active(s)||owner!==s)return;
-    if(s.busy||document.hidden){later(document.hidden?20000:150);return;}
+    if((s.busy&&!preload)||document.hidden){later(document.hidden?20000:150);return;}
     const id=++serial, key=ref(s);
     try{
       const d=await api().call('ideaTape50',key);
       if(id!==serial||s!==owner||!active(s))return;
-      if(s.busy||JSON.stringify(key)!==JSON.stringify(ref(s))){later(150);return;}
+      if((s.busy&&!preload)||JSON.stringify(key)!==JSON.stringify(ref(s))){later(150);return;}
       s.tape=d;
       const target=d.watch?d.codes.join(','):'';
       if(target!==subscribed){
@@ -66,7 +66,7 @@
         subscribed=target;
         if(target)Work50.follow(d.codes,false,'ideas50');
       }
-      patchView(s);
+      if(!preload)patchView(s);
       // Local rechecks expire a stale quote even when an HTTP request failed.
       if(api().live()&&d.days<5&&!d.issue)later(d.watch?10000:30000);
     }catch(err){
@@ -74,13 +74,17 @@
       if(subscribed)Work50.leave();
       subscribed='';
       s.tape={issue:err.message||'当前对照未能读取'};
-      patchView(s);
+      if(!preload)patchView(s);
     }
   }
-  function select(s){
+  function select(s,preload=false){
     detach();
     s.tape=null;
-    if(active(s)){owner=s;later(0);}
+    if(!active(s))return;
+    owner=s;
+    // Resolve the local comparison before scrolling back to an expanded candidate.
+    if(preload)return read(s,true);
+    later(0);
   }
   const update=s=>{if(s===owner&&active(s))later(75);};
   document.addEventListener('visibilitychange',()=>{if(owner&&!document.hidden)update(owner);});

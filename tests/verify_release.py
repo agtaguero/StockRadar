@@ -32,7 +32,7 @@ track50 tray50 trial50 usage50 value50 viewport50 volume50 work50
 TESTS50 = """
 cloud_transport50 desktop_basket50 desktop_board50 desktop_cloud50 desktop_dailysetup50 desktop_dense50 desktop_entries50
 desktop_expand50 desktop_history50 desktop_ideas50 desktop_marks50 desktop_personal50 desktop_practice50 desktop_press50
-desktop_preview50 desktop_ratings50 desktop_runtime50 desktop_ticks50 desktop_work50 soak_cloud50
+desktop_preview50 desktop_ratings50 desktop_return50 desktop_runtime50 desktop_ticks50 desktop_work50 soak_cloud50
 soak_desktop50 test_activity50 test_annual50 test_basket50 test_batchquotes50 test_batchtrial50 test_board50 test_closeplan50
 test_cloud50 test_contrast50 test_daily50 test_entries50 test_expand50 test_feedback50 test_flow50
 test_ideas50 test_impact50 test_levels50 test_listings50 test_liveflow50 test_market50 test_modelprofile50 test_notice50
@@ -42,7 +42,7 @@ test_supplement50 test_timeline50 test_trace50 test_tradeunits50 test_trial50 te
 test_value50 test_viewport50 test_volume50 test_vwap50 test_widesweep50
 """.split()
 VIEWS50 = """
-basket50 cloud50 dailysetup50 dossier50 entries50 ideas50 lesson50 portfolio50 review50 timeline50 trace50 work50
+basket50 cloud50 dailysetup50 dossier50 entries50 ideas50 lesson50 portfolio50 return50 review50 timeline50 trace50 work50
 """.split()
 
 

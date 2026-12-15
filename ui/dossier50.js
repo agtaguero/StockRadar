@@ -15,8 +15,9 @@
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
   const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
   function lookup(s){
-    return form('lookup',`<input name="term" value="${e(s.draft||'')}" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
-        submit('查找',false,'btn')+go('market50','沪深行情')+go('star','我的自选'),'w50-lookup');
+    return form('lookup',DeskReturn50.button()+`<input name="term" value="${e(s.draft||'')}" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
+        submit('查找',false,'btn')+(DeskReturn50.from('market50')?'':go('market50','沪深行情'))+
+        (DeskReturn50.from('star')?'':go('star','我的自选')),'w50-lookup');
   }
   function comparisonRows(d){
     const entries=[

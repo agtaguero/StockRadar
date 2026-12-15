@@ -578,6 +578,13 @@
       reset(s);await refresh(s,x);
       if(s.data.session?.weekly)s.tab='review';
     },
+    async resume(s){
+      const id=s.data?.session?.id,allowResume=id&&!s.creating&&!s.trialPreview&&!s.preview;
+      if(!allowResume){reset(s);await refresh(s);return;}
+      s.confirm=false;
+      await refresh(s,params(s));
+      if(s.data.session?.id!==id)reset(s);
+    },
     view:s=>warn(s.data.fault)+content(s),
     async action(s,a,v){
       const d=s.data,id=d.session?.id;

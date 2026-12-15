@@ -249,12 +249,12 @@
   }
   function route(key,isIdeas){
     let page;
-    const fetchReport=async(s,x={})=>{
+    const fetchReport=async(s,x={},preload=false)=>{
       const r=await api().call('review50',x);
       s.data=r;
-      if(isIdeas)IdeaTape50.select(s);
       apply(r.badge);
       s.pages={};
+      if(isIdeas)await IdeaTape50.select(s,preload);
     };
     page=register(key,{
       initial:()=>({ideas:isIdeas,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
@@ -262,6 +262,15 @@
         if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
         await fetchReport(s,x);
+      },
+      async resume(s){
+        const r=s.data.report;
+        const pages=s.pages;
+        s.confirm=s.deep=s.bars=false;
+        if(s.study?.result)return;
+        s.study=null;
+        await fetchReport(s,r?{day:r.day,revision:r.revision}:{},true);
+        s.pages=pages;
       },
       view(s){
         const r=s.data.report;

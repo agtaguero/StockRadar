@@ -1,0 +1,104 @@
+"""A one-level return from security details should preserve lists, never replay side effects."""
+
+from contextlib import ExitStack
+from unittest.mock import patch
+
+from desktop_kit import Core, run
+from test_daily50 import D, quote
+
+import main
+from radar import center17, core, feeds, timing
+
+
+def prepare(path):
+    (path / "mode").write_text("live")
+    c = Core(path)
+    try:
+        c.db.configure(dict(auto=False, dailyBackup=False))
+        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        symbols = [str(n) for n in range(600001, 600086)]
+        c.db.save_quotes(
+            [quote(code, 10 + i / 100, t=D, name=f"示例{i:02d}") for i, code in enumerate(symbols)]
+        )
+        for code in symbols:
+            c.db.watch(code, "自选", "重点回看")
+            c.db.position(code, 9.3, 100)
+    finally:
+        c.db.close()
+
+
+with ExitStack() as stack:
+    for module in (main, core, timing, feeds):
+        stack.enter_context(patch.object(module, "now", return_value=D))
+    network = stack.enter_context(
+        patch.object(feeds, "_get", side_effect=AssertionError("offline test"))
+    )
+    run(
+        "return50",
+        r"""
+const back=()=>q('.w50-back');
+const send=(el,other={})=>el.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,altKey:true,key:'ArrowLeft',...other}));
+const list=()=>q('#marketRows50 .tablewrap');
+await open('market50');
+enter('sort50','code');enter('search50','示例');
+await until(()=>q('#jump50 input')&&all('#marketRows50 tbody tr').length===30);
+await delay(250);enter('to','2');await submit('jump');
+await until(()=>q('#marketRows50 .w50-name')?.dataset.v==='600031');
+await click('[data-compare50="600032"]');await click('[data-compare50="600036"]');
+enter('to','3');list().scrollTop=160;list().scrollLeft=100;
+const scroll=list().scrollTop,x=list().scrollLeft;
+await click('#marketRows50 .w50-name[data-v="600036"]');await ready('profile50');
+check(back().innerText.includes('沪深行情'),'right source');
+await shot('return');
+const search=q('main [name=term]');search.focus();enter('term','正在输入');
+send(search);send(document.body,{isComposing:true});await delay(120);
+check(search.isConnected&&search.value==='正在输入','ignore forms and IME');
+await click('[data-a=dailySettings50]');send(document.body);
+check(back()&&q('.w50-options'),'ignore open modal');
+await click('#overlay [data-a=close]');
+send(document.body);await ready('market50');
+const verify=()=>{
+ check(q('main [name=search50]').value==='示例'&&q('[name=sort50]').value==='code','market search and sort');
+ check(q('#marketRows50 .w50-name').dataset.v==='600031'&&q('#jump50 input').value==='3','actual page and unsubmitted page');
+ check(q('[data-compare50="600036"]').checked,'compare selection');
+ check(list().scrollTop===scroll&&list().scrollLeft===x,'same table position');
+};
+verify();await shot('preserved');
+await act('compare');await ready('profile50');
+check(q('.w50-compare')&&back(),'compare origin');
+await click('th .w50-name');await until(()=>q('#price50'));
+await click('.w50-back');await ready('market50');verify();
+for(const page of ['star','wallet']){
+ const term=page==='star'?'重点回看':'示例';
+ RadarUI.navigate(page);
+ await until(()=>q('#termPersonal50'));
+ field('#termPersonal50',term);field('#sortPersonal50','code');await click('[data-personal50="1"]');
+ check(q('#personalRows50').innerText.includes('第 2 / 3 页'),'second page');
+ const select='#personalRows50 [data-a=profile50][data-v="600033"]';
+ q('#main').scrollTop=115;
+ const y=q('#main').scrollTop;
+ await click(select);await ready('profile50');
+ await click('.w50-back');await until(()=>q(select));
+ check(q('#termPersonal50').value===term&&q('#sortPersonal50').value==='code','restored '+page);
+ check(q('#main').scrollTop===y,'vertical position restored '+page);
+}
+RadarUI.navigate('home');
+await open('profile50',{code:'600001'});
+check(back()?.innerText.includes('市场总览'),'home shortcut');
+RadarUI.navigate('wallet');await until(()=>q('#personal50'));
+await open('profile50',{code:'600001'});
+check(back()?.innerText.includes('持仓管理'),'personal bookmark before switch');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>!RadarUI.live()&&!q('#shell').inert);
+check(RadarUI.here()==='home','mode switch to fresh home');
+await open('profile50',{code:'600519'});
+check(!q('.personal-filters50')&&back()?.innerText.includes('市场总览'),'no cross-library return');
+await open('ideas50');
+await open('market50');await open('profile50',{code:'600519'});
+await open('review50');await open('profile50',{code:'600519'});
+check(back()?.innerText.includes('收盘复盘'),'latest reading position wins');
+""",
+        prepare=prepare,
+        configure=lambda win: win.updater.timer.stop(),
+    )
+    network.assert_not_called()

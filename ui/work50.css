@@ -320,3 +320,5 @@
 #nav button:focus-visible { outline:2px solid #629dff; outline-offset:-2px }
 .w50-preferences.modal { scroll-padding-top:60px }
 .w50-preferences.modal>.panelTop { position:sticky; top:0; z-index:1; background:var(--panel) }
+.w50-lookup .w50-back { display:inline-flex; align-items:center; gap:3px; margin:0 6px 0 0; min-height:32px }
+.w50-lookup .w50-back svg { transform:rotate(180deg) }
