@@ -257,7 +257,9 @@ class Book:
                     self.box(M, y, 2, len(lines) * step + 13, BLUE)
                 y += 6
             if indent and paint:
-                self.text(M + 2, y + size, m[1] if m else "•", size, BLUE, True)
+                # Noto CJK maps U+2022 to the same CID as U+00B7. Subset just
+                # the latter so copying a button name preserves its middle dot.
+                self.text(M + 2, y + size, m[1] if m else "·", size, BLUE, True)
             for row in lines:
                 if paint:
                     self.text(
