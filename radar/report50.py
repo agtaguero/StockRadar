@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 
-from . import audit50, contrast50, impact50, paper50, score50
+from . import audit50, contrast50, impact50, paper50, score50, trace50
 from .review47 import money
 
 
@@ -163,6 +163,14 @@ def report(db, key):
         "收益率",
         f"{_pct(r['rate'])}，最大回撤 {r['drawdown']:.2f}%，沪深 300 {_pct(r['benchmark'])}，超额 {_pct(r['excess'], ' 个百分点')}",
     )
+    if worst := trace50.extrema(s):
+        start = worst["start"] or ("初始资金" if worst["initial"] else "高点时刻未记录")
+        item(
+            "最大回撤区间",
+            f"{start}（{money(worst['peakValue'])}）至 {worst['end']}（{money(worst['lowValue'])}），"
+            f"减少 {money(worst['drop'])}，回撤 {worst['rate']:.4f}%",
+            "按实际采样估值" + ("，端点包含沿用价格" if worst["carried"] else ""),
+        )
     if idx := s["index"]:
         item(
             "基准区间",

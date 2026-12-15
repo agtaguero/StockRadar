@@ -97,3 +97,35 @@
 .c50-runtime {display:grid;gap:7px;border-top:1px solid #273950;padding-top:12px}
 .c50-runtime .sr-line {flex-wrap:wrap;gap:8px}
 .c50-runtime .w50-chips {align-items:center;flex-wrap:wrap}
+
+/* The cursor uses the saved observations. Never interpolate across trading breaks. */
+.t50 { display:grid; gap:10px; min-width:0; font-size:13px; font-variant-numeric:tabular-nums; --loss50:#ff626f10 }
+.t50 > * { min-width:0 }
+.t50-flex,.t50-links,.t50-fall,.t50-key,.t50-value { display:flex; align-items:center; gap:5px 15px; flex-wrap:wrap }
+.t50-flex { justify-content:space-between; gap:9px }
+.t50 .seg { flex-wrap:wrap }
+.t50 .link { font-size:13px; padding-block:3px }
+.t50-fall { padding:8px 12px; border:1px solid #4d3944; background:#ff626f09; border-radius:7px; color:#c9bac7 }
+.t50-fall b { color:#ffb6bd }
+.t50-key { color:#b4c5de; font-size:12px }
+.t50-key span:nth-child(-n+2)::before { content:''; display:inline-block; width:17px; height:3px; vertical-align:middle; margin-right:6px; background:var(--blue); border-radius:3px }
+.t50-key span:nth-child(2)::before { background:var(--gold) }
+.t50-key small { margin-left:auto }
+.t50-value { background:#1a2a41; color:#cfe2ff; min-height:34px; padding:5px 10px; border-radius:6px }
+.t50-value strong { font-weight:550; color:#fff }
+.t50-plot { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; --t-height:clamp(165px,19cqw,225px) }
+.t50-plot [data-path50] { cursor:crosshair; user-select:none; outline-offset:3px; touch-action:pan-y }
+.t50-plot svg { display:block; width:100%; height:var(--t-height); overflow:visible; background-color:var(--in); border-radius:4px; pointer-events:none }
+.t50-plot path,.t50-plot line,.t50-plot circle { vector-effect:non-scaling-stroke }
+.t50-route { fill:none; stroke:var(--blue); stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.t50-route.base { stroke:var(--gold); stroke-width:1.6; opacity:.94 }
+.t50-zero,.t50-split { stroke:#485773; stroke-width:1; stroke-dasharray:3 4 }
+.t50-risk { fill:var(--bg); stroke:#ff8791; stroke-width:2 }
+.t50-pointer { stroke:#dbe8ff; fill:#dbe8ff }
+.t50-pointer line { stroke-dasharray:3 3; opacity:.62 }
+.t50-limits { display:flex; flex-direction:column; justify-content:space-between; height:var(--t-height); align-items:end; padding-block:5px }
+.t50-dates { position:relative; height:19px; margin-top:3px; pointer-events:none }
+.t50-dates small { position:absolute; white-space:nowrap }
+.t50-linked { display:grid; gap:7px; min-width:0 }
+.t50-linked>b { font-weight:550 }
+.t50 .tablewrap { min-width:0 }

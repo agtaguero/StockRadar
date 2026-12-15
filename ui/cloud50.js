@@ -13,7 +13,7 @@
   const sections={account:'虚拟账户',universe:'选股过程',journal:'决策记录',review:'日报与周报'};
   const fields={capital:'虚拟本金 / 元',slots:'最多持有 / 只',maxPct:'单股上限 / %',requests:'每日请求上限 / 次',batch:'每批最多 / 只',scans:'每日全市场扫描上限',tokenLimit:'每日 token 停止线 / 0 关闭',requestGap:'最短请求间隔 / 秒',outputLimit:'单次输出上限 / token'};
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
-  const help=()=>go('manual41','使用说明','link',{topic:'云端 AI 操盘'});
+  const help=()=>'<button type="button" class="link" data-help41 title="使用说明 (F1)">使用说明</button>';
   const local=()=>go('quant47','本地量化对照');
   const tagName=m=>[m.providerName,m.model].join(' · ');
   const fen=v=>v==null?'—':n(v/100);
@@ -455,28 +455,6 @@
       pager('snap',d.page,d.pages,d.count)+info+detail('本页原始样本',pre(packet.rows)),
       note('共 '+fmt(d.count)+' 只 · 每页 25 只'),'w50 c50-inputs');
   }
-  function curve(a){
-    const rows=a.trajectory;
-    if(rows.length<2)return empty('两个有效估值时点后显示收益曲线。');
-    const values=rows.flatMap(x=>[x.rate,x.benchmark]).filter(Number.isFinite);
-    const high=Math.max(0,...values),low=Math.min(0,...values);
-    const x=i=>+(i*800/(rows.length-1)).toFixed(2),y=v=>high===low?80:+(8+(high-v)*144/(high-low)).toFixed(2);
-    const path=(k,stroke)=>{
-      let move='M',p='';
-      for(const [i,r] of rows.entries()){
-        if(!Number.isFinite(r[k])){move='M';continue;}
-        p+=move+x(i)+' '+y(r[k])+' ';move='L';
-      }
-      return p?`<path d="${p}" stroke="${stroke}" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'';
-    };
-    return `<div class="w50-curve" role="img" aria-label="虚拟账户和沪深 300 收益轨迹">
-      <div><b>${percent(high)}</b><b>${percent(low)}</b></div>
-      <svg viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 ${y(0)}H800" stroke="var(--muted)" stroke-dasharray="4 4"/>
-        ${path('rate','var(--blue)')}${path('benchmark','var(--gold)')}
-      </svg><small>${e(rows[0].time)}</small><small>${e(rows.at(-1).time)}</small></div>`+
-      note('按实际观察顺序抽样，横轴不等于自然时间。'+(a.index.since?'基准起点 '+a.index.since+' · '+n(a.index.start)+' 点，最近 '+a.index.asof+' · '+n(a.index.mark)+' 点。':'尚未取得基准。'));
-  }
   function attribution(s,w){
     if(!w.attribution.length)return '';
     return block('个股盈亏贡献',pageTable(s,'attr',['股票','买 / 卖笔数','已实现','浮动','总盈亏','费用','贡献百分点','最近买入依据'],
@@ -544,7 +522,7 @@
         (d.notes.length?summaryList(d.notes):'')+(d.comparisonIssue?note('当日累计对照 · '+d.comparisonIssue):'')+note(`盘中首末采样 ${d.first||'—'} 至 ${d.last||'—'} · 期末持仓 ${d.holdings.join('、')||'无'}`)+
         coverage(d.marketReview))).join(''),'','w50');
     const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['平仓胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
-      ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+curve(a),
+      ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+Trace50.render(s,a),
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
@@ -561,11 +539,13 @@
   }
   function reset(s){
     s.archives=s.creating=s.confirm=false;
+    s.trace=null;
     s.trialPreview=null;s.trialNote='';
     s.returnReview=s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
   }
-  const params=s=>({id:s.data?.session?.id,page:s.at,category:s.filter,roundPage:s.roundPage});
+  const params=s=>({id:s.data?.session?.id,page:s.at,category:s.filter,roundPage:s.roundPage,
+    ...(s.tab==='review'?{curve:true}:s.data?.session?.weekly?{curve:false}:{})});
   function refresh(s,request={}){
     return api().call('cloud50',request).then(d=>{s.data=d;});
   }
@@ -583,7 +563,10 @@
         if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
       });
       if(a==='export'){await api().call('exportCloud50',{id});return false;}
-      if(a==='section'){s.contrast=null;s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;}
+      if(a==='section'){
+        if(v==='review'&&!d.session.trace)await refresh(s,{...params(s),curve:true});
+        s.contrast=null;s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;
+      }
       if(a==='cancel'){s.preview=null;s.confirm=false;return;}
       if(a==='archives'){s.contrast=null;s.archives=!s.archives;s.entry=null;return;}
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
@@ -650,6 +633,7 @@
       }
       if(a==='back'){
         s.tab=s.contrast||s.tab==='review'||s.entry?.item?.choice?'review':'journal';
+        if(s.tab==='review'&&!s.data.session.trace)await refresh(s,{...params(s),curve:true});
         s.entry=null;
         const r=s.returnReview;
         s.returnReview=null;
@@ -702,6 +686,7 @@
       s.debounce=setTimeout(update,150);
     }
   });
+  Trace50.connect(cloud.state);
   document.addEventListener('invalid',ev=>{
     const section=ev.target.closest('#cloud50View details');
     if(section)section.open=true;

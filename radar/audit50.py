@@ -2,7 +2,7 @@
 
 import json
 
-from . import contrast50, impact50, paper50, pilot50, score50
+from . import contrast50, impact50, paper50, pilot50, score50, trace50
 from .market50 import dump
 
 
@@ -176,7 +176,7 @@ def detail(db, x):
     )
 
 
-def view(s):
+def view(s, *, curve=False):
     """Small display DTO. Full evidence and per-call rows are paged independently."""
     if not s:
         return None
@@ -206,14 +206,12 @@ def view(s):
         "rescan",
         "clock",
     )
-    curve = s["trajectory"]
-    stride = max(1, (len(curve) + 249) // 250)
     return dict(
         **{k: s[k] for k in fields},
         result=paper50.summary(s),
         impact=impact50.summarize(s["daily"]),
         watchLevels=s.get("watchLevels"),
-        trajectory=curve[:-1:stride] + curve[-1:],
+        trace=trace50.view(s) if curve else None,
         positions=list(s["book"]["holdings"].values()),
         trades=s["book"]["trades"][-50:][::-1],
     )

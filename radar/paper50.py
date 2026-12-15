@@ -14,6 +14,7 @@ from . import (
     pilot50,
     score50,
     session47,
+    trace50,
     usage50,
 )
 from .market50 import INDEX, stamp, stock
@@ -614,6 +615,7 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
         return {}
     quotes, missing = admissible(s, t, rows, halted=halted, conflicts=conflicts)
     book, cov = s["book"], s["today"]
+    previous, count = book["drawdown"], len(book["trades"])
     for c, p in book["holdings"].items():
         if c in quotes and quotes[c]["time"] <= p["asof"]:
             if quotes[c]["time"] < p["asof"] or mood._fen(quotes[c]["price"]) != p["mark"]:
@@ -676,13 +678,6 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
     if quotes:
         point = summary(s)
         s["lastMark"] = stamp(t)
-        track = s["trajectory"]
-        record = dict(
-            time=stamp(t), equity=point["equity"], rate=point["rate"], benchmark=point["benchmark"]
-        )
-        if track and track[-1]["time"][:16] == record["time"][:16]:
-            track[-1] = record
-        else:
-            track.append(record)
+        trace50.capture(s, quotes, point, previous, count)
     s["clock"] = stamp(t)
     return quotes

@@ -474,7 +474,7 @@ class Desk:
             progress=self.progress.copy(),
             fault=self.fault,
             authorized=self.auth is not None and self.models.current(self.auth),
-            session=audit50.view(s),
+            session=audit50.view(s, curve=x.get("curve", bool(s and s["weekly"])) is True),
             contrasts=contrast50.summary(self.db, s["id"]) if s else None,
             parameters=modelprofile50.hints(s["model"]) if s else None,
             caption=_caption(s, t) if s else "",

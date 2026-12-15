@@ -21,8 +21,10 @@
   };
   function topic(k){
     const name=api().pages()[k];
-    const tab=document.querySelector('#'+k+'View [data-do="tab"].on')?.dataset.value;
-    const detail=({focus34:{quality:'阅读 20 日质量报告',log:'单股断报',delivery:'单股断报'},
+    const action=k==='cloud50'?'section':'tab';
+    const tab=document.querySelector('#'+k+'View [data-do="'+action+'"].on')?.dataset.value;
+    const detail=({cloud50:{universe:'初选范围、复查频率',journal:'核对模型理由',review:'如何评价五日盈亏'},
+      focus34:{quality:'阅读 20 日质量报告',log:'单股断报',delivery:'单股断报'},
       vault41:{backup:'跨电脑迁移',check:'版本更新',layout:'快捷键'}})[k]?.[tab];
     if(detail){const id=chapters.findIndex(c=>c.title.includes(detail)&&c.pages.includes(name));if(id>=0)return id;}
     if(k==='home'&&api().live())return chapters.findIndex(c=>c.title.includes('周末和节假日'));
@@ -122,6 +124,7 @@
     if(ev.target.id==='guideSearch'&&!ev.isComposing){view.state().q=ev.target.value;refresh();}
   });
   document.addEventListener('click',ev=>{
+    if(ev.target.closest('[data-help41]'))return help();
     const b=ev.target.closest('#manual41View button,.help41 button');
     if(!b)return;
     if(b.dataset.guidego&&Object.hasOwn(api().pages(),b.dataset.guidego)){

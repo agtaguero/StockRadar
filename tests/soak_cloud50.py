@@ -253,6 +253,14 @@ class Week:
             assert summary["net"] + sum(d["impact"]["carry"] for d in s["daily"]) == stmt["pnl"]
             print("daily impact", summary, flush=True)
             assert d.page()["contrasts"]["days"] == 5
+            assert d.page({"curve": False})["session"]["trace"] is None
+            chart = d.page({"curve": True})["session"]["trace"]
+            assert len(chart["points"]) > 1000 and not chart["legacy"]
+            assert chart["points"][-1][2] == stmt["equity"]
+            assert chart["worst"]["rate"] == stmt["drawdown"]
+            assert sum(len(v) for v in chart["links"].values()) == stmt["count"]
+            assert {p[1][:10] for p in chart["points"]} == set(ticket["dates"])
+            print("chart marks", len(chart["points"]), "execution groups", len(chart["links"]))
             assert not d.auth and not b.jobs and s["status"] == "finished"
             assert self.scanned == len(SYMBOLS) * 5
             assert s["weekly"]["totals"]["calls"] == self.calls
