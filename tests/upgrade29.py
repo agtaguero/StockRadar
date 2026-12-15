@@ -488,7 +488,13 @@ def upgrade(args, release, folder, exe):
             "升级后历史档案缺少原始快照",
         )
     if exe:
-        check(snapshot(daily) == after, "新版每日备份与升级后的数据库不符")
+        check(
+            after["closes50"][0] == 1 and after["observations50"][0] > 0 and after["followed50"][0] > 0,
+            "首次演示复盘、收盘观察或候选跟踪未入库",
+        )
+        backup = snapshot(daily)
+        delta = sorted(k for k in backup.keys() | after.keys() if after.get(k) != backup.get(k))
+        check(not delta, f"新版每日备份与升级后的数据库不符 {delta}")
     else:
         run_core(args.source, home, version, False)
         check(snapshot(database) == after, f"{release} 升级后重启改变了数据库内容")

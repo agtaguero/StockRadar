@@ -608,6 +608,8 @@ class Bridge(QObject):
         try:
             if name in service27.JOBS:
                 self.plus.receive(name, event, arg, token)
+                if name == work50.CLOSE and core.mode == "demo" and name not in self.jobs:
+                    self.services.daily(now())
             elif name == service24.SCREEN:
                 self.workshop.receive_screen(event, arg, token)
             elif name == service24.JOB:

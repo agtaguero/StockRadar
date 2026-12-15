@@ -3,7 +3,7 @@
 import threading
 from datetime import date, timedelta
 
-from . import archive, health25, maintenance, panorama, quality, sectors, trading
+from . import archive, health25, maintenance, panorama, quality, sectors, trading, work50
 from .core import INDICES, now
 from .service16 import Service
 from .workbench15 import Workbench
@@ -67,6 +67,10 @@ class DesktopServices:
 
     def daily(self, t):
         b = self.bridge
+        # The first demo review creates three related tables' contents in one
+        # transaction. Let it commit before taking today's automatic snapshot.
+        if b.core.mode == "demo" and work50.CLOSE in b.jobs:
+            return
         if (
             b.core.config["dailyBackup"]
             and self.backup_day != str(t.date())

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
-from unittest.mock import ANY, patch
+from unittest.mock import ANY, Mock, patch
 
 from radar import (
     broker37,
@@ -268,6 +268,51 @@ class Screens(unittest.TestCase):
         on.set()
         with self.assertRaises(InterruptedError):
             market50.fetch(old, on, spacing=0)
+
+
+class StartupBackup(unittest.TestCase):
+    def setup_bridge(self, mode="demo"):
+        from radar.services import DesktopServices
+
+        b = Mock()
+        b.jobs = {work50.CLOSE: Event()}
+        b.core.mode = mode
+        b.core.config = dict(dailyBackup=True)
+        b.services = DesktopServices(b)
+        b.services.start = Mock()
+        return b
+
+    def test_demo_waits_for_completion_or_error_then_backs_up_only_once(self):
+        from main import Bridge
+
+        for result in ("done", "error"):
+            with self.subTest(result=result), patch("main.now", return_value=D):
+                b = self.setup_bridge()
+                token = b.jobs[work50.CLOSE]
+                b.services.daily(D)
+                Bridge.receive(b, (work50.CLOSE, token, "progress", "生成中"))
+                b.services.start.assert_not_called()
+                b.plus.receive.side_effect = lambda *args: b.jobs.pop(work50.CLOSE)
+                Bridge.receive(b, (work50.CLOSE, token, result, None))
+                b.services.start.assert_called_once_with("backupLocal", {"daily": True})
+                b.services.daily(D)
+                b.services.start.assert_called_once()
+
+    def test_cancelled_job_retries_on_poll_and_live_never_waits_for_download(self):
+        b = self.setup_bridge()
+        b.services.daily(D)
+        self.assertFalse(b.services.backup_day)
+        b.jobs.pop(work50.CLOSE).set()
+        b.services.daily(D)
+        b.services.start.assert_called_once()
+        b = self.setup_bridge("live")
+        b.services.daily(D)
+        b.services.start.assert_called_once()
+        b = self.setup_bridge()
+        b.jobs.clear()
+        b.core.config["dailyBackup"] = False
+        b.services.daily(D)
+        b.services.start.assert_not_called()
 
 
 class App(unittest.TestCase):
