@@ -104,6 +104,7 @@
       chips([status('虚拟本金 '+fmt(c.capital)+' 元'),status('最多 '+c.slots+' 只'),status('单只 ≤ '+c.maxPct+'%'),
         status('每批 ≤ '+c.batch+' 只'),status('每日全市场 ≤ '+c.scans+' 轮'),...(p.id?[status('当日剩余 '+p.remaining+' 次')]:[])])+
       summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、可用财务及技术指标、沪深 300 和本轮虚拟账本。',
+        '入围后会查询候选与模拟持仓的日线和公开公告。仅发送公告采集时间、样本数量及标题关键词计数，标题与正文不发送。',
         '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
         '授权仅适用于本轮、此模型和当前会话。请保持联网并让应用运行或驻留托盘，重启后需要重新授权。'])+
       detail('核对模型指令与可发送的指标',chips(Object.values(p.fields).map(t=>status(t)))+pre(p.scouts)+pre(p.decisions))+
@@ -240,7 +241,7 @@
     const list=columns?packet.rows.map(v=>Object.fromEntries(columns.map((k,i)=>[k,v[i]]))):packet.rows;
     const other={...packet};delete other.rows;
     const ids=['code','name','at'];
-    const labels={seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
+    const labels={noticeAt:'公告采集时点',seriesDay:'技术截止日',flowDay:'资金日期',reportDay:'财报期',reportPublished:'财报披露日',valuationDay:'估值日期'};
     const head=['代码与简称','报价时间','原始输入'];
     const info=table(head,list.map(v=>[name(v),e(v.at),chips(Object.entries(v)
       .filter(([k,val])=>!ids.includes(k)&&val!=null)

@@ -133,6 +133,7 @@ class Week:
                 (feeds, "fetch_quotes", lambda codes: list(self.quotes(codes))),
                 (feeds, "_get", self.fail_network),
                 (scout50, "supplement", self.extras),
+                (scout50, "prepare", lambda *args: []),
                 (scout50, "histories", self.fail_network),
                 (research50, "enrich", self.fail_network),
                 (transport29, "chat", self.reply),

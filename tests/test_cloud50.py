@@ -556,6 +556,7 @@ class Integration(unittest.TestCase):
         self.patch(feeds, "fetch_quotes", self.quotes)
         self.patch(research50, "enrich", lambda *args, **kwargs: {})
         self.patch(scout50, "histories", lambda *args: None)
+        self.patch(scout50, "notices", lambda *args: None)
         self.patch(transport29, "chat", self.chat)
         self.profile = dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
         self.seen = []

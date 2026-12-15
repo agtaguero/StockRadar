@@ -1,0 +1,143 @@
+"""Validate cached references, timeliness, data minimization and prefetch coverage."""
+
+import sqlite3
+import unittest
+from datetime import timedelta
+from threading import Event
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from test_cloud50 import FIRST, PRIVATE, SECRET, at, quote
+
+from radar import dossier50, feeds, market50, notice50, paper50, pilot50, scout50, timing
+from radar.market50 import dump, stamp
+
+REF = "AN202612111832628858"
+
+
+def item(t, ref=REF, **kw):
+    return dict(
+        dict(
+            code=FIRST,
+            title=PRIVATE + "风险提示",
+            kind=SECRET,
+            date=str(t.date()),
+            at=stamp(t),
+            source="东方财富 · " + ref,
+        ),
+        **kw,
+    )
+
+
+class News(unittest.TestCase):
+    def setUp(self):
+        self.t = at()
+        self.news = dict(code=FIRST, rows=[item(self.t)], time=stamp(self.t))
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        market50.setup(self.db)
+        self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=self.db))
+        now = patch.object(timing, "now", return_value=self.t)
+        now.start()
+        self.addCleanup(now.stop)
+
+    def test_only_public_matched_known_references_have_links(self):
+        t = self.t
+        self.assertEqual(notice50.display(self.news, FIRST, t)["rows"][0]["ref"], REF)
+        for c in (
+            item(t + timedelta(seconds=1)),
+            item(t, code="600555"),
+            item(t, source="file:///input"),
+            item(t, ref=REF + "?q=0"),
+            item(t, title=None),
+            None,
+        ):
+            self.assertEqual(notice50.reference(FIRST, c, t), "")
+        with self.assertRaises(ValueError):
+            notice50.link(self.core, FIRST, REF, "pdf")
+        dossier50.save(self.core, FIRST, "news", self.news)
+        self.assertEqual(
+            notice50.link(self.core, FIRST, REF, "pdf"), "https://pdf.dfcfw.com/pdf/H2_" + REF + "_1.pdf"
+        )
+        self.assertEqual(
+            notice50.link(self.core, FIRST, REF, "detail"),
+            f"https://data.eastmoney.com/notices/detail/{FIRST}/{REF}.html",
+        )
+        for c, ref, doc in [
+            (FIRST, REF, "file"),
+            ("600519", REF, "pdf"),
+            (FIRST, REF + "0", "pdf"),
+            (FIRST, REF + "/../xxx", "pdf"),
+            (FIRST, ["bad"], "detail"),
+        ]:
+            with self.assertRaises(ValueError):
+                notice50.link(self.core, c, ref, doc)
+        self.core.mode = "demo"
+        with self.assertRaises(ValueError):
+            notice50.link(self.core, FIRST, REF, "pdf")
+
+    def test_measures_recent_unique_titles_without_sending_raw_text(self):
+        t = self.t
+        self.news["rows"].extend(
+            [
+                item(t),
+                item(t - timedelta(days=6), ref=REF + "1", title="业绩预告"),
+                item(t - timedelta(days=7), ref=REF + "2", title="行政处罚"),
+                item(t + timedelta(seconds=1), ref=REF + "3"),
+                item(t, ref=REF + "4", code="600519"),
+            ]
+        )
+        tally = notice50.summarize(self.news, FIRST, t)
+        self.assertEqual(tally, dict(noticeAt=stamp(t), notices7=2, caution7=1, earnings7=1))
+        self.assertFalse(notice50.summarize(self.news, FIRST, t + timedelta(hours=5)))
+        self.assertFalse(notice50.summarize(self.news, FIRST, t - timedelta(minutes=1)))
+        self.assertFalse(notice50.summarize(dict(self.news, rows=[]), FIRST, t))
+        s = paper50.new({}, {}, t)
+
+        def message(extra):
+            return pilot50.decision_message(s, {FIRST: quote(t)}, t, {FIRST: extra})
+
+        full = message(dict(tally, title=PRIVATE, kind=SECRET, news=self.news))
+        self.assertIn("notices7", full["rows"][0])
+        for term in (PRIVATE, SECRET, REF):
+            self.assertNotIn(term, dump(full))
+        for bad in [
+            dict(tally, noticeAt=PRIVATE),
+            dict(tally, noticeAt=stamp(t + timedelta(seconds=2))),
+            dict(tally, caution7=True),
+            dict(tally, notices7=-1),
+            dict(tally, earnings7=3),
+            dict(tally, noticeAt=stamp(t - timedelta(seconds=14401))),
+        ]:
+            self.assertNotIn("caution7", message(bad)["rows"][0])
+
+    def test_background_outputs_and_partial_failures(self):
+        events = []
+
+        def post(k, v):
+            events.append((k, v))
+
+        with patch.object(dossier50, "announcements", return_value=self.news):
+            self.assertTrue(scout50.notices([FIRST], Event(), post))
+        self.assertEqual([k for k, v in events], ["feature", "notice"])
+        self.assertNotIn(PRIVATE, dump(events[0]))
+        self.assertEqual(events[1][1][1], self.news)
+        with patch.object(dossier50, "announcements", side_effect=feeds.FeedError("network")) as fn:
+            token = SimpleNamespace(is_set=lambda: False, wait=lambda seconds: False)
+            self.assertFalse(scout50.notices([FIRST] * 5, token, post))
+            self.assertEqual(fn.call_count, 3)
+        self.assertEqual(len(events), 2)
+        token = Event()
+        token.set()
+        with patch.object(dossier50, "announcements") as fn:
+            scout50.notices([FIRST], token, post)
+            fn.assert_not_called()
+
+    def test_slow_section_cannot_replace_newer_public_notice(self):
+        dossier50.save(self.core, FIRST, "news", self.news)
+        old = dict(
+            self.news, time=stamp(self.t - timedelta(hours=2)), rows=[item(self.t, ref=REF + "0")]
+        )
+        dossier50.save(self.core, FIRST, "news", old)
+        saved = market50.stored(self.db, "news:" + FIRST)
+        self.assertEqual(saved, self.news)

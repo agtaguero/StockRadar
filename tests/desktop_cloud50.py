@@ -58,6 +58,19 @@ def chat(address, key, payload, cancel):
     )
 
 
+def counters(codes, token, post):
+    for c in codes:
+        post(
+            "feature",
+            (
+                c,
+                dict(
+                    noticeAt=str(clock), notices7=2, caution7=1, earnings7=0, title="不得转发的公告标题"
+                ),
+            ),
+        )
+
+
 def configure(win):
     win.updater.timer.stop()
 
@@ -109,6 +122,7 @@ with ExitStack() as stack:
         (market50, "fetch", lambda *args: frame(clock)),
         (research50, "enrich", lambda *args, **kwargs: {}),
         (scout50, "histories", lambda *args: None),
+        (scout50, "notices", counters),
     ]:
         stack.enter_context(patch.object(m, name, side_effect=fn))
     run(
@@ -193,5 +207,7 @@ await shot('archive');
         )
     )
     assert SECRET not in content and "api.openai.com" not in content
+    assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)
+    assert any("caution7" in r for p in calls if "part" not in p for r in p["rows"])
     assert len(calls) == 50
     assert sum(len(msg["rows"]) for msg in calls if "part" in msg) == 5 * len(SYMBOLS)

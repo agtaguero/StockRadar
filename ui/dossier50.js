@@ -127,7 +127,8 @@
       (m.intro?`<details><summary>公司简介</summary><div class="w50-copy">${e(m.intro)}</div></details>`:'')+note(m.source+' · '+m.observed+' 取得'):
       note(d.demo?'合成样本不含上市公司介绍。':'当前没有公司资料，联网后可在上方补充。');
     const events=rows.length?rows.map(r=>`<article class="w50-news"><div>${status(r.kind)}${e(r.title)}</div>
-       ${note(`${r.at?'发布 '+r.at+' · ':''}公告日 ${r.date} · ${r.source}`)}</article>`).join('')+note('获取于 '+d.news.time):empty('尚未取得公开公告标题');
+       ${line(note(`${r.at?'发布 '+r.at+' · ':''}公告日 ${r.date} · ${r.source}`),
+          r.ref&&!d.demo?btn('detailSource','公告详情 ↗','link',r.ref)+btn('sourcePDF','原文 PDF ↗','link',r.ref):'')}</article>`).join('')+note('获取于 '+d.news.time):empty('尚未取得公开公告标题');
     return block(m.full||'公司概况',desc+evidence(d,'company'),'','w50')+
       block('最近公告',events+evidence(d,'news'),go('events29','公告与事件分析','link',{code:d.code}),'w50')+
       (d.localFacts.length?block('本地事件记录',d.localFacts.map(r=>`<div class="w50-copy">${e(r.title)}${note('保存于 '+r.day)}</div>`).join(''),'','w50'):'');
@@ -169,6 +170,9 @@
           code=found.rows[0].code;
         }
         await load(s,{code});return;
+      }
+      if(a==='detailSource'||a==='sourcePDF'){
+        await api().call('sourceNotice50',{code:s.data.code,ref:v,doc:a==='sourcePDF'?'pdf':'detail'});return false;
       }
       if(a==='span'){s.span=v;return;}
       if(a==='kind'){s.kind=v;return;}

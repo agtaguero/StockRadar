@@ -14,6 +14,7 @@ from . import (
     funds28,
     market50,
     mood,
+    notice50,
     quality30,
     research50,
     statements28,
@@ -225,6 +226,9 @@ def save(core, c, key, data):
         return f"更新 {n} 条"
     if key in ("news", "company") and data.get("code") == c:
         if key == "news":
+            previous = market50.stored(db, f"news:{c}")
+            if previous.get("time", "") > data.get("time", ""):
+                return "已有更新的公告记录"
             data = dict(
                 data,
                 rows=[
@@ -233,7 +237,7 @@ def save(core, c, key, data):
                     if r["code"] == c and (r.get("at") or r["date"]) <= stamp(timing.now())
                 ],
             )
-            if not data["rows"] and market50.stored(db, f"news:{c}").get("rows"):
+            if not data["rows"] and previous.get("rows"):
                 return "本次未检索到新公告，沿用已有资料"
         market50.save(db, f"{key}:{c}", data)
         return "已更新" if key == "company" else f"近 {len(data['rows'])} 份"
@@ -257,7 +261,7 @@ def page(core, c, q, directory):
     day = market50.asof(t)
     db = core.db.connection
     meta = market50.stored(db, "company:" + c)
-    news = market50.stored(db, "news:" + c)
+    news = notice50.display(market50.stored(db, "news:" + c), c, t)
     finance = finance28._view(core, c)
     funds = _funds(core, c, day)
     rows = research50.history(db, c, day, 120)

@@ -68,6 +68,9 @@ UNITS = {
     "revenueGrowth": "营收同比（%）",
     "operatingCashYi": "经营现金流净额（亿元）",
     "margin": "毛利率（%）",
+    "notices7": "近 10 份公告中 7 日内样本数",
+    "caution7": "上述样本风险相关词命中数",
+    "earnings7": "上述样本业绩相关词命中数",
     "lot": "最小买入股数",
     "minBuy": "最小含费买入预算参考（元）",
     "sinceLastPct": "相较前次交易判断报价变化（%）",
@@ -98,6 +101,7 @@ DECIDE = SAFETY + (
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
     '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
+    "noticeAt 是公开公告采集时点。公告只提供近 10 份内近 7 个自然日的标题关键词计数，可能有否定语义或遗漏，切勿据此断定利好利空。"
     "reportPublished 是披露日。比较持仓时结合成本和当前时点，sinceLastPct 不表示日涨幅。"
     "minBuy 包含费用和滑点，仅按当前快照估计，留出价格变化余量。不提供 minBuy 时不要买入。"
     "缺失字段不可用。金额均为人民币元，另有标注的除外。字段含义：" + dump(UNITS)
@@ -189,6 +193,9 @@ def _safe_rows(rows):
             if v is not None
             and (
                 k in ("code", "at", "name")
+                or k == "noticeAt"
+                and isinstance(v, str)
+                and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", v)
                 or k in ("seriesDay", "flowDay", "reportDay", "reportPublished", "valuationDay")
                 and isinstance(v, str)
                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", v)
@@ -327,6 +334,7 @@ def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
+        ("notices7", "caution7", "earnings7", "noticeAt"),
         ("revenueGrowth", "margin", "operatingCashYi", "pe", "pb", "valuationDay"),
         ("location", "turnoverPct", "openPct", "peHint", "pbHint", "rangePct"),
     ):
@@ -369,6 +377,22 @@ def decision_message(state, quotes, t, extras):
                 continue
             if k in extra:
                 row[k] = extra[k]
+        if stamp := extra.get("noticeAt"):
+            try:
+                captured = datetime.fromisoformat(stamp)
+                counts = [extra.get(k) for k in ("notices7", "caution7", "earnings7")]
+                if (
+                    not captured.tzinfo
+                    and market.stamp(captured) == stamp
+                    and 0 <= (t - captured).total_seconds() <= 14400
+                    and all(type(val) is int and 0 <= val <= 10 for val in counts)
+                    and counts[0] >= max(counts[1:])
+                ):
+                    row.update(
+                        noticeAt=stamp, notices7=counts[0], caution7=counts[1], earnings7=counts[2]
+                    )
+            except (TypeError, ValueError):
+                pass
         if code in positions:
             row["pnlPct"] = round(
                 (q["price"] * 100 * book["holdings"][code]["qty"] / book["holdings"][code]["cost"] - 1)

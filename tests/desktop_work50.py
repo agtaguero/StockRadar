@@ -51,7 +51,7 @@ def part(k, c, *_):
                     code=c,
                     date=DATE,
                     at=DATE + " 14:00:00",
-                    source="测试接口",
+                    source="东方财富 · AN202612111832628858",
                     title="演示公告 <img src=x>",
                     kind="公司公告",
                 )
@@ -65,6 +65,8 @@ def part(k, c, *_):
 
 
 with ExitStack() as stack:
+    browser = stack.enter_context(patch("PySide6.QtGui.QDesktopServices"))
+    browser.openUrl.return_value = True
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
@@ -146,7 +148,9 @@ await shot('book');
 await act('kind','funds');check(visible().includes('本项暂时无法连接'),'degraded data');await shot('funds');
 await act('kind','news');
 check(!q('.w50-news img')&&!q('.w50-copy script')&&visible().includes('<img src=x>'),'escaped data');
+check(q('main [data-do=detailSource]')&&q('main [data-do=sourcePDF]'),'fixed verified links');
 await shot('company');
+await act('detailSource');await act('sourcePDF');
 enter('term','浦发');await submit('lookup');check(visible().includes('浦发银行'),'lookup in full list');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 const top=q('#query');top.focus();field('#query','payh');
@@ -188,3 +192,7 @@ check(!RadarUI.state().workBadge50.config.enabled,'schedule off');
         configure=lambda win: win.updater.timer.stop(),
         timeout=120000,
     )
+    assert [call.args[0].toString() for call in browser.openUrl.call_args_list] == [
+        "https://data.eastmoney.com/notices/detail/600519/AN202612111832628858.html",
+        "https://pdf.dfcfw.com/pdf/H2_AN202612111832628858_1.pdf",
+    ]

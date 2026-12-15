@@ -1,8 +1,9 @@
 """Workers for the cloud desk. No application database writes or prompt expansion here."""
 
+from concurrent.futures import ThreadPoolExecutor
 from statistics import median
 
-from . import feeds, market50, model29, pilot50, research50, supplement50, timing
+from . import dossier50, feeds, market50, model29, notice50, pilot50, research50, supplement50, timing
 from .market50 import INDEX, check, dump, stock
 
 
@@ -59,6 +60,51 @@ def supplement(path, codes, t, token, post):
     return fields
 
 
+def prepare(path, codes, t, token, post, disabled):
+    """While the model works through later batches, gather bounded public inputs for early picks."""
+    day = market50.asof(t)
+    missing = []
+    articles = []
+    with research50.read(path) as db:
+        for c in codes:
+            check(token)
+            fields = research50.chart_data(research50.history(db, c, day, public=True), day)
+            if "pct20" not in fields:
+                missing.append(c)
+            cached = notice50.summarize(market50.stored(db, "news:" + c), c, t)
+            if not cached:
+                articles.append(c)
+            post("feature", (c, dict(fields, **cached)))
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-watch") as pool:
+        futures = {}
+        if missing and "bars" not in disabled:
+            futures["bars"] = pool.submit(histories, missing, t, token, post)
+        if articles and "news" not in disabled:
+            futures["news"] = pool.submit(notices, articles, token, post)
+        return [kind for kind, work in futures.items() if work.result() is False]
+
+
+def notices(codes, token, post):
+    failed = 0
+    for i, c in enumerate(codes):
+        if token.is_set() or (i and token.wait(1.4)):
+            return
+        try:
+            public = dossier50.announcements(c)
+            summary = notice50.summarize(public, c, timing.now())
+        except (feeds.FeedError, OSError, TypeError, ValueError, KeyError, IndexError, AttributeError):
+            failed += 1
+        else:
+            check(token)
+            if summary:
+                post("feature", (c, summary))
+                post("notice", (c, public))
+            failed = 0
+        if failed >= 3:
+            return False
+    return True
+
+
 def histories(codes, t, token, post):
     day = market50.asof(t)
     failed = 0
@@ -78,7 +124,8 @@ def histories(codes, t, token, post):
         else:
             failed += 1
         if failed >= 4:
-            return
+            return False
+    return True
 
 
 def quotes(codes, token, post):

@@ -842,6 +842,15 @@ class Bridge(QObject):
                 if self.plus.desks[calendar38] is not desk:
                     raise ValueError("已切换行情，请重新选择")
                 return encode(desk.prepare(path))
+            if op == "sourceNotice50":
+                from PySide6.QtGui import QDesktopServices
+
+                from radar import notice50
+
+                url = notice50.link(core, x.get("code"), x.get("ref"), x.get("doc"))
+                if not QDesktopServices.openUrl(QUrl(url)):
+                    raise ValueError("无法打开系统浏览器，请核对系统的默认浏览器")
+                return encode(dict(opened=True))
             if op == "source38":
                 from PySide6.QtGui import QDesktopServices
 
