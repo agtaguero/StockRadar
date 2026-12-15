@@ -13,11 +13,11 @@
   const pager=(action,page,pages,count)=>line(note(`共 ${fmt(count)} 条　·　第 ${fmt(page)} / ${fmt(pages)} 页`),
     btn(action,'首页','btn',1,page<=1)+btn(action,'上一页','btn',page-1,page<=1)+
     btn(action,'下一页','btn',page+1,page>=pages)+btn(action,'末页','btn',pages,page>=pages));
-  const jobNames={track50:'历次推荐',wide50:'全市场',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',expand50:'自动补资料',detail50:'个股资料',viewport50:'可见行情'};
+  const jobNames={track50:'历次推荐',wide50:'全市场',boardCycle50:'定时排行',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',expand50:'自动补资料',detail50:'个股资料',viewport50:'可见行情'};
   function jobs(keys=['wide50','cache50','close50','reports50','studyBars50','expand50']){
     const b=api().state().workBadge50||{},p=b.progress||{},issues=b.issues||{};
     return keys.map(k=>p[k]?`<div class="w50-progress" role="status"><i></i><span data-progress50="${k}">${e(p[k])}</span>
-      ${['cache50','viewport50'].includes(k)?'':btn('stop50','停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
+      ${['cache50','viewport50'].includes(k)?'':btn('stop50',k==='boardCycle50'?'停止并关闭定时':'停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
   }
   function checkup(d){
     const c=d?.checkup;
@@ -33,7 +33,19 @@
     return '可见报价 · 盘中约 '+(v?.seconds||state.config.interval)+' 秒'+(v?.retry?' · 放慢至 '+v.retry.slice(11)+' 再试':'');
   }
   const speed=()=>api().live()?api().btn('dailySettings50',speedLabel(),'link w50-speed','','rate'):'';
+  function rankingLabel(){
+    const state=api().state(),r=state.workBadge50?.ranking;
+    if(!r?.minutes)return '排行 · 手动';
+    const next=!state.config.auto?'自动刷新已关':r.stopped?'本时段已暂停':
+      r.running?'核对中':r.retry?r.retry.slice(11,16)+' 后重试':'';
+    return '排行 · '+r.minutes+' 分钟'+(next?' · '+next:'');
+  }
+  const ranking=()=>api().live()?api().btn('dailySettings50',rankingLabel(),'link w50-ranking','','ranking'):'';
   function paintRate(){
+    for(const el of document.querySelectorAll('main .w50-ranking')){
+      const label=rankingLabel();
+      if(el.textContent!==label)el.textContent=label;
+    }
     for(const el of document.querySelectorAll('main .w50-speed')){
       const label=speedLabel();
       if(el.textContent!==label)el.textContent=label;
@@ -94,7 +106,7 @@
     if(!api().live()||api().here()!==page)return;
     const refresh=()=>{
       if(document.hidden||api().here()!==page||!api().live())return;
-      return api().call('watchQuotes50',{codes,detail,timeline,funds}).catch(()=>{});
+      return api().call('watchQuotes50',{codes,detail,timeline,funds,ranking:page==='market50'}).catch(()=>{});
     };
     observe=()=>{if(document.hidden)unfollow();else refresh();};
     document.addEventListener('visibilitychange',observe);
@@ -135,11 +147,11 @@
       q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('switchDesk50','切换联网','primary','database'):btn('names','只取名录','btn','',busy)+btn('wide','更新全市场','primary','',busy,'refresh'));
-    return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','expand50','viewport50'])+
+    return head('market50','沪深 A 股',source,tools)+jobs(['wide50','boardCycle50','cache50','close50','reports50','studyBars50','expand50','viewport50'])+
       (cat.listed&&q.observed&&cat.date!==q.date?note(`可查询 ${cat.date} 沪深名录 · ${fmt(cat.listed)} 只`):'')+
       (p.wide50&&!b.namesOnly?note('核对中的报价仅供查看，更新完成后才会重新排序。'):'')+
       (q.zeroVolume||pending?line(note([q.zeroVolume&&`${fmt(q.zeroVolume)} 只无成交`,pending&&`${fmt(pending)} 只未核实`].filter(Boolean).join(' · ')),btn('missing','查看无报价股票','link')):'')+
-      checkup(q)+(cat.warning||q.warning?warn(cat.warning||q.warning):'')+line(speed()+note(s.data.demo?'可按名称、代码或拼音首字母查询。':'按快照筛选和排序。过期报价只供查阅。'),
+      checkup(q)+(cat.warning||q.warning?warn(cat.warning||q.warning):'')+line(speed()+ranking()+note(s.data.demo?'可按名称、代码或拼音首字母查询。':'按快照筛选和排序。过期报价只供查阅。'),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
   const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可对照'),
@@ -201,6 +213,18 @@
     });
     return true;
   }
+  function patchJump(old,data,reset){
+    if(!reset&&old.page===data.page&&old.total===data.total&&old.pages===data.pages)return;
+    const el=document.getElementById('jump50'),to=el.querySelector('input');
+    if(!reset&&to&&data.pages>1&&old.page===data.page){
+      const labels=el.querySelectorAll('small');
+      labels[0].textContent='共 '+fmt(data.total)+' 只';
+      labels[1].textContent='/ '+data.pages+' 页';
+      el.querySelector('button:last-child').disabled=data.page>=data.pages;
+      return;
+    }
+    el.innerHTML=jump(data);
+  }
   async function paintMarket(s,reset=true){
     if(!market.root()||s.busy||s!==market.state())return;
     try{
@@ -210,7 +234,7 @@
       if(reset||!patchPrices(el,old,s)){
         const y=reset?0:t?.scrollTop||0,x=t?.scrollLeft||0;
         el.innerHTML=results(s);
-        document.getElementById('jump50').innerHTML=jump(s.data);
+        patchJump(old,s.data,reset);
         const next=el.querySelector('.tablewrap');
         if(next){next.scrollTop=y;next.scrollLeft=x;}
       }

@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import (
+    board50,
     center17,
     closeplan50,
     daily50,
@@ -35,7 +36,7 @@ TRACK = "track50"
 BARS = "studyBars50"
 EXTRA = expand50.JOB
 BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA}
-JOBS = {CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
+JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
@@ -54,6 +55,7 @@ OPERATIONS = {
     "stopWork50",
     "watchQuotes50",
     "visibleRate50",
+    "rankingRate50",
     "deepen50",
     "deepenBars50",
     "compare50",
@@ -112,8 +114,12 @@ def _load(previous, local, prior, token, post, *, names_only=False):
     return _prepare(directory, frame, token)
 
 
-def _save_frame(db, frame, body):
+def _save_frame(db, frame, body, listing=""):
     with db:
+        if listing:
+            db.execute(
+                "INSERT OR REPLACE INTO market50 VALUES('directory',?,?)", (frame["observed"], listing)
+            )
         names = ["snapshot"]
         if frame["phase"] in (timing.CLOSED, timing.PREVIOUS):
             names.append("closing")
@@ -181,6 +187,7 @@ class Desk:
         self.prices = {}
         self._clear_previews()
         self.rate = viewport50.Rate()
+        self.board = board50.Cycle(self)
         self.focussed = []
         self.full = ""
         self.viewport = 0
@@ -216,6 +223,7 @@ class Desk:
         if not self.simulated:
             self.expansion.load(self.db)
             self.rate.load(self.db)
+            self.board.load()
         if self.simulated:
             if not self.card:
                 self._close(False)
@@ -228,6 +236,7 @@ class Desk:
     def detach(self):
         self.entries = entries50.Batch()
         self.rate = viewport50.Rate()
+        self.board = board50.Cycle(self)
         self.attached = False
         self.tracking.clear()
         for name in JOBS:
@@ -251,6 +260,8 @@ class Desk:
         self.progress.pop(name, None)
 
     def _run(self, name, title, work):
+        if name in board50.RIVALS:
+            self.board.cancel()
         if name in self.b.jobs:
             raise ValueError("该任务已在运行")
         self.issues.pop(name, None)
@@ -337,6 +348,7 @@ class Desk:
             expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
             viewport=self.rate.badge(timing.now()),
+            ranking=self.board.badge(timing.now()),
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
             scope=market50.headline(self.summary, timing.now()) or catalog,
@@ -451,6 +463,7 @@ class Desk:
 
     def poll(self, t):
         self._price_poll(t)
+        self.board.poll(t, _prepare)
         if (
             not self.attached
             or self.simulated
@@ -660,6 +673,9 @@ class Desk:
         codes = x.get("codes", [])
         if (
             not isinstance(codes, list)
+            or type(x.get("ranking", False)) is not bool
+            or x.get("ranking")
+            and x.get("detail") is True
             or len(codes) > 30
             or not all(stock(c) for c in codes)
             or x.get("detail") is True
@@ -679,6 +695,7 @@ class Desk:
         self.focussed = codes
         self.full = full
         self.viewport = time.monotonic()
+        self.board.visit(x.get("ranking") is True)
         self.line.focus(full if x.get("timeline") is True else "")
         self.money.focus(full if x.get("funds") is True else "")
         if self.money.focused:
@@ -778,6 +795,8 @@ class Desk:
             return dict(badge=self.badge(), ready=cached)
         if op == "watchQuotes50":
             return self._follow(x)
+        if op == "rankingRate50":
+            return self.board.set(x.get("minutes"))
         if op == "visibleRate50":
             if self.simulated:
                 raise ValueError("请先切换到联网行情")
@@ -788,6 +807,8 @@ class Desk:
             return self._adopt(x.get("code"))
         if op == "stopWork50":
             name = x.get("name")
+            if name == board50.JOB:
+                return self.board.set(0)
             if name not in {*BULK, DETAIL, TRACK}:
                 raise ValueError("请选择可停止的任务")
             active = name in self.b.jobs
@@ -972,7 +993,7 @@ class Desk:
         while len(self.prices) > 240:
             self.prices.pop(next(iter(self.prices)))
 
-    def _received_frame(self, arg):
+    def _received_frame(self, arg, *, listing=""):
         directory, frame, indexed, body, summary, sectors = arg
         if self.frame.get("observed", "") > frame.get("observed", ""):
             return False
@@ -999,7 +1020,7 @@ class Desk:
                 if prev == now:
                     self.issues[WIDE] = "本次收盘覆盖较少，保留上次收盘快照"
                     return False
-            _save_frame(self.db, frame, body)
+            _save_frame(self.db, frame, body, listing)
         self.frame, self.indexed, self.directory = frame, indexed, directory
         self.personal_cache.clear()
         self.sectors = sectors
@@ -1026,6 +1047,9 @@ class Desk:
         if token is not self.b.jobs.get(name) or token.is_set() or not self.attached:
             return
         try:
+            if name == board50.JOB:
+                self.board.receive(event, arg, timing.now())
+                return
             if event == "progress":
                 self.progress[name] = str(arg)[:120]
                 self.b.send(workProgress50=self.progress.copy())

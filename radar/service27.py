@@ -142,8 +142,9 @@ class Desk:
         self.desks[refresh30].detach()
 
     def poll(self, t):
-        self.desks[work50].poll(t)
+        # The authorized full-universe scan reserves its quote jobs before optional ranking refresh.
         self.desks[cloud50].poll(t)
+        self.desks[work50].poll(t)
         self.desks[quant47].poll(t)
         self.desks[focus34].poll(t)
         self.desks[collector41].poll(t)
