@@ -20,6 +20,10 @@ _FIELDS = {
 OPERATIONS = set(_FIELDS)
 
 
+class NoWindow(ValueError):
+    """A user-facing, anonymous explanation that is safe to show before settling a run."""
+
+
 def setup(db):
     db.execute("""CREATE TABLE IF NOT EXISTS replay23_runs (
         id INTEGER PRIMARY KEY, mode TEXT NOT NULL, overview TEXT NOT NULL,
@@ -150,15 +154,21 @@ def _sample(db, code, earliest, end, days, rng, following):
     else:
         return None
 
-    bars, ends = [], []
-    previous = None
-    count = 0
-    for row in db.execute(
+    rows = db.execute(
         """SELECT code,date,close,data FROM bars WHERE code=? AND date BETWEEN ? AND ?
            AND finalized=1 ORDER BY date""",
         bounds,
-    ):
-        bar = paper16._usable(row)
+    )
+    return _window(code, (paper16._usable(r) for r in rows), days, rng)
+
+
+def _window(code, checked, days, rng):
+    """Both local practice and an explicitly downloaded exercise use the same selection rules."""
+    size = _WARMUP + days
+    bars, ends = [], []
+    previous = None
+    count = 0
+    for bar in checked:
         if (
             not bar
             or bar.get("exRight")
@@ -190,7 +200,7 @@ def _sample(db, code, earliest, end, days, rng, following):
         return bars[i - size : i]
 
 
-def _start(core, x, cutoff, stamp):
+def parameters(x, cutoff):
     code, watch = x.get("code", ""), x.get("watch", False)
     if code != "":
         execution16.minimum(code)
@@ -221,22 +231,43 @@ def _start(core, x, cutoff, stamp):
         end = last.isoformat()
     for _ in range(_WARMUP):
         earliest = trading.previous_session(earliest)
+    return dict(
+        code=code,
+        watch=watch,
+        initial=initial,
+        days=days,
+        first=earliest.isoformat(),
+        end=end,
+        fixed=fixed,
+        ranged=bool(x.get("start")),
+    )
+
+
+def local(core, config, token=None):
+    days, end = config["days"], config["end"]
     following = {}
     rng = SystemRandom()
-    pool = [s for s, _, _, _ in _universe(core, end, code, watch)]
+    pool = [s for s, _, _, _ in _universe(core, end, config["code"], config["watch"])]
     rng.shuffle(pool)
     db = core.db.connection
     for stock in pool:
-        bars = _sample(db, stock["code"], earliest.isoformat(), end, days, rng, following)
+        if token is not None and token.is_set():
+            raise InterruptedError("训练准备已停止")
+        bars = _sample(db, stock["code"], config["first"], end, days, rng, following)
         if bars:
             break
     else:
-        raise ValueError(
+        raise NoWindow(
             f"未找到连续、有效的已收盘日线。需要此前 {_WARMUP} 根及区间内 {days} 根，"
             "请扩大区间、缩短天数、调整股票范围或补齐本地日线。"
         )
-    snap = dict(stock, bars=bars, costs=execution16.validate_costs())
-    return _create(core, snap, days, initial, stamp)
+    return dict(stock, bars=bars, costs=execution16.validate_costs())
+
+
+def _start(core, x, cutoff, stamp):
+    config = parameters(x, cutoff)
+    snap = local(core, config)
+    return _create(core, snap, config["days"], config["initial"], stamp)
 
 
 def _create(core, snap, days, initial, stamp, prefix=()):
@@ -265,6 +296,8 @@ def _create(core, snap, days, initial, stamp, prefix=()):
     )
     if "reference" in snap:
         info.update(original=snap["reference"]["id"], restart=snap["reference"]["day"])
+    if "download" in snap:
+        info["online"] = True
     decisions = list(prefix)
     if prefix:
         latest = prefix[-1]
@@ -376,6 +409,8 @@ def _view(key, info, snap, decisions):
     curve.extend({k: d[k] for k in curve[0]} for d in decisions)
     result = dict(info, id=key, bars=bars, curve=curve, decisions=decisions, costs=snap["costs"])
     if info["finished"]:
+        if "download" in snap:
+            result["download"] = snap["download"]
         observed = snap["bars"][_WARMUP - 1 : _WARMUP + len(decisions)]
         result["lesson"] = lessons50.review(snap, info, decisions, observed)
     return result

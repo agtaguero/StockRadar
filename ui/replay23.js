@@ -14,8 +14,21 @@
   const actions={buy:'买入',sell:'卖出',hold:'观望'};
   const relative=day=>`T${day>0?'+':''}${day||''}`;
   const palette=[[5,'#ffc568'],[10,'#74adff'],[20,'#cb9cff']];
-  let state, disposeChart;
-  window.leaveReplay23=()=>{ disposeChart?.(); };
+  let state, disposeChart, serial=Date.now();
+  function stopPreparation(){
+    if(!state?.preparing)return;
+    const task=state.preparing;
+    state.preparing=null;
+    ui().call('stopPractice50',{mode:'live',task}).catch(()=>{});
+  }
+  window.leaveReplay23=()=>{
+    disposeChart?.();stopPreparation();
+    if(state?.loading){
+      const {task}=state.loading;
+      state.loading=null;state.busy=false;
+      ui().call('stopPractice50',{mode:'live',task}).catch(()=>{});
+    }
+  };
   window.resetReplay23=()=>{
     window.leaveReplay23();
     root()?.replaceChildren();
@@ -25,6 +38,17 @@
   window.resetReplay23();
   StockInput.register('replay',()=>state.home?.stocks||[]);
 
+  function coverage(){
+    const {home:h,form:p}=state;
+    if(!h||h.demo)return;
+    const list=p.source==='watch'?h.watch:h.stocks;
+    const need=h.warmup+Math.max(0,Number(p.days)||0);
+    const one=p.source==='stock',code=p.code.normalize('NFKC').trim();
+    const c=one?list.find(r=>r.code===code):null;
+    const enough=one?Number((c?.count||0)>=need):list.reduce((n,r)=>n+Number(r.count>=need),0);
+    return {enough,caption:one?(c?`本股已确认 ${c.count>=180?'至少 ':''}${c.count} 根。`:code?'没有匹配的本地日线。':'请选择有日线的股票或联网取数。'):
+      `本地条数达标 ${fmt(enough,0)} / ${fmt(list.length,0)} 只。`};
+  }
   function setup(){
     const {home:h,form:p}=state;
     const chosen=p.source==='stock';
@@ -33,9 +57,10 @@
     const source=group('source',p.source,[['random','随机盲盘'],['watch','我的自选'],['stock','指定股票']]);
     const list=p.source==='watch'?h.watch:h.stocks;
     const count=list.length;
-    const limit=h.demo?100:120;
+    const limit=h.demo?100:120, available=coverage();
+    const need=()=>h.warmup+Math.max(0,Number(p.days)||0);
     const tip=count?`已收录 ${fmt(count,0)} 只股票的日线，随机抽取连续有效区间。`:
-      p.source==='watch'?'暂无可用自选，可切换到随机盲盘。':'暂无本地日线，请先到数据中心补齐历史。';
+      p.source==='watch'?'自选暂无本地日线，可联网抽取已有自选或切换范围。':'暂无本地日线，可直接用公开历史行情开局。';
     return `<section class="panel rp-setup"><div class="rp-guide">
         <span class="rp-eyebrow">${icon('eyeoff')} K 线盲盘训练</span>
         <h2>只看当下，逐日决策</h2>
@@ -43,7 +68,7 @@
         <ol><li><b>看盘</b> 从 ${fmt(h.warmup,0)} 根已收盘日线开始，看量价与均线。</li>
           <li><b>决策</b> 记录理由，按次日开盘模拟撮合，计入费用和滑点。</li>
           <li><b>复盘</b> 揭晓标的，对比买入持有收益，回看每笔交易，换个决策再练。</li></ol>
-        <small>${icon('database',14)} ${h.demo?'模拟数据 · 仅供练习':'联网库 · 仅读本地日线'} ${h.first&&h.last?'　'+esc(h.first)+' 至 '+esc(h.last):''}</small>
+        <small>${icon('database',14)} ${h.demo?'模拟数据 · 仅供练习':'联网库 · 独立训练记录'} ${h.first&&h.last?'　'+esc(h.first)+' 至 '+esc(h.last):''}</small>
       </div>
       <form id="rpSetup" autocomplete="off">
         <div class="line"><h2>新建训练</h2>${source}</div>
@@ -57,8 +82,14 @@
           <input name="fixed" type="checkbox" ${p.fixed?'checked':''}>固定首个交易日</label></div><div class="line rp-dates">
           <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}" ${p.fixed?'required':''}> 至
           <input name="end" type="date" aria-label="最晚交易日" value="${esc(p.end)}"></div></div>
-        <button class="primary" type="submit" ${!chosen&&!count?'disabled':''}>开始训练 ${icon('right')}</button>
-        ${h.demo?'':`<small>训练只读本地已确认的日线。${act('supply','在个股资料补日线')}</small>`}
+        ${h.demo?`<button class="primary" type="submit" ${!chosen&&!count?'disabled':''}>开始训练 ${icon('right')}</button>`:
+          `<div class="rp-source50"><small>本局需要 <b id="rpNeed50">${need()}</b> 根连续有效日线，含 ${h.warmup} 根预热。</small>
+            <small><span id="rpCoverage50">${available.caption}</span>开局时另核对区间和连续性。</small>
+            <div><button class="${available.enough?'primary':'btn'}" type="submit" ${!available.enough?'disabled':''}>用本地日线开始</button>
+            ${act('online','联网取历史并开局',available.enough?'btn':'primary')}</div>
+            <small>联网时查询公开清单和历史行情，仅发送必要的代码与日期，最多尝试 6 只。只保存本局，随时可停止。</small>
+            <details><summary>取数范围与本地补充</summary><small>未指定起日时取截止日前约两年。更长的自定区间会随机抽取其中一段。选定首日后精确取数。随机范围按现有沪深清单，存在幸存者偏差。整库补充可前往${act('supply','个股资料')}。</small></details>
+          </div>`}
       </form></section>`;
   }
 
@@ -91,7 +122,7 @@
   }
 
   function mountChart(){
-    window.leaveReplay23();
+    disposeChart?.();
     const canvas=$('rpChart');
     if(!canvas||!state.game)return;
     const g=state.game, all=g.bars;
@@ -327,7 +358,7 @@
     return `<div class="rp-title">
         ${act('home',icon('undo')+' 训练记录','btn')}
         <h2>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',18)+' 匿名标的'} <small>#${esc(g.id)}</small></h2>
-        ${g.finished?`<small>${esc(g.start)} 至 ${esc(g.end)}</small>`:ui().tag(g.demo?'模拟数据':'本地日线')}
+        ${g.finished?`<small>${esc(g.start)} 至 ${esc(g.end)}</small>`:ui().tag(g.demo?'模拟数据':g.online?'历史快照':'本地日线')}
         <div class="grow"></div>
         <span>已完成 <b>${fmt(g.step,0)} / ${fmt(g.days,0)}</b> 日</span>${meter(g.step*100/g.days)}
         ${g.finished?'':act('finish','提前结算','link','',g.step<(g.restart||1))}
@@ -336,25 +367,50 @@
       ${g.original&&!g.finished?`<div class="rp-last">同段练习 · 从原局 #${g.original} 的第 ${g.restart} 天重练，之前的操作已保留。结算后显示对照。</div>`:''}
       <div class="rp-grid">${chart(g)}${g.finished?settlement(g):decide(g)}</div>
       ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${actions[last.action]}　${fillText(last)}</div>`:''}
+      ${g.finished&&g.download?`<div class="rp-last rp-proof50"><b>历史快照 · ${esc(g.download.source)}</b>　${esc(g.download.asof)} 取得 · ${esc(g.download.scope)}
+        <small>本局使用未复权历史日线，可能存在未标记的除权或分红。${g.download.verified?'':'部分年份缺已核验假期表，交易日按工作日估算。'}对照重练沿用本局快照。</small></div>`:''}
       ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(g)}
       ${log(g)}`;
   }
   function markup(){
+    if(state.preparing)return `<section class="panel rp-preparing50"><h2>准备训练行情</h2>
+      <p id="rpStatus50" role="status">${esc(state.progress)}</p>
+      <small>开局前核对连续性和已收盘状态，数据准备完成后自动进入。离开本页会停止准备。</small>
+      <div>${act('stop','取消准备','btn')}</div></section>`;
     return `<div id="rpError" role="alert" ${state.error?'':'hidden'}>${esc(state.error)} ${act('refresh','重新加载')}</div>`+
       (state.game?session(state.game):state.home?setup()+history():state.error?'':'<div class="empty">正在读取本地日线…</div>');
   }
   function render(){
     if(!root())return;
-    window.leaveReplay23();
+    disposeChart?.();
     root().innerHTML=markup();
     root().inert=state.busy;
     if(state.game)mountChart();
+  }
+  function libraryResult(msg){
+    const s=state;
+    if(!s.loading||s.loading.task!==msg.task)return;
+    const {before}=s.loading;
+    s.busy=false;s.loading=null;
+    if(msg.home){
+      if(before)msg.home.history=s.home.history.concat(msg.home.history);
+      s.home=msg.home;s.game=null;s.confirm=false;
+    }else s.error=msg.error||'读取训练记录失败';
+    if(root()&&!before)$('main').scrollTop=0;
+    render();
   }
   async function request(op,args={}){
     const s=state;
     if(s.busy)return;
     s.busy=true;s.error='';
     if(root())root().inert=true;
+    if(op==='replayHome'&&ui().state().mode==='live'){
+      const task=++serial;
+      s.loading={task,before:args.before};
+      try{await ui().call('loadPractice50',{mode:'live',task,...args});}
+      catch(err){libraryResult({task,error:err.message});}
+      return;
+    }
     try{
       const result=await ui().call(op,{...args,mode:ui().state().mode});
       if(s!==state)return;
@@ -392,6 +448,19 @@
     if(!state.game)return request('replayHome');
   };
   window.receiveReplay23=msg=>{
+    const reply=msg.practice50;
+    if(reply&&state.loading?.task===reply.task)return libraryResult(reply);
+    if(reply&&state.preparing&&state.preparing===reply.task){
+      if(reply.progress){
+        state.progress=reply.progress;
+        if($('rpStatus50'))$('rpStatus50').textContent=reply.progress;
+        return;
+      }
+      state.preparing=null;
+      if(reply.id)return request('replayGet',{id:reply.id});
+      state.error=reply.error||'训练准备未完成，请重新开始';
+      render();return;
+    }
     if(root()&&msg.state&&!state.home&&!state.game&&!state.busy)request('replayHome');
   };
   document.addEventListener('input',e=>{
@@ -400,25 +469,48 @@
     if(el.form?.id==='rpSetup'){
       state.form[el.name]=el.type==='checkbox'?el.checked:el.value;
       if(el.name==='fixed')el.form.elements.start.required=el.checked;
+      if(el.name==='days'&&$('rpNeed50'))$('rpNeed50').textContent=state.home.warmup+Math.max(0,Number(el.value)||0);
+      if(['code','days'].includes(el.name)&&$('rpCoverage50')){
+        const {enough,caption}=coverage();
+        const local=el.form.querySelector('[type=submit]'),online=el.form.querySelector('[data-rp23=online]');
+        $('rpCoverage50').textContent=caption;
+        local.disabled=!enough;local.className=enough?'primary':'btn';online.className=enough?'btn':'primary';
+      }
       if(el.name==='days')root().querySelectorAll('[data-rp23=preset]').forEach(
         b=>b.classList.toggle('on',Number(el.value)===Number(b.dataset.val)));
     }
     if(el.id==='rpReason')state.reason=el.value;
     if(el.id==='rpQty'){state.qty=el.value;$('rpEstimate').textContent=estimate(state.game);}
   });
+  async function begin(network){
+    const s=state,form=$('rpSetup');
+    if(!form||s.busy||s.preparing||!form.reportValidity()||(!network&&form.querySelector('[type=submit]').disabled))return;
+    const {days,cash,code,start,end}=Object.fromEntries(new FormData(form));
+    const source=s.form.source;
+    const plan={days:Number(days),cash:Number(cash),code:source==='stock'?code.normalize('NFKC').trim():'',
+      watch:source==='watch',start,end,fixed:form.elements.fixed.checked};
+    if(s.home.demo)return request('replayStart',plan);
+    const task=++serial;
+    Object.assign(s,{preparing:task,error:'',progress:network?'正在请求公开历史行情…':'正在核对本地日线…'});
+    render();$('main').scrollTop=0;
+    try{
+      await ui().call('startPractice50',{mode:'live',task,network,plan});
+    }catch(err){
+      if(s!==state||task!==s.preparing)return;
+      s.preparing=null;s.error=err.message;render();
+    }
+  }
   document.addEventListener('submit',e=>{
     if(e.target.id!=='rpSetup'||!root())return;
-    e.preventDefault();
-    const {days,cash,code,start,end}=Object.fromEntries(new FormData(e.target));
-    const source=state.form.source;
-    request('replayStart',{days:Number(days),cash:Number(cash),code:source==='stock'?code.trim():'',
-      watch:source==='watch',start,end,fixed:e.target.elements.fixed.checked});
+    e.preventDefault();begin(false);
   });
   document.addEventListener('click',e=>{
     const button=e.target.closest('[data-rp23]');
     if(!button||!root()?.contains(button)||state.busy)return;
     const {rp23:key,val}=button.dataset, g=state.game;
     switch(key){
+      case 'online':return begin(true);
+      case 'stop':stopPreparation();render();return;
       case 'supply':{
         const code=state.form.code.trim();
         return ui().navigate('profile50',state.form.source==='stock'&&StockInput.marketCode(code)?{code}:{});

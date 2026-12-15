@@ -326,7 +326,7 @@
       return;
     }
     if(page==='replay23'){
-      $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">仅使用本地收盘日线 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
+      $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">按已收盘日线练习 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
       return;
     }
     const stamp = latestQuoteTime;

@@ -113,3 +113,14 @@
   #replay23View .rp50 .sr-stats>div { padding-inline:8px }
   #replay23View .rp50 .sr-stats>div:first-child { padding-left:0 }
 }
+
+.rp-source50,.rp-preparing50 { display:grid; gap:10px }
+.rp-source50>div { display:flex; flex-wrap:wrap; gap:9px }
+.rp-source50 button:not(.link) { flex:1; white-space:nowrap }
+.rp-source50 summary { cursor:pointer; color:#80b6fb; font-size:12px }
+.rp-source50 small,.rp-proof50 small,.rp-preparing50 small { display:block; line-height:1.6; color:#9daec9 }
+.rp-source50 small b { color:var(--txt) }
+.rp-source50 details small { margin-top:6px }
+.rp-proof50 { display:block; line-height:1.8 }
+.rp-preparing50 { padding:24px; gap:14px }
+.rp-preparing50 p { color:#aacfff }
