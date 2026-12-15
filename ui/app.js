@@ -301,7 +301,7 @@
     ];
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
-    const deskSettings=(page==='home'||page==='settings')?btn('dailySettings50','日常设置','w50-settings','settings'):'';
+    const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
     const tools = deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
       `<button title="刷新行情" data-a="refresh" class="tool ${D.jobs.length?'spin':''}">${icon('refresh',19)}</button>
@@ -1021,7 +1021,7 @@
     const b=D.workBadge50,p=b?.progress||{};
     const searchNames=live()&&v&&!load&&v.length<=48&&!refs.length&&!list.length&&!b?.scope?.listed;
     const shortcut=!searchNames?'':p.wide50&&!b.namesOnly?empty('正在更新全市场，请稍候'):p.wide50?`<button data-a="stopNames50">正在获取沪深名录 <span class="grow"></span><small>停止</small></button>`:
-      p.cache50?empty('正在打开上次行情'):p.close50||p.reports50||p.studyBars50?empty('正在整理行情，稍后可取名录'):
+      p.cache50?empty('正在打开上次行情'):p.close50||p.reports50||p.studyBars50||p.expand50?empty('正在整理行情，稍后可取名录'):
       `<button data-a="loadNames50">获取沪深名录 <span class="grow"></span><small>仅在本地搜索</small></button>`;
     popup($('search').getBoundingClientRect(), (refs.map(r=>`<button data-code="${esc(r.code)}">${esc(r.name||r.code)} <small>${esc(r.code)}</small><span class="grow"></span>盘前数据</button>`).join('')+list.map(q =>
         `<button data-code="${q.code}">${esc(q.name)} <small>${q.code}</small><span class="grow"></span>${num(ratio(q))}</button>`
@@ -1508,7 +1508,7 @@
         const wasBusy=!!D.workBadge50?.progress?.wide50;
         D.workBadge50=msg.workBadge50;
         if(document.activeElement===$('query')&&$('popup').firstElementChild&&
-            (wasBusy!==!!msg.workBadge50.progress?.wide50||['listing','wide50','cache50','close50','reports50','studyBars50'].includes(msg.workChanged50)))search();
+            (wasBusy!==!!msg.workBadge50.progress?.wide50||['listing','wide50','cache50','close50','reports50','studyBars50','expand50'].includes(msg.workChanged50)))search();
       }
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){

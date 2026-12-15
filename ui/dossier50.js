@@ -277,7 +277,7 @@
       progress(root,msg);
       if(msg.timelineChanged50&&msg.timelineChanged50===tracing(s))refreshLine(s);
       const full=msg.profileChanged50&&list(s.data).some(r=>r.code===msg.profileChanged50)||
-        ['detail50','reports50','studyBars50','wide50','cache50','close50'].includes(msg.workChanged50);
+        ['detail50','reports50','studyBars50','expand50','wide50','cache50','close50'].includes(msg.workChanged50);
       if(!(full||msg.viewportChanged50||msg.workChanged50==='viewport50'))return;
       clearTimeout(s.tick);
       s.full=s.full||full;

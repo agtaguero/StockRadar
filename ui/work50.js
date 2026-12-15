@@ -13,8 +13,8 @@
   const pager=(action,page,pages,count)=>line(note(`共 ${fmt(count)} 条　·　第 ${fmt(page)} / ${fmt(pages)} 页`),
     btn(action,'首页','btn',1,page<=1)+btn(action,'上一页','btn',page-1,page<=1)+
     btn(action,'下一页','btn',page+1,page>=pages)+btn(action,'末页','btn',pages,page>=pages));
-  const jobNames={track50:'历次推荐',wide50:'全市场',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',detail50:'个股资料',viewport50:'可见行情'};
-  function jobs(keys=['wide50','cache50','close50','reports50','studyBars50']){
+  const jobNames={track50:'历次推荐',wide50:'全市场',cache50:'读取快照',close50:'复盘',reports50:'补充财报',studyBars50:'补充日线',expand50:'自动补资料',detail50:'个股资料',viewport50:'可见行情'};
+  function jobs(keys=['wide50','cache50','close50','reports50','studyBars50','expand50']){
     const b=api().state().workBadge50||{},p=b.progress||{},issues=b.issues||{};
     return keys.map(k=>p[k]?`<div class="w50-progress" role="status"><i></i><span data-progress50="${k}">${e(p[k])}</span>
       ${['cache50','viewport50'].includes(k)?'':btn('stop50','停止','link',k)}</div>`:issues[k]?warn(jobNames[k]+' · '+issues[k]):'').join('');
@@ -63,7 +63,7 @@
     const ideas=count?`短 ${count.short}　波 ${count.swing}　长 ${count.long}`:'短线 · 波段 · 长线';
     const stage=cloud.status==='paused'?'已暂停 · 查看恢复方式':cloud.status==='running'?'运行中 · 已结 '+cloud.days+' / 5 日':cloud.label;
     const run=live?(cloud.issue||cloud.task||stage||'10 万虚拟金 · 5 日'):'了解 10 万元实验';
-    replace(el,card('market50','沪深行情',p?.wide50||market)+card('review50','收盘复盘',p?.close50||info)+
+    replace(el,card('market50','沪深行情',p?.wide50||market)+card('review50','收盘复盘',p?.close50||p?.expand50||info)+
       card('ideas50','每日推荐',ideas,'amber')+card('cloud50','云端 AI 操盘',run,'teal'));
   }
   let heartbeat=0,observe=null;
@@ -115,14 +115,14 @@
   };
   function toolbar(s){
     const b=api().state().workBadge50||{},p=b.progress||{},q=b.scope||{};
-    const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.close50),cat=b.catalog||{};
+    const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.expand50||p.close50),cat=b.catalog||{};
     const pending=Math.max(0,q.listed-q.count-(q.zeroVolume||0));
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
       `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
       q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('names','只取名录','btn','',busy)+btn('wide','更新全市场','primary','',busy,'refresh'));
-    return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+
+    return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','expand50','viewport50'])+
       (cat.listed&&q.observed&&cat.date!==q.date?note(`可查询 ${cat.date} 沪深名录 · ${fmt(cat.listed)} 只`):'')+
       (p.wide50&&!b.namesOnly?note('核对中的报价仅供查看，更新完成后才会重新排序。'):'')+
       (q.zeroVolume||pending?line(note([q.zeroVolume&&`${fmt(q.zeroVolume)} 只无成交`,pending&&`${fmt(pending)} 只未核实`].filter(Boolean).join(' · ')),btn('missing','查看无报价股票','link')):'')+

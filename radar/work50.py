@@ -8,6 +8,7 @@ from . import (
     closeplan50,
     daily50,
     dossier50,
+    expand50,
     feeds,
     finance28,
     market50,
@@ -18,7 +19,6 @@ from . import (
     timing,
     track50,
     trading,
-    value50,
 )
 from .market50 import check, dump, stock
 
@@ -26,7 +26,8 @@ CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "
 VIEW = "viewport50"
 TRACK = "track50"
 BARS = "studyBars50"
-BULK = {WIDE, CLOSE, DEEP, BARS}
+EXTRA = expand50.JOB
+BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA}
 JOBS = {CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, *BULK}
 OPERATIONS = {
     "work50",
@@ -95,12 +96,12 @@ def _save_frame(db, frame, body):
             db.execute("INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (k, frame["observed"], body))
 
 
-def _calculate(path, frame, cfg, simulate, online, token, post):
+def _calculate(path, frame, cfg, simulate, online, token, post, *, expansion=None):
     t = timing.now()
     if not simulate and frame.get("phase") not in (timing.CLOSED, timing.PREVIOUS):
         with research50.read(path) as db:
             frame = market50.stored(db, "closing")
-    return daily50.calculate(
+    result = daily50.calculate(
         path,
         frame,
         cfg,
@@ -111,69 +112,8 @@ def _calculate(path, frame, cfg, simulate, online, token, post):
         lambda msg: post("progress", msg),
         lambda c, rows: post("bars", (c, rows)),
     )
-
-
-def _deepen(path, codes, t, token, post, scope="reports"):
-    """Only the UI thread publishes verified batches. Neither step needs a personal portfolio."""
-    from .quality30 import report_target
-
-    day = market50.asof(t)
-    with research50.read(path) as db:
-        groups = research50.financials(db, codes, t)
-    check(token)
-    result = dict(needed={}, issues=[])
-    if scope in ("values", "all"):
-        missing = [c for c in codes if groups.get(c, {}).get("value", {}).get("period") != day]
-        result["needed"]["value"] = len(missing)
-        try:
-            rows = list(value50.fetch(day, missing, token, post).values())
-        except InterruptedError:
-            raise
-        except (feeds.FeedError, ValueError, OSError) as exc:
-            result["issues"].append("未取得一致的估值表，保留本地记录")
-            if "HTTP 429" in str(exc):
-                result["issues"].append("已限流，停止本次查询")
-                return result
-        else:
-            for index in range(0, len(rows), 60):
-                check(token)
-                if index and token.wait(0.04):
-                    raise InterruptedError
-                post("reports", rows[index : index + 60])
-                if index % 600 == 0:
-                    post(
-                        "progress",
-                        f"保存 {day} 估值 · {min(index + 60, len(rows)):,} / {len(rows):,} 只",
-                    )
-    if scope == "values":
-        return result
-    target = report_target(t.date())
-    todo = [c for c in codes if groups.get(c, {}).get("report", {}).get("period", "") < target]
-    result["needed"]["report"] = len(todo)
-    n, bad, size = 0, 0, research50.REPORT_BATCH
-    for i in range(0, len(todo), size):
-        check(token)
-        if (i or scope == "all") and token.wait(0.8):
-            raise InterruptedError
-        if market50.asof(timing.now()) != day:
-            result["issues"].append("已跨收盘日，已完成的记录保留")
-            break
-        try:
-            rows = research50.enrich(todo[i : i + size], t, token, group=size, halt_on_limit=True)
-        except feeds.FeedError:
-            result["issues"].append("财报接口限流，已停止。已完成的财报保留，下次可继续")
-            break
-        check(token)
-        if rows:
-            n += len(rows)
-            bad = 0
-            post("reports", list(rows.values()))
-        else:
-            bad += 1
-        post("progress", f"近期财报 · {min(i + size, len(todo)):,} / {len(todo):,} · 取得 {n:,} 只")
-        if bad >= 2:
-            result["issues"].append("连续两批无有效记录，已停止。已完成的财报保留，下次可继续")
-            break
+    if expansion and expansion["day"] == result[0]["day"]:
+        result[0]["expanded"] = {k: expansion[k] for k in ("start", "end", "saved", "needed", "status")}
     return result
 
 
@@ -191,7 +131,8 @@ class Desk:
     def __init__(self, b):
         self.b = b
         self.attached = False
-        self.cfg = {"enabled": True, "network": False}
+        self.cfg = {"enabled": True, "network": False, "expand": False}
+        self.expansion = expand50.Tracker()
         self.directory = {}
         self.indexed = {}
         self.local_index = {}
@@ -241,6 +182,8 @@ class Desk:
         self.cfg = {**self.cfg, **center17.read(self.db, "review50", {})}
         self.card = daily50.digest(daily50.page(self.db)["report"])
         self.plan = closeplan50.load(self.db, timing.now())
+        if not self.simulated:
+            self.expansion.load(self.db)
         if self.simulated:
             if not self.card:
                 self._close(False)
@@ -302,6 +245,7 @@ class Desk:
         )
         return dict(
             catalog=catalog,
+            expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
@@ -346,7 +290,7 @@ class Desk:
         if self.frame.get("observed", "") < frame["observed"]:
             self._run(CACHE, "正在整理全市场快照", lambda token, post: _prepare(directory, frame, token))
 
-    def _close(self, online):
+    def _close(self, online, *, expansion=None):
         if set(self.b.jobs) & BULK:
             raise ValueError("正在更新收盘或补充资料，请等待完成或停止后重试")
         simulate = self.simulated
@@ -356,7 +300,9 @@ class Desk:
         self._run(
             CLOSE,
             "正在整理收盘资料",
-            lambda token, post: _calculate(path, frame, cfg, simulate, online, token, post),
+            lambda token, post: _calculate(
+                path, frame, cfg, simulate, online, token, post, expansion=expansion
+            ),
         )
 
     def _expire_previews(self, t):
@@ -446,6 +392,20 @@ class Desk:
                 self._plan(closeplan50.begin(self.plan, day, t))
                 self._wide(review=True)
                 self._send()
+            elif expand50.eligible(self.cfg, self.plan, self.expansion.state, day, t):
+                cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
+                path = self.path
+                self.expansion.start(self.db, day, t)
+                try:
+                    self._run(
+                        EXTRA,
+                        "盘后补资料 · 核对已保存的收盘",
+                        lambda token, post: expand50.run(path, cfg, day, token, post),
+                    )
+                except Exception:
+                    self.expansion.finish(self.db, "failed", ["补资料任务未能启动"])
+                    raise
+                self._send()
         except Exception:
             self.issues[CLOSE] = "自动复盘未执行，请检查本地存储或手动刷新"
             try:
@@ -520,7 +480,7 @@ class Desk:
             for item in (self.empty_prints.get(c), self.frame.get("noTrades", {}).get(c))
             if (observation := market50.no_trade(item, c, t))
         ]
-        if notices and not market50.current(row.get("quote",row), t):
+        if notices and not market50.current(row.get("quote", row), t):
             row["noTrade"] = max(notices, key=lambda r: r["time"])
         return row
 
@@ -697,6 +657,8 @@ class Desk:
                     self.requested = day
             if name == WIDE:
                 self.review_after = False
+            if name == EXTRA:
+                self.expansion.finish(self.db, "stopped")
             if name == DETAIL:
                 self.sections = {k: v if v != "请求中" else "已停止" for k, v in self.sections.items()}
             self.issues[name] = "更新已停止，保留已完成的资料"
@@ -711,10 +673,20 @@ class Desk:
         elif op == "schedule50":
             if self.simulated or any(type(x.get(k)) is not bool for k in ("network", "enabled")):
                 raise ValueError("请在联网行情中选择复盘方式")
-            cfg = dict(enabled=x["enabled"], network=x["enabled"] and x["network"])
+            expand = x.get("expand", False)
+            if (
+                type(expand) is not bool
+                or expand
+                and not (x["enabled"] and x["network"] and x.get("confirmExpansion") is True)
+            ):
+                raise ValueError("请先确认全市场复盘后的自动补资料范围")
+            cfg = dict(enabled=x["enabled"], network=x["enabled"] and x["network"], expand=expand)
             center17.write(self.db, "review50", cfg)
             self.cfg = cfg
             self.requested = ""
+            if not expand and self.expansion.running():
+                self._cancel(EXTRA)
+                self.expansion.finish(self.db, "stopped")
             if not cfg["network"]:
                 if self.plan.get("status") in ("running", "retry"):
                     self._plan(closeplan50.stopped(self.plan, self.plan["day"]))
@@ -789,7 +761,7 @@ class Desk:
             self._run(
                 DEEP,
                 "核对财报与估值覆盖",
-                lambda token, post: _deepen(path, codes, t, token, post, scope),
+                lambda token, post: expand50.financials(path, codes, t, token, post, scope),
             )
         else:
             raise ValueError("未知工作台操作")
@@ -928,6 +900,9 @@ class Desk:
                 self.directory, self.indexed = directory, indexed
                 self._send(workChanged50="listing")
                 return
+            if name == EXTRA and event in ("bars", "reports"):
+                self.expansion.write(self.b.core, event, arg)
+                return
             if name == CLOSE and event == "bars":
                 supplement50.save(self.b.core, *arg)
                 return
@@ -946,6 +921,8 @@ class Desk:
             if event == "error":
                 self._retry(name)
                 self.issues[name] = str(arg)[:220]
+                if name == EXTRA:
+                    self.expansion.finish(self.db, "failed", ["补资料未完成，已保留核实的批次"])
                 if name == WIDE:
                     self.review_after = False
                 self._send(workChanged50=name)
@@ -960,6 +937,14 @@ class Desk:
                         self._close(True)
                     else:
                         self._retry(WIDE)
+            elif name == EXTRA:
+                self.expansion.finish(
+                    self.db, "partial" if arg["issues"] else "done", arg["issues"], arg.get("needed")
+                )
+                if self.expansion.changed() and self.expansion.state["day"] == market50.asof(
+                    timing.now()
+                ):
+                    self._close(False, expansion=self.expansion.state)
             elif name == TRACK:
                 version, result = arg
                 if version != track50.revision(self.db):
@@ -1010,6 +995,8 @@ class Desk:
                 str(exc)[:150] if isinstance(exc, ValueError) else "任务未完成，请检查资料与磁盘空间"
             )
             try:
+                if name == EXTRA:
+                    self.expansion.finish(self.db, "failed", ["无法保存补充资料，请检查本机存储"])
                 self._retry(name)
             except Exception:
                 self.issues[name] = "无法保存自动复盘状态，请检查磁盘空间或手动更新"

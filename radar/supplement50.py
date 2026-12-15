@@ -1,5 +1,6 @@
 """Optional, resumable daily price downloads. One public request at a time."""
 
+import hashlib
 from datetime import datetime
 
 from . import (
@@ -135,7 +136,22 @@ def _ready(db, c, q, day, n):
     return len(checked(c, [research50.obj(r[0]) for r in reversed(raw)], day, q, public=False)) >= n
 
 
-def _plan(db, frame, cfg, t, scope, token):
+def rotation(day, code):
+    return hashlib.sha256((day + code).encode("ascii")).digest()
+
+
+def _observed(db, c, q, day):
+    """A checked 21-close series suffices to calculate the swing signal, not to plot OHLC."""
+    rows = research50.history(db, c, day, 21, public=True)
+    return (
+        len(rows) == 21
+        and mood._fen(rows[-1]["close"]) == mood._fen(q["price"])
+        and mood._fen(rows[-2]["close"]) == mood._fen(q["prev"])
+        and "pct20" in research50.chart_data(rows, day)
+    )
+
+
+def universe(db, frame, cfg, t):
     from . import daily50
 
     day = market50.asof(t)
@@ -158,8 +174,20 @@ def _plan(db, frame, cfg, t, scope, token):
         for c in personal & got.keys() - blocked - halted.keys()
         if not got[c].get("exRight") and not mood._exception(got[c]["name"])
     }
-    subset = watched if scope == "personal" else watched | eligible.keys()
-    ordered = sorted(subset, key=lambda c: (c not in watched, daily50._score_order(got[c])))
+    return day, got, set(eligible), watched, len(personal - blocked - watched)
+
+
+def _plan(db, frame, cfg, t, scope, token, *, automatic=False):
+    from . import daily50
+
+    day, got, eligible, watched, absent = universe(db, frame, cfg, t)
+    subset = watched if scope == "personal" else watched | eligible
+    # During an optional nightly fill, vary the rest of the sample to avoid repeatedly
+    # spending the quota on the same securities with short histories.
+    if automatic:
+        ordered = sorted(subset, key=lambda c: (c not in watched, rotation(day, c)))
+    else:
+        ordered = sorted(subset, key=lambda c: (c not in watched, daily50._score_order(got[c])))
     if not ordered:
         if scope == "personal":
             raise ValueError("自选和持仓里没有可核对的公共收盘。请先同步最近收盘，或扩大补充范围")
@@ -169,21 +197,24 @@ def _plan(db, frame, cfg, t, scope, token):
     for i, c in enumerate(ordered):
         if not i % 80:
             check(token)
-        if _ready(db, c, got[c], day, 80 if c in watched else 21):
+        if (automatic and c not in watched and _observed(db, c, got[c], day)) or _ready(
+            db, c, got[c], day, 80 if c in watched else 21
+        ):
             skipped += 1
             continue
         todo.append(got[c])
         if scope == "next" and len(todo) >= CHUNK:
             break
-    return day, todo, skipped, len(personal - blocked - watched)
+    return day, todo, skipped, absent
 
 
-def run(path, frame, cfg, t, scope, token, post):
+def run(path, frame, cfg, t, scope, token, post, *, automatic=False):
     if scope not in SCOPES:
         raise ValueError("请选择日线补充范围")
     with research50.read(path) as db:
-        day, todo, skipped, absent = _plan(db, frame, cfg, t, scope, token)
+        day, todo, skipped, absent = _plan(db, frame, cfg, t, scope, token, automatic=automatic)
     missed = 0
+    limited = False
     errors = 0
     done = 0
     for i, q in enumerate(todo, 1):
@@ -199,7 +230,9 @@ def run(path, frame, cfg, t, scope, token, post):
             raw = feeds.fetch_history(c, SIZE, include_source=True)
             errors = 0 if raw else errors + 1
             rows = checked(c, raw, day, q)
-        except (feeds.FeedError, OSError, ValueError, KeyError, TypeError):
+        except (feeds.FeedError, OSError, ValueError, KeyError, TypeError) as exc:
+            if "HTTP 429" in str(exc):
+                limited = True
             rows = []
             errors += 1
         check(token)
@@ -208,8 +241,14 @@ def run(path, frame, cfg, t, scope, token, post):
             done += 1
         else:
             missed += 1
-        if errors >= 3:
+        if limited or errors >= 3:
             break
     return dict(
-        fetched=done, missing=missed, absent=absent, ready=skipped, total=len(todo), stopped=errors >= 3
+        fetched=done,
+        missing=missed,
+        absent=absent,
+        ready=skipped,
+        total=len(todo),
+        stopped=limited or errors >= 3,
+        limited=limited,
     )

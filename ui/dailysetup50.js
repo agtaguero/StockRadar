@@ -19,8 +19,14 @@
         (plan.upcoming?'下次 '+plan.upcoming.slice(0,16)+'。':'日历待核验。')+
         (cfg.network?'先用本地资料，再取全市场行情。':'只使用本机已有资料。可选择全市场扩大覆盖。'),
        choice('review',current,{local:'本地',full:'本地与全市场',off:'关闭'})):'';
-    const consent=confirm?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线和财报接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。</div>
-      <div class="btns">${api().btn('dailyChange50','确认开启全市场复盘','primary','','review.accept')+api().btn('dailyChange50','取消','btn','','review.cancel')}</div></div>`:'';
+    const more=live&&cfg.network?item('每晚补资料',cfg.expand?'标准复盘完成后，再补行业估值、近期财报和日线。可在收盘复盘页随时停止。':'可在标准复盘后逐步扩大波段和长线推荐的资料范围。',
+      choice('extra',on(cfg.expand),{yes:'开启',no:'关闭'})):'';
+    const notice='每个收盘日再查一次行业估值、最多 200 只近期财报和 100 只日线。优先补自选与持仓的日线。行情服务商会收到所查股票代码，不发金额或备注。后台可能需数分钟或更久并消耗流量。次日开盘前停止，已核实的资料保留。';
+    const consent=confirm==='extra'?`<div class="w50-accept"><div>${e(notice)}</div>
+      <div class="btns">${api().btn('dailyChange50','确认每晚补资料','primary','','extra.accept')+api().btn('dailyChange50','取消','btn','','extra.cancel')}</div></div>`:confirm==='review'?`<div class="w50-accept"><div>收盘后先保存本地结果，再访问公开的沪深清单、行情、日线和财报接口。覆盖不足时最多补查两次，间隔 5、20 分钟。可在收盘复盘页停止，不调用模型。应用需保持打开，完全退出期间无法执行。</div>
+      <div class="btns">${api().btn('dailyChange50','开启全市场复盘','primary','','review.accept')+api().btn('dailyChange50','取消','btn','','review.cancel')}</div>
+      <details><summary>同时开启每晚补资料</summary><div>${e(notice)}</div>
+        ${api().btn('dailyChange50','开启全市场复盘并每晚补资料','btn','','extra.accept')}</details></div>`:'';
     const boards=d.config.growth?(d.config.tech?'all':'growth'):(d.config.tech?'tech':'main');
     const scope=item('每日推荐范围','始终包含沪深主板。与经典、多策略选股共用。保存后从下次复盘生效，云端操盘单独看沪深全市场。',
       choice('scope',boards,{main:'仅主板',growth:'加创业板',tech:'加科创板',all:'全部'}));
@@ -28,12 +34,12 @@
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
     const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+nav+basic+review+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return head+nav+basic+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
   const show=(focus='')=>{
     api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
-    if(focus==='scope'){
-      const chosen=document.querySelector('#overlay .w50-options [data-v^="scope."][aria-pressed="true"]');
+    if(['scope','review','extra'].includes(focus)){
+      const chosen=document.querySelector(`#overlay .w50-options [data-v^="${focus}."][aria-pressed="true"]`);
       chosen?.scrollIntoView({block:'center'});chosen?.focus({preventScroll:true});
     }
   };
@@ -41,8 +47,8 @@
     const root=el.closest('.w50-options'),d=api().state(),mode=d.mode;
     if(!root||root.hasAttribute('aria-busy')||el.getAttribute('aria-pressed')==='true')return;
     const [k,v]=value.split('.');
-    if(k==='review'&&(v==='full'||v==='cancel')){
-      root.innerHTML=body(d,v==='full','');
+    if(k==='review'&&(v==='full'||v==='cancel')||k==='extra'&&(v==='yes'||v==='cancel')){
+      root.innerHTML=body(d,v==='cancel'?false:k,'');
       const prompt=root.querySelector('.w50-accept');
       if(prompt)prompt.scrollIntoView({block:'nearest'});
       return;
@@ -51,6 +57,7 @@
     try{
       let result;
       if(k==='nav')result=await api().call('pref35',{nav:v});
+      else if(k==='extra'&&['accept','no'].includes(v))result=await api().call('schedule50',{enabled:true,network:true,expand:v==='accept',confirmExpansion:v==='accept'});
       else if(k==='review')result=await api().call('schedule50',{enabled:v!=='off',network:v==='accept'});
       else if(k==='scope'&&['main','growth','tech','all'].includes(v))
         result=await api().call('settings',{growth:['growth','all'].includes(v),tech:['tech','all'].includes(v)});
@@ -61,14 +68,14 @@
         api().state().preferences35=result;
         api().refreshLayout();
         document.getElementById('nav').scrollTop=0;
-      }else if(k==='review')Work50.apply(result);
+      }else if(k==='review'||k==='extra')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
       if(api().here()==='settings')api().render();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
         root.innerHTML=body(api().state(),false,'已保存');
-        root.querySelector('[data-v="'+k+'.'+(v==='accept'?'full':v)+'"]')?.focus({preventScroll:true});
+        root.querySelector('[data-v="'+k+'.'+(v==='accept'?(k==='extra'?'yes':'full'):v)+'"]')?.focus({preventScroll:true});
       }
     }finally{root.removeAttribute('aria-busy');}
   }
@@ -79,7 +86,7 @@
       <section><div><b>快速看盘</b>${note('指数、常用股票和你关注的证券。先看行情时间，再加入自选或录入持仓。')}</div>${btn('refresh','获取行情','primary','refresh')}</section>
       <section><div><b>浏览沪深市场</b>${note('分批获取沪深 A 股清单与报价。休市时会补收盘资料和推荐，可能需要几分钟。')}</div><div id="firstWide50">${btn('startMarket50','更新全市场','btn','market50')}</div></section>
       <div role="status" hidden id="firstState50"></div>
-      <div class="btns">${link('center17','检查行情源')+btn('lastCloseHelp41','上次收盘帮助','link')+btn('import','导入日线 CSV','link')+btn('switch','返回演示','link','','demo')}</div>
+      <div class="btns">${btn('dailySettings50','设置每日复盘','link','','review')+link('center17','检查行情源')+btn('lastCloseHelp41','上次收盘帮助','link')+btn('import','导入日线 CSV','link')+btn('switch','返回演示','link','','demo')}</div>
     </section>`;
   }
   function paint(d){
@@ -90,7 +97,7 @@
     quick.disabled=busy;
     const op=p.wide50?'stopMarket50':'startMarket50';
     if(wide.firstElementChild?.dataset.a!==op)wide.innerHTML=api().btn(op,p.wide50?'停止更新':'更新全市场','btn',p.wide50?'':'market50');
-    wide.firstElementChild.disabled=!!(p.close50||p.reports50||p.studyBars50);
+    wide.firstElementChild.disabled=!!(p.close50||p.reports50||p.studyBars50||p.expand50);
     const text=[p.wide50||err.wide50||p.close50,busy?'正在更新个人行情…':d.status].filter(Boolean).join('　·　');
     if(status.textContent!==text)status.textContent=text;
     status.hidden=!text;

@@ -244,3 +244,6 @@
 .w50-compare .sr-table td:first-child { color:#bbcee6 }
 .w50-compare .sr-table tr:is(:nth-child(3),:nth-child(4)) td:not(:first-child) { font-size:15px; font-weight:600 }
 .w50-market .sr-table td small.gold { color:var(--gold,#efbc69) }
+.w50-accept details[open] { display:grid; gap:10px }
+.w50-accept details[open]>div { margin:7px 0 10px }
+.w50-accept summary { cursor:pointer }
