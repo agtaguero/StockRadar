@@ -1,11 +1,13 @@
 """One direct Chat Completions request. No redirects, proxies, retries or error bodies."""
 
 import json
+import math
 import re
 import socket
 import ssl
 import threading
 import time
+from email.utils import parsedate_to_datetime
 from http.client import HTTPConnection, HTTPSConnection
 from urllib.parse import urlsplit
 
@@ -63,25 +65,80 @@ class _Failure(Exception):
     """Only internally authored messages may cross the transport boundary."""
 
 
+class ServiceError(RuntimeError):
+    """Safe status and bounded delay. No remote text, cookies or credentials."""
+
+    def __init__(self, status, message, delay=0):
+        super().__init__(message)
+        self.status = status
+        self.delay = delay
+
+
+class DocumentError(ValueError):
+    """Local explanation of a duplicate field or a non-finite JSON number."""
+
+
+def _retry_after(value):
+    if not isinstance(value, str) or len(value) > 64:
+        return 0
+    value = value.strip()
+    if re.fullmatch(r"[0-9]+", value):
+        return min(86400, int(value))
+    if not re.fullmatch(
+        r"[A-Za-z]{3}, [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT", value
+    ):
+        return 0
+    try:
+        seconds = parsedate_to_datetime(value).timestamp() - time.time()
+        return max(0, min(86400, math.ceil(seconds)))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
+
+
+def strict_json(text):
+    """Reject ambiguous fields and non-JSON numbers in both layers of a model response."""
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise DocumentError("JSON 中有重复字段")
+        return obj
+
+    def finite(s):
+        value = float(s)
+        if not math.isfinite(value):
+            raise DocumentError("JSON 中有无效数字")
+        return value
+
+    return json.loads(text, object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
+
+
 def _read(conn):
     with conn.getresponse() as response:
         status = response.status
         if 300 <= status < 400:
-            raise _Failure("已拒绝重定向。请核对最终 API 地址")
+            raise ServiceError(status, "已拒绝重定向。请核对最终 API 地址")
         if status != 200:
             reason = {
                 400: "请核对模型和 Chat Completions 参数支持情况",
                 401: "请检查此服务的 API 密钥",
                 403: "请核对密钥权限与模型可用区域",
                 404: "请核对模型名称和 API 地址",
+                405: "请核对接口路径及是否支持 POST",
+                413: "请求过大，请缩小批次或检查服务端上限",
+                415: "服务不接受 JSON 请求，请核对 API 地址",
+                422: "请检查模型参数、消息长度及输出格式",
                 429: "请求频繁或额度不足，请稍后再试",
             }.get(status, "服务暂时不可用，请稍后重试")
-            raise _Failure(f"模型服务返回 HTTP {status}，{reason}")
+            delay = _retry_after(response.getheader("Retry-After")) if status in (429, 503) else 0
+            raise ServiceError(status, f"模型服务返回 HTTP {status}，{reason}", delay)
         raw = response.read(_MAX_BYTES + 1)
         if len(raw) > _MAX_BYTES or response.length:
             raise _Failure("模型响应过大或不完整，请缩短输入后重试")
     try:
-        return json.loads(raw.decode("utf-8"))
+        return strict_json(raw.decode("utf-8"))
+    except DocumentError as exc:
+        raise _Failure("模型响应格式错误，" + str(exc)) from None
     except (ValueError, RecursionError, OverflowError):
         raise _Failure("模型响应格式错误，请核对 API 地址与协议") from None
 
@@ -111,6 +168,8 @@ def _post(url, secret, body, stop, result, finished):
             return
         conn.request("POST", url.path, body, headers)
         result["data"] = _read(conn)
+    except ServiceError as exc:
+        result["service"] = (exc.status, str(exc), exc.delay)
     except _Failure as exc:
         result["error"] = str(exc)
     except ssl.SSLError:
@@ -137,10 +196,21 @@ def chat(address, secret, payload, cancel):
     def stop():
         return cancel.is_set() or time.monotonic() >= deadline
 
+    def blocked():
+        # A delayed DNS or TLS connection may have used up the authorized time slot.
+        # This guard runs immediately before POST, not while awaiting a sent reply.
+        if stop():
+            return True
+        can_send = getattr(cancel, "can_send", None)
+        if can_send is not None and not can_send():
+            result["error"] = "交易时段已变化，未发送请求"
+            return True
+        return False
+
     if cancel.is_set():
         raise InterruptedError("已取消模型请求")
     worker = threading.Thread(
-        target=_post, args=(urlsplit(address), secret, body, stop, result, finished), daemon=True
+        target=_post, args=(urlsplit(address), secret, body, blocked, result, finished), daemon=True
     )
     worker.start()
     while not finished.wait(0.05):
@@ -156,6 +226,8 @@ def chat(address, secret, payload, cancel):
         raise InterruptedError("已取消模型请求")
     if time.monotonic() >= deadline:
         raise RuntimeError(_TIMEOUT_MESSAGE)
+    if "service" in result:
+        raise ServiceError(*result["service"])
     if "error" in result:
         raise RuntimeError(result["error"])
     return result["data"]

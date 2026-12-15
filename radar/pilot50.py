@@ -1,7 +1,6 @@
 """Cloud session protocol. The only inputs are allowlisted public observations and a paper book."""
 
 import hashlib
-import json
 import math
 import re
 import unicodedata
@@ -20,6 +19,7 @@ from . import (
     session47,
     thesis50,
     timing,
+    transport29,
     volume50,
 )
 from . import market50 as market
@@ -62,6 +62,23 @@ MAX_LEVELS = 3
 FREQUENCY = (2, 60)
 STALE_SECONDS = 120
 BATCH_LIFE = 3600
+# These are the only validation hints that can accompany a later scheduled request.
+# A failed answer or service error must never become a subsequent model instruction.
+REMINDERS = {
+    "proof": "请重新判断。每个标的仅引用该行实际有值的2到4个不同数字字段。理由解释这些字段的含义，勿抄数字或补充消息。",
+    "short": "上次回答没有正常结束。仅返回一个完整 JSON，文字精简，保留规定的理由、风险和依据。",
+    "shape": "请按给定格式独立重新判断。仅返回一个完整 JSON，不得重名、多写或漏写字段，核对代码、类型、数量及取值范围。",
+}
+
+
+def reminder(size, error):
+    if "截断" in error:
+        return "short"
+    if not size:
+        return ""
+    return "proof" if any(word in error for word in ("证据", "个股理由", "字段依据")) else "shape"
+
+
 BASE = ("price", "pct", "openPct", "rangePct", "location", "amountYi", "turnoverPct", "peHint", "pbHint")
 SERIES = ("pct5", "pct20", "ma20", "volRatio", "drawdown60")
 PEERS = ("pePeerCount", "pePeerMedian", "pePercentile", "pbPeerCount", "pbPeerMedian", "pbPercentile")
@@ -714,13 +731,6 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
     )
 
 
-def _unique(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError("模型回答有重复字段")
-    return obj
-
-
 def _text(v):
     return (
         isinstance(v, str)
@@ -738,9 +748,11 @@ def parse(raw, kind, message):
     if s.startswith("\x60\x60\x60json\n") and s.endswith("\x60\x60\x60"):
         s = s[7:-3].strip()
     try:
-        a = json.loads(s, object_pairs_hook=_unique)
+        a = transport29.strict_json(s)
+    except transport29.DocumentError as exc:
+        raise ValueError("模型回答的" + str(exc)) from None
     except (ValueError, RecursionError, OverflowError) as exc:
-        raise ValueError("模型未返回完整、无重复字段的 JSON") from exc
+        raise ValueError("模型返回的 JSON 不完整或格式有误") from exc
     scouting = kind == "scout"
     field = "picks" if scouting else "orders"
     required = {"view", field} if scouting else {"view", "risk", "next", field}

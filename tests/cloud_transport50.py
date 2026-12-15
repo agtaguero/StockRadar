@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 
-from radar import model29, paper50, pilot50, scout50
+from radar import model29, paper50, pilot50, scout50, transport29
 from radar.market50 import dump
 
 HOST = "127.0.0.1"
@@ -72,8 +72,10 @@ class Reply(BaseHTTPRequestHandler):
             (self.path, self.headers.get("Authorization") == "Bearer " + SECRET, data)
         )
         code, reply = self.server.response
-        body = dump(reply).encode()
+        body = reply if isinstance(reply, bytes) else dump(reply).encode()
         self.send_response(code)
+        if retry := getattr(self.server, "retry", None):
+            self.send_header("Retry-After", retry)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -94,6 +96,71 @@ def success(answer, reason="stop"):
 
 
 class Connection(unittest.TestCase):
+    def test_wait_headers_do_not_become_unbounded_delays_or_remote_strings(self):
+        stamp = "Wed, 16 Dec 2026 02:10:00 GMT"
+        now = datetime(2026, 12, 16, 2, 5, 59, 600000, tzinfo=timezone.utc).timestamp()
+        with patch.object(transport29.time, "time", return_value=now):
+            self.assertEqual(transport29._retry_after(stamp), 241)
+            self.assertEqual(transport29._retry_after("Wed, 16 Dec 2026 02:05:00 GMT"), 0)
+        for raw, expected in [
+            (None, 0),
+            (" 0150 ", 150),
+            ("0", 0),
+            ("90000", 86400),
+            ("1, 3", 0),
+            ("1e3", 0),
+            ("4.1", 0),
+            ("Wed, 55 Dec 2026 10:00:00 GMT", 0),
+            (SECRET, 0),
+            ("1" * 65, 0),
+            ("-17", 0),
+            (stamp + "; other", 0),
+        ]:
+            self.assertEqual(transport29._retry_after(raw), expected)
+
+    def check_errors(self, server, session, url, trade):
+        normal = dump(success(decision())[1])
+        issues = [
+            normal.replace('"choices":', '"choices":[],"choices":'),
+            normal.replace('"content":', '"content":"' + PRIVATE + '","content":'),
+            normal.replace('"content":', '"content":"' + PRIVATE + '","con\\u0074ent":'),
+            normal.replace('"prompt_tokens":', '"prompt_tokens":1,"prompt_tokens":'),
+            normal.replace('"usage":', '"other":NaN,"usage":'),
+            normal.replace('"usage":', '"other":-Infinity,"usage":'),
+            normal.replace('"usage":', '"other":1e999,"usage":'),
+        ]
+        for raw in issues:
+            self.assertNotEqual(raw, normal)
+            server.response = 200, raw.encode("utf-8")
+            auth = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+            count = len(server.calls)
+            r = scout50.generate(auth, "decide", trade, threading.Event())
+            self.assertEqual(len(server.calls), count + 1)
+            self.assertIn("模型响应格式", r.error)
+            self.assertNotIn(PRIVATE, r.error)
+            self.assertIsNone(r.answer)
+            self.assertEqual(r.usage, {})
+        for status, header, wait in (
+            (429, "211", 211),
+            (503, "60", 60),
+            (401, "211", 0),
+            (422, None, 0),
+            (302, "60", 0),
+            (429, SECRET, 0),
+        ):
+            auth = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+            server.response = status, dict(error=SECRET + PRIVATE)
+            server.retry = header
+            count = len(server.calls)
+            r = scout50.generate(auth, "decide", trade, threading.Event())
+            self.assertEqual(len(server.calls), count + 1)
+            self.assertEqual((r.status, r.retry_after), (status, wait))
+            self.assertIsNone(r.answer)
+            self.assertEqual(r.usage, {})
+            self.assertNotIn(SECRET, r.error)
+            self.assertNotIn(PRIVATE, r.error)
+        server.retry = None
+
     def test_loopback(self):
         with TemporaryDirectory() as tmp, HTTPServer((HOST, 0), Reply) as server:
             ctx, cert = temporary_server_cert(Path(tmp))
@@ -133,18 +200,18 @@ class Connection(unittest.TestCase):
                 ],
             )
         )
-        self.assertIn("TLS", send("scout", scout)[2])
+        self.assertIn("TLS", send("scout", scout).error)
         self.assertEqual(server.calls, [])
         with patch.dict(os.environ, {"SSL_CERT_FILE": cert}):
-            _, result, err, usage = send("scout", scout)
-            self.assertEqual(err, "")
-            self.assertEqual(result["picks"][0]["code"], first_code)
-            self.assertEqual(usage["cachedTokens"], 1024)
-            self.assertNotIn(PRIVATE, dump(usage))
+            reply = send("scout", scout)
+            self.assertEqual(reply.error, "")
+            self.assertEqual(reply.answer["picks"][0]["code"], first_code)
+            self.assertEqual(reply.usage["cachedTokens"], 1024)
+            self.assertNotIn(PRIVATE, dump(reply.usage))
             server.response = success(decision())
-            _, result, err, usage = send("decide", trade)
-            self.assertEqual(err, "")
-            self.assertEqual(result["orders"][0]["evidence"][0]["value"], 10)
+            reply = send("decide", trade)
+            self.assertEqual(reply.error, "")
+            self.assertEqual(reply.answer["orders"][0]["evidence"][0]["value"], 10)
             self.assertEqual(len(server.calls), 2)
             for (path, credential_ok, payload), kind, data in zip(
                 server.calls, ("scout", "decide"), (scout, trade), strict=True
@@ -164,16 +231,16 @@ class Connection(unittest.TestCase):
                 self.assertEqual(payload["max_completion_tokens"], 2048)
                 self.assertFalse(payload["stream"])
             server.response = 429, dict(error=PRIVATE)
-            _, result, err, usage = send("decide", trade)
-            self.assertIn("HTTP 429", err)
-            self.assertIsNone(result)
-            self.assertNotIn(PRIVATE, err)
-            self.assertEqual(usage, {})
+            reply = send("decide", trade)
+            self.assertIn("HTTP 429", reply.error)
+            self.assertIsNone(reply.answer)
+            self.assertNotIn(PRIVATE, reply.error)
+            self.assertEqual(reply.usage, {})
             server.response = success(decision(), "length")
-            _, result, err, usage = send("decide", trade)
-            self.assertIn("截断", err)
-            self.assertIsNone(result)
-            self.assertEqual(usage["inputTokens"], 12742)
+            reply = send("decide", trade)
+            self.assertIn("截断", reply.error)
+            self.assertIsNone(reply.answer)
+            self.assertEqual(reply.usage["inputTokens"], 12742)
             self.assertEqual(len(server.calls), 4)
             level = dict(
                 code=trade["rows"][0]["code"],
@@ -183,9 +250,9 @@ class Connection(unittest.TestCase):
                 basis=["price", "pct"],
             )
             server.response = success(decision(orders=[], levels=[level]))
-            _, result, err, usage = send("decide", dict(trade, priceReview=True))
-            self.assertEqual(err, "")
-            self.assertEqual(result["levels"][0]["evidence"][0]["value"], 10)
+            reply = send("decide", dict(trade, priceReview=True))
+            self.assertEqual(reply.error, "")
+            self.assertEqual(reply.answer["levels"][0]["evidence"][0]["value"], 10)
             payload = server.calls[4][2]
             self.assertEqual(
                 payload["response_format"]["json_schema"],
@@ -199,17 +266,18 @@ class Connection(unittest.TestCase):
                 ("compatible", "gpt-6-luna", None),
             ):
                 updated = model29._Config(provider, name, url, "memory", session, model29._Limits())
-                _, result, err, _ = scout50.generate(
+                reply = scout50.generate(
                     updated, "decide", dict(trade, priceReview=True), threading.Event(), limit=4096
                 )
-                self.assertEqual(err, "")
-                self.assertEqual(result["levels"][0]["code"], trade["rows"][0]["code"])
+                self.assertEqual(reply.error, "")
+                self.assertEqual(reply.answer["levels"][0]["code"], trade["rows"][0]["code"])
                 request = server.calls[-1][2]
                 self.assertEqual(request.get("reasoning_effort"), effort)
                 self.assertEqual("response_format" in request, provider == "openai")
                 self.assertEqual(
                     request["max_tokens" if provider != "openai" else "max_completion_tokens"], 4096
                 )
+            self.check_errors(server, session, url, trade)
 
 
 if __name__ == "__main__":

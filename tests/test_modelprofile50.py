@@ -76,11 +76,9 @@ class Profile(unittest.TestCase):
                 model29._Limits(),
             )
             with patch.object(transport29, "chat", return_value=response(decision(orders=[]))) as f:
-                _, answer, error, _ = scout50.generate(
-                    cfg, "decide", trial50.sample(), threading.Event(), limit=4096
-                )
-                self.assertFalse(error)
-                self.assertEqual(answer["orders"], [])
+                reply = scout50.generate(cfg, "decide", trial50.sample(), threading.Event(), limit=4096)
+                self.assertFalse(reply.error)
+                self.assertEqual(reply.answer["orders"], [])
                 packet = f.call_args[0][2]
                 self.assertNotIn(SECRET, dump(packet))
                 if provider == "compatible":

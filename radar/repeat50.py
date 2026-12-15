@@ -26,6 +26,7 @@ def signature(model, cfg):
         model["model"],
         model["endpoint"],
         cfg,
+        pilot50.REMINDERS,
         pilot50.SCOUT,
         pilot50.prompt(
             "decide",

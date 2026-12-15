@@ -1,6 +1,7 @@
 """Workers for the cloud desk. No application database writes or prompt expansion here."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from statistics import median
 
 from . import (
@@ -15,6 +16,7 @@ from . import (
     sector50,
     supplement50,
     timing,
+    transport29,
 )
 from .market50 import INDEX, check, dump, stock
 
@@ -215,6 +217,31 @@ def quotes(codes, token, post, *, decision=False):
     return [r for r in rows if isinstance(r, dict) and r.get("code") in requested]
 
 
+class Dispatch:
+    """Placing a new request and receiving an already sent one have distinct time limits."""
+
+    def __init__(self, token, start):
+        self.token = token
+        self.start = start
+        self.until = pilot50.session_end(start)
+
+    def is_set(self):
+        return self.token.is_set()
+
+    def can_send(self):
+        return self.start <= timing.now() < self.until and not self.is_set()
+
+
+@dataclass(frozen=True, slots=True)
+class Reply:
+    size: int
+    answer: dict | None
+    error: str
+    usage: dict
+    status: int = 0
+    retry_after: int = 0
+
+
 def generate(auth, kind, packet, token, *, limit=2048):
     check(token)
     levels = packet.get("priceReview") is True
@@ -246,7 +273,10 @@ def generate(auth, kind, packet, token, *, limit=2048):
             limit=limit,
         )
         check(token)
-        return len(raw), pilot50.parse(raw, kind, packet), "", usage
+        return Reply(len(raw), pilot50.parse(raw, kind, packet), "", usage)
+    except transport29.ServiceError as exc:
+        check(token)
+        return Reply(0, None, str(exc), usage, exc.status, exc.delay)
     except (ValueError, RuntimeError) as exc:
         check(token)
-        return len(raw), None, str(exc), usage
+        return Reply(len(raw), None, str(exc), usage)

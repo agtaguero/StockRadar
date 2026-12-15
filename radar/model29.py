@@ -149,6 +149,7 @@ class _Config:
 class _Cancel:
     def __init__(self, cancel, config):
         self.cancel, self.revoked = cancel, config.session.revoked
+        self.can_send = getattr(cancel, "can_send", None)
 
     def is_set(self):
         return self.cancel.is_set() or self.revoked.is_set()
@@ -203,8 +204,10 @@ def _compatible(
     choices = data.get("choices") if isinstance(data, dict) and "error" not in data else None
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise RuntimeError("未收到标准 Chat Completions 回答，请核对地址和模型")
+    if choices[0].get("finish_reason") == "length":
+        raise RuntimeError("模型回答被截断，请检查输出上限或更换模型")
     if choices[0].get("finish_reason") != "stop":
-        raise RuntimeError("模型回答被截断或未正常结束，请缩短输入或更换模型")
+        raise RuntimeError("模型回答未正常结束，没有采用这次输出")
     return choices[0].get("message")
 
 

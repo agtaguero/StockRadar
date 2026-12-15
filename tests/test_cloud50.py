@@ -1080,6 +1080,185 @@ class Integration(unittest.TestCase):
         self.assertEqual(s["today"]["decisions"], 0)
         self.assertFalse(s["pending"])
         self.assertEqual(self.b.jobs, {})
+        self.assertNotIn("formatReminder", self.b.requests[0])
+        self.assertEqual(
+            [p["formatReminder"] for p in self.b.requests[1:]], [pilot50.REMINDERS["shape"]] * 2
+        )
+        self.start({"id": 1})
+        self.b.drain()
+        self.turn(120)
+        self.assertGreater(len(self.b.requests), 3)
+        self.assertNotIn("formatReminder", self.b.requests[3])
+
+    def test_invalid_evidence_rechecks_new_prices_without_echo_or_partial_orders(self):
+        damaged = set()
+
+        def answer(*args):
+            out = self.chat(*args)
+            r = out["choices"][0]["message"]
+            obj = json.loads(r["content"])
+            if "picks" in obj and "scout" not in damaged:
+                damaged.add("scout")
+                r["content"] = PRIVATE + " {"
+            elif "orders" in obj and "decide" not in damaged:
+                damaged.add("decide")
+                obj["orders"][0].update(why=PRIVATE, basis=["price", "flowWan"])
+                r["content"] = dump(obj)
+            return out
+
+        self.patch(transport29, "chat", answer)
+        self.start()
+        self.b.drain()
+        for _ in range(38):
+            self.turn()
+            if len(self.actions) == 1:
+                self.assertFalse(audit50.read(self.db)["pending"])
+            if len(self.actions) == 2:
+                break
+        self.assertEqual(damaged, {"scout", "decide"})
+        self.assertEqual(self.b.requests[0]["rows"], self.b.requests[1]["rows"])
+        self.assertEqual(
+            [p["formatReminder"] for p in self.b.requests if "formatReminder" in p],
+            [pilot50.REMINDERS["shape"], pilot50.REMINDERS["proof"]],
+        )
+        self.assertEqual(len(self.actions), 2)
+        self.assertGreater(self.actions[1]["rows"][0]["at"], self.actions[0]["rows"][0]["at"])
+        s = audit50.read(self.db)
+        self.assertEqual(s["today"]["errors"], 2)
+        self.assertEqual(s["today"]["decisions"], 1)
+        self.assertEqual(s["today"]["calls"], 12)
+        self.assertEqual(s["today"]["reports"], 12)
+        self.assertEqual(s["today"]["orders"], 1)
+        self.assertEqual(s["errors"], 0)
+        self.assertNotIn(PRIVATE, dump(s))
+        for (data,) in self.db.execute("SELECT body FROM evidence50"):
+            self.assertNotIn(PRIVATE, data)
+        self.turn(1000)
+        self.assertNotIn("formatReminder", self.b.requests[-1])
+
+    def fail_first(self, status, delay=0, config=None):
+        def overloaded(*args):
+            out = self.chat(*args)
+            if len(self.b.requests) == 1:
+                raise transport29.ServiceError(status, f"模型服务返回 HTTP {status}", delay)
+            return out
+
+        self.patch(transport29, "chat", overloaded)
+        self.start({"config": config or {}})
+        self.b.drain()
+        for _ in range(5):
+            if self.b.requests:
+                break
+            self.turn()
+        self.assertEqual(len(self.b.requests), 1)
+        return audit50.read(self.db)
+
+    def test_retry_after_remains_a_lower_bound_on_reauthorizing(self):
+        s = self.fail_first(429, 245)
+        self.assertIn("等待", self.d.page()["caption"])
+        self.assertEqual(s["serviceWait"], stamp(self.now + timedelta(seconds=245)))
+        self.turn(120)
+        self.assertGreater(audit50.read(self.db)["today"]["frames"], s["today"]["frames"])
+        self.control("pause")
+        self.start({"id": 1})
+        self.b.drain()
+        self.turn(124)
+        self.assertEqual(len(self.b.requests), 1)
+        self.turn(1)
+        self.turn(15)
+        self.assertGreater(len(self.b.requests), 1)
+        self.assertNotIn("formatReminder", self.b.requests[1])
+
+    def test_busy_service_does_not_override_missing_usage_stop(self):
+        s = self.fail_first(503, 15, {"tokenLimit": 100000})
+        self.assertEqual(s["serviceWait"], stamp(self.now + timedelta(seconds=90)))
+        self.turn(300)
+        self.assertIn("缺少用量", self.d.page()["caption"])
+        self.assertEqual(len(self.b.requests), 1)
+
+    def test_unsuitable_parameters_only_spend_one_attempt(self):
+        s = self.fail_first(422)
+        self.assertEqual(s["status"], "paused")
+        self.assertIn("422", s["message"])
+        self.assertEqual(s["today"]["calls"], 1)
+        self.assertIsNone(self.d.auth)
+        self.turn(200)
+        self.assertEqual(len(self.b.requests), 1)
+
+    def awaiting_last_call(self, start):
+        self.now = min(at(hms=start), at(hms="14:49:00"))
+        self.start({"config": {"tokenLimit": 250000}})
+        self.now = at(hms=start)
+        self.b.drain()
+        for _ in range(25):
+            self.now += timedelta(seconds=15)
+            self.d.auth.limits.starts.clear()
+            self.d.poll(self.now)
+
+            def deciding():
+                job = self.d.tasks.get(cloud50.CALL)
+                return job and job[3]["stage"] == "decide"
+
+            for name in list(self.b.jobs):
+                if deciding():
+                    break
+                if name in self.b.jobs:
+                    self.b.finish(name)
+            if deciding():
+                return
+            self.b.drain()
+        self.fail("test did not reach a decision")
+
+    def check_late_response(self, when, *, polled):
+        self.now = at(hms=when)
+        if polled:
+            self.d.poll(self.now)
+        self.assertIn(cloud50.CALL, self.b.jobs)
+        self.b.finish(cloud50.CALL)
+        s = audit50.read(self.db)
+        self.assertEqual(s["today"]["calls"], 10)
+        self.assertEqual(s["today"]["reports"], 10)
+        self.assertEqual(s["today"]["outputTokens"], 2000)
+        self.assertEqual(s["today"]["decisions"], 0)
+        self.assertFalse(s["pending"])
+        self.assertFalse(usage50.stop(s))
+        self.assertIn("跨交易时段", s["message"])
+        self.assertFalse(self.b.errors)
+
+    def test_answer_at_lunch_counts_usage_but_never_queues_an_order(self):
+        self.awaiting_last_call("11:26:42")
+        self.check_late_response("11:30:01", polled=True)
+        self.now = at(hms="13:00:10")
+        for _ in range(4):
+            self.turn()
+        self.assertEqual(len(self.actions), 2)
+        self.assertIn("13:0", self.actions[1]["now"])
+        self.assertEqual(audit50.read(self.db)["today"]["decisions"], 1)
+
+    def test_queued_reply_waking_after_lunch_is_still_a_morning_decision(self):
+        self.awaiting_last_call("11:26:42")
+        self.check_late_response("13:00:10", polled=False)
+
+    def test_at_closing_auction_only_provider_usage_is_accepted(self):
+        self.awaiting_last_call("14:53:42")
+        self.check_late_response("14:57:00", polled=True)
+
+    def test_retry_after_cannot_turn_into_a_late_trade(self):
+        s = self.fail_first(429, 6 * 3600)
+        self.assertIn("超过", s["today"]["modelStop"])
+        self.now = at(hms="14:55:00")
+        self.turn(0)
+        self.assertEqual(len(self.b.requests), 1)
+        self.now = at(hms="15:05:00")
+        self.turn(0)
+        self.turn(60)
+        self.assertEqual(audit50.read(self.db)["daily"][0]["decisions"], 0)
+        self.now = at("2026-12-15")
+        self.turn()
+        self.turn()
+        self.turn()
+        self.assertGreater(len(self.b.requests), 1)
+        self.assertEqual(self.b.requests[1]["day"], "2026-12-15")
 
     def test_order_rejected_if_original_decision_tick_later_contested_even_after_outage(self):
         self.start()

@@ -44,6 +44,10 @@ def _advice(error):
         ("403", "请检查账号权限、模型权限与服务区域。"),
         ("404", "请核对 API 地址和模型名称。"),
         ("400", "请核对模型对 Chat Completions 和输出格式的支持。"),
+        ("405", "请核对 API 路径与 POST 支持。"),
+        ("413", "请求过大，请缩小初选批次。"),
+        ("415", "请核对接口是否接受 JSON 请求。"),
+        ("422", "请检查模型参数、输入长度和输出格式。"),
         ("429", "请核对账户额度或限速，稍后再试。"),
     ):
         if "HTTP " + key in error:
@@ -71,17 +75,17 @@ def _batch(size, token, post):
 def _once(auth, kind, raw, limit, token, post):
     started = time.monotonic()
     packet = json.loads(raw)
-    _, answer, error, usage = scout50.generate(auth, kind, packet, token, limit=limit)
+    reply = scout50.generate(auth, kind, packet, token, limit=limit)
     return dict(
         kind=kind,
         parts=packet.get("parts", 1),
         rows=len(packet["rows"]),
         parameters=modelprofile50.hints(dict(provider=auth.provider, model=auth.model)),
-        ok=bool(answer) and not error,
-        answer=answer if not error else None,
+        ok=bool(reply.answer) and not reply.error,
+        answer=reply.answer if not reply.error else None,
         seconds=round(time.monotonic() - started, 2),
-        usage=usage,
-        issue=_advice(error) if error else "",
+        usage=reply.usage,
+        issue=_advice(reply.error) if reply.error else "",
     )
 
 

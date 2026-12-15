@@ -9,11 +9,12 @@ import ssl
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from http.client import HTTPConnection, HTTPSConnection
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import model29, transport29
+from radar import model29, scout50, timing, transport29
 
 SECRET = "mock-only-credential"
 CLOUD = dict(provider="deepseek", enabled=True, cloud=True, model="deepseek-chat", key=SECRET)
@@ -289,6 +290,33 @@ class Models(unittest.TestCase):
             ready.set()
             self.assertTrue(closed.wait(2))
             sock.sendall.assert_not_called()
+
+    def test_paper_request_must_still_be_on_time_after_connecting(self):
+        self.save()
+        context = self.desk.prepare()
+        stamp = datetime(2026, 12, 14, 11, 29, 57)
+        token = scout50.Dispatch(self.cancel, stamp)
+        sock = Mock()
+        with patch.object(timing, "now", return_value=stamp) as now:
+            self.assertTrue(token.can_send())
+
+            def connect(conn):
+                conn.sock = sock
+                now.return_value = stamp + timedelta(seconds=3)
+
+            with (
+                patch.object(HTTPSConnection, "connect", connect),
+                self.assertRaisesRegex(RuntimeError, "未发送请求"),
+            ):
+                model29.generate(context, SYSTEM, USER, token)
+            sock.sendall.assert_not_called()
+            sock.close.assert_called_once()
+            self.assertFalse(token.can_send())
+            self.assertFalse(token.is_set())
+            now.return_value = stamp.replace(hour=13)
+            self.assertFalse(token.can_send())
+            now.return_value = stamp - timedelta(minutes=1)
+            self.assertFalse(token.can_send())
 
     def test_cancelled_tests_and_sensitive_errors_are_not_forwarded(self):
         self.save()

@@ -158,13 +158,13 @@ class Assertions(unittest.TestCase):
 
         auth = unittest.mock.Mock(provider="openai", model="gpt-4o-mini")
         with patch.object(model29, "generate", side_effect=answer) as generate:
-            size, out, issue, bill = scout50.generate(auth, "decide", self.data, Event())
+            reply = scout50.generate(auth, "decide", self.data, Event())
         self.assertEqual(generate.call_count, 1)
-        self.assertEqual(size, len(dump(bad)))
-        self.assertIsNone(out)
-        self.assertNotIn("私密字样", issue)
-        self.assertIn("证据", issue)
-        self.assertEqual(bill["outputTokens"], 22)
+        self.assertEqual(reply.size, len(dump(bad)))
+        self.assertIsNone(reply.answer)
+        self.assertNotIn("私密字样", reply.error)
+        self.assertIn("证据", reply.error)
+        self.assertEqual(reply.usage["outputTokens"], 22)
 
     def test_initial_scans_compare_the_same_batch_only_without_sorting_or_rounding_quotes(self):
         rows = [

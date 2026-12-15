@@ -215,6 +215,8 @@ def _caption(s, t, throttle=0):
         return day["modelStop"]
     if not day["callsLeft"]:
         return "今日请求已用完，继续跟踪持仓估值"
+    if s.get("serviceWait", "") > stamp(t):
+        return "按服务要求等待至 " + s["serviceWait"][11:] + "，继续跟踪持仓估值"
     if s["retry"] > stamp(t):
         if s["scan"].get("shortfall"):
             return f"仅 {s['scan']['valid']:,} 只符合要求，未调用模型 · " + _next_check(s["retry"])
@@ -279,6 +281,7 @@ class Desk:
 
     def _reset(self):
         self.flows.rows.clear()
+        self.reminder = None
         self.parts = []
         self.inputs = None
         self.early = {}
@@ -670,6 +673,7 @@ class Desk:
         return (
             bool(self.controls and self.controls.prompt is not None)
             or s["retry"] > stamp(t)
+            or s.get("serviceWait", "") > stamp(t)
             or _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"])
             or bool(s["today"].get("modelStop"))
             or s["today"]["callsLeft"] <= 0
@@ -682,6 +686,12 @@ class Desk:
         if self._limited(s, t) or not paper50.live(s, t) or not self.models.current(self.auth):
             return
         limit = modelprofile50.output_limit(s["config"].get("outputLimit", 2048))
+        marker = (s["id"], s["today"]["day"], kind, s["scan"].get("observed"), packet.get("part"))
+        advice, self.reminder = self.reminder, None
+        if advice and advice[0] == marker:
+            revised = dict(packet, formatReminder=pilot50.REMINDERS[advice[1]])
+            if len(dump(revised)) <= 65536:
+                packet = revised
         raw = dump(packet)
         if len(raw) > 65536:
             raise ValueError("本次研究材料超出消息限制，请减小每批数量")
@@ -721,6 +731,8 @@ class Desk:
             count = sum("liveFlowAt" in row for row in packet["rows"])
             meta["liveFlowCount"] = count
             text += f" · 盘中资金 {count}/{len(packet['rows'])}"
+        if "formatReminder" in packet:
+            text += " · 附本机校验提示"
         paper50.event(
             s,
             t,
@@ -742,10 +754,13 @@ class Desk:
             CALL,
             s,
             t,
-            lambda token, post: scout50.generate(auth, kind, packet, token, limit=limit),
+            lambda token, post: scout50.generate(
+                auth, kind, packet, scout50.Dispatch(token, t), limit=limit
+            ),
             stage=kind,
             number=n,
             packet=packet,
+            marker=marker,
             sources=meta.get("sources", {}),
         )
         self._notify()
@@ -894,8 +909,13 @@ class Desk:
     def _advance(self, s, t):
         day = s["today"]
         period = session47.window(t)
+        if period == "live" and s.get("serviceWait", "") > stamp(t):
+            self._ticks(s, t)
+            return
         if period != "live":
-            for name in (MARKET, INPUTS, SERIES, TICK, CALL, MONEY):
+            # The sender checks its own deadline immediately before transmission.
+            # Allow an outstanding reply to report usage even at the lunch break.
+            for name in (MARKET, INPUTS, SERIES, TICK, MONEY):
                 if name in self.tasks and self.tasks[name][2] != period:
                     self._cancel(name)
             if period == "close":
@@ -1010,7 +1030,7 @@ class Desk:
         self._research(s, t)
         self._ticks(s, t)
 
-    def _report_error(self, s, t, name, reason, meta):
+    def _report_error(self, s, t, name, reason, meta, *, status=0, retry_after=0):
         if name == SERIES:
             self.degraded.update(("bars", "news", "funds"))
             paper50.event(s, t, "gap", "候选日线、资金或公告接口异常，本轮继续使用已核验资料")
@@ -1034,10 +1054,22 @@ class Desk:
         if is_call:
             s["errors"] += 1
         delay = 300 if name in (LIST, MARKET) else 90 if is_call else 45
+        if is_call and status in (429, 503):
+            delay = max(delay, retry_after)
+            when = t + timedelta(seconds=delay)
+            s["serviceWait"] = stamp(when)
+            if when.date() > t.date() or when.time() >= session47.CUTOFF:
+                s["today"]["modelStop"] = "服务等待时间超过今天的交易时段，今天只跟踪估值"
         if name != TICK or meta.get("decision"):
             s["retry"] = stamp(t + timedelta(seconds=delay))
+        if is_call:
+            reason = f"#{meta.get('number', s['serial'])} · {reason}"
+            s["today"]["lastFailure"] = dict(
+                time=stamp(t), stage=meta.get("stage"), text=reason, consecutive=s["errors"]
+            )
         paper50.event(s, t, "error", reason, number=meta.get("number"), stage=meta.get("stage", name))
-        if is_call and (s["errors"] >= 3 or any(f"HTTP {n}" in reason for n in (400, 401, 403, 404))):
+        permanent = 300 <= status < 400 or status in (400, 401, 403, 404, 405, 413, 415, 422)
+        if is_call and (s["errors"] >= 3 or permanent or retry_after >= 86400):
             self._pause(s, t, f"{reason}。已暂停，检查模型配置后可恢复")
         else:
             self._commit(s)
@@ -1111,9 +1143,7 @@ class Desk:
                 return
             if s["today"]["day"] != day or str(t.date()) != day or stamp(t) < s["clock"]:
                 return
-            if name not in (LIST, SERIES) and phase != session47.window(t):
-                if name == CALL:
-                    self._report_error(s, t, name, "模型返回时交易时段已变化，未生成委托", meta)
+            if name not in (LIST, SERIES, CALL) and phase != session47.window(t):
                 return
             if name == MONEY:
                 self.flows.receive(arg if event == "done" else ({}, False), t)
@@ -1237,12 +1267,12 @@ class Desk:
             self._commit(s)
 
     def _answer(self, s, t, arg, meta):
-        size, answer, error, usage = arg
+        answer, error, usage = arg.answer, arg.error, arg.usage
         number = meta["number"]
-        if number != s["serial"] or not paper50.live(s, t):
+        if number != s["serial"]:
             return
         today = s["today"]
-        today["outputChars"] += size
+        today["outputChars"] += arg.size
         usage50.record(today, usage)
         if usage:
             paper50.event(
@@ -1253,8 +1283,23 @@ class Desk:
                 number=number,
                 usage=usage,
             )
+        late = not paper50.live(s, t) or t >= pilot50.session_end(datetime.fromisoformat(s["lastCall"]))
         if error:
-            self._report_error(s, t, CALL, error, meta)
+            if not late and (guide := pilot50.reminder(arg.size, error)):
+                self.reminder = (meta["marker"], guide)
+            self._report_error(s, t, CALL, error, meta, status=arg.status, retry_after=arg.retry_after)
+            return
+        if late:
+            info = "已记录服务用量" if usage else "未收到服务用量"
+            paper50.event(
+                s,
+                t,
+                "expire",
+                f"#{number} 回答已跨交易时段，{info}，未采纳这次判断",
+                number=number,
+                stage=meta["stage"],
+            )
+            self._commit(s)
             return
         packet = meta["packet"]
         if meta["stage"] == "scout":
@@ -1308,6 +1353,7 @@ class Desk:
                 return
             self.last_tick = None
         s.update(retry="", errors=0)
+        today.pop("lastFailure", None)
         self._commit(s)
         if meta["stage"] == "scout":
             self._enrich_early(s, t)

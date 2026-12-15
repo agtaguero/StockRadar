@@ -274,8 +274,11 @@
     const a=d.session,t=a.today,p=d.progress;
     const latest=Object.values(p);
     const insight=latest.length?latest.join(' · '):d.caption;
+    const fail=['paused','running'].includes(a.status)&&t.lastFailure;
+    const issue=fail?`<div class="c50-call-failure">${warn(fail.time.slice(11)+' · '+(fail.stage==='scout'?'初选 ':'交易判断 ')+fail.text)}
+      ${note(`本次未生成委托。连续失败 ${fail.consecutive} 次 · 今日已计 ${t.calls} 次，次数余额 ${t.callsLeft} 次。费用以服务商为准。`)}</div>`:'';
     return `<div id="progressCloud50" class="w50-progress" role="status">${latest.length?'<i></i>':''}<span>${e(insight)}</span></div>`+
-      (a.status==='running'&&a.message!==d.caption?note('最近记录 · '+a.message):'')+
+      issue+(a.status==='running'&&!fail&&a.message!==d.caption?note('最近记录 · '+a.message):'')+
       (a.status==='running'&&!d.authorized?warn('本轮授权失效，请暂停后重新授权。'):'')+
       (a.status==='paused'&&!sameModel(d)?line(warn(d.settings.ready?'请切回本轮使用的服务、模型与地址，再恢复。':d.settings.reason),setupModel('恢复模型设置','btn')):'')+
       (a.status==='running'&&t.day===d.now.slice(0,10)&&!t.callsLeft?warn('当日请求已用完，下一交易日重新计数。'):'');
