@@ -24,7 +24,7 @@ def raw(code=CODE):
     return [dict(b, code=code, source="腾讯证券") for b in series()]
 
 
-class Exercise(unittest.TestCase):
+class ExerciseCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -88,6 +88,8 @@ class Exercise(unittest.TestCase):
         self.d.receive(JOB, "done", self.render(), self.token)
         return self.sent[-1]["practice50"]
 
+
+class Exercise(ExerciseCase):
     def test_precise_range_and_offline_resume_in_separate_library(self):
         self.start()
         reply = self.finish()

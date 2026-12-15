@@ -5,6 +5,7 @@ from random import SystemRandom
 from types import SimpleNamespace
 
 from . import (
+    basket50,
     execution16,
     feeds,
     market50,
@@ -54,7 +55,10 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
     listed = directory.get("names", {})
     if not directory.get("complete") or not "1990-01-01" <= directory.get("day", "") <= today:
         listed = {}
-    if cfg["code"]:
+    if cfg["codes"]:
+        pool = list(cfg["codes"])
+        scope = "指定组合"
+    elif cfg["code"]:
         pool = [cfg["code"]]
         scope = "指定股票"
     elif cfg["watch"]:
@@ -86,7 +90,7 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
         options.append(dict(code=c, name=name))
         if len(options) >= LIMIT:
             break
-    if not options:
+    if len(options) < cfg["size"]:
         raise NoWindow("该范围没有可练习的沪深股票，请核对自选、代码或黑名单")
     return scope, options
 
@@ -132,7 +136,7 @@ def select(rows, q, c, start, end, cfg, t, rng):
         q = {}
     completed = timing.finalize_series(rows, q, t)
     checked = (r if _verified_bar(c, r) else None for r in completed)
-    return replay23._window(c, checked, cfg["days"], rng)
+    return replay23._window(c, checked, cfg["days"], rng, grouped=cfg["size"] > 1)
 
 
 def _agrees(db, c, bars):
@@ -167,6 +171,8 @@ def _download(db, cfg, names, t, token, post, cached):
     rng = SystemRandom()
     start, end = interval(cfg, rng)
     scope, options = _stocks(db, cfg, names, t, token, post, rng, cached)
+    size = cfg["size"]
+    group = basket50.Common(size, replay23._WARMUP + cfg["days"], rng) if size > 1 else None
     errors = 0
     for i, candidate in enumerate(options):
         if i and token.wait(supplement50.DELAY):
@@ -206,6 +212,26 @@ def _download(db, cfg, names, t, token, post, cached):
             if errors >= 2:
                 break
             continue
+        if group:
+            if not selected:
+                continue
+            frozen = group.add(dict(candidate, source=raw[0]["source"]), selected)
+            if not frozen:
+                continue
+            assets = frozen["basket"]
+            if not all(_agrees(db, a["code"], a["bars"]) for a in assets):
+                raise NoWindow("组合中有历史行情与本地已确认日线冲突，请核对后重试")
+            return dict(
+                frozen,
+                download=dict(
+                    source="、".join(dict.fromkeys(a["source"] for a in assets)),
+                    asof=stamp(timing.now()),
+                    scope=scope,
+                    verified=all(
+                        trading.verified(date.fromisoformat(r["date"])) for r in assets[0]["bars"]
+                    ),
+                ),
+            )
         if not selected or not _agrees(db, c, selected):
             continue
         return dict(
@@ -221,6 +247,8 @@ def _download(db, cfg, names, t, token, post, cached):
         )
     if errors:
         raise NoWindow("历史行情获取或核对失败。请检查网络，调整日期或选用本地日线")
+    if group:
+        raise NoWindow(f"未能为 {size} 只股票找到同一段有效历史，请更换区间、缩短天数或减小组合")
     raise NoWindow("未找到够长的连续有效区间，可能有停牌、日线冲突或历史不足。请换区间或缩短天数")
 
 
@@ -263,28 +291,44 @@ def prepare(path, cfg, names, t, network, token, post, *, cached=None):
 
 
 def _commit(core, cfg, snap, t):
-    c = snap["code"]
+    assets = snap.get("basket", [snap])
+    symbols = {a["code"] for a in assets}
+    if (
+        len(symbols) != cfg["size"]
+        or len(assets) != cfg["size"]
+        or cfg["codes"]
+        and set(cfg["codes"]) != symbols
+    ):
+        raise ValueError("训练组合与所选范围不符，请重新准备")
     db = core.db.connection
     with plan19._atomic(db):
-        g = db.execute("SELECT group_name FROM watch WHERE code=?", (c,)).fetchone()
-        if (
-            g
-            and g[0] == "黑名单"
-            or cfg["watch"]
-            and not g
-            or not stock(c)
-            or (cfg["code"] and cfg["code"] != c)
-        ):
-            raise ValueError("训练范围已改变，请重新开始")
-        bars = snap["bars"]
-        if (
-            len(bars) != cfg["days"] + replay23._WARMUP
-            or bars[-1]["date"] > min(cfg["end"], replay23._cutoff(core, t))
-            or bars[0]["date"] < cfg["first"]
-            or not _agrees(db, c, bars)
-        ):
-            raise ValueError("这段行情与已确认资料不一致，请更换区间或核对数据")
+        days = [b["date"] for b in assets[0]["bars"]]
+        for asset in assets:
+            validate(asset, days, cfg, db, min(cfg["end"], replay23._cutoff(core, t)))
         return replay23._create(core, snap, cfg["days"], cfg["initial"], stamp(t))["id"]
+
+
+def validate(snap, days, cfg, db, cutoff):
+    c = snap["code"]
+    g = db.execute("SELECT group_name FROM watch WHERE code=?", (c,)).fetchone()
+    if (
+        g
+        and g[0] == "黑名单"
+        or cfg["watch"]
+        and not g
+        or not stock(c)
+        or (cfg["code"] and cfg["code"] != c)
+    ):
+        raise ValueError("训练范围已改变，请重新开始")
+    bars = snap["bars"]
+    if (
+        len(bars) != cfg["days"] + replay23._WARMUP
+        or bars[-1]["date"] > cutoff
+        or days != [b["date"] for b in bars]
+        or bars[0]["date"] < cfg["first"]
+        or not _agrees(db, c, bars)
+    ):
+        raise ValueError("这段行情与已确认资料不一致，请更换区间或核对数据")
 
 
 class Desk:

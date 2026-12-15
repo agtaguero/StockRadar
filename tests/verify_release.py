@@ -23,7 +23,7 @@ TABLES = set(
     "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
 )
 MODULES50 = """
-annual50 audit50 batchtrial50 closeplan50 cloud50 contrast50 daily50 dossier50 entries50 evaluate50
+annual50 audit50 basket50 batchtrial50 closeplan50 cloud50 contrast50 daily50 dossier50 entries50 evaluate50
 expand50 feedback50 flow50 frames50 holding50 impact50 lessons50 levels50 listings50 liveflow50 market50
 modelprofile50 notice50 observations50 paper50 personal50 pilot50 practice50 proof50 ratings50
 recap50 recommend50 report50 research50 score50 scout50 sector50 supplement50 timeline50 trace50
@@ -33,7 +33,7 @@ TESTS50 = """
 cloud_transport50 desktop_cloud50 desktop_dailysetup50 desktop_dense50 desktop_entries50
 desktop_expand50 desktop_history50 desktop_marks50 desktop_personal50 desktop_practice50
 desktop_preview50 desktop_ratings50 desktop_runtime50 desktop_ticks50 desktop_work50 soak_cloud50
-soak_desktop50 test_activity50 test_annual50 test_batchquotes50 test_batchtrial50 test_closeplan50
+soak_desktop50 test_activity50 test_annual50 test_basket50 test_batchquotes50 test_batchtrial50 test_closeplan50
 test_cloud50 test_contrast50 test_daily50 test_entries50 test_expand50 test_feedback50 test_flow50
 test_impact50 test_levels50 test_listings50 test_liveflow50 test_market50 test_modelprofile50 test_notice50
 test_observations50 test_openquotes50 test_papermodel50 test_personal50 test_practice50

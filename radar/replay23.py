@@ -4,16 +4,17 @@ import json
 from datetime import date
 from random import SystemRandom
 
-from . import demo, execution16, lessons50, mood, paper16, plan19, risk19, timing, trading
+from . import basket50, demo, execution16, lessons50, mood, paper16, plan19, risk19, timing, trading
 
 _WARMUP = 60
 _PAGE = 30
 _PRICES = ("open", "high", "low", "close", "volume")
 _FIELDS = {
     "replayHome": {"before"},
-    "replayStart": {"code", "watch", "start", "end", "days", "cash", "fixed"},
+    "replayStart": {"size", "codes", "code", "watch", "start", "end", "days", "cash", "fixed"},
     "replayBranch50": {"id", "day"},
     "replayGet": {"id"},
+    "replayOrders50": {"id", "step", "orders", "reason"},
     "replayStep": {"id", "step", "action", "qty", "reason"},
     "replayFinish": {"id", "step"},
 }
@@ -125,7 +126,7 @@ def _home(core, x, cutoff):
     )
 
 
-def _sample(db, code, earliest, end, days, rng, following):
+def _sample(db, code, earliest, end, days, rng, following, *, grouped=False):
     size = _WARMUP + days
     bounds = (code, earliest, end)
     if (
@@ -159,10 +160,10 @@ def _sample(db, code, earliest, end, days, rng, following):
            AND finalized=1 ORDER BY date""",
         bounds,
     )
-    return _window(code, (paper16._usable(r) for r in rows), days, rng)
+    return _window(code, (paper16._usable(r) for r in rows), days, rng, grouped=grouped)
 
 
-def _window(code, checked, days, rng):
+def _window(code, checked, days, rng, *, grouped=False):
     """Both local practice and an explicitly downloaded exercise use the same selection rules."""
     size = _WARMUP + days
     bars, ends = [], []
@@ -195,6 +196,8 @@ def _window(code, checked, days, rng):
         bars.append({k: bar[k] for k in (*_PRICES, "date")})
         if count >= size:
             ends.append(len(bars))
+    if grouped:
+        return bars, ends
     if ends:
         i = rng.choice(ends)
         return bars[i - size : i]
@@ -206,6 +209,18 @@ def parameters(x, cutoff):
         execution16.minimum(code)
     if type(watch) is not bool:
         raise ValueError("自选范围参数无效")
+    size = _integer(x.get("size", 1), 1, basket50.LIMIT, "股票数量")
+    codes = x.get("codes", [])
+    if (
+        not isinstance(codes, list)
+        or (codes and (len(codes) != size or size == 1 or watch))
+        or (size > 1 and code)
+    ):
+        raise ValueError("请按所选组合数量提供代码，或选择随机及自选范围")
+    for symbol in codes:
+        execution16.minimum(symbol)
+    if len(set(codes)) != len(codes):
+        raise ValueError("组合中的股票代码不能重复")
     days = _integer(x.get("days", 20), 5, 120, "训练天数")
     initial = risk19.cents(x.get("cash", 100000), "初始资金", 100000000)
     if initial < 100000:
@@ -234,6 +249,8 @@ def parameters(x, cutoff):
     return dict(
         code=code,
         watch=watch,
+        size=size,
+        codes=list(codes),
         initial=initial,
         days=days,
         first=earliest.isoformat(),
@@ -248,15 +265,35 @@ def local(core, config, token=None):
     following = {}
     rng = SystemRandom()
     pool = [s for s, _, _, _ in _universe(core, end, config["code"], config["watch"])]
+    need = config["size"]
+    if config["codes"]:
+        wanted = set(config["codes"])
+        pool = [s for s in pool if s["code"] in wanted]
     rng.shuffle(pool)
+    group = basket50.Common(need, _WARMUP + days, rng) if need > 1 else None
+    sampled = 0
     db = core.db.connection
     for stock in pool:
         if token is not None and token.is_set():
             raise InterruptedError("训练准备已停止")
-        bars = _sample(db, stock["code"], config["first"], end, days, rng, following)
+        bars = _sample(
+            db, stock["code"], config["first"], end, days, rng, following, grouped=bool(group)
+        )
+        if group:
+            if bars and bars[1]:
+                if frozen := group.add(stock, bars):
+                    return frozen
+                sampled += 1
+                if sampled >= basket50.LOCAL:
+                    raise NoWindow("试过的 30 只有效股票缺少共同历史，请指定代码或缩短区间")
+            continue
         if bars:
             break
     else:
+        if group:
+            raise NoWindow(
+                f"未找到 {need} 只符合范围且有相同的 {_WARMUP + days} 个连续交易日的股票，请更换区间、减小组合或补充日线"
+            )
         raise NoWindow(
             f"未找到连续、有效的已收盘日线。需要此前 {_WARMUP} 根及区间内 {days} 根，"
             "请扩大区间、缩短天数、调整股票范围或补齐本地日线。"
@@ -294,12 +331,17 @@ def _create(core, snap, days, initial, stamp, prefix=()):
         benchmarkPct=0,
         excessPct=0,
     )
+    if "basket" in snap:
+        info.pop("shares")
+        info.update(basket50.opening(len(snap["basket"])))
     if "reference" in snap:
         info.update(original=snap["reference"]["id"], restart=snap["reference"]["day"])
     if "download" in snap:
         info["online"] = True
     decisions = list(prefix)
-    if prefix:
+    if prefix and "basket" in snap:
+        basket50.restore(info, prefix[-1])
+    elif prefix:
         latest = prefix[-1]
         info.update(
             {k: latest[k] for k in ("step", "cash", "shares", "equity", "returnPct", "benchmarkPct")}
@@ -325,26 +367,35 @@ def _branch(core, key, info, snap, decisions, day, stamp):
     day = _integer(day, 1, info["step"], "重练起点")
     # Keep only prices the player has already seen, even for an early settlement.
     # Overwrite the previous reference so repeated practice never builds a chain of snapshots.
-    frozen = dict(
-        snap,
-        bars=snap["bars"][: _WARMUP + info["step"]],
-        reference=dict(
-            id=key, day=day, path=[{k: d[k] for k in ("action", "qty", "equity")} for d in decisions]
-        ),
+    frozen = (
+        basket50.branch(key, snap, decisions, day, _WARMUP)
+        if "basket" in snap
+        else dict(
+            snap,
+            bars=snap["bars"][: _WARMUP + info["step"]],
+            reference=dict(
+                id=key, day=day, path=[{k: d[k] for k in ("action", "qty", "equity")} for d in decisions]
+            ),
+        )
     )
     return _create(core, frozen, info["step"], round(info["initial"] * 100), stamp, decisions[: day - 1])
 
 
-def _step(x, info, snap, decisions):
-    action, qty, reason = x.get("action"), x.get("qty", 0), x.get("reason", "")
-    if action not in ("buy", "sell", "hold"):
-        raise ValueError("请选择买入、卖出或观望")
+def _reason(x):
+    reason = x.get("reason", "")
     if (
         not isinstance(reason, str)
         or len(reason) > 500
         or any(not c.isprintable() and c not in "\r\n\t　" for c in reason)
     ):
         raise ValueError("决策理由请填写有效文本，最多 500 字")
+    return reason.strip()
+
+
+def _step(x, info, snap, decisions):
+    action, qty, reason = x.get("action"), x.get("qty", 0), _reason(x)
+    if action not in ("buy", "sell", "hold"):
+        raise ValueError("请选择买入、卖出或观望")
     if action == "hold":
         if type(qty) is not int or qty != 0:
             raise ValueError("观望无需填写股数")
@@ -391,7 +442,7 @@ def _step(x, info, snap, decisions):
             point,
             action=action,
             qty=qty,
-            reason=reason.strip(),
+            reason=reason,
             fill=fill,
             open=bar["open"],
             close=bar["close"],
@@ -401,16 +452,32 @@ def _step(x, info, snap, decisions):
 
 def _view(key, info, snap, decisions):
     # 不向前端传递原始日线对象、未执行日、抽样参数或可定位日期的元数据。
-    bars = [
-        dict({k: b[k] for k in _PRICES}, day=i, date=b["date"] if info["finished"] else "")
-        for i, b in enumerate(snap["bars"][: _WARMUP + len(decisions)], 1 - _WARMUP)
-    ]
+    def revealed(asset):
+        return [
+            dict({k: b[k] for k in _PRICES}, day=i, date=b["date"] if info["finished"] else "")
+            for i, b in enumerate(asset["bars"][: _WARMUP + len(decisions)], 1 - _WARMUP)
+        ]
+
     curve = [dict(step=0, equity=info["initial"], returnPct=0, benchmarkPct=0)]
     curve.extend({k: d[k] for k in curve[0]} for d in decisions)
-    result = dict(info, id=key, bars=bars, curve=curve, decisions=decisions, costs=snap["costs"])
+    result = dict(info, id=key, curve=curve, decisions=decisions, costs=snap["costs"])
+    if "basket" in snap:
+        result["assets"] = [
+            dict(
+                bars=revealed(a),
+                code=a["code"] if info["finished"] else "",
+                name=a["name"] if info["finished"] else "",
+            )
+            for a in snap["basket"]
+        ]
+    else:
+        result["bars"] = revealed(snap)
     if info["finished"]:
         if "download" in snap:
             result["download"] = snap["download"]
+        if "basket" in snap:
+            result["lesson"] = basket50.review(info, snap, decisions, _WARMUP)
+            return result
         observed = snap["bars"][_WARMUP - 1 : _WARMUP + len(decisions)]
         result["lesson"] = lessons50.review(snap, info, decisions, observed)
     return result
@@ -445,18 +512,24 @@ def request(core, op, x):
                 raise ValueError("此局训练已结束，仅供复盘")
             if _integer(x.get("step"), 0, 120, "当前进度") != info["step"]:
                 raise ValueError("训练进度已更新，请重新读取后再决策")
-            if op == "replayStep":
-                _step(x, info, snap, decisions)
+            if op in ("replayStep", "replayOrders50"):
+                if (op == "replayOrders50") != ("basket" in snap):
+                    raise ValueError("委托类型与当前训练不符，请重新读取")
+                if op == "replayOrders50":
+                    basket50.step(x.get("orders"), _reason(x), info, snap, decisions, _WARMUP)
+                else:
+                    _step(x, info, snap, decisions)
             elif not decisions or len(decisions) < info.get("restart", 1):
                 raise ValueError("至少完成一个交易日后才能提前结束")
             info["updated"] = stamp
             if op == "replayFinish" or info["step"] == info["days"]:
+                asset = snap["basket"][0] if "basket" in snap else snap
                 info.update(
                     finished=True,
-                    code=snap["code"],
-                    name=snap["name"],
-                    start=snap["bars"][_WARMUP]["date"],
-                    end=snap["bars"][_WARMUP + info["step"] - 1]["date"],
+                    code=snap.get("code", ""),
+                    name=f"组合 · {info['size']} 只" if "basket" in snap else snap["name"],
+                    start=asset["bars"][_WARMUP]["date"],
+                    end=asset["bars"][_WARMUP + info["step"] - 1]["date"],
                 )
             db.execute(
                 "UPDATE replay23_runs SET overview=?, decisions=? WHERE id=?",
