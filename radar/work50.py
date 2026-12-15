@@ -231,6 +231,44 @@ class Desk:
         if name in (WIDE, CLOSE) and self.plan.get("status") == "running":
             self._plan(closeplan50.failed(self.plan, timing.now()))
 
+    def _pending_codes(self):
+        if not self.simulated:
+            for (code,) in self.db.execute("SELECT code FROM watch UNION SELECT code FROM positions"):
+                if code not in self.b.core.q and stock(code):
+                    yield code
+
+    def _unpriced(self):
+        if not self.indexed:
+            return {}
+        return {
+            code: dict(code=code, name=self.indexed[code][0], initials=self.indexed[code][2])
+            for code in self._pending_codes()
+            if code in self.indexed
+        }
+
+    def _complete_personal(self, received):
+        """Transfer a first verified snapshot only. Never use a catalogue or preview as a mark."""
+        now = timing.now()
+        quotes = []
+        if not received:
+            return False
+        for code in self._pending_codes():
+            if code not in received:
+                continue
+            q = self._quote(code)
+            if (
+                q.get("code") == code
+                and not q.get("priceConflict")
+                and not q.get("suspended")
+                and market50.current(q, now)
+                and not dossier50.price_conflict(self.db, code, q["time"])
+            ):
+                quotes.append(dict(q))
+        if not quotes:
+            return False
+        self.b.core.accept(quotes, evaluate=False)
+        return any(q["code"] in self.b.core.q for q in quotes)
+
     def badge(self):
         catalog = (
             dict(
@@ -245,6 +283,7 @@ class Desk:
         )
         return dict(
             catalog=catalog,
+            unpriced=self._unpriced(),
             expansion=self.expansion.state if not self.simulated else {},
             namesOnly=self.names_only,
             plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
@@ -929,8 +968,9 @@ class Desk:
                 return
             extra = {}
             if name in (CACHE, WIDE):
-                if arg is not None:
-                    self._received_frame(arg)
+                if arg is not None and self._received_frame(arg):
+                    if self._complete_personal(self.frame.get("quotes")):
+                        extra["state"] = self._snapshot()
                 if name == WIDE and self.review_after:
                     self.review_after = False
                     if timing.phase(timing.now()) in (timing.CLOSED, timing.PREVIOUS):
@@ -986,7 +1026,9 @@ class Desk:
                         f"本次未取得 {len(wanted) - len(fresh)} / {len(wanted)} 只的有效报价，请核对时间与来源"
                     )
                 self._cache_prices(fresh)
-                self._send(viewportChanged50=True)
+                if self._complete_personal(fresh):
+                    extra["state"] = self._snapshot()
+                self._send(viewportChanged50=True, **extra)
                 return
             self._send(workChanged50=name, **extra)
         except Exception as exc:

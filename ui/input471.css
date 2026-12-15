@@ -63,7 +63,7 @@
 
 /* Inline overview filters, results and entry forms */
 .home-unloaded > .grid { grid-template-columns: minmax(0,1fr) }
-.home-unloaded #homePicks471, .home-unloaded #homeHeat471 { display: none }
+.home-unloaded #homePicks471 { display: none }
 .home-card { --pad: 18px; display: flex; flex-direction: column; container-type: inline-size }
 .home-card .home-add:disabled { opacity: .45; cursor: default }
 .home-card .home-browse { flex: 1; display: flex; flex-direction: column; min-width: 0 }

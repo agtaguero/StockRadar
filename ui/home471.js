@@ -37,7 +37,8 @@ window.makeHomeCards471 = function(deps) {
     }
   }
   function cached(s,data,needed){
-    const stamp=data.workBadge50?.scope?.observed;
+    const scope=data.workBadge50?.scope;
+    const stamp=scope?.observed||(!rule(s.op)&&scope?.listed?scope.date+' '+scope.listed:'');
     const key=needed&&stamp&&s.term&&data.mode==='live'?stamp+' '+s.term:'';
     if(s.key!==key){
       s.key=key;s.more=[];
@@ -46,7 +47,9 @@ window.makeHomeCards471 = function(deps) {
         try{
           const d=await call('market50',{term:s.term});
           if(key!==s.key||!s.root.isConnected||state().mode!==data.mode)return;
-          s.more=d.rows.filter(r=>r.price&&!quote(r.code)).slice(0,4);
+          s.more=d.rows.filter(r=>!quote(r.code)&&(
+            r.price&&!r.preview&&r.quality!=='报价冲突'||!rule(s.op)&&StockInput.marketCode(r.code)
+          )).slice(0,4);
           draw(s);
         }catch{/* Keep the immediate local matches available if the market cache is busy. */}
       },90);
@@ -58,15 +61,16 @@ window.makeHomeCards471 = function(deps) {
     const {op,term} = s;
     const data = state();
     const base = rule(op) ? data.alerts : data.positions;
+    const identity=code=>quote(code)||data.workBadge50?.unpriced?.[code];
     const rows = term ? base.filter(r=>{
-      const q = quote(r.code);
+      const q = identity(r.code);
       return [r.code, q?.name, q?.initials, r.message].some(x=>normal(x).includes(term));
     }) : base;
     // Make a matching holding editable even if many other names start the same way.
-    const preferred = !term || rule(op) ? [] : rows.map(p=>quote(p.code)).filter(Boolean).slice(0,4);
+    const preferred = !term || rule(op) ? [] : rows.map(p=>identity(p.code)).filter(Boolean).slice(0,4);
     const candidates = term ? [...new Set([...preferred,...StockInput.find(stocks(),term,null,4)])] : [];
     for(const q of cached(s,data,candidates.length<3)){
-      if(!quote(q.code))candidates.push(q);
+      if(!quote(q.code)&&!candidates.some(item=>q.code===item.code))candidates.push(q);
     }
     s.codes = candidates.slice(0,3).map(q=>q.code);
     const choices = candidates.slice(0,3).map(q=>{
@@ -86,8 +90,9 @@ window.makeHomeCards471 = function(deps) {
       <button type="button" data-home-step="-1" ${s.page?'':'disabled'}>上一页</button>
       ${s.page+1}/${pages}<button type="button" data-home-step="1" ${s.page+1<pages?'':'disabled'}>下一页</button></span>` : '';
     const load = data.mode==='live' && StockInput.marketCode(term) && !quote(term)&&!s.codes.includes(term);
-    const hint = load ? `<button class="link" data-a="load" data-v="${term}">联网查询 ${term}</button>`
-      : !stocks().length&&!data.workBadge50?.scope?.count&&!choices ? '请先在沪深行情更新股票'
+    const manual = load&&!rule(op)?`　<button class="link" data-a="position" data-v="${term}">先记持仓</button>`:'';
+    const hint = load ? `<button class="link" data-a="load" data-v="${term}">联网查询 ${term}</button>${manual}`
+      : !stocks().length&&!data.workBadge50?.scope?.count&&!choices ? (!rule(op)&&data.mode==='live'?'可输入沪深六位代码先记持仓':'请先在沪深行情更新股票')
       : candidates.length>3 ? '继续输入缩小范围' : !choices && !rows.length ? '请换名称、代码或简拼' : '';
     replace(s.status,term ? `<span>${status}</span>${paging || (hint ? `<span>${hint}</span>` : '')}` : '');
     replace(s.summary,term && !rows.length ? '' : rule(op)
@@ -101,7 +106,11 @@ window.makeHomeCards471 = function(deps) {
   async function begin(s, code) {
     if (!s.codes.includes(code) || s.adopting || s.draft) return;
     if(!quote(code)){
-      if(!s.more?.some(q=>q.code===code))return;
+      const cached=s.more?.find(q=>q.code===code);
+      if(!cached?.price||cached.preview||cached.quality==='报价冲突'){
+        if(!rule(s.op)&&state().mode==='live')editor(s.op,code);
+        return;
+      }
       const term=s.term,mode=state().mode;
       s.adopting=true;
       try{
@@ -220,7 +229,8 @@ window.makeHomeCards471 = function(deps) {
   }
   function refresh() {
     for (const root of document.querySelectorAll('main [data-home-card]')) {
-      root.querySelector('.home-add').disabled = !stocks().length&&!state().workBadge50?.scope?.count;
+      root.querySelector('.home-add').disabled = !stocks().length&&!state().workBadge50?.scope?.count&&
+        (rule(root.dataset.homeCard)||state().mode!=='live');
       draw(records.get(root) || listen(root));
     }
   }

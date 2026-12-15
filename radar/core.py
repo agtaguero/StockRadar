@@ -724,16 +724,30 @@ class Core:
     def mutate(self, op, x, *, prepare=None):
         db = self.db
         code = x.get("code")
+        # Explicitly bind an unpriced personal entry to its selected code. It never creates
+        # a quote and grants no authority to use this shortcut for a rule or other operation.
+        personal = op in ("watch", "position")
+        manual = "manualCode50" in x
+        if manual and not (
+            personal
+            and self.mode == "live"
+            and isinstance(code, str)
+            and STOCK.fullmatch(code)
+            and x["manualCode50"] == code
+        ):
+            raise ValueError("请在联网库重新核对要记录的沪深股票代码")
+        if personal and not isinstance(code, str):
+            raise ValueError("请输入沪深股票代码")
         if op in ("watch", "position", "rule", "detail", "study", "subscribe") and code not in self.q:
             # A delisting or missing quote must not make an existing personal record impossible to remove.
             removing = (op == "watch" and x.get("group") == "") or (
                 op == "position" and x.get("qty") in (0, "0")
             )
             table = "watch" if op == "watch" else "positions"
-            if (
-                not removing
-                or not db.connection.execute(f"SELECT 1 FROM {table} WHERE code=?", (code,)).fetchone()
-            ):
+            if removing:
+                if not db.connection.execute(f"SELECT 1 FROM {table} WHERE code=?", (code,)).fetchone():
+                    raise ValueError("请先选择或加载股票")
+            elif not manual:
                 raise ValueError("请先选择或加载股票")
         if op in ("watch", "position", "rule", "subscribe") and code in INDICES:
             raise ValueError("请选择个股")
@@ -748,8 +762,13 @@ class Core:
                         "UPDATE alert_rules26 SET matched=NULL,last='',note='' WHERE code=?", (code,)
                     )
         elif op == "position":
+            if manual and (
+                type(x.get("qty")) not in (float, int, str)
+                or type(x.get("cost")) not in (float, int, str)
+            ):
+                raise ValueError("请填写每股成本和持股数")
             qty = float(x["qty"])
-            if not qty.is_integer() or not 0 <= qty <= 1e9:
+            if not qty.is_integer() or not 0 <= qty <= 1e9 or manual and not qty:
                 raise ValueError("持股数必须是非负整数")
             from . import cockpit35
 

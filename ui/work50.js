@@ -136,11 +136,12 @@
     ${pages===1?'':btn('page','上一页','link',page-1,page<=1)+
       `<input name="to" inputmode="numeric" maxlength="4" value="${page}" autocomplete="off" aria-label="跳至第几页"><small>/ ${pages} 页</small>`+
       '<button type="submit" class="link">跳转</button>'+btn('page','下一页','link',page+1,page>=pages)}</form>`;
+  const personal=r=>!api().live()?'':api().btn('watch',api().starred(r.code)?'编辑':'自选','link','',r.code)+api().btn('position','持仓','link','',r.code);
   const cells=(r,s)=>[
     `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
     ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
-    n(r.peHint),n(r.pbHint),n(r.capYi),r.noTrade?btn('profile','查公告','link',r.code):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
-    btn('profile','查看','link',r.code)
+    n(r.peHint),n(r.pbHint),n(r.capYi),r.noTrade?btn('profile','查公告','link',r.code)+personal(r):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+    btn('profile','查看','link',r.code)+personal(r)
   ];
   function results(s){
     const d=s.data;

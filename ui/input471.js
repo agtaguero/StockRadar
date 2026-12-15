@@ -81,8 +81,11 @@
     return isStock.test(code);
   }
   const strict = el => ['loaded','alerts'].includes(el.dataset.stockInput);
+  const personal=el=>el?.dataset.stockInput==='loaded'&&ui().live()&&['watch','position'].includes(el.form?.dataset.form);
   function selected(el) {
     const code = el.value;
+    if(personal(el)&&code===el.dataset.manualCode50&&market.test(code))
+      return {code,name:el.dataset.manualName50||'待补行情',unpriced50:true};
     return allowed(el.dataset.stockInput, code) && lookup(source(el)).codes.get(code);
   }
 
@@ -149,8 +152,8 @@
     const choices = matches.slice(offset, end).map((q, i) =>
       `<div role="option" id="stk-${offset+i}" data-item="${offset+i}" aria-selected="false"
         aria-posinset="${offset+i+1}" aria-setsize="${matches.length}">
-        <span>${esc(q.name || q.code)}</span><small>${esc(q.code)}</small></div>`);
-    const hint = loading ? '正在检索沪深行情…' : strict(active) ? '未匹配已载入的股票，可换名称、代码或首字母' : '没有匹配，仍可直接输入代码';
+        <span>${esc(q.unpriced50?(q.name?q.name+' · 待补行情':'先按代码记录'):q.name||q.code)}</span><small>${esc(q.code)}</small></div>`);
+    const hint = loading ? '正在检索沪深行情…' : personal(active)?'暂无匹配，可输入沪深股票六位代码后选择记录':strict(active) ? '未匹配已载入的股票，可换名称、代码或首字母' : '没有匹配，仍可直接输入代码';
     menu.innerHTML = `<div id="stock-choices" role="listbox" aria-label="匹配股票">${choices.join('')}</div>` +
       (!matches.length ? `<div class="stock-hint" role="status">${hint}</div>` : '') +
       (matches.length <= pageSize ? '' : `<div class="stock-pages">
@@ -191,10 +194,19 @@
     offset = 0;
     const id=++version;
     clearTimeout(timer);
+    const scope=ui().state().workBadge50?.scope;
     const more=kind==='loaded'&&['watch','rule','position'].includes(el.form?.dataset.form)&&
-      ui().live()&&ui().state().workBadge50?.scope?.count;
+      ui().live()&&(scope?.count||personal(el)&&scope?.listed);
+    const manualChoice=()=>{
+      const code=normalize(query);
+      if(personal(el)&&market.test(code)&&!matches.some(q=>q.code===code)){
+        const name=ui().state().workBadge50?.unpriced?.[code]?.name||'';
+        matches.push({code,name,unpriced50:true});
+      }
+    };
     loading=!!more&&matches.length<pageSize;
     queued=false;
+    if(!loading)manualChoice();
     paint();
     if(loading)timer=setTimeout(async()=>{
       let result;
@@ -204,8 +216,11 @@
       loading=false;
       const seen=new Set(matches.map(q=>q.code));
       for(const q of result?.rows||[]){
-        if(q.price&&!seen.has(q.code))matches.push({...q,cached50:true});
+        if(seen.has(q.code))continue;
+        if(q.price&&!q.preview&&q.quality!=='报价冲突')matches.push({...q,cached50:true});
+        else if(personal(el)&&market.test(q.code))matches.push({code:q.code,name:q.name,unpriced50:true});
       }
+      manualChoice();
       if(queued&&matches.length){choose(0);return;}
       // Do not take a keyboard selection away if the local menu was already in use.
       const y=menu.scrollTop;
@@ -229,6 +244,10 @@
       }catch(err){if(el.isConnected)ui().toast(err.message);return;}
       if(id!==version||composing.has(el)||!el.isConnected||el.value!==original)return;
     }
+    if(q.unpriced50&&personal(el)){
+      el.dataset.manualCode50=q.code;
+      el.dataset.manualName50=q.name||'';
+    }else delete el.dataset.manualCode50;
     el.value = q.code;
     el.dispatchEvent(new Event('input',{bubbles:true}));
     if (!strict(el)) el.dispatchEvent(new Event('change',{bubbles:true}));
@@ -236,7 +255,9 @@
   function validate(el) {
     const q = selected(el);
     if (strict(el)) {
-      el.setCustomValidity(!q && el.value ? '请从候选中选择一只已载入的股票' : '');
+      el.setCustomValidity(!q && el.value ? '请从候选中选择一只股票' : '');
+      const warning=el.form?.querySelector('[data-manual-warning50]');
+      if(warning)warning.hidden=!q?.unpriced50;
       const name = el.parentElement.querySelector('.stock-selected');
       if (name) name.textContent = q?.name || '';
     }
@@ -262,6 +283,7 @@
     const code = normalize(el.value);
     if ((isStock.test(code) || (el.dataset.stockInput==='prefix' && /^\d{1,6}$/.test(code))) &&
         code !== el.value) el.value = code;
+    if(el.value!==el.dataset.manualCode50)delete el.dataset.manualCode50;
     const q = validate(el);
     if (q && el.value === q.code) {
       if (active === el) close();
@@ -283,7 +305,7 @@
     ev.preventDefault();
     el.setAttribute('aria-invalid','true');
     el.focus();
-    ui().toast('请先输入并选定一只已载入的股票');
+    ui().toast(personal(el)?'请选择匹配股票。无报价时请输入六位代码并选中记录项':'请先输入并选定一只已载入的股票');
   }, true);
   document.addEventListener('submit', ev => {
     const el = ev.target.querySelector(selector);

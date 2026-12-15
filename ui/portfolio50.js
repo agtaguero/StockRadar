@@ -4,6 +4,7 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   const size=30;
   const byId=id=>document.getElementById(id);
   const norm=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
+  const pending=code=>state().workBadge50?.unpriced?.[code]||{code,name:'待补行情'};
   const shield=html=>hidden()?'••••':html;
   function filters(wallet){
     const sort=wallet?{base:'按持仓市值',gain:'浮盈从高到低',loss:'浮亏从大到小'}:{base:'默认顺序'};
@@ -21,11 +22,11 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     const term=norm(byId('termPersonal50').value);
     const rows=items.filter(x=>{
       if(!term)return true;
-      const q=quote(x.code);
+      const q=quote(x.code)||pending(x.code);
       return [x.code,q?.name,q?.initials,watch?x.note:''].some(v=>norm(v).includes(term));
     });
     if(mode==='code')rows.sort((a,b)=>a.code.localeCompare(b.code));
-    if(['gain','loss'].includes(mode))rows.sort((a,b)=>(a.gain-b.gain)*(mode==='gain'?-1:1));
+    if(['gain','loss'].includes(mode))rows.sort((a,b)=>!a.q||!b.q?Number(!!b.q)-Number(!!a.q):(a.gain-b.gain)*(mode==='gain'?-1:1));
     if(mode==='up'||mode==='down'){
       rows.sort((x,y)=>{
         const a=quote(x.code),b=quote(y.code);
@@ -42,7 +43,8 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     return {rows:rows.slice((s.at-1)*size,s.at*size),total,count,pager,term};
   }
   const actions=(code,items)=>`<div class="personal-actions50">${items.map(([action,label])=>btn(action,label,'link','',code)).join('')}</div>`;
-  const missing=(code,remove)=>actions(code,[['profile50','补充行情'],[remove,'移除']]);
+  const missing=(code,remove)=>actions(code,[['profile50','补充行情'],
+    ...(state().mode==='live'?[[remove==='clearPos'?'position':'watch','编辑']]:[]),[remove,'移除']]);
   const blank=()=>empty('没有匹配的股票，试试其他名称或代码','<button class="link" type="button" data-personal50="clear">清空筛选</button>');
   function watch(s){
     const group=tab();
@@ -53,7 +55,7 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     ],rows.map(w=>{
       const q=quote(w.code);
       const text=`~<div class="personal-note50" title="${esc(w.note)}">${esc(w.note||'—')}</div>`;
-      if(!q)return row('',[named({code:w.code,name:'待更新'}),tag(w.group),'—','—',text,missing(w.code,'clearWatch')]);
+      if(!q)return row('',[named(pending(w.code)),tag(w.group),tag('待补行情','wait'),'—',text,missing(w.code,'clearWatch')]);
       return row(w.code,[named(q),tag(w.group),fixed(q.price)+clockLabel(q),num(ratio(q)),text,
         actions(w.code,[['profile50','资料'],['planFrom19','计划'],['watch','编辑'],['rule','监测']])+star(w.code)]);
     }));
@@ -61,10 +63,9 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
   }
   function wallet(s){
     const {list,mv,gain,today}=positions();
-    const {rows,count,pager,term}=query(list,s);
     const missingRows=state().positions.filter(p=>!quote(p.code));
-    const noQuotes=missingRows.length?panel(top('待补行情',`<small>${missingRows.length} 只 · 未纳入统计</small>`)+table(
-      ['股票','持股数','成本价','操作'],missingRows.map(p=>row('',[esc(p.code),shield(fixed(p.qty,0)),shield(fixed(p.cost,3)),missing(p.code,'clearPos')])))):'';
+    const {rows,count,pager,term}=query([...list,...missingRows],s);
+    const noQuotes=missingRows.length?`${missingRows.length} 只待补行情，未纳入统计。`:'';
     const message=term?'当前仅筛选持仓明细。上方统计、权重和集中度仍按全部有报价的持仓计算。':
       '当日盈亏按现有股数和昨收估算，未计入日内交易、税费与分红。市值和权重按有报价的持仓计算。';
     const held=!!list.length;
@@ -78,16 +79,17 @@ window.makePortfolio50=({state,quote,positions,hidden,groups,clockLabel,star,tag
     const tools=btn('qualityFrom30','数据质量','link','quality30','positions')+btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0);
     const heading=top('持仓明细',tools,'wallet',count+btn('hide',hidden()?'显示金额':'隐藏金额','link',hidden()?'eyeoff':'eye'));
     const body=rows.length?table(['股票名称','股数','成本价','最新价','市值占比','浮盈亏','盈亏率','操作'],
-      rows.map(p=>row(p.code,[named(p.q),shield(fixed(p.qty,0)),shield(fixed(p.cost,3)),fixed(p.q.price)+clockLabel(p.q),
+      rows.map(p=>!p.q?row('',[named(pending(p.code)),shield(fixed(p.qty,0)),shield(fixed(p.cost,3)),
+        tag('待补行情','wait'),'—','—','—',missing(p.code,'clearPos')]):row(p.code,[named(p.q),shield(fixed(p.qty,0)),shield(fixed(p.cost,3)),fixed(p.q.price)+clockLabel(p.q),
         shield(fixed(p.mv/mv*100)+'%'),shield(num(p.gain,false)),shield(num((p.q.price/p.cost-1)*100)),
         actions(p.code,[['position','编辑'],['profile50','资料'],['rule','监测'],['planFrom19','计划']])]))):
-      term?blank():empty(noQuotes?'暂时没有能核价的持仓':'尚未录入持仓',btn('position','添加持仓','link','add'));
+      term?blank():empty('尚未录入持仓',btn('position','添加持仓','link','add'));
     const concentration=held&&!hidden()?panel(top('集中度观察',list.length>8?'<small>按市值展示前 8 只</small>':'')+
       `<div class="pad stack">${list.slice(0,8).map(p=>`<div class="flex">
         <span class="personal-label50">${esc(p.q.name)}</span><div class="meter"><i style="width:${100*p.mv/mv}%"></i></div>
         ${p.mv/mv>.35?tag('超过 35%','wait'):''} ${fixed(p.mv/mv*100)}%</div>`).join('')}</div>`):'';
-    return values+warn((stale?stale+' 只估值使用较早报价，请核对时间。':'')+message)+
-      panel(heading+body+pager,'personal-panel50')+noQuotes+concentration;
+    return values+warn(noQuotes+(stale?stale+' 只估值使用较早报价，请核对时间。':'')+message)+
+      panel(heading+body+pager,'personal-panel50')+concentration;
   }
   function paint(page){
     const main=byId('main'), walletPage=page==='wallet',mode=state().mode;

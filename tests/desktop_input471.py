@@ -310,8 +310,10 @@ check(ruleCard.innerText.includes('0 条匹配动态')&&!ruleCard.querySelector(
 key(monitor,'Escape');check(!monitor.value&&ruleCard.querySelector('.alert'),'restore alerts');
 edit(account,'平安');posCard.querySelector('[data-clear-home]').click();
 check(!account.value&&!posCard.innerText.includes('匹配持仓市值'),'restore total');
+const beforeMissing=posCard.querySelector('.balance .value').innerText;
 await probe('unquoted');
-check(posCard.innerText.includes('部分持仓没有报价')&&!posCard.querySelector('.balance'),'missing quote must not distort total');
+check(posCard.innerText.includes('另有 1 只待补行情')&&posCard.querySelector('.balance .value').innerText===beforeMissing,
+  'exclude only the unquoted holding and label the subtotal');
 edit(monitor,'筛选');RadarUI.navigate('wallet');RadarUI.navigate('home');
 check(!search('rule').value&&!search('position').value,'discard local queries after navigation');
 edit(search('rule'),'平安银行');

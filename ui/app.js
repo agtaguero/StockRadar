@@ -488,8 +488,9 @@
       today
     } = holdings(positions);
     if (!positions.length) return empty('输入股票可录入手工持仓，查看市值和浮动盈亏');
-    if (positions.length!==list.length) return empty('部分持仓没有报价，请先刷新行情');
-    return `<div class="balance"><div class="flex smallGap"><small>${filtered?'匹配持仓市值':'持仓市值'}（元）</small>${btn('hide',icon(hideBalance?'eyeoff':'eye',15),'dim')}</div>
+    if (!list.length) return empty(positions.length+' 只持仓待补行情，暂不估值',btn('nav','查看持仓','link','','wallet'));
+    const pending=positions.length-list.length;
+    return `<div class="balance">${pending?tag(list.length+' 只已估值，另有 '+pending+' 只待补行情','wait'):''}<div class="flex smallGap"><small>${filtered?'匹配持仓市值':'持仓市值'}（元）</small>${btn('hide',icon(hideBalance?'eyeoff':'eye',15),'dim')}</div>
  <div class="value num">${hideBalance?'••••••':fixed(mv)}</div>
  <div class="split"><div><small>当日盈亏</small><h3>${hideBalance?'••••':num(today,false)}</h3></div><div><small>累计浮盈亏</small><h3>${hideBalance?'••••':num(gain,false)}</h3></div></div>
  <div class="scalebar">${list.map((p,i)=>`<i style="width:${p.mv/mv*100}%;background:${palette[i%6]}"></i>`).join('')}</div>
@@ -536,7 +537,7 @@
   function homeFollow(scope){
     const list=D.watch.filter(w=>w.group!=='黑名单');
     const liquid=!list.length&&scope?.liquid?.length;
-    const data=liquid?scope.liquid:list.slice(0,5).map(w=>Q[w.code]||{code:w.code,name:'待更新'});
+    const data=liquid?scope.liquid:list.slice(0,5).map(w=>Q[w.code]||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'});
     const title=liquid?'成交活跃':'我的自选';
     const tools=(stocks.length?btn('homeSwitch50','板块热度','more','','heat'):'')+
       btn('watch','添加自选','more','add')+more('star',liquid?'我的自选':'查看全部');
@@ -544,7 +545,7 @@
     return top(title,tools,liquid?'market50':'star',info)+(!data.length?empty('加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
       table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点','操作'],data.map(q=>row(Q[q.code]?q.code:'',[
         window.Work50.name(q),fixed(q.price),q.price?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?clockLabel(q):'—',
-        liquid?window.Work50.watch(q.code):btn('profile50','资料','link','',q.code)+(q.price?'　'+btn('rule','监测','link','',q.code):'')
+        liquid?window.Work50.watch(q.code):btn('profile50','资料','link','',q.code)+(q.price?'　'+btn('rule','监测','link','',q.code):'　'+btn('watch','编辑','link','',q.code))
       ]))));
   }
 
@@ -576,7 +577,7 @@
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
       $('homeIntro471').innerHTML=opening ? opening+calendarHint : calendarHint+warn(notice)+window.DeskPrefs50.empty();
       $('homePicks471').replaceChildren();
-      $('homeHeat471').replaceChildren();
+      $('homeHeat471').innerHTML=homeFollow(null);
     } else {
       const intro=live()||D.preferences35?.guide41?'':panel(
         '<div><h3>先试一次看盘与复盘</h3><small>当前是合成行情。切换联网后，可以按交易日自动复盘，或开设独立的云端模拟账户。</small></div>'+
@@ -958,8 +959,10 @@
   }
 
   function editor(op, code, rule, inline = false) {
-    if(!stocks.length&&!D.workBadge50?.scope?.count)return toast('当前没有股票，请先在沪深行情更新全市场或在顶部输入代码查询');
-    const q = Q[code];
+    const manual=live()&&['watch','position'].includes(op);
+    if(!manual&&!stocks.length&&!D.workBadge50?.scope?.count)return toast('当前没有股票，请先在沪深行情更新全市场或在顶部输入代码查询');
+    const pending=manual&&!!code&&!Q[code]&&StockInput.marketCode(code);
+    const q = Q[code]||(pending?(D.workBadge50?.unpriced?.[code]||{code,name:'待补行情'}):null);
     if (code && !q) return toast('当前未载入这只股票，请先刷新行情');
     const p = D.positions.find(p => p.code === code), w = starred(code);
     let title, body;
@@ -975,7 +978,7 @@
           `<input name="cost" type="number" min="0.0001" max="1000000000" step="any" required value="${p?.cost??q?.price??''}">`
           ) +
         field('持股数量（股）',
-          `<input name="qty" type="number" min="1" max="1000000000" step="1" required value="${p?.qty??100}">`) +
+          `<input name="qty" type="number" min="1" max="1000000000" step="1" required value="${p?.qty??(pending?'':100)}">`) +
         '<small>保存后将替换该股票原有持仓，盈亏根据最新报价估算。</small>';
     } else {
       title = rule ? '编辑监测' : '添加监测';
@@ -992,16 +995,24 @@
       'watch' && w ? btn('clearWatch', '移除自选', 'danger', '', code) : '';
     const picker = code ?
       `<div class="line">${named(q)}<strong>${fixed(q.price)}</strong></div><input type="hidden" name="code" value="${q.code}">` :
-      field('股票', StockInput.field(''));
-    if (inline) return `<form data-form="${op}" data-inline-home>
+      field('股票', StockInput.field(''))+(manual&&!stocks.length?'<small>暂无报价也可以输入沪深六位代码，从候选中选定后记录。</small>':'');
+    const caution=manual?`${pending?`<input type="hidden" name="manualCode50" value="${q.code}">`:''}<small class="gold" data-manual-warning50 ${pending?'':'hidden'}>请核对代码，刷新时将查询行情。${op==='position'?'暂不计入市值和盈亏。':'暂不显示价格。'}</small>`:'';
+    if (inline&&!pending) return `<form data-form="${op}" data-inline-home>
       <div class="home-stock"><strong>${esc(q.name)}</strong><small>${q.code}</small><span>${title}</span></div>
       <input type="hidden" name="code" value="${q.code}">${body}
       <div class="btns"><button type="button" class="btn" data-cancel-home>取消</button>
         <button type="submit" class="primary">保存</button></div></form>`;
     modal(title,
-      `<form data-form="${op}">${rule?`<input type="hidden" name="id" value="${rule.id}">`:''}${picker}${body}<div class="btns">${removal}<div class="grow"></div><button type="button" data-a="close" class="btn">取消</button><button class="primary">保存</button></div></form>`
+      `<form data-form="${op}">${rule?`<input type="hidden" name="id" value="${rule.id}">`:''}${picker}${caution}${body}<div class="btns">${removal}<div class="grow"></div><button type="button" data-a="close" class="btn">取消</button><button class="primary">保存</button></div></form>`
       );
     StockInput.focus($('overlay').querySelector('[data-stock-input]'));
+    if(pending&&!D.workBadge50?.unpriced?.[code]&&D.workBadge50?.scope?.listed){
+      const label=$('overlay').querySelector('.stockname');
+      call('market50',{term:code}).then(result=>{
+        const item=result.rows.find(row=>row.code===code);
+        if(item?.name&&label?.isConnected)label.textContent=item.name;
+      }).catch(()=>{}); // Keep the code if the local catalogue changes during editing.
+    }
   }
 
   function popup(rect, body, width = 245) {
@@ -1342,6 +1353,8 @@
       op = f.dataset.form,
       params = Object.fromEntries(new FormData(f));
     if (f.hasAttribute('data-inline-home')) return homeCards.save(f,params);
+    const selected=f.querySelector('[data-stock-input]')?.dataset.manualCode50;
+    if(selected&&selected===params.code)params.manualCode50=selected;
     try {
       if(op==='rule'&&params.id)params.id=Number(params.id);
       if(op==='watch18') {
@@ -1363,7 +1376,7 @@
       }
       const res = await call(op, params);
       closeModal();
-      update(res, '已保存');
+      update(res,params.manualCode50&&!res.quotes.some(q=>q.code===params.code)?'已记录，待补行情':'已保存');
     } catch (err) {
       toast(err.message)
     }
@@ -1394,7 +1407,7 @@
     if (!f) return;
     const field = e.target.name;
     if (field === 'code' && e.target.dataset.stockInput) {
-      if (!Q[e.target.value] || e.target.dataset.linked===e.target.value) return;
+      if ((!Q[e.target.value] && e.target.dataset.manualCode50!==e.target.value) || e.target.dataset.linked===e.target.value) return;
       e.target.dataset.linked = e.target.value;
     }
     if (f.dataset.form==='watch18' && ['code','strategy'].includes(field)) {
@@ -1407,8 +1420,9 @@
     }
     if (field === 'code' && f.dataset.form === 'position') {
       const p = D.positions.find(p => p.code === e.target.value);
-      f.elements.cost.value = p?.cost ?? Q[e.target.value].price;
-      f.elements.qty.value = p?.qty ?? 100;
+      const q=Q[e.target.value];
+      f.elements.cost.value = p?.cost ?? q?.price ?? '';
+      f.elements.qty.value = p?.qty ?? (q?100:'');
     }
     if (field === 'code' && f.dataset.form === 'watch') {
       const w = starred(e.target.value);
@@ -1510,10 +1524,11 @@
         if(document.activeElement===$('query')&&$('popup').firstElementChild&&
             (wasBusy!==!!msg.workBadge50.progress?.wide50||['listing','wide50','cache50','close50','reports50','studyBars50','expand50'].includes(msg.workChanged50)))search();
       }
+      if(!msg.state&&['star','wallet'].includes(page)&&['listing','cache50','wide50'].includes(msg.workChanged50))portfolio.paint(page);
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){
         window.Work50.refreshHome(D);
-        if(['cache50','wide50','close50'].includes(msg.workChanged50))home();
+        if(['listing','cache50','wide50','close50'].includes(msg.workChanged50))home();
       }
       if(typeof msg.quantBadge47==='string'&&D.quantBadge47!==msg.quantBadge47){
         D.quantBadge47=msg.quantBadge47;
