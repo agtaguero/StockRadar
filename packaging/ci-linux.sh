@@ -16,7 +16,7 @@ case "${1:-test}" in
     for resolution in 1024x720 1440x960; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
       for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 \
-          manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 example50 dailysetup50 \
+          manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 example50 repeat50 dailysetup50 \
           history50 ideas50 ratings50 dense50 practice50 basket50 press50 return50 runtime50 preview50 expand50 personal50 \
           marks50 entries50 replay23 language29; do
         "$python" -B "tests/desktop_${page}.py"

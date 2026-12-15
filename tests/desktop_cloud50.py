@@ -497,6 +497,17 @@ await act('compare');check(visible().includes('判断前报价')&&visible().incl
 await shot('compare');await act('back');await act('export');
 await act('archives');check(visible().includes('最大回撤')&&visible().includes('5 日结算'),'history comparison');
 await shot('history');
+await act('study');
+check(q('main .c50-study')&&visible().includes('采样不足'),'partial day visibly excluded');
+await act('reuse');
+check(q('[name=strictCoverage]').checked&&q('[name=priceReview]').checked&&q('[name=rebalance]').checked===staged,'authorized parameters cloned');
+check(q('[name=outputLimit]').value==='4096'&&q('[name=requestGap]').value==='15','limits copied');
+await submit('preview');
+check(!q('[name=costs]').checked&&q('main [type=submit]').disabled,'no authorization copied');
+check(visible().includes('2026-12-21')&&!visible().includes('2026-12-14'),'fresh dates');
+await act('cancel');await act('defaults');
+check(!q('[name=priceReview]').checked&&!q('[name=strictCoverage]').checked,'default restored');
+await act('round','1');
 await act('create');await submit('preview');enter('costs',true);await submit('consent');
 await act('askEnd');await act('end');check(visible().includes('提前结束报告'),'early finish');
 await act('archives');await act('round','1');check(visible().includes('五日复盘'),'previous week');

@@ -13,6 +13,7 @@ from . import (
     lots50,
     mood,
     pilot50,
+    repeat50,
     score50,
     session47,
     trace50,
@@ -71,6 +72,7 @@ def new(config, model, t, *, full=False):
     s = dict(
         config=cfg,
         model=model,
+        terms=repeat50.signature(model, cfg),
         dates=dates,
         book=ledger47.new(cfg["capital"] * 100),
         status="running",

@@ -2,7 +2,7 @@
 
 import json
 
-from . import contrast50, impact50, lots50, paper50, pilot50, score50, trace50
+from . import contrast50, impact50, lots50, paper50, pilot50, repeat50, score50, trace50
 from .market50 import dump
 
 
@@ -70,9 +70,12 @@ def save(db, s):
                 "INSERT INTO experiments50(revision,status,first,last,pnl,body) VALUES(1,?,?,?,?,?)",
                 (s["status"], s["dates"][0], s["dates"][-1], pnl, body),
             ).lastrowid
+        score = score50.compact(s, result)
+        if study := repeat50.compact(s, result):
+            score["repeat"] = study
         db.execute(
             "INSERT OR REPLACE INTO scores50(owner,summary) VALUES(?,?)",
-            (key, dump(score50.compact(s, result))),
+            (key, dump(score)),
         )
         for e in s.get("_events", []):
             n = e.get("number") or e.get("order", {}).get("number") or e.get("trade", {}).get("decision")
@@ -85,6 +88,10 @@ def save(db, s):
     return s
 
 
+def same_plan(db, key):
+    return repeat50.compare(db, _id(key))
+
+
 def sessions(db, page=1):
     total = db.execute("SELECT count(*) FROM experiments50").fetchone()[0]
     at = min(_id(page), max(1, (total + 19) // 20))
@@ -92,7 +99,7 @@ def sessions(db, page=1):
         total=total,
         page=at,
         rows=[
-            dict(id=i, status=status, first=a, last=b, pnl=pnl, **json.loads(summary or "{}"))
+            dict(id=i, status=status, first=a, last=b, pnl=pnl, **repeat50.visible(summary))
             for i, status, a, b, pnl, summary in db.execute(
                 """SELECT id,status,first,last,pnl,summary FROM experiments50
                    LEFT JOIN scores50 ON scores50.owner=experiments50.id ORDER BY id DESC LIMIT 20 OFFSET ?""",

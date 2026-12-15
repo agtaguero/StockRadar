@@ -49,6 +49,7 @@ OPERATIONS = {
     "controlCloud50",
     "evidence50",
     "cloudHistory50",
+    "samePlan50",
     "exampleReport50",
     "screenCheck50",
 }
@@ -606,6 +607,8 @@ class Desk:
             return example50.show()
         if op == "cloud50":
             return self.page(x)
+        if op == "samePlan50":
+            return audit50.same_plan(self.db, x.get("id"))
         if op == "cloudHistory50":
             return audit50.sessions(self.db, x.get("page", 1))
         if op == "screenCheck50":
