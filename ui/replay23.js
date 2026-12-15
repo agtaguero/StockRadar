@@ -33,7 +33,7 @@
     window.leaveReplay23();
     root()?.replaceChildren();
     state={home:null,game:null,error:'',busy:false,limit:60,confirm:false,
-      form:{source:'random',code:'',days:10,cash:100000,start:'',end:'',fixed:false},qty:100,reason:''};
+      slot:0,orders:[],form:{source:'random',code:'',size:1,days:10,cash:100000,start:'',end:'',fixed:false},qty:100,reason:''};
   };
   window.resetReplay23();
   StockInput.register('replay',()=>state.home?.stocks||[]);
@@ -43,6 +43,7 @@
     if(!h||h.demo)return;
     const list=p.source==='watch'?h.watch:h.stocks;
     const need=h.warmup+Math.max(0,Number(p.days)||0);
+    if(p.size>1)return Basket50.coverage(p,list,need);
     const one=p.source==='stock',code=p.code.normalize('NFKC').trim();
     const c=one?list.find(r=>r.code===code):null;
     const enough=one?Number((c?.count||0)>=need):list.reduce((n,r)=>n+Number(r.count>=need),0);
@@ -51,7 +52,7 @@
   }
   function setup(){
     const {home:h,form:p}=state;
-    const chosen=p.source==='stock';
+    const chosen=p.source==='stock',multi=p.size>1;
     const group=(op,selected,choices)=>`<div class="seg">${choices.map(([k,label])=>
       act(op,label,k===selected?'on':'',k)).join('')}</div>`;
     const source=group('source',p.source,[['random','随机盲盘'],['watch','我的自选'],['stock','指定股票']]);
@@ -64,7 +65,7 @@
     return `<section class="panel rp-setup"><div class="rp-guide">
         <span class="rp-eyebrow">${icon('eyeoff')} K 线盲盘训练</span>
         <h2>只看当下，逐日决策</h2>
-        <p>隐藏股票身份、交易日期和后续行情。用独立虚拟资金，检验自己的买卖判断。</p>
+        <p>隐藏股票身份、交易日期和后续行情。${multi?'切换标的 K 线，决定持有哪几只、如何分配资金，观察换仓的影响。':'用独立虚拟资金练习买卖。选 2 至 5 只还可以练组合换仓。'}</p>
         <ol><li><b>看盘</b> 从 ${fmt(h.warmup,0)} 根已收盘日线开始，看量价与均线。</li>
           <li><b>决策</b> 记录理由，按次日开盘模拟撮合，计入费用和滑点。</li>
           <li><b>复盘</b> 揭晓标的，对比买入持有收益，回看每笔交易，换个决策再练。</li></ol>
@@ -72,7 +73,10 @@
       </div>
       <form id="rpSetup" autocomplete="off">
         <div class="line"><h2>新建训练</h2>${source}</div>
-        ${chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
+        <div class="line"><span>练习规模</span>
+          ${group('sizeMode',p.size,[[1,'单股'],[2,'2 只'],[3,'3 只'],[4,'4 只'],[5,'5 只']])}</div>
+        ${multi?' <small>组合训练 · 同一段行情共用一笔本金，练习选股、分仓和换仓。开局后随机排列，按字母标记。</small>':''}
+        ${chosen&&multi?Basket50.entry(p):chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
           `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}
         <div class="line"><label for="rpDays">交易日数</label>
           ${group('preset',Number(p.days),[[10,'短线 · 10 日'],[60,'波段 · 60 日']])}
@@ -83,7 +87,7 @@
           <input name="start" type="date" aria-label="最早交易日" value="${esc(p.start)}" ${p.fixed?'required':''}> 至
           <input name="end" type="date" aria-label="最晚交易日" value="${esc(p.end)}"></div></div>
         ${h.demo?`<button class="primary" type="submit" ${!chosen&&!count?'disabled':''}>开始训练 ${icon('right')}</button>`:
-          `<div class="rp-source50"><small>本局需要 <b id="rpNeed50">${need()}</b> 根连续有效日线，含 ${h.warmup} 根预热。</small>
+          `<div class="rp-source50"><small>${multi?'每只需要':'本局需要'} <b id="rpNeed50">${need()}</b> 根连续有效日线，含 ${h.warmup} 根预热。</small>
             <small><span id="rpCoverage50">${available.caption}</span>开局时另核对区间和连续性。</small>
             <div><button class="${available.enough?'primary':'btn'}" type="submit" ${!available.enough?'disabled':''}>用本地日线开始</button>
             ${act('online','联网取历史并开局',available.enough?'btn':'primary')}</div>
@@ -98,7 +102,7 @@
     return `<section class="panel">${caption('record','训练记录',act('refresh',icon('refresh',14)+' 刷新'))}
       ${h.history.map(g=>`<div class="rp-history">
         <span>${ui().tag(g.finished?'已结算':'进行中',g.finished?'':'good')}　#${esc(g.id)}${g.original?`<small>重练自 #${g.original}</small>`:''}</span>
-        <span>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',14)+' 匿名标的'}
+        <span>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',14)+(g.size?' 匿名组合 · '+g.size+' 只':' 匿名标的')}
           <small>${g.finished?esc(g.start)+' 至 '+esc(g.end):'结算后揭晓'}</small></span>
         <div>${fmt(g.step,0)} / ${fmt(g.days,0)} 日${meter(g.step*100/g.days)}</div>
         <span>${pct(g.returnPct)}<small>训练收益</small></span>
@@ -125,7 +129,7 @@
     disposeChart?.();
     const canvas=$('rpChart');
     if(!canvas||!state.game)return;
-    const g=state.game, all=g.bars;
+    const g=Basket50.focus(state.game,state.slot), all=g.bars;
     const bars=all.slice(-state.limit), offset=all.length-bars.length;
     const ma=palette.map(([n,color])=>{
       let sum=0;
@@ -294,6 +298,7 @@
   }
   function decide(g){
     const position=g.equity>0?100*(g.equity-g.cash)/g.equity:0;
+    if(g.assets)return Basket50.account(state,position,drawdown(g));
     return `<section class="panel rp-side">
       <div class="line"><small>总资产（元）</small>${pct(g.returnPct)}</div>
       <strong class="rp-price num">${fmt(g.equity)}</strong>
@@ -322,17 +327,17 @@
       ${path('benchmarkPct','#ffbd55')}${path('returnPct','#659fff')}</svg>`;
   }
   function settlement(g){
-    const rejected=g.decisions.filter(d=>d.fill&&!d.fill.ok).length;
-    const fills=g.decisions.filter(d=>d.fill?.ok).length;
+    const rejected=g.assets?g.lesson.missed:g.decisions.filter(d=>d.fill&&!d.fill.ok).length;
+    const fills=g.assets?g.lesson.filled:g.decisions.filter(d=>d.fill?.ok).length;
     return `<section class="panel rp-side">
         <div class="line"><h2>结算复盘</h2>${ui().tag(g.step<g.days?'提前结束':'已完成','good')}</div>
         <div class="line rp-result"><small>累计盈亏（元）</small><b class="${tone(g.pnl)}">${fmt(g.pnl)}</b></div>
         ${fields([['期末资产',fmt(g.equity)],['最大回撤',drawdown(g)],['交易费用',fmt(g.fees)],['滑点成本',fmt(g.slippage)]])}
         <div class="line"><span class="blue">训练收益</span>${pct(g.returnPct)}</div>
-        <div class="line"><span class="gold">买入持有</span>${pct(g.benchmarkPct)}</div>
+        <div class="line"><span class="gold">${g.assets?'等权持有':'买入持有'}</span>${pct(g.benchmarkPct)}</div>
         ${curve(g)}
         <div class="line"><b>超额收益</b>${pct(g.excessPct)}</div>
-        <small>基准按首日开盘买入、末日收盘估值，不计费用。剩余 ${fmt(g.shares,0)} 股按收盘价计值。</small>
+        <small>基准按首日开盘${g.assets?'等额':''}买入，末日收盘估值，不计费用。${g.assets?'组合内未卖出股票':`剩余 ${fmt(g.shares,0)} 股`}按收盘价计值。</small>
         <p>成交 ${fills} 笔，未成交 ${rejected} 笔。${rejected?'请核对下方未成交原因。':fills?'回看买卖点，核对决策理由与实际执行。':'本局全程空仓，可对照基准回看观望时机。'}</p>
         ${act('restart','同一段重练','primary','1')}${act('home','选择其他行情','link')}</section>`;
   }
@@ -357,7 +362,7 @@
     const last=g.decisions.at(-1);
     return `<div class="rp-title">
         ${act('home',icon('undo')+' 训练记录','btn')}
-        <h2>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',18)+' 匿名标的'} <small>#${esc(g.id)}</small></h2>
+        <h2>${g.finished?esc(g.name)+' '+esc(g.code):icon('eyeoff',18)+(g.assets?' 匿名组合 · '+g.size+' 只':' 匿名标的')} <small>#${esc(g.id)}</small></h2>
         ${g.finished?`<small>${esc(g.start)} 至 ${esc(g.end)}</small>`:ui().tag(g.demo?'模拟数据':g.online?'历史快照':'本地日线')}
         <div class="grow"></div>
         <span>已完成 <b>${fmt(g.step,0)} / ${fmt(g.days,0)}</b> 日</span>${meter(g.step*100/g.days)}
@@ -365,12 +370,14 @@
       </div>
       ${state.confirm?`<div class="notice line">按当前收盘估值结算，之后无法继续本局。${act('cancel','取消','btn')}${act('confirm','确认结算','primary')}</div>`:''}
       ${g.original&&!g.finished?`<div class="rp-last">同段练习 · 从原局 #${g.original} 的第 ${g.restart} 天重练，之前的操作已保留。结算后显示对照。</div>`:''}
-      <div class="rp-grid">${chart(g)}${g.finished?settlement(g):decide(g)}</div>
-      ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${actions[last.action]}　${fillText(last)}</div>`:''}
+      ${g.assets?Basket50.tabs(g,state.slot):''}
+      <div class="rp-grid ${g.assets?'rp-basket50':''}">${chart(Basket50.focus(g,state.slot))}${g.finished?settlement(g):decide(g)}</div>
+      ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${g.assets?Basket50.feedback(last):`${actions[last.action]}　${fillText(last)}`}</div>`:''}
       ${g.finished&&g.download?`<div class="rp-last rp-proof50"><b>历史快照 · ${esc(g.download.source)}</b>　${esc(g.download.asof)} 取得 · ${esc(g.download.scope)}
         <small>本局使用未复权历史日线，可能存在未标记的除权或分红。${g.download.verified?'':'部分年份缺已核验假期表，交易日按工作日估算。'}对照重练沿用本局快照。</small></div>`:''}
-      ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(g)}
-      ${log(g)}`;
+      ${g.assets&&g.finished?Basket50.parts(g):''}
+      ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(Basket50.focus(g,state.slot))}
+      ${g.assets?Basket50.log(g):log(g)}`;
   }
   function markup(){
     if(state.preparing)return `<section class="panel rp-preparing50"><h2>准备训练行情</h2>
@@ -418,8 +425,10 @@
         if(args.before)result.history=s.home.history.concat(result.history);
         s.home=result;s.game=null;
       }else{
-        if(s.game?.id!==result.id){s.qty=100;s.limit=60;s.reason='';}
-        if(op==='replayStep')s.reason='';
+        const fresh=s.game?.id!==result.id;
+        if(fresh){s.slot=0;s.qty=100;s.limit=60;s.reason='';}
+        if(result.assets&&(fresh||s.game?.step!==result.step))s.orders=Basket50.blank(result);
+        if(op==='replayStep'||op==='replayOrders50')s.reason='';
         if(result.finished)s.limit=0;
         s.game=result;
       }
@@ -470,7 +479,7 @@
       state.form[el.name]=el.type==='checkbox'?el.checked:el.value;
       if(el.name==='fixed')el.form.elements.start.required=el.checked;
       if(el.name==='days'&&$('rpNeed50'))$('rpNeed50').textContent=state.home.warmup+Math.max(0,Number(el.value)||0);
-      if(['code','days'].includes(el.name)&&$('rpCoverage50')){
+      if((['code','days'].includes(el.name)||el.name.startsWith('pick'))&&$('rpCoverage50')){
         const {enough,caption}=coverage();
         const local=el.form.querySelector('[type=submit]'),online=el.form.querySelector('[data-rp23=online]');
         $('rpCoverage50').textContent=caption;
@@ -479,6 +488,7 @@
       if(el.name==='days')root().querySelectorAll('[data-rp23=preset]').forEach(
         b=>b.classList.toggle('on',Number(el.value)===Number(b.dataset.val)));
     }
+    if(state.game?.assets)Basket50.input(state,el);
     if(el.id==='rpReason')state.reason=el.value;
     if(el.id==='rpQty'){state.qty=el.value;$('rpEstimate').textContent=estimate(state.game);}
   });
@@ -487,8 +497,18 @@
     if(!form||s.busy||s.preparing||!form.reportValidity()||(!network&&form.querySelector('[type=submit]').disabled))return;
     const {days,cash,code,start,end}=Object.fromEntries(new FormData(form));
     const source=s.form.source;
-    const plan={days:Number(days),cash:Number(cash),code:source==='stock'?code.normalize('NFKC').trim():'',
+    const size=s.form.size;
+    const plan={days:Number(days),cash:Number(cash),code:source==='stock'&&size===1?code.normalize('NFKC').trim():'',
       watch:source==='watch',start,end,fixed:form.elements.fixed.checked};
+    if(size>1){
+      plan.size=size;
+      if(source==='stock'){
+        plan.codes=Basket50.codes(s.form);
+        if(new Set(plan.codes).size!==size){
+          s.error='请为每个标的选择不同的股票代码';render();$('main').scrollTop=0;return;
+        }
+      }
+    }
     if(s.home.demo)return request('replayStart',plan);
     const task=++serial;
     Object.assign(s,{preparing:task,error:'',progress:network?'正在请求公开历史行情…':'正在核对本地日线…'});
@@ -517,6 +537,24 @@
       }
       case 'restart':return request('replayBranch50',{id:g.id,day:Number(val)});
       case 'source':state.form.source=val;render();return;
+      case 'sizeMode':{
+        const p=state.form;
+        if(p.size===1&&!p.pick0)p.pick0=p.code;
+        p.size=Number(val);
+        if(p.size===1&&!p.code)p.code=p.pick0;
+        render();return;
+      }
+      case 'slot':{
+        state.slot=Number(val);render();
+        const strip=root().querySelector('.rp-pool50');
+        if(strip.getBoundingClientRect().top<$('main').getBoundingClientRect().top)$('main').scrollTop=0;
+        return;
+      }
+      case 'allocate':return Basket50.change(state,Number(val),true);
+      case 'orders':{
+        if(!Basket50.valid())return;
+        return request('replayOrders50',{id:g.id,step:g.step,orders:Basket50.orders(state),reason:$('rpReason').value.trim()});
+      }
       case 'preset':state.form.days=Number(val);render();return;
       case 'refresh':return request(g?'replayGet':'replayHome',g?{id:g.id}:{});
       case 'home':return request('replayHome');

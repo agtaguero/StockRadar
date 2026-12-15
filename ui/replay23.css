@@ -124,3 +124,79 @@
 .rp-proof50 { display:block; line-height:1.8 }
 .rp-preparing50 { padding:24px; gap:14px }
 .rp-preparing50 p { color:#aacfff }
+
+/* Multi-stock practice keeps the chart and one combined ticket in view. */
+.rp-picks50 { display:grid; grid-template-columns:repeat(auto-fit,minmax(102px,1fr)); gap:8px }
+.rp-picks50 input { width:100%; min-width:0 }
+.rp-pool50 { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:9px }
+.rp-pool50 button {
+  display:grid; grid-template-columns:repeat(2,minmax(0,auto)); gap:5px 9px; justify-content:space-between;
+  align-items:center; padding:11px 15px; text-align:left; background:#131f30; border:1px solid #243750;
+  font-size:13px; border-radius:9px; color:#d8e5f9; white-space:normal; overflow-wrap:anywhere;
+}
+.rp-pool50 button:hover { background:#192c45; border-color:#45648d }
+.rp-pool50 button.selected { border-color:#5598f4; background:#1a3558; color:#fff }
+.rp-pool50 strong { font-size:14px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.rp-pool50 small { color:#a4bcdc }
+.rp-pool50 button> :nth-child(2n) { text-align:right }
+.rp-pool50 button>span { white-space:nowrap }
+.rp-pool50:has(button:nth-child(4)) button { padding-inline:10px; gap:5px }
+.rp-ticket50 { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:12px }
+.rp-row50 { display:grid; grid-template-columns:24px minmax(74px,1fr) minmax(82px,1.25fr) 34px; gap:6px; align-items:center }
+.rp-row50 input,.rp-row50 select { width:100%; min-width:0; padding:6px 8px }
+.rp-row50 input:disabled { background:#141f2e; opacity:.65 }
+.rp-row50 button { padding:3px 0; font-size:12px }
+.rp-row50 button:first-child { font-size:14px; font-weight:600 }
+.rp-row50 .buy { color:#ff7b87 }
+.rp-row50 .sell { color:#4ddaac }
+.rp-ticket50 textarea { width:100%; min-width:0; min-height:44px; resize:vertical }
+.rp-ticket50 small { line-height:1.5 }
+.rp-log50 { display:grid; grid-template-columns:1fr 2fr 2.5fr; gap:12px; border-top:1px solid var(--line); padding:14px 0; font-size:13px; overflow-wrap:anywhere }
+.rp-log50 small { display:block; margin-top:3px }
+.rp-log50>div>div+div { margin-top:7px }
+@media(max-width:1490px) {
+  .rp-pool50:has(button:nth-child(4)) button { grid-template-columns:minmax(0,1fr); gap:2px }
+  .rp-pool50:has(button:nth-child(4)) button> :nth-child(2n) { text-align:left }
+}
+@media(max-width:1100px) {
+  .rp-pool50 button { padding:8px; gap:5px; font-size:12px }
+  .rp-pool50 { gap:6px }
+  .rp-pool50 strong { font-size:13px }
+}
+@media(max-height:820px) {
+  .rp-ticket50 { gap:5px; padding-top:7px }
+  .rp-row50 select,.rp-row50 input,.rp-ticket50 textarea { padding:5px 7px }
+  .rp-pool50 button { padding-block:6px }
+  .rp-basket50 .rp-side { gap:5px }
+}
+
+.rp-funds50 { display:grid; gap:9px }
+.rp-funds50 strong { font-size:clamp(18px,1.6vw,24px) }
+.rp-funds50 small b { color:#e3efff; font-weight:500 }
+.rp-funds50 .line:first-child>span { font-weight:600 }
+.rp-basket50 .rp-active50 { justify-content:flex-start; gap:var(--rp-pad) }
+@media(max-height:850px) {
+  .rp-basket50 .rp-active50 { gap:7px; padding-block:10px }
+  .rp-basket50 .rp-funds50 { gap:5px }
+  .rp-basket50 .rp-ticket50 { gap:5px; padding-top:6px }
+  .rp-ticket50 textarea { height:42px; min-height:42px }
+  .rp-ticket50 .primary { padding-block:7px }
+  .rp-row50 select,.rp-row50 input { height:29px; line-height:18px; padding:3px 6px }
+}
+
+.rp-pool50.active button, .rp-pool50.active:has(button:nth-child(4)) button {
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 8px;
+  grid-template-areas:"name name" "price graph" "hint graph";
+}
+.rp-pool50.active button strong { grid-area:name }
+.rp-pool50.active button>span { grid-area:price; text-align:left }
+.rp-pool50.active button>small:first-of-type { grid-area:hint }
+.rp-pool50.active button>small:last-of-type {
+  grid-area:name; max-width:calc(100% - 50px); margin-left:auto; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
+}
+.rp-trend50 { grid-area:graph; width:100%; max-width:145px; margin-left:auto; height:33px }
+@media(max-height:850px), (max-width:1170px) {
+  .rp-pool50.active button, .rp-pool50.active:has(button:nth-child(4)) button { gap:2px 5px }
+  .rp-trend50 { height:26px }
+  .rp-pool50.active button>small:last-of-type { font-size:11px }
+}

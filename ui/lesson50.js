@@ -27,7 +27,7 @@
       stats([['原局同期资产',n(c.equity)],['本局同期资产',n(g.equity)],['资产差额',money(c.difference)],['改变的决策',n(c.changes,0)+' 次']])+
       note(`第 ${c.day} 天开始重练，按相同的第 ${g.step} 天收盘比较。新局已经见过这段行情，结果仅用于练习。`),
       `<button type="button" data-rp23="open" data-val="${c.id}" class="link">查看原局</button>`,'w50 rp50'):'';
-    const passive=p.ok?line(note(`按本金和申报单位在首日开盘模拟买入 ${n(p.qty,0)} 股，计入费用和滑点 ${n(p.cost)} 元，持有到本局结算。`),
+    const passive=g.assets?Basket50.passive(g):p.ok?line(note(`按本金和申报单位在首日开盘模拟买入 ${n(p.qty,0)} 股，计入费用和滑点 ${n(p.cost)} 元，持有到本局结算。`),
       `<b>可执行的持有对照　${delta(p.rate)}</b>`):note('持有对照首日无法执行 · '+p.reason);
     const notes=`<ul class="w50-list">${r.notes.map(t=>`<li>${e(t)}</li>`).join('')}</ul>`;
     const info=stats([['隔夜盈亏',money(r.overnight)],['日内盈亏',money(r.intraday)],['费用与滑点',n(r.friction)],
@@ -37,7 +37,7 @@
     const history=table(['执行日','操作',...(c?['原局操作','资产差额']:[]),'隔夜','日内','成本','当日盈亏','收盘仓位','复盘'],
       r.daily.map((d,i)=>{
         const step=g.decisions[i],old=c?.steps[i];
-        const label=v=>verbs[v.action]+(v.qty?' '+n(v.qty,0):'');
+        const label=v=>v.orders?Basket50.summary(v):verbs[v.action]+(v.qty?' '+n(v.qty,0):'');
         return [e(d.date),label(step),...(old?[label(old),money(step.equity-old.equity)]:[]),money(d.overnight),money(d.intraday),
           n(d.cost),money(d.change),n(d.exposure,1)+'%',button(d.day,'从这天重练')];
       }));
