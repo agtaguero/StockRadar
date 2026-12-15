@@ -11,7 +11,7 @@
   const percent=v=>unit(v,'%');
   const source=(r,label='报告期')=>!r?.period?'尚无 '+label+' 资料':
     label+' '+r.period+(r.notice?' · '+r.notice+' 披露':'')+' · '+r.source+(r.observed?' · '+r.observed+' 取得':'');
-  const quoteStamp=q=>q.price?[q.time||'日期未知',q.source,q.quality].filter(Boolean).join(' · '):'暂无有效报价';
+  const quoteStamp=(q,badge)=>q.price?[q.time||'日期未知',q.source,badge===q.quality?'':q.quality].filter(Boolean).join(' · '):'暂无有效报价';
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
   const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
   function lookup(s){
@@ -22,6 +22,7 @@
     const entries=[
       ['所属板块',r=>e(r.board)],['行业',r=>e(r.industry||'—')],['最新价',r=>n(r.quote.price)],['涨跌幅',r=>delta(r.quote.change)],
       ['行情时间',r=>e(r.quote.time||'—')],['来源与状态',r=>r.noTrade?e(r.noTrade.source+' · 无成交 '+r.noTrade.time):e([r.quote.source,r.quote.quality].filter(Boolean).join(' · ')||'缺报价')],
+      ['当日均价 / 元',r=>n(r.quote.vwap,4)],['较当日均价',r=>delta(r.quote.vwapGapPct)],
       ['成交额 / 亿',r=>yi(r.quote.amount)],['换手率',r=>percent(r.quote.turnoverPct)],['总市值 / 亿',r=>n(r.quote.capYi)],
       ['日线截止日',r=>e(r.tech.seriesDay||'—')],['近 5 日涨跌',r=>delta(r.tech.pct5)],['近 20 日涨跌',r=>delta(r.tech.pct20)],
       ['距 60 日高点',r=>delta(r.tech.drawdown60)],['主力净额 / 万',r=>change(r.flows.stock[0]?.main,1e4)],
@@ -46,10 +47,13 @@
   }
   function priceLine(q,badge){
     return `<div class="w50-value ${q.change>0?'up':q.change<0?'dn':''}">${n(q.price)}</div>${delta(q.change)}
-        ${status(badge||'待更新',/过期|未知|冲突/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q))}`;
+        ${status(badge||'待更新',/过期|未知|冲突/.test(badge||'未知')?'wait':'')}${note(quoteStamp(q,badge))}`;
   }
   function priceFacts(q){
-    return pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],['成交额 / 亿',yi(q.amount)],
+    const hint=q.vwap==null?'当前快照的成交额与股数不足以核实当日均价':
+      `同一报价的成交额 ${n(q.amount)} 元 ÷ 成交量 ${n(q.volume,0)} 股，按累计数据估算，部分来源按手取整`;
+    return pairs([['今开',n(q.open)],['昨收',n(q.prev)],['最高',n(q.high)],['最低',n(q.low)],
+      ['当日均价 / 元',`<span title="${e(hint)}">${n(q.vwap,4)}</span>`],['较当日均价',delta(q.vwapGapPct)],['成交额 / 亿',yi(q.amount)],
       ['成交量 / 万股',q.volume==null?'—':n(q.volume/1e4)],['换手率',percent(q.turnoverPct)],['流通市值 / 亿',n(q.floatCapYi)],
       ['总市值 / 亿',n(q.capYi)],['报价 PE / PB',n(q.peHint)+' / '+n(q.pbHint)]]);
   }

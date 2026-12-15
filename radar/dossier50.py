@@ -22,6 +22,7 @@ from . import (
     statements28,
     supplement50,
     timing,
+    volume50,
 )
 from .market50 import check, stamp
 
@@ -328,6 +329,11 @@ def ticker(core, c, q, t, *, name=""):
         quote.pop("depth", None)
     if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
         flags.append("缺少当前交易时段的有效报价")
+    if not flags and core.mode == "live":
+        if volume50.unit_conflict(quote):
+            flags.append("成交量与成交额单位冲突，均价不可用，请换源核对")
+        else:
+            quote.update(volume50.average(quote))
     unusual = mood._exception(quote.get("name") or name or c)
     if quote.get("exRight") or unusual:
         flags.append(unusual or "除权除息")

@@ -10,7 +10,7 @@ import math
 import re
 from datetime import date, datetime
 
-from . import sources17, timing, trading
+from . import sources17, symbols, timing, trading
 
 _SOURCE = sources17.NAMES[0]
 _STAR = re.compile(r"68[89][0-9]{3}")
@@ -42,6 +42,33 @@ def plausible(low, high, amount, shares):
     if not all(_positive(x) for x in (low, high, amount, shares)) or low > high:
         return False
     return low - 0.005 <= amount / shares <= high + 0.005
+
+
+def unit_conflict(q):
+    """Do not guess a new conversion if a feed appears to have switched lots/shares."""
+    amount, shares, low, high = (q.get(k) for k in ("amount", "volume", "low", "high"))
+    if not _positive(shares) or plausible(low, high, amount, shares):
+        return False
+    return plausible(low, high, amount, shares / 100) or plausible(low, high, amount, shares * 100)
+
+
+def average(q):
+    """Estimate the session VWAP strictly from simultaneous, public stock turnover."""
+    code = q.get("code")
+    if (
+        not isinstance(code, str)
+        or not symbols.STOCK.fullmatch(code)
+        or q.get("source") not in sources17.NAMES
+        or any(q.get(k) for k in ("roundedAmount", "suspended", "adjusted", "priceConflict"))
+    ):
+        return {}
+    amount, shares, price, low, high = (q.get(k) for k in ("amount", "volume", "price", "low", "high"))
+    if not plausible(low, high, amount, shares) or not _positive(price) or not low <= price <= high:
+        return {}
+    if type(shares) is not int or shares < 100 or amount < 10_000 or high < 0.01:
+        return {}
+    raw = amount / shares
+    return dict(vwap=round(raw, 4), vwapGapPct=round(100 * (price / raw - 1), 3))
 
 
 def corrected(row, price, *, daily):

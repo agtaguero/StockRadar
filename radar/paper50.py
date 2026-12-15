@@ -665,7 +665,14 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
                     or code in s["frozen"]
                     or reason == "昨收不连续"
                     or reason
-                    in ("同秒价格冲突", "除权除息", "停牌或特殊报价", "累计成交量倒退", "风险警示或退市")
+                    in (
+                        "同秒价格冲突",
+                        "除权除息",
+                        "停牌或特殊报价",
+                        "累计成交量倒退",
+                        "风险警示或退市",
+                        "成交量与成交额单位冲突",
+                    )
                 ):
                     _reject(s, t, o, reason)
                 else:

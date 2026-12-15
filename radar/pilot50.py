@@ -7,7 +7,17 @@ import re
 import unicodedata
 from datetime import datetime
 
-from . import execution16, feedback50, modelprofile50, mood, proof50, sector50, session47, timing
+from . import (
+    execution16,
+    feedback50,
+    modelprofile50,
+    mood,
+    proof50,
+    sector50,
+    session47,
+    timing,
+    volume50,
+)
 from . import market50 as market
 from .market50 import dump
 
@@ -99,6 +109,9 @@ UNITS = {
     "earnings7": "上述样本业绩相关词命中数",
     "lot": "最小买入股数",
     "minBuy": "最小含费买入预算参考（元）",
+    "vwap": "当日成交均价估算（元）",
+    "vwapGapPct": "现价较当日成交均价（%）",
+    "volumeShares": "累计成交量（股）",
     "industryGap": "初选涨幅减同行中位数（百分点）",
     "scanPrice": "入围快照价（元）",
     "sinceScanPct": "相对入围快照涨跌（%）",
@@ -155,6 +168,8 @@ DECIDE = SAFETY + (
     "missingQuotes 列出本次无有效新报价或冻结的持仓，只能沿用原估值。"
     "previous 是上次交易判断及委托结果，空数组表示主动观望。只有已成交计入资金和持仓。不要重放旧委托。"
     "activity 为最近十笔已成交记录，卖出 netPnl 是对应平仓净盈亏。"
+    "vwap 由同一条报价的累计成交额除以成交股数估算，vwapGapPct 为现价相对该均价的涨跌幅。"
+    "成交股数可能按手取整，均价不可当作下一笔成交价。模拟股数不超过当日累计成交股数的 1%。"
     "minBuy 包含费用和滑点，仅按当前快照估计，留出价格变化余量。不提供 minBuy 时不要买入。"
     "缺失字段不可用。金额均为人民币元，另有标注的除外。字段含义：" + dump(DECISION_UNITS)
 )
@@ -475,6 +490,7 @@ def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
+        ("vwap", "vwapGapPct", "volumeShares"),
         ("notices7", "caution7", "earnings7", "noticeAt"),
         PEERS,
         ("revenueGrowth", "margin", "operatingCashYi", "pe", "pb", "valuationDay"),
@@ -538,6 +554,9 @@ def decision_message(state, quotes, t, extras, *, trigger=None):
         _since_scan(row, q, picks.get(code, {}))
         row["capYi"] = q.get("capYi")
         _execution_facts(row, q, state)
+        if avg := volume50.average(q):
+            # Preserve the numerator to cents for independent verification after the request.
+            row.update(avg, amountYi=round(q["amount"] / 1e8, 10), volumeShares=q["volume"])
         extra = extras.get(code, {})
         matches = (
             extra.get("seriesDay") == market.asof(t)

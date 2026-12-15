@@ -83,7 +83,7 @@
 .w50-lookup .link { margin-left:6px }
 .w50-value { font-size:26px; font-weight:650; letter-spacing:-.03em; line-height:1.35; margin-right:2px }
 .w50-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr)); gap:12px 15px; user-select:text }
-.w50-mast .w50-facts { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.w50-mast .w50-facts { grid-template-columns:repeat(6,minmax(0,1fr)) }
 .w50-facts>div { display:grid; align-content:start; gap:4px; min-width:0 }
 .w50-facts small { font-size:12px; line-height:1.5 }
 .w50-facts b { font-size:14px; line-height:1.4; font-weight:550; overflow-wrap:anywhere }

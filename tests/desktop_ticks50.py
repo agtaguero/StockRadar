@@ -94,6 +94,8 @@ const tick=async text=>{
 await open('profile50',{codes});
 const table=q('.w50-compare .sr-table'),cell=table.querySelector('tbody tr:nth-child(3) td:nth-child(2)');
 check(cell.innerText.includes('10.00'),'initial price');
+const relative=all('.w50-compare tbody tr').find(tr=>tr.cells[0].innerText==='较当日均价').cells[1];
+check(relative.innerText.includes('0.00%'),'zero gap and actual quote');
 check(all('.w50-compare th .w50-name').length===5,'valid header controls');
 check(table.scrollWidth<=table.clientWidth+2,'fit five stocks');
 await shot('five');
@@ -107,6 +109,7 @@ for(const text of ['10.01','10.02']){
   check(cell.isConnected&&cell.innerText.includes(text),'same row changed');
   check(table.scrollLeft===x&&table.scrollTop===y&&document.activeElement===entry,'focus and scroll');
 }
+check(relative.isConnected&&relative.innerText.includes('0.20%'),'live comparison change from session mean');
 entry.dispatchEvent(new CompositionEvent('compositionend',{data:'全',bubbles:true}));
 check(entry.value==='未来','existing draft');
 await click('th [data-a=profile50][data-v="600519"]');
@@ -115,12 +118,16 @@ const chart=q('.w50-curve'),input=q('main [name=term]');
 check(chart,'history');
 input.focus();enter('term','银行');
 await tick('10.03');
+const avg=()=>q('#facts50 [title]');
+check(avg()?.textContent==='10.0000'&&avg().title.includes('80,000,000 股')&&q('#facts50').innerText.includes('0.30%'),'current mean and amount');
 check(q('#book50 .w50-level')&&all('#book50 .w50-level').length===10,'live book');
 check(document.activeElement===input&&input.value==='银行'&&chart.isConnected,'steady graph and draft');
 await shot('new-book');
 await tick('已过期');
+check(avg()?.textContent==='—','stale quotient withheld');
 check(visible().includes('本次行情连接失败'),'outage visible');
 await tick('10.05');
+check(avg()?.textContent==='10.0000','average recovers');
 check(!visible().includes('本次行情连接失败')&&!visible().includes('已过期'),'recovered');
 check(chart.isConnected&&input.value==='银行','no replaced chart');
 await shot('recovered');

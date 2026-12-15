@@ -26,6 +26,7 @@ LIVE_FIELDS = (
     "low",
     "volume",
     "amount",
+    "roundedAmount",
     "time",
     "source",
     "suspended",

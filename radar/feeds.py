@@ -266,7 +266,8 @@ def _parse_quotes(text, symbols, sina):
                 stamp = datetime.strptime(f[30], "%Y%m%d%H%M%S")
                 trade = f[35].split("/")
                 # Field 35 carries turnover in yuan. Field 37 is rounded to 10,000 yuan.
-                amount = trade[2] if len(trade) == 3 and trade[2] else _number(f[37]) * 10000
+                exact = len(trade) == 3 and bool(trade[2])
+                amount = trade[2] if exact else _number(f[37]) * 10000
                 rows.read(
                     symbol,
                     f[1],
@@ -282,6 +283,8 @@ def _parse_quotes(text, symbols, sina):
                     f[9],
                     f[19],
                 )
+                if not exact and symbol in rows:
+                    rows[symbol]["roundedAmount"] = True
                 _stock_fields(rows.get(symbol), f)
             if symbol in rows and symbol not in _INDICES:
                 rows.books[symbol] = (f, sina)

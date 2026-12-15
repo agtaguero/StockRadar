@@ -2,7 +2,7 @@
 
 from datetime import datetime, time
 
-from . import demo, execution16, ledger47, mood, review47, sources17, timing, trading
+from . import demo, execution16, ledger47, mood, review47, sources17, timing, trading, volume50
 
 INDEX = "sh000300"
 DEFAULTS = dict(capital=100000, slots=5, hold=3, stop=5, take=10, strategy="blend", pool="sample")
@@ -111,6 +111,8 @@ def _check(q, t, simulated, period):
     if not (price and prev and op and high and low and low <= min(op, price) <= max(op, price) <= high):
         return "量价异常"
     if q["code"] != INDEX:
+        if not simulated and period == "live" and volume50.unit_conflict(q):
+            return "成交量与成交额单位冲突"
         close, last = mood._fen(price), mood._fen(prev)
         if not close or not last:
             return "报价精度异常"
