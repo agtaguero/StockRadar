@@ -54,6 +54,19 @@ class Complete(unittest.TestCase):
         self.assertNotIn(PRIVATE, dump(args[2]["contrasts"]))
         return daily50.record(self.db, *args[:2], contrasts=args[2]["contrasts"])[0]
 
+    def test_updated_after_1600_is_usable_only_once_visible_and_on_the_correct_day(self):
+        self.run_screen()
+        self.closes[LAST]["time"] = DAY + " 16:14:59"
+        self.assertIsNone(self.outcome()["difference"])
+        self.now = at(hms="16:14:58")
+        self.assertIsNone(self.outcome()["difference"])
+        self.now = at(hms="16:14:59")
+        self.assertAlmostEqual(self.outcome()["difference"], 3)
+        self.now = at("2026-12-15", "08:55:00")
+        self.assertAlmostEqual(self.outcome()["difference"], 3)
+        self.closes[LAST]["time"] = stamp(self.now)
+        self.assertIsNone(self.outcome()["difference"])
+
     def test_full_database_round_trip_and_revision(self):
         self.run_screen()
         before = audit50.read(self.db)

@@ -469,6 +469,28 @@ class Execution(unittest.TestCase):
             self.assertIn(reason, s["message"])
             self.assertEqual(paper50.summary(s)["equity"], 10_000_000)
 
+    def test_late_source_timestamp_marks_an_existing_position_without_filling_a_stale_order(self):
+        s = self.s
+        accept(s, self.t)
+        close = at(hms="16:14:57")
+        now = at(hms="18:20:00")
+        data = [quote(close, price=10.3), quote(close, INDEX, 10.1)]
+        seen = paper50.mark(s, now, data)
+        self.assertEqual(set(seen), {FIRST, INDEX})
+        self.assertFalse(s["book"]["holdings"])
+        self.assertFalse(s["book"]["trades"])
+        self.assertFalse(s["pending"])
+        other = paper50.new({}, {}, self.t)
+        accept(other, self.t)
+        paper50.mark(other, self.later, [quote(self.later), quote(self.later, INDEX)])
+        early = paper50.mark(other, at(hms="15:05:00"), data)
+        self.assertFalse(early)
+        self.assertEqual(other["book"]["holdings"][FIRST]["mark"], 1000)
+        paper50.mark(other, now, data)
+        self.assertEqual(len(other["book"]["trades"]), 1)
+        self.assertEqual(other["book"]["holdings"][FIRST]["confirmed"], {"day": DAY, "price": 1030})
+        self.assertEqual(other["index"]["mark"], 10.1)
+
     def test_late_quote_does_not_replay_index_and_no_fictional_close(self):
         s = self.s
         accept(s, self.t)

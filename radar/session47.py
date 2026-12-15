@@ -96,11 +96,9 @@ def _check(q, t, simulated, period):
     if period == "live":
         if not timing.fresh(q, t) or window(datetime.fromisoformat(q["time"])) != period:
             return "时间不符或超过 120 秒"
-    elif (
-        period != "close"
-        or not timing.confirmed(q, t)
-        or datetime.fromisoformat(q["time"]).time() >= time(16)
-    ):
+    # Public providers can re-stamp a closing snapshot after 16:00. It is for
+    # valuation only and must still belong to this session and be known at t.
+    elif period != "close" or not trading.is_session(t.date()) or not timing.confirmed(q, t):
         return "缺当日确认收盘"
     if q["code"] != INDEX:
         if q.get("exRight"):

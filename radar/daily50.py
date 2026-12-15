@@ -333,7 +333,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
             db, frame, t, day, simulated, cfg, token
         )
         segments = recap50.segments(db, got, day, simulated)
-        contrasts = {} if simulated else contrast50.calculate(db, day, got, token)
+        contrasts = {} if simulated else contrast50.calculate(db, day, got, token, clock=t)
     check(token)
     coverage = breadth(got)
     supplemental = []

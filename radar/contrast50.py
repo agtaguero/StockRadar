@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
-from . import market50, mood, pilot50, session47
+from . import market50, mood, pilot50, session47, timing
 from .market50 import check, dump
 from .research50 import obj
 
@@ -96,9 +96,13 @@ def _batches(db, key, end, scan):
         raise ValueError
 
 
-def _closes(db, day, quotes, token):
+def _closes(db, day, quotes, token, clock):
     confirmed = {}
-    t = datetime.fromisoformat(day + " 16:00:00")
+    # Historical revisions can arrive after midnight. Never validate a different
+    # trade date, or a print that would not yet exist when the review started.
+    t = min(clock, datetime.fromisoformat(day + " 23:59:59"))
+    if str(t.date()) != day:
+        return {}, set()
     old = {
         c: (p, prev, ex or bad)
         for c, p, prev, ex, bad in db.execute(
@@ -240,13 +244,14 @@ def _score(db, key, end, scan, confirmed, conflicts, token):
     )
 
 
-def calculate(db, day, quotes, token):
+def calculate(db, day, quotes, token, *, clock=None):
     results = {}
+    clock = clock or timing.now()
     valid = None
     for key, end, scan in _screens(db, day):
         check(token)
         if valid is None:
-            valid = _closes(db, day, quotes, token)
+            valid = _closes(db, day, quotes, token, clock)
         try:
             results[key] = _score(db, key, end, scan, *valid, token)
         except (KeyError, TypeError, AttributeError, ValueError, IndexError, OverflowError):
