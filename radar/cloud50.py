@@ -8,6 +8,7 @@ from . import (
     audit50,
     contrast50,
     dossier50,
+    impact50,
     levels50,
     market50,
     model29,
@@ -100,6 +101,18 @@ def _account(core, s, rows, t):
         if hit and _conflict(core, c, hit["at"], hit["value"]):
             conflicts.add((c, hit["at"]))
     if session47.window(t) == "close":
+        for trade in impact50.trades(s):
+            c = trade["code"]
+            for at, value in (
+                (trade["sample"], trade["proposal"]),
+                (trade["time"], trade["quote"] / 100),
+            ):
+                if _conflict(core, c, at, value):
+                    conflicts.add((c, at))
+        for c in impact50.needs(s) | set(s["book"]["holdings"]):
+            row = s["observations"].get(c)
+            if row and c in s["today"]["closes"] and _conflict(core, c, row["time"], row["price"]):
+                conflicts.add((c, row["time"]))
         for c, row in s.get("sample", {}).get("rows", {}).items():
             if _conflict(core, c, row["at"], row["start"]):
                 row["issue"] = "判断前报价存在同秒冲突"
@@ -693,6 +706,7 @@ class Desk:
             stage=kind,
             number=n,
             packet=packet,
+            sources=meta.get("sources", {}),
         )
         self._notify()
 
@@ -710,7 +724,7 @@ class Desk:
         codes = set(s["book"]["holdings"])
         codes.update(o["code"] for o in s["pending"])
         if session47.window(t) == "close":
-            codes.update(score50.needs(s) - set(s["today"]["closes"]))
+            codes.update((score50.needs(s) | impact50.needs(s)) - set(s["today"]["closes"]))
         if decision:
             codes.update(p["code"] for p in s["candidates"])
         codes.update(levels50.watching(s, t))
@@ -824,7 +838,9 @@ class Desk:
                 if name in self.tasks and self.tasks[name][2] != period:
                     self._cancel(name)
             if period == "close":
-                missing = (set(s["book"]["holdings"]) | {INDEX} | score50.needs(s)) - set(day["closes"])
+                missing = (
+                    set(s["book"]["holdings"]) | {INDEX} | score50.needs(s) | impact50.needs(s)
+                ) - set(day["closes"])
                 if not missing and s["lastClose"]:
                     paper50.roll(s, t, confirmed=True)
                     self._commit(s)
@@ -1177,7 +1193,7 @@ class Desk:
                         self.b.core, match["code"], match["sample"], match["first"]
                     ) or _conflict(self.b.core, match["code"], match["confirmed"], match["current"]):
                         raise ValueError("提前复查的报价发生同秒冲突，已放弃本次判断")
-                paper50.accept(s, answer, packet, t)
+                paper50.accept(s, answer, packet, t, sources=meta.get("sources"))
             except ValueError as exc:
                 self._report_error(s, t, CALL, str(exc), meta)
                 return

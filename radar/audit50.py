@@ -2,7 +2,7 @@
 
 import json
 
-from . import contrast50, paper50, pilot50, score50
+from . import contrast50, impact50, paper50, pilot50, score50
 from .market50 import dump
 
 
@@ -211,6 +211,7 @@ def view(s):
     return dict(
         **{k: s[k] for k in fields},
         result=paper50.summary(s),
+        impact=impact50.summarize(s["daily"]),
         watchLevels=s.get("watchLevels"),
         trajectory=curve[:-1:stride] + curve[-1:],
         positions=list(s["book"]["holdings"].values()),

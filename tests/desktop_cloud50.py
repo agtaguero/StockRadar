@@ -290,6 +290,21 @@ check(final.session.daily.length===5&&final.session.trades.length===2&&!final.au
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
 check(visible().includes('首轮选股对照'),'same-day comparison');
 await shot('weekly');
+check(final.session.impact.count===2&&final.session.impact.valid===5,'two executions fully reconciled');
+check(visible().includes('当天操作与不交易对照'),'daily impact');
+const impact=q('main .c50-impact');
+impact.scrollIntoView({block:'center'});
+await shot('impact');
+const sellDay=impact.querySelectorAll('details')[1];
+sellDay.open=true;
+sellDay.scrollIntoView({block:'center'});
+check(sellDay.innerText.includes('已实现盈亏')&&sellDay.innerText.includes('等待影响'),'sale and sale impact');
+await shot('daily-impact');
+sellDay.querySelector('[data-do=number]').click();
+await until(()=>visible().includes('与当日不交易对照'),'sales reasoning linked');
+check(visible().includes('返回日报')&&visible().includes('风险'),'review navigation');
+await act('back');
+await until(()=>q('main .c50-impact details[open]'),'return to expanded impact');
 check(visible().includes('缺当日收盘复盘'),'comparison needs independent close');
 window.testClock50='closeCompare';
 await until(()=>q('main [data-do=screen]'),'local market comparison');
@@ -327,6 +342,8 @@ await shot('archive');
             "首",
             "五日复盘",
             "持仓过程与离场时机",
+            "当天操作与不交易对照",
+            "收盘依据",
             "评估成交量与振幅",
             "日内量价可核实",
             "留意盘中回落",

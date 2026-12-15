@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 
-from . import audit50, contrast50, paper50, score50
+from . import audit50, contrast50, impact50, paper50, score50
 from .review47 import money
 
 
@@ -30,6 +30,59 @@ def _compare(c):
 
     diff = _pct(c["difference"], " 个百分点") if c["difference"] is not None else "不比较"
     return f"判断 #{c['number']} · 买入意向 {label('buy')}，未选 {label('other')}，差值 {diff}"
+
+
+def _impact(section, item, days):
+    section("当天操作与不交易对照")
+    item("范围", impact50.RULE)
+
+    def terms(r):
+        return f"方向 {money(r['direction'])}，等待 {money(r['wait'])}，滑点 {money(r['slip'])}，费用 {money(r['expenses'])}"
+
+    total = impact50.summarize(days)
+    head = f"完成核对 {total['valid']} / {total['days']} 天，其中 {total['active']} 天有成交"
+    if total["net"] is not None:
+        item(
+            head,
+            f"逐日操作差额合计 {money(total['net'])}，其中 {total['improved']} 天改善",
+            terms(total),
+        )
+    else:
+        item(head, "没有成交或存在缺项，不给出合计")
+    for day in days:
+        d = day["day"]
+        data = day.get("impact")
+        if not data:
+            item(d, "缺开盘账本，无法比较")
+            continue
+        if data["issue"]:
+            item(d, "不计当日操作差额", data["issue"])
+        else:
+            status = "原持仓变动" + ("（期初含估值）" if data.get("estimate") else "")
+            item(
+                d + (" · 无成交" if not data["count"] else ""),
+                f"不交易权益 {money(data['baseline'])}，实际权益 {money(day['equity'])}，操作差额 {money(data['net'])}",
+                f"{status} {money(data['carry'])}，当日盈亏 {money(day['change'])}",
+            )
+        for r in data["rows"]:
+            label = f"判断 #{r['decision']} · {r['code']} {r['name']} {r['side']} {r['qty']} 股"
+            if r["issue"]:
+                item(label, "不计差额", r["issue"])
+                continue
+            pnl = f"，卖出已实现盈亏 {money(r['pnl'])}" if r["pnl"] is not None else ""
+            q = r["close"]
+            item(label, f"当日操作差额 {money(r['net'])}{pnl}", terms(r))
+            item(
+                "决策样本",
+                f"{r['sample']} · {money(r['proposal'])} {r['sampleSource']}",
+                "收到判断 " + r["decided"],
+            )
+            item(
+                "成交依据",
+                f"{r['time']} · 报价 {money(r['quote'])}，成交价 {money(r['price'])}",
+                r["source"],
+            )
+            item("收盘依据", f"{q['time']} · {money(q['price'])}", q["source"])
 
 
 def report(db, key):
@@ -135,6 +188,8 @@ def report(db, key):
             )
         if d.get("choice"):
             item("首次判断", _compare(d["choice"]))
+    if s["daily"]:
+        _impact(section, item, s["daily"])
     if w["attribution"]:
         section("个股贡献")
         for row in w["attribution"]:

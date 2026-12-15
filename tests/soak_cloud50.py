@@ -215,12 +215,25 @@ class Week:
                 assert not daily["notes"] and not daily["gaps"] and not daily["errors"]
                 assert not daily["rejected"] and daily["calls"] <= pilot50.DEFAULTS["requests"]
                 assert daily["reports"] == daily["calls"]
+                impact = daily["impact"]
+                assert not impact["issue"] and not impact["estimate"]
+                assert impact["count"] == daily["buys"] + daily["sells"]
+                assert impact["baseline"] + impact["net"] == daily["equity"]
+                assert impact["carry"] + impact["net"] == daily["change"]
+                assert sum(r["net"] for r in impact["rows"]) == impact["net"]
+                assert all(r["sampleSource"] and r["close"]["source"] for r in impact["rows"])
                 assert daily["buys"] == 5 and daily["sells"] == (0 if day == DAY else 5)
                 assert (
                     not daily["choice"]["other"]["count"]
                     or daily["choice"]["other"]["total"] == daily["choice"]["other"]["count"]
                 )
             stmt = paper50.summary(s)
+            summary = d.page()["session"]["impact"]
+            assert summary == s["weekly"]["impact"]
+            assert summary["valid"] == summary["active"] == 5
+            assert summary["count"] == 45
+            assert summary["net"] + sum(d["impact"]["carry"] for d in s["daily"]) == stmt["pnl"]
+            print("daily impact", summary, flush=True)
             assert d.page()["contrasts"]["days"] == 5
             assert not d.auth and not b.jobs and s["status"] == "finished"
             assert self.scanned == len(SYMBOLS) * 5

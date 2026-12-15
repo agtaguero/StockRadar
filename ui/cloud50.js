@@ -277,10 +277,47 @@
         (a.pending.length?detail('待成交委托 · '+a.pending.length,a.pending.map(o=>proposal(o)).join(''),true):''),
       note(a.positions.length+' / '+a.config.slots+' 只 · 单只上限 '+a.config.maxPct+'% · 单位为元'),'w50');
   }
+  const effects=a=>(a?.daily||[]).flatMap(d=>d.impact?.rows||[]);
+  const impactOf=(a,t)=>effects(a).find(r=>r.code===t.code&&r.decision===t.decision&&r.time===t.time);
+  const sampleLabel=(at,price,source)=>fen(price)+note((at||'').slice(11)+' '+(source||''));
+  function impactTrade(r,linked=true){
+    const title=line(name(r)+status(r.side)+' '+fmt(r.qty)+' 股',linked?viewNumber(r.decision):note('判断 #'+r.decision));
+    if(r.issue)return title+note('无法核对 · '+r.issue);
+    const metrics=stats([['方向差',pnl(r.direction)],['等待影响',pnl(r.wait)],['滑点',pnl(r.slip)],['费用',pnl(r.expenses)],['操作差额',pnl(r.net)]]);
+    const prices=table(['模型所见 / 元','收到判断','成交报价 / 元','成交价 / 元','当日收盘 / 元'],[[
+      sampleLabel(r.sample,r.proposal,r.sampleSource),e(r.decided.slice(11)),sampleLabel(r.time,r.quote,r.source),
+      fen(r.price),sampleLabel(r.close.time,r.close.price,r.close.source)]]);
+    return `<article class="c50-proposal">${title}${metrics}${prices}${r.pnl==null?'':line(note('自买入到卖出的已实现盈亏 / 元')+pnl(r.pnl),note('操作差额只看卖出还是持有到当日收盘更有利。'))}</article>`;
+  }
+  function impactBlock(a){
+    const v=a.impact;
+    if(!v?.days)return '';
+    const cover=status(`已核对 ${v.valid} / ${v.days} 天`,v.valid===v.days?'good':'wait');
+    const totals=v.net==null?note(v.valid<v.days?'部分日期缺少可靠对照，不合计。':'已结算日没有成交，暂不评价操作。'):
+      stats([['逐日差额合计',pnl(v.net),`${v.active} 天有成交，${v.improved} 天改善`],['方向差',pnl(v.direction)],['等待影响',pnl(v.wait)],['滑点',pnl(v.slip)],['费用',pnl(v.expenses)]]);
+    const days=table(['交易日','不交易权益','实际权益','原持仓变动','操作差额','成交'],a.daily.map(d=>{
+      const b=d.impact;
+      return [e(d.day),fen(b?.baseline),fen(d.equity),pnl(b?.carry)+(b?.estimate?note('期初含估值'):''),
+        b?.net==null?status('缺对照','wait'):pnl(b.net),fmt(d.buys+d.sells)+' 笔'];
+    }));
+    const data=a.daily.map(d=>{
+      const b=d.impact;
+      if(!b)return note(d.day+' · 缺开盘账本，无法比较。');
+      const reason=b.issue?note(d.day+' · '+b.issue):'';
+      return reason+(b.count?detail(d.day+' · 核对 '+b.count+' 笔成交',b.rows.map(r=>impactTrade(r)).join('')):'');
+    }).join('');
+    return block('当天操作与不交易对照',note('实际收盘权益减去当天不交易的收盘权益。正数表示操作改善结果，单位为元。')+
+      totals+days+data+detail('如何计算操作差额',summaryList([
+        '操作差额 = 实际权益 − 当天不交易的权益。原持仓变动加上操作差额，等于当日盈亏。期初有估值缺口时会单独标记。',
+        '方向差按模型看到的报价到收盘的变化计算，买入看上涨，卖出看下跌。等待影响来自样本到可成交报价的变化。再减去滑点和费用，得到操作差额。',
+        '买入与继续持有现金对比，卖出与继续持股对比。保持未卖出持仓，按确认收盘计价。逐日差额仅反映当天的选择，不能当作连续五天不交易的收益差。',
+        '仅计入已结算的日期。缺收盘、报价冲突或账本不符时不给出相应比较。'
+      ])),cover,'w50 c50-impact');
+  }
   function trades(s,a){
-    const table50=pageTable(s,'trades',['时间','股票','方向','股数','成交价','费用','滑点','已实现盈亏','决策依据'],a.trades,
-      t=>[e(t.time),name(t),status(t.side,t.side==='卖出'?'violet':''),fmt(t.qty),fen(t.price),fen(t.fees),fen(t.slippage),pnl(t.pnl),viewNumber(t.decision)],'本轮尚无成交，可在决策记录中检查观望与拒单原因。',10);
-    return block('模拟成交',table50+note('最近 50 笔，完整记录可按决策查阅。成交报价来自决策之后的新快照，费用和滑点已计入盈亏。'),
+    const table50=pageTable(s,'trades',['时间','股票','方向','股数','成交价','费用','滑点','已实现盈亏','当日操作差额','决策依据'],a.trades,
+      t=>[e(t.time),name(t),status(t.side,t.side==='卖出'?'violet':''),fmt(t.qty),fen(t.price),fen(t.fees),fen(t.slippage),pnl(t.pnl),pnl(impactOf(a,t)?.net),viewNumber(t.decision)],'本轮尚无成交，可在决策记录中检查观望与拒单原因。',10);
+    return block('模拟成交',table50+note('最近 50 笔，完整记录可按决策查阅。成交依据为判断后的新快照，费用和滑点已计入。操作差额在收盘核对后给出，详见日报。'),
       btn('section','查看决策记录','link','journal'),'w50');
   }
   function account(s){
@@ -345,7 +382,7 @@
         rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
          x.close?e(x.source)+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
   }
-  function trail(d,screen=false){
+  function trail(d,screen=false,a,review=false){
     const k=d.item,t=k.trade,o=k.order;
     let body='';
     if(k.answer)body+=reasoning(k.answer);
@@ -358,12 +395,16 @@
       stats([['成交股数',fmt(t.qty)],['触发价 / 元',fen(t.quote)],['成交价 / 元',fen(t.price)],['费用 / 元',fen(t.fees)],['已实现盈亏',pnl(t.pnl)]])+
       line(note('原始判断 · '+t.decided+'　决策样本 · '+t.sample+'　报价 '+n(t.proposal)))+text(t.reason)+proof(t.evidence)+
       note('风险 · '+t.risk)+note(`佣金 ${fen(t.commission)} 元 · 印花税 ${fen(t.stamp)} 元 · 过户费 ${fen(t.transfer)} 元 · 滑点 ${fen(t.slippage)} 元`);
+    if(t||k.kind==='decision'){
+      const linked=t?[impactOf(a,t)].filter(Boolean):effects(a).filter(r=>r.decision===d.number);
+      if(linked.length)body+=text('与当日不交易对照 · 元','strong')+linked.map(r=>impactTrade(r,false)).join('');
+    }
     if(k.scan)body+=coverage(k.scan);
     if(k.choice)body+=comparison([k.choice],k.rows);
     const links=d.links.map(x=>btn('event',(kinds[x.kind]||x.kind)+' · '+x.time.slice(11),'btn',x.id));
     const related=links.length?line(note('同一次调用'),links.join('')):'';
     const raw={...k};delete raw.request;
-    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',screen?'返回逐批核对':k.choice?'返回日报':'返回记录','btn'))+
+    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',screen?'返回逐批核对':k.choice||review?'返回日报':'返回记录','btn'))+
       (k.answer?.view===k.text?'':text(k.text,'strong'))+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
       (k.request?inputs(d,k.request):'');
   }
@@ -485,21 +526,21 @@
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
-    return conclusion+perf+marketMatch(s.data)+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
+    return conclusion+perf+impactBlock(a)+marketMatch(s.data)+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
   }
   function content(s){
     const d=s.data;
     if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
     if(!d.session||s.creating)return start(s);
-    const body=s.entry?trail(s.entry,!!s.contrast):s.archives?history(s):s.contrast?matchedDay(s.contrast):
+    const body=s.entry?trail(s.entry,!!s.contrast,d.session,s.tab==='review'):s.archives?history(s):s.contrast?matchedDay(s.contrast):
       {account,universe,journal,review:statement}[s.tab](s);
     return toolbar(s)+`<div class="stack" id="c50-body">${body}</div>`;
   }
   function reset(s){
     s.archives=s.creating=s.confirm=false;
     s.trialPreview=null;s.trialNote='';
-    s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
+    s.returnReview=s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
   }
   const params=s=>({id:s.data?.session?.id,page:s.at,category:s.filter,roundPage:s.roundPage});
@@ -576,12 +617,28 @@
       if(a==='backReview'){s.contrast=null;s.tab='review';anchor();return;}
       if(['event','number','snap','compare'].includes(a)){
         const key=a==='compare'?{comparison:Number(v)}:a==='number'?{number:Number(v)}:{event:a==='event'?Number(v):s.entry.event};
+        if(!s.entry&&s.tab==='review'&&!s.contrast){
+          const el=cloud.root();
+          s.returnReview={scroll:document.getElementById('main').scrollTop,expanded:[...el.querySelectorAll('details')].map(d=>d.open)};
+        }
         s.entry=await api().call('evidence50',{id,...key,page:a==='snap'?Number(v):1});
         s.archives=false;s.confirm=false;
         if(a!=='snap')anchor();
         return;
       }
-      if(a==='back'){s.tab=s.contrast||s.entry?.item?.choice?'review':'journal';s.entry=null;anchor();return;}
+      if(a==='back'){
+        s.tab=s.contrast||s.tab==='review'||s.entry?.item?.choice?'review':'journal';
+        s.entry=null;
+        const r=s.returnReview;
+        s.returnReview=null;
+        if(!s.contrast&&s.tab==='review'&&r)requestAnimationFrame(()=>{
+          if(!cloud.root()||s.entry)return;
+          cloud.root().querySelectorAll('details').forEach((d,i)=>{if(r.expanded[i]!=null)d.open=r.expanded[i];});
+          document.getElementById('main').scrollTop=r.scroll;
+        });
+        else anchor();
+        return;
+      }
       if(a==='history'){s.roundPage=Number(v);s.data.history=await api().call('cloudHistory50',{page:s.roundPage});return;}
       if(a==='journal'||a==='category'){
         if(a==='category')s.filter=v;

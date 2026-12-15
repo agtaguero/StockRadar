@@ -7,6 +7,7 @@ from . import (
     execution16,
     feedback50,
     holding50,
+    impact50,
     ledger47,
     levels50,
     mood,
@@ -93,6 +94,7 @@ def new(config, model, t, *, full=False):
         serial=0,
     )
     s["today"] = _day(s, dates[0])
+    s["morning"] = impact50.freeze(s["book"])
     event(s, t, "start", "已启动五个交易日的独立虚拟账户")
     return s
 
@@ -196,6 +198,7 @@ def _closing(s, t):
         holdings=list(book["holdings"]),
         marketReview=s["scan"].copy(),
     )
+    result["impact"] = impact50.compare(s, result)
     s["daily"].append(result)
     event(s, t, "close", f"{day} 已结算 · 当日 {result['change'] / 100:+,.2f} 元")
     if len(s["daily"]) == len(s["dates"]):
@@ -205,6 +208,7 @@ def _closing(s, t):
     else:
         s.update(
             scan={},
+            morning=impact50.freeze(book, day),
             today=_day(s, s["dates"][len(s["daily"])]),
             decisionDue="",
             rescan=False,
@@ -319,6 +323,7 @@ def review(s):
         totals=counts,
         checks=evaluate50.checks(s, r, counts, attribution),
         attribution=attribution,
+        impact=impact50.summarize(s["daily"]),
         paths=paths,
         notes=notes,
         best=closed[-1] if closed else None,
@@ -370,7 +375,7 @@ def control(s, op, t):
         raise ValueError("状态已变化，请刷新")
 
 
-def accept(s, decision, packet, t):
+def accept(s, decision, packet, t, *, sources=None):
     """Bind each decision to the received inputs. A decision never chooses its own fill price."""
     if (
         s["status"] != "running"
@@ -435,6 +440,7 @@ def accept(s, decision, packet, t):
             expires=stamp(t + timedelta(seconds=pilot50.STALE_SECONDS)),
             proposal=detail["price"],
             sample=detail["at"],
+            sampleSource=(sources or {}).get(order["code"], ""),
             number=s["serial"],
         )
         violation = _budget(s, expected, t, set())
@@ -510,6 +516,7 @@ def _fill(s, o, q, t, blocked):
         decision=o["number"],
         decided=o["accepted"],
         sample=o["sample"],
+        sampleSource=o.get("sampleSource", ""),
         proposal=o["proposal"],
         evidence=o["evidence"],
         risk=o["risk"],
@@ -621,6 +628,7 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
     ledger47.mark(book, quotes)
     holding50.observe(s, quotes, phase)
     if phase == "close":
+        impact50.watch(s, conflicts, missing)
         for c, p in book["holdings"].items():
             if c in quotes:
                 p["confirmed"] = dict(day=str(t.date()), price=p["mark"])
