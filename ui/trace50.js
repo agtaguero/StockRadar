@@ -26,6 +26,10 @@
     return t;
   }
   function range(t,scope){
+    // This change replaces the slider element. Do not let a pending callback for
+    // the detached element absorb the next move on its replacement.
+    if(t.request!=null)cancelAnimationFrame(t.request);
+    t.request=t.preview=null;
     t.scope=scope;
     const series=t.series=scope?t.rows.filter(r=>day(r)===scope):t.rows;
     const values=series.flatMap(r=>[r.rate,r.base]).filter(Number.isFinite);
@@ -179,9 +183,9 @@
     const el=ev.target.closest?.('[data-path50]'),t=current();
     if(!el||!t||ev.pointerType==='touch')return;
     t.preview=ev.clientX;
-    if(t.request)return;
+    if(t.request!=null)return;
     t.request=requestAnimationFrame(()=>{
-      t.request=0;
+      t.request=null;
       if(t.preview!=null&&el.isConnected)paint(t,point(t,el,t.preview,false));
     });
   },{passive:true});

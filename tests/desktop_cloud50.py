@@ -445,7 +445,10 @@ const chosen=cursor().ariaValueText;
 check(chosen.startsWith(final.session.trace.worst.end)&&q(dayKey('')).getAttribute('aria-pressed')==='true','exact trough and full interval');
 const rect=cursor().getBoundingClientRect();
 cursor().dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:rect.right}));
-await delay(60);check(cursor().ariaValueNow===cursor().ariaValueMax,'move cursor');
+// The move is coalesced at animation-frame boundaries. A busy compositor can take
+// longer than a 60 ms timer, so assert against the first frame that can show it.
+await new Promise(requestAnimationFrame);
+check(cursor().ariaValueNow===cursor().ariaValueMax,'move cursor');
 cursor().dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
 check(cursor().ariaValueText===chosen,'restore pinned sample');
 chart().scrollIntoView({block:'center'});await shot('trace');

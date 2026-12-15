@@ -39,6 +39,31 @@ await click('[data-curve-act=trough]');
 const chart=()=>q('[data-path50]'),trough=chart().ariaValueText;
 check(trough.includes('示例指数'),'offline benchmark');
 await click('[data-curve-act=prev]');
+// The old SVG and the new one can both receive a move before the next paint.
+const move=(to,type='mouse')=>chart().dispatchEvent(new PointerEvent('pointermove',
+ {bubbles:true,clientX:chart().getBoundingClientRect()[to],pointerType:type}));
+const out=()=>chart().dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
+for(let i=0;i<6;i++){
+  move('right');
+  q('[data-curve-act=trough]').click();
+  const end=chart().ariaValueText;
+  move('right');move('left');
+  await new Promise(requestAnimationFrame);
+  check(chart().ariaValueNow==='1','first movement on replacement chart');
+  out();
+  check(chart().ariaValueText===end&&end===trough,'restore original pin');
+  move('left','touch');
+  await new Promise(requestAnimationFrame);
+  check(chart().ariaValueText===end,'touch scroll does not replace selected mark');
+  move('right');
+  q('[data-curve-act=scope][data-day="2026-03-12"]').click();
+  move('left');
+  await new Promise(requestAnimationFrame);
+  check(chart().ariaValueNow==='1'&&chart().ariaValueText.startsWith('2026-03-12'),'switch to one day during move');
+  out();
+}
+q('[data-curve-act=trough]').click();
+await click('[data-curve-act=prev]');
 const pinned=chart().ariaValueText;
 q('[data-curve50]').scrollIntoView({block:'center'});await shot('curve');
 const link=q('.t50-events [data-do=number]'),id=link.dataset.value;
