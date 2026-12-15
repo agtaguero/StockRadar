@@ -279,3 +279,98 @@ class Local(unittest.TestCase):
         self.assertEqual([p["code"] for p in report_at_weekend["groups"]["long"]["picks"]], [S])
         self.now = friday
         self.assertEqual(generate()["coverage"]["valuations"], 0)
+
+    def test_price_only_closes_get_one_valuation_page_before_report_selection(self):
+        f = snapshot(*[quote(c, peHint=None, pbHint=None, source="新浪财经") for c in (P, S)])
+        f["listed"] = 5210
+
+        def create(online):
+            return daily50.calculate(
+                self.path, f, self.core.config, self.now, False, online, Event(), lambda _: None
+            )
+
+        data = [valuation(P), valuation(S)]
+        with (
+            patch.object(value50, "_read", return_value=dict(count=2, pages=1, data=data)) as get,
+            patch.object(daily50, "_recent_bars", return_value={}),
+            patch.object(
+                research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+            ) as reports,
+            patch.object(daily50.annual50, "compare", return_value=[]),
+            patch.object(daily50.flow50, "closing", return_value={}),
+            patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")),
+        ):
+            local = create(False)[0]
+            self.assertEqual(local["coverage"]["valuationPairs"], 0)
+            self.assertFalse(local["groups"]["long"]["picks"])
+            get.assert_not_called()
+            reports.assert_not_called()
+            online, _, extra = create(True)
+            self.assertEqual(online["coverage"]["valuationPairs"], 2)
+            self.assertEqual(online["coverage"]["valuations"], 2)
+            self.assertEqual(online["groups"]["long"]["total"], 2)
+            self.assertEqual(set(reports.call_args.args[0]), {P, S})
+            self.assertEqual(finance28._save(self.db, extra["reports"]), 4)
+            repeat, _, cached = create(True)
+            self.assertFalse(cached["reports"])
+            self.assertEqual(daily50._digest(online), daily50._digest(repeat))
+            self.assertEqual(create(False)[0]["groups"], online["groups"])
+            get.assert_called_once_with(DATE, 1, {P, S})
+            self.assertIsNone(f["quotes"][P]["peHint"])
+
+    def test_bounded_to_missing_public_codes_prioritizes_known_reports(self):
+        codes = SYMBOLS[:85]
+        f = snapshot(
+            *[
+                quote(c, peHint=None, pbHint=None, source="新浪财经", amount=1e8 + i * 1e6)
+                for i, c in enumerate(codes)
+            ]
+        )
+        candidates = f["quotes"].copy()
+        finance = {
+            codes[0]: dict(report=report(codes[0])),
+            codes[-1]: dict(value=value(codes[-1], pe=None)),
+        }
+
+        def plan():
+            return daily50._missing_values(f, candidates, finance, DATE, D)
+
+        self.assertEqual(plan(), [])
+        f["listed"] = 5210
+        candidates[S] = quote(S, source="本地 CSV", peHint=None, pbHint=None)
+        f["quotes"][codes[-2]]["priceConflict"] = True
+        f["quotes"][codes[-3]]["time"] = "2026-12-11 15:00:00"
+        f["quotes"][codes[-4]]["source"] = "本地 CSV"
+        self.assertEqual(plan(), [codes[0], *codes[-5:-44:-1]])
+        for c in codes[1:40]:
+            finance[c] = dict(value=value(c))
+        self.assertEqual(plan(), [codes[0]])
+        finance[codes[40]] = dict(value=value(codes[40], pe=-1.2))
+        self.assertEqual(plan(), [])
+
+    def test_rejection_bad_date_and_cancel_never_turn_into_new_values(self):
+        f = dict(snapshot(quote(S, peHint=None, pbHint=None)), listed=5210)
+        for failure in (feeds.FeedError("HTTP 429"), ValueError("unexpected date"), InterruptedError()):
+            finance = {}
+            with (
+                patch.object(value50, "fetch", side_effect=failure),
+                patch.object(research50, "enrich", return_value={}) as report_page,
+            ):
+
+                def fetch():
+                    return daily50._supplement(f, f["quotes"], finance, DATE, D, Event(), lambda _: None)
+
+                if isinstance(failure, InterruptedError):
+                    self.assertRaises(InterruptedError, fetch)
+                else:
+                    self.assertEqual(fetch(), ([], isinstance(failure, feeds.FeedError)))
+                if not isinstance(failure, ValueError):
+                    report_page.assert_not_called()
+                self.assertFalse(finance)
+        with (
+            patch.object(value50, "fetch", return_value={P: value(P), S: value(S, period="2026-12-11")}),
+            patch.object(research50, "enrich", return_value={}) as report_page,
+        ):
+            self.assertEqual(fetch(), ([], False))
+            self.assertFalse(finance)
+            self.assertEqual(report_page.call_args.args[0], [])

@@ -26,6 +26,7 @@ from . import (
     supplement50,
     timing,
     trading,
+    value50,
 )
 from .market50 import BENCHMARKS, check, dump, pct, stamp, stock
 from .research50 import chart_data, history, number
@@ -328,6 +329,80 @@ def _lessons(r):
     return text
 
 
+def _paired(q, financials):
+    pe, pb, _ = recommend50.valuation(q, financials)
+    return number(pe) and number(pb)
+
+
+def _missing_values(frame, eligible, finance, day, t):
+    """Limit a new library's first close to one small public valuation request."""
+    if frame.get("listed", 0) < market50.MIN_LIST:
+        return []
+    target = quality30.report_target(date.fromisoformat(day))
+    priority = []
+    remaining = value50.SMALL
+    for c, q in eligible.items():
+        group = finance.get(c, {})
+        if _paired(q, group):
+            remaining -= 1
+            if remaining <= 0:
+                return []
+            continue
+        raw = frame.get("quotes", {}).get(c)
+        if (
+            group.get("value", {}).get("period") == day
+            or q.get("source") not in sources17.NAMES
+            or not raw
+            or raw.get("code") != c
+            or raw.get("source") not in sources17.NAMES
+            or raw.get("priceConflict")
+            or not _close(raw, day, t, False)
+        ):
+            continue
+        current = group.get("report", {}).get("period", "") >= target
+        priority.append((not current, -raw["amount"], c))
+    return [c for _, _, c in sorted(priority)[:remaining]]
+
+
+def _supplement(frame, eligible, finance, day, t, token, progress):
+    """Single financial worker, concurrent with bars. A rate limit stops the shared endpoint."""
+    codes = _missing_values(frame, eligible, finance, day, t)
+    added = []
+    if codes:
+        check(token)
+        progress(f"报价估值不足 · 核对 {day} 同日 PE、PB · 最多 {len(codes)} 只")
+        try:
+            values = value50.fetch(day, codes, token, lambda _, info: progress(info))
+        except InterruptedError:
+            raise
+        except (feeds.FeedError, ValueError, OSError) as exc:
+            if any(k in str(exc) for k in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
+                progress("估值接口请求受限，本轮停止查询估值和财报")
+                return added, True
+            progress("未取得一致的收盘估值，仅使用已核实的估值资料")
+        else:
+            for c, v in values.items():
+                if (
+                    c in codes
+                    and v.get("code") == c
+                    and v.get("kind") == "value"
+                    and v.get("period") == day
+                    and v.get("source") == value50.PROVIDER
+                ):
+                    finance.setdefault(c, {})["value"] = v
+                    added.append(v)
+    check(token)
+    todo = recommend50.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
+    if codes and todo and token.wait(0.60):
+        raise InterruptedError
+    updated = research50.enrich(todo, t, token, progress=progress)
+    for c, r in updated.items():
+        if r.get("notice") and r["notice"] <= day and r["period"] <= day:
+            finance.setdefault(c, {})["report"] = r
+            added.append(r)
+    return added, getattr(updated, "limited", False)
+
+
 def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=None):
     """An explicit online run may fetch a bounded supplement. All data must match the close date."""
     if simulated:
@@ -346,16 +421,10 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     supplemental = []
     limited = False
     if online and eligible:
-        todo = recommend50.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-close") as pool:
-            task = pool.submit(research50.enrich, todo, t, token, progress=progress)
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sr-close") as pool:
+            task = pool.submit(_supplement, frame, eligible, finance, day, t, token, progress)
             fresh = _recent_bars(path, eligible, series, day, token, progress, on_bars)
-            updated = task.result()
-            limited = getattr(updated, "limited", False)
-            for c, r in updated.items():
-                if r.get("notice") and r["notice"] <= day and r["period"] <= day:
-                    finance.setdefault(c, {})["report"] = r
-                    supplemental.append(r)
+            supplemental, limited = task.result()
             series.update(fresh)
     check(token)
     progress("计算三个周期的候选及风险")
@@ -392,6 +461,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         series=sum("pct20" in row for row in series.values()),
         reports=sum(finance.get(c, {}).get("report", {}).get("period", "") >= target for c in eligible),
         valuations=sum(finance.get(c, {}).get("value", {}).get("period") == day for c in eligible),
+        valuationPairs=sum(_paired(q, finance.get(c, {})) for c, q in eligible.items()),
         flows=len(flows),
         candidateFlows=len(candidates.intersection(flows)),
         candidateCount=len(candidates),

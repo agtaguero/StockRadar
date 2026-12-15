@@ -37,7 +37,7 @@
     const next=cfg.enabled?(plan.upcoming?'下次本地复盘 '+plan.upcoming.slice(0,16):'下一交易日待核验，请到数据中心查看日历'):'';
     const state=cfg.enabled?line(note([next,plan.message].filter(Boolean).join(' · ')),plan.retry?btn('noRetry','取消本次补查','btn'):''):'';
     return `<div class="w50-plan">${line('<b>自动复盘</b>',tabs('schedule',{local:'本地',full:'本地与全市场',off:'关闭'},mode))}
-       ${note(desc[mode])}${state}${expansion(s.data.badge)}${s.confirm?warn('启用后，交易日收盘会访问公开行情、日线、财报和候选资金接口。首次可能耗时数分钟。如覆盖不足，最多再补查两次，分别间隔 5 分钟和 20 分钟。可以取消，不调用模型。')+
+       ${note(desc[mode])}${state}${expansion(s.data.badge)}${s.confirm?warn('启用后，交易日收盘会访问公开行情、日线、估值、财报和候选资金接口。首次可能耗时数分钟。如覆盖不足，最多再补查两次，分别间隔 5 分钟和 20 分钟。可以取消，不调用模型。')+
          line(btn('accept','开启全市场收盘','primary')+btn('cancel','取消')):''}</div>`;
   }
   function conflictNote(r){
@@ -82,9 +82,11 @@
       note(boards(c)+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.expanded?'每晚补资料后复盘':r.online?'联网补充':'本地复盘')}`)+
       (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
       (c.candidateCount?note(`候选 ${fmt(c.candidateCount)} 只（去重），${fmt(c.candidateFlows)} 只有同日资金数据。主力净额按成交单大小估算，仅供对照，不参与评分。`):'')+
-      (c.valuations!=null?note(`基础样本中 ${fmt(c.valuations)} 只有同日估值表。没有同日 PE 与 PB 时，按可用的行情估值参考并标明来源。`):'')+
+      (c.valuationPairs!=null?note(`基础样本中 ${fmt(c.valuationPairs)} / ${fmt(c.eligible)} 只同时有 PE 和 PB。${fmt(c.valuations)} 只取得同日估值表，估值表不全时采用当日报价中的估值参考。`):
+        c.valuations!=null?note(`基础样本中 ${fmt(c.valuations)} 只有同日估值表。缺项时按可用的行情估值参考并标明来源。`):'')+
+      (c.eligible&&c.valuationPairs===0?warn('当日缺少成对的 PE 和 PB，长线暂时无法筛选。可在「财报与估值」里补齐行业估值和近期财报。'):'')+
       (r.expanded?note(`本版已计入 ${r.expanded.end} 前核实的补充资料。全市场写入估值 ${fmt(r.expanded.saved.value)} 只、财报 ${fmt(r.expanded.saved.report)} 只、日线 ${fmt(r.expanded.saved.bars)} 只。上方只统计参与推荐的范围。`):'')+
-      (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。另查最多 15 只候选的收盘资金，并为长线候选补查往年同期财报。内部评分只在各自样本内比较。'):'')+
+      (r.online?note('全市场联网复盘若 PE 和 PB 齐全的样本不足 40 只，额外核对最多 40 只的同日估值。按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。另查最多 15 只候选的收盘资金，并为长线候选补查往年同期财报。内部评分只在各自样本内比较。'):'')+
       (s.bars?warn('按最近收盘核对，向公开行情源逐只查询股票代码，每只最多 200 根日线。仅补充缺少的记录，不覆盖已确认日线。可随时停止，下次跳过已齐全的股票。')+
          note('自选与持仓优先补足 80 个交易日，其他基础样本至少 21 日。全量需要较长时间和磁盘空间，首次建议先试 100 只。')+
          line(btn('supply','仅自选与持仓','btn','personal')+btn('supply','接下来 100 只','primary','next')+btn('supply','全部基础样本','btn','all')+btn('cancel','取消')):'')+
