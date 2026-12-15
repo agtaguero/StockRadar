@@ -175,3 +175,15 @@
 #personal50 .personal-panel50 .panelTop .link { font-size:13px }
 .personal-panel50 td:first-child,.personal-panel50 th:first-child { position:sticky; left:0; background:var(--panel); z-index:1 }
 .personal-panel50 th:first-child { z-index:2 }
+
+.w50-quick,.w50-jump { display:flex; align-items:center; flex-wrap:wrap; column-gap:12px; row-gap:6px }
+.w50-quick { justify-content:space-between }
+.w50-jump input { width:56px; text-align:center; padding:5px 7px }
+.w50-quick .link,.w50-quick .btn { font-size:13px; padding-block:6px }
+.w50-jump .link { padding-inline:1px }
+.w50-market .w50-filters .sr-field:has([name=range50]) { min-width:100px; flex:0 1 112px }
+@media(max-width:1180px){
+  .w50-market .w50-filters .sr-field:first-child { flex-basis:165px }
+  .w50-market .w50-filters .sr-field:last-child { flex:0 1 162px }
+  .w50-quick .sr-line,.w50-jump { gap:8px }
+}

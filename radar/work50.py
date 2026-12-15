@@ -128,7 +128,7 @@ def _deepen(path, codes, t, token, post):
 
 
 def _merge(available, q):
-    if q.get("time") and q["time"] >= available.get("time", ""):
+    if q.get("time") and q["time"] >= (available.get("time") or ""):
         return q
     return available
 
@@ -367,24 +367,32 @@ class Desk:
         return dict(code=c, state=self._snapshot())
 
     def _market(self, x):
-        quotes = self.frame.get("quotes", {}).copy()
-        indexed = self.indexed.copy()
-        for c, q in self.b.core.q.items():
-            if not stock(c):
+        scope = x.get("scope", "all")
+        if scope not in ("all", "watch", "held"):
+            raise ValueError("请选择行情范围")
+        if scope == "all":
+            indexed = self.indexed.copy()
+            wanted = None
+        else:
+            sql = (
+                "SELECT code FROM watch WHERE group_name <> '黑名单'"
+                if scope == "watch"
+                else "SELECT code FROM positions WHERE qty>0"
+            )
+            wanted = {c for (c,) in self.db.execute(sql) if stock(c)}
+            indexed = {c: self.indexed[c] for c in wanted if c in self.indexed}
+        # Rows absent from the directory (including locally imported codes) still belong in search.
+        for c in wanted if wanted is not None else self.b.core.q:
+            if c in indexed or not stock(c):
                 continue
-            quotes[c] = _merge(quotes.get(c, {}), q)
-            active = quotes[c]
-            if c not in indexed or indexed[c][3] is not active:
-                if c not in self.local_index or self.local_index[c][3] is not active:
-                    n = active["name"]
-                    self.local_index[c] = market50.entry(
-                        n, active, market50.normal(active.get("initials") or n)
-                    )
-                indexed[c] = self.local_index[c]
-        for c, q in self.prices.items():
-            if c in indexed:
-                quotes[c] = _merge(quotes.get(c, {}), q)
-        result = market50.page(indexed, quotes, x, timing.now(), demo=self.simulated)
+            q = self.b.core.q.get(c)
+            old = self.local_index.get(c)
+            if not old or old[3] is not q:
+                n = q["name"] if q else "暂缺名称"
+                hint = market50.normal((q or {}).get("initials"))
+                self.local_index[c] = market50.entry(n, q, hint)
+            indexed[c] = self.local_index[c]
+        result = market50.page(indexed, x, timing.now(), latest=self._quote, demo=self.simulated)
         return dict(result, demo=self.simulated, badge=self.badge())
 
     def _profile(self, c):
@@ -410,12 +418,16 @@ class Desk:
             and len(codes) != 1
         ):
             raise ValueError("只可跟踪当前行情页或单只股票")
-        if self.focussed != codes:
+        codes = list(dict.fromkeys(codes))
+        full = codes[0] if x.get("detail") is True else ""
+        if set(self.focussed) != set(codes) or full != self.full:
             self._cancel(VIEW)
-            if x.get("detail") is True:
-                self.last_prices = None
-        self.focussed = list(dict.fromkeys(codes))
-        self.full = codes[0] if x.get("detail") is True else ""
+            self.issues.pop(VIEW, None)
+            # The next five-second desktop tick fetches this new page. Repeated heartbeats
+            # keep the configured interval and do not cancel an in-flight request.
+            self.last_prices = None
+        self.focussed = codes
+        self.full = full
         self.viewport = time.monotonic()
         return dict(watching=len(self.focussed))
 
@@ -658,9 +670,21 @@ class Desk:
                 extra["reportNote50"] = f"本次取得 {arg['fetched']} / {arg['eligible']} 只近期财报"
                 self._close(False)
             elif name == VIEW:
+                t = timing.now()
+                wanted = set(self.focussed)
+                fresh = {q["code"]: q for q in arg if market50.current(q, t) and q["code"] in wanted}
                 self.issues.pop(VIEW, None)
-                self.prices = {q["code"]: q for q in arg if market50.current(q, timing.now())}
-                self.b.send(jobs=list(self.b.jobs), viewportChanged50=True)
+                if len(fresh) < len(wanted):
+                    self.issues[VIEW] = (
+                        f"本次未取得 {len(wanted) - len(fresh)} / {len(wanted)} 只的有效报价，请核对时间与来源"
+                    )
+                # Keep the last visible pages when paging back. Never roll a stock back in time.
+                for c, q in fresh.items():
+                    current = self.prices.pop(c, {})
+                    self.prices[c] = _merge(current, q)
+                while len(self.prices) > 240:
+                    self.prices.pop(next(iter(self.prices)))
+                self._send(viewportChanged50=True)
                 return
             self._send(workChanged50=name, **extra)
         except Exception as exc:

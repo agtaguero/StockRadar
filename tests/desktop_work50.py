@@ -130,6 +130,27 @@ await click('[data-a=homeIdea50][data-v=long]');await ready('ideas50');
 check(q('[data-do=horizon].on').dataset.value==='long','right time horizon');
 await open('market50');
 await act('page','174');check(all('main tbody tr').length===20,'last page');
+enter('to','２');await submit('jump');check(q('main [name=to]').value==='2','typed jump');
+const jumpInput=q('main [name=to]'),scroll=q('#marketRows50 .tablewrap'),checkBox=q('#marketRows50 input');
+checkBox.click();scroll.scrollTop=130;
+jumpInput.focus();jumpInput.value='126';
+const rawCall=RadarUI.call;
+try{
+  RadarUI.call=async(op,body)=>{
+    const data=await rawCall(op,body);
+    if(op==='market50')data.rows[0].price=10.82;
+    return data;
+  };
+  window.market50_receive({viewportChanged50:true});
+  await until(()=>q('#marketRows50 .w50-price').innerText==='10.82','in-place paint');
+  check(checkBox.isConnected&&checkBox.checked&&scroll.scrollTop===130,'tick preserved checkbox and scroll');
+  check(document.activeElement===jumpInput&&jumpInput.value==='126','tick preserved draft page number');
+}finally{RadarUI.call=rawCall;}
+await act('clear');
+enter('range50','watch');
+await until(()=>visible().includes('当前范围内没有'),'filter watch without leaking demo');
+enter('range50','all');await until(()=>all('main tbody tr').length===30);
+await act('page','174');
 const input=q('main [name=search50]');
 input.focus();enter('search50','gzmt');
 await until(()=>all('main tbody tr').length===1&&q('main tbody').innerText.includes('贵州茅台'));
@@ -138,6 +159,9 @@ await click('main [data-op=star]');await until(()=>visible().includes('已自选
 await click('main [data-op=position]');await until(()=>q('form[data-form=position]'));
 field('#overlay [name=cost]','9');field('#overlay [name=qty]','500');
 await click('#overlay .primary');await until(()=>RadarUI.state().positions.some(p=>p.code==='600519'));
+enter('search50','');enter('range50','held');
+await until(()=>all('main tbody tr').length===1&&q('main tbody').innerText.includes('贵州茅台')&&q('main [name=range50]').value==='held');
+await shot('held');
 await open('profile50',{code:'600519'});await act('all');
 const lookup=q('main [name=term]');lookup.focus();enter('term','浦发');
 await until(()=>!RadarUI.state().jobs.includes('detail50'),'progress');

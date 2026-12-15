@@ -79,7 +79,8 @@
   window.Work50={head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow};
   const sortNames={amount:'成交额从高到低',pct:'涨幅从高到低',fall:'跌幅从高到低',turnoverPct:'换手率从高到低',capYi:'总市值从高到低',price:'价格从高到低',code:'证券代码'};
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
-  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at});
+  const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
+  const query=s=>({term:s.term,side:s.side,by:s.by,page:s.at,scope:s.scope});
   async function pull(s){
     const version=++s.serial;
     const r=await api().call('market50',query(s));
@@ -91,8 +92,10 @@
   }
   const ticker=r=>{
     const stale=['已过期','日期未知','无报价'].includes(r.quality);
-    return `<span class="w50-price ${stale?'dim':''}">${n(r.price)}</span>`+
-      `<small class="${stale?'gold':'dim'}">${e(stale?r.quality:(r.time||'').slice(11))}</small>`;
+    const hint=r.time?[r.source||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
+    const time=stale&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
+    return `<span class="w50-price ${stale?'dim':''}" title="${e(hint)}">${n(r.price)}</span>`+
+      `<small title="${e(hint)}" class="${stale?'gold':'dim'}">${e(time)}</small>`;
   };
   function toolbar(s){
     const b=api().state().workBadge50||{},p=b.progress||{},q=b.scope||{};
@@ -101,45 +104,71 @@
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('mode','切换联网','primary','database'):btn('wide','更新全市场','primary','',!!(p.wide50||p.reports50||p.studyBars50||p.close50),'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','cache50','close50','reports50','studyBars50','viewport50'])+
-      (q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`全市场按快照排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
+      (q.warning?warn(q.warning):'')+line(note(s.data.demo?'可按名称、代码或拼音首字母查询。':`按快照筛选和排序。${api().state().config.auto?'盘中自动刷新可见行，数据源可能延迟。':'自动刷新已关闭。'} 过期报价只供查阅。`),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
-  const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可横向对照'),
+  const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可对照'),
     (s.selected.length?btn('clear','清空','link'):'')+btn('compare','对比资料','btn','',s.selected.length<2));
+  const jump=({page,pages,total})=>`<form class="w50-jump" data-submit="jump">
+    <small aria-live="polite">共 ${fmt(total)} 只</small>
+    ${pages===1?'':btn('page','上一页','link',page-1,page<=1)+
+      `<input name="to" inputmode="numeric" maxlength="4" value="${page}" autocomplete="off" aria-label="跳至第几页"><small>/ ${pages} 页</small>`+
+      '<button type="submit" class="link">跳转</button>'+btn('page','下一页','link',page+1,page>=pages)}</form>`;
+  const cells=(r,s)=>[
+    `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
+    ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
+    n(r.peHint),n(r.pbHint),n(r.capYi),r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+    btn('profile','查看','link',r.code)
+  ];
   function results(s){
     const d=s.data;
     const content=table(['股票','最新价','涨跌幅','成交额 / 亿','换手率','PE','PB','总市值 / 亿','操作'],
-      d.rows.map(r=>[
-        `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
-        ticker(r),delta(r.change),n(r.amount==null?null:r.amount/1e8),r.turnoverPct==null?'—':n(r.turnoverPct)+'%',
-        n(r.peHint),n(r.pbHint),n(r.capYi),r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
-        btn('profile','查看','link',r.code)
-      ]),'没有匹配的股票。可清空搜索条件或先更新行情。');
-    const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&StockInput.marketCode(code)?
+      d.rows.map(r=>cells(r,s)),s.scope==='all'?'没有匹配的股票。可清空搜索条件或先更新行情。':'当前范围内没有符合条件的股票。请核对自选、持仓或切换到全部股票。');
+    const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&s.scope==='all'&&StockInput.marketCode(code)?
       line(note('本地尚无此证券'),btn('profile','查看 '+code+' 的资料','primary',code)):'';
-    return shortcut+content+pager('page',d.page,d.pages,d.total);
+    return shortcut+content+(d.pages>1?pager('page',d.page,d.pages,d.total):'');
   }
   function marketView(s){
     return block('',`<div id="wideStatus50" class="w50-v">${toolbar(s)}</div>`,'','w50')+
-      block('',`<div class="w50-filters">${field('search50','搜索股票',s.term,'search','maxlength="48" placeholder="股票名称、代码或首字母" autocomplete="off"')}
-       ${tabs('side',sides,s.side)}${select('sort50','排序方式',sortNames,s.by)}</div>
-       <div id="comparison50">${compareSelector(s)}</div>
+      block('',`<div class="w50-filters">${field('search50','搜索股票',s.term,'search','maxlength="48" placeholder="名称、代码或首字母" autocomplete="off"')}
+       ${select('range50','范围',scopes,s.scope)}${tabs('side',sides,s.side)}${select('sort50','排序方式',sortNames,s.by)}</div>
+       <div class="w50-quick"><div id="jump50">${jump(s.data)}</div><div id="comparison50">${compareSelector(s)}</div></div>
        <div id="marketRows50" class="w50-v">${results(s)}</div>`,'','w50 w50-market');
   }
+  function patchPrices(el,old,s){
+    // Keep checkbox, focus, scroll position and pending page edits while a tick is processed.
+    const d=s.data,tr=el.querySelectorAll('tbody tr');
+    if(!tr.length||old.page!==d.page||old.total!==d.total||old.rows.length!==d.rows.length||tr.length!==d.rows.length||
+        d.rows.some((r,i)=>r.code!==old.rows[i].code||r.name!==old.rows[i].name))return false;
+    d.rows.forEach((r,i)=>{
+      if(JSON.stringify(r)===JSON.stringify(old.rows[i]))return;
+      const next=cells(r,s),prev=cells(old.rows[i],s);
+      for(let j=1;j<next.length;j++){
+        if(prev[j]!==next[j])tr[i].cells[j].innerHTML=next[j];
+      }
+    });
+    return true;
+  }
   async function paintMarket(s,reset=true){
-    if(!market.root()||s.busy)return;
+    if(!market.root()||s.busy||s!==market.state())return;
     try{
-      if(!(await pull(s))||!market.root())return;
-      const el=document.getElementById('marketRows50'),t=el.querySelector('.tablewrap'),y=reset?0:t?.scrollTop||0;
-      el.innerHTML=results(s);
-      if(el.querySelector('.tablewrap'))el.querySelector('.tablewrap').scrollTop=y;
+      const old=s.data;
+      if(!(await pull(s))||!market.root()||s.busy)return;
+      const el=document.getElementById('marketRows50'),t=el.querySelector('.tablewrap');
+      if(reset||!patchPrices(el,old,s)){
+        const y=reset?0:t?.scrollTop||0,x=t?.scrollLeft||0;
+        el.innerHTML=results(s);
+        document.getElementById('jump50').innerHTML=jump(s.data);
+        const next=el.querySelector('.tablewrap');
+        if(next){next.scrollTop=y;next.scrollLeft=x;}
+      }
       replace(document.getElementById('wideStatus50'),toolbar(s));
     }catch(err){api().toast(err.message);}
   }
   const market=register('market50',{
-    initial:()=>({term:'',at:1,side:'all',by:'amount',serial:0,selected:[]}),
+    initial:()=>({term:'',at:1,scope:'all',side:'all',by:'amount',serial:0,selected:[]}),
     async load(s,params){
-      if(params.term!=null){s.term=String(params.term).slice(0,48);s.at=1;s.side='all';}
+      if(params.term!=null){s.term=String(params.term).slice(0,48);s.at=1;s.side='all';s.scope='all';}
       await pull(s);
     },
     view:marketView,
@@ -149,6 +178,11 @@
       if(a==='clear'){s.selected=[];return;}
       if(a==='wide'){apply(await api().call('updateMarket50',{review:true}));return;}
       if(a==='stop50'){await stop(v);return;}
+      if(a==='jump'){
+        const value=String(v.to).normalize('NFKC').trim();
+        if(!/^\d{1,4}$/.test(value)||+value<1||+value>s.data.pages)throw Error('页码范围为 1 至 '+s.data.pages);
+        s.at=Number(value);
+      }
       if(a==='page')s.at=Number(v);
       if(a==='side'){s.side=v;s.at=1;}
       await pull(s);
@@ -156,14 +190,14 @@
     receive(s,msg,draw,work,root){
       if(!root()||!s.data)return;
       progress(root,msg);
-      if(msg.workChanged50||msg.viewportChanged50){
+      if(msg.workChanged50||msg.viewportChanged50||msg.state){
         clearTimeout(s.refresh);
         s.refresh=setTimeout(()=>paintMarket(s,false),90);
       }else if(msg.workBadge50)replace(document.getElementById('wideStatus50'),toolbar(s));
     }
   });
   function search(el){
-    const s=market.state();s.term=el.value;s.at=1;
+    const s=market.state();s.term=el.value;s.at=1;s.serial++;
     clearTimeout(s.debounce);
     s.debounce=setTimeout(()=>paintMarket(s),95);
   }
@@ -173,6 +207,7 @@
   document.addEventListener('change',ev=>{
     if(!market.root())return;
     const s=market.state(),t=ev.target;
+    if(t.matches('#market50View [name=range50]')){s.scope=t.value;s.at=1;paintMarket(s);}
     if(t.matches('#market50View [name=sort50]')){s.by=t.value;s.at=1;paintMarket(s);}
     if(t.dataset.compare50){
       const c=t.dataset.compare50;

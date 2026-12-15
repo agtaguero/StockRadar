@@ -305,7 +305,8 @@ def entry(name, q, initial=None):
     return (name, normal(name), initial or initials(name), q, change)
 
 
-def page(indexed, quotes, x, t, *, demo=False):
+def page(indexed, x, t, *, latest, demo=False):
+    """Order and filter a single snapshot. Overlay the freshest available tick only after slicing."""
     term = normal(x.get("term"))
     by = x.get("by", "amount")
     side = x.get("side", "all")
@@ -316,11 +317,9 @@ def page(indexed, quotes, x, t, *, demo=False):
     ):
         raise ValueError("请检查行情筛选条件")
     rows = []
-    for code, (name, label, initial, original, cached) in indexed.items():
+    for code, (name, label, initial, q, change) in indexed.items():
         if term and not (term in code or term in label or term in initial):
             continue
-        q = quotes.get(code)
-        change = cached if q is original else pct(q) if valid(q) else None
         has = change is not None
         if (
             side == "unknown"
@@ -335,7 +334,7 @@ def page(indexed, quotes, x, t, *, demo=False):
         if has:
             v = change if by == "pct" else -change if by == "fall" else q.get(by)
         key = 0 if by == "code" else -v if type(v) in (int, float) and math.isfinite(v) else float("inf")
-        rows.append((key, code, change, name))
+        rows.append((key, code, name))
     rows.sort()
     requested = x.get("page", 1)
     if type(requested) is not int or requested < 1:
@@ -343,14 +342,18 @@ def page(indexed, quotes, x, t, *, demo=False):
     pages = max(1, (len(rows) + 29) // 30)
     at = min(pages, requested)
     out = []
-    for _, c, change, name in rows[30 * (at - 1) : 30 * at]:
-        q = quotes.get(c, {}) if change is not None else {}
+    for _, c, name in rows[30 * (at - 1) : 30 * at]:
+        q = latest(c)
+        if not valid(q):
+            q = {}
+        original = indexed[c][3] or {}
         out.append(
             dict(
                 {k: q[k] for k in LIVE_FIELDS if k in q},
                 code=c,
-                name=name,
-                change=change,
+                name=q.get("name") or name,
+                rankedAt=original.get("time", ""),
+                change=pct(q) if q else None,
                 board=classify(c),
                 quality=timing.quality(q, t, "demo" if demo else "live") if q else "无报价",
             )
