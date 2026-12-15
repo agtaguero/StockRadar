@@ -3,6 +3,7 @@
 QT_QPA_PLATFORM=offscreen PYTHONPATH=. python tests/soak_transport50.py --days 5 --speed 24
 Add --rebalance to repeat the same round trip with staged entries and partial exits.
 Add --outages to inject a 429 and an unsupported trade justification each day.
+Add --encrypted to exercise an encrypted profile and verify persisted results.
 All market observations, generated decisions, credentials and reported token counts are fixtures.
 The timer, Qt renderer, model client, message framing, scheduling and ledger are the real components.
 """
@@ -302,6 +303,9 @@ if __name__ == "__main__":
     parser.add_argument("--days", type=int, default=5, choices=(1, 2, 5))
     parser.add_argument("--rebalance", action="store_true")
     parser.add_argument("--outages", action="store_true")
+    parser.add_argument("--encrypted", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Wired(args.speed, args.days, args.rebalance, args.outages).run(Path(tmp))
+        Wired(args.speed, args.days, args.rebalance, args.outages).run(
+            Path(tmp), encrypted=args.encrypted
+        )

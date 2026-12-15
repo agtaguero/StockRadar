@@ -5,17 +5,21 @@ The default uses real time from 09:10 until 15:10 (six elapsed hours).
 Use --speed 24 for a roughly fifteen-minute engineering check. Accelerated runs
 keep the real Qt thread, worker pool and widget but scale polling and feed delays.
 Add --days 5 to cover Monday to Friday. Non-trading nights are skipped.
+Add --encrypted to simulate regular user activity in a temporary encrypted profile
+and verify the account and archived reports after closing and unlocking it again.
 """
 
 import argparse
+import hashlib
 import json
 import os
+import secrets
 import statistics
 import sys
 import tempfile
 import time
 import traceback
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,9 +43,11 @@ from radar import (
     model29,
     research50,
     scout50,
+    sql41,
     timing,
     trading,
     transport29,
+    vault41,
     work50,
 )
 
@@ -68,6 +74,40 @@ def ms(values):
             max(values),
         )
     ]
+
+
+def archive_digest(db):
+    s = audit50.read(db)
+    h = hashlib.sha256()
+    for key in ("book", "daily", "weekly"):
+        h.update(json.dumps(s[key], sort_keys=True, allow_nan=False).encode())
+    for row in db.execute("SELECT day,revision,digest,body FROM closes50 ORDER BY day,revision"):
+        h.update(json.dumps(tuple(row)).encode())
+    for row in db.execute("SELECT id,kind,body FROM evidence50 ORDER BY id"):
+        # Closing the window during an unfinished week may append a pause.
+        if row[1] in ("decision", "fill", "call", "request", "scan", "close", "coverage"):
+            h.update(json.dumps(tuple(row)).encode())
+    return h.digest()
+
+
+def reopen(home, secret, expected):
+    path = home / "live.sqlite3"
+    sql41.activate(None)
+    assert sql41.protected(home)
+    with path.open("rb") as source:
+        assert source.read(16) != b"SQLite format 3\x00"
+    vault41.unlock(home, secret)
+    try:
+        with closing(sql41.connect(str(path))) as db:
+            assert db.execute("PRAGMA cipher_version").fetchone()[0]
+            assert not db.execute("PRAGMA cipher_integrity_check").fetchall()
+            assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert not db.execute("PRAGMA foreign_key_check").fetchall()
+            assert archive_digest(db) == expected
+            assert audit50.read(db)["status"] in ("paused", "finished")
+            print("encrypted reopen verified", audit50.read(db)["status"], flush=True)
+    finally:
+        sql41.activate(None)
 
 
 class Trial:
@@ -302,12 +342,20 @@ class Trial:
         assert self.work.card["day"] == day["day"] and self.work.card["n"] >= len(SYMBOLS)
         assert self.work.plan["status"] == "done" and self.paused
         assert not self.problem, self.problem
+        if self.encrypted:
+            assert sql41.active() and not self.win.guard.locked
+            self.digest = archive_digest(self.desk.db)
         self.success = True
         self.win.quit()
 
     def probe(self):
         if self.win.quitting:
             return
+        if self.encrypted and time.monotonic() - self.last_activity >= 300:
+            # Synthetic activity only in this isolated test. Idle locking is tested separately.
+            assert not self.win.guard.locked and self.win.guard.timeout == 15
+            self.win.guard.touch()
+            self.last_activity = time.monotonic()
         if self.start is None:
             if self.win.bridge.ready:
                 self.launch()
@@ -375,7 +423,10 @@ class Trial:
             done,
         )
 
-    def run(self, home):
+    def run(self, home, *, encrypted=False):
+        self.encrypted = encrypted
+        if encrypted:
+            assert not any(home.iterdir()) and not sql41.active()
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "STOCKRADAR_HOME"):
             os.environ[key] = str(home)
         home.joinpath("mode").write_text("live")
@@ -384,6 +435,12 @@ class Trial:
             init = Core(home)
             init.db.configure(dict(dailyBackup=False, auto=True, tray=False, desktop=False))
             init.db.close()
+            if encrypted:
+                secret = secrets.token_urlsafe(36)
+                vault41.transition(home, secret, enable=True)
+                vault41.unlock(home, secret)
+                self.last_activity = time.monotonic()
+                print("encrypted temporary profile", flush=True)
             app = QApplication([])
             poll = main.Bridge.poll
 
@@ -411,12 +468,15 @@ class Trial:
             QTimer.singleShot(round(self.days * self.period * 1000 / self.speed) + 50000, self.win.quit)
             app.exec()
             assert self.success and not self.problem, self.problem or "session did not complete"
+            if encrypted:
+                reopen(home, secret, self.digest)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speed", type=int, default=1, choices=range(1, 61))
     parser.add_argument("--days", type=int, default=1, choices=(1, 2, 5))
+    parser.add_argument("--encrypted", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        Trial(args.speed, args.days).run(Path(tmp))
+        Trial(args.speed, args.days).run(Path(tmp), encrypted=args.encrypted)
