@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from desktop_kit import QTimer, offline_libraries, run
 from test_cloud50 import LAST, SECRET, SYMBOLS, at, decision, directory, frame, quote
+from test_daily50 import flow
 
 import main
 from radar import (
@@ -90,6 +91,12 @@ def chat(address, key, payload, cancel):
         choices=[dict(finish_reason="stop", message=dict(role="assistant", content=json.dumps(answer)))],
         usage=dict(prompt_tokens=1234, completion_tokens=100, total_tokens=1334),
     )
+
+
+def funding(codes, day, token, post):
+    for c in codes:
+        post("fund", (c, flow(c, day=day)))
+    return True
 
 
 def counters(codes, token, post):
@@ -181,6 +188,7 @@ with ExitStack() as stack:
         (research50, "enrich", lambda *args, **kwargs: {}),
         (scout50, "histories", lambda *args: None),
         (scout50, "notices", counters),
+        (scout50.flow50, "previous", funding),
     ]:
         stack.enter_context(patch.object(m, name, side_effect=fn))
     run(
@@ -450,6 +458,12 @@ await shot('archive');
     assert "且合格至少 5,000 只" in content and "各板块均分" in content and "实收 5,210 只" in content
     assert "不得转发的公告标题" not in json.dumps(calls, ensure_ascii=False)
     assert any("caution7" in r for p in calls if "part" not in p for r in p["rows"])
+    assert any(
+        r.get("flowWan") == 600 and r["flowDay"] < r["at"][:10]
+        for p in calls
+        if "part" not in p
+        for r in p["rows"]
+    )
     assert "预留提前复查 1 次" in content and "观察上涨后的波动" in content
     assert len(calls) == 52
     assert sum("priceTrigger" in msg for msg in calls) == 1

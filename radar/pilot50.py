@@ -13,6 +13,7 @@ from . import (
     modelprofile50,
     mood,
     proof50,
+    research50,
     sector50,
     session47,
     timing,
@@ -88,7 +89,7 @@ UNITS = {
     "ma20": "20 日均价（元）",
     "volRatio": "量比（前 5 日均量）",
     "drawdown60": "距 60 日高点（%）",
-    "flowWan": "主力净额（万元）",
+    "flowWan": "上次收盘主力净额（万元）",
     "roe": "加权 ROE（%）",
     "profitGrowth": "归母利润同比（%）",
     "debt": "资产负债率（%）",
@@ -158,6 +159,7 @@ DECIDE = SAFETY + (
     '格式 {"view":"本次判断及市场证据","risk":"整体风险","next":15,"rescan":false,"orders":'
     '[{"code":"六位代码","side":"buy","amount":10000,"why":"依据","risk":"个股风险","basis":["price","pct"]}]}。'
     "at 是行情时点，seriesDay 是历史技术指标截止日，flowDay 与 reportDay 是资金与财报所属日，valuationDay 是估值日期。"
+    "flowWan 为东方财富按成交单规模估算的上一交易日主力净额，不能当作当日实时资金。"
     "noticeAt 是公开公告采集时点。公告只提供近 10 份内近 7 个自然日的标题关键词计数，可能有否定语义或遗漏，切勿据此断定利好利空。"
     "同行仅比较同一估值日、同源、同细分行业的其他股票正值，至少3家。分位越高，倍数相对越高，不说明未来上涨或下跌。"
     "reportPublished 是披露日。比较持仓时结合成本和当前时点，sinceLastPct 不表示日涨幅。"
@@ -567,6 +569,10 @@ def decision_message(state, quotes, t, extras, *, trigger=None):
             if k in (*PEERS, "pe", "pb", "valuationDay") and extra.get("valuationDay") != market.asof(t):
                 continue
             if k in (*SERIES, "seriesDay") and not matches:
+                continue
+            if k in ("flowDay", "flowWan") and (
+                extra.get("flowDay") != market.asof(t) or not research50.number(extra.get("flowWan"))
+            ):
                 continue
             if k in extra:
                 row[k] = extra[k]

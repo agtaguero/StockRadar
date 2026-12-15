@@ -108,3 +108,45 @@ def closing(groups, quotes, flows, day, token, progress):
     except (feeds.FeedError, *feeds._BAD_DATA):
         market50.check(token)
     return {}
+
+
+# A full five-day trial can accumulate dozens of candidates. These optional
+# requests never delay the next price check, decision, or fill.
+MAX_PUBLIC = 50
+
+
+def evidence(r, c, day):
+    if not isinstance(r, dict) or not (
+        r.get("source") == "东方财富"
+        and r.get("kind") == "stock"
+        and r.get("code") == c
+        and r.get("day") == day
+        and not r.get("reason")
+        and _consistent(r)
+    ):
+        return {}
+    return dict(flowDay=day, flowWan=round(r["main"] / 10000, 2))
+
+
+def previous(codes, day, token, post):
+    missed = 0
+    for i, c in enumerate(codes[:MAX_PUBLIC]):
+        if token.is_set() or (i and token.wait(1.25)):
+            return
+        if not market50.stock(c):
+            continue
+        try:
+            rows = flowfeeds28._series("stock", c)
+            selected = [r for r in rows if r.get("code") == c and r.get("day") == day]
+            market50.check(token)
+            if len(selected) == 1 and evidence(selected[0], c, day):
+                post("fund", (c, selected[0]))
+                missed = 0
+                continue
+        except (feeds.FeedError, *feeds._BAD_DATA) as exc:
+            if any(k in str(exc) for k in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
+                return False
+        missed += 1
+        if missed >= 2:
+            return False
+    return True

@@ -6,6 +6,7 @@ from statistics import median
 from . import (
     dossier50,
     feeds,
+    flow50,
     market50,
     model29,
     notice50,
@@ -86,6 +87,25 @@ def merge_features(row, incoming):
             row.pop(key, None)
             if key in incoming:
                 row[key] = incoming[key]
+    # Keep contradictory public records out of later cache merges in the same scan.
+    blocked = incoming.get("blockedFlow")
+    if blocked and blocked >= max(row.get("flowDay", ""), row.get("blockedFlow", "")):
+        row.pop("flowDay", None)
+        row.pop("flowWan", None)
+        row["blockedFlow"] = blocked
+    when = incoming.get("flowDay")
+    if (
+        when
+        and research50.number(incoming.get("flowWan"))
+        and when >= row.get("flowDay", "")
+        and when > row.get("blockedFlow", "")
+    ):
+        if when == row.get("flowDay") and incoming["flowWan"] != row.get("flowWan"):
+            row.pop("flowDay", None)
+            row.pop("flowWan", None)
+            row["blockedFlow"] = when
+        else:
+            row.update(flowDay=when, flowWan=incoming["flowWan"])
     day = incoming.get("seriesDay")
     if not day or day < row.get("seriesDay", "") or row.get("blockedDay", "") >= day:
         return
@@ -106,27 +126,36 @@ def merge_features(row, incoming):
         row["seriesDay"] = row["blockedDay"] = day
 
 
-def prepare(path, codes, t, token, post, disabled):
+def prepare(path, codes, t, token, post, disabled, flow_limit=flow50.MAX_PUBLIC):
     """While the model works through later batches, gather bounded public inputs for early picks."""
     day = market50.asof(t)
     missing = []
     articles = []
+    funds = []
     with research50.read(path) as db:
+        public = research50.flows(db, codes, day, public=True)
         for c in codes:
             check(token)
             fields = research50.chart_data(research50.history(db, c, day, public=True), day)
+            evidence = flow50.evidence(public.get(c), c, day)
+            if evidence:
+                fields.update(evidence)
+            elif len(funds) < flow_limit:
+                funds.append(c)
             if "pct20" not in fields:
                 missing.append(c)
             cached = notice50.summarize(market50.stored(db, "news:" + c), c, t)
             if not cached:
                 articles.append(c)
             post("feature", (c, dict(fields, **cached)))
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-watch") as pool:
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="sr-watch") as pool:
         futures = {}
         if missing and "bars" not in disabled:
             futures["bars"] = pool.submit(histories, missing, t, token, post)
         if articles and "news" not in disabled:
             futures["news"] = pool.submit(notices, articles, token, post)
+        if funds and "funds" not in disabled:
+            futures["funds"] = pool.submit(flow50.previous, funds, day, token, post)
         return [kind for kind, work in futures.items() if work.result() is False]
 
 

@@ -8,6 +8,7 @@ from . import (
     audit50,
     contrast50,
     dossier50,
+    flow50,
     impact50,
     levels50,
     market50,
@@ -51,7 +52,7 @@ TITLES = {
     LIST: "正在核对沪深清单",
     MARKET: "正在核对全市场报价",
     INPUTS: "正在补充候选资料",
-    SERIES: "后台更新候选日线及公告",
+    SERIES: "后台更新候选日线、资金及公告",
     TICK: "正在核对新报价",
     CALL: "等待云端模型回答",
 }
@@ -275,6 +276,7 @@ class Desk:
         self.early = {}
         self.attempted = set()
         self.degraded = set()
+        self.flow_budget = flow50.MAX_PUBLIC
         self.picks = []
         self.last_tick = None
         self.tick_error = None
@@ -755,17 +757,23 @@ class Desk:
         if SERIES in self.tasks or usage50.stop(s) or not s["today"]["callsLeft"]:
             return
         candidates = self.picks if _incomplete(s["scan"]) else s["candidates"]
-        codes = sorted((set(s["book"]["holdings"]) | {p["code"] for p in candidates}) - self.attempted)
+        codes = [
+            c
+            for c in dict.fromkeys([*s["book"]["holdings"], *(p["code"] for p in candidates)])
+            if c not in self.attempted
+        ]
         if not codes:
             return
         path = self.b.core.home / "live.sqlite3"
         disabled = set(self.degraded)
         self.attempted.update(codes)
+        limit = min(self.flow_budget, len(codes))
+        self.flow_budget -= limit
         self._run(
             SERIES,
             s,
             t,
-            lambda token, post: scout50.prepare(path, codes, t, token, post, disabled),
+            lambda token, post: scout50.prepare(path, codes, t, token, post, disabled, limit),
             codes=codes,
         )
 
@@ -962,8 +970,8 @@ class Desk:
 
     def _report_error(self, s, t, name, reason, meta):
         if name == SERIES:
-            self.degraded.update(("bars", "news"))
-            paper50.event(s, t, "gap", "候选日线或公告接口异常，本轮继续使用已核验资料")
+            self.degraded.update(("bars", "news", "funds"))
+            paper50.event(s, t, "gap", "候选日线、资金或公告接口异常，本轮继续使用已核验资料")
             self._commit(s)
             return
         if name == INPUTS:
@@ -1006,7 +1014,7 @@ class Desk:
                 self.progress[name] = str(arg)[:100]
                 self.b.send(cloudProgress50=self.progress.copy(), cloudBadge50=self.badge())
             return
-        if event in ("feature", "notice"):
+        if event in ("feature", "notice", "fund"):
             if (
                 token.is_set()
                 or name != SERIES
@@ -1021,7 +1029,21 @@ class Desk:
             c, item = arg
             if c not in self.tasks[name][3]["codes"]:
                 return
-            if event == "feature":
+            if event == "fund":
+                info = flow50.evidence(item, c, market50.asof(timing.now()))
+                if not info:
+                    return
+                try:
+                    if not self.db.execute(
+                        "SELECT 1 FROM funds28 WHERE code=? AND day=? AND kind='stock' AND reason=''",
+                        (c, item["day"]),
+                    ).fetchone():
+                        dossier50.save(self.b.core, c, "stock", [item])
+                        self.b.send(profileChanged50=c)
+                except Exception:
+                    self._failure()
+                item = info
+            if event in ("feature", "fund"):
                 scout50.merge_features(self.early.setdefault(c, {}), item)
                 if self.inputs is not None:
                     scout50.merge_features(self.inputs.setdefault(c, {}), item)
@@ -1061,7 +1083,7 @@ class Desk:
             elif name == SERIES:
                 if arg:
                     self.degraded.update(arg)
-                    labels = "、".join("日线" if k == "bars" else "公告" for k in arg)
+                    labels = "、".join({"bars": "日线", "news": "公告", "funds": "资金"}[k] for k in arg)
                     paper50.event(s, t, "gap", f"连续未取得候选{labels}，本次初选停止补此项")
                     self._commit(s)
                 self._enrich_early(s, t)
@@ -1074,7 +1096,7 @@ class Desk:
                     s,
                     t,
                     "enrich",
-                    f"候选及持仓 {len(arg)} 只，财报 {sum('roe' in x for x in arg.values())} 只，已确认日线 {sum('pct20' in x for x in arg.values())} 只，公告概况 {sum('notices7' in x for x in arg.values())} 只",
+                    f"候选及持仓 {len(arg)} 只，财报 {sum('roe' in x for x in arg.values())} 只，已确认日线 {sum('pct20' in x for x in arg.values())} 只，上次收盘资金 {sum('flowWan' in x for x in arg.values())} 只，公告概况 {sum('notices7' in x for x in arg.values())} 只",
                 )
                 self._commit(s)
             elif name == TICK:
@@ -1132,6 +1154,7 @@ class Desk:
         self.early = {}
         self.attempted = set()
         self.degraded = set()
+        self.flow_budget = flow50.MAX_PUBLIC
         self.inputs = None
         s.update(scan=scan, rescan=False, retry="")
         paper50.event(

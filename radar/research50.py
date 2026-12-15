@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 from . import (
     feeds,
+    flow50,
     market50,
     mood,
     observations50,
@@ -206,7 +207,7 @@ def cloud_inputs(path, codes, t, token):
             check(token)
             result[c] = chart_data(history(db, c, day, public=True), day)
             if c in flow:
-                result[c].update(flowDay=day, flowWan=round(flow[c]["main"] / 10000, 2))
+                result[c].update(flow50.evidence(flow[c], c, day))
         merge_finance(result, finance, t)
         value50.add_peers(db, t, finance, result)
     return result

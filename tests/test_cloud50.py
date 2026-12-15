@@ -6,6 +6,7 @@ import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
+from queue import SimpleQueue
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -564,14 +565,20 @@ class Controlled:
     def finish(self, name, error=None):
         token = self.jobs[name]
 
+        # Like Qt's queued signal, return nested-worker deliveries to the database owner.
+        pending = SimpleQueue()
+
         def post(event, arg):
-            self.d.receive(name, event, arg, token)
+            pending.put((event, arg))
 
         if error:
             post("error", error)
         else:
             result = self.work[name](token, post)
             post("done", result)
+        while not pending.empty():
+            event, arg = pending.get_nowait()
+            self.d.receive(name, event, arg, token)
 
     def drain(self):
         for _ in range(25):
@@ -604,6 +611,7 @@ class Integration(unittest.TestCase):
         self.patch(research50, "enrich", lambda *args, **kwargs: {})
         self.patch(scout50, "histories", lambda *args: None)
         self.patch(scout50, "notices", lambda *args: None)
+        self.patch(scout50.flow50, "previous", lambda *args: None)
         self.patch(transport29, "chat", self.chat)
         self.profile = dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
         self.seen = []
@@ -680,6 +688,33 @@ class Integration(unittest.TestCase):
         self.d.poll(self.now)
         self.b.drain()
         self.assertEqual(self.b.errors, [])
+
+    def test_public_funds_are_dated_and_exclude_hand_entries(self):
+        from test_daily50 import flow
+
+        from radar import funds28
+
+        day = "2026-12-11"
+        funds28._save(self.db, [flow(LAST, day=day, source=PRIVATE, main=90000000)], True)
+
+        def recent(codes, date, token, post):
+            self.assertEqual(date, day)
+            self.assertIn(LAST, codes)
+            post("fund", (LAST, flow(LAST, day=day)))
+            post("fund", (LAST, flow(LAST, day=DAY, main=0, super=0, big=0)))
+            return True
+
+        self.patch(scout50.flow50, "previous", recent)
+        self.start()
+        self.b.drain()
+        for _ in range(17):
+            self.turn()
+        self.assertTrue(self.actions)
+        row = self.actions[-1]["rows"][0]
+        self.assertEqual((row["flowDay"], row["flowWan"]), (day, 600))
+        self.assertEqual(research50.flows(self.db, [LAST], day)[LAST]["main"], 90000000)
+        self.assertFalse(research50.flows(self.db, [LAST], day, public=True))
+        self.assertFalse(research50.flows(self.db, [LAST], DAY))
 
     def test_five_days_all_symbols_decisions_subsequent_fills_and_audit(self):
         start = self.start()

@@ -173,3 +173,76 @@ class Review(unittest.TestCase):
             self.finish(work50.CLOSE)
         self.assertEqual(research50.flows(self.db, [S], DATE)[S]["main"], 10)
         self.assertFalse(research50.flows(self.db, [S], DATE, public=True))
+
+
+class Previous(unittest.TestCase):
+    def test_no_future_no_manual_and_abort_early(self):
+        events = []
+
+        def post(k, value):
+            events.append((k, value))
+
+        row = daily.flow()
+        valid = dict(row)
+        for bad in [
+            dict(row, code=P),
+            dict(row, day="2026-12-15"),
+            dict(row, big=0),
+            dict(row, source="手工"),
+        ]:
+            self.assertFalse(flow50.evidence(bad, S, DATE))
+        with patch.object(
+            flow50.flowfeeds28, "_series", return_value=[dict(row, day="2026-12-15"), valid]
+        ):
+            self.assertTrue(flow50.previous([S], DATE, Event(), post))
+            self.assertEqual(events, [("fund", (S, valid))])
+        events.clear()
+        token = Event()
+        with patch.object(flow50.flowfeeds28, "_series", side_effect=feeds.FeedError("HTTP 429")) as get:
+            self.assertFalse(flow50.previous([S, P], DATE, token, post))
+            self.assertEqual(get.call_count, 1)
+        with (
+            patch.object(flow50.flowfeeds28, "_series", return_value=[row, dict(row, big=2)]),
+            patch.object(token, "wait", return_value=False),
+        ):
+            self.assertFalse(flow50.previous([S, P], DATE, token, post))
+        token.set()
+        with patch.object(flow50.flowfeeds28, "_series") as get:
+            flow50.previous([S], DATE, token, post)
+            get.assert_not_called()
+        self.assertFalse(events)
+
+    def test_merge_and_revalidate_prior_close(self):
+        from test_cloud50 import FIRST, at
+        from test_cloud50 import quote as current
+
+        from radar import paper50, pilot50, scout50
+
+        t = at()
+        s = paper50.new({}, {}, t)
+
+        def sent(values):
+            return pilot50.decision_message(s, {FIRST: current(t)}, t, {FIRST: values})["rows"][0]
+
+        day = "2026-12-11"
+        first = dict(flowDay=day, flowWan=214.5)
+        self.assertEqual(sent(first)["flowWan"], 214.5)
+        for extra in [
+            dict(first, flowDay="2026-12-14"),
+            dict(first, flowDay="2026-12-10"),
+            dict(first, flowWan=True),
+            dict(first, flowWan=float("nan")),
+            dict(flowWan=1),
+        ]:
+            self.assertNotIn("flowWan", sent(extra))
+            self.assertNotIn("flowDay", sent(extra))
+        row = first.copy()
+        scout50.merge_features(row, dict(first, flowWan=-100))
+        self.assertNotIn("flowDay", row)
+        scout50.merge_features(row, first)
+        self.assertNotIn("flowWan", row)
+        cached = first.copy()
+        scout50.merge_features(cached, row)
+        self.assertNotIn("flowWan", cached)
+        scout50.merge_features(cached, dict(first, flowDay=DATE))
+        self.assertEqual(cached["flowWan"], 214.5)
