@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 
-from . import audit50, paper50, score50
+from . import audit50, contrast50, paper50, score50
 from .review47 import money
 
 
@@ -171,6 +171,27 @@ def report(db, key):
                 )
             else:
                 item("可卖采样", "未取得可卖报价，不评估离场")
+    screening = contrast50.summary(db, key)
+    if screening["rows"]:
+        section("全市场初选对照")
+        item("比较口径", screening["rule"])
+        if screening["days"]:
+            item(
+                "逐日等权平均差",
+                _pct(screening["average"], " 个百分点"),
+                f"共有 {screening['days']} 个可比较日",
+            )
+        for row in screening["rows"]:
+            label = f"{row['day']} · 收盘复盘第 {row['revision']} 版"
+            coverage = f"核实 {row.get('matched', 0)}/{row.get('total', 0)} 只，入围 {row.get('selected', 0)} 只"
+            if row["issue"]:
+                item(label, row["issue"], coverage)
+            else:
+                item(
+                    label,
+                    f"入围 {_pct(row['picks'])}，同批对照 {_pct(row['benchmark'])}，差值 {_pct(row['difference'], ' 个百分点')}",
+                    f"{coverage}，高于同批均值 {row['wins']} 只",
+                )
     section("决策与执行明细")
     item("口径", score50.RULE)
     # Read small event kinds, never full untrusted settings or the batches of ~5,000 input rows.

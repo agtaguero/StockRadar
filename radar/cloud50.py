@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 
 from . import (
     audit50,
+    contrast50,
     dossier50,
     levels50,
     market50,
@@ -41,6 +42,7 @@ OPERATIONS = {
     "controlCloud50",
     "evidence50",
     "cloudHistory50",
+    "screenCheck50",
 }
 TITLES = {
     LIST: "正在核对沪深清单",
@@ -401,6 +403,7 @@ class Desk:
             fault=self.fault,
             authorized=self.auth is not None and self.models.current(self.auth),
             session=audit50.view(s),
+            contrasts=contrast50.summary(self.db, s["id"]) if s else None,
             parameters=modelprofile50.hints(s["model"]) if s else None,
             caption=_caption(s, t) if s else "",
             history=audit50.sessions(self.db, x.get("roundPage", 1)),
@@ -513,6 +516,8 @@ class Desk:
             return self.page(x)
         if op == "cloudHistory50":
             return audit50.sessions(self.db, x.get("page", 1))
+        if op == "screenCheck50":
+            return contrast50.detail(self.db, x.get("id"), x.get("day"), x.get("revision"))
         if op == "evidence50":
             return audit50.detail(self.db, x)
         if self.b.core.mode != "live" or not self.attached:

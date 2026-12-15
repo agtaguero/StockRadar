@@ -328,7 +328,7 @@
         rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
          x.close?e(x.source)+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
   }
-  function trail(d){
+  function trail(d,screen=false){
     const k=d.item,t=k.trade,o=k.order;
     let body='';
     if(k.answer)body+=reasoning(k.answer);
@@ -346,7 +346,7 @@
     const links=d.links.map(x=>btn('event',(kinds[x.kind]||x.kind)+' · '+x.time.slice(11),'btn',x.id));
     const related=links.length?line(note('同一次调用'),links.join('')):'';
     const raw={...k};delete raw.request;
-    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',k.choice?'返回日报':'返回记录','btn'))+
+    return block('',line(kind(k.kind)+note(k.time+(d.number?' · #'+d.number:'')),btn('back',screen?'返回逐批核对':k.choice?'返回日报':'返回记录','btn'))+
       (k.answer?.view===k.text?'':text(k.text,'strong'))+related+body+detail('查看完整事件内容',pre(raw)),'','w50')+
       (k.request?inputs(d,k.request):'');
   }
@@ -416,6 +416,36 @@
       note('高低点只取持有期间实际采到的报价，按含费买入成本计算。最佳可卖比较通过 T+1、时段、限价与成交量检查的报价，扣除卖出费用和滑点。')+
       note('差额是按最佳采样卖出与模型卖出的净盈亏之差。模型在交易时无法预知高低点，采样也可能遗漏实际波动。'),'','w50');
   }
+  function marketMatch(d){
+    const info=d.contrasts,a=d.session;
+    const days=a.daily.filter(r=>r.scans>0).map(r=>r.day);
+    if(!days.length||!info)return '';
+    const rows=days.map(day=>info.rows.find(r=>r.day===day)||{day,issue:'缺当日收盘复盘'});
+    const title=info.days?line(`<strong>逐日等权平均差 ${points(info.average)}</strong>`,status(info.days+' / '+days.length+' 日可比较')):
+      note('暂时没有完整的同批对照。');
+    return block('全市场初选对照',title+
+      table(['初选日期','收盘核对','入围','入围均值','同批未入围','差值 / 点','高于同批','明细'],
+        rows.map(x=>[e(x.day)+(x.revision?note('复盘 v'+x.revision):''),x.total?fmt(x.matched)+' / '+fmt(x.total):'—',
+          x.selected??'—',delta(x.picks),delta(x.benchmark),points(x.difference),x.wins==null?'—':x.wins+' / '+x.selected,
+          (x.issue?note(x.issue):'')+(x.total?btn('screen','逐批核对','link',x.day):'')]))+
+      note(info.rule)+(info.days<days.length?line(note('缺收盘可在开盘前或收盘后更新收盘复盘。过往未采到的行情不会补造。'),go('review50','收盘复盘')):''),
+      status('同批比较 · 非交易收益'),'w50 c50-screen');
+  }
+  function matchedDay(d){
+    const s=d.summary,issues=Object.entries(s.issues).map(([k,v])=>k+' '+fmt(v)+' 只');
+    const names=d.batches.flatMap(b=>b.picks.map(p=>[name(p),e(p.at),n(p.start),p.issue?note(p.issue):n(p.close)+note(p.source),
+        delta(p.rate),delta(b.baseline),p.rate==null||b.baseline==null?'—':points(p.rate-b.baseline),
+        btn('number','第 '+b.part+' 批','link',b.number)]));
+    const totals=stats([['收盘已核对',fmt(s.matched)+' / '+fmt(s.total)],['入围',fmt(s.selected)+' 只'],
+        ['入围均值',delta(s.picks)],['同批未入围',delta(s.benchmark)],['差值',points(s.difference)]]);
+    return block('初选对照 · '+d.day,totals+note('收盘复盘 v'+d.revision+' · 输入报价 '+s.first+' – '+s.last+
+      ' · 全部初选完成 '+s.completed.slice(11))+(s.issue?warn(s.issue+(issues.length?'。'+issues.join('，'):'')):'')+note(d.rule),
+      btn('backReview','返回日报','btn'),'w50 c50-screen')+
+      (names.length?block('逐只核对',table(['股票','采样','起点 / 元','收盘 / 元','涨跌幅','同批未入围','差值 / 点','依据'],names),
+        note('点击批次查看模型原始入围理由。'),'w50'):'')+
+      block('同批未入围样本',table(['批次','同批入围数','未入围核对','未入围均值','原始记录'],
+        d.batches.map(b=>[b.part,b.picks.length,fmt(b.matched)+' / '+fmt(b.peers),delta(b.baseline),viewNumber(b.number)])),'','w50');
+  }
   function statement(s){
     const a=s.data.session,w=a.weekly,r=a.result,t=w?.totals;
     const title=a.status==='ended'?'提前结束报告':'五日复盘';
@@ -438,21 +468,21 @@
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
-    return conclusion+perf+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
+    return conclusion+perf+marketMatch(s.data)+selection+(w?paths(s,w):'')+report+(w?attribution(s,w):'');
   }
   function content(s){
     const d=s.data;
     if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
     if(!d.session||s.creating)return start(s);
-    const body=s.entry?trail(s.entry):s.archives?history(s):
+    const body=s.entry?trail(s.entry,!!s.contrast):s.archives?history(s):s.contrast?matchedDay(s.contrast):
       {account,universe,journal,review:statement}[s.tab](s);
     return toolbar(s)+`<div class="stack" id="c50-body">${body}</div>`;
   }
   function reset(s){
     s.archives=s.creating=s.confirm=false;
     s.trialPreview=null;s.trialNote='';
-    s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
+    s.contrast=s.entry=s.preview=null;s.pages={};s.at=1;s.roundPage=1;s.filter='all';
     s.tab='account';
   }
   const params=s=>({id:s.data?.session?.id,page:s.at,category:s.filter,roundPage:s.roundPage});
@@ -473,9 +503,9 @@
         if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
       });
       if(a==='export'){await api().call('exportCloud50',{id});return false;}
-      if(a==='section'){s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;}
+      if(a==='section'){s.contrast=null;s.tab=v;s.confirm=false;s.entry=null;s.archives=false;return;}
       if(a==='cancel'){s.preview=null;s.confirm=false;return;}
-      if(a==='archives'){s.archives=!s.archives;s.entry=null;return;}
+      if(a==='archives'){s.contrast=null;s.archives=!s.archives;s.entry=null;return;}
       if(a==='create'){reset(s);s.creating=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='askEnd'){s.confirm=true;document.getElementById('main').scrollTop=0;return;}
       if(a==='trialAsk'){
@@ -520,6 +550,13 @@
         if(result.session.weekly)s.tab='review';
         document.getElementById('main').scrollTop=0;return;
       }
+      if(a==='screen'){
+        const row=d.contrasts.rows.find(r=>r.day===v);
+        if(!row)throw Error('收盘数据已更新，请刷新本页');
+        s.contrast=await api().call('screenCheck50',{id,day:v,revision:row.revision});
+        anchor();return;
+      }
+      if(a==='backReview'){s.contrast=null;s.tab='review';anchor();return;}
       if(['event','number','snap','compare'].includes(a)){
         const key=a==='compare'?{comparison:Number(v)}:a==='number'?{number:Number(v)}:{event:a==='event'?Number(v):s.entry.event};
         s.entry=await api().call('evidence50',{id,...key,page:a==='snap'?Number(v):1});
@@ -527,7 +564,7 @@
         if(a!=='snap')anchor();
         return;
       }
-      if(a==='back'){s.tab=s.entry?.item?.choice?'review':'journal';s.entry=null;anchor();return;}
+      if(a==='back'){s.tab=s.contrast||s.entry?.item?.choice?'review':'journal';s.entry=null;anchor();return;}
       if(a==='history'){s.roundPage=Number(v);s.data.history=await api().call('cloudHistory50',{page:s.roundPage});return;}
       if(a==='journal'||a==='category'){
         if(a==='category')s.filter=v;
@@ -553,7 +590,7 @@
       if(!root()||!s.data||s.preview||s.creating||!s.data.session)return;
       const banner=root().querySelector('#progressCloud50 span');
       if(msg.cloudProgress50&&banner&&s.data.active===s.data.session.id)banner.textContent=Object.values(msg.cloudProgress50).join(' · ');
-      if(!msg.cloudChanged50||!s.data.active||s.data.active!==s.data.session.id)return;
+      if(!msg.reviewNote50&&(!msg.cloudChanged50||!s.data.active||s.data.active!==s.data.session.id))return;
       clearTimeout(s.debounce);
       const update=async()=>{
         if(!root()||s!==cloud.state()||s.creating||s.preview)return;

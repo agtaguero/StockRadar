@@ -12,6 +12,7 @@ import time
 from contextlib import ExitStack
 from datetime import timedelta
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -30,6 +31,7 @@ from test_cloud50 import (
 from radar import (
     audit50,
     core,
+    daily50,
     feeds,
     market50,
     model29,
@@ -119,6 +121,31 @@ class Week:
             usage=dict(prompt_tokens=30000, completion_tokens=500),
         )
 
+    def close_review(self, core, desk, path, day):
+        done = at(day, "15:00:10")
+        snapshot = dict(frame(done), phase=timing.CLOSED)
+        start = time.perf_counter()
+        r, got, extra = daily50.calculate(
+            path / "live.sqlite3", snapshot, core.config, self.t, False, False, Event(), lambda msg: None
+        )
+        write = time.perf_counter()
+        daily50.record(core.db.connection, r, got, contrasts=extra["contrasts"])
+        after = time.perf_counter()
+        item = desk.page()["contrasts"]["rows"][-1]
+        assert item["total"] == item["matched"] == len(SYMBOLS)
+        assert item["selected"] == item["parts"] * pilot50.SHORTLIST
+        assert item["day"] == day and item["difference"] == 0 and item["wins"] == 0
+        print(
+            day,
+            "close_calc_ms",
+            round(1000 * (write - start), 2),
+            "save_ms",
+            round(1000 * (after - write), 2),
+            "selections",
+            item["selected"],
+            flush=True,
+        )
+
     def run(self, path):
         path.joinpath("mode").write_text("live")
         a = core.Core(path)
@@ -165,6 +192,7 @@ class Week:
                     self.t += timedelta(seconds=5)
                 s = audit50.read(a.db.connection)
                 daily = s["daily"][-1]
+                self.close_review(a, d, path, day)
                 print(
                     day,
                     {
@@ -193,6 +221,7 @@ class Week:
                     or daily["choice"]["other"]["total"] == daily["choice"]["other"]["count"]
                 )
             stmt = paper50.summary(s)
+            assert d.page()["contrasts"]["days"] == 5
             assert not d.auth and not b.jobs and s["status"] == "finished"
             assert self.scanned == len(SYMBOLS) * 5
             assert s["weekly"]["totals"]["calls"] == self.calls

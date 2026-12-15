@@ -8,6 +8,7 @@ from datetime import date, datetime, time
 from statistics import median
 
 from . import (
+    contrast50,
     demo,
     feeds,
     finance28,
@@ -332,6 +333,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
             db, frame, t, day, simulated, cfg, token
         )
         segments = recap50.segments(db, got, day, simulated)
+        contrasts = {} if simulated else contrast50.calculate(db, day, got, token)
     check(token)
     coverage = breadth(got)
     supplemental = []
@@ -382,7 +384,10 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         method=1,
     )
     r["notes"] = _lessons(r)
-    return r, got, dict(reports=supplemental)
+    if contrasts:
+        # Different evidence must not be discarded as an unchanged closing report.
+        r["contrastDigest"] = hashlib.sha256(dump(contrasts).encode()).hexdigest()
+    return r, got, dict(reports=supplemental, contrasts=contrasts)
 
 
 def _digest(report):
@@ -392,7 +397,7 @@ def _digest(report):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def record(db, report, quotes):
+def record(db, report, quotes, *, contrasts=None):
     """Append-only day revisions. A refresh with poorer coverage cannot displace a good one."""
     day, n = report["day"], report["market"]["n"]
     digest = _digest(report)
@@ -411,6 +416,8 @@ def record(db, report, quotes):
             (day, rev, report["created"], n, digest, dump(report)),
         )
         observations50.store(db, report, quotes)
+        if contrasts:
+            contrast50.record(db, day, rev, contrasts)
     return dict(report, revision=rev), "已保存复盘" if not row else f"已保留原版并保存第 {rev} 版"
 
 

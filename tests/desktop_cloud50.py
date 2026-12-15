@@ -22,6 +22,7 @@ from radar import (
     scout50,
     timing,
     transport29,
+    work50,
 )
 
 clock = at(hms="09:31:00")
@@ -97,9 +98,10 @@ def counters(codes, token, post):
 def configure(win):
     win.updater.timer.stop()
     detached_once = False
+    closed = False
 
     def advance(value):
-        nonlocal detached_once
+        nonlocal detached_once, closed
         global clock
         if not value or win.quitting or win.bridge.core.mode != "live":
             return
@@ -108,6 +110,18 @@ def configure(win):
             detached_once = True
             win.bridge.plus.detach(True)
             win.bridge.plus.attach()
+            return
+        if value == "closeCompare" and not closed:
+            daily = win.bridge.plus.desks[work50]
+            if set(daily.b.jobs) & work50.BULK:
+                return
+            closed = True
+            clock = at("2026-12-18", "15:08:00")
+            quotes = {
+                c: quote(clock, c, 10.5 if c == LAST else 10.25, high=10.5, low=9.9) for c in SYMBOLS
+            }
+            daily.frame = dict(frame(clock), quotes=quotes, phase=timing.CLOSED)
+            daily.request("refreshClose50", dict(online=False))
             return
         if desk.tasks:
             return
@@ -274,6 +288,19 @@ check(final.session.daily.length===5&&final.session.trades.length===2&&!final.au
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
 check(visible().includes('首轮选股对照'),'same-day comparison');
 await shot('weekly');
+check(visible().includes('缺当日收盘复盘'),'comparison needs independent close');
+window.testClock50='closeCompare';
+await until(()=>q('main [data-do=screen]'),'local market comparison');
+window.testClock50='';
+q('main .c50-screen').scrollIntoView({block:'center'});
+check(visible().includes('1 / 5 日可比较'),'eligible day count');
+await shot('matching');
+await act('screen');check(visible().includes('逐只核对')&&visible().includes('同批未入围样本'),'matched rows');
+await shot('match');
+await click('#c50-body [data-do=number]');
+check(visible().includes('返回逐批核对')&&visible().includes('成交活跃且报价可核实'),'original accepted scout answer');
+await act('back');await act('backReview');
+check(visible().includes('全市场初选对照')&&q('main .c50-cost'),'return and use reported amounts');
 check(visible().includes('持仓过程与离场时机'),'observed position path');
 all('main .sr-block h2').find(el=>el.innerText.includes('持仓过程')).scrollIntoView();
 await shot('exit-timing');

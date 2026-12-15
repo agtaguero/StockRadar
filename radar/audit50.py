@@ -2,12 +2,13 @@
 
 import json
 
-from . import paper50, pilot50, score50
+from . import contrast50, paper50, pilot50, score50
 from .market50 import dump
 
 
 def setup(db):
     with db:
+        contrast50.setup(db)
         db.execute("""CREATE TABLE IF NOT EXISTS experiments50 (
            id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, status TEXT NOT NULL,
            first TEXT NOT NULL, last TEXT NOT NULL, pnl INTEGER NOT NULL, body TEXT NOT NULL)""")
@@ -19,6 +20,8 @@ def setup(db):
         db.execute(
             "CREATE TABLE IF NOT EXISTS scores50 (owner INTEGER PRIMARY KEY, summary TEXT NOT NULL)"
         )
+        db.execute("""CREATE INDEX IF NOT EXISTS dailyCoverage50 ON evidence50(time)
+            WHERE kind='coverage'""")
         db.execute("CREATE INDEX IF NOT EXISTS trail50 ON evidence50(owner,id)")
         db.execute("CREATE INDEX IF NOT EXISTS trace50 ON evidence50(owner,number)")
 

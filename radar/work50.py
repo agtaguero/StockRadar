@@ -775,7 +775,7 @@ class Desk:
             raise ValueError("跨过收盘日，已忽略旧结果。请重新生成")
         if extra["reports"]:
             finance28._save(self.db, extra["reports"])
-        saved, note = daily50.record(self.db, report, got)
+        saved, note = daily50.record(self.db, report, got, contrasts=extra.get("contrasts"))
         self.tracking.clear()
         self.card = daily50.digest(saved)
         if report["online"] and self.cfg["network"]:
