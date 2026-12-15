@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
-from PySide6.QtTest import QTest
+from PySide6.QtCore import QEventLoop, QTimer
 from test_cloud50 import SECRET, at
 
 import main
@@ -64,12 +64,19 @@ class Tray:
         pass
 
 
+def process_for(milliseconds):
+    # The Windows distribution ships QtCore, with no dependency on the Qt test library.
+    loop = QEventLoop()
+    QTimer.singleShot(milliseconds, loop.quit)
+    loop.exec()
+
+
 def new(home):
     win = main.Window(home)
     win.updater.timer.stop()
     win.show()
     for _ in range(500):
-        QTest.qWait(25)
+        process_for(25)
         if win.bridge.ready:
             return win
     raise AssertionError("desktop did not load")
@@ -100,14 +107,14 @@ def start(win, **args):
 def choose(win, title):
     dlg = win.continuity.prompt
     assert dlg is not None
-    QTest.qWait(80)
+    process_for(80)
     assert dlg.isVisible() and not dlg.isModal()
     assert SECRET not in dlg.text() + dlg.informativeText()
     snap = os.environ.get("SR_SHOTS")
     if snap:
         dlg.grab().save(str(Path(snap) / "runtime50-native.png"))
     next(b for b in dlg.buttons() if b.text() == title).click()
-    QTest.qWait(50)
+    process_for(50)
     assert win.continuity.prompt is None
 
 
@@ -148,7 +155,7 @@ def run(home):
         assert w.isMinimized() and d.auth and w.bridge.timer.isActive()
         w.restore()
         assert not w.close()
-        QTest.qWait(60)
+        process_for(60)
         # Use the encrypted test library. Password dialog behavior has its own gate test.
         with patch.object(native41, "gate", return_value=True) as gate:
             w.guard.last = time.monotonic() - 60 * w.guard.timeout - 5
@@ -216,7 +223,7 @@ def run(home):
         assert w.quitting and not w.isVisible()
         model.assert_not_called()
         online.assert_not_called()
-        QTest.qWait(100)
+        process_for(100)
     sql41.activate(None)
     print("desktop_runtime50 OK")
 

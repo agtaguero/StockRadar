@@ -278,7 +278,8 @@ class App(unittest.TestCase):
         (p / "mode").write_text("live")
         self.core = core.Core(p)
         self.core.db.configure({"dailyBackup": False})
-        self.addCleanup(self.core.db.close)
+        # Switching modes replaces the database. Release the active handle before Windows cleanup.
+        self.addCleanup(lambda: self.core.db.close())
         self.path = p / "live.sqlite3"
         self.db = self.core.db.connection
         self.packets = []
