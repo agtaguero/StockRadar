@@ -117,3 +117,170 @@ class Personal(unittest.TestCase):
         self.assertEqual(list(self.core.q), [P])
         self.assertTrue(self.packets[-1]["viewportChanged50"])
         self.assertEqual(self.packets[-1]["state"]["quotes"][0]["code"], P)
+
+    def test_current_snapshot_matches_daily_without_rewriting_prices_or_rules(self):
+        then = self.now - timedelta(minutes=4)
+        self.core.accept([quote(P, 10, then), quote(S, 10.05, then)], evaluate=False)
+        self.core.db.watch(S, "自选")
+        self.core.db.position(P, 10.345, 117)
+        newer = quote(P, 10.36, self.now)
+        self.d.frame = snapshot(quote(S, 10.12), newer)
+        before = self.db.total_changes
+        with patch.object(self.core, "accept", side_effect=AssertionError("read only")):
+            result = self.d.personal()
+        self.assertEqual(before, self.db.total_changes)
+        self.assertEqual(self.core.q[P]["price"], 10)
+        self.assertEqual(result["quotes"][S]["price"], 10.12)
+        self.assertEqual(result["quotes"][P]["price"], 10.36)
+        row = result["positions"][P]
+        self.assertEqual(row, dict(value=1212.12, floating=1.76, dayPnl=42.12, status=""))
+        close = daily.daily50.portfolio(self.db, {P: newer}, {}, daily.DATE)
+        self.assertEqual(close["subtotal"], row["value"])
+        for k in ("dayPnl", "floating"):
+            self.assertEqual(close[k], row[k])
+
+    def test_stale_disputed_and_future_are_not_counted_as_losses(self):
+        self.core.db.position(P, 10, 100)
+        for changes in (
+            dict(t=D - timedelta(days=3)),
+            dict(t=D + timedelta(minutes=1)),
+            dict(priceConflict=True),
+            dict(source="未知来源"),
+            dict(suspended=True),
+            dict(adjusted=True),
+            dict(volume=0),
+            dict(time=""),
+        ):
+            with self.subTest(changes):
+                self.core.q[P] = quote(P, **changes)
+                result = self.d.personal()["positions"][P]
+                self.assertNotIn("value", result)
+                self.assertNotIn("dayPnl", result)
+                self.assertTrue(result["status"])
+        self.core.accept([quote(P)], evaluate=False)
+        self.core.accept([quote(P, 10.01)], evaluate=False)
+        status = self.d.personal()["positions"][P]
+        self.assertEqual(status, dict(status="报价冲突"))
+        self.now += timedelta(seconds=2)
+        self.d.prices = {P: quote(P, 10.1, self.now)}
+        self.assertEqual(self.d.personal()["positions"][P]["dayPnl"], 10)
+
+    def test_newer_holdings_average_cost_and_unverified_ex_dividend(self):
+        self.core.db.position(P, 10, 100, stamp=daily.DATE + " 10:10:00")
+        self.core.q[P] = quote(P)
+        row = self.d.personal()["positions"][P]
+        self.assertIsNone(row["dayPnl"])
+        self.assertEqual(row["floating"], 30)
+        self.assertEqual(row["status"], "当日持仓变动")
+        close = daily.daily50.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)
+        self.assertIsNone(close["dayPnl"])
+        self.core.db.position(P, 10.01, 100, stamp=daily.DATE + " 15:01:00")
+        self.assertEqual(self.d.personal()["positions"][P]["status"], "收盘后有调整")
+        self.assertIsNone(
+            daily.daily50.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)["subtotal"]
+        )
+        self.core.q[P] = quote(P, name="XD示例")
+        self.assertEqual(
+            self.d.personal()["positions"][P],
+            dict(value=1030.0, floating=None, dayPnl=None, status="除权待核对"),
+        )
+        self.now += timedelta(hours=17)
+        self.assertEqual(self.d.personal()["day"], daily.DATE)
+        self.assertIsNone(self.d.personal()["positions"][P]["floating"])
+
+    def test_contemporary_prices_can_replace_old_marks_but_previews_cannot(self):
+        self.now = D.replace(hour=10, minute=0)
+        self.core.q[P] = quote(P, 10.11, self.now - timedelta(minutes=6))
+        self.core.db.position(P, 10, 200)
+        self.d.pending_prices = {P: quote(P, 10.2, self.now)}
+        self.assertNotIn("value", self.d.personal()["positions"][P])
+        self.d.prices = self.d.pending_prices
+        self.assertEqual(self.d.personal()["positions"][P]["dayPnl"], 40)
+        self.d.frame = snapshot(quote(P, 10.3, self.now))
+        self.assertEqual(self.d.personal()["positions"][P], dict(status="报价冲突"))
+        self.now += timedelta(seconds=20)
+        self.core.q[P] = quote(P, 10.3, self.now)
+        self.assertEqual(self.d.personal()["positions"][P]["dayPnl"], 60)
+        self.now += timedelta(seconds=121)
+        self.assertNotIn("dayPnl", self.d.personal()["positions"][P])
+
+    def test_balance_visibility_is_library_local(self):
+        from radar import cockpit35
+
+        for bad in (1, 0, "on", None):
+            with self.assertRaises(ValueError):
+                cockpit35.save(self.db, {"hideBalance": bad})
+        cockpit35.save(self.db, {"hideBalance": True})
+        self.assertTrue(self.core.state()["preferences35"]["hideBalance"])
+        self.core.switch("demo")
+        self.assertFalse(self.core.state()["preferences35"].get("hideBalance"))
+        self.core.switch("live")
+        self.assertTrue(self.core.state()["preferences35"]["hideBalance"])
+        self.addCleanup(self.core.db.close)
+
+    def test_cached_watch_quote_still_expires_and_respects_new_conflicts(self):
+        self.now = D.replace(hour=10)
+        self.core.db.watch(P, "自选")
+        self.core.q[P] = quote(P, 10.1, self.now - timedelta(days=3))
+        self.d.frame = snapshot(quote(P, 10.22, self.now))
+        for _ in range(2):
+            self.assertEqual(self.d.personal()["quotes"][P]["price"], 10.22)
+        self.now += timedelta(seconds=121)
+        self.assertNotIn(P, self.d.personal()["quotes"])
+        self.now -= timedelta(seconds=120)
+        self.assertEqual(self.d.personal()["quotes"][P]["price"], 10.22)
+        self.d.prices[P] = quote(P, 10.21, self.now - timedelta(seconds=1))
+        self.assertEqual(self.d.personal()["quotes"][P], {"quality": "报价冲突"})
+        self.d.prices.clear()
+        self.core.q[P] = self.d.frame["quotes"][P]
+        self.d.frame = snapshot(dict(self.core.q[P], priceConflict=True))
+        self.assertEqual(self.d.personal()["quotes"][P], {"quality": "报价冲突"})
+
+    def test_only_complete_updates_advance_the_personal_reference(self):
+        from radar import frames50
+
+        stream = frames50.Stream()
+        stream.enabled = True
+        keys = [str(n) for n in range(600000, 600610)]
+        watch = [dict(code=c, note="不变") for c in keys]
+        positions = [dict(code=c, qty=100) for c in keys]
+        overlays = {c: dict(code=c, price=10) for c in keys}
+        book = dict(mode="live", day=daily.DATE, quotes=overlays)
+        state = dict(
+            mode="live", quotes=[], signals=[], watch=watch, positions=positions, personal50=book
+        )
+        frame = stream.initial(state)["initialFrame50"]
+        newer = dict(quote(keys[-1], 10.35))
+        second = dict(book, quotes=dict(overlays, **{keys[-1]: newer}))
+        del second["quotes"][keys[0]]
+        partial = stream.pack(dict(personal50=second))
+        change = partial["personalDelta50"]
+        self.assertEqual(change["base"], frame)
+        self.assertNotIn("quotes", partial["personal50"])
+        self.assertEqual(change["updates"], {keys[-1]: newer})
+        self.assertEqual(change["drop"], keys[:1])
+        back = stream.pack(dict(personal50=book))["personalDelta50"]
+        self.assertFalse(back["updates"] or back["drop"])
+        self.assertEqual(back["base"], frame)
+        edit = dict(state, personal50=second, watch=watch.copy(), positions=positions.copy())
+        edit["watch"][0] = dict(watch[0], note="批量编辑")
+        edit["positions"][-1] = dict(positions[-1], qty=300)
+        current = stream.pack(dict(state=edit))
+        self.assertEqual(current["personalDelta50"], change)
+        self.assertEqual(
+            current["frame50"]["changes"],
+            {"watch": [(0, edit["watch"][0])], "positions": [(609, edit["positions"][-1])]},
+        )
+        self.assertNotIn("watch", current["state"])
+        self.assertNotIn("positions", current["state"])
+        self.assertEqual(
+            stream.pack(dict(personal50=book))["personalDelta50"]["base"], current["frame50"]["id"]
+        )
+        self.assertNotIn("personalDelta50", stream.pack(dict(personal50=dict(book, mode="demo"))))
+        self.assertNotIn("personalDelta50", stream.pack(dict(personal50=dict(book, quotes={}))))
+        self.assertNotIn(
+            "personalDelta50",
+            stream.pack(dict(personal50=dict(book, quotes={c: dict(code=c, price=11) for c in keys}))),
+        )
+        stream.reset()
+        self.assertEqual(stream.pack(dict(state=state))["state"], state)

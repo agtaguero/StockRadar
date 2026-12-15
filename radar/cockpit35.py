@@ -18,6 +18,7 @@ def setup(db):
         db.executescript("""
             CREATE TABLE IF NOT EXISTS pref35(id INTEGER PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS change35(id INTEGER PRIMARY KEY, time TEXT,code TEXT,old INTEGER,qty INTEGER,cost REAL);
+            CREATE INDEX IF NOT EXISTS change35_by_time ON change35(time,code);
             CREATE TABLE IF NOT EXISTS note35(day TEXT PRIMARY KEY,body TEXT);
         """)
 
@@ -44,6 +45,10 @@ def save(db, x):
         p["pins"] = list(dict.fromkeys(pins))
     if "guide41" in x:
         p["guide41"] = x["guide41"] is True
+    if "hideBalance" in x:
+        if type(x["hideBalance"]) is not bool:
+            raise ValueError("请确认是否隐藏持仓金额")
+        p["hideBalance"] = x["hideBalance"]
     if "compact" in x:
         p["compact"] = x["compact"] is True
     if "finder" in x:

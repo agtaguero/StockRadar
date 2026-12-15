@@ -196,7 +196,7 @@
     }
     if (res.error) throw Error(res.error);
     if(res.initialFrame50&&(!lastFrame50||lastFrame50.id<res.initialFrame50))
-      lastFrame50={id:res.initialFrame50,mode:res.mode,quotes:res.quotes,signals:res.signals};
+      lastFrame50={id:res.initialFrame50,mode:res.mode,quotes:res.quotes,signals:res.signals,watch:res.watch,positions:res.positions,personal:res.personal50?.quotes};
     if (res.message) toast(res.message);
     return res;
   }
@@ -233,7 +233,7 @@
     const switched=D?.mode!==state.mode, newRows=D?.quotes!==state.quotes;
     if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
     D = state;
-    if(switched){delete tabs.homeIdeas;delete tabs.homeHeat;}
+    if(switched){hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
@@ -463,38 +463,43 @@
   }
   const palette = ['#548cff', '#43c7c6', '#997bff', '#ffb456', '#ea7799', '#7299c3'];
 
+  function personalQuote(code){
+    const custom=D.personal50?.quotes?.[code];
+    return custom&&Q[code]?{...Q[code],...custom}:Q[code];
+  }
+
   function holdings(positions = D.positions) {
-    const list = positions.filter(p=>Q[p.code]).map(p => ({
-      ...p,
-      q: Q[p.code],
-      mv: p.qty * Q[p.code].price,
-      gain: (Q[p.code].price - p.cost) * p.qty,
-      today: (Q[p.code].price - Q[p.code].prev) * p.qty
-    })).sort((a, b) => b.mv - a.mv);
-    const total = k => list.reduce((n, p) => n + p[k], 0);
+    const book=D.personal50||{};
+    const items=positions.map(p=>{
+      const a=book.positions?.[p.code];
+      return {...p,q:personalQuote(p.code),mv:a?.value,gain:a?.floating,today:a?.dayPnl,status:a?.status||''};
+    }).sort((a,b)=>(b.mv||0)-(a.mv||0));
+    const list=items.filter(p=>p.mv>0);
+    const sum=(rows,k)=>rows.length?rows.reduce((n,p)=>n+Math.round(p[k]*100),0)/100:null;
+    const marked=list.filter(p=>p.gain!=null),daily=list.filter(p=>p.today!=null);
+    const basis=marked.reduce((v,p)=>v+p.qty*p.cost,0);
     return {
-      list,
-      mv: total('mv'),
-      gain: total('gain'),
-      today: total('today')
+      items,list,day:book.day||'',basis,
+      mv:sum(list,'mv'),gain:sum(marked,'gain'),today:sum(daily,'today'),
+      gainCount:marked.length,dayCount:daily.length
     };
   }
 
   function balance(positions, filtered) {
-    const {
-      list,
-      mv,
-      gain,
-      today
-    } = holdings(positions);
+    const {items,list,mv,gain,today,day,dayCount,gainCount}=holdings(positions);
     if (!positions.length) return empty('输入股票可录入手工持仓，查看市值和浮动盈亏');
-    if (!list.length) return empty(positions.length+' 只持仓待补行情，暂不估值',btn('nav','查看持仓','link','','wallet'));
-    const pending=positions.length-list.length;
-    return `<div class="balance">${pending?tag(list.length+' 只已估值，另有 '+pending+' 只待补行情','wait'):''}<div class="flex smallGap"><small>${filtered?'匹配持仓市值':'持仓市值'}（元）</small>${btn('hide',icon(hideBalance?'eyeoff':'eye',15),'dim')}</div>
- <div class="value num">${hideBalance?'••••••':fixed(mv)}</div>
- <div class="split"><div><small>当日盈亏</small><h3>${hideBalance?'••••':num(today,false)}</h3></div><div><small>累计浮盈亏</small><h3>${hideBalance?'••••':num(gain,false)}</h3></div></div>
- <div class="scalebar">${list.map((p,i)=>`<i style="width:${p.mv/mv*100}%;background:${palette[i%6]}"></i>`).join('')}</div>
- <div class="legend">${list.slice(0,4).map((p,i)=>`<span><i class="dot" style="color:${palette[i%6]}"></i>${esc(p.q.name)}</span>`).join('')}</div></div>`;
+    if (!list.length) return empty(positions.length+' 只持仓待补行情或核对时间，暂不估值',btn('nav','查看持仓','link','','wallet'));
+    const pending=positions.length-list.length,missing=items.filter(p=>!p.q).length;
+    const visible=value=>hideBalance?'••••':num(value,false);
+    const hide=`<button class="dim" data-a="hide" aria-label="${hideBalance?'显示金额':'隐藏金额'}">${icon(hideBalance?'eyeoff':'eye',15)}</button>`;
+    const mix=hideBalance?'':`<div class="scalebar">${list.map((p,i)=>`<i style="width:${p.mv/mv*100}%;background:${palette[i%6]}"></i>`).join('')}</div>
+      <div class="legend">${list.slice(0,4).map((p,i)=>`<span><i class="dot" style="color:${palette[i%6]}"></i>${esc(p.q.name)}</span>`).join('')}</div>`;
+    const coverage=`${esc(day.slice(5))} · 已估值 ${list.length} 只 · 当日可比 ${dayCount} 只`+
+      (missing?` · 另有 ${missing} 只待补行情`:'')+(pending>missing?` · ${pending-missing} 只待核价`:'');
+    return `<div class="balance"><div class="flex smallGap"><small>${filtered?'匹配持仓市值':'持仓市值'}（元）</small>${hide}</div>
+      <div class="value num">${hideBalance?'••••••':fixed(mv)}</div>
+      <div class="split"><div><small>当日参考盈亏</small><h3>${visible(today)}</h3></div><div><small>累计浮盈亏${gainCount<list.length?' · 部分':''}</small><h3>${visible(gain)}</h3></div></div>
+      <small class="${pending||dayCount<list.length?'gold':'dim'}">${coverage}</small>${mix}</div>`;
   }
 
   function validSample(q) {
@@ -537,7 +542,7 @@
   function homeFollow(scope){
     const list=D.watch.filter(w=>w.group!=='黑名单');
     const liquid=!list.length&&scope?.liquid?.length;
-    const data=liquid?scope.liquid:list.slice(0,5).map(w=>Q[w.code]||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'});
+    const data=liquid?scope.liquid:list.slice(0,5).map(w=>personalQuote(w.code)||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'});
     const title=liquid?'成交活跃':'我的自选';
     const tools=(stocks.length?btn('homeSwitch50','板块热度','more','','heat'):'')+
       btn('watch','添加自选','more','add')+more('star',liquid?'我的自选':'查看全部');
@@ -649,8 +654,8 @@
 
 
   function clockLabel(q){
-    const stale=['已过期','日期未知'].includes(q.quality);
-    return `<div class="stamp ${stale?'gold':'dim'}" title="${esc(quoteTime(q))}">${esc(q.quality)}　${esc(q.time?.slice(5)||q.ticktime||'—')}</div>`;
+    const stale=!['模拟收盘','盘中','午间快照','收盘快照','上次收盘'].includes(q.quality);
+    return `<div class="stamp ${stale?'gold':'dim'}" title="${esc(quoteTime(q))} · ${esc(q.source||'来源待核对')}">${esc(q.quality)}　${esc(q.time?.slice(5)||q.ticktime||'—')}</div>`;
   }
 
   function closeNotice(){
@@ -758,7 +763,7 @@
   }
 
   const portfolio=window.makePortfolio50({
-    state:()=>D,quote:code=>Q[code],positions:()=>holdings(),hidden:()=>hideBalance,
+    state:()=>D,quote:personalQuote,positions:()=>holdings(),hidden:()=>hideBalance,
     groups:()=>tab('watch',['全部',...groups]),tab:()=>tabs.watch,
     clockLabel,star,tag,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc
   });
@@ -1253,9 +1258,17 @@
       }
       case 'close':
         return closeModal();
-      case 'hide':
-        hideBalance = !hideBalance;
-        return render();
+      case 'hide': {
+        const mode=D.mode,hidden=hideBalance=!hideBalance;
+        render();
+        try{
+          const prefs=await call('pref35',{hideBalance:hidden});
+          if(mode===D.mode&&hidden===hideBalance)D.preferences35=prefs;
+        }catch(error){
+          if(mode===D.mode)toast('本次已切换，未能记住金额显示偏好 · '+error.message);
+        }
+        return;
+      }
       case 'refresh':
       case 'market':
       case 'scan':
@@ -1468,11 +1481,22 @@
   // (adding a position, for example) can replace D without changing this reference.
   let lastFrame50=null,recovering50=false;
   function unpack50(msg){
+    const patch=msg.personalDelta50;
+    if(patch){
+      const book=(msg.state||msg).personal50,original=lastFrame50?.personal;
+      if(!book||!original||book.mode!==lastFrame50.mode||patch.base!==lastFrame50.id||!Array.isArray(patch.drop)||!patch.updates)return false;
+      const changed=patch.drop.length||Object.keys(patch.updates).length;
+      if(changed){
+        book.quotes={...original,...patch.updates};
+        for(const code of patch.drop)delete book.quotes[code];
+        if(Object.keys(book.quotes).length!==patch.count)return false;
+      }else book.quotes=original;
+    }
     if(!msg.state)return true;
     const {frame50:f,state:s}=msg;
     if(!f){lastFrame50=null;return true;}
     if(f.base&&(lastFrame50?.id!==f.base||lastFrame50.mode!==s.mode))return false;
-    for(const key of ['quotes','signals']){
+    for(const key of ['quotes','signals','watch','positions']){
       const changes=f.changes[key];
       if(changes){
         const previous=lastFrame50?.[key];
@@ -1485,7 +1509,7 @@
         s[key]=updated;
       }else if(!Array.isArray(s[key]))return false;
     }
-    lastFrame50={id:f.id,mode:s.mode,quotes:s.quotes,signals:s.signals};
+    lastFrame50={id:f.id,mode:s.mode,quotes:s.quotes,signals:s.signals,watch:s.watch,positions:s.positions,personal:s.personal50?.quotes};
     return true;
   }
   async function startup(bridge) {
@@ -1530,11 +1554,13 @@
         if(document.activeElement===$('query')&&$('popup').firstElementChild&&
             (wasBusy!==!!msg.workBadge50.progress?.wide50||['listing','wide50','cache50','close50','reports50','studyBars50','expand50'].includes(msg.workChanged50)))search();
       }
-      if(!msg.state&&['star','wallet'].includes(page)&&['listing','cache50','wide50'].includes(msg.workChanged50))portfolio.paint(page);
+      const personal=!msg.state&&msg.personal50?.mode===D.mode;
+      if(personal)D.personal50=msg.personal50;
+      if(!msg.state&&['star','wallet'].includes(page)&&(personal||['listing','cache50','wide50'].includes(msg.workChanged50)))portfolio.paint(page);
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){
         window.Work50.refreshHome(D);
-        if(['listing','cache50','wide50','close50'].includes(msg.workChanged50))home();
+        if(personal||['listing','cache50','wide50','close50'].includes(msg.workChanged50))home();
       }
       if(typeof msg.quantBadge47==='string'&&D.quantBadge47!==msg.quantBadge47){
         D.quantBadge47=msg.quantBadge47;

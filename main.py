@@ -178,6 +178,7 @@ class Bridge(QObject):
             quantBadge47=self.plus.desks[quant47].badge(),
             cloudBadge50=self.plus.desks[cloud50].badge(),
             workBadge50=self.plus.desks[work50].badge(),
+            personal50=self.plus.desks[work50].personal(),
             health41=getattr(self, "health41", []),
         )
 

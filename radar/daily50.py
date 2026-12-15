@@ -15,6 +15,7 @@ from . import (
     market50,
     mood,
     observations50,
+    personal50,
     quality30,
     recap50,
     recommend50,
@@ -150,17 +151,8 @@ def portfolio(db, qs, watch, day):
         if not q or c in later or not number(qty) or not number(cost):
             missing.append(c)
             continue
-        ex = q.get("exRight") or mood._exception(q["name"]) == "除权除息"
         holdings.append(
-            dict(
-                _snapshot(q),
-                qty=qty,
-                cost=cost,
-                value=round(q["price"] * qty, 2),
-                floating=None if ex else round((q["price"] - cost) * qty, 2),
-                dayPnl=None if ex or c in changed else round((q["price"] - q["prev"]) * qty, 2),
-                status="除权待核对" if ex else "当日持仓变动" if c in changed else "",
-            )
+            dict(_snapshot(q), qty=qty, cost=cost, **personal50.mark(q, cost, qty, c in changed))
         )
     missing = sorted(set(missing) | (later - {r["code"] for r in holdings}))
     known = sum(x["value"] for x in holdings)

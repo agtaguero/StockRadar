@@ -22,19 +22,56 @@ class Stream:
             return dict(state, initialFrame50=frame["id"])
         return state
 
+    def _personal(self, event):
+        """Viewport events may refer to a state baseline, but must never advance it."""
+        owner = event.get("state") or event
+        book = owner.get("personal50") or {}
+        previous = self.rows.get("personal")
+        current = book.get("quotes")
+        if (
+            not previous
+            or not current
+            or book.get("mode") != self.mode
+            or min(len(current), len(previous)) < self.THRESHOLD
+        ):
+            return event
+        cap = min(len(current) // 4, 1500)
+        drop = previous.keys() - current.keys()
+        if len(drop) > cap:
+            return event
+        updates = {}
+        for c, row in current.items():
+            if previous.get(c) != row:
+                updates[c] = row
+                if len(updates) + len(drop) > cap:
+                    return event
+        delta = dict(base=self.serial, updates=updates, drop=sorted(drop), count=len(current))
+        small = book.copy()
+        del small["quotes"]
+        if owner is event:
+            return dict(event, personal50=small, personalDelta50=delta)
+        return dict(event, state=dict(owner, personal50=small), personalDelta50=delta)
+
     def pack(self, event):
         """Keep the full state internally and send sparse changes to an opt-in desktop client."""
-        if not self.enabled or not isinstance(event.get("state"), dict):
+        if not self.enabled:
             return event
+        if not isinstance(event.get("state"), dict):
+            return self._personal(event) if "personal50" in event else event
         state = event["state"]
         mode = state.get("mode")
         if mode != self.mode:
             self.reset()
         arrays = {key: state[key] for key in self.COLUMNS if isinstance(state.get(key), list)}
-        if len(arrays) != len(self.COLUMNS) or max(map(len, arrays.values())) < self.THRESHOLD:
+        complete = len(arrays) == len(self.COLUMNS)
+        for key in ("watch", "positions"):
+            if isinstance(state.get(key), list):
+                arrays[key] = state[key]
+        if not complete or max(map(len, arrays.values())) < self.THRESHOLD:
             self.reset()
             return event
-        packed = state.copy()
+        event = self._personal(event)
+        packed = event["state"].copy()
         changes = {}
         for key, rows in arrays.items():
             old = self.rows.get(key)
@@ -52,7 +89,9 @@ class Stream:
             else:
                 changes[key] = delta
                 del packed[key]
-        base = self.serial if changes else 0
+        base = self.serial if changes or "personalDelta50" in event else 0
+        if book := state.get("personal50"):
+            arrays["personal"] = book.get("quotes", {})
         self.rows = arrays
         self.mode = mode
         self.serial += 1

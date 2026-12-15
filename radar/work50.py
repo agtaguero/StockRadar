@@ -12,6 +12,7 @@ from . import (
     feeds,
     finance28,
     market50,
+    personal50,
     research50,
     sector50,
     statements28,
@@ -154,6 +155,7 @@ class Desk:
         self.local_index = {}
         self.empty_prints = {}
         self.frame = {}
+        self.personal_cache = {}
         self.tracking = {}
         self.summary = {}
         self.card = {}
@@ -310,7 +312,16 @@ class Desk:
             issues=self.issues.copy(),
         )
 
+    def personal(self):
+        return personal50.view(self, timing.now())
+
     def _send(self, **extra):
+        if "state" not in extra and (
+            extra.get("workChanged50") in (CACHE, WIDE)
+            or extra.get("viewportChanged50")
+            or extra.get("profileChanged50")
+        ):
+            extra["personal50"] = self.personal()
         self.b.send(jobs=list(self.b.jobs), workBadge50=self.badge(), **extra)
 
     def _snapshot(self):
@@ -481,7 +492,8 @@ class Desk:
         if q.get("priceConflict"):
             return q
         if q and any(
-            r.get("time") == q.get("time") and r.get("price") != q.get("price") and market50.valid(r)
+            r.get("time") == q.get("time")
+            and (r.get("priceConflict") or r.get("price") != q.get("price") and market50.valid(r))
             for r in (frame, local, recent, direct)
         ):
             return dict(q, priceConflict=True)
@@ -914,6 +926,7 @@ class Desk:
                     return False
             _save_frame(self.db, frame, body)
         self.frame, self.indexed, self.directory = frame, indexed, directory
+        self.personal_cache.clear()
         self.sectors = sectors
         self.summary = summary
         return True
