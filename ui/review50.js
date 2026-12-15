@@ -70,7 +70,7 @@
       (c.candidateCount?note(`候选 ${fmt(c.candidateCount)} 只（去重），${fmt(c.candidateFlows)} 只有同日资金数据。主力净额按成交单大小估算，仅供对照，不参与评分。`):'')+
       (c.valuations!=null?note(`基础样本中 ${fmt(c.valuations)} 只有同日估值表。没有同日 PE 与 PB 时，按可用的行情估值参考并标明来源。`):'')+
       (r.expanded?note(`本版已计入 ${r.expanded.end} 前核实的补充资料。全市场写入估值 ${fmt(r.expanded.saved.value)} 只、财报 ${fmt(r.expanded.saved.report)} 只、日线 ${fmt(r.expanded.saved.bars)} 只。上方只统计参与推荐的范围。`):'')+
-      (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。另按三个周期的候选名单查询最多 15 只收盘资金。内部评分只在各自样本内比较。'):'')+
+      (r.online?note('首次联网按成交活跃度与估值优先补充最多 80 只财报，按流动性和涨跌幅补充最多 18 只日线。另查最多 15 只候选的收盘资金，并为长线候选补查往年同期财报。内部评分只在各自样本内比较。'):'')+
       (s.bars?warn('按最近收盘核对，向公开行情源逐只查询股票代码，每只最多 200 根日线。仅补充缺少的记录，不覆盖已确认日线。可随时停止，下次跳过已齐全的股票。')+
          note('自选与持仓优先补足 80 个交易日，其他基础样本至少 21 日。全量需要较长时间和磁盘空间，首次建议先试 100 只。')+
          line(btn('supply','仅自选与持仓','btn','personal')+btn('supply','接下来 100 只','primary','next')+btn('supply','全部基础样本','btn','all')+btn('cancel','取消')):'')+
@@ -141,6 +141,30 @@
       split(block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'),
        block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+scope(s);
   }
+  function scoring(r){
+    if(!r.breakdown?.length)return '';
+    const parts=r.breakdown.map(x=>`<div class="w50-score-item"><b>${e(x.label)}</b>
+      <span class="w50-score-line"><i style="width:${Math.min(100,Math.max(0,x.earned/x.weight*100))}%"></i></span>
+      <span>${n(x.earned,1)} / ${n(x.weight,0)}</span><small>${e(x.basis)}</small></div>`).join('');
+    return `<details class="w50-evidence"><summary>逐项评分　${n(r.grade,1)} / 100</summary>
+      <div class="w50-v">${parts}${note('每项按比例乘满分，最低 0 分。先合计再保留一位小数，分项尾差按余数大小分配。')}</div></details>`;
+  }
+  function yearly(d){
+    if(!d?.rows?.length)return '';
+    const metrics=[['roe','加权 ROE'],['revenueGrowth','营收同比'],['profitGrowth','归母利润同比'],
+      ['cashflow','经营现金流 / 亿'],['margin','毛利率'],['debt','资产负债率']];
+    const pct=(k,v)=>v==null?'—':k==='cashflow'?n(v/1e8):n(v)+'%';
+    const values=metrics.map(([k,label])=>[label,...d.rows.map(r=>pct(k,r[k]))]);
+    values.push(['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(r.source||'—'))]);
+    const terms={roe:'加权 ROE',margin:'毛利率',debt:'资产负债率'};
+    const diff=Object.entries(d.delta).map(([k,v])=>terms[k]+' '+(v>0?'+':'')+n(v)+' 个百分点').join('　');
+    const label=(x,t)=>x.n?t+' '+x.positive+' / '+x.n+' 期':t+' · 缺资料';
+    return `<details class="w50-evidence w50-annual"><summary>三年同期财报　${d.n} / 3 期
+      <small>${e(label(d.profit,'归母利润增长'))}　${e(label(d.cash,'经营现金流为正'))}</small></summary>
+      <div class="w50-v">${table(['累计口径',...d.rows.map(r=>r.period)],values)}
+      ${diff?note('较上年同期　'+diff):''}
+      ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
+  }
   function candidate(r,i){
     const c=e(r.code),f=r.follow;
     const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
@@ -154,7 +178,7 @@
       <div class="w50-chips">${r.points.map(t=>status(t)).join('')}${r.flowWan!=null?status('主力净额 '+n(r.flowWan)+' 万元'):''}</div>
       <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
       ${r.flowWan!=null?note([r.flowDay||r.time.slice(0,10),r.flowSource||'',r.bigWan!=null?'大单净额 '+n(r.bigWan)+' 万元':'',r.superWan!=null?'超大单净额 '+n(r.superWan)+' 万元':''].filter(Boolean).join(' · ')):note('当日主力净额待补充')}
-      ${note(source)}${observed}
+      ${note(source)}${scoring(r)}${yearly(r.annual)}${observed}
       ${line(note(r.time+' · '+r.source),watch(c)+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
@@ -190,7 +214,7 @@
     const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
     const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
       currentScope(r)+`<div class="w50-method"><h3>${e(m.idea)}</h3>${note(m.needs)}${note(m.logic)}</div>`+
-      note(`在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
+      note(`评分版本 ${r.method||1} · 在各自有效样本中取 55 分以上的前 5 只。分数用于排序，不代表获利概率。${g.total?'共 '+fmt(g.total)+' 只符合。':''}`),'','w50');
     return criteria+(g.picks.length?g.picks.map(candidate).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
@@ -209,7 +233,8 @@
     const tiles=stats([['整组可比 / 有候选',ratio(g.complete,g.days)],['平均涨跌',delta(g.average),'按完整名单'],
       ['上涨日期',ratio(g.positive,g.complete)],['平均超额',delta(g.excess,' 点'),'相对沪深 300 · 百分点'],['跑赢日期',ratio(g.above,g.paired),'仅基准齐全']]);
     const total=block(options[k]+' · 观察 '+period+' 个交易日',
-      tiles+(d.rows.length?note(`${d.rows.length} 个到期日中，未正常发布 ${d.unavailable} 日，正常发布但无候选 ${g.blank} 日。缺完整价格 ${g.days-g.complete} 日，另缺基准 ${g.complete-g.paired} 日。`):'')+
+      tiles+(k==='long'&&d.methods?.length>1?warn('跨越多个长线评分版本（'+d.methods.join('、')+'）。各日按当时公布的名单统计，混合结果不能代表某一版本表现。'):'')+
+      (d.rows.length?note(`${d.rows.length} 个到期日中，未正常发布 ${d.unavailable} 日，正常发布但无候选 ${g.blank} 日。缺完整价格 ${g.days-g.complete} 日，另缺基准 ${g.complete-g.paired} 日。`):'')+
       (g.complete?line(status('中位涨跌 '+n(g.median)+'%')+status('最低 '+n(g.worst)+'%')+status('最高 '+n(g.best)+'%')):'')+
       (next?note(next):'')+
       (g.appearances?note(`${g.appearances} 次入选涉及 ${g.codes} 只股票。个股可能重复，观察期可能重叠。未扣费、未模拟成交，不能把各日涨跌相加作为账户收益。`):
@@ -218,7 +243,7 @@
     const dates=pageTable(s,'history',['入选日','观察到期','可比股票','等权涨跌','沪深 300','超额 / 点','版本与缺项'],d.rows,r=>{
       const item=r.groups[k],reason=r.status||item?.issue||(r.benchmarkIssue?'基准'+r.benchmarkIssue:'');
       return [e(r.day),e(r.end),item?.codes.length?ratio(item.valid,item.codes.length):'—',delta(item?.change),delta(r.benchmark),
-        delta(item?.excess,''),`<div class="w50-study-note">${r.revision?btn('edition','第 '+r.revision+' 版','link',r.day+'|'+r.revision):''}${reason?note(reason):''}</div>`];
+        delta(item?.excess,''),`<div class="w50-study-note">${r.revision?btn('edition','第 '+r.revision+' 版','link',r.day+'|'+r.revision):''}${r.method?note('评分版本 '+r.method):''}${reason?note(reason):''}</div>`];
     },'还没有走完这个观察期的归档。后续复盘会按交易日补充结果。',9);
     return headBar+total+block('逐日核对',dates+note('点版本可查看当时的名单。缺一只也不折算整组表现。较晚补录或更正的收盘资料可能影响价格对照，原版名单保持不变。'),'','w50');
   }

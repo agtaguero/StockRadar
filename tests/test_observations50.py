@@ -39,6 +39,7 @@ class Observations(unittest.TestCase):
         created=None,
         revision=0,
         picks=None,
+        method=None,
     ):
         time = datetime.fromisoformat(f"{day} 15:10:00")
         data = {P: quote(P, 7, t=time, prev=7)}
@@ -61,6 +62,8 @@ class Observations(unittest.TestCase):
             ),
             market=dict(n=len(data), indexes=[data[INDEX]] if index is not None else []),
         )
+        if method is not None:
+            report["method"] = method
         daily50.record(self.db, report, data)
 
     def view(self, revision=1):
@@ -149,6 +152,16 @@ class Observations(unittest.TestCase):
         self.publish(extra={"source": "本地 CSV"})
         self.assertFalse(research50.history(self.db, S, str(START), public=True))
         self.assertEqual(len(research50.history(self.db, P, str(START), public=True)), 1)
+
+    def test_mixed_scores_keep_the_version_on_each_preopen_list(self):
+        a, b = list(following(START, 2))
+        self.publish()
+        self.publish(a, method=2, picks=[dict(code=S, price=10)])
+        self.publish(a, method=3, created=f"{b} 11:00:00")
+        self.publish(b, method=3)
+        data = track50.analyze(self.db, 1, Event())
+        self.assertEqual(data["methods"], [1, 2])
+        self.assertEqual([r["method"] for r in data["rows"]], [2, 1])
 
     def test_history_chooses_each_last_preopen_edition_independently(self):
         a, b, c, d = list(following(START, 4))

@@ -58,6 +58,7 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network disabled")))
     stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
+    stack.enter_context(patch.object(research50, "period_reports", return_value=[]))
     stack.enter_context(patch.object(market50, "MIN_LIST", 2))
     stack.enter_context(patch.object(value50, "fetch", side_effect=values))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))

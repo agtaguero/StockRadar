@@ -158,6 +158,7 @@ class Trial:
             (feeds, "fetch_intraday", lambda c: []),
             (feeds, "_get", self.quote_wire),
             (flow50, "_batch", lambda codes: []),
+            (research50, "period_reports", lambda *args: []),
             (scout50, "supplement", self.model.extras),
             (scout50, "prepare", lambda *args: []),
             (research50, "enrich", lambda codes, *a, **kw: {c: report(c) for c in codes}),

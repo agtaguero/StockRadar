@@ -267,3 +267,20 @@
 #entries50 :is(th,td):last-child { width:28% }
 #entries50 td small { display:block }
 #entries50 [type=checkbox] { width:16px; height:16px; vertical-align:middle }
+
+.w50-evidence { min-width:0; border:1px solid var(--line); border-radius:7px; background:var(--surface) }
+.w50-evidence summary { cursor:pointer; color:var(--bright); font-size:13px; padding:8px 12px; line-height:1.6 }
+.w50-evidence summary::marker { color:var(--blue) }
+.w50-evidence summary small { display:inline-block; margin-left:14px; color:#a6b9d1 }
+.w50-evidence > div { padding:6px 12px 12px }
+.w50-score-item { display:grid; min-width:0; grid-template-columns:105px minmax(44px,1fr) 80px minmax(160px,2.2fr); gap:12px; align-items:center; font-size:13px }
+.w50-score-item span { text-align:right }
+.w50-score-item small { color:#abc0d9; line-height:1.5 }
+.w50-score-line { height:6px; background:var(--line); border-radius:6px }
+.w50-score-line i { display:block; height:100%; border-radius:6px; background:#70aaff }
+.w50-annual :is(th,td) { height:34px; padding-block:5px; font-size:13px }
+@media(max-width:900px) {
+  .w50-score-item { grid-template-columns:105px 1fr 80px; row-gap:4px }
+  .w50-score-item small { grid-column:1/-1 }
+  .w50-evidence summary small { display:block }
+}

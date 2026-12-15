@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from contextlib import closing
 from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import test_daily50 as daily
 from test_daily50 import DATE, D, P, S, quote, snapshot
 
-from radar import daily50, feeds, flow50, funds28, research50, work50
+from radar import daily50, feeds, flow50, funds28, research50, sql41, work50
 
 
 def wire(c=S, t=D, **changes):
@@ -165,7 +166,9 @@ class Review(unittest.TestCase):
         self.assertNotIn("flowWan", group["picks"][0])
 
         def while_downloading(codes):
-            funds28._save(self.db, [daily.flow(source="手工", main=10)], True)
+            # Use the writer's own connection while the price worker is awaiting a reply.
+            with closing(sql41.connect(self.path)) as writer, writer:
+                funds28._save(writer, [daily.flow(source="手工", main=10)], True)
             return [wire()]
 
         with patch.object(flow50, "_batch", side_effect=while_downloading):

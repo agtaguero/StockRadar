@@ -93,6 +93,7 @@ def _dated(db, days, token):
     if not published:
         return result
     result["created"] = published["created"]
+    result["method"] = published.get("method", 1)
     if not published["market"]["n"]:
         result["status"] = "无有效收盘"
         return result
@@ -193,6 +194,7 @@ def analyze(db, n, token):
         window=WINDOW,
         groups=groups,
         unavailable=sum(bool(r["status"]) for r in rows),
+        methods=sorted({r["method"] for r in rows if r.get("method") and not r["status"]}),
         rows=rows,
     )
 

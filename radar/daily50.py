@@ -8,6 +8,7 @@ from datetime import date, datetime, time
 from statistics import median
 
 from . import (
+    annual50,
     contrast50,
     demo,
     feeds,
@@ -330,12 +331,15 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     check(token)
     coverage = breadth(got)
     supplemental = []
+    limited = False
     if online and eligible:
         todo = recommend50.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-close") as pool:
             task = pool.submit(research50.enrich, todo, t, token, progress=progress)
             fresh = _recent_bars(path, eligible, series, day, token, progress, on_bars)
-            for c, r in task.result().items():
+            updated = task.result()
+            limited = getattr(updated, "limited", False)
+            for c, r in updated.items():
                 if r.get("notice") and r["notice"] <= day and r["period"] <= day:
                     finance.setdefault(c, {})["report"] = r
                     supplemental.append(r)
@@ -343,7 +347,18 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     check(token)
     progress("计算三个周期的候选及风险")
     groups = recommend50.select(eligible, series, finance, flows)
-    collected = flow50.closing(groups, eligible, flows, day, token, progress) if online else {}
+    if online:
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sr-fund") as pool:
+            funding = pool.submit(flow50.closing, groups, eligible, flows, day, token, progress)
+            supplemental.extend(
+                annual50.compare(
+                    path, groups, finance, t, day, False, True, token, progress, limited=limited
+                )
+            )
+            collected = funding.result()
+    else:
+        collected = {}
+        annual50.compare(path, groups, finance, t, day, simulated, False, token, progress)
     check(token)
     if collected:
         flows.update(collected)
@@ -385,7 +400,8 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         segments=segments,
         groups=groups,
         coverage=scope,
-        method=1,
+        method=recommend50.VERSION,
+        rules=recommend50.METHODS,
     )
     r["notes"] = _lessons(r)
     if contrasts:
@@ -467,7 +483,12 @@ def page(db, x=None):
                 observations50.attach(db, selected)
         if selected is None:
             raise ValueError("还没有这份收盘复盘")
-    return dict(report=selected, days=rows, versions=versions, methods=recommend50.METHODS)
+    return dict(
+        report=selected,
+        days=rows,
+        versions=versions,
+        methods=selected.get("rules", recommend50.ORIGINAL) if selected else recommend50.METHODS,
+    )
 
 
 def digest(report):

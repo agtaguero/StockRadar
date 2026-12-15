@@ -426,7 +426,7 @@ class App(unittest.TestCase):
         self.d.request("track50", dict(n=5))
         self.d.request("stopWork50", dict(name="track50"))
         self.assertNotIn("track50", self.b.jobs)
-        daily50.record(self.db, dict(report, method=2), bars)
+        daily50.record(self.db, dict(report, method=report["method"] + 1), bars)
         self.assertIsNone(self.d.request("track50", dict(n=1))["ready"])
         self.d.detach()
         self.assertFalse(self.d.tracking)

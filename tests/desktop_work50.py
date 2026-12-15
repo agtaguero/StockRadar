@@ -85,6 +85,15 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
     stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
+    stack.enter_context(
+        patch.object(
+            research50,
+            "period_reports",
+            side_effect=lambda codes, period: [
+                report(c, period=period, notice=period[:4] + "-10-25", profitGrowth=2.3) for c in codes
+            ],
+        )
+    )
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))
     stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
     stack.enter_context(patch.object(market50, "fetch", side_effect=market))
@@ -250,7 +259,13 @@ await open('ideas50');
 for(const k of ['short','swing','long']){
   await act('horizon',k);check(q('.w50-candidate')&&visible().includes('下一步观察'),'live ideas '+k);
   await shot(k);
+  await click('.w50-candidate .w50-evidence summary');
+  check(q('.w50-candidate .w50-evidence').innerText.includes('分项尾差'),'score breakdown '+k);
+  if(k!=='long')check(!q('.w50-annual'),'only compare financial reports on the long list');
 }
+await click('.w50-annual summary');
+check(q('.w50-annual').innerText.includes('2024-09-30')&&q('.w50-annual').innerText.includes('3 / 3 期'),'same periods on long candidates');
+q('.w50-annual').scrollIntoView({block:'center'});await shot('annual');
 check(visible().includes('候选跟踪'),'term observations');
 await act('history');
 await until(()=>visible().includes('120 个交易日')&&visible().includes('观察期'),'history long');

@@ -222,9 +222,14 @@ class Truncated(ValueError):
 
 def latest_reports(codes, t):
     """One small read-only public request for shortlisted names. Never substitute missing dates."""
+    return period_reports(codes, quality30.report_target(t.date()))
+
+
+def period_reports(codes, period):
     if not codes or len(codes) > REPORT_BATCH or not all(stock(c) for c in codes):
         raise ValueError("请核对财报批次和股票代码")
-    period = quality30.report_target(t.date())
+    if not _day(period) or period[5:] not in statements28.PERIOD_ENDS:
+        raise ValueError("请使用完整报告期")
     symbols = ",".join(f'"{c}"' for c in codes)
     query = f"""(REPORT_DATE='{period}')(SECURITY_CODE in ({symbols}))"""
     columns = [
@@ -271,9 +276,13 @@ def latest_reports(codes, t):
     return statements28.versions(reports)
 
 
+class Reports(dict):
+    limited = False
+
+
 def enrich(codes, t, token, *, group=20, progress=lambda msg: None, halt_on_limit=False):
     """Avoid unbounded retries when a provider declines group queries."""
-    reports = {}
+    reports = Reports()
     misses = 0
     for i in range(0, len(codes), group):
         check(token)
@@ -295,8 +304,10 @@ def enrich(codes, t, token, *, group=20, progress=lambda msg: None, halt_on_limi
                     batch, t, token, group=20, progress=progress, halt_on_limit=halt_on_limit
                 )
                 rows = list(smaller.values())
+                reports.limited = getattr(smaller, "limited", False)
         except feeds.FeedError as exc:
-            if "HTTP 429" in str(exc):
+            if any(k in str(exc) for k in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
+                reports.limited = True
                 if halt_on_limit:
                     raise
                 progress("财报接口请求受限，保留已核验字段")
@@ -308,7 +319,8 @@ def enrich(codes, t, token, *, group=20, progress=lambda msg: None, halt_on_limi
         for row in rows:
             reports[row["code"]] = row
         misses = 0 if rows else misses + 1
-        if misses >= 2:
+        if misses >= 2 or reports.limited:
+            reports.limited = True
             break
     return reports
 
