@@ -19,7 +19,7 @@ e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c
 ```sh
 openssl pkey -pubin -in StockRadar-release.pem -outform DER | openssl dgst -sha256
 openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
-sha256sum stockradar_5.0.1_amd64.deb
+sha256sum stockradar_5.0.2_amd64.deb
 ```
 
 请将最后一条输出与**已验证签名**的 `SHA256SUMS` 中对应文件逐字比对。Windows 的 ZIP 和 EXE 另有独立签名，详见 [PowerShell 核验步骤](docs/WINDOWS.md)。项目签名与 Windows Authenticode 分开，当前未配置后者。请勿关闭系统安全防护。核验失败请停止安装，并从正式渠道重新获取。

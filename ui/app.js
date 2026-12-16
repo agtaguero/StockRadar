@@ -202,6 +202,52 @@
     return res;
   }
 
+  // Keep only the user's destination. A backup can finish before Qt replies,
+  // so listen before sending the first request. No worker ever queues a switch.
+  async function switchMode50(mode,transition,hint) {
+    const request={mode,frames50:true};
+    if(mode!=='live'||live())return call('mode',request);
+    const done=new Promise(resolve=>{transition.onBackup=resolve;});
+    const first=await call('mode',{...request,waitDemo50:true});
+    if(!first.waitingForDemoBackup50)return first;
+    clearTimeout(hint);
+    const dialog=document.createElement('dialog');
+    dialog.id='waitDemo50';
+    dialog.className='modal';
+    dialog.setAttribute('aria-labelledby','waitDemoHeading50');
+    dialog.setAttribute('aria-describedby','waitDemoBody50');
+    dialog.innerHTML='<h2 id="waitDemoHeading50">正在备份模拟行情</h2>'+
+      '<p id="waitDemoBody50">备份完成后将切换到联网行情。<br>最多等待 10 秒。取消切换不会中断备份。</p>'+
+      '<button type="button" class="btn" autofocus>取消切换</button>';
+    const cancel=()=>transition.onBackup({cancelled:true});
+    dialog.oncancel=e=>{e.preventDefault();cancel();};
+    dialog.querySelector('button').onclick=cancel;
+    document.body.append(dialog);
+    const deadline=Date.now()+10000;
+    const expire=setTimeout(()=>transition.onBackup({timeout:true}),10000);
+    // Brief writes normally finish before a dialog would become visible.
+    const reveal=setTimeout(()=>dialog.showModal(),180);
+    const hide=()=>{if(document.hidden)cancel();};
+    document.addEventListener('visibilitychange',hide);
+    try{
+      const result=await done;
+      if(result.cancelled||transition!==changingMode||D.mode!=='demo')
+        throw Error('已取消切换，仍在模拟行情');
+      if(result.timeout||Date.now()>=deadline)
+        throw Error('等待备份超时，仍在模拟行情。请在备份完成后重新切换');
+      if(!result.daily||result.error)
+        throw Error('备份未成功，仍在模拟行情。请在「备份与迁移」检查后重试');
+    }finally{
+      clearTimeout(reveal);
+      clearTimeout(expire);
+      document.removeEventListener('visibilitychange',hide);
+      dialog.close();
+      dialog.remove();
+    }
+    // Only one new request. Locks, maintenance and all writers are checked again.
+    return call('mode',request);
+  }
+
   async function adopt50(code,idea){
     const before=D.mode;
     const result=await call('adopt50',idea?{code,idea}:{code});
@@ -296,7 +342,7 @@
     }
     const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.0.1</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.0.2</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
@@ -930,7 +976,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.0.1　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.0.2　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1312,7 +1358,7 @@
         shell.setAttribute('aria-busy','true');
         const hint=setTimeout(()=>toast('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…'),250);
         try{
-          const state=await call('mode',{mode:v,frames50:true});
+          const state=await switchMode50(v,transition,hint);
           progress='';
           tabs={};
           sectorFilter='';
@@ -1451,6 +1497,7 @@
   // selection, instrument or confirmation against the newly opened database.
   for(const type of ['click','submit','keydown'])document.addEventListener(type,ev=>{
     if(!changingMode)return;
+    if(ev.target.closest?.('#waitDemo50')&&(ev.type==='click'||['Enter',' ','Tab','Escape'].includes(ev.key)))return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     const dest=type==='click'&&ev.target.closest?.('aside [data-a=nav]')?.dataset.v;
@@ -1654,6 +1701,8 @@
     $('query').onfocus = search;
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
+      if(msg.tool?.name==='backupLocal'&&msg.tool.mode==='demo')
+        changingMode?.onBackup?.(msg.tool.data||{});
       if(!unpack50(msg)){
         lastFrame50=null;
         if(!recovering50){

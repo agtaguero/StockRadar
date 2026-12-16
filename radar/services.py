@@ -38,6 +38,7 @@ class DesktopServices:
         self.multi = Workbench(bridge)
         self.lab = Service(bridge)
         self.backup_day = ""
+        self.daily_backup = None
         self.retry_backup = None
         self.faults = []
         self.thread_map = {}
@@ -79,6 +80,7 @@ class DesktopServices:
         ):
             self.backup_day = str(t.date())
             self.start("backupLocal", {"daily": True})
+            self.daily_backup = b.jobs.get("backupLocal")
 
     def woke(self, t):
         # Linux CLOCK_MONOTONIC generally stops during suspend. Compare wall time instead.
@@ -264,6 +266,8 @@ class DesktopServices:
             b.send(toolProgress=dict(name=name, data=arg))
             return
         del b.jobs[name]
+        if name == "backupLocal":
+            self.daily_backup = None
         if name == "panorama":
             b.jobs.pop("panoramaWide", None)
         if token.is_set() and name != "quality":

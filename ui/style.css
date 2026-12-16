@@ -1015,6 +1015,17 @@ body:has(> #overlay #chart) > :is(aside, #shell) {
   border-color: #34455f
 }
 
+#waitDemo50 {
+  width: min(390px, 92vw);
+  padding: 22px;
+  color: var(--txt);
+  text-align: left
+}
+
+#waitDemo50 h2 { font-size: 17px; margin: 0 }
+#waitDemo50 p { margin: 12px 0 18px; color: var(--muted); line-height: 1.7 }
+#waitDemo50 button { display: block; margin-left: auto }
+
 .modal .panelTop {
   border-bottom: 1px solid var(--line);
   margin-bottom: 16px

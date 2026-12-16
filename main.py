@@ -770,6 +770,17 @@ class Bridge(QObject):
                     self.frames.reset()
                     self.frames.enabled = x.get("frames50") is True
                 if op == "mode":
+                    # Never queue a database switch on the worker. The interactive
+                    # client may wait for this one automatic demo snapshot, then
+                    # make a fresh request through every normal guard below.
+                    if (
+                        x.get("waitDemo50") is True
+                        and core.mode == "demo"
+                        and x.get("mode") == "live"
+                        and "backupLocal" in self.jobs
+                        and self.jobs["backupLocal"] is self.services.daily_backup
+                    ):
+                        return encode({"waitingForDemoBackup50": True})
                     if "backupLocal" in self.jobs or self.services.has_writer():
                         raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
                     self.stop(switching=True)
