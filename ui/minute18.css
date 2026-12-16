@@ -26,6 +26,11 @@
   height: clamp(488px, calc(100vh - 291px), 760px);
 }
 .m18-chart, .m18-feed { display: flex; flex-direction: column; min-height: 0 }
+/* Keep the two canvases and the live readouts in one composited panel while
+   dragging. Larger surfaces at higher pixel densities showed no consistent gain. */
+@media (max-resolution: 1.25dppx) {
+  .m18-chart { transform: translateZ(0) }
+}
 .m18-head { padding: 15px var(--mx) 10px; gap: 17px }
 .m18-name { min-width: 80px; max-width: 23% }
 .m18-name label { display: inline-flex; align-items: center; gap: 6px; position: relative; font-size: 17px; font-weight: 650; overflow: hidden; max-width: 100%; justify-content: flex-start }
