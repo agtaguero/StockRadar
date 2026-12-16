@@ -7,10 +7,12 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
@@ -107,6 +109,45 @@ def runner_file_owner():
         kernel.CloseHandle(token)
 
 
+def run_units(tests, installed, run):
+    """Each windows_suite45 invocation creates a private STOCKRADAR_HOME. Keep UI tests serial."""
+    if not (tests / "test_update46.py").is_file():
+        return
+    modules = [
+        "test_update46",
+        "test_publishing46",
+        *(
+            name
+            for name in ("test_opening461", "test_quant47", "test_input471")
+            if (tests / (name + ".py")).is_file()
+        ),
+        *(module.stem for module in sorted(tests.glob("test_*50.py"))),
+        *(["test_replay23", "test_language29"] if (tests / "test_cloud50.py").is_file() else []),
+    ]
+    # Bound each process separately. A single timeout for the entire growing suite
+    # hid which test was running on Windows. The job retains its overall deadline.
+    groups = [modules[i : i + 6] for i in range(0, len(modules), 6)]
+
+    def exercise(group):
+        run(
+            installed / "runtime/python.exe",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            tests / "windows_suite45.py",
+            *group,
+            cwd=installed,
+            timeout=600,
+            label=", ".join(group),
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        list(executor.map(exercise, groups))
+    print(f"Passed {len(modules)} shared test modules in {len(groups)} groups", flush=True)
+
+
 def windows_test(folder, version, proof):
     archive, installer = fetch(version, folder, proof)
     tests = folder / "source" / "tests"
@@ -130,19 +171,28 @@ def windows_test(folder, version, proof):
     )
     env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)
 
-    def run(*args, cwd=folder, timeout=180):
-        print("Testing", Path(args[0]).name, str(args[-1])[:48], flush=True)
-        result = subprocess.run(
-            args,
-            cwd=cwd,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=timeout,
-        )
-        print(result.stdout.decode("utf-8", errors="replace")[-5000:], flush=True)
-        result.check_returncode()
+    def run(*args, cwd=folder, timeout=180, label=None):
+        name = label or f"{Path(args[0]).name} {str(args[-1])[:48]}"
+        print("Testing", name, flush=True)
+        start = time.monotonic()
+        # Windows may not return partial PIPE output on timeout. Retain a bounded
+        # tail for diagnosis even after an exception. No log goes into a release.
+        with TemporaryFile(dir=folder) as output:
+            try:
+                subprocess.run(
+                    args,
+                    cwd=cwd,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                    timeout=timeout,
+                    check=True,
+                )
+            finally:
+                output.seek(max(0, output.seek(0, os.SEEK_END) - 5000))
+                tail = output.read(5000).decode("utf-8", errors="replace")
+                print(f"{name} · {time.monotonic() - start:.1f}s\n{tail}", flush=True)
 
     run(portable / "StockRadar.exe", "--self-test-quiet")
     marker = home / "probe.txt"
@@ -182,26 +232,7 @@ def windows_test(folder, version, proof):
             )
     print("ZIP / installation match", flush=True)
     run(installed / "StockRadar.exe", "--self-test-quiet")
-    if (tests / "test_update46.py").is_file():
-        # Windows denies unlink on open files. Exercise failed and cancelled transfers on NTFS.
-        run(
-            installed / "runtime/python.exe",
-            "-I",
-            "-B",
-            "-u",
-            "-X",
-            "utf8",
-            tests / "windows_suite45.py",
-            "test_update46",
-            "test_publishing46",
-            *(["test_opening461"] if (tests / "test_opening461.py").is_file() else []),
-            *(["test_quant47"] if (tests / "test_quant47.py").is_file() else []),
-            *(["test_input471"] if (tests / "test_input471.py").is_file() else []),
-            *(module.stem for module in sorted(tests.glob("test_*50.py"))),
-            *(["test_replay23", "test_language29"] if (tests / "test_cloud50.py").is_file() else []),
-            cwd=installed,
-            timeout=600,
-        )
+    run_units(tests, installed, run)
     for test in (
         "desktop_release45",
         "desktop_update46",
@@ -246,7 +277,13 @@ def main():
         "仅允许在官方 GitHub 托管的临时 Windows 运行器试装",
     )
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    proof = event.get("client_payload") if event.get("action") == "stockradar-attach" else None
+    payload = event.get("client_payload") or {}
+    proof = None
+    if event.get("action") == "stockradar-attach" or (
+        event.get("action") == "stockradar-check-windows" and "manifests" in payload
+    ):
+        # A signed draft can be retested without uploading or modifying any assets.
+        proof = payload
     if "release" in event:
         version = event["release"]["tag_name"].removeprefix("v")
     else:
