@@ -26,15 +26,17 @@ DEFAULT_HEADER = "成交日期 成交时间 业务名称 证券代码 证券名�
 
 def setup(db):
     with db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS batches37(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,added TEXT,count INTEGER,undone TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS fills37(id INTEGER PRIMARY KEY AUTOINCREMENT,batch INTEGER REFERENCES batches37(id),signature TEXT,body TEXT,active INTEGER DEFAULT 1);
-        CREATE UNIQUE INDEX IF NOT EXISTS active37 ON fills37(signature) WHERE active=1;
-        CREATE TABLE IF NOT EXISTS locks37(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT,locked TEXT,body TEXT,ended TEXT DEFAULT '');
-        CREATE TABLE IF NOT EXISTS holdings43(code TEXT PRIMARY KEY) WITHOUT ROWID;
-        CREATE INDEX IF NOT EXISTS locks37_by_code ON locks37(code,locked);
-        """)
-        db.execute("BEGIN IMMEDIATE")
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        for statement in (
+            "CREATE TABLE IF NOT EXISTS batches37(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,added TEXT,count INTEGER,undone TEXT DEFAULT '')",
+            "CREATE TABLE IF NOT EXISTS fills37(id INTEGER PRIMARY KEY AUTOINCREMENT,batch INTEGER REFERENCES batches37(id),signature TEXT,body TEXT,active INTEGER DEFAULT 1)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS active37 ON fills37(signature) WHERE active=1",
+            "CREATE TABLE IF NOT EXISTS locks37(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT,locked TEXT,body TEXT,ended TEXT DEFAULT '')",
+            "CREATE TABLE IF NOT EXISTS holdings43(code TEXT PRIMARY KEY) WITHOUT ROWID",
+            "CREATE INDEX IF NOT EXISTS locks37_by_code ON locks37(code,locked)",
+        ):
+            db.execute(statement)
         coverage43.update(db, codes(db))
 
 

@@ -186,12 +186,39 @@ class Core:
     def _load_library(self, mode):
         self.mode = mode
         path = self.home / f"{mode}.sqlite3"
-        fresh = not path.exists()
-        self.db = Store(str(path), demo=mode == "demo")
-        self.lifecycle = Lifecycle(self.db.connection)
-        archive.setup(self.db.connection)
-        factors15.setup(self.db.connection)
-        journal15.setup(self.db.connection)
+        self.history = {}
+        self.q = {}
+        self.db = Store(str(path), demo=mode == "demo", initialize=self._initialize)
+        self.revision15 = 0
+        self.market_info = {}
+        self.pending_alerts = []
+        self.scan_busy = False
+
+        self._subscribed = {r["code"] for r in self.lifecycle.subscriptions() if r["enabled"]}
+        self.intra = {}
+        self.status = ""
+        self.cache = {}
+        self._ratings = {}
+        self._ranking = None
+        if not self.q:
+            self.q = {x["code"]: x for x in self.db.quotes()}
+        if mode == "demo":
+            self.intra = {c: demo.intraday(c) for c in self.q}
+        self.config = {**DEFAULTS, "growth": mode == "demo", **self.db.settings()}
+        self.weights15 = multi15.validated(self.config.pop("weights15", None))
+        self.bars_available = set(self.history)
+        # A quote does not imply there are enough candles for screening.
+        if not self.bars_available:
+            self.bars_available = self.db.history_codes()
+
+    def _initialize(self, store, connection, fresh):
+        # Lifecycle outlives initialization. Keep the original connection for
+        # its later writes. Its constructor only creates its two tables.
+        self.lifecycle = Lifecycle(connection)
+        db = store.connection
+        archive.setup(db)
+        factors15.setup(db)
+        journal15.setup(db)
         from . import (
             account37,
             adjust17,
@@ -236,18 +263,18 @@ class Core:
             validation20,
         )
 
-        lab16.setup(self.db.connection)
-        paper16.setup(self.db.connection)
-        center17.setup(self.db.connection)
-        adjust17.setup(self.db.connection)
-        service18.setup(self.db.connection)
-        plan19.setup(self.db.connection)
-        review20.setup(self.db.connection)
-        diary20.setup(self.db.connection)
-        validation20.setup(self.db.connection)
-        rules21.setup(self.db.connection)
-        study22.setup(self.db.connection)
-        replay23.setup(self.db.connection)
+        lab16.setup(db)
+        paper16.setup(db)
+        center17.setup(db)
+        adjust17.setup(db)
+        service18.setup(db)
+        plan19.setup(db)
+        review20.setup(db)
+        diary20.setup(db)
+        validation20.setup(db)
+        rules21.setup(db)
+        study22.setup(db)
+        replay23.setup(db)
         for module in (
             assistant29,
             audit50,
@@ -279,42 +306,21 @@ class Core:
             cockpit35,
             focus34,
         ):
-            module.setup(self.db.connection)
+            module.setup(db)
         if fresh:
             # Lack of a saved preference in an upgraded library still means "all".
-            cockpit35.start_layout(self.db.connection)
-        self.revision15 = 0
-        self.market_info = {}
-        self.pending_alerts = []
-        self.scan_busy = False
+            cockpit35.start_layout(db)
+        if self.mode == "demo" and not db.execute("SELECT 1 FROM quotes LIMIT 1").fetchone():
+            self._seed(store)
 
-        self._subscribed = {r["code"] for r in self.lifecycle.subscriptions() if r["enabled"]}
-        self.intra = {}
-        self.status = ""
-        self.history = {}
-        self.cache = {}
-        self._ratings = {}
-        self._ranking = None
-        self.q = {x["code"]: x for x in self.db.quotes()}
-        if mode == "demo":
-            if not self.q:
-                self.seed()
-            self.intra = {c: demo.intraday(c) for c in self.q}
-        self.config = {**DEFAULTS, "growth": mode == "demo", **self.db.settings()}
-        self.weights15 = multi15.validated(self.config.pop("weights15", None))
-        self.bars_available = set(self.history)
-        # A quote does not imply there are enough candles for screening.
-        if not self.bars_available:
-            self.bars_available = self.db.history_codes()
-
-    def seed(self):
+    def _seed(self, store):
         qs = demo.quotes()
-        self.db.save_quotes(qs)
+        store.save_quotes(qs)
         self.q = {q["code"]: q for q in qs}
         for code in self.q:
             bars = demo.history(code)
             self.history[code] = bars
-            self.db.save_bars(code, bars)
+            store.save_bars(code, bars)
             if code in INDICES:
                 continue
             for n in (24, 12, 6, 3):
@@ -328,14 +334,14 @@ class Core:
                 }
                 for s in strategy.analyze(old, bars[:-n]):
                     if s["score"] >= 75 and s["status"] == "条件满足":
-                        self.db.record(old, s)
+                        store.record(old, s)
         for i, code in enumerate(
             ("600519", "600036", "002463", "601899", "600276", "002475", "600580", "300308")
         ):
             if code in self.q:
-                self.db.watch(code, POOLS[i % 4])
+                store.watch(code, POOLS[i % 4])
                 if i < 3:
-                    self.db.position(
+                    store.position(
                         code,
                         round(self.q[code]["price"] * (0.941, 1.027, 0.897)[i], 2),
                         (100, 1200, 500)[i],
@@ -350,10 +356,10 @@ class Core:
             p = demo.intraday(code)[idx]
             kind = "above" if p["price"] >= q["prev"] else "below"
             if code in ("600580", "601899"):
-                self.db.rule(code, "gain", 3 if code == "600580" else 2, 240)
+                store.rule(code, "gain", 3 if code == "600580" else 2, 240)
             else:
-                self.db.rule(code, kind, p["price"], 240)
-            self.db.evaluate(
+                store.rule(code, kind, p["price"], 240)
+            store.evaluate(
                 [{**q, "time": q["time"][:11] + p["time"][:5] + ":00", "price": p["price"]}]
             )
 

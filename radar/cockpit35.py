@@ -15,12 +15,15 @@ STALE = {timing.STALE, timing.UNDATED}
 
 def setup(db):
     with db:
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS pref35(id INTEGER PRIMARY KEY, data TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS change35(id INTEGER PRIMARY KEY, time TEXT,code TEXT,old INTEGER,qty INTEGER,cost REAL);
-            CREATE INDEX IF NOT EXISTS change35_by_time ON change35(time,code);
-            CREATE TABLE IF NOT EXISTS note35(day TEXT PRIMARY KEY,body TEXT);
-        """)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        for statement in (
+            "CREATE TABLE IF NOT EXISTS pref35(id INTEGER PRIMARY KEY, data TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS change35(id INTEGER PRIMARY KEY, time TEXT,code TEXT,old INTEGER,qty INTEGER,cost REAL)",
+            "CREATE INDEX IF NOT EXISTS change35_by_time ON change35(time,code)",
+            "CREATE TABLE IF NOT EXISTS note35(day TEXT PRIMARY KEY,body TEXT)",
+        ):
+            db.execute(statement)
 
 
 def start_layout(db):

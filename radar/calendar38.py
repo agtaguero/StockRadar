@@ -58,12 +58,15 @@ HEADERS = dict(
 
 def setup(db):
     with db:
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS notices38(id INTEGER PRIMARY KEY,ref TEXT,version INTEGER,stamp TEXT,body TEXT,seen INTEGER DEFAULT 0,UNIQUE(ref,version));
-            CREATE INDEX IF NOT EXISTS notice_latest38 ON notices38(ref,id);
-            CREATE TABLE IF NOT EXISTS check38(code TEXT PRIMARY KEY,stamp TEXT,due TEXT,failures INTEGER,state TEXT);
-            CREATE TABLE IF NOT EXISTS reminded38(id INTEGER,stamp TEXT,kind TEXT,PRIMARY KEY(id,stamp,kind));
-        """)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        for statement in (
+            "CREATE TABLE IF NOT EXISTS notices38(id INTEGER PRIMARY KEY,ref TEXT,version INTEGER,stamp TEXT,body TEXT,seen INTEGER DEFAULT 0,UNIQUE(ref,version))",
+            "CREATE INDEX IF NOT EXISTS notice_latest38 ON notices38(ref,id)",
+            "CREATE TABLE IF NOT EXISTS check38(code TEXT PRIMARY KEY,stamp TEXT,due TEXT,failures INTEGER,state TEXT)",
+            "CREATE TABLE IF NOT EXISTS reminded38(id INTEGER,stamp TEXT,kind TEXT,PRIMARY KEY(id,stamp,kind))",
+        ):
+            db.execute(statement)
 
 
 def categories(title):

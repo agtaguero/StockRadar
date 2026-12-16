@@ -2,6 +2,7 @@
 
 import json
 import math
+from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
@@ -211,8 +212,31 @@ def _message(rule, price, prev):
     return None
 
 
+class _SetupWrites:
+    """Join the Store's opening transaction, including nested setup and demo writers.
+
+    Only used by a short-lived copy. No implicit commits from nested "with db"
+    blocks, no executescript or commit API. Exceptions escape to Store.__init__.
+    """
+
+    def __init__(self, db):
+        self.execute = db.execute
+        self.executemany = db.executemany
+        self._db = db
+
+    @property
+    def in_transaction(self):
+        return self._db.in_transaction
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
 class Store:
-    def __init__(self, path, *, demo=False):
+    def __init__(self, path, *, demo=False, initialize=None):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._db = sqlite3.connect(path)
         self._db.row_factory = sqlite3.Row
@@ -221,6 +245,10 @@ class Store:
         self._windows = {}
         try:
             self._db.execute("PRAGMA foreign_keys=ON")
+            # A failed first open can leave an empty SQLite file behind.
+            fresh = initialize is not None and not self._db.execute(
+                "SELECT 1 FROM sqlite_master LIMIT 1"
+            ).fetchone()
             with self._db:
                 # executescript commits any prior transaction. Start inside the
                 # script so both DDL and data repairs roll back on failure.
@@ -232,7 +260,13 @@ class Store:
                 self._bars32 = bars32.setup(self._db, check_clock=not demo)
                 if not demo:
                     volume50.migrate(self._db)
-        except Exception:
+                if initialize is not None:
+                    staged = copy(self)
+                    staged._db = _SetupWrites(self._db)
+                    initialize(staged, self._db, fresh)
+                    if not self._db.in_transaction:
+                        raise RuntimeError("初始化事务已提前结束")
+        except BaseException:
             self._db.close()
             raise
 
