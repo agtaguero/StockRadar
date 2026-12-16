@@ -45,7 +45,12 @@
       t.selected=series.find(r=>r.time.slice(0,16)===t.selectedTime?.slice(0,16))?.seq??null;
     }
     t.index=t.indices.get(t.selected)??series.length-1;
+    t.visible=t.index;
+    t.selectedTime=t.selected==null?'':series[t.index].time;
   }
+  const reading=(t,r)=>r.time+'，权益 '+cash(r.equity)+' 元，累计 '+fmt(r.rate)+'，'+t.baseName+' '+fmt(r.base);
+  const hasPrev=(t,i)=>t.fills.length>0&&t.fills[0]<i;
+  const hasNext=(t,i)=>t.fills.length>0&&t.fills.at(-1)>i;
   const x=(t,i)=>t.series.length===1?500:+(i*1000/(t.series.length-1)).toFixed(2);
   const y=(t,v)=>t.high===t.low?100:+(18+164*(t.high-v)/(t.high-t.low)).toFixed(2);
   function separate(a,b){
@@ -81,14 +86,15 @@
       if(r.fills.some(f=>f.side==='买入'))trades+=`<path fill="var(--red)" d="M${xx} ${yy+3}l-6 10h12z"/>`;
       if(r.fills.some(f=>f.side==='卖出'))trades+=`<path fill="var(--green)" d="M${xx} ${yy-3}l-6 -10h12z"/>`;
     }
-    const cursor=`<line y1="0" y2="200"/><circle r="4"/>`;
+    const r=series[t.index];
+    const cursor=`<line y1="0" y2="200"/><circle r="4" cy="${y(t,r.rate)}"/>`;
     const coincident=series.every(r=>r.base===r.rate||r.base==null);
-    return `<div class="t50-plot"><div role="slider" tabindex="0" data-path50 aria-label="按左右方向键查看估值采样，按 Home 或 End 到首尾" aria-valuemin="1" aria-valuemax="${series.length}" aria-valuenow="${t.index+1}">
+    return `<div class="t50-plot"><div role="slider" tabindex="0" data-path50 aria-label="按左右方向键查看估值采样，按 Home 或 End 到首尾" aria-valuemin="1" aria-valuemax="${series.length}" aria-valuenow="${t.index+1}" aria-valuetext="${e(reading(t,r))}">
       <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
         ${annotation}<path class="t50-zero" d="M0 ${y(t,0)}H1000"/>
         <path class="t50-route" d="${route.rate}"/>
         ${route.base?`<path class="t50-route base" d="${route.base}" ${coincident?'stroke-dasharray="4 6"':''}/>`:''}
-        ${trades}<g class="t50-pointer">${cursor}</g>
+        ${trades}<g class="t50-pointer" transform="translate(${x(t,t.index)} 0)">${cursor}</g>
       </svg><div class="t50-dates">${dates}</div></div>
       <div class="t50-limits"><small>${fmt(high)}</small><small>${fmt(low)}</small></div></div>
       ${note('横轴为保留的估值顺序，单日仍显示本轮累计收益。'+(gap?'跨时段或间隔超过 4 分钟时断线。':'')+'移动预览，点击固定并更新下方成交，方向键逐点查看。')}`;
@@ -110,7 +116,8 @@
   function options(t){
     const dayButton=(d,label)=>local('scope',label,`data-day="${e(d)}" aria-pressed="${d===t.scope}" ${d&&!t.days.has(d)?'disabled':''}`,d===t.scope?'on':'');
     return `<div class="t50-flex"><div class="seg">${dayButton('','全程')}${t.dates.map(d=>dayButton(d,e(d.slice(5)))).join('')}</div>
-      <div class="t50-links">${local('prev','上一组成交')+local('next','下一组成交')+local('latest','到最新')}</div></div>`;
+      <div class="t50-links">${local('prev','上一组成交',hasPrev(t,t.index)?'':'disabled')+
+        local('next','下一组成交',hasNext(t,t.index)?'':'disabled')+local('latest','到最新')}</div></div>`;
   }
   function risk(t){
     const w=t.worst;
@@ -139,28 +146,19 @@
     cursor.setAttribute('transform','translate('+x(t,i)+' 0)');
     cursor.querySelector('circle').setAttribute('cy',y(t,r.rate));
     field.setAttribute('aria-valuenow',i+1);
-    field.setAttribute('aria-valuetext',r.time+'，权益 '+cash(r.equity)+' 元，累计 '+fmt(r.rate)+'，'+t.baseName+' '+fmt(r.base));
+    field.setAttribute('aria-valuetext',reading(t,r));
     el.querySelector('.t50-value').innerHTML=values(t,r);
     if(!pin)return;
     t.index=i;t.selected=r.seq;t.selectedTime=r.time;
     el.querySelector('.t50-events').innerHTML=movement(t,r);
-    el.querySelector('[data-curve-act=prev]').disabled=!t.fills.length||t.fills[0]>=i;
-    el.querySelector('[data-curve-act=next]').disabled=!t.fills.length||t.fills.at(-1)<=i;
-  }
-  function show(t){
-    const field=slider();
-    if(!field||t!==current())return;
-    const pinned=t.selected;
-    paint(t,t.index,true);
-    if(pinned==null)t.selected=null;
+    el.querySelector('[data-curve-act=prev]').disabled=!hasPrev(t,i);
+    el.querySelector('[data-curve-act=next]').disabled=!hasNext(t,i);
   }
   function render(s,a){
     const t=prepare(s,a);
     if(!t)return empty('取得第一笔有效估值后显示收益曲线。');
-    const focused=slider()===document.activeElement;
-    requestAnimationFrame(()=>{
-      show(t);
-      if(focused&&current()===t&&document.activeElement===document.body)slider()?.focus({preventScroll:true});
+    if(slider()===document.activeElement)requestAnimationFrame(()=>{
+      if(current()===t&&document.activeElement===document.body)slider()?.focus({preventScroll:true});
     });
     return `<section class="t50" data-curve50>${body(t)}</section>`+
       note(a.index.since?'基准起点 '+a.index.since+' · '+n(a.index.start)+' 点，最近 '+a.index.asof+' · '+n(a.index.mark)+' 点。':'尚未取得基准。');
@@ -214,7 +212,7 @@
     if(k==='scope'||k==='peak'||k==='trough'){
       if(k==='scope'){t.selected=null;t.selectedTime='';range(t,button.dataset.day);}
       else{t.selected=t.worst[k];range(t,'');}
-      root.innerHTML=body(t);show(t);
+      root.innerHTML=body(t);
       const target=k==='scope'?root.querySelector('[aria-pressed=true]'):slider();
       target?.focus({preventScroll:true});
       return;

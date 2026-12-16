@@ -67,8 +67,21 @@ await click('[data-curve-act=prev]');
 const pinned=chart().ariaValueText;
 q('[data-curve50]').scrollIntoView({block:'center'});await shot('curve');
 const link=q('.t50-events [data-do=number]'),id=link.dataset.value;
+const read=el=>[el.ariaValueText,el.ariaValueNow,el.querySelector('.t50-pointer').getAttribute('transform'),
+  el.querySelector('.t50-pointer circle').getAttribute('cy'),q('[data-curve-act=prev]').disabled,q('[data-curve-act=next]').disabled];
+const original=chart(),expected=read(original);
+check(expected[0]===pinned&&expected[2]&&expected[3],'complete chart on entry');
+// Observe insertion, before the first animation frame can fix up an incomplete chart.
+let inserted;
+const observer=new MutationObserver(()=>{
+  const current=chart();
+  if(current&&current!==original){inserted=read(current);observer.disconnect();}
+});
+observer.observe(q('main'),{childList:true,subtree:true});
 await click('.t50-events [data-do=number]');
-check(scene().innerText.includes('判断 #'+id)&&chart().ariaValueText===pinned,'drill-down and preserve chart');
+await until(()=>inserted&&scene().innerText.includes('判断 #'+id),'open linked example');
+check(JSON.stringify(inserted)===JSON.stringify(expected),'first render preserved cursor, values and controls');
+check(chart().ariaValueText===pinned,'drill-down and preserve chart');
 await act('leaveExample');
 check(q('main [name=rebalance]').checked&&q('[name=capital]').value==='123000','kept draft');
 check(!(await state()).session,'demo account untouched');
