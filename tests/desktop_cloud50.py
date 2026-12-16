@@ -488,7 +488,9 @@ await shot('matching');
 await act('screen');check(visible().includes('逐只核对')&&visible().includes('同批未入围样本'),'matched rows');
 await shot('match');
 await click('#c50-body [data-do=number]');
-check(visible().includes('返回逐批核对')&&visible().includes('成交活跃且报价可核实'),'original accepted scout answer');
+// The response and its peer comparisons load asynchronously from the local journal.
+await until(()=>visible().includes('返回逐批核对')&&q('main .c50-proof details'),'linked initial decision');
+check(visible().includes('成交活跃且报价可核实'),'original accepted scout answer');
 const peers=q('main .c50-proof details');
 peers.open=true;peers.scrollIntoView({block:'center'});
 check(peers.innerText.includes('初选同批')&&peers.innerText.includes('参照中位数')&&peers.innerText.includes('更低'),'same-batch references');
