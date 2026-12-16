@@ -166,6 +166,12 @@ def detail(db, x):
             other = json.loads(r)
             if i != event:
                 linked.append(dict(id=i, time=other["time"], kind=other["kind"], text=other["text"]))
+                # Keep diagnostics outside the actual wire packet. A decision
+                # shares its request number, even when viewed from a fill.
+                if item["kind"] == "decision" and other["kind"] == "request":
+                    for field in ("liveFlowCount", "liveFlowHint"):
+                        if field in other:
+                            item[field] = other[field]
     packet = item.get("request", {})
     rows = packet.get("rows", [])
     entries = thesis50.compare(packet, pilot50.DECISION_UNITS)

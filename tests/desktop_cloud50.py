@@ -208,6 +208,7 @@ with ExitStack() as stack:
         (scout50, "histories", lambda *args: None),
         (scout50, "notices", counters),
         (scout50.flow50, "previous", funding),
+        (scout50.flow50, "_batch", feeds.FeedError("push2.eastmoney.com HTTP 502")),
     ]:
         stack.enter_context(patch.object(m, name, side_effect=fn))
     run(
@@ -325,7 +326,7 @@ check(!q('[name=costs]').checked&&q('main [type=submit]').disabled,'no approval 
 check(visible().includes('允许额外查询候选和模拟持仓'),'flow consent');await shot('fee-preview');
 await act('cancel');check(q('[name=full]').checked&&q('[name=strictCoverage]').checked,'choices preserved');
 check(q('[name=priceReview]').checked,'price draft retained');
-check(q('[name=liveFlow]').checked,'flow draft retained');enter('liveFlow',false);
+check(q('[name=liveFlow]').checked,'flow draft retained');enter('liveFlow',staged);
 enter('full',false);await submit('preview');
 check(visible().includes('剩余时段'),'partial day disclosure');
 check(visible().includes('至少间隔 15 秒'),'minimum request gap');
@@ -375,6 +376,7 @@ await shot('industries');
 await act('category','market');await shot('market');
 await act('section','account');await act('number');
 check(visible().includes('日内量价可核实')&&visible().includes('留意盘中回落'),'reason and risk');
+check(visible().includes('未附金额不代表净额为零')===staged,'missing flow explained only when enabled');
 check(visible().includes('当时权益')&&visible().includes('本轮首次交易判断'),'decision input shows only prior state');
 check(visible().includes('模拟甲 601210')&&visible().split('评估成交量与振幅').length===2,'proposal name and single explanation');
 await shot('basis');

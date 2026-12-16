@@ -5,6 +5,7 @@ Even well-formed records expire. Match again against the *current* independent p
 when assembling a decision or updating a stock page.
 """
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -108,6 +109,21 @@ def parse(raw, codes, t):
     return data
 
 
+class _Unavailable(dict):
+    """An empty read with a local diagnostic, never a security or a model input."""
+
+    def __init__(self, exc):
+        super().__init__()
+        self.reason = "盘中资金源响应未通过校验"
+        if isinstance(exc, feeds.FeedError):
+            match = re.fullmatch(r"(?:push2\.eastmoney\.com )?HTTP ([45][0-9]{2})", str(exc))
+            self.reason = "盘中资金源暂时不可用"
+            if match:
+                if match[1] == "429":
+                    self.reason = "盘中资金查询受限"
+                self.reason += f"（HTTP {match[1]}）"
+
+
 def fetch(codes, token):
     """One public request. Never retry or block unrelated work on errors."""
     market50.check(token)
@@ -118,7 +134,7 @@ def fetch(codes, token):
         raw = flow50._batch(wanted)
     except (feeds.FeedError, *feeds._BAD_DATA) as exc:
         market50.check(token)
-        return {}, any(s in str(exc) for s in ("401", "403", "429", "503", "限流"))
+        return _Unavailable(exc), any(s in str(exc) for s in ("401", "403", "429", "503", "限流"))
     market50.check(token)
     return parse(raw, wanted, timing.now()), False
 
@@ -127,13 +143,23 @@ class Cache:
     """One cache per consumer. Clearing observations does not reset throttling."""
 
     def __init__(self):
-        self.rows = {}
         self.next = None
         self.failures = 0
+        self.clear()
+
+    def clear(self):
+        self.rows = {}
+        self.reason = ""
+
+    def issue(self, t):
+        if self.reason and self.failed_at <= t < self.next and open_now(t):
+            return self.reason
+        return ""
 
     def start(self, t):
         if not open_now(t) or self.next and t < self.next:
             return False
+        self.reason = ""
         self.next = t + timedelta(seconds=INTERVAL)
         return True
 
@@ -142,7 +168,12 @@ class Cache:
         self.rows = {c: r for c, r in rows.items() if c == r.code and _fresh(r.at, t)}
         if self.rows:
             self.failures = 0
+            self.reason = ""
         else:
+            self.failed_at = t
+            self.reason = (
+                rows.reason if isinstance(rows, _Unavailable) else "暂无通过时间与数值核对的资金记录"
+            )
             self.failures = min(3, self.failures + 1)
             wait = 600 if limited else INTERVAL * 2**self.failures
             self.next = t + timedelta(seconds=wait)
@@ -173,7 +204,7 @@ class Panel:
     def focus(self, c):
         if c != self.focused:
             self._cancel()
-            self.cache.rows.clear()
+            self.cache.clear()
             self.shown = ""
             self.focused = c
 
@@ -191,12 +222,14 @@ class Panel:
         if not self._showing():
             self._cancel()
             return
-        if self.shown and self.shown != self.cache.get(c, self.d._quote(c), t).get("liveFlowAt"):
+        if self.shown and self.shown != (
+            self.cache.get(c, self.d._quote(c), t).get("liveFlowAt") or self.cache.issue(t)
+        ):
             self.shown = ""
             self.d.b.send(viewportChanged50=True)
         if not open_now(t):
             self._cancel()
-            self.cache.rows.clear()
+            self.cache.clear()
             return
         if JOB in self.d.b.jobs:
             if manual:
@@ -224,11 +257,13 @@ class Panel:
         c = row["code"]
         active = self.focused == c
         values = self.cache.get(c, row["quote"], t) if active and not row.get("noTrade") else {}
+        issue = self.cache.issue(t) if active and not values else ""
         if active:
-            self.shown = values.get("liveFlowAt", "")
+            self.shown = values.get("liveFlowAt") or issue
         retry = self.cache.next
         row["liveFlow"] = dict(
             **values,
+            issue=issue,
             pending=active and JOB in self.d.b.jobs,
             auto=bool(self.d.b.core.config["auto"]),
             mismatch=active and c in self.cache.rows and not values,

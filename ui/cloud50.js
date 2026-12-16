@@ -612,6 +612,7 @@
       .map(([k,val])=>status((d.units[k]||labels[k]||k)+' '+val)))]),'未附个股样本');
     return block('发给模型的数据',note('按当次输入保留，日期和金额以字段单位为准。表格只展示非空项。')+
       (d.item.liveFlowCount!=null?note('盘中资金 '+fmt(d.item.liveFlowCount)+' / '+fmt(d.count)+' 只 · 东方财富按成交单大小估算，核对时以各行资金时点为准。'):'')+
+      (d.item.liveFlowHint?note(d.item.liveFlowHint+'。未附金额不代表净额为零。'):'')+
       (list.some(r=>r.flowWan!=null)?note('上次收盘主力净额按东方财富成交单分类估算，请对照资金日期。'):'')+
       entryReview(d.entries,packet)+feedback(packet)+detail('查看批次或虚拟组合上下文',pre(other))+
       pager('snap',d.page,d.pages,d.count)+info+detail('本页原始样本',pre(packet.rows)),

@@ -288,7 +288,7 @@ class Desk:
         return self.b.plus.desks[model29].paper
 
     def _reset(self):
-        self.flows.rows.clear()
+        self.flows.clear()
         self.reminder = None
         self.parts = []
         self.inputs = None
@@ -766,6 +766,13 @@ class Desk:
         if kind == "decide" and s["config"].get("liveFlow"):
             count = sum("liveFlowAt" in row for row in packet["rows"])
             meta["liveFlowCount"] = count
+            if count < len(packet["rows"]):
+                if MONEY in self.tasks:
+                    meta["liveFlowHint"] = "发送时盘中资金仍在查询"
+                else:
+                    meta["liveFlowHint"] = (
+                        self.flows.issue(t) or "未附资金的股票缺少与当前报价相符的记录"
+                    )
             text += f" · 盘中资金 {count}/{len(packet['rows'])}"
         if "formatReminder" in packet:
             text += " · 附本机校验提示"
@@ -1262,7 +1269,7 @@ class Desk:
             self._scan_shortfall(s, t, len(parts))
             return
         self._cancel(SERIES, MONEY)
-        self.flows.rows.clear()
+        self.flows.clear()
         self.parts = parts
         self.picks = []
         self.early = {}

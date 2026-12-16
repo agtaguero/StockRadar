@@ -216,7 +216,8 @@
   function intradayFlow(d){
     const f=d.liveFlow;
     if(!f)return '';
-    const hint=f.pending?'核对中':f.mismatch?'与当前报价不匹配或数据已过期':f.auto?'暂无可核对的资金资料':'自动更新已关闭';
+    const hint=f.pending?'核对中':f.mismatch?'与当前报价不匹配或数据已过期':
+      f.issue||(f.auto?'暂无可核对的资金资料':'自动更新已关闭');
     const data=f.liveFlowAt?pairs([['主力净额',change(f.liveMainWan)],['大单',change(f.liveBigWan)],['超大单',change(f.liveSuperWan)]])+
       note('东方财富按成交单大小估算，主力为大单和超大单合计。'):note(hint+
         (f.retry?'，最早 '+f.retry.slice(11)+' 可再查。':!f.pending&&!f.auto?'，点击「仅更新本栏」可查。':''));

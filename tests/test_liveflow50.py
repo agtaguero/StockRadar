@@ -115,6 +115,32 @@ class TwoFeeds(unittest.TestCase):
         cache.receive(({}, False), TIME + timedelta(seconds=600))
         self.assertFalse(cache.start(TIME + timedelta(seconds=700)))
 
+    def test_local_diagnostic_is_sanitized_and_expires_without_resetting_backoff(self):
+        for failure, note, seconds in (
+            (feeds.FeedError("push2.eastmoney.com HTTP 502"), "盘中资金源暂时不可用（HTTP 502）", 120),
+            (feeds.FeedError("HTTP 429"), "盘中资金查询受限（HTTP 429）", 600),
+            (feeds.FeedError("proxy-private-data HTTP 502"), "盘中资金源暂时不可用", 120),
+            (ValueError("HTTP 502"), "盘中资金源响应未通过校验", 120),
+        ):
+            with (
+                self.subTest(failure=failure),
+                patch.object(timing, "now", return_value=TIME),
+                patch.object(flow50, "_batch", side_effect=failure) as ask,
+            ):
+                cache = liveflow50.Cache()
+                self.assertTrue(cache.start(TIME))
+                cache.receive(liveflow50.fetch([S], Event()), TIME)
+                self.assertEqual(cache.issue(TIME), note)
+                self.assertFalse(cache.get(S, self.q, TIME))
+                self.assertFalse(cache.issue(TIME - timedelta(seconds=1)))
+                self.assertFalse(cache.issue(TIME + timedelta(seconds=seconds)))
+                self.assertFalse(cache.issue(TIME + timedelta(days=1)))
+                cache.clear()
+                self.assertFalse(cache.issue(TIME))
+                self.assertFalse(cache.start(TIME + timedelta(seconds=seconds - 1)))
+                self.assertTrue(cache.start(TIME + timedelta(seconds=seconds)))
+                ask.assert_called_once_with([S])
+
 
 class Reasons(unittest.TestCase):
     def setUp(self):
@@ -241,6 +267,30 @@ class Profile(unittest.TestCase):
         self.assertFalse(self.get())
         self.ask.assert_not_called()
 
+    def test_manual_failure_is_local_to_the_security_and_recovers(self):
+        self.core.config["auto"] = False
+        self.ask.side_effect = feeds.FeedError("push2.eastmoney.com HTTP 502")
+        self.follow()
+        self.d.request("updateProfile50", dict(code=S, group="funds"))
+        self.finish(JOB)
+        item = self.get()
+        self.assertIn("HTTP 502", item["issue"])
+        self.assertNotIn("liveMainWan", item)
+        self.assertEqual(item["retry"], stamp(TIME + timedelta(minutes=2)))
+        self.follow(P)
+        self.follow()
+        self.assertFalse(self.get()["issue"])
+        self.assertEqual(self.ask.call_count, 1)
+        self.now += timedelta(minutes=2)
+        self.d.prices[S] = quote(self.now, S)
+        self.ask.side_effect = None
+        self.ask.return_value = [source(t=self.now, f62=0, f72=0, f66=0)]
+        self.core.config["auto"] = True
+        self.d.money.poll(self.now)
+        self.finish(JOB)
+        self.assertEqual(self.get()["liveMainWan"], 0)
+        self.assertFalse(self.get()["issue"])
+
     def test_toggle_validation(self):
         for request in (
             dict(codes=[S], funds=True),
@@ -259,6 +309,30 @@ class Pilot(unittest.TestCase):
     control = cloud.Integration.control
     chat = cloud.Integration.chat
     turn = cloud.Integration.turn
+
+    def test_cloud_log_links_the_outage_without_sending_it_to_the_model(self):
+        def unavailable(codes):
+            raise feeds.FeedError("push2.eastmoney.com HTTP 502")
+
+        self.patch(flow50, "_batch", unavailable)
+        self.start(dict(config=dict(liveFlow=1)))
+        self.b.drain()
+        for _ in range(17):
+            self.turn()
+        s = audit50.read(self.db, active=True)
+        self.assertEqual(len(self.b.requests), 10)
+        self.assertEqual(len(s["book"]["trades"]), 1)
+        self.assertNotIn("HTTP 502", dump(self.b.requests))
+        self.assertNotIn("liveFlowHint", dump(self.b.requests))
+        self.assertNotIn("liveFlowAt", self.actions[0]["rows"][0])
+        item = audit50.detail(self.db, dict(id=s["id"], number=10))["item"]
+        self.assertEqual(item["kind"], "decision")
+        self.assertEqual(item["liveFlowCount"], 0)
+        self.assertIn("HTTP 502", item["liveFlowHint"])
+        self.assertNotIn("HTTP 502", dump(item["request"]))
+        self.assertFalse(self.b.errors)
+        self.control("pause")
+        self.assertFalse(self.d.flows.issue(self.now))
 
     def test_only_candidates_and_no_new_model_charge(self):
         seen = []
@@ -298,6 +372,8 @@ class Pilot(unittest.TestCase):
         self.assertNotIn("liveFlowAt", self.actions[0]["rows"][0])
         s = audit50.read(self.db, active=True)
         self.assertEqual(len(s["book"]["trades"]), 1)
+        details = audit50.detail(self.db, dict(id=s["id"], number=10))
+        self.assertIn("仍在查询", details["item"]["liveFlowHint"])
         token = self.b.jobs[cloud50.MONEY]
         self.control("pause")
         self.assertTrue(token.is_set())

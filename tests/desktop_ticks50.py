@@ -67,6 +67,11 @@ original = main.LocalPage.javaScriptConsoleMessage
 
 def event(page, level, message, *args):
     global CLOCK, TICK
+    if message == "flow-outage50":
+        CLOCK += timedelta(seconds=60)
+        money.side_effect = feeds.FeedError("push2.eastmoney.com HTTP 502")
+        BRIDGE[0].plus.desks[work50].money.poll(CLOCK)
+        return
     if message != "tick50":
         return original(page, level, message, *args)
     TICK += 1
@@ -185,6 +190,11 @@ flows.scrollIntoView({block:'center'});await shot('current-flow');
 await tick('10.15');
 check(!flows.innerText.includes('600.00')&&flows.innerText.includes('不匹配'),'stale flow not displayed');
 await shot('stale-flow');
+console.log('flow-outage50');
+await until(()=>flows.innerText.includes('HTTP 502'),'local flow diagnostic');
+check(flows.innerText.includes('最早')&&!flows.innerText.includes('600.00'),'no stale flow on 502');
+check(!flows.innerText.includes('eastmoney.com'),'no raw provider error');
+await shot('flow-unavailable');
 RadarUI.navigate('home');await until(()=>q('#home-position-search'));
 await delay(150);console.log('tick50');await delay(150);
 """,
@@ -194,5 +204,5 @@ await delay(150);console.log('tick50');await delay(150);
 assert [(list(codes), book) for codes, book in CALLS] == [(list(CODES), "")] * 2 + [
     ([CODES[0]], CODES[0])
 ] * 13, CALLS
-money.assert_called_once_with([CODES[0]])
+assert [call.args for call in money.call_args_list] == [([CODES[0]],)] * 2
 assert TIMES == [33, 34, 35], TIMES
