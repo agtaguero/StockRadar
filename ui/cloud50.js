@@ -38,13 +38,25 @@
     '按北京时间运行，14:50 起新建实验从下个交易日开始。保持应用打开或驻留托盘。退出、锁定、切换行情库或更改操盘模型后须重新授权。暂停不延长实验，不追补错过的交易。',
     '期末以最新可用价格估值，不强行卖出。单周结果不足以判断模型长期能力。仅供模拟研究，无券商接口。'
   ]));
-  function timeline(dates,done=[],current='',currentLabel='进行中'){
+  function timeline(dates,{done=[],current='',currentLabel='进行中',later='待开市'}={}){
     const during=dates.findIndex(d=>d===current);
     return `<div class="c50-days">${dates.map((d,i)=>{
       const p=done.find(a=>a.day===d);
       return `<div class="${p?'done':i===during?'current':''}"><small>D${i+1}</small>
-         <b>${e(d.slice(5))}</b>${p?pnl(p.change):note(i===during?currentLabel:'待开市')}</div>`;
+         <b>${e(d.slice(5))}</b>${p?pnl(p.change):note(i===during?currentLabel:later)}</div>`;
     }).join('')}</div>`;
+  }
+  function sessionDays({session:a,now}){
+    const day=a.today.day,done=a.daily;
+    // Use the recorded end time even when this archive is viewed on another date.
+    if(a.status==='ended'){
+      const stopped=day===a.clock.slice(0,10)?day:'';
+      return timeline(a.dates,{done,current:stopped,currentLabel:'提前结束',later:'未进行'});
+    }
+    if(a.status==='finished')return timeline(a.dates,{done,later:'未结算'});
+    if(day!==now.slice(0,10))return timeline(a.dates,{done});
+    if(a.status==='paused')return timeline(a.dates,{done,current:day,currentLabel:'已暂停'});
+    return timeline(a.dates,{done,current:now.slice(11,16)>='09:30'?day:''});
   }
   function studyActions(d){
     if(!d.session?.weekly)return '';
@@ -140,7 +152,7 @@
   }
   function startDates(d,full){
     if(!d.dates.length)return warn(d.notice)+line(note('联网行情下，在数据中心点「核验后续年度」。若通知未发布，请稍后再试。'),go('center17','核对交易日历'));
-    return timeline(full?d.fullDates:d.dates,[],d.partial&&!full?d.dates[0]:'','已开盘')+(d.partial&&!full?
+    return timeline(full?d.fullDates:d.dates,{current:d.partial&&!full?d.dates[0]:'',currentLabel:'已开盘'})+(d.partial&&!full?
       note('今天已开盘，今天算第 1 天。只从启动后观察，不会补做今天早些时候的交易。'):
       d.dates.length?note('从计划首日开盘开始观察，请保持应用运行、联网并处于解锁状态。'):'');
   }
@@ -357,7 +369,7 @@
     return block('',head('cloud50','第 '+a.id+' 轮 · '+stateName[a.status],tagName(a.model)+' · '+a.dates[0]+' 至 '+a.dates.at(-1),options+help())+
       (s.confirm?warn('将撤销未成交的委托，按最后可用估值生成提前结束报告，无法继续本轮。')+
         line(btn('cancel','继续本轮','btn')+btn('end','确认提前结束','danger')):'')+
-      kpis+(r.comparisonIssue?note(r.comparisonIssue):'')+activity(d)+timeline(a.dates,a.daily,playing&&a.today.day===d.now.slice(0,10)?a.today.day:'')+
+      kpis+(r.comparisonIssue?note(r.comparisonIssue):'')+activity(d)+sessionDays(d)+
       line(tabs('section',sections,s.tab),btn('sync','刷新','link','',false,'refresh')+btn('archives','实验档案','link')+setupModel('操盘模型')),
       '','w50 c50-hero');
   }

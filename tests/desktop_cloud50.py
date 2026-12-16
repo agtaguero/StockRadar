@@ -337,8 +337,12 @@ check(q('main [type=submit]').disabled,'confirm disabled');
 await shot('consent');
 await act('cancel');await submit('preview');enter('costs',true);await submit('consent');
 check(visible().includes('运行中'),'started');
+const thisDay=()=>q('.c50-days .current')?.innerText;
+check(thisDay()?.includes('进行中'),'today is running');
 await act('pause');check(visible().includes('已暂停'),'paused');
+check(thisDay()?.includes('已暂停')&&all('.c50-days>div').filter(el=>el.innerText.includes('待开市')).length===4,'paused today, four later dates');
 await act('resume');enter('costs',true);await submit('consent');
+check(thisDay()?.includes('进行中'),'today resumed');
 window.testClock50='advance';
 await until(()=>q('main [data-do=number]')&&visible().includes('模拟甲'),'first fill');
 window.testClock50='';
@@ -418,6 +422,7 @@ window.testClock50='finish';
 await until(()=>visible().includes('五日复盘')&&visible().includes('个股盈亏贡献'),'settlement');
 window.testClock50='';const final=await RadarUI.call('cloud50');
 check(q('#checks50')?.innerText.includes('选股差异')&&visible().includes('委托执行'),'review evidence limits');
+check(all('.c50-days .done').length===5&&!thisDay(),'all five dates settled');
 check(!final.session.weekly.totals.errors,'clean provider responses');
 check(final.session.daily.length===5&&final.session.trades.length===2&&!final.authorized,'five days, two fills');
 check(final.session.result.pnl>0&&final.session.result.equity===10000000+final.session.result.pnl,'reconciled');
@@ -527,6 +532,7 @@ check(!q('[name=priceReview]').checked&&!q('[name=strictCoverage]').checked,'def
 await act('round','1');
 await act('create');await submit('preview');enter('costs',true);await submit('consent');
 await act('askEnd');await act('end');check(visible().includes('提前结束报告'),'early finish');
+check(all('.c50-days>div').every(el=>el.innerText.includes('未进行'))&&!thisDay(),'ended before first date');
 await act('archives');await act('round','1');check(visible().includes('五日复盘'),'previous week');
 await shot('archive');
 """.replace("STAGED_TEST", "true" if STAGED else "false"),

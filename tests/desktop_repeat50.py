@@ -52,6 +52,11 @@ check(visible().includes('同组 16 轮，其中 4 轮纳入')&&visible().includ
 check(visible().includes('3')&&visible().includes('跑赢沪深 300')&&visible().includes('每日覆盖'),'metrics');
 check(!q('#c50-body').innerText.includes('paper.invalid'),'no endpoint on panel');
 await shot('study');
+await act('round','15');
+const dates=q('.c50-days');
+check(dates.querySelector('.current')?.innerText.includes('03-23')&&dates.innerText.includes('提前结束'),'archived stop date');
+check((dates.innerText.match(/未进行/g)||[]).length===4&&!dates.innerText.includes('待开市'),'closed plans never wait');
+await act('study');
 q('#c50-body [data-do=reuse]').dispatchEvent(new KeyboardEvent('keydown',{key:'F1',bubbles:true}));
 await until(()=>q('.help41 article h2')?.innerText.includes('同方案对照'),'same plan chapter');
 await click('.help41 .guide-tools [data-a=close]');
