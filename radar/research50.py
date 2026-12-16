@@ -2,7 +2,7 @@
 
 import json
 import math
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import date
 from urllib.parse import urlencode
 
@@ -45,14 +45,38 @@ def obj(raw):
         return {}
 
 
-def history(db, code, until, limit=61, *, public=False, observed=None):
-    """Read only the required suffix, dropping provisional, suspended and malformed bars."""
-    out = []
-    for day, raw in db.execute(
+def _suffix(db, code, until, limit):
+    return db.execute(
         """SELECT date,data FROM bars WHERE code=? AND finalized=1 AND date<=?
            ORDER BY date DESC LIMIT ?""",
         (code, until, limit),
-    ):
+    )
+
+
+def history_page(db, ordered, start, until, limit=61):
+    """One short read snapshot for a page of indexed suffixes. Decode after unlocking."""
+    # Respect a caller's existing transaction. Never hold a read lock while
+    # processing the whole market, contacting a feed or waiting on another thread.
+    with nullcontext() if db.in_transaction else db:
+        if not db.in_transaction:
+            db.execute("BEGIN")
+        observed = observations50.series_batch(db, ordered, start, until)
+        bars = {c: _suffix(db, c, until, limit).fetchall() for c in ordered}
+    return {
+        c: _history(db, c, until, limit, bars[c], public=False, observed=observed[c]) for c in ordered
+    }
+
+
+def history(db, code, until, limit=61, *, public=False, observed=None):
+    """Read only the required suffix, dropping provisional, suspended and malformed bars."""
+    return _history(
+        db, code, until, limit, _suffix(db, code, until, limit), public=public, observed=observed
+    )
+
+
+def _history(db, code, until, limit, rows, *, public, observed):
+    out = []
+    for day, raw in rows:
         b = obj(raw)
         if (
             b.get("date") == day
@@ -142,23 +166,26 @@ def financials(db, codes, t, *, public=False, close_only=False):
 
 def flows(db, codes, until, *, public=False):
     out = {}
-    for c in codes:
-        row = db.execute(
-            """SELECT data,imported FROM funds28 WHERE code=? AND kind='stock'
-               AND day=? AND reason='' LIMIT 1""",
-            (c, until),
-        ).fetchone()
-        if not row:
-            continue
-        r = obj(row[0])
-        if (
-            r.get("code") == c
-            and r.get("day") == until
-            and number(r.get("main"))
-            and (not public or (not row[1] and r.get("source") == "东方财富"))
-        ):
-            out[c] = r
-    return out
+    codes = tuple(codes)
+    for offset in range(0, len(codes), 350):
+        chunk = codes[offset : offset + 350]
+        marks = ",".join("?" for _ in chunk)
+        rows = db.execute(
+            f"""SELECT code,data,imported FROM funds28 WHERE kind='stock'
+                AND code IN ({marks}) AND day=? AND reason=''""",
+            (*chunk, until),
+        ).fetchall()
+        for c, raw, imported in rows:
+            r = obj(raw)
+            if (
+                r.get("code") == c
+                and r.get("day") == until
+                and number(r.get("main"))
+                and (not public or (not imported and r.get("source") == "东方财富"))
+            ):
+                out[c] = r
+    # The query can return primary-key order. Keep the caller's candidate order.
+    return {c: out[c] for c in codes if c in out}
 
 
 # The report currency is CNY. The model sees amounts in 100 million yuan.

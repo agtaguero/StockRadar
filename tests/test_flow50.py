@@ -117,6 +117,42 @@ class Review(unittest.TestCase):
     finish = daily.App.finish
     setUp = daily.App.setUp
 
+    def test_many_flow_rows_keep_candidate_order_visibility_and_exact_day(self):
+        codes = [f"{n:06d}" for n in range(800, 0, -1)]
+        batch = []
+        expected, public = {}, {}
+        for n, code in enumerate(codes):
+            row = daily.flow(code, main=n - 123)
+            imported = n % 5 == 0
+            if n % 17 == 0:
+                row["source"] = "本机"
+            if n % 11 == 0:
+                row["day"] = "2026-12-11"
+            elif n % 13 == 0:
+                row["reason"] = "不同记录"
+            elif n % 7 == 0:
+                row["code"] = "999999"
+            elif n % 19 == 0:
+                row["main"] = None
+            else:
+                expected[code] = row
+                if not imported and row["source"] == "东方财富":
+                    public[code] = row
+            batch.append(("stock", code, row["day"], row["reason"], imported, json.dumps(row), DATE))
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO funds28 VALUES(?,?,?,?,?,?,?)", batch)
+        queries = []
+        self.db.set_trace_callback(queries.append)
+        try:
+            self.assertEqual(research50.flows(self.db, [], DATE), {})
+            for scope, want in ((False, expected), (True, public)):
+                result = research50.flows(self.db, iter(codes + codes[:10]), DATE, public=scope)
+                self.assertEqual(list(result), list(want))
+                self.assertEqual(result, want)
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertLessEqual(len(queries), 6)
+
     def test_offline_online_rescore(self):
         self.d.frame = snapshot(quote(), quote(P))
         get = self.enterContext(

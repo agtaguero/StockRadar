@@ -1,4 +1,4 @@
-# 观潮 StockRadar 5.0.2
+# 观潮 StockRadar 5.0.3
 
 在 Windows 或 Linux 上看沪深 A 股、管理自选和持仓、收盘复盘，也可以用历史行情练习交易。可选的云端实验让大模型管理 10 万元虚拟资金，留下五个交易日的选择、成交依据和盈亏。软件不连接券商。
 
@@ -16,14 +16,14 @@
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-windows-x64-Guide.pdf) |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/stockradar_5.0.2_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/stockradar_5.0.3_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-Guide.pdf) |
 
 - **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
-- **Linux**　在下载目录运行 `sudo apt install ./stockradar_5.0.2_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
+- **Linux**　在下载目录运行 `sudo apt install ./stockradar_5.0.3_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v5.0.2/StockRadar-5.0.2-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v5.0.3/StockRadar-5.0.3-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ## 第一次打开
 
@@ -58,6 +58,8 @@
 
 ## 让云端 AI 模拟操盘五个交易日
 
+[五日试用指南](docs/FIVE-DAYS.md)　·　[5,022 只股票分批实测和用量估算](docs/plan-5.0.md#exposure503)
+
 **先看示例。** 打开「云端 AI 操盘 → 看示例周报」。逐笔对照决策时的报价、下一笔模拟成交和收盘价，看看为什么卖出赚了钱却可能跑输继续持有。示例完全离线，使用虚构数据和人工预设的操作。点「自己选一次 · 示例」可先看匿名候选，提交后再对照结果。已结束的实验也能用原判断快照练习。
 
 ![教学案例，成交理由、当日盈亏及不交易的对照](docs/images/week.png)
@@ -68,7 +70,7 @@
 
 1. 在联网库打开「云端 AI 操盘 → 配置云端模型」。选择 OpenAI 或支持的云端服务，填写账号可用的模型 ID 和本次会话的 API 密钥，启用并保存。可以先单独授权一次虚构样本测试。云端按服务商规则计费，连接和测试也可能收费。
 2. 默认本金 100,000 元，最多持有 5 只。希望模型实际收到至少 5,000 只时，勾选「合格股票达到 5,000 只才初选」。完整清单中还会排除停牌、风险警示和无有效报价的股票。勾选后若达不到数量，模型可能整天都不做初选。
-3. 核对五个交易日和请求预算。默认每天扫一轮，每批最多 600 只，每日最多 36 次，五日最多 180 次。**请求次数不等于费用上限。** 在服务商处核对费率和预算，再点「预览本轮授权」，确认后才能启动。
+3. 核对五个交易日和请求预算。盘中启动希望从开盘起观察时，勾选「从下一个完整交易日开始」。默认每天扫一轮，每批最多 600 只，每日最多 36 次，五日最多 180 次。**请求次数不等于费用上限。** 在服务商处核对费率和预算，再点「预览本轮授权」，确认后才能启动。
 4. 保持电脑唤醒、联网、程序运行及资料库解锁。模型分批初选，再根据新报价和模拟持仓决定买卖、观望和复查时间。每笔委托要写明理由、风险及至少两项数据依据。程序复核后等新的合格报价，按股数、T+1、涨跌停、费用、滑点等规则模拟成交。暂停、断网或退出期间不补单。
 5. 到「选股过程」看实际覆盖，在「决策记录」查原始数值、成交和拒单。第五个交易日结束后查看「日报与周报」，对比沪深 300、当天不操作的结果、回撤、已实现与浮动盈亏。期末可能还有持仓。多轮结束后可做「同方案对照」。
 

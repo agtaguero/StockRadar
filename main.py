@@ -749,6 +749,8 @@ class Bridge(QObject):
             op, x = json.loads(raw)
             core = self.core
             guard = getattr(self.window, "guard", None)
+            if self.sensitive is True and getattr(self.window, "quitting", False) is True:
+                return encode(dict(error="程序正在退出，已停止接收请求"))
             if self.sensitive is True or getattr(guard, "locked", False) is True:
                 raise ValueError("正在维护或窗口已锁定")
             if op == "updates46":
@@ -1210,6 +1212,10 @@ class Window(QMainWindow):
             event.ignore()
         else:
             self.quitting = True
+            # WebChannel can deliver an already queued page read during shutdown.
+            # This branch runs only after tray, lock and cancellation checks.
+            self.bridge.sensitive = True
+            self.bridge.ready = False
             self.continuity.invalidate()
             self.bridge.timer.stop()
             self.guard.timer.stop()
@@ -1220,7 +1226,6 @@ class Window(QMainWindow):
             if writers:
                 # Keep the profile lock and application alive until the atomic files
                 # have been published. The dialog pumps Qt while the workers finish.
-                self.bridge.sensitive = True
 
                 def finish():
                     for worker in writers:

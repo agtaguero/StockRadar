@@ -198,6 +198,40 @@ class Observations(unittest.TestCase):
         with self.assertRaises(InterruptedError):
             daily50._series(self.db, qs, days[-1], stop)
 
+    def test_close_read_pages_release_before_decode_and_keep_outer_writes(self):
+        from unittest.mock import patch
+
+        day = str(START)
+        qs = {f"{n:06d}": dict(price=10, prev=10, volume=1200) for n in range(1, 522)}
+        raw = json.dumps(dict(date=day, close=10, volume=1200))
+        with self.db:
+            self.db.executemany("INSERT INTO bars VALUES(?,?,1,?)", ((c, day, raw) for c in qs))
+        calls = []
+        original = research50.obj
+
+        def decode(row):
+            self.assertFalse(self.db.in_transaction)
+            return original(row)
+
+        self.db.set_trace_callback(calls.append)
+        try:
+            with patch.object(research50, "obj", decode):
+                daily50._series(self.db, qs, day, Event())
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertEqual(calls.count("BEGIN"), 7)
+        self.assertEqual(calls.count("COMMIT"), 7)
+        self.assertFalse(self.db.in_transaction)
+        with patch.object(research50, "_suffix", side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                daily50._series(self.db, qs, day, Event())
+        self.assertFalse(self.db.in_transaction)
+        self.db.execute("DELETE FROM bars")
+        daily50._series(self.db, qs, day, Event())
+        self.assertTrue(self.db.in_transaction)
+        self.db.rollback()
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM bars").fetchone()[0], len(qs))
+
     def test_one_price_per_day_with_independent_references_and_matching_settlement(self):
         self.publish()
         for d in following(START, 21):

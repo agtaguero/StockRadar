@@ -1,5 +1,6 @@
 """A user's first switch to live during the automatic demo backup, with real completion signals."""
 
+import json
 import threading
 from contextlib import ExitStack
 from unittest.mock import patch
@@ -13,6 +14,18 @@ gates = [threading.Event() for _ in range(4)]
 starts = []
 saved = maintenance.create_backup
 console = main.LocalPage.javaScriptConsoleMessage
+close_window = main.Window.closeEvent
+late = []
+
+
+def close_and_request(window, event):
+    close_window(window, event)
+    if event.isAccepted():
+        # Model two queued WebChannel messages after the final window close.
+        # A late read or init must never reach the detached desks or closed DB.
+        for operation in ("market50", "init"):
+            raw = window.bridge.request(json.dumps([operation, {}]))
+            late.append((window.bridge.ready, json.loads(raw)))
 
 
 def prepare(folder):
@@ -43,6 +56,7 @@ def release(page, level, text, *args):
 
 
 with ExitStack() as stack:
+    stack.enter_context(patch.object(main.Window, "closeEvent", close_and_request))
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", release))
     stack.enter_context(patch.object(maintenance, "create_backup", backup))
     net = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network")))
@@ -122,5 +136,6 @@ await shot('ready');
         for gate in gates:
             gate.set()
     assert starts == [("demo", True), ("demo", False), ("demo", True), ("demo", True)], starts
+    assert late == [(False, {"error": "程序正在退出，已停止接收请求"})] * 2, late
     net.assert_not_called()
     model.assert_not_called()

@@ -207,15 +207,15 @@ def _series(db, eligible, day, token):
     if bulk:
         for _ in range(60):
             start = mood._previous(start)
-    observations = {}
+    page = {}
     # Walk adjacent codes within each trading day's pages, regardless of feed arrival order.
     for n, c in enumerate(ordered):
         if not n % 80:
             check(token)
             if bulk:
-                observations = observations50.series_batch(db, ordered[n : n + 80], start, day)
+                page = research50.history_page(db, ordered[n : n + 80], start, day)
         q = eligible[c]
-        rows = history(db, c, day, observed=observations.get(c))
+        rows = page[c] if bulk else history(db, c, day)
         if not rows:
             continue
         if rows[-1]["date"] == day:
