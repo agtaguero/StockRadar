@@ -32,6 +32,11 @@ const width=()=>{for(const el of all('header,.s51-pane,.s51-tabs,#s51today,#s51c
   if(el.clientWidth)check(el.scrollWidth<=el.clientWidth+2,'width '+el.className+' '+el.id+' '+el.scrollWidth+'/'+el.clientWidth);
 }};
 const tab=k=>click('[data-w51="tab"][data-id="'+k+'"]');
+const saveLayout=async()=>{
+  await click('[data-w51=save]');
+  // The editor closes only after the asynchronous preferences write succeeds.
+  await until(()=>!q('#s51edit'),'layout editor still open after save');
+};
 const guide=key=>click('[data-g51="'+key+'"]');
 const shortcut=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'i',ctrlKey:true,bubbles:true,cancelable:true}));
 await until(()=>q('#s51today'));
@@ -51,7 +56,7 @@ await click('[data-w51=preset][data-id=trade]');
 await click('[data-w51=down][data-id=today]');
 await click('[data-check51=indices]');
 await shot('custom');
-await click('[data-w51=save]');
+await saveLayout();
 check(q('#s51indices').hidden&&q('[data-slot=mine]').style.gridRowStart==='2','hide and reorder');
 await click('[data-w51=directory]');await shot('directory');width();
 const items=Workspace51.groups.flatMap(g=>g.a.map(a=>a[1])).join(' ').split(' ');
@@ -69,7 +74,7 @@ field('#s51search','');
 await click('[data-w51=group][data-id="0.0"]');
 check(all('.s51-list button').length===4,'related options');RadarUI.closeModal();
 await click('#nav [data-a=home]');check(q('#s51indices').hidden,'layout across pages');
-await click('[data-w51=custom]');await click('[data-w51=reset]');await click('[data-w51=save]');
+await click('[data-w51=custom]');await click('[data-w51=reset]');await saveLayout();
 check(!q('#s51indices').hidden,'reset layout');
 await click('[data-w51=explain]');
 check(q('#s51chat').innerText.includes('本机 · 提醒记录'),'evidence');width();
