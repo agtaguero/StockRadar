@@ -147,6 +147,12 @@ await until(()=>q('#minute18Chart')?.width>350);
 await settle();
 bind(q('#minute18Chart'));
 record.minutePlot=[rect.width,rect.height];
+if(VERIFY) {
+  const expected=RadarUI.state().platform==='Windows' && Math.abs(devicePixelRatio-1.25)<.0001;
+  for(const node of [q('#shell'),q('body > aside')]) {
+    check((getComputedStyle(node).willChange==='transform')===expected,'minute compositing');
+  }
+}
 await measure('minute', track);
 await measure('minuteZoom',scroll);
 await reset();
@@ -155,6 +161,12 @@ await reset();
 await measure('sameBar',()=>move(.5));
 window.requestAnimationFrame = next;
 CanvasRenderingContext2D.prototype.fillRect=originalFill;
+if(VERIFY) {
+  RadarUI.navigate('market');
+  await until(()=>q('main [data-code]'));
+  await settle();
+  check(!q('#minute18View') && getComputedStyle(q('#shell')).willChange!=='transform','minute layer retained');
+}
 check(!errors.length,'JS errors '+errors.join(', '));
 if (VERIFY) {
   for(const key of ['day','week','dense','minute','sameBar'])
@@ -182,14 +194,26 @@ def main():
         app = QApplication([])
         window = Window(folder)
         window.bridge.timer.stop()
-        window.resize(1160, 760)
+        # A headless Windows desktop can be only 1024x720 pixels. A resizable
+        # window gets clamped to the work area and activates the application's
+        # small-window zoom. Keep the benchmark viewport fixed at every DPI.
+        from PySide6.QtCore import Qt
+
+        window.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        window.setFixedSize(1160, 760)
+        window.move(0, 0)
         window.show()
         page = window.view.page()
         results = []
 
         def result(raw):
             if raw:
-                results.append(json.loads(raw))
+                data = json.loads(raw)
+                data["display"] = dict(
+                    requested=scale, qt=window.devicePixelRatioF(), zoom=window.view.zoomFactor(),
+                    viewport=[window.width(), window.height()],
+                )
+                results.append(data)
                 window.quit()
             else:
                 QTimer.singleShot(120, poll)
@@ -204,8 +228,11 @@ def main():
         assert results, "chart replay timed out"
         print(json.dumps(results[0], ensure_ascii=False), flush=True)
         assert "error" not in results[0], results[0]
-        if scale and float(scale) >= 1.25:
-            assert results[0]["scale"] >= 1.25, "high-DPI test ran at standard scale"
+        display = results[0]["display"]
+        assert display["viewport"] == [1160, 760] and abs(display["zoom"] - 1) < 0.001, display
+        assert abs(results[0]["scale"] - display["qt"]) < 0.005, display
+        if scale:
+            assert abs(results[0]["scale"] - float(scale)) < 0.005, "requested pixel ratio not reached"
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# 观潮 StockRadar 6.0.1 · 第三方软件说明
+# 观潮 StockRadar 6.0.2 · 第三方软件说明
 
 随包文件位于程序目录下的 `licenses/`，Debian 安装后路径为 `/opt/stockradar/licenses/`。构建时记录的版本见 `licenses/VERSIONS.txt`。以下信息说明主要依赖，不授予行情、商标或其他内容的再分发权。本项目的源码压缩包不含第三方依赖的完整对应源码。提供项目源码也不代表授予本项目的开源许可。
 

@@ -1,4 +1,4 @@
-# 观潮 StockRadar 6.0.1 用户手册
+# 观潮 StockRadar 6.0.2 用户手册
 
 本手册随 Linux 和 Windows 版提供，离线可读。按 F1 查看当前页面帮助。默认按 Ctrl + K 查找功能。应用不会连接券商或代为下单。
 

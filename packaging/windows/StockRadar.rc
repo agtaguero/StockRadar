@@ -2,8 +2,8 @@
 1 ICON "StockRadar.ico"
 1 24 "StockRadar.manifest"
 1 VERSIONINFO
-FILEVERSION 6,0,1,0
-PRODUCTVERSION 6,0,1,0
+FILEVERSION 6,0,2,0
+PRODUCTVERSION 6,0,2,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -16,10 +16,10 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "StockRadar"
       VALUE "FileDescription", "观潮 StockRadar · A 股研究与监测"
-      VALUE "FileVersion", "6.0.1.0"
+      VALUE "FileVersion", "6.0.2.0"
       VALUE "InternalName", "StockRadar"
       VALUE "ProductName", "观潮 StockRadar"
-      VALUE "ProductVersion", "6.0.1"
+      VALUE "ProductVersion", "6.0.2"
       VALUE "OriginalFilename", APP_NAME
     END
   END

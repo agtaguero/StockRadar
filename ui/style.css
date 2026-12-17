@@ -301,6 +301,15 @@ body:has(#home471) > :is(#shell, aside) {
   will-change: transform
 }
 
+/* 125% is the effective pixel ratio, after the compact-window adjustment.
+   A separate layer avoids expensive fractional paints on the minute view.
+   Higher scale factors performed better without this hint. */
+@media (resolution: 1.25dppx) {
+  body[data-platform="Windows"]:has(#minute18Chart):not(:has(> #overlay #chart)) > :is(#shell, aside) {
+    will-change: transform
+  }
+}
+
 header {
   height: 70px;
   padding: 0 var(--pad);
