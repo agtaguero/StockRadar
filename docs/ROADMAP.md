@@ -4,8 +4,9 @@
 
 | 定稿日期 | 版本 | 方案 | 当前状态 |
 | --- | --- | --- | --- |
-| 2026-12-17 | V6.0.4 | [Linux 应用内更新与备用安装器兼容](plan-6.0.md#v604) | [开发与验收](TODO.md) |
-| 2026-12-17 | V6.0.3 | [Linux 图形安装更新](plan-6.0.md#v603) | [草稿停止发布](checks-6.0.md#release603) · 改进随 6.0.4 交付 |
+| 2026-12-17 | V6.0.5 | [Linux 更新的系统授权与退出时机](plan-6.0.md#v605) | [开发与验收](TODO.md) |
+| 2026-12-17 | V6.0.4 | [Linux 应用内更新与备用安装器兼容](plan-6.0.md#v604) | [草稿停止发布](checks-6.0.md#release604) · 改进随 6.0.5 交付 |
+| 2026-12-17 | V6.0.3 | [Linux 图形安装更新](plan-6.0.md#v603) | [草稿停止发布](checks-6.0.md#release603) · 改进随 6.0.5 交付 |
 | 2026-12-17 | V6.0.2 | [分时图与显示缩放验收](plan-6.0.md#v602) | [6.0.2 正式发行](checks-6.0.md#release602) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.2) |
 | 2026-12-17 | V6.0.1 | [切换页面与高分屏图表](plan-6.0.md#v601) | [草稿停止发布](checks-6.0.md#release601) · [流畅性对照](performance-6.0.md#perf601) · 改进随 6.0.2 交付 |
 | 2026-12-17 | V6.0 | [后台运行、换机、性能及发布](plan-6.0.md#v60) | [单版验收](checks-6.0.md#qa60) · [6.0.0 正式发行](checks-6.0.md#release60) · [性能实测](performance-6.0.md) · [阶段提交 a6375a7](https://github.com/agtaguero/StockRadar/commit/a6375a777b812956fb536996d3e43c97ca73a8e0) |

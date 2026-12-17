@@ -1,5 +1,7 @@
 # 观潮 StockRadar 6.0.4
 
+当前为测试候选。[Linux 安装授权改进计划](docs/plan-6.0.md#v605)已登记。试用请从[最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)下载。
+
 在 Windows 或 Linux 上看沪深 A 股、管理自选和持仓、收盘复盘，也可以用历史行情练习交易。可选的云端实验让大模型管理 10 万元虚拟资金，留下五个交易日的选择、成交依据和盈亏。软件不连接券商。
 
 [![GitHub 正式版](https://img.shields.io/github/v/release/agtaguero/StockRadar?label=Release&color=3079d9)](https://github.com/agtaguero/StockRadar/releases/latest)
