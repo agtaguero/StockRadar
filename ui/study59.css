@@ -1,0 +1,12 @@
+.s59-start .sr-field:first-child,.s59-commit .sr-field:nth-child(2){flex:1 1 250px}
+.s59-filters .sr-field{flex:1 1 112px}
+.s59-filters .sr-field:last-child{flex:0 1 122px}
+.s59-personal,.s59-candidates,.s59-choose,.s59-rows{scroll-margin-top:10px}
+.s59-reason{min-width:145px;max-width:380px;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.65}
+.s59-level{display:inline-grid;place-items:center;min-width:25px;line-height:23px;background:var(--panel);color:var(--muted);border-radius:5px}
+.s59-level[data-grade="3"]{background:#233954;color:#bfdbff}
+.s59-level[data-grade="4"]{background:#254877;color:#d1e6ff}
+.s59-level[data-grade="5"]{background:#285998;color:#fff}
+#challenge59View .sr-table td small{display:block;color:var(--muted);font-size:11px}
+#challenge59View .sr-table td,#challenge59View .sr-table th{padding-inline:clamp(5px,.9cqw,16px)}
+@container (max-width:870px){#habits59View .sr-split{display:flex;flex-direction:column}}

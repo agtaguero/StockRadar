@@ -76,7 +76,7 @@
   "a": [
    [
     "用虚拟资金练买卖",
-    "paper16 quant47"
+    "challenge59 paper16 quant47"
    ],
    [
     "用历史行情测策略",
@@ -124,7 +124,7 @@
  ],
  [
   "收盘复盘",
-  "review20 diary20 profile40",
+  "habits59 review20 diary20 profile40",
   "在当日复盘里看个股诊断、交易笔记和行为分析。"
  ],
  [
@@ -147,6 +147,8 @@
   const context=Object.fromEntries(destinations.map(([,keys,desc],i)=>[within[i],{keys:keys.split(' '),desc}]));
   const hints={
     arena56:'让多个云模型和固定策略使用相同的虚拟账户条件对比',
+    habits59:'分开看交割单、日志或虚拟成交，核对费用、计划和习惯',
+    challenge59:'从已完成的实验重新决策，交卷后对照原有账户',
     learn57:'用过去的数据学习排序，比较固定和随市场调整的组合',
     lab55:'用虚拟账户逐日验证，预览脱敏请求或只回放本机规则',
     strategy54:'修改因子和买卖规则、保存版本、历史验证与跟踪',
@@ -178,6 +180,8 @@
     [/选股|筛选|找股票|挑股票|选股票/,'language29 rules21 select multi'],
     [/盈亏|挣了|赚了|亏了|我的股票/,'wallet account37 review50'],
     [/怎么看盘|实时|行情在哪|行情报价/,'market50'],
+    [/交易行为|执行偏差|亏损后|复盘习惯|对账|反事实/,'habits59'],
+    [/实验练习|同场练习|实验对照|训练|重练/,'challenge59'],
     [/试买|练习|练手|盲盘|学炒股/,'replay23 paper16'],
     [/云端|大模型|自动买卖|十万|10万|ai操盘/i,'cloud50 quant47'],
     [/复盘|收盘总结/,'review50 review20'],

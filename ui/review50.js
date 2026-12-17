@@ -151,9 +151,9 @@
       note('按生成时的持仓与成本估算，剔除当日有变动的参考盈亏。这里不包含成交费用或实际买卖记录。');
     const select=s.mov||'liquid';
     return block(m.trend,body,status(r.demo?'模拟样本':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
-      block('复盘要点',list,go('cockpit35','记录明日计划','link',{tab:'after'}),'w50')+
+      block('复盘要点',list,go('habits59','交易行为复盘')+go('cockpit35','记录明日计划','link',{tab:'after'}),'w50')+
       block('我的组合',mine,go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
-      activity(s,r)+groups(s,r)+
+      activity(s,r)+Study59.close(s,r)+groups(s,r)+
       split(block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'),
        block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+scope(s);
   }
@@ -329,6 +329,7 @@
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v){
+        if(!isIdeas&&a==='detail59')return Study59.read(s,v);
         if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return Evidence58.action(s,a,v);
         if(a==='new58'){s.audit58=null;return fetchReport(s);}
         if(a==='ideaJump'||a==='ideaBack'){

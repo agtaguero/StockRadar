@@ -1207,7 +1207,8 @@ class Desk:
         if extra.get("flows"):
             funds28._save(self.db, extra["flows"], False)
         saved, note = daily50.record(
-            self.db, report, got, contrasts=extra.get("contrasts"), trail=extra.get("trail")
+            self.db, report, got, contrasts=extra.get("contrasts"), trail=extra.get("trail"),
+            archive59=extra.get("archive59"),
         )
         # Conflicts can invalidate observations even when a smaller new report is discarded.
         self._cancel(TRACK)

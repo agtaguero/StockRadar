@@ -101,6 +101,7 @@
         ' · 返回的模型版本 '+(u.versions.join('、')||'未报告'))),
         v.requests?btn('audit55','逐次核对','btn',0):''):'')+
       (v.rejected.length?table(['日期','未采用的原因'],v.rejected.map(a=>[e(a.day),e(a.reason)])):'')+
+      (v.state==='done'?line(go('challenge59','用这组行情练一次','btn',{source:v.id})+go('habits59','复盘交易行为','link',{source:'history',id:v.id})):'' )+
       (m?Ledger54.metrics(v)+Ledger54.ledger(v.ledger):empty('没有足够的已完成交易日。'))+
       more('费用参数、覆盖与本机记录',fees(v.settings.costs)+table(['交易日','成员','可用'],v.meta.counts.map(a=>[e(a.day),n(a.members,0),n(a.eligible,0)]))+
         (v.local?pre(v.local):pre(v.profile))),btn('new55','新实验'))+audit(s);

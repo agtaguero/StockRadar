@@ -355,7 +355,7 @@ def run(world, p, token, post, ask=None):
         selection=p["selection"] if not local or p.get("contest") else "",
         usage=agent.stats if agent else blind.totals(),
         audit=agent.audit if agent else [],
-        aliases=world.ids.map if agent else {},
+        aliases=world.ids.map if agent or (p.get("contest") and p["selection"] == "short") else {},
         ledger=result,
         parameters=p,
     )

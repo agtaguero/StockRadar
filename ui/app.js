@@ -65,7 +65,7 @@
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',tools51:'找工具',
     coverage52:'历史数据体检',factor53:'多因子策略库',strategy54:'我的策略',lab55:'AI 历史操盘',arena56:'同场对照',
-    learn57:'机器学习与组合'};
+    learn57:'机器学习与组合',challenge59:'实验对照练习',habits59:'交易行为复盘'};
   const extensions={
     ...window.Studio.pages,
     ledger32:{page:'ledger32Page',enter:'enterLedger32',receive:'receiveLedger32',reset:'resetLedger32'},
@@ -310,7 +310,7 @@
   let allPages41=false;
   let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
   function navParent(k) {
-    if(['tools51','coverage52','factor53','strategy54','lab55','arena56','learn57'].includes(k))return k;
+    if(['tools51','coverage52','factor53','strategy54','lab55','arena56','learn57','challenge59','habits59'].includes(k))return k;
     if(k==='model29')return modelOrigin||'ai29';
     if(secondaryTitles[k])return 'formula26';
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
@@ -351,7 +351,7 @@
     }
     const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.8.0</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.9.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
@@ -362,7 +362,7 @@
     Workspace51.update($('title'),related?`<button class="s51-related" data-w51="related" data-id="${page}" title="${esc(related.desc)}" aria-label="${esc(heading)}的相关工具">${esc(heading)}${icon('down',15)}</button>`:esc(heading));
     Workspace51.refreshPins();
     window.Guide51.sync();
-    const isolated=page==='paper16'||page==='replay23';
+    const isolated=page==='paper16'||['replay23','challenge59'].includes(page);
     $('shell').classList.toggle('paper16-shell',isolated);
     $('query').disabled=isolated;
     const stamp = live() ? D.time : D.quotes[0].time;
@@ -371,7 +371,7 @@
     ];
     if(page==='cloud50'&&!live()) $('date').textContent='演示库 · 不调用云端模型';
     if(page==='paper16') $('date').textContent=lab.paperStamp();
-    if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
+    if(['replay23','challenge59'].includes(page)) $('date').textContent='独立训练账户 · 按训练进度显示行情';
     const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
     const customize=page==='home'?`<button data-w51="custom" class="s51-custom" title="定制工作台" aria-label="定制工作台">${icon('grid',15)}<span>定制工作台</span></button>`:'';
     const tools = customize+deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
@@ -425,7 +425,7 @@
       $('footer').innerHTML='<span class="flex smallGap blue"><i class="dot"></i>'+ (live()?'联网模拟':'合成演示')+'</span><span class="grow">独立虚拟账本 · 北京时间 · 不连接券商</span><span>'+icon('database',13)+' 本地存储</span>';
       return;
     }
-    if(page==='replay23'){
+    if(['replay23','challenge59'].includes(page)){
       $('footer').innerHTML=`<span class="flex smallGap blue"><i class="dot"></i>历史回放</span><span class="grow">按已收盘日线练习 · 训练记录与持仓、模拟账户分开保存</span><span>${icon('database',13)} 本地存储</span>`;
       return;
     }
@@ -999,7 +999,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.8.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.9.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1658,7 +1658,7 @@
         $('query').blur()
       } else closeModal();
     }
-    if (!['paper16','replay23'].includes(page) && !document.querySelector('dialog[open]') && e.key === '/' && !e.target.matches('input,textarea,select') && !$('overlay').innerHTML) {
+    if (!['paper16','replay23','challenge59'].includes(page) && !document.querySelector('dialog[open]') && e.key === '/' && !e.target.matches('input,textarea,select') && !$('overlay').innerHTML) {
       e.preventDefault();
       $('query').focus();
     }

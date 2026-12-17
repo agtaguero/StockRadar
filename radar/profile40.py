@@ -373,7 +373,7 @@ def series(db, mode, code, start, end):
     return data
 
 
-def request(c, op, x):
+def request(c, op, x, token=None):
     db = c.db.connection
     raw = account37.entries(db)
     rounds, extra = split(raw)
@@ -390,6 +390,8 @@ def request(c, op, x):
     for rows in rounds:
         by_code[rows[0]["code"]].append(rows)
     for code, groups in by_code.items():
+        if token is not None and token.is_set():
+            raise InterruptedError("已停止核对")
         stock = series(db, c.mode, code, prev(first), end)
         facts = facts41.records(db, c.mode, code, after.isoformat(" "), execution=True)
         for rows in groups:

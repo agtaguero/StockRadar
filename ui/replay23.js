@@ -67,6 +67,7 @@
     return `<section class="panel rp-setup"><div class="rp-guide">
         <span class="rp-eyebrow">${icon('eyeoff')} K 线盲盘训练</span>
         <h2>只看当下，逐日决策</h2>
+        <button type="button" data-a="nav" data-v="challenge59" class="link">从已完成实验开始对照练习 →</button>
         <p>隐藏股票身份、交易日期和后续行情。${multi?'切换标的 K 线，决定持有哪几只、如何分配资金，观察换仓的影响。':'用独立虚拟资金练习买卖。选 2 至 5 只还可以练组合换仓。'}</p>
         <ol><li><b>看盘</b> 从 ${fmt(h.warmup,0)} 根已收盘日线开始，看量价与均线。</li>
           <li><b>决策</b> 记录理由，按次日开盘模拟撮合，计入费用和滑点。</li>

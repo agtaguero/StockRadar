@@ -10,6 +10,8 @@ from .workbench15 import Workbench
 
 EXTRA_JOBS = {"panorama", "flows", "crosscheck", "quality", "backupLocal"}
 BLOCKING = {
+    "preparing59",
+    "habits59",
     "contestPreview56",
     "contestRun56",
     "historyPreview55",

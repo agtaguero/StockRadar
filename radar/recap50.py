@@ -91,7 +91,7 @@ def _gap(q, r):
     return value if r["side"] == "buy" else -value
 
 
-def activity(db, quotes, day):
+def activity(db, quotes, day, detail=None):
     """Sum confirmed trades only, in cents. Do not copy descriptions, references or cost history."""
     edits = _changes(db, day)
     totals = dict(buy=0, sell=0, fees=0)
@@ -126,18 +126,20 @@ def activity(db, quotes, day):
             row["issue"] = gap
         else:
             row["diff"] += gap
-    rows = sorted(groups.values(), key=lambda r: (-r["gross"], r["code"], r["side"]))[:MAX_CODES]
+    rows = sorted(groups.values(), key=lambda r: (-r["gross"], r["code"], r["side"]))
     for row in rows:
         row["avg"] = round(row["gross"] / row["qty"] / 100, 4)
         row["gross"] /= 100
         row["fees"] /= 100
         row["diff"] = None if row["issue"] else row["diff"] / 100
+    if detail is not None:
+        detail["trades"] = rows
     return dict(
         edits=edits,
         trades=trades,
         unknown=unknown,
         other=other,
         groups=len(groups),
-        rows=rows,
+        rows=rows[:MAX_CODES],
         **{k: v / 100 for k, v in totals.items()},
     )

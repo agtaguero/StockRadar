@@ -10,6 +10,7 @@ from statistics import median
 from . import (
     annual50,
     contrast50,
+    day59,
     demo,
     evidence58,
     feeds,
@@ -45,6 +46,7 @@ def setup(db):
             digest TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(day,revision))""")
         observations50.setup(db)
         shortlist58.setup(db)
+        day59.setup(db)
 
 
 def due(t):
@@ -145,7 +147,7 @@ def breadth(qs):
     )
 
 
-def portfolio(db, qs, watch, day):
+def portfolio(db, qs, watch, day, detail=None):
     holdings = []
     missing = []
     changed = {
@@ -183,6 +185,11 @@ def portfolio(db, qs, watch, day):
     alerts = db.execute(
         "SELECT COUNT(*) FROM alerts WHERE time BETWEEN ? AND ?", (day, day + " 23:59:59")
     ).fetchone()[0]
+    if detail is not None:
+        detail["holdings"] = ordered + [dict(code=c, missing=True) for c in missing]
+        detail["watch"] = moves + [
+            dict(code=c, group=interested[c], missing=True) for c in sorted(interested.keys() - qs.keys())
+        ]
     return dict(
         holdings=ordered[:100],
         count=len(ordered) + len(missing),
@@ -283,8 +290,11 @@ def _local(db, frame, t, day, simulated, cfg, token):
     with db:
         db.execute("BEGIN")
         watch = dict(db.execute("SELECT code,group_name FROM watch"))
-        user = portfolio(db, got, watch, day)
-        user["activity"] = recap50.activity(db, got, day)
+        detail = {}
+        user = portfolio(db, got, watch, day, detail)
+        user["activity"] = recap50.activity(db, got, day, detail)
+    archive = day59.pack(detail)
+    user["detail59"] = archive["digest"]
     blocked = {c for c, v in watch.items() if v == "黑名单"}
     clock = datetime.fromisoformat(day + " 15:00:00")
     halted = quality30.trading_halts(db, list(got), clock)
@@ -301,7 +311,7 @@ def _local(db, frame, t, day, simulated, cfg, token):
         finance = research50.financials(db, list(eligible), t, close_only=True)
     series = _series(db, eligible, day, token)
     flows = research50.flows(db, list(eligible), day)
-    return got, checks, eligible, excluded, user, finance, series, flows, declined
+    return got, checks, eligible, excluded, user, finance, series, flows, declined, archive
 
 
 def _lessons(r):
@@ -419,7 +429,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     online = online and not simulated
     progress("核对收盘日期、持仓与选股范围")
     with research50.read(path) as db:
-        got, checks, eligible, excluded, user, finance, series, flows, declined = _local(
+        got, checks, eligible, excluded, user, finance, series, flows, declined, archive = _local(
             db, frame, t, day, simulated, cfg, token
         )
         segments = recap50.segments(db, got, day, simulated)
@@ -514,7 +524,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     return (
         r,
         got,
-        dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()), trail=trail),
+        dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()), trail=trail, archive59=archive),
     )
 
 
@@ -525,7 +535,7 @@ def _digest(report):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def record(db, report, quotes, *, contrasts=None, trail=None):
+def record(db, report, quotes, *, contrasts=None, trail=None, archive59=None):
     """Append-only day revisions. A refresh with poorer coverage cannot displace a good one."""
     day, n = report["day"], report["market"]["n"]
     digest = _digest(report)
@@ -550,6 +560,8 @@ def record(db, report, quotes, *, contrasts=None, trail=None):
             (day, rev, report["created"], n, digest, dump(report)),
         )
         observations50.store(db, report, quotes)
+        if archive59:
+            day59.store(db, report, rev, archive59)
         if trail:
             shortlist58.record(db, report, rev, trail)
         if contrasts:
