@@ -110,7 +110,7 @@ def _base(q, kind, parts, points, risk, watch, **data):
     )
 
 
-def universe(quotes, cfg, blocked, halted):
+def universe(quotes, cfg, blocked, halted, *, declined=None):
     selected = {}
     reasons = Counter()
     for c, q in quotes.items():
@@ -139,6 +139,8 @@ def universe(quotes, cfg, blocked, halted):
                 reason = "成交额低于一亿"
         if reason:
             reasons[reason] += 1
+            if declined is not None:
+                declined[c] = reason
         else:
             selected[c] = q
     return selected, dict(reasons)
@@ -158,11 +160,22 @@ def shortlist(quotes, finance, day, limit=80):
     return [c for _, c in sorted(names)[:limit]]
 
 
-def short(q):
+def _reject(trace, why, *, missing=False):
+    if trace is not None:
+        trace.append(("missing" if missing else "rule", why))
+
+
+def short(q, trace=None):
     f = features(q)
     ch, loc, spread = f["pct"], f["location"], f["rangePct"]
-    if not 0.5 <= ch <= 7.5 or loc is None or loc < 55 or spread > 12:
-        return None
+    if not 0.5 <= ch <= 7.5:
+        return _reject(trace, f"当日涨幅 {ch:+.2f}%，需要 0.5% 至 7.5%")
+    if loc is None:
+        return _reject(trace, "当日高低价相同，无法比较收盘位置", missing=True)
+    if loc < 55:
+        return _reject(trace, f"收盘位置 {loc:.1f}%，低于当日区间的 55%")
+    if spread > 12:
+        return _reject(trace, f"日内振幅 {spread:.2f}%，超过 12%")
     parts = [
         ("收盘位置", 35, loc / 100, f"{loc:.2f}% · 在当日最低与最高之间的位置"),
         ("收盘涨幅", 25, ch / 5, f"{ch:+.2f}% · 达到 5% 得满分"),
@@ -188,17 +201,23 @@ def short(q):
     )
 
 
-def swing(q, b):
+def swing(q, b, trace=None):
     if (
         b.get("seriesDay") != q["time"][:10]
         or not all(number(b.get(k)) for k in ("pct20", "pct5", "ma5", "ma20"))
         or b["ma20"] <= 0
     ):
-        return None
+        return _reject(trace, "缺少与收盘价一致的 21 根连续有效日线", missing=True)
     p20, p5 = b["pct20"], b["pct5"]
     diff = (q["price"] / b["ma20"] - 1) * 100
-    if not (1 <= p20 <= 30 and -2 <= diff <= 9 and b["ma5"] >= b["ma20"] and -8 <= p5 <= 12):
-        return None
+    if not 1 <= p20 <= 30:
+        return _reject(trace, f"20 日涨幅 {p20:+.2f}%，需要 1% 至 30%")
+    if not -2 <= diff <= 9:
+        return _reject(trace, f"与 20 日均线相距 {diff:+.2f}%，需要 −2% 至 9%")
+    if b["ma5"] < b["ma20"]:
+        return _reject(trace, f"5 日均线 {b['ma5']:.3f} 低于 20 日均线 {b['ma20']:.3f}")
+    if not -8 <= p5 <= 12:
+        return _reject(trace, f"5 日涨幅 {p5:+.2f}%，需要 −8% 至 12%")
     parts = [
         ("20 日涨幅", 30, p20 / 15, f"{p20:+.2f}% · 达到 15% 得满分"),
         (
@@ -234,27 +253,32 @@ def swing(q, b):
     )
 
 
-def long(q, finance):
+def long(q, finance, trace=None):
     pe, pb, source = valuation(q, finance)
     r = finance.get("report", {})
     period = r.get("period", "")
     day = q["time"][:10]
-    if not (
-        period >= quality30.report_target(date.fromisoformat(day))
-        and period <= day
-        and r.get("notice")
-        and r["notice"] <= day
-        and number(pe)
-        and number(pb)
-        and 0 < pe <= 60
-        and 0 < pb <= 12
-        and all(number(r.get(k)) for k in ("roe", "profitGrowth", "revenueGrowth", "cashflow"))
-    ):
-        return None
+    target = quality30.report_target(date.fromisoformat(day))
+    if not target <= period <= day:
+        return _reject(trace, f"缺少 {target} 或更新的有效财报", missing=True)
+    if not r.get("notice") or r["notice"] > day:
+        return _reject(trace, "截至该日没有可核实的披露日期", missing=True)
+    if not number(pe) or not number(pb):
+        return _reject(trace, "没有同日 PE 和 PB 估值对", missing=True)
+    if not (0 < pe <= 60 and 0 < pb <= 12):
+        return _reject(trace, f"PE {pe:.2f}、PB {pb:.2f}，均须为正且分别不超过 60、12")
+    if not all(number(r.get(k)) for k in ("roe", "profitGrowth", "revenueGrowth", "cashflow")):
+        return _reject(trace, "财报缺少收益率、营收或利润同比、经营现金流", missing=True)
     roe, profit, revenue, flow = r["roe"], r["profitGrowth"], r["revenueGrowth"], r["cashflow"]
     quarter = int(period[5:7]) // 3
-    if not 1 <= quarter <= 4 or roe < quarter * 1.5 or min(profit, revenue) < 0 or flow <= 0:
-        return None
+    if not 1 <= quarter <= 4:
+        return _reject(trace, "无法确认财报季度", missing=True)
+    if roe < quarter * 1.5:
+        return _reject(trace, f"加权 ROE {roe:.2f}%，低于本期 {quarter * 1.5:.1f}% 要求")
+    if min(profit, revenue) < 0:
+        return _reject(trace, f"营收同比 {revenue:+.2f}%、归母利润同比 {profit:+.2f}%，均须不下降")
+    if flow <= 0:
+        return _reject(trace, "本期经营现金流没有转正")
 
     def growth(label, value, mid, weight):
         return (label, weight, value / (value + mid), f"{value:.2f}% ÷（{value:.2f}% ＋ {mid:g}%）")
@@ -306,19 +330,35 @@ def add_flow(pick, f):
                 pick[attr + "Wan"] = round(f[attr] / 10000, 2)
 
 
-def select(quotes, series, finance, flows):
+def select(quotes, series, finance, flows, *, trace=None):
     groups = {k: [] for k in METHODS}
     for c, q in quotes.items():
         group = finance.get(c, {})
-        for pick in (short(q), swing(q, series.get(c, {})), long(q, group)):
+        for kind, func, args in (
+            ("short", short, (q,)),
+            ("swing", swing, (q, series.get(c, {}))),
+            ("long", long, (q, group)),
+        ):
+            reasons = [] if trace is not None else None
+            pick = func(*args, trace=reasons)
             if not pick:
+                if trace is not None:
+                    trace[kind][c] = [*reasons[0], None, None]
                 continue
             pick["industry"] = group.get("value", {}).get("industry") or q.get("sector", "")
             add_flow(pick, flows.get(c, {}))
             if pick["grade"] >= 55:
                 groups[pick["kind"]].append(pick)
+            elif trace is not None:
+                trace[kind][c] = ["score", "评分低于 55 分", pick["grade"], None]
     output = {}
     for kind, items in groups.items():
-        leaders = sorted(items, key=lambda x: (-x["grade"], x["code"]))[:CAP]
+        ordered = sorted(items, key=lambda x: (-x["grade"], x["code"]))
+        leaders = ordered[:CAP]
+        if trace is not None:
+            for pos, item in enumerate(ordered, 1):
+                state = "picked" if pos <= CAP else "reserve"
+                reason = "达到入选条件" if pos <= CAP else f"已达标，按分数及代码排序仅取前 {CAP} 名"
+                trace[kind][item["code"]] = [state, reason, item["grade"], pos]
         output[kind] = dict(total=len(items), picks=leaders)
     return output

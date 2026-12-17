@@ -3,7 +3,7 @@
   'use strict';
   const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=Studio;
   const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=Work50;
-  const categories={trend:'走势与盘口',report:'财务估值',funds:'资金与两融',news:'公司与公告',press:'相关资讯'};
+  const categories={trend:'走势与盘口',brief:'研究摘要',report:'财务估值',funds:'资金与两融',news:'公司与公告',press:'相关资讯'};
   const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',press:'资讯',margin:'两融',dragon:'龙虎榜'};
   const unit=(v,suffix='',d=2)=>v==null?'—':n(v,d)+suffix;
   const change=(v,scale=1)=>v==null?'—':delta(v/scale,'');
@@ -270,8 +270,8 @@
     if(d.items)return compare(d);
     if(!d.code)return block('',empty('搜索沪深 A 股，或从行情、自选、推荐中打开个股资料。',go('market50','浏览沪深行情','btn')));
     const tabs50=tabs('kind',categories,s.kind);
-    const tail={trend,report:financial,funds,news:company,press:headlines}[s.kind](d,s);
-    const reload=d.demo?'':btn('section','仅更新本栏','btn',s.kind,!!d.active,'refresh');
+    const tail={trend,brief:Evidence58.profile,report:financial,funds,news:company,press:headlines}[s.kind](d,s);
+    const reload=d.demo||s.kind==='brief'?'':btn('section','仅更新本栏','btn',s.kind,!!d.active,'refresh');
     return mast(d)+line(tabs50,reload+go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
   }
   const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};

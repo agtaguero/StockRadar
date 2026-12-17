@@ -6,7 +6,7 @@ from hashlib import sha256
 from . import mood, sources17, trading
 from .market50 import INDEX, dump, stock
 
-DURATIONS = (1, 5, 20, 60, 120, 250)
+DURATIONS = (1, 3, 5, 10, 20, 60, 120, 250)
 KEEP = 65
 
 

@@ -11,6 +11,7 @@ from . import (
     annual50,
     contrast50,
     demo,
+    evidence58,
     feeds,
     finance28,
     flow50,
@@ -22,6 +23,7 @@ from . import (
     recap50,
     recommend50,
     research50,
+    shortlist58,
     sources17,
     supplement50,
     timing,
@@ -42,6 +44,7 @@ def setup(db):
             day TEXT NOT NULL, revision INTEGER NOT NULL, created TEXT NOT NULL, n INTEGER NOT NULL,
             digest TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(day,revision))""")
         observations50.setup(db)
+        shortlist58.setup(db)
 
 
 def due(t):
@@ -89,7 +92,11 @@ def _eod(db, frame, t, day, simulated):
     conflict.update(c for c, q in got.items() if q.get("priceConflict"))
     for code in conflict:
         got.pop(code, None)
-    return observations50.reconcile(db, day, got, conflict)
+    clean, checks = observations50.reconcile(db, day, got, conflict)
+    if conflict:
+        # Conflicts with no previous observation still explain an absent symbol.
+        checks["conflictCodes"] = sorted(conflict)
+    return clean, checks
 
 
 def _snapshot(q):
@@ -281,7 +288,8 @@ def _local(db, frame, t, day, simulated, cfg, token):
     blocked = {c for c, v in watch.items() if v == "黑名单"}
     clock = datetime.fromisoformat(day + " 15:00:00")
     halted = quality30.trading_halts(db, list(got), clock)
-    eligible, excluded = recommend50.universe(got, cfg, blocked, halted)
+    declined = {}
+    eligible, excluded = recommend50.universe(got, cfg, blocked, halted, declined=declined)
     finance = {}
     if simulated:
         for r in finance28._samples():
@@ -293,7 +301,7 @@ def _local(db, frame, t, day, simulated, cfg, token):
         finance = research50.financials(db, list(eligible), t, close_only=True)
     series = _series(db, eligible, day, token)
     flows = research50.flows(db, list(eligible), day)
-    return got, checks, eligible, excluded, user, finance, series, flows
+    return got, checks, eligible, excluded, user, finance, series, flows, declined
 
 
 def _lessons(r):
@@ -411,7 +419,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     online = online and not simulated
     progress("核对收盘日期、持仓与选股范围")
     with research50.read(path) as db:
-        got, checks, eligible, excluded, user, finance, series, flows = _local(
+        got, checks, eligible, excluded, user, finance, series, flows, declined = _local(
             db, frame, t, day, simulated, cfg, token
         )
         segments = recap50.segments(db, got, day, simulated)
@@ -428,7 +436,8 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
             series.update(fresh)
     check(token)
     progress("计算三个周期的候选及风险")
-    groups = recommend50.select(eligible, series, finance, flows)
+    traces = {k: {} for k in recommend50.METHODS}
+    groups = recommend50.select(eligible, series, finance, flows, trace=traces)
     if online:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sr-fund") as pool:
             funding = pool.submit(flow50.closing, groups, eligible, flows, day, token, progress)
@@ -486,11 +495,27 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         method=recommend50.VERSION,
         rules=recommend50.METHODS,
     )
+    progress("保存判断依据与落选原因")
+    with research50.read(path) as db:
+        evidence58.attach(
+            db,
+            r,
+            finance,
+            series,
+            flows,
+            eligible,
+            datetime.fromisoformat(r["created"]) if online else t,
+        )
+    trail = shortlist58.freeze(r, frame, got, declined, traces, token)
     r["notes"] = _lessons(r)
     if contrasts:
         # Different evidence must not be discarded as an unchanged closing report.
         r["contrastDigest"] = hashlib.sha256(dump(contrasts).encode()).hexdigest()
-    return r, got, dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()))
+    return (
+        r,
+        got,
+        dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()), trail=trail),
+    )
 
 
 def _digest(report):
@@ -500,7 +525,7 @@ def _digest(report):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def record(db, report, quotes, *, contrasts=None):
+def record(db, report, quotes, *, contrasts=None, trail=None):
     """Append-only day revisions. A refresh with poorer coverage cannot displace a good one."""
     day, n = report["day"], report["market"]["n"]
     digest = _digest(report)
@@ -525,6 +550,8 @@ def record(db, report, quotes, *, contrasts=None):
             (day, rev, report["created"], n, digest, dump(report)),
         )
         observations50.store(db, report, quotes)
+        if trail:
+            shortlist58.record(db, report, rev, trail)
         if contrasts:
             contrast50.record(db, day, rev, contrasts)
     return dict(report, revision=rev), "已保存复盘" if not row else f"已保留原版并保存第 {rev} 版"
@@ -570,6 +597,7 @@ def page(db, x=None):
                         dict(revision=rev, created=selected["created"], count=selected["market"]["n"])
                     )
                 observations50.attach(db, selected)
+                selected["changes58"] = shortlist58.changes(db, selected)
         if selected is None:
             raise ValueError("还没有这份收盘复盘")
     return dict(

@@ -21,6 +21,7 @@ from . import (
     research50,
     sector50,
     session47,
+    shortlist58,
     statements28,
     supplement50,
     timeline50,
@@ -43,6 +44,7 @@ OPERATIONS = {
     "work50",
     "market50",
     "review50",
+    "shortlist58",
     "ideaTape50",
     TRACK,
     "updateMarket50",
@@ -833,6 +835,8 @@ class Desk:
             return ideas50.page(self, x, timing.now())
         if op == "review50":
             return dict(daily50.page(self.db, x), badge=self.badge())
+        if op == "shortlist58":
+            return shortlist58.page(self.db,x)
         if op == TRACK:
             n = track50.duration(x)
             self._cancel(TRACK)
@@ -1202,7 +1206,9 @@ class Desk:
             finance28._save(self.db, extra["reports"])
         if extra.get("flows"):
             funds28._save(self.db, extra["flows"], False)
-        saved, note = daily50.record(self.db, report, got, contrasts=extra.get("contrasts"))
+        saved, note = daily50.record(
+            self.db, report, got, contrasts=extra.get("contrasts"), trail=extra.get("trail")
+        )
         # Conflicts can invalidate observations even when a smaller new report is discarded.
         self._cancel(TRACK)
         self.tracking.clear()

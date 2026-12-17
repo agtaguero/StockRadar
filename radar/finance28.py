@@ -134,7 +134,7 @@ def _load(core, codes):
                 (*chunk, now, now[:10]),
             )
         )
-    return rows
+    return [r for r in rows if (r.get("noticeAt") or "") <= now]
 
 
 def _group(rows):

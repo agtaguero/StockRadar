@@ -137,8 +137,8 @@ class Observations(unittest.TestCase):
                 previous=3999 + i,
             )
         p = self.pick()
-        self.assertEqual([r["n"] for r in p["windows"]], [1, 5, 20, 60, 120, 250])
-        self.assertEqual([r["change"] for r in p["windows"]], [0.1, 0.5, 2, 6, 12, 25])
+        self.assertEqual([r["n"] for r in p["windows"]], [1, 3, 5, 10, 20, 60, 120, 250])
+        self.assertEqual([r["change"] for r in p["windows"]], [0.1, 0.3, 0.5, 1, 2, 6, 12, 25])
         self.assertEqual(p["windows"][-1]["excess"], 18.75)
         self.assertEqual(p["windows"][-1]["source"], "腾讯证券")
         self.assertEqual(self.view()["created"], before["created"])
@@ -260,7 +260,10 @@ class Observations(unittest.TestCase):
         days = list(following(START, 5))
         for n, d in enumerate(days):
             self.publish(d, None if n == 2 else 10, index=None if n == 0 else 4000)
-        one, five = self.pick()["windows"]
+        one, three, five = self.pick()["windows"]
+        self.assertEqual(three["n"], 3)
+        self.assertIn(str(days[2]), three["issue"])
+        self.assertIsNone(three["change"])
         self.assertIsNone(one["excess"])
         self.assertIsNone(one["benchmark"])
         self.assertEqual(one["change"], 0)

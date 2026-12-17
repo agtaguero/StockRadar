@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from . import (
     demo,
     depth50,
+    evidence58,
     feeds,
     finance28,
     flowfeeds28,
@@ -478,7 +479,7 @@ def page(core, c, q, directory, *, compare=False):
             "SELECT saved,title FROM events29 WHERE code=? ORDER BY id DESC LIMIT 5", (c,)
         )
     ]
-    return dict(
+    result = dict(
         **basic,
         company=meta,
         listing=listing,
@@ -496,3 +497,5 @@ def page(core, c, q, directory, *, compare=False):
         press={} if simulate else press50.view(db, c, t),
         localFacts=local_facts,
     )
+    result["evidence58"] = evidence58.profile(result, t)
+    return result

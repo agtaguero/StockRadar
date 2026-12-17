@@ -1,4 +1,4 @@
-# 观潮 StockRadar 5.7.0 · Linux x86-64
+# 观潮 StockRadar 5.8.0 · Linux x86-64
 
 适用于带图形桌面的 64 位 Intel 或 AMD 电脑。目标系统为 Debian 12 及以上或 Ubuntu 22.04 及以上版本。两个程序包都包含 Python、PySide6、Qt WebEngine、拼音词典和本地界面。已有桌面依赖时，解压、启动、使用演示数据均可离线进行。更新行情需要网络。
 
@@ -10,13 +10,13 @@
 
 需要排查网络时，在终端运行 `stockradar --check-updates`。免安装版可运行 `./StockRadar/StockRadar --check-updates`。命令只核验公开清单，显示当前版本、正式版本和提交号，不下载安装包，也不会改变自动检查设置。
 
-安装版在签名和摘要通过后选择「退出并安装」。也可选「复制安装命令」，退出程序后核对命令再执行。若系统将 DEB 当作压缩包打开，关闭归档工具，在下载目录执行 `sudo apt install ./stockradar_5.7.0_amd64.deb`，以后将文件名换成实际版本。程序不会自行提权。免安装包请解压到新目录。升级前请先备份，暂停监测及后台积累。
+安装版在签名和摘要通过后选择「退出并安装」。也可选「复制安装命令」，退出程序后核对命令再执行。若系统将 DEB 当作压缩包打开，关闭归档工具，在下载目录执行 `sudo apt install ./stockradar_5.8.0_amd64.deb`，以后将文件名换成实际版本。程序不会自行提权。免安装包请解压到新目录。升级前请先备份，暂停监测及后台积累。
 
 从 4.5.1 及更早版本升级时，可参阅[跨版本资料迁移说明](https://github.com/agtaguero/StockRadar/blob/main/docs/UPGRADING.md)。本地文档位于应用目录下的 `docs/`。需要恢复旧版时，请使用升级前的备份。
 
 ## 离线验证发布者和文件
 
-在同一条 [GitHub 发布记录](https://github.com/agtaguero/StockRadar/releases/latest) 下载 DEB 与 `StockRadar-5.7.0-checks.zip`。将校验包解压到 DEB 旁边，保留同名 .deb.sig 和 StockRadar-release.pem。请通过独立可信渠道核实以下公钥指纹，不能单凭与安装包放在一起的公钥建立信任。
+在同一条 [GitHub 发布记录](https://github.com/agtaguero/StockRadar/releases/latest) 下载 DEB 与 `StockRadar-5.8.0-checks.zip`。将校验包解压到 DEB 旁边，保留同名 .deb.sig 和 StockRadar-release.pem。请通过独立可信渠道核实以下公钥指纹，不能单凭与安装包放在一起的公钥建立信任。
 
 本版 Ed25519 公钥的 SHA-256 指纹（DER SubjectPublicKeyInfo）为 `e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c`。
 
@@ -24,7 +24,7 @@
 
 ```sh
 openssl pkey -pubin -in StockRadar-release.pem -outform DER | sha256sum
-openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in stockradar_5.7.0_amd64.deb -sigfile stockradar_5.7.0_amd64.deb.sig
+openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in stockradar_5.8.0_amd64.deb -sigfile stockradar_5.8.0_amd64.deb.sig
 ```
 
 核查便携包、源码或手册时，使用校验包内的 SHA256SUMS 与 SHA256SUMS.sig。先验校验表的签名，再检查已下载的文件，每个需要使用的文件都应显示成功。单独的 SHA-256 摘要不能确认发布者。
@@ -34,21 +34,21 @@ openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in SHA256SU
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-已安装可信的 4.5.0 及以后版本时，可在「安全与偏好 → 诊断与更新」选择本机 DEB，也可执行 `stockradar --verify-release stockradar_5.7.0_amd64.deb`。保留同名 .deb.sig、签名版本清单或带签名的校验表其中一组。选择 JSON 文件只核验清单本身。仅读取手动选择的本机文件或经授权的 HTTPS 清单，无后台下载或自动安装。签名为项目自行管理的分离签名，APT 不会在安装本地 DEB 时替你做这一步。
+已安装可信的 4.5.0 及以后版本时，可在「安全与偏好 → 诊断与更新」选择本机 DEB，也可执行 `stockradar --verify-release stockradar_5.8.0_amd64.deb`。保留同名 .deb.sig、签名版本清单或带签名的校验表其中一组。选择 JSON 文件只核验清单本身。仅读取手动选择的本机文件或经授权的 HTTPS 清单，无后台下载或自动安装。签名为项目自行管理的分离签名，APT 不会在安装本地 DEB 时替你做这一步。
 
 ## 启动便携版
 
 用普通用户将压缩包解压到允许执行程序的本地磁盘。选择空目录，保留 `_internal` 目录和其中的符号链接。源码包与便携包都包含 `StockRadar/` 目录，请分开解压。在下载目录执行以下命令，或解压后双击 `StockRadar` 可执行文件。
 
 ```sh
-mkdir StockRadar-5.7.0
-tar -xzf StockRadar-5.7.0-linux-x86_64.tar.gz -C StockRadar-5.7.0
-./StockRadar-5.7.0/StockRadar/StockRadar
+mkdir StockRadar-5.8.0
+tar -xzf StockRadar-5.8.0-linux-x86_64.tar.gz -C StockRadar-5.8.0
+./StockRadar-5.8.0/StockRadar/StockRadar
 ```
 
 ## 使用 Debian 安装包
 
-在下载目录执行 `sudo apt install ./stockradar_5.7.0_amd64.deb`。本版沿用 `stockradar` 包名，可升级原先安装的 1.0 至 4.7.1 版本。系统缺少依赖时，APT 可能需要联网。完成后从应用菜单打开“观潮 StockRadar”，也可在普通用户终端运行 `stockradar`。卸载命令为 `sudo apt remove stockradar`。
+在下载目录执行 `sudo apt install ./stockradar_5.8.0_amd64.deb`。本版沿用 `stockradar` 包名，可升级原先安装的 1.0 至 4.7.1 版本。系统缺少依赖时，APT 可能需要联网。完成后从应用菜单打开“观潮 StockRadar”，也可在普通用户终端运行 `stockradar`。卸载命令为 `sudo apt remove stockradar`。
 
 升级前从「数据管理」创建本地备份，再从托盘完全退出旧版。联网库和模拟库各自保存设置、交易计划、风险记录和分钟监测范围。首次打开后检查「数据中心」里的最新收盘覆盖和来源状态。
 
