@@ -125,6 +125,15 @@ def main():
     dwell = int(os.getenv("SR_NAV_IDLE_MS", "0"))
     if not 0 <= dwell <= 3000:
         raise ValueError("SR_NAV_IDLE_MS must be in [0, 3000]")
+    variant = os.getenv("SR_NAV_STYLE", "default")
+    assert variant in ("default", "layers")
+    experiment = ""
+    if variant == "layers":
+        experiment = r"""
+const style60=document.createElement('style');
+style60.textContent='body:has(#market50View, #profile50View, #personal50):not(:has(> #overlay #chart)) > :is(#shell, aside) { will-change: transform; }';
+document.head.append(style60);
+"""
     samples = []
     original = LocalPage.javaScriptConsoleMessage
 
@@ -137,13 +146,13 @@ def main():
     with patch.object(LocalPage, "javaScriptConsoleMessage", collect):
         run(
             "navigation60",
-            SCRIPT.replace("ROUNDS", str(rounds)).replace("DWELL", str(dwell)),
+            experiment + SCRIPT.replace("ROUNDS", str(rounds)).replace("DWELL", str(dwell)),
             prepare=offline_libraries,
             configure=configure,
             timeout=90000 + rounds * (5000 + 6 * dwell),
         )
     assert len(samples) == rounds
-    print(json.dumps({"idleMs": dwell, **summarize(samples)}))
+    print(json.dumps({"variant": variant, "idleMs": dwell, **summarize(samples)}))
 
 
 if __name__ == "__main__":

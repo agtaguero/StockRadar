@@ -204,6 +204,38 @@ def windows_test(folder, version, proof):
                 tail = output.read(5000).decode("utf-8", errors="replace")
                 print(f"{name} · {time.monotonic() - start:.1f}s\n{tail}", flush=True)
 
+    # This branch is for a manual comparison. The installer and original release
+    # checks continue to run from the normal release ref, with their tagged tests.
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+        and os.environ.get("GITHUB_REF") == "refs/heads/verification/stockradar-6-navigation"
+        and version == "6.0.0"
+        and not proof
+    ):
+        print("Timing only. Comparing navigation on the verified 6.0.0 portable binary.", flush=True)
+        for width, height in ((1440, 960), (1024, 720)):
+            env.update(SR_TEST_WIDTH=str(width), SR_TEST_HEIGHT=str(height))
+            for dwell, rounds in ((0, 50), (650, 12)):
+                variants = ("default", "layers") if dwell == 0 else ("layers", "default")
+                for variant in variants:
+                    env.update(
+                        SR_NAV_IDLE_MS=str(dwell), SR_NAV_ROUNDS=str(rounds), SR_NAV_STYLE=variant
+                    )
+                    run(
+                        portable / "runtime/python.exe",
+                        "-I",
+                        "-B",
+                        "-u",
+                        "-X",
+                        "utf8",
+                        ROOT / "tests/desktop_navigation60.py",
+                        cwd=portable,
+                        timeout=320,
+                        label=f"navigation {width}x{height} {dwell} {rounds} {variant}",
+                    )
+        print("Signed ZIP navigation measurements finished", flush=True)
+        return
+
     run(portable / "StockRadar.exe", "--self-test-quiet")
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
@@ -255,7 +287,11 @@ def windows_test(folder, version, proof):
         "desktop_language29",
         # These replays use only synthetic records. Keep native frame and input
         # measurements in the runner log. Hardware differs across runners.
-        *(["chart_performance451", "input_performance471"] if (tests / "desktop_runtime60.py").is_file() else []),
+        *(
+            ["chart_performance451", "input_performance471"]
+            if (tests / "desktop_runtime60.py").is_file()
+            else []
+        ),
         "windows_payload45",
     ):
         if not (tests / (test + ".py")).is_file():
