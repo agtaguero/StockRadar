@@ -1,7 +1,8 @@
 """Exercise a round trip through the desktop with a synthetic 5,948-stock quote list.
 
-Eight rounds for CI. Set SR_NAV_ROUNDS=200 for a longer comparison. Recorded
-times include the next frame callback, not the time the display presents it.
+Eight rounds for CI. Set SR_NAV_ROUNDS=200 for a longer comparison. With
+SR_NAV_IDLE_MS=650 the user pauses before the next action. Idle time is not
+included in results. Times end at a frame callback before presentation.
 """
 
 import json
@@ -29,6 +30,7 @@ addEventListener('error',e=>errors.push(String(e.message)));
 addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 async function measure(action, key, row) {
+  if(DWELL) await delay(DWELL);
   await frame();
   const start=performance.now();
   await action();
@@ -120,6 +122,9 @@ def main():
     rounds = int(os.getenv("SR_NAV_ROUNDS", "8"))
     if not 2 <= rounds <= 500:
         raise ValueError("SR_NAV_ROUNDS must be in [2, 500]")
+    dwell = int(os.getenv("SR_NAV_IDLE_MS", "0"))
+    if not 0 <= dwell <= 3000:
+        raise ValueError("SR_NAV_IDLE_MS must be in [0, 3000]")
     samples = []
     original = LocalPage.javaScriptConsoleMessage
 
@@ -132,13 +137,13 @@ def main():
     with patch.object(LocalPage, "javaScriptConsoleMessage", collect):
         run(
             "navigation60",
-            SCRIPT.replace("ROUNDS", str(rounds)),
+            SCRIPT.replace("ROUNDS", str(rounds)).replace("DWELL", str(dwell)),
             prepare=offline_libraries,
             configure=configure,
-            timeout=90000 + rounds * 5000,
+            timeout=90000 + rounds * (5000 + 6 * dwell),
         )
     assert len(samples) == rounds
-    print(json.dumps(summarize(samples)))
+    print(json.dumps({"idleMs": dwell, **summarize(samples)}))
 
 
 if __name__ == "__main__":
