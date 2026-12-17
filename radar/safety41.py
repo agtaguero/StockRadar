@@ -27,7 +27,7 @@ from . import (
     trading,
 )
 
-VERSION = "5.4.0"
+VERSION = "5.5.0"
 OPTIONS = ".safe41.json"
 TIMEOUTS = (0, 5, 10, 15, 30, 60)
 PLATFORM = "amd64"

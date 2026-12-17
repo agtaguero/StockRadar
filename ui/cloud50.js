@@ -15,7 +15,7 @@
   const setupModel=(title='模型设置',cls='link')=>go('model29',title,cls,{from:'cloud50'});
   const practice=(sample=false)=>btn('lessonStart',sample?'自己选一次 · 示例':'自己选一次','btn',sample?'example':'archive');
   const help=()=>'<button type="button" class="link" data-help41 title="使用说明 (F1)">使用说明</button>';
-  const local=()=>go('quant47','本地量化对照');
+  const local=()=>go('lab55','AI 历史操盘')+go('quant47','本地量化对照');
   const tagName=m=>[m.providerName,m.model].join(' · ');
   const fen=v=>v==null?'—':n(v/100);
   const pnl=v=>v==null?'—':delta(v/100,'');

@@ -18,6 +18,7 @@ from . import (
     cycle27,
     data25,
     events29,
+    experiment55,
     facts41,
     finance28,
     focus34,
@@ -44,6 +45,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    experiment55,
     research52,
     work50,
     practice50,
@@ -138,6 +140,7 @@ class Desk:
 
     def detach(self, switch=False):
         self.desks[research52].detach()
+        self.desks[experiment55].detach()
         self.desks[work50].detach()
         self.desks[practice50].detach()
         self.desks[cloud50].detach()

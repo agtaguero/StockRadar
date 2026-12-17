@@ -201,6 +201,18 @@ def _compatible(
         from . import usage50
 
         usage.update(usage50.measured(data.get("usage")))
+        # Only the closed historical experiment requests the returned model ID.
+        # Discard arbitrary metadata and never reflect a credential.
+        resolved = data.get("model")
+        if (
+            getattr(usage, "record_model", False)
+            and isinstance(resolved, str)
+            and len(resolved) <= 128
+            and _MODEL.fullmatch(resolved)
+            and not _KEY_LIKE.search(resolved)
+            and not (config.session.secret and config.session.secret in resolved)
+        ):
+            usage["model"] = resolved
     choices = data.get("choices") if isinstance(data, dict) and "error" not in data else None
     if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
         raise RuntimeError("未收到标准 Chat Completions 回答，请核对地址和模型")

@@ -149,6 +149,11 @@ class Book:
             budget, reason = self._buy(code, prev.industry)
             if reason:
                 return execution16._reject(reason)
+            if "size" in req:
+                target = req["size"]
+                if type(target) is not int or not 1 <= target <= self.spec["maxWeight"]:
+                    return execution16._reject("拟买仓位超出授权范围")
+                budget = min(budget, self.equity * target // 100)
             limits = dict(budget=budget / 100, qty=req.get("qty"))
         else:
             if not lot:
