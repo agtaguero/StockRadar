@@ -231,14 +231,17 @@ def _direct_deb(b, path, version, item):
         deb603.abort(proc)
         raise
     updater.pending_install = proc
+    _close_after_reply(b)
+    return {}
 
+
+def _close_after_reply(b):
     def close_after_reply():
         # No new WebChannel request can start between preflight and shutdown.
         b.sensitive = False
-        win.quit()
+        b.window.quit()
 
     QTimer.singleShot(0, close_after_reply)
-    return {}
 
 
 def finish_install(updater, lock):
@@ -267,6 +270,27 @@ def finish_install(updater, lock):
     except OSError:
         QMessageBox.information(None, "观潮 · 更新已安装", "请从应用菜单重新打开观潮。")
     return 0
+
+
+def finish_gdebi(process, lock):
+    """The ordinary caller outlives GDebi. The window and database are already closed."""
+    from . import deb603
+
+    status = deb603.wait_for_gdebi(process, lock)
+    if status == 127:
+        # Some PolicyKit agents report Esc as "not authorized" instead of cancellation.
+        QMessageBox.information(
+            None,
+            "观潮 · 系统授权未完成",
+            "授权已取消或未通过。安装包已保留，可重新打开观潮重试。"
+            "若未见授权窗口，请检查桌面授权服务或换用其他系统软件安装器。",
+        )
+    elif status not in (0, 126):
+        QMessageBox.warning(
+            None,
+            "观潮 · 请核对系统安装状态",
+            "GDebi 未正常结束。安装包已保留，请在系统软件管理器核对版本。",
+        )
 
 
 def install_update(b, *, copy_command=False, external=False):
@@ -317,7 +341,10 @@ def install_update(b, *, copy_command=False, external=False):
         else:
             from . import deb603
 
-            deb603.open_installer(path)
+            updater.gdebi = deb603.open_installer(path)
+            if updater.gdebi is not None:
+                _close_after_reply(b)
+                return {}
     QTimer.singleShot(0, win.quit)
     return {}
 
@@ -445,7 +472,9 @@ def request(b, op, x):
     except (OSError, sql41.Error):
         raise ValueError("本机读写失败，请检查文件、磁盘空间和目录权限") from None
     finally:
-        b.sensitive = op == "install46" and b.window.updater.pending_install is not None
+        b.sensitive = (op == "install46" and b.window.updater.pending_install is not None) or (
+            op == "openDeb46" and b.window.updater.gdebi is not None
+        )
         if started and not b.sensitive:
             b.timer.start(5000)
         b.window.guard.touch()

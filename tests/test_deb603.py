@@ -256,7 +256,8 @@ class LinuxInstall(unittest.TestCase):
                     deb.open_installer(self.path)
             spawn.assert_not_called()
             with patch.object(deb, "trusted", side_effect=lambda p, **kw: p.name == "gnome-software"):
-                deb.open_installer(self.path)
+                self.assertIsNone(deb.open_installer(self.path))
+            spawn.return_value.wait.assert_not_called()
             self.assertEqual(
                 spawn.call_args.args[0],
                 ["/usr/bin/gnome-software", "--local-filename=" + str(self.path)],
@@ -288,7 +289,7 @@ class LinuxInstall(unittest.TestCase):
         ):
             self.assertFalse(deb.trusted(entry))
             self.assertTrue(deb.trusted_installer(entry))
-            deb.open_installer(self.path)
+            self.assertIs(deb.open_installer(self.path), spawn.return_value)
             self.assertEqual(spawn.call_args.args[0], [str(entry), str(self.path)])
             spawn.assert_called_once()
             readlink.return_value = str(target)
@@ -319,6 +320,39 @@ class LinuxInstall(unittest.TestCase):
                 self.assertFalse(deb.trusted_installer(entry))
             readlink.side_effect = OSError()
             self.assertFalse(deb.trusted_installer(entry))
+
+    def test_external_gdebi_keeps_the_caller_but_not_the_profile_lock(self):
+        for code in (0, 126, 127, None):
+            with self.subTest(code=code):
+                lock = Mock()
+                child = Mock()
+
+                def wait():
+                    lock.unlock.assert_called_once_with()
+                    if code is None:
+                        raise OSError()
+                    return code
+
+                child.wait.side_effect = wait
+                self.assertEqual(deb.wait_for_gdebi(child, lock), code)
+                child.wait.assert_called_once_with()
+                child.terminate.assert_not_called()
+
+    def test_gdebi_cancellation_can_be_reported_as_not_authorized(self):
+        for status in (0, 126, 127, 1, None):
+            with (
+                self.subTest(status=status),
+                patch.object(deb, "wait_for_gdebi", return_value=status),
+                patch.object(native41.QMessageBox, "information") as message,
+                patch.object(native41.QMessageBox, "warning") as warning,
+                patch.object(deb, "restart") as restart,
+            ):
+                native41.finish_gdebi(Mock(), Mock())
+                self.assertEqual(warning.called, status in (1, None))
+                self.assertEqual(message.called, status == 127)
+                if status == 127:
+                    self.assertIn("授权已取消或未通过", message.call_args.args[2])
+                restart.assert_not_called()
 
     def test_cancel_busy_permission_failure_no_shell_or_profile_in_request(self):
         args = self.signed()

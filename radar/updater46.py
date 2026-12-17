@@ -59,6 +59,7 @@ class Updater(QObject):
         self.dismissed = False
         self.closed = False
         self.pending_install = None
+        self.gdebi = None
         self.install_ready = False
         try:
             self.prefs = settings(self.file)
@@ -251,7 +252,7 @@ class Updater(QObject):
 
     def request(self, data):
         action = data.get("action")
-        update.require(not self.pending_install, "已请求安装，请等待观潮重新启动")
+        update.require(not self.pending_install and self.gdebi is None, "已请求安装，请等待安装完成")
         if action == "status":
             if data.get("resume") is True:
                 self.resume_deb()

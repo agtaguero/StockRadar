@@ -1373,6 +1373,8 @@ def run():
     result = app.exec()
     if window.updater.pending_install is not None:
         return native41.finish_install(window.updater, lock)
+    if window.updater.gdebi is not None:
+        native41.finish_gdebi(window.updater.gdebi, lock)
     return result
 
 

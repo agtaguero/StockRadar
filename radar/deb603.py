@@ -190,6 +190,7 @@ def trusted_installer(path):
 
 
 def open_installer(path):
+    """Return the GDebi process whose caller must outlive its authorization request."""
     # Generic DEB associations can be archive viewers. Ask a desktop installer explicitly.
     for app, option in (
         (str(GDEBI), ""),
@@ -204,10 +205,23 @@ def open_installer(path):
                 if not k.startswith(("LD_", "_PYI_", "PYTHON", "QT_"))
             }
             try:
-                subprocess.Popen(
+                process = subprocess.Popen(
                     [app, option + str(path)], env=env, cwd="/", close_fds=True, start_new_session=True
                 )
-                return
+                # GDebi execs pkexec on "Install". With no session subreaper,
+                # exiting now makes its parent PID 1 and pkexec refuses the request.
+                # Other software centres can stay open indefinitely after handoff.
+                return process if app == str(GDEBI) else None
             except OSError:
                 continue
     raise ValueError("未找到可用的软件安装器。请选择「打开文件夹」，右键用系统软件安装器打开 DEB。")
+
+
+def wait_for_gdebi(process, lock):
+    """Called after closing all profile writers. The user controls the external installer."""
+    lock.unlock()
+    try:
+        # No timeout or termination. A child may already be applying the package.
+        return process.wait()
+    except OSError:
+        return None

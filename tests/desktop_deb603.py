@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 from threading import Event
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,6 +47,69 @@ def reopen():
     with patch.object(main.Window, "show", check):
         assert main.run() == 0
     assert seen == ["demo"]
+
+
+def external():
+    """GDebi invokes pkexec later. The parent must stay alive after closing the UI."""
+    key = Ed25519PrivateKey.generate()
+    payload = b"offline test"
+    process = Mock()
+    errors = []
+    state = []
+    lock = main.HOME / "stockradar.lock"
+
+    def show(win):
+        updater = win.updater
+        raw = fixture(key, payload, False)
+        updater.doc = update.read_manifest(raw, False)
+        updater.save(enabled=False, manifest=raw)
+        path, _, _ = update.destination(main.HOME, raw, False, 0, create=True)
+        path.write_bytes(payload)
+        path.chmod(0o600)
+        updater.index, updater.phase = 0, "ready"
+        win.bridge.timer.stop()
+        SHOW(win)
+
+        def request():
+            if not win.bridge.ready or win.bridge.jobs or win.bridge.services.has_writer():
+                QTimer.singleShot(60, request)
+                return
+            result = json.loads(win.bridge.request('["openDeb46", {}]'))
+            if result or not win.bridge.sensitive:
+                errors.append(result)
+                win.quit()
+                return
+            assert "error" in json.loads(win.bridge.request('["openDeb46", {}]'))
+            state.append(win)
+
+        QTimer.singleShot(100, request)
+        QTimer.singleShot(25000, win.quit)
+
+    def launch(path):
+        assert lock.exists() and path.read_bytes() == payload
+        return process
+
+    def wait():
+        (win,) = state
+        assert not win.isVisible() and win.updater.closed
+        assert not lock.exists()
+        return 126
+
+    process.wait.side_effect = wait
+    with (
+        patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
+        patch.object(main.Window, "show", show),
+        patch.object(native41, "confirm"),
+        patch.object(deb603, "open_installer", side_effect=launch) as installer,
+        patch.object(deb603, "restart") as restart,
+        patch.object(native41.QMessageBox, "warning") as warning,
+    ):
+        assert main.run() == 0 and not errors, errors
+        installer.assert_called_once()
+        process.wait.assert_called_once_with()
+        restart.assert_not_called()
+        warning.assert_not_called()
+    print("GDebi handoff: window closed, lock released, caller alive until cancellation OK")
 
 
 def exercise(base):
@@ -188,12 +251,21 @@ await click('[data-update46=install]');
     assert steps == ["blocked", "consent", "authorize", "commit", "restart"], json.dumps(steps)
     assert child[0].wait(timeout=35) == 0
     assert not lock.exists()
-    print("DEB update: busy rejection, retry, real Qt exit, isolated dpkg, profile lock and Qt reopen OK")
+    subprocess.run([sys.executable, "-IB", __file__, "--external"], check=True, timeout=40)
+    print(
+        "DEB update: busy rejection, retry, real Qt exit, isolated dpkg, profile lock and Qt reopen OK"
+    )
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--reopen"]:
         reopen()
+    elif sys.argv[1:] == ["--external"]:
+        with tempfile.TemporaryDirectory() as temp:
+            main.HOME = Path(temp)
+            for name in ("STOCKRADAR_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+                os.environ[name] = temp
+            external()
     else:
         with tempfile.TemporaryDirectory() as temp:
             exercise(Path(temp))

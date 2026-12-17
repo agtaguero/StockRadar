@@ -1,6 +1,4 @@
-# 观潮 StockRadar 6.0.4
-
-当前为测试候选。[Linux 安装授权改进计划](docs/plan-6.0.md#v605)已登记。试用请从[最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)下载。
+# 观潮 StockRadar 6.0.5
 
 在 Windows 或 Linux 上看沪深 A 股、管理自选和持仓、收盘复盘，也可以用历史行情练习交易。可选的云端实验让大模型管理 10 万元虚拟资金，留下五个交易日的选择、成交依据和盈亏。软件不连接券商。
 
@@ -10,11 +8,11 @@
 
 **[下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)**　·　[使用手册](docs/USER-GUIDE.md)　·　[版本变化](CHANGELOG.md)　·　[报告问题](https://github.com/agtaguero/StockRadar/issues/new/choose)
 
-[V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [逐版提交与验收](docs/ROADMAP.md) · [本版安装与更新验证](docs/checks-6.0.md#release604) · [流畅性实测](docs/performance-6.0.md)
+[V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [逐版提交与验收](docs/ROADMAP.md) · [本版安装与更新验证](docs/checks-6.0.md#release605) · [流畅性实测](docs/performance-6.0.md)
 
 ## 下载与安装
 
-**Linux 更新更方便了。** 装好 6.0.4 的 DEB 后，下次点左下角版本号，选择「下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需重启电脑。[图形安装说明](packaging/LINUX.md#update)
+**Linux 安装版可在观潮内完成更新。** 先用系统软件安装器装好 6.0.5 的 DEB。下次点左下角版本号，选择「下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需终端或重启电脑。[图形安装说明](packaging/LINUX.md#update)
 
 本版包含 V5.1 至 V6.0 的全部更新，以及 Windows [个股切换、高分屏 K 线](docs/performance-6.0.md#perf601)和[分时图优化](docs/performance-6.0.md#perf602)。可定制工作台，让悬浮助手解释术语，用多因子策略和历史数据练习，比较不同模型的模拟结果。原来的[五日模拟账户和收盘复盘](docs/plan-5.0.md)继续可用。
 
@@ -22,14 +20,14 @@
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-windows-x64-Guide.pdf) |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/stockradar_6.0.4_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/stockradar_6.0.5_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-Guide.pdf) |
 
 - **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
 - **Linux**　首次安装或从 6.0.2 及更早版本升级时，退出旧版，右键 DEB，选择「打开方式 → 软件安装」并授权。若看到压缩包内容，请改选系统软件安装器。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ## 第一次打开
 
@@ -108,6 +106,6 @@
 
 [完整功能速查](docs/FEATURES.md) · [规划与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md) · [4.7.1 中文输入与股票选择](docs/plan-4.7.1.md) · [4.7 自动模拟交易](docs/plan-4.7.md) · [4.6.1 盘前行情](docs/plan-4.6.1.md)
 
-[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.4/StockRadar-6.0.4-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
+[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.5/StockRadar-6.0.5-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 
 提交问题时请附版本、系统和可以复现的步骤。请遮盖账号、股票列表和账本金额。项目源码公开可读，尚未指定项目开源许可证。第三方组件保留各自的[许可与声明](packaging/THIRD-PARTY.md)。
