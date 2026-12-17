@@ -20,12 +20,16 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "5.9.0"
+TARGET = "6.0.0"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
-BASELINE = "74039a2e5842b26d5f6d6bc7df1565140250fad5"
+BASELINES = {
+    "4.1.0": "74039a2e5842b26d5f6d6bc7df1565140250fad5",
+    "5.0.3": "e61739b174da05923c37565a9827ad2501e17202",
+}
 SOURCES = {
+    "5.0.3": "0e9aad85a6460a08244633440cd31dc75d773852f6327b1cbc326cbee93d0d43",
     "4.7.1": "a169c46222e00949ee0dee85c64dc59e0aafb8baf60d98427381f75b4396fa58",
     "4.7.0": "2fe37a78ffc34360e117d5f9aca7c633e8f85ed01d14671637992ad4c26fc681",
     "4.6.1": "0e088a1fef725df98380e1dff87242fd7321365026e77e31121333f08ab3a3ff",
@@ -45,6 +49,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
+    (5, 0): "experiments50 evidence50",
     (4, 1): "batches37 fills37",
     (3, 2): "bars32 replay32_runs replay32_rows",
     (3, 1): "schedule31",
@@ -85,15 +90,15 @@ def unpack(releases, version, folder, baseline=False):
         folder.mkdir(parents=True)
         path = folder / "prior.tar.gz"
         check(
-            version == "4.1.0"
+            version in BASELINES
             and subprocess.check_output(
-                ["git", "rev-parse", "v4.1.0^{commit}"], cwd=ROOT, text=True
+                ["git", "rev-parse", "v"+version+"^{commit}"], cwd=ROOT, text=True
             ).strip()
-            == BASELINE,
+            == BASELINES[version],
             "基线标签不符",
         )
         subprocess.run(
-            ["git", "archive", "--format=tar.gz", "--prefix=StockRadar/", "--output", path, BASELINE],
+            ["git", "archive", "--format=tar.gz", "--prefix=StockRadar/", "--output", path, BASELINES[version]],
             cwd=ROOT,
             check=True,
         )
@@ -251,6 +256,13 @@ def seed(core, version):
         preview = ledger.request("sample37", {})
         ledger.request("commit37", dict(confirm=True, token=preview["token"]))
         check(account37.codes(db) == {"002463"}, "原账本未清仓样例不符")
+    if version >= (5, 0):
+        from radar import audit50, example50
+
+        # Use the prior app's offline five-day case. No live account, network,
+        # authorization, or test credential is necessary to seed an old book.
+        ledger, _ = example50._build()
+        audit50.save(db, ledger)
 
 
 def use_core(version, prepare):
@@ -412,6 +424,12 @@ def launch(exe, home):
 
 def check_archives(database, version, before, after, started, ended):
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        if version >= (5, 0):
+            status, raw = db.execute("SELECT status,body FROM experiments50").fetchone()
+            ledger = json.loads(raw)
+            check(status == "finished" and len(ledger["daily"]) == 5, "五日实验未完整保留")
+            check(ledger["weekly"] and len(ledger["book"]["trades"]) == 4, "周报或成交不完整")
+            check(all(t["evidence"] for t in ledger["book"]["trades"]), "云端模拟成交依据丢失")
         pref = db.execute("SELECT value FROM prefs17 WHERE key='schedule31'").fetchone()
         if version >= (3, 1):
             check(pref and json.loads(pref[0]) == PREFS31, "自动维护偏好未保留")
@@ -504,6 +522,7 @@ def upgrade(args, release, folder, exe):
     extra = set(
         "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
     )
+    extra.update("market52 strategy54 runs54 follows54 experiments55 contests56 runs57 shortlist58 scenarios59 frames59 drills59 day59".split())
     missing = (tables | extra) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
     check_archives(database, version, before, after, started, ended)
@@ -530,7 +549,7 @@ def main():
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
-    parser.add_argument("--baseline", action="store_true", help="仅检查已固定提交的仓库 v4.1.0 基线")
+    parser.add_argument("--baseline", action="store_true", help="检查已固定提交的 v4.1.0 和 v5.0.3 基线")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
         root = Path(temp).resolve()
@@ -543,7 +562,7 @@ def main():
             subprocess.run(["dpkg-deb", "-x", deb, root / "debian"], check=True)
             exe = root / "debian/opt/stockradar/StockRadar"
         print(f"升级目标 {exe or args.source}", flush=True)
-        for release in ["4.1.0"] if args.baseline else SOURCES:
+        for release in BASELINES if args.baseline else SOURCES:
             upgrade(args, release, root / release, exe)
 
 

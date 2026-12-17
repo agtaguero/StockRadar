@@ -36,6 +36,9 @@ OPS = {
     "checkUrl41",
     "install46",
     "copyApt46",
+    "exportSync60",
+    "previewSync60",
+    "applySync60",
 }
 
 
@@ -184,9 +187,13 @@ def install_update(b, *, copy_command=False):
             win,
             "安装观潮 " + version,
             "请先备份所需资料。确认后将再次核验文件，打开系统安装程序并退出观潮。\n"
-            + ("Windows 可能显示未知发布者，请确认文件来源。" if host45.WINDOWS
-               else "请按系统提示完成安装。若系统未关联 DEB，可先取消，再选择「复制安装命令」。")
-            + "\n\n" + path.name,
+            + (
+                "Windows 可能显示未知发布者，请确认文件来源。"
+                if host45.WINDOWS
+                else "请按系统提示完成安装。若系统未关联 DEB，可先取消，再选择「复制安装命令」。"
+            )
+            + "\n\n"
+            + path.name,
         )
     guard = nullcontext()
     if host45.WINDOWS:
@@ -220,6 +227,8 @@ def _action(b, op, x):
     win = b.window
     mode = c.mode
     label = "联网" if mode == "live" else "演示"
+    if op in ("exportSync60", "previewSync60", "applySync60"):
+        return _sync(b, op, x, label)
     if op == "vault41":
         return safety41.summary(b)
     if op in ("install46", "copyApt46"):
@@ -308,7 +317,8 @@ def _action(b, op, x):
             win,
             "选择观潮安装包或版本清单",
             "",
-            "Windows 发行文件 (*.exe *.zip *.json)" if host45.WINDOWS
+            "Windows 发行文件 (*.exe *.zip *.json)"
+            if host45.WINDOWS
             else "观潮发行文件 (*.deb *.json *.zip *.exe)",
         )
         if not path:
@@ -377,6 +387,9 @@ class Guard(QObject):
         from . import companion51
 
         companion51.clear(win)
+        if getattr(b, "console60", None) and b.console60.preview is not None:
+            b.console60.clear()
+            b.send(discarded60=True)
         win.view.hide()
         b.timer.stop()
         b.plus.detach(True)
@@ -390,3 +403,73 @@ class Guard(QObject):
         b.timer.start(5000)
         win.view.show()
         win.view.setFocus()
+
+
+def _sync(b, op, x, label):
+    from . import cockpit35, exchange60, merge60, timing
+
+    c, win, desk = b.core, b.window, b.console60
+    mode, home = c.mode, c.home
+    if op == "exportSync60":
+        selected = x.get("selected")
+        notes = x.get("notes", False)
+        items = exchange60._chosen(selected, notes)
+        labels = "、".join(exchange60.LABELS[i] for i in items)
+        if notes:
+            labels += "（含自选备注）"
+        confirm(
+            win,
+            "导出加密同步文件",
+            f"从{label}库导出{labels}。\n文件只应交给自己的设备。请妥善保管独立密码。",
+        )
+        name = f"StockRadar-{mode}-{timing.now():%Y%m%d-%H%M%S}.srsync"
+        path = file_name(win, "另存加密同步文件", name, exchange60.SUFFIX)
+        password = new_password(win, "设置同步文件密码")
+        return progress(
+            win, "正在加密所选资料", lambda: exchange60.export(home, mode, path, password, items, notes)
+        )
+    if op == "previewSync60":
+        path, _ = QFileDialog.getOpenFileName(
+            win, "选择自己导出的同步文件", "", "加密同步文件 (*.srsync)"
+        )
+        if not path:
+            raise Cancel
+        password = answer(win, "请输入同步文件的独立密码。")
+        draft = progress(
+            win, "正在解密并核对差异，不修改本机", lambda: merge60.preview(home, mode, path, password)
+        )
+        desk.clear()
+        desk.preview = draft
+        return desk.request("exchangePage60", dict(token=draft.token))
+    if not desk.preview:
+        raise ValueError(merge60.EXPIRED)
+    preview = desk.preview
+    preview.verify(mode, x.get("token"))
+    summary = preview.summary()
+    if (
+        not summary["selected"]
+        or x.get("selected") != summary["selected"]
+        or x.get("confirm") is not True
+    ):
+        raise ValueError("请核对所选资料的数量")
+    _quiescent(b)
+    lines = "、".join(f"{exchange60.LABELS[k]} {n} 项" for k, n in summary["parts"].items())
+    confirm(
+        win,
+        "将所选资料合并到" + label + "库",
+        f"{lines}。其中有 {summary['replace']} 项冲突或同名。\n"
+        "将先保存本机安全副本，再写入选中的项目。勾选的冲突使用文件版本，同名策略另存。没有勾选的资料不会改变。确认继续？",
+    )
+    _quiescent(b)
+    now = timing.now()
+    stamp = cockpit35.day_of(c, now) + " " + str(now.time())[:8]
+    saved = progress(
+        win, "正在备份，复核差异并合并", lambda: preview.apply(home, mode, x.get("token"), stamp)
+    )
+    desk.clear()
+    c.revision15 += 1
+    if "watch" in summary["parts"] or "positions" in summary["parts"]:
+        b.capture_pool(timing.now(), notify=False)
+    b.frames.reset()
+    b.send(state=b.snapshot(), merged60=True)
+    return dict(saved, message=f"已合并 {saved['selected']} 项，原资料保存在本机安全副本中")

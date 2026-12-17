@@ -102,9 +102,16 @@ with ExitStack() as stack:
         r"""
 const state=()=>RadarUI.state(), size=state().quotes.length, last=()=>state().quotes.at(-1);
 check(state().scoreStatus?.remaining===size&&!state().signals.length&&!state().picks.length,'initial ranking');
+await click('[data-w51=tab][data-id="activity.ideas"]');
+await until(()=>visible().includes('核对经典评分'),'progress in visible ranking tab');
+await click('[data-w51=tab][data-id="activity.rule"]');
+await until(()=>q('#home-rule-search')?.getClientRects().length,'monitor tab');
 const f=q('#home-rule-search');f.focus();field('#home-rule-search','合成测试43');
-check(q('[data-choose-home]')&&visible().includes('核对经典评分'),'input before score');
+check(q('[data-choose-home]')?.getClientRects().length&&state().scoreStatus?.remaining,'input before score');
 await shot('pending');
+// The shared screenshot helper blurs the field to suppress the blinking caret.
+f.focus({preventScroll:true});
+f.setSelectionRange(2,4);
 console.info('fixture50 input');
 await until(()=>state().signals.length===2*size&&!state().scoreStatus,'complete ranking');
 check(state().picks.length>0&&state().quotes.length===size,'all picks');
@@ -112,7 +119,8 @@ console.info('fixture50 partial');
 await until(()=>last().price===10.22,'last-row update');
 console.info('fixture50 interrupted');
 await until(()=>last().price===10.24,'recover after lost reference');
-check(q('#home-rule-search')===f&&f.value==='合成测试43','field intact');
+check(document.activeElement===f&&q('#home-rule-search')===f&&f.value==='合成测试43','field intact');
+check(f.selectionStart===2&&f.selectionEnd===4,'selection intact');
 await shot('recovered');
 console.info('fixture50 stale');
 await until(()=>state().stale===size&&last().quality==='已过期'&&!state().signals.length,'quote expiry');

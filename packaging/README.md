@@ -1,4 +1,4 @@
-# 构建和验证 StockRadar 5.9.0 · Linux x86-64 与 Windows x64
+# 构建和验证 StockRadar 6.0.0 · Linux x86-64 与 Windows x64
 
 两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
 
@@ -11,7 +11,7 @@
 ```sh
 export PYTHON=python3.12
 cache=../windows-cache
-out=../releases/5.9.0-windows-x64
+out=../releases/6.0.0-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
@@ -73,13 +73,13 @@ python3.12 -m venv .venv
 PYTHON=.venv/bin/python bash packaging/build-linux.sh
 ```
 
-默认输出到 `../releases/5.9.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/5.9.0-rebuild`。相对路径以项目根目录为准。
+默认输出到 `../releases/6.0.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/6.0.0-rebuild`。相对路径以项目根目录为准。
 
 | 文件 | 内容 |
 | --- | --- |
-| `StockRadar-5.9.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
-| `stockradar_5.9.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
-| `StockRadar-5.9.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
+| `StockRadar-6.0.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
+| `stockradar_6.0.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
+| `StockRadar-6.0.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
 | `SHA256SUMS` | 上述三个文件的 SHA-256 校验值 |
 
 脚本把列出的文件复制到空目录并从该副本构建两个程序包。若构建用 CPython 在 `ssl.py` 旁提供 `codex-rejected-cas.pem`，PyInstaller 会将该拒绝列表随包放到 `_internal/`。脚本对实际可执行文件运行 `--check-https`、`--check-guide` 和 `--check-security`。离线检查默认 SSL 上下文和证书验证设置、手册章节和页面覆盖，并在独立临时库导入示例 XLSX、加密、修改密码和迁移恢复，失败即停止。项目内的虚拟环境、数据库、编译缓存、日志和旧发行包不会打包。添加新目录、资源类型或依赖时，请同步检查脚本中的文件清单、PyInstaller 配置、系统依赖及许可。
@@ -100,11 +100,11 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ## 跨版验证
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 5.9.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0、4.5.1、4.6.0、4.6.1、4.7.0 和 4.7.1 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 6.0.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0、4.5.1、4.6.0、4.6.1、4.7.0、4.7.1 和 5.0.3 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 
-## 5.9.0 工作台与云端操盘验证
+## 6.0.0 工作台与云端操盘验证
 
 在 Linux 的项目根目录用隔离的 Python 3.12 环境运行。首先执行 `bash packaging/ci-linux.sh test` 和 `bash packaging/ci-linux.sh desktop`，或为这两条命令指定 `PYTHON` 和 `RUFF`。前者包含临时回环 TLS 服务、测试证书与模拟回答，后者用两种窗口尺寸操作工作台、模拟操盘、历史训练和旧版流程。需允许临时本机端口、当前用户的 Qt WebEngine 子进程和临时文件。
 
@@ -143,6 +143,18 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 
 可将发行目录作为位置参数。仅需要联网验证时，给第一个脚本追加 `--close YYYY-MM-DD`，在客户端显示「上次收盘」的盘前或休市时段指定最近一次已收盘的交易日，核对默认股票和指数的报价、时间及确认日线。第二个可加 `--sample`，仅用合成的 600036 期初账本验证默认排除、授权加入及加密后台的公开行情积累。另加 `--minutes` 会验证当日分钟条数和收盘集合竞价。均不发送手机消息。测试结果取决于行情源、日历与当地网络。
 
+## 首页示例与研究功能验收
+
+在项目根目录用新的临时目录设置 SR_SHOTS，指定 SR_TEST_WIDTH=1440、SR_TEST_HEIGHT=960、QT_QPA_PLATFORM=offscreen 和 PYTHONPATH=. ，再运行 `python -B tests/capture_showcase60.py`。只使用独立的合成演示库。逐图检查内容，确认无个人数据或错误提示，去掉 demo60- 前缀后放入 docs/images。请勿把日志、临时库和整批截图一起提交。
+
+在同一 Python 环境可运行 `tests/scale52.py`、`tests/scale57.py` 和 `tests/scale59.py`，分别测试大股票池的历史体检与因子筛选、滚动验证、收盘复盘和训练翻页。用 `tests/ablation57.py` 比较简化树与岭回归。数据为合成样本，不能用来证明收益。两套桌面脚本新增的历史实验和同场对照均无需真实 API 密钥。
+
+### 跨系统资料往返
+
+两端各自的单元测试包含三次独立打开资料库的加密往返。核对两个实际包时，可在同一个空白测试目录先在 Linux 运行 `tests/test_portability60.py start 目录`，在 Windows 用包内解释器运行 `relay 目录`，最后回 Linux 运行 `finish 目录`。交换顺序再测一轮，换用另一空目录。Windows 从应用目录执行时用 `launch.prepare()`，将标签对应的 tests 目录加入模块搜索路径，再用 runpy 执行 test_portability60。具体调用方式见 `tests/windows_release46.py` 的桌面检查。
+
+这个脚本只用于生成的教学样本。测试口令是公开常量，目录中只能放脚本生成的两个文件。检查中文备注、已有股票、冲突选择、持仓数量、策略指纹、备份以及本机的遮挡设置，禁止使用自己的资料或口令。
+
 ## 可选的图文版手册
 
 桌面程序直接读取随包的 `docs/USER-GUIDE.md`，F1 和离线搜索不需要印刷工具。单独生成 PDF 时，在项目根目录使用新的临时截图目录，用构建环境运行离屏桌面，另用安装了 PyMuPDF、fontTools、Inkscape 和 Noto Sans CJK 的环境生成文件。验证版本为 PyMuPDF 1.26.6、fontTools 4.61.1。请勿把私人截图替换进示例目录。
@@ -151,7 +163,7 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 export SR_SHOTS="$(mktemp -d)"
 QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
   .venv/bin/python -B tests/capture_guide41.py
-python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/5.9.0/StockRadar-5.9.0-Guide.pdf
+python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.0.0/StockRadar-6.0.0-Guide.pdf
 ```
 
 两端均须用当前版本、独立资料目录和 1024 × 720 窗口。截图脚本关闭自动更新，用合成数据和内置教学案例填充页面，检查没有调用行情及模型接口。每个系统分别核对 55 张插图，不能混用。变更章节顺序时一起核对截图编号和封面入口。
@@ -161,7 +173,7 @@ python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/5.9.0/StockRadar-5.9
 
 ## GitHub 与本机自动测试
 
-工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。离线回归可以在完整克隆中执行，需保留 v4.1.0 标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
+工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。离线回归可以在完整克隆中执行，需保留 v4.1.0 和 v5.0.3 标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
 
 ```sh
 export PYTHON="$PWD/.venv/bin/python"
@@ -171,7 +183,7 @@ bash packaging/ci-linux.sh desktop
 bash packaging/ci-linux.sh build
 ```
 
-test 核查 Python、JS、单元测试和固定提交的 4.1.0 数据升级。desktop 用两种窗口尺寸检查页面、F1、监测、积累、签名和加密交互。build 在临时目录重新构建并实际启动两个版本，运行 DEB 用户流程、独立进程及升级回归。所有测试只使用临时资料和一次性测试密钥。
+test 核查 Python、JS、单元测试和固定提交的 4.1.0、5.0.3 数据升级。desktop 用两种窗口尺寸检查页面、F1、监测、积累、签名和加密交互。build 在临时目录重新构建并实际启动两个版本，运行 DEB 用户流程、独立进程及升级回归。所有测试只使用临时资料和一次性测试密钥。
 
 额外压力测试可运行 `PYTHONPATH=. "$PYTHON" -B tests/scale44.py`。从合成源逐分钟回放跨国庆的 20 个交易日及 30 只股票，关闭外网连接，检查备用源、断报期间重启、恢复、投递和每日收盘快照。此项不代替真实交易日观察。
 
@@ -183,7 +195,7 @@ test 核查 Python、JS、单元测试和固定提交的 4.1.0 数据升级。de
 4. 同一目录重复签名会停止。已公开版本不得覆盖。请在空目录重建新版本，再按[正式发布流程](../docs/RELEASING.md)完成标签、附件和公开回读。
 
 ```sh
-out=../releases/5.9.0
+out=../releases/6.0.0
 "$PYTHON" packaging/release.py sign "$out" --key "$STOCKRADAR_SIGNING_KEY"
 "$PYTHON" packaging/release.py verify "$out"
 ```

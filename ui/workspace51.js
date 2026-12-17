@@ -139,13 +139,14 @@
  ],
  [
   "系统设置",
-  "tools vault41",
+  "runtime60 tools vault41",
   "把导入、备份、加密迁移和诊断放在同一处。"
  ]
 ];
   const within=['home','market50','profile50','wallet','review50','ideas50','assistant','settings'];
   const context=Object.fromEntries(destinations.map(([,keys,desc],i)=>[within[i],{keys:keys.split(' '),desc}]));
   const hints={
+    runtime60:'查看运行中的任务、关窗行为，或在两台电脑间选择性同步',
     arena56:'让多个云模型和固定策略使用相同的虚拟账户条件对比',
     habits59:'分开看交割单、日志或虚拟成交，核对费用、计划和习惯',
     challenge59:'从已完成的实验重新决策，交卷后对照原有账户',
@@ -180,6 +181,7 @@
     [/选股|筛选|找股票|挑股票|选股票/,'language29 rules21 select multi'],
     [/盈亏|挣了|赚了|亏了|我的股票/,'wallet account37 review50'],
     [/怎么看盘|实时|行情在哪|行情报价/,'market50'],
+    [/后台任务|运行情况|任务管理|选择性同步|换机|同步文件|托盘|关窗/,"runtime60"],
     [/交易行为|执行偏差|亏损后|复盘习惯|对账|反事实/,'habits59'],
     [/实验练习|同场练习|实验对照|训练|重练/,'challenge59'],
     [/试买|练习|练手|盲盘|学炒股/,'replay23 paper16'],
@@ -465,6 +467,21 @@
   });
   const reset=()=>{epoch++;draft=dragging=null;pins=[];window.Guide51?.reset();};
   window.addEventListener('resize',arrange);
-  window.Workspace51={match,groups,context,preferences,save,directory,refreshPins,related,
+  const describeLayout=p=>{
+    const w={...preset(),...p.workspace51},pages=api().pages();
+    const list=ids=>ids.map(k=>!k?'空':Object.hasOwn(pages,k)?pages[k]:k).join('、')||'无';
+    const option={watch:'我的自选',position:'持仓概览',rule:'监测动态',ideas:'每日推荐'};
+    const active=w.order.filter(k=>!w.hidden.includes(k)).map(k=>labels[k]).join('、');
+    return [
+      ['首页',pages[p.home]],['布局',layouts[w.layout]?.[0]||'自定义'],['显示顺序',active],
+      ['按时段切换',w.auto?'开':'关'],['自选与持仓',option[w.tabs?.mine]||'默认'],
+      ['监测与推荐',option[w.tabs?.activity]||'默认'],['助手入口',w.assistant?'开':'关'],
+      ['显示常用',w.showPins?'是':'否'],['我的常用',list(p.pins)],['快捷入口',list(p.quick)],
+      ['查找快捷键',p.finder==='off'?'关':'Ctrl + '+p.finder.toUpperCase()],
+      ['导航',{daily:'工作台',pinned:'常用',all:'全部功能'}[p.nav]],
+      ['紧凑显示',p.compact?'开':'关'],['常用优先',p.prioritize?'是':'否']
+    ];
+  };
+  window.Workspace51={match,groups,context,preferences,save,directory,refreshPins,related,describeLayout,
     homeShell,arrange,pulse,focus,reset,customize,update,hints,link};
 })();

@@ -4,7 +4,6 @@ import json
 import os
 import secrets
 import threading
-import time
 
 from . import blind55, execution16, log54, model29, modelprofile50, point52, strategy54, timing, trial55
 
@@ -268,7 +267,7 @@ class Desk:
     def home(self):
         db = self.b.core.db.connection
         default = point52.defaults(self.b.core)
-        if self.ticket and time.monotonic() >= self.ticket[1]:
+        if self.ticket and timing.preview_expired(self.ticket[1]):
             self.ticket = self.prepared = None
             self.issue = "预览已过期，请重新核对当时数据"
         return dict(
@@ -347,7 +346,7 @@ class Desk:
             not ticket
             or not world
             or x.get("ticket") != ticket[0]
-            or time.monotonic() >= ticket[1]
+            or timing.preview_expired(ticket[1])
             or self.owner is not self.b.core.db
             or x.get("confirm") is not True
         ):
@@ -437,7 +436,7 @@ class Desk:
                 self.issue = "已停止预览" if token.is_set() else str(value)[:220]
         elif name == PREVIEW:
             self.prepared, preview = value
-            self.ticket = (secrets.token_urlsafe(24), time.monotonic() + TTL)
+            self.ticket = (secrets.token_urlsafe(24), timing.preview_window(TTL))
             self.pending = dict(
                 preview, ticket=self.ticket[0], profile=self.selected.meta if self.selected else None
             )

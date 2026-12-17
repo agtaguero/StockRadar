@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "5.9.0"
+VERSION = "6.0.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -22,6 +22,24 @@ EXTRA = "rights42 coverage43 gaps43 delivery43 quality44 broker37 channels34 eng
 TABLES = set(
     "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
 )
+TABLES.update("market52 strategy54 runs54 follows54 experiments55 contests56 runs57 shortlist58 scenarios59 frames59 drills59 day59".split())
+MODULES60 = """
+behavior59 blind55 book54 companion51 contest56 day59 drill59 evidence58 exchange60 experiment55 expr54
+factors53 learning57 log54 merge60 point52 research52 runtime60 shortlist58 strategy54 study59 trial55
+""".split()
+VIEWS60 = """
+arena56 evidence58 factors53 guide51 lab55 learn57 ledger54 research52 runtime60 strategy54 study59
+workspace51
+""".split()
+STYLES60 = """
+evidence58 lab55 research52 runtime60 strategy54 study59 workspace51
+""".split()
+TESTS60 = """
+ablation57 desktop_arena56 desktop_evidence58 desktop_factors53 desktop_lab55 desktop_learn57
+desktop_research52 desktop_runtime60 desktop_strategy54 desktop_study59 desktop_workspace51 scale52
+scale57 scale59 test_contest56 test_evidence58 test_exchange60 test_experiment55 test_factors53
+test_learning57 test_point52 test_portability60 test_runtime60 test_strategy54 test_study59 test_workspace51
+""".split()
 MODULES50 = """
 annual50 audit50 basket50 batchtrial50 board50 closeplan50 cloud50 contrast50 daily50 depth50 dossier50 entries50 evaluate50 example50 picklesson50
 expand50 feedback50 flow50 frames50 holding50 ideas50 impact50 initials50 lessons50 levels50 listings50 liveflow50 lots50 market50
@@ -120,6 +138,13 @@ def check_files(folder, temp):
         "docs/plan-4.7.md",
         "docs/plan-4.7.1.md",
         "docs/plan-5.0.md",
+        "docs/plan-6.0.md",
+        "docs/checks-6.0.md",
+        "docs/validation-57.md",
+        *(f"radar/{name}.py" for name in MODULES60),
+        *(f"ui/{name}.js" for name in VIEWS60),
+        *(f"ui/{name}.css" for name in STYLES60),
+        *(f"tests/{name}.py" for name in TESTS60),
         "ui/cloud50.css",
         "ui/work50.css",
         *(f"radar/{name}.py" for name in MODULES50),
@@ -147,6 +172,9 @@ def check_files(folder, temp):
         "tests/opening_samples461.py",
         "docs/RELEASING.md",
         "docs/images/overview.png",
+        "docs/images/assistant.png",
+        "docs/images/tools.png",
+        "tests/capture_showcase60.py",
         "docs/images/picker.png",
         "docs/images/ideas.png",
         "docs/images/practice.png",

@@ -492,6 +492,8 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         directoryDay=frame.get("date", "") if same else "",
         target=target,
     )
+    if getattr(collected, "gap", "") and scope["candidateFlows"] < scope["candidateCount"]:
+        scope["flowGap"] = collected.gap
     r = dict(
         day=day,
         created=stamp(timing.now()),

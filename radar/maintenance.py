@@ -338,6 +338,13 @@ def _save(database, mode, folder, kind, stamp):
         return backup
 
 
+def safety_copy(home, mode):
+    """Mandatory local rollback point. Never dispatch this copy to an external directory."""
+    database = _database(home, mode)
+    with _LOCK:
+        return _save(database, mode, _folder(database, mode, create=True), "safety", _clock())
+
+
 def create_backup(home, mode, *, daily=False, keep=7, now=None):
     """Return the new Path, or None if today's automatic backup already exists."""
     from . import portable41

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in a clean checkout with the pinned 4.1.0 baseline tag and an isolated Python 3.12 installation.
+# Run with the pinned 4.1.0 and 5.0.3 baseline tags and an isolated Python 3.12 installation.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. QT_QPA_PLATFORM=offscreen
@@ -19,7 +19,7 @@ case "${1:-test}" in
       for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 \
           manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 planning50 pool50 example50 picklesson50 repeat50 dailysetup50 \
           history50 ideas50 faults50 ratings50 dense50 practice50 basket50 press50 return50 runtime50 preview50 expand50 personal50 \
-          marks50 switch50 listprices50 entries50 replay23 language29 workspace51 research52 factors53 strategy54 lab55 arena56 learn57 evidence58 study59; do
+          marks50 switch50 listprices50 entries50 replay23 language29 workspace51 research52 factors53 strategy54 lab55 arena56 learn57 evidence58 study59 runtime60; do
         "$python" -B "tests/desktop_${page}.py"
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py

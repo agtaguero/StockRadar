@@ -29,6 +29,8 @@ class Desk:
     def detach(self):
         if self.token is not None:
             self.token.set()
+            if self.b.jobs.get(self.active) is self.token:
+                del self.b.jobs[self.active]
         self.owner = self.token = self.last = self.game = None
         self.active = self.progress = ""
         self.issues.clear()

@@ -4,6 +4,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,6 +110,15 @@ def runner_file_owner():
         kernel.CloseHandle(token)
 
 
+def recent_suites(tests, kind):
+    """Shared 5.0–6.0 tests, excluding older patch numbers like chart451."""
+    return [
+        module.stem
+        for module in sorted(tests.glob(kind + "_*.py"))
+        if re.search(r"(?<!\d)(5[0-9]|60)$", module.stem)
+    ]
+
+
 def run_units(tests, installed, run):
     """Each windows_suite45 invocation creates a private STOCKRADAR_HOME. Keep UI tests serial."""
     if not (tests / "test_update46.py").is_file():
@@ -121,7 +131,7 @@ def run_units(tests, installed, run):
             for name in ("test_opening461", "test_quant47", "test_input471")
             if (tests / (name + ".py")).is_file()
         ),
-        *(module.stem for module in sorted(tests.glob("test_*50.py"))),
+        *recent_suites(tests, "test"),
         *(["test_replay23", "test_language29"] if (tests / "test_cloud50.py").is_file() else []),
     ]
     # Bound each process separately. A single timeout for the entire growing suite
@@ -240,9 +250,12 @@ def windows_test(folder, version, proof):
         "desktop_opening461",
         "desktop_quant47",
         "desktop_input471",
-        *(module.stem for module in sorted(tests.glob("desktop_*50.py"))),
+        *recent_suites(tests, "desktop"),
         "desktop_replay23",
         "desktop_language29",
+        # These replays use only synthetic records. Keep native frame and input
+        # measurements in the runner log. Hardware differs across runners.
+        *(["chart_performance451", "input_performance471"] if (tests / "desktop_runtime60.py").is_file() else []),
         "windows_payload45",
     ):
         if not (tests / (test + ".py")).is_file():
@@ -264,6 +277,7 @@ def windows_test(folder, version, proof):
             code,
             *args,
             cwd=installed,
+            timeout=360 if "_performance" in test else 180,
         )
     print("Windows x64 release OK", version, flush=True)
 

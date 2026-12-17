@@ -18,7 +18,7 @@
     [/超额|沪深\s*300/,'把同段时间的组合收益率减去基准收益率，就能看到相对表现。基准为负时，跑赢基准仍可能亏钱。','review50']
   ];
   let root,launch,pinned=null,messages=[],float=false,standalone='',prior='',drag,version=0;
-  const isolated=()=>['replay23','paper16'].includes(api().here());
+  const isolated=()=>['replay23','paper16','challenge59'].includes(api().here());
   const title=()=>api().pages()[api().here()]||'研究工具';
   function context(){
     if(isolated())return {page:api().here(),title:title()+' · 仅概念与规则'};

@@ -44,6 +44,9 @@ def prepare(path):
                 lambda _: None,
             )
             report["created"] = str(t)
+            if day == "2026-12-11":
+                report["online"] = True
+                report["coverage"]["flowGap"] = "http502"
             assert len(report["groups"]["short"]["picks"]) == len(prices)
             daily50.record(db, report, quotes)
         for code in (S, P):
@@ -81,6 +84,8 @@ with ExitStack() as stack:
         "ideas50",
         r"""
 await open('ideas50');
+check(visible().includes('HTTP 502')&&visible().includes('不能按零计算')&&
+      visible().includes('核对资金流向'),'unavailable candidate flows');
 const latest=()=>q('#ideaTape50')?.innerText||'';
 await until(()=>latest().includes('可比 2 / 2'), 'Friday selections on Monday');
 check(latest().includes('10.21')&&latest().includes('10:12:20'),'price and timestamp');

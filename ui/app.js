@@ -65,7 +65,7 @@
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',tools51:'找工具',
     coverage52:'历史数据体检',factor53:'多因子策略库',strategy54:'我的策略',lab55:'AI 历史操盘',arena56:'同场对照',
-    learn57:'机器学习与组合',challenge59:'实验对照练习',habits59:'交易行为复盘'};
+    learn57:'机器学习与组合',challenge59:'实验对照练习',habits59:'交易行为复盘',runtime60:'运行与换机'};
   const extensions={
     ...window.Studio.pages,
     ledger32:{page:'ledger32Page',enter:'enterLedger32',receive:'receiveLedger32',reset:'resetLedger32'},
@@ -310,7 +310,7 @@
   let allPages41=false;
   let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
   function navParent(k) {
-    if(['tools51','coverage52','factor53','strategy54','lab55','arena56','learn57','challenge59','habits59'].includes(k))return k;
+    if(['tools51','coverage52','factor53','strategy54','lab55','arena56','learn57','challenge59','habits59','runtime60'].includes(k))return k;
     if(k==='model29')return modelOrigin||'ai29';
     if(secondaryTitles[k])return 'formula26';
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
@@ -351,7 +351,7 @@
     }
     const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.9.0</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.0.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
@@ -987,6 +987,7 @@
  <div class="stack" style="align-content:start">
  ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'模拟行情'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
  <p class="help">联网库与模拟库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ <div class="line"><h3>后台任务与多台电脑</h3>${btn('nav','运行与换机','btn','settings','runtime60')}</div>
  <div class="line"><h3>密码、备份与快捷键</h3>${btn('nav','安全与偏好','btn','vault41','vault41')}</div>
  ${(D.health41||[]).filter(r=>!r.ok).map(r=>warn(esc(r.name+' · '+r.item))).join('')}
  <div class="line"><h3>收盘后归档</h3>${btn('nav','自动维护','btn','schedule31','schedule31')}</div>
@@ -999,7 +1000,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.9.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.0.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1640,6 +1641,10 @@
   });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;
+    if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!e.isComposing&&e.key.toLowerCase()==='b'&&
+       !e.target.closest?.('input,textarea,select,[contenteditable]')&&!$('overlay').firstChild&&!document.querySelector('dialog[open]')){
+      e.preventDefault();if(page!=='runtime60')navigate('runtime60');return;
+    }
     if(page==='profile50'&&e.key==='ArrowLeft'&&e.altKey&&!e.isComposing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
         !e.target.closest?.('input,select,textarea,[contenteditable],[role=slider]')&&
         !$('overlay').firstChild&&!document.querySelector('dialog[open]')&&$('main').querySelector('.w50-back')){

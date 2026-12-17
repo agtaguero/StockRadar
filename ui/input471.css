@@ -35,7 +35,8 @@
   border: 1px solid #36527c;
   border-radius: 9px;
   background: #131f31;
-  box-shadow: 0 9px 28px #040b17aa;
+  contain: layout paint;
+  box-shadow: 0 3px 8px #0004;
 }
 .stock-menu [role=listbox] { overflow-y: auto; overscroll-behavior: contain }
 .stock-menu [role=option], .stock-pages {

@@ -4,7 +4,6 @@ import json
 import secrets
 import statistics
 import threading
-import time
 from dataclasses import replace
 
 from . import (
@@ -485,7 +484,7 @@ class Desk:
     def home(self):
         db = self.b.core.db.connection
         data = point52.defaults(self.b.core)
-        if self.ticket and time.monotonic() >= self.ticket[1]:
+        if self.ticket and timing.preview_expired(self.ticket[1]):
             self.discard()
             self.issue = "预览已过期，请重新核对"
         return dict(
@@ -552,7 +551,7 @@ class Desk:
             if (
                 not ticket
                 or ticket[0] != x.get("ticket")
-                or time.monotonic() >= ticket[1]
+                or timing.preview_expired(ticket[1])
                 or self.owner is not b.core.db
                 or x.get("confirm") is not True
                 or not preview["allowed"]
@@ -612,6 +611,6 @@ class Desk:
             self.discard()
         elif name == PREVIEW:
             self.prepared, self.preview = value
-            self.ticket = (secrets.token_urlsafe(24), time.monotonic() + lab.TTL)
+            self.ticket = (secrets.token_urlsafe(24), timing.preview_window(lab.TTL))
             self.preview["ticket"] = self.ticket[0]
         b.send(contestReady56=name, jobs=list(b.jobs))

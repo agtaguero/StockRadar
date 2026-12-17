@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from . import local20, modelprofile50, transport29
+from . import local20, modelprofile50, timing, transport29
 
 JOB = "modelTest29"
 PAPER_JOB = "paperModelTest50"
@@ -470,7 +470,7 @@ class _Profile:
                 raise ValueError("已有测试进行中")
             config = self.prepare()
             ticket = secrets.token_urlsafe(24)
-            self._pending = (ticket, time.monotonic() + 120, config)
+            self._pending = (ticket, timing.preview_window(120), config)
             return dict(ticket=ticket, system=_TEST_SYSTEM, user=_TEST_USER, **self.snapshot())
         elif op == "testModel29":
             pending, self._pending = self._pending, None
@@ -478,7 +478,7 @@ class _Profile:
                 not pending
                 or x.get("confirm") is not True
                 or x.get("ticket") != pending[0]
-                or time.monotonic() >= pending[1]
+                or timing.preview_expired(pending[1])
                 or not self.current(pending[2])
             ):
                 raise ValueError("测试预览已失效，请重新预览并确认")

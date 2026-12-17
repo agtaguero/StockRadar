@@ -24,8 +24,11 @@ const measure = (key, start) => {
 };
 await frame();
 for (const op of ['rule','position']) {
-  const button = q('main [data-a="'+op+'"]');
+  const tab='[data-w51=tab][data-id="'+(op==='rule'?'activity.rule':'mine.position')+'"]';
+  if(q(tab))await click(tab);
+  const button = q('main [data-home-card="'+op+'"] .home-add')||q('main [data-a="'+op+'"]');
   check(button,'missing '+op);
+  check(button.getClientRects().length,'not visible '+op);
   for (let i=0; i<10; i++) {
     await frame();
     const start = performance.now();
@@ -34,6 +37,7 @@ for (const op of ['rule','position']) {
     const form = q('#overlay form[data-form="'+op+'"]');
     check(form,'missing form');
     const el = form.elements.code;
+    check(el.type!=='hidden','fixed code instead of a picker');
     el.focus();
     el.click();
     results[op+'Items'] = el.options?.length ?? all('.stock-menu [role=option]').length;

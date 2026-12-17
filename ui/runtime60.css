@@ -1,0 +1,21 @@
+.rt60-settings{gap:0}
+.rt60-settings>.sr-line{padding-bottom:6px}
+.rt60-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;border-top:1px solid var(--line);padding:15px 0}
+.rt60-setting:last-child{padding-bottom:0}
+.rt60-setting b{font-size:14px;font-weight:600}
+.rt60-setting .sr-hint{margin-top:4px;max-width:780px}
+.rt60-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.rt60-parts .sr-check{padding:12px;border:1px solid var(--line);border-radius:8px;background:#0d1725}
+.rt60-parts .sr-check:has(input:checked){background:#132946;border-color:#2c5281}
+.rt60-query .sr-field:last-of-type{flex:1 1 180px}
+.rt60-compare td:not(:last-child){max-width:210px;white-space:normal;overflow-wrap:anywhere}
+.rt60-compare .sr-table{max-height:min(440px,55vh)}
+.rt60-compare td button{font-size:12px;padding:5px 9px}
+.rt60-confirm{scroll-margin-block:12px;border-color:#665437}
+.rt60-compare .rt60-title{white-space:normal;overflow-wrap:anywhere;text-align:left;padding-inline:0}
+.rt60-detail{scroll-margin-block:12px}
+.rt60-detail table{table-layout:fixed;width:100%}
+.rt60-detail td:first-child,.rt60-detail th:first-child{width:22%;white-space:normal}
+.rt60-detail .rt60-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.rt60-detail .changed{color:#8bbdff}
+@container (max-width:690px){.rt60-setting{grid-template-columns:1fr;gap:8px}}

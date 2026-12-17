@@ -1,5 +1,6 @@
 """China exchange wall-clock policy. Local clocks never turn an old tick into a live tick."""
 
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from .trading import is_session, previous_session
@@ -12,6 +13,20 @@ PREVIOUS = "上次收盘"
 DEMO = "模拟收盘"
 STALE = "已过期"
 UNDATED = "日期未知"
+
+
+def preview_window(seconds):
+    """Bound a single-use consent on both awake time and real elapsed time."""
+    return (time.monotonic(), time.time(), seconds)
+
+
+def preview_expired(window):
+    # CLOCK_MONOTONIC on Linux can stop while the machine is suspended.
+    # Also fail closed if a large clock rollback makes elapsed time ambiguous.
+    if not isinstance(window, tuple) or len(window) != 3:
+        return True
+    started, wall, ttl = window
+    return not (0 <= time.monotonic() - started < ttl and -5 <= time.time() - wall < ttl)
 
 
 def now():

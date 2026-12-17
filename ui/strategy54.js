@@ -113,6 +113,10 @@
     if(v===0)return '0';
     return Object.hasOwn(logic,v)?logic[v]:v||'—';
   }
+  window.strategyText54=(spec,fields,pools)=>{
+    const context={library:{catalog:{fields},pools},draft:spec};
+    return Object.entries(titles).map(([key,label])=>[label,describe(context,key,spec[key])]);
+  };
   function historyView(s){
     const o=options(s),items=s.library.versions,r=s.diff;
     const compare=items.length>1?line(select('before54','基准版本',o,s.before||items[1].id)+select('after54','比较版本',o,s.after||items[0].id)+btn('diff54','查看差异')):'';

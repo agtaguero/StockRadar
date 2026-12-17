@@ -40,6 +40,7 @@ from radar import (
     quant47,
     ratings50,
     report50,
+    runtime60,
     safety41,
     scanner,
     schedule31,
@@ -115,7 +116,7 @@ class Bridge(QObject):
         self.core = Core(home)
         self.health41 = safety41.health(self.core.home)
         self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
-        self.jobs = {}
+        self.jobs = runtime60.Jobs()
         self.frames = frames50.Stream()
         self.ratings = ratings50.Warmup(self, QTimer(self))
         self.reset_schedule()
@@ -125,6 +126,7 @@ class Bridge(QObject):
         self.ready = False
 
     def reset_schedule(self):
+        self.console60 = runtime60.Desk(self)
         self.services = DesktopServices(self)
         self.services.last_seen = now()
         self.hub = service17.Hub(self, UNIVERSE)
@@ -210,6 +212,8 @@ class Bridge(QObject):
             return
         t = now()
         today = str(t.date())
+        if hasattr(self, "console60"):
+            self.console60.poll(t)
         if {"compact17", "calendar17"}.intersection(self.jobs):
             return
         self.services.daily(t)
@@ -278,6 +282,8 @@ class Bridge(QObject):
             self.launch_sweep()
 
     def stop(self, *, switching=False):
+        if hasattr(self, "console60"):
+            self.console60.clear()
         self.capture_pool(now(), notify=False)
         self.frames.reset()
         self.ratings.cancel()
@@ -605,6 +611,8 @@ class Bridge(QObject):
         name, token, event, arg = packet
         if token is not self.jobs.get(name):
             return
+        if isinstance(self.jobs, runtime60.Jobs):
+            self.jobs.received(name, event)
         core = self.core
         try:
             if name in service27.JOBS:
@@ -758,6 +766,8 @@ class Bridge(QObject):
                 return encode(self.window.updater.request(x))
             if op == "companion51":
                 return encode(companion51.request(self.window, x))
+            if op in ("runtime60", "discard60", "exchangePage60"):
+                return encode(self.console60.request(op, x))
             if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
                 "center17",
                 "detail",
@@ -766,6 +776,8 @@ class Bridge(QObject):
                 raise ValueError("请等待数据库维护或交易日历核验结束")
             if op in native41.OPS:
                 return encode(native41.request(self, op, x))
+            if op in runtime60.OPERATIONS:
+                return encode(self.console60.request(op, x))
             if op == "restoreFrame50" and self.ready:
                 self.frames.reset()
                 self.send(state=self.snapshot())

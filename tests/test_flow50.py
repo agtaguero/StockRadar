@@ -64,6 +64,40 @@ class Market(unittest.TestCase):
         self.assertFalse(self.parse(wire(), wire(f2=11)))
         self.assertTrue(self.parse(wire(), t=D + timedelta(hours=12)))
 
+    def test_unknown_flow_is_distinct_from_zero_and_only_safe_reason_survives(self):
+        def closing():
+            return flow50.closing(
+                {"short": {"picks": [{"code": S}, {"code": P}]}},
+                {S: quote(), P: quote(P)},
+                {},
+                DATE,
+                Event(),
+                lambda _: None,
+            )
+
+        with patch.object(flow50.timing, "now", return_value=D):
+            for error, expected in (
+                (feeds.FeedError("https://example.test/private HTTP 502 secret"), "http502"),
+                (feeds.FeedError("HTTP 503"), "http503"),
+                (feeds.FeedError("temporary failure"), "network"),
+                (ValueError("HTTP 403"), "format"),
+            ):
+                with patch.object(flow50, "_batch", side_effect=error):
+                    result = closing()
+                    self.assertEqual(result, {})
+                    self.assertEqual(result.gap, expected)
+            with patch.object(
+                flow50, "_batch", return_value=[wire(f62=0, f72=0, f66=0), wire(P, f297=20260101)]
+            ):
+                result = closing()
+                self.assertEqual(result.gap, "unconfirmed")
+                self.assertEqual(list(result), [S])
+                self.assertEqual(result[S]["main"], 0)
+            with patch.object(flow50, "_batch", return_value=[wire(), wire(P)]):
+                self.assertFalse(closing().gap)
+                with patch.object(flow50.market50, "asof", return_value="2026-12-15"):
+                    self.assertEqual(closing().gap, "day")
+
     def test_batch_limits_and_errors(self):
         groups = {
             k: dict(picks=[dict(code=str(start + i)) for i in range(8)])
@@ -190,6 +224,34 @@ class Review(unittest.TestCase):
         self.d._close(False)
         self.finish(work50.CLOSE)
         self.assertEqual(daily50.page(self.db)["report"]["groups"], view["groups"])
+
+    def test_failed_close_reason_frozen_and_recovery_in_new_edition(self):
+        self.d.frame = snapshot(quote())
+        self.enterContext(patch.object(research50, "enrich", return_value={}))
+        self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
+
+        def run():
+            self.d._close(True)
+            self.finish(work50.CLOSE)
+            return daily50.page(self.db)["report"]
+
+        with patch.object(flow50, "_batch", side_effect=feeds.FeedError("private-url HTTP 502")):
+            first = run()
+            self.assertEqual(first["coverage"]["flowGap"], "http502")
+            self.assertEqual(first["coverage"]["candidateFlows"], 0)
+            self.assertNotIn("private-url", json.dumps(first))
+            self.assertEqual(run()["revision"], first["revision"])
+        with patch.object(flow50, "_batch", return_value=[wire()]):
+            later = run()
+            self.assertNotIn("flowGap", later["coverage"])
+            self.assertEqual(later["coverage"]["candidateFlows"], 1)
+            self.assertEqual(later["revision"], first["revision"] + 1)
+            self.assertEqual(
+                first["groups"]["short"]["picks"][0]["grade"],
+                later["groups"]["short"]["picks"][0]["grade"],
+            )
+            prior = self.db.execute("SELECT body FROM closes50 WHERE revision=1").fetchone()[0]
+            self.assertEqual(json.loads(prior)["coverage"]["flowGap"], "http502")
 
     def test_failure_and_parallel_import(self):
         self.d.frame = snapshot(quote())

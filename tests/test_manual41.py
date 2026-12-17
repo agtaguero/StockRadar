@@ -12,6 +12,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class OfflineGuide(unittest.TestCase):
+    def test_print_illustrations_refer_to_each_title_once(self):
+        chapters = manual41.guide()["chapters"]
+        self.assertGreaterEqual(len(chapters), 66)
+        titles = [c["title"] for c in chapters]
+        steps = (ROOT / "tests/capture_guide41.py").read_text(encoding="utf-8")
+        names = re.findall(r"await (?:screen|capture)\('([^']+)'", steps)
+        self.assertCountEqual(names, titles)
+        groups = [c["group"] for c in chapters]
+        # A group split across the book produces duplicate PDF section headers.
+        self.assertEqual(
+            [g for i, g in enumerate(groups) if not i or groups[i - 1] != g], list(dict.fromkeys(groups))
+        )
+
     def test_all_destinations_resolve_and_all_pages_have_topics(self):
         js = (ROOT / "ui" / "app.js").read_text()
         names = re.findall(

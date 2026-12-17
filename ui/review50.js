@@ -70,6 +70,20 @@
         (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):''),
       '','w50');
   }
+  function funds(r){
+    const c=r.coverage;
+    if(!c.candidateCount)return '';
+    const k=c.flowGap||'',missing=c.candidateCount-c.candidateFlows;
+    const observed=note(`候选资金覆盖 ${fmt(c.candidateFlows)} / ${fmt(c.candidateCount)} 只（按股票去重）。主力净额按成交单大小估算，仅供对照，不参与评分。`);
+    if(!(missing>0)||r.demo)return observed;
+    const reason=/^http[45]\d\d$/.test(k)
+      ?`东方财富资金接口返回 HTTP ${k.slice(4)}，可稍后再试`
+      :({network:'未能连接东方财富资金接口',format:'东方财富返回的资金格式无法识别',
+         unconfirmed:'未能核实全部同日资金记录',day:'收盘日期已变化，未使用跨日资金'})[k]||
+        (r.online?'本版没有记录具体原因':'本次仅使用本地资料');
+    return observed+line(note(`其中 ${fmt(missing)} 只缺少同日资金，不能按零计算。${reason}。`),
+      api().live()?go('funds28','核对资金流向'):'');
+  }
   function scope(s){
     const r=s.data.report,c=r.coverage,issues=Object.entries(c.excluded);
     const statsRow=stats([['报价样本',fmt(r.market.n),c.listed?`清单 ${fmt(c.listed)} 只`:c.source],
@@ -81,7 +95,7 @@
     return block('数据范围',statsRow+
       note(boards(c)+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.expanded?'每晚补资料后复盘':r.online?'联网补充':'本地复盘')}`)+
       (issues.length?`<div class="w50-chips">${issues.map(([k,v])=>status(k+' '+fmt(v))).join('')}</div>`:'')+
-      (c.candidateCount?note(`候选 ${fmt(c.candidateCount)} 只（去重），${fmt(c.candidateFlows)} 只有同日资金数据。主力净额按成交单大小估算，仅供对照，不参与评分。`):'')+
+      funds(r)+
       (c.valuationPairs!=null?note(`基础样本中 ${fmt(c.valuationPairs)} / ${fmt(c.eligible)} 只同时有 PE 和 PB。${fmt(c.valuations)} 只取得同日估值表，估值表不全时采用当日报价中的估值参考。`):
         c.valuations!=null?note(`基础样本中 ${fmt(c.valuations)} 只有同日估值表。缺项时按可用的行情估值参考并标明来源。`):'')+
       (c.eligible&&c.valuationPairs===0?warn('当日缺少成对的 PE 和 PB，长线暂时无法筛选。可在「财报与估值」里补齐行业估值和近期财报。'):'')+
@@ -265,7 +279,7 @@
   function historical(s){
     if(s.data.report?.demo)return block('',head('ideas50','历次推荐表现','演示库只有一个合成收盘日，无法计算后续收益。',btn('today','返回名单')+helper('每日推荐'))+
       '<p>在联网行情中，先保存收盘复盘。之后每个交易日继续更新，程序会把入选当日的名单和后续收盘价逐一对照。</p>'+
-      note('支持观察 1、5、20、60、120、250 个交易日。每份名单等权比较，列出跑赢沪深 300 的幅度、可比股票数和缺项。')+
+      note('支持观察 1、3、5、10、20、60、120、250 个交易日。每份名单等权比较，列出跑赢沪深 300 的幅度、可比股票数和缺项。')+
       line(note('每天只采用次日 09:30 前已保存的最后一版。'),api().btn('switchDesk50','切换联网','btn','database')),'','w50');
     const d=s.study.result,k=s.horizon,period=s.study.n;
     const headBar=block('',head('ideas50','历次推荐表现',

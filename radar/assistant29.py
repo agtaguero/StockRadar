@@ -5,7 +5,6 @@ import os
 import re
 import secrets
 import tempfile
-import time
 import unicodedata
 from contextlib import closing
 from pathlib import Path
@@ -335,7 +334,7 @@ class Desk:
             ticket = secrets.token_urlsafe(24)
             self.preview = dict(
                 config=config,
-                expires=time.monotonic() + 300,
+                expires=timing.preview_window(300),
                 system=system,
                 user=user,
                 facts=facts,
@@ -352,7 +351,7 @@ class Desk:
                 not value
                 or x.get("approved") is not True
                 or x.get("ticket") != value["ticket"]
-                or time.monotonic() >= value["expires"]
+                or timing.preview_expired(value["expires"])
                 or not self.models().current(value["config"])
             ):
                 raise ValueError("授权已失效，请重新预览并确认")

@@ -32,7 +32,7 @@ FAINT = (0.84, 0.88, 0.94)
 TINT = (0.93, 0.96, 1.0)
 NAMES = ("NSC", "NSCB")
 BIND = "观潮 StockRadar"
-VERSION = "5.9.0"
+VERSION = "6.0.0"
 BOOK = "观潮 StockRadar 用户手册"
 TOC = "手册目录"
 END_MARKS = "、。，；：！？）」】》”’％.,!%?"
@@ -161,12 +161,13 @@ class Book:
         self.text(M, 189, "沪深行情、每日复盘与云端 AI 模拟操盘", 17, BLUE)
         self.screen(1, 225, SPAN)
         self.text(M, 625, "从这里开始", 16, DARK, True)
+        numbers = {c["title"]: i for i, c in enumerate(CHAPTERS, 1)}
         for i, (caption, target) in enumerate(
             [
-                ("第一次打开，切换联网行情", 1),
-                ("设置自动复盘，查看每日推荐", 8),
-                ("让云端模型管理 10 万元虚拟资金", 10),
-                ("用历史行情练习交易", 34),
+                ("第一次打开，切换联网行情", numbers["第一次打开"]),
+                ("设置自动复盘，查看每日推荐", numbers["收盘复盘与自动更新"]),
+                ("让云端模型管理 10 万元虚拟资金", numbers["云端 AI 操盘与五日报告"]),
+                ("用历史行情练习交易", numbers["模拟交易与盲盘训练"]),
             ]
         ):
             y = 650 + i * 26
@@ -188,21 +189,25 @@ class Book:
             (name, list(rows))
             for name, rows in groupby(enumerate(CHAPTERS, 1), lambda pair: pair[1]["group"])
         ]
-        for col, part in enumerate((groups[:4], groups[4:])):
+        def height(column):
+            return sum(32 + 15 * len(rows) for _, rows in column)
+
+        cut = min(range(1, len(groups)), key=lambda i: max(height(groups[:i]), height(groups[i:])))
+        for col, part in enumerate((groups[:cut], groups[cut:])):
             left = M + col * 269
-            y = 119
+            y = 113
             for group, rows in part:
                 self.box(left, y, 3, 14, BLUE)
                 self.text(left + 10, y + 12, group, 12, BLUE, True)
-                y += 33
+                y += 28
                 for index, c in rows:
                     title = c["title"]
                     size = min(10.3, 212 / self.width(title, 1))
                     self.text(left, y, title, size)
                     self.text(left + 242, y, f"{self.start[index] + 1:02}", 9, SOFT, right=True)
-                    self.link(left, y - 13, 246, 17, self.start[index])
-                    y += 17
-                y += 7
+                    self.link(left, y - 12, 246, 15, self.start[index])
+                    y += 15
+                y += 4
             if y > 813:
                 raise ValueError("目录超出页面")
 

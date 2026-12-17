@@ -24,7 +24,9 @@
   }
   function backup(s){
     const d=s.data,x=d.external;
-    return block('跨电脑迁移 · '+(d.mode==='live'?'联网库':'演示库'),line(btn('portable41','导出加密迁移包','primary')+btn('restore41','从迁移包恢复'))+
+    return block('只合并部分资料',note('只想带走自选、手工持仓、布局或策略时，可加密导出并逐项处理冲突。'),
+      go('runtime60','选择性同步','btn',{tab:'sync'}))+
+      block('跨电脑迁移 · '+(d.mode==='live'?'联网库':'演示库'),line(btn('portable41','导出加密迁移包','primary')+btn('restore41','从迁移包恢复'))+
       note('每个 .srb 文件保存当前行情库的数据库，包括自选、计划、交割单和研究档案，不含独立服务授权、推送密钥、模型凭据或全市场扫描进度。另一台电脑先切到相同模式，再选择文件并输入迁移密码。')+
       note('恢复将替换当前库，程序先验证内容并保存原库安全副本。仅导入本人可信备份。迁移密码与启动密码分别管理。')+busy(d),'','sr-tint')+
       block('额外加密备份目录',(x.folder?'<div class="sr-text">'+e(x.folder)+'</div>'+note((x.last||'尚无副本')+'　'+(x.state||'下一次本机备份时保存'))+

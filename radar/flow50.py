@@ -1,6 +1,7 @@
 """Check Eastmoney order-size estimates independently of quotes and trading eligibility."""
 
 import json
+import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
@@ -90,6 +91,14 @@ def candidates(groups):
     )
 
 
+class Closing(dict):
+    """Validated rows only. A provider gap never enters the score or trade evidence."""
+
+    def __init__(self, rows=None, *, gap=""):
+        super().__init__(rows or {})
+        self.gap = gap
+
+
 def closing(groups, quotes, flows, day, token, progress):
     market50.check(token)
     wanted = {
@@ -103,11 +112,18 @@ def closing(groups, quotes, flows, day, token, progress):
         raw = _batch(codes)
         market50.check(token)
         now = timing.now()
-        if day == market50.asof(now):
-            return _parse(raw, {c: wanted[c] for c in codes}, day, now)
-    except (feeds.FeedError, *feeds._BAD_DATA):
+        if day != market50.asof(now):
+            return Closing(gap="day")
+        rows = _parse(raw, {c: wanted[c] for c in codes}, day, now)
+        return Closing(rows, gap="unconfirmed" if len(rows) < len(codes) else "")
+    except feeds.FeedError as exc:
         market50.check(token)
-    return {}
+        # Never persist error messages, request URLs or other untrusted strings.
+        match = re.search(r"\bHTTP ([45]\d\d)\b", str(exc), flags=re.ASCII)
+        return Closing(gap="http" + match[1] if match else "network")
+    except feeds._BAD_DATA:
+        market50.check(token)
+        return Closing(gap="format")
 
 
 # A full five-day trial can accumulate dozens of candidates. These optional

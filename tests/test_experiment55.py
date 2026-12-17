@@ -282,8 +282,10 @@ class Cases(unittest.TestCase):
             d.prepare(PARAMS)
             b.hub.complete()
             request["ticket"] = d.home()["preview"]["ticket"]
-            d.ticket = (request["ticket"], 0)
-            with self.assertRaises(ValueError):
+            with (
+                patch("radar.timing.time.time", return_value=d.ticket[1][1] + lab.TTL),
+                self.assertRaises(ValueError),
+            ):
                 d.start(request)
             chat.assert_not_called()
             d.prepare(PARAMS)

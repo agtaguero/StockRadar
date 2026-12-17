@@ -488,7 +488,7 @@ class Trial:
               }
               const body=document.querySelector('main');
               if(!body||body.scrollWidth>body.clientWidth+2)return 'overflow';
-              const input=document.querySelector('#home-position-search,[name="search50"],#termPersonal50');
+              const input=document.querySelector('#s51watch,#home-position-search,[name="search50"],#termPersonal50');
               if(input){
                 if(!window.srProbe){
                   input.focus(); input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));

@@ -293,6 +293,12 @@ nav button small {
   flex-direction: column
 }
 
+/* Keep the dashboard composited when a stock form covers it. Limit the hint
+   to the overview, so other pages and their charts don't retain extra layers. */
+body:has(#home471) > :is(#shell, aside) {
+  will-change: transform
+}
+
 header {
   height: 70px;
   padding: 0 var(--pad);
@@ -995,6 +1001,13 @@ dialog::backdrop, #overlay { background: #030916d9 }
   place-items: center
 }
 
+/* A chart updates small canvas regions every frame. Keep form containment
+   separate so a cursor move never repaints a whole chart overlay. */
+#overlay:has(form [data-stock-input]):not(:has(#chart)) {
+  contain: layout paint;
+  isolation: isolate
+}
+
 /* Keep the covered market table's layout, scroll and live data, but don't
    rasterize it through a translucent filter during every chart interaction.
    Leave notifications, dialogs and the foreground controls visible. */
@@ -1006,11 +1019,18 @@ body:has(> #overlay #chart) > :is(aside, #shell) {
   background: #050c18
 }
 
+/* Promote the dialog as a whole, not the separate plot and cursor canvases.
+   This keeps pointer redraws local with Qt's software compositor as well. */
+#overlay:has(#chart) .modal {
+  transform: translateZ(0);
+  box-shadow: 0 12px 28px #0007
+}
+
 .modal {
   max-height: 93vh;
   max-width: 94vw;
   overflow: auto;
-  box-shadow: 0 25px 100px #0007;
+  box-shadow: 0 4px 14px #0004;
   width: 450px;
   border-color: #34455f
 }

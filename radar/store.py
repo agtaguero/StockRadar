@@ -212,10 +212,50 @@ def _message(rule, price, prev):
     return None
 
 
-class _SetupWrites:
+def write_watch(db, code, group, note=""):
+    if not group:
+        db.execute("DELETE FROM watch WHERE code=?", (code,))
+        return
+    db.execute(
+        """INSERT INTO watch(code, group_name, note) VALUES (?, ?, ?)
+           ON CONFLICT(code) DO UPDATE SET group_name=excluded.group_name, note=excluded.note""",
+        (code, group, note),
+    )
+
+
+def write_position(db, code, cost, qty, *, stamp=None):
+    # Match the same position lot and reset its trailing high atomically.
+    # Local backup validation intentionally rejects databases containing triggers.
+    db.execute(
+        """DELETE FROM peaks19 WHERE code=? AND NOT EXISTS(
+            SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
+        (code, code, cost, qty),
+    )
+    if not db.execute("SELECT 1 FROM peaks19 WHERE code=?", (code,)).fetchone():
+        db.execute("DELETE FROM peak_days42 WHERE owner=?", ("position:" + code,))
+    if stamp:
+        old = db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
+        if (old and tuple(old) != (qty, cost)) or (not old and qty):
+            db.execute(
+                "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,?,?,?)",
+                (stamp, code, old[0] if old else 0, qty, cost),
+            )
+    if qty == 0:
+        db.execute("DELETE FROM positions WHERE code=?", (code,))
+        return
+    if not _positive(cost) or not _positive(qty) or int(qty) != qty:
+        raise ValueError("持仓成本须为正数，数量须为正整数")
+    db.execute(
+        """INSERT INTO positions(code, cost, qty) VALUES (?, ?, ?)
+           ON CONFLICT(code) DO UPDATE SET cost=excluded.cost, qty=excluded.qty""",
+        (code, cost, qty),
+    )
+
+
+class StagedWrites:
     """Join the Store's opening transaction, including nested setup and demo writers.
 
-    Only used by a short-lived copy. No implicit commits from nested "with db"
+    Used during setup and a selective import. No implicit commits from nested "with db"
     blocks, no executescript or commit API. Exceptions escape to Store.__init__.
     """
 
@@ -246,9 +286,10 @@ class Store:
         try:
             self._db.execute("PRAGMA foreign_keys=ON")
             # A failed first open can leave an empty SQLite file behind.
-            fresh = initialize is not None and not self._db.execute(
-                "SELECT 1 FROM sqlite_master LIMIT 1"
-            ).fetchone()
+            fresh = (
+                initialize is not None
+                and not self._db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+            )
             with self._db:
                 # executescript commits any prior transaction. Start inside the
                 # script so both DDL and data repairs roll back on failure.
@@ -262,7 +303,7 @@ class Store:
                     volume50.migrate(self._db)
                 if initialize is not None:
                     staged = copy(self)
-                    staged._db = _SetupWrites(self._db)
+                    staged._db = StagedWrites(self._db)
                     initialize(staged, self._db, fresh)
                     if not self._db.in_transaction:
                         raise RuntimeError("初始化事务已提前结束")
@@ -369,43 +410,11 @@ class Store:
 
     def watch(self, code, group, note=""):
         with self._db:
-            if not group:
-                self._db.execute("DELETE FROM watch WHERE code=?", (code,))
-                return
-            self._db.execute(
-                """INSERT INTO watch(code, group_name, note) VALUES (?, ?, ?)
-                   ON CONFLICT(code) DO UPDATE SET group_name=excluded.group_name, note=excluded.note""",
-                (code, group, note),
-            )
+            write_watch(self._db, code, group, note)
 
     def position(self, code, cost, qty, *, stamp=None):
         with self._db:
-            # Match the same position lot and reset its trailing high atomically.
-            # Local backup validation intentionally rejects databases containing triggers.
-            self._db.execute(
-                """DELETE FROM peaks19 WHERE code=? AND NOT EXISTS(
-                    SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
-                (code, code, cost, qty),
-            )
-            if not self._db.execute("SELECT 1 FROM peaks19 WHERE code=?", (code,)).fetchone():
-                self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("position:" + code,))
-            if stamp:
-                old = self._db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
-                if (old and tuple(old) != (qty, cost)) or (not old and qty):
-                    self._db.execute(
-                        "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,?,?,?)",
-                        (stamp, code, old[0] if old else 0, qty, cost),
-                    )
-            if qty == 0:
-                self._db.execute("DELETE FROM positions WHERE code=?", (code,))
-                return
-            if not _positive(cost) or not _positive(qty) or int(qty) != qty:
-                raise ValueError("持仓成本须为正数，数量须为正整数")
-            self._db.execute(
-                """INSERT INTO positions(code, cost, qty) VALUES (?, ?, ?)
-                   ON CONFLICT(code) DO UPDATE SET cost=excluded.cost, qty=excluded.qty""",
-                (code, cost, qty),
-            )
+            write_position(self._db, code, cost, qty, stamp=stamp)
 
     def rule(
         self,

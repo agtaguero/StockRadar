@@ -82,6 +82,15 @@ class Assistant(unittest.TestCase):
                     self.call("confirmAI29", args)
                 self.assertFalse(self.b.jobs)
 
+    def test_suspended_or_reset_clock_needs_fresh_consent(self):
+        for resumed in (1300, 970):
+            with patch("radar.timing.time.time", return_value=1000):
+                args = self.preview()
+            with patch("radar.timing.time.time", return_value=resumed), self.assertRaises(ValueError):
+                self.call("confirmAI29", args)
+            self.assertFalse(self.b.jobs)
+            self.assertIsNone(self.d.preview)
+
     def test_late_answers(self):
         for operation in ("clearModelKey29", "cancelAI29"):
             args = self.preview()
