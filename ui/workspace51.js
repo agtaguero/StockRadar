@@ -32,7 +32,7 @@
    ],
    [
     "设计选股策略",
-    "factor53 multi formula26"
+    "factor53 strategy54 multi formula26"
    ]
   ]
  },
@@ -146,6 +146,7 @@
   const within=['home','market50','profile50','wallet','review50','ideas50','assistant','settings'];
   const context=Object.fromEntries(destinations.map(([,keys,desc],i)=>[within[i],{keys:keys.split(' '),desc}]));
   const hints={
+    strategy54:'修改因子和买卖规则、保存版本、历史验证与跟踪',
     factor53:'按投资思路选股，查看每只股票的加分、风险和落选原因',
     coverage52:'检查每个交易日能用多少只股票，查缺口与补资料',
     cockpit35:'看今天的待办和未完成计划',market:'查本机跟踪的股票',assets25:'另看基金和北交所',
@@ -167,7 +168,7 @@
     [/数据体检|历史数据|资料缺口|当时可见|可用范围/,'coverage52'],
     [/提醒|盯着|盯盘|预警|跌到|涨到|通知我|到.{1,9}元/,'radar focus34'],
     [/多因子|低估值|高股息|强势突破|龙头回调|行业轮动|趋势跟随|超跌反弹/,'factor53'],
-    [/自己写|自定义|指标权重|设计策略/,'formula26 multi'],
+    [/自己写|自定义|指标权重|设计策略|定制|进出场|版本对比|自己做策略/,'strategy54 formula26 multi'],
     [/选股|筛选|找股票|挑股票|选股票/,'language29 rules21 select multi'],
     [/盈亏|挣了|赚了|亏了|我的股票/,'wallet account37 review50'],
     [/怎么看盘|实时|行情在哪|行情报价/,'market50'],
@@ -333,7 +334,7 @@
       <section id="s51cloud" data-slot="cloud" class="panel"></section>
       <section id="s51strategy" data-slot="strategy" class="panel s51-row">
         <b>我的策略</b><span class="dim">比较选股依据，检验历史表现。</span>
-        ${link('factor53','多因子策略库')+link('formula26','策略工坊')+link('lab16','回测')}</section>
+        ${link('strategy54','编辑与验证')+link('factor53','多因子策略库')+link('lab16','回测')}</section>
       <section id="s51practice" data-slot="practice" class="panel s51-row">
         <b>盲盘训练</b><span class="dim">逐日决策，完成后再看股票与时间。</span>${link('replay23','打开训练记录')}</section>
       <div id="workbench50" data-slot="links" class="w50"></div></div>`;

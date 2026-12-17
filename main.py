@@ -924,9 +924,9 @@ class Bridge(QObject):
                 return encode(account37.template(core.home, path))
             if op in service27.OPERATIONS:
                 return encode(self.plus.request(op, x))
-            if op in ("importFormula26", "exportFormula26"):
+            if op in ("importFormula26", "exportFormula26", "importStrategy54", "exportStrategy54"):
                 owner = core.db
-                if op == "importFormula26":
+                if op in ("importFormula26", "importStrategy54"):
                     path, _ = QFileDialog.getOpenFileName(
                         self.window, "导入策略模板", "", "JSON (*.json)"
                     )

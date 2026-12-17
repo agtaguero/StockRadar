@@ -1,12 +1,21 @@
 """Read-only research worker shared by inspection and strategy research pages."""
 
-from . import factors53, point52, research50
+from datetime import timedelta
+
+from . import factors53, log54, point52, research50, strategy54
 from .services import BLOCKING
 
 JOB = "research52"
 JOBS = {JOB}
 OPERATIONS = {"research52", "runResearch52", "stopResearch52", "pageResearch52", "detailResearch52"}
-TASKS = {"coverage": point52.coverage, "factors": factors53.scan}
+OPERATIONS |= log54.OPERATIONS
+TASKS = {
+    "coverage": point52.coverage,
+    "factors": factors53.scan,
+    "custom": strategy54.scan,
+    "validate": log54.compute,
+}
+FOLLOW = {"remind": log54.reminder, "paper": log54.compute}
 LIMIT = 20
 
 
@@ -16,7 +25,7 @@ def compute(path, mode, kind, params, token, post):
     with research50.read(path) as db:
         data = point52.Dataset(db, mode, params, token, lambda s: post("progress", s))
         point52.check(token)
-        result = TASKS[kind](data, params)
+        result = (TASKS.get(kind) or FOLLOW[kind])(data, params)
         point52.check(token)
         return result
 
@@ -79,13 +88,48 @@ class Desk:
         self.issues = {}
         self.owner = None
         self.token = None
+        self.next_poll = None
 
     def detach(self):
         if self.token is not None:
             self.token.set()
 
+    def poll(self, t):
+        b = self.b
+        if self.active or (self.next_poll and t < self.next_poll) or set(b.jobs) & BLOCKING:
+            return
+        self.next_poll = t + timedelta(seconds=45)
+        if b.services.scanner_active():
+            return
+        try:
+            due = log54.due(b.core, t)
+            if due:
+                self.next_poll = t + timedelta(seconds=3)
+                self.start(*due)
+        except Exception as exc:
+            b.services.record_error(f"收盘跟踪未完成 · {exc}")
+
+    def start(self, kind, params):
+        b = self.b
+        self.owner = b.core.db
+        self.active = kind
+        self.progress = "正在建立只读快照"
+        self.issues.pop(kind, None)
+        self.params[kind] = params
+        mode = b.core.mode
+        path = b.core.home / f"{mode}.sqlite3"
+        try:
+            answer = b.hub.run(JOB, lambda token, post: compute(path, mode, kind, params, token, post))
+            self.token = b.jobs.get(JOB)
+            return answer
+        except Exception:
+            self.active = self.progress = ""
+            raise
+
     def request(self, op, x):
         b = self.b
+        if op in log54.OPERATIONS:
+            return log54.request(b.core, op, x)
         kind = x.get("task", "coverage")
         if not isinstance(kind, str) or kind not in TASKS:
             raise ValueError("请选择研究任务")
@@ -111,22 +155,9 @@ class Desk:
             params = x.get("params")
             if not isinstance(params, dict):
                 raise ValueError("请核对研究参数")
-            self.owner = b.core.db
-            self.active = kind
-            self.progress = "正在建立只读快照"
-            self.issues.pop(kind, None)
-            self.params[kind] = params
-            mode = b.core.mode
-            path = b.core.home / f"{mode}.sqlite3"
-            try:
-                answer = b.hub.run(
-                    JOB, lambda token, post: compute(path, mode, kind, params, token, post)
-                )
-                self.token = b.jobs.get(JOB)
-                return answer
-            except Exception:
-                self.active = self.progress = ""
-                raise
+            if kind in ("custom", "validate"):
+                params = strategy54.prepare(b.core.db.connection, params)
+            return self.start(kind, params)
         if not result:
             raise ValueError("请先完成一次计算")
         if op == "pageResearch52":
@@ -155,6 +186,23 @@ class Desk:
             self.issues[kind] = "已停止，本次结果未保存"
         elif event == "error":
             self.issues[kind] = str(value)[:240]
-        else:
-            self.results[kind] = Result(value)
+        if kind in FOLLOW:
+            db = b.core.db.connection
+            try:
+                alerts = log54.complete(db, self.params[kind], value, self.issues.get(kind, ""))
+                if alerts:
+                    b.notify(alerts[:1])
+                    b.send(state=b.snapshot())
+            except Exception as exc:
+                b.services.record_error(f"收盘跟踪未保存 · {exc}")
+        elif kind not in self.issues:
+            try:
+                if kind == "validate":
+                    db = b.core.db.connection
+                    with db:
+                        value["runId"] = log54.save(db, value, "history")
+                    value.pop("_blob", None)
+                self.results[kind] = Result(value)
+            except Exception as exc:
+                self.issues[kind] = f"结果未保存 · {str(exc)[:180]}"
         b.send(researchReady52=kind, jobs=list(b.jobs), researchIssue52=self.issues.get(kind, ""))

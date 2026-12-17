@@ -35,7 +35,7 @@
       <textarea id="l29Text" aria-label="选股条件或策略需求" rows="2" maxlength="600" placeholder="用逗号分隔条件，例如量比大于1.2，收盘站上20日均线，止损5%">${esc(s.text)}</textarea>
       <div class="l29-row"><select id="l29Pool" aria-label="股票池">${choices}</select>
         <small>最近确认收盘 ${esc(d.last||'暂无')}</small><div class="grow"></div>
-        ${act('clear','清空')}${act('model',icon('spark')+'AI 生成策略','btn')}${act('parse',icon('formula26')+'本地解析','primary')}
+        ${act('clear','清空')}${act('strategy54','转多因子策略','btn')}${act('model',icon('spark')+'AI 生成策略','btn')}${act('parse',icon('formula26')+'本地解析','primary')}
       </div>
       <details class="l29-help"><summary>可用句式和数据口径　·　本地解析无需联网，AI 仅在确认后发送输入</summary>
         <p>用逗号或「且」连接，纯技术条件也可以用「或」。含资金、财务或行业的需求自动在本地处理。同一侧混用两种逻辑时，请在策略工坊分组。</p>
@@ -233,6 +233,7 @@
     if(s.busy)return;
     switch(k){
       case 'retry':return window.enterLanguage29();
+      case 'strategy54':return ui().navigate('strategy54',{text:$('l29Text').value,pool:$('l29Pool').value});
       case 'clear':resetDraft(s,'');draw(s);return $('l29Text').focus();
       case 'example':resetDraft(s,examples[Number(v)][1]);break;
       case 'parse':case 'model':break;

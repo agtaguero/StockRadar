@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from . import point52, rights33
+from . import indicators26, point52, rights33
 
 VERSION = "5.3.0"
 # title, unit, group, minimum uninterrupted bar count, explanation
@@ -34,6 +34,10 @@ FIELDS = {
     **{
         f"ma{i}": (f"{i} 日均线乖离", "%", "量价", i, f"收盘相对 {i} 日收盘均值偏离")
         for i in (5, 10, 20, 60, 120, 250)
+    },
+    **{
+        f"cross{i}": (f"穿越 {i} 日均线", "", "量价", i + 1, "上穿为 1，跌破为 −1，未穿越为 0")
+        for i in (5, 10, 20, 30, 60, 120, 250)
     },
     "reversal": ("短期反转", "%", "反转", 6, "过去 5 日涨幅取反"),
     "peak": ("突破前高", "%", "量价", 21, "收盘相对之前 20 日最高价"),
@@ -293,6 +297,7 @@ class Sample:
     previous: dict
     status: str
     proof: dict | None
+    opening: str = ""
 
 
 def inputs(spec):
@@ -340,6 +345,9 @@ def values(p, bars, events, fields):
         elif k.startswith("ma") and k[2:].isdigit():
             n = int(k[2:])
             f[k] = pct(price, sum(b["close"] for b in bars[-n:]) / n)
+        elif k.startswith("cross"):
+            n = int(k[5:])
+            f[k] = indicators26._rolling("priceCross", n, bars[-n - 1 :])
         elif k == "reversal":
             f[k] = -pct(price, bars[-6]["close"])
         elif k == "peak":
@@ -392,10 +400,11 @@ def observation(p, events, fields, detail):
         prev,
         p.status,
         proof,
+        p.opening,
     )
 
 
-def observations(data, fields, *, detail=False, events=None, custom=None):
+def observations(data, fields, *, detail=False, events=None, custom=None, execution=False):
     fields = expand(fields)
     first = str(date.fromisoformat(data.days[0]) - timedelta(days=420))
     if events is None:
@@ -411,7 +420,7 @@ def observations(data, fields, *, detail=False, events=None, custom=None):
     warmup = max(FIELDS[k][3] for k in fields if k in FIELDS)
     rows = {day: {} for day in data.days}
     flows = bool(fields.intersection({"net5", "streak"}))
-    for p in data.points(warmup, flow_window=flows):
+    for p in data.points(warmup, flow_window=flows, execution=execution):
         s = observation(p, events.get(p.code, {}), fields, detail)
         rows[p.day][p.code] = s
     for day, row in rows.items():
@@ -512,11 +521,16 @@ def rank(rows, spec, *, fields=FIELDS, detail=False, token=None):
         facts = r.features
         missing = []
         reasons = [r.reason] if r.reason else []
+        if spec.get("industryName") and r.industry != spec["industryName"]:
+            reasons.append("行业不匹配" if r.industry else "缺少行业")
+        before = len(reasons)
+        passed = False
         gates = []
         for g in spec["filters"]:
             k = g["key"]
             value = facts.get(k)
             ok = matches(g, value)
+            passed |= ok
             if not ok:
                 if value is None:
                     missing.append(k)
@@ -525,6 +539,8 @@ def rank(rows, spec, *, fields=FIELDS, detail=False, token=None):
                     reasons.append("未达" + fields[k][0] + g["op"] + str(g["value"]) + fields[k][1])
             if detail:
                 gates.append(dict(g, actual=value, ok=ok))
+        if spec.get("entryLogic") == "any" and passed:
+            del reasons[before:]
         total = 0.0
         weight = 0
         parts = []

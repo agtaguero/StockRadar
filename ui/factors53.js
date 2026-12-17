@@ -59,7 +59,7 @@
         `<div class="f53-live">${preview(v,c.fields)}</div>`+
         `<details ${f.basis!=='strict'?'open':''}><summary>资料口径 · ${e(d.bases[f.basis])}　${e(f.cutoff)}</summary>${line(select('basis','资料版本',d.bases,f.basis)+R.advanced(f))}
          ${note('当时可见只用已留档资料。当前资料重建有幸存者偏差和事后修订。')}</details>`,
-        'stack r52-form')+R.progress(s,task),go('coverage52','先查数据'))+
+        'stack r52-form')+R.progress(s,task),line(go('coverage52','先查数据')+btn('copy53','调整为我的策略')))+
       (d.report?results(s):'')+block('如何读懂结果',note('先试多因子均衡。点「看依据」逐项查看分数和缺口，点名称查看个股当前资料。高股息策略需有可核对的派息与可比较样本。')+
         line(go('rights33','核对分红')+go('multi','原多策略选股')+go('select','经典选股')));
   }
@@ -76,6 +76,7 @@
     async action(s,k,v){
       capture(s);
       if(k==='scan53')return R.run(s,task,{...v,start:v.end});
+      if(k==='copy53'){api().navigate('strategy54',{template:s.edit.strategy});return false;}
       if(k==='why53'){
         const row=await api().call('detailResearch52',{task,row:Number(v)});
         if(page.root())detail(row,s.data.report.spec,s.data.catalog.fields);

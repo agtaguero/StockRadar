@@ -184,6 +184,7 @@ class Point:
     price: dict
     info: dict
     bars: list
+    opening: str = ""
 
     @property
     def usable(self):
@@ -240,6 +241,12 @@ class Dataset:
         self.at = {
             d: _latest(d, self.cutoff, self.clock) if self.strict else self.clock for d in self.days
         }
+        if x.get("forward") and self.strict:
+            for d in self.days:
+                pin = x.get("stamps", {}).get(d)
+                if not isinstance(pin, str) or not d + " 15:00:00" <= pin <= self.at[d]:
+                    raise ValueError("收盘跟踪的历史时点无效")
+                self.at[d] = pin
         self.snapshots, self.frames, self.names = {}, {}, {}
         self.halts = set()
         self._pool()
@@ -261,6 +268,8 @@ class Dataset:
             scope=POOLS[self.pool],
             vintage=BASES[self.basis],
         )
+        if x.get("forward"):
+            self.metadata["received"]=self.at.copy()
 
     def _limit(self, n):
         if n > LIMIT or n * len(self.days) > MAX_CELLS:
@@ -368,7 +377,7 @@ class Dataset:
                         result.setdefault(c, {})[day] = rec["bar"]
         return result
 
-    def points(self, warmup=1, *, flow_window=False, selected=None):
+    def points(self, warmup=1, *, flow_window=False, selected=None, execution=False):
         """Yield per security in chronological order. Each point has only a contiguous trailing window."""
         db, days, mode = self.db, self.days, self.mode
         codes = self.codes if selected is None else sorted(set(selected).intersection(self.codes))
@@ -443,8 +452,29 @@ class Dataset:
                             break
                         bars.append(b)
                     bars.reverse()
+                opening = ""
+                if execution:
+                    morning = facts41.active(securities, day, min(at, day + " 09:25:00.000000"))
+                    can, problem = facts41.restriction(morning, self.method)
+                    if not can:
+                        opening = problem
+                    elif (c, day) in self.halts:
+                        opening = "停牌或无成交"
                 yield Point(
-                    c, day, at, name, industry, member, allowed, reason, why, known, rec, info, bars
+                    c,
+                    day,
+                    at,
+                    name,
+                    industry,
+                    member,
+                    allowed,
+                    reason,
+                    why,
+                    known,
+                    rec,
+                    info,
+                    bars,
+                    opening,
                 )
 
     def _history(self, code, window):

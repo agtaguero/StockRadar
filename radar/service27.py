@@ -37,6 +37,7 @@ from . import (
     replay32,
     research52,
     rights33,
+    strategy54,
     tester26,
     work50,
 )
@@ -73,6 +74,7 @@ DESKS = (
 SCREEN = "screen26"
 OPERATIONS = (
     formula26.OPERATIONS
+    | strategy54.OPERATIONS
     | alerts26.OPERATIONS
     | pool32.OPERATIONS
     | bars32.OPERATIONS
@@ -90,14 +92,20 @@ def transfer(core, op, x, path):
     p = Path(path)
     if p.suffix.lower() != ".json" or p.resolve().is_relative_to(core.home.resolve()):
         raise ValueError("请选择软件数据目录外的 JSON 文件")
-    if op == "importFormula26":
+    if op in ("importFormula26", "importStrategy54"):
         if not p.is_file():
             raise ValueError("请选择普通策略文件")
         with p.open("rb") as f:
+            if op == "importStrategy54":
+                return dict(spec=strategy54.import_json(f.read(65537)))
             return dict(rule=formula26.import_json(f.read(65537)))
-    if op != "exportFormula26":
+    if op not in ("exportFormula26", "exportStrategy54"):
         raise ValueError("未知策略文件操作")
-    text = formula26.export_json(x.get("rule"))
+    text = (
+        strategy54.export_json(strategy54.load(core.db.connection, x.get("id"))["spec"])
+        if op == "exportStrategy54"
+        else formula26.export_json(x.get("rule"))
+    )
     with tempfile.NamedTemporaryFile(dir=p.parent, mode="w", encoding="utf-8", delete=False) as f:
         tmp = Path(f.name)
         try:
@@ -154,6 +162,7 @@ class Desk:
         self.desks[calendar38].poll(t)
         self.desks[refresh30].poll(t)
         self.desks[data25].poll(t)
+        self.desks[research52].poll(t)
 
     def offer(self, directory, frame):
         self.desks[work50].offer(directory, frame)
@@ -172,6 +181,8 @@ class Desk:
         c = b.core
         if not isinstance(x, dict):
             raise ValueError("请核对参数")
+        if op in strategy54.OPERATIONS:
+            return strategy54.request(c, op, x)
         if op in pool32.OPERATIONS:
             return pool32.request(c, op, x)
         if op in cockpit35.OPERATIONS:
