@@ -172,10 +172,20 @@ def main():
         app = QApplication([])
         window = Window(folder)
         window.bridge.timer.stop()
-        window.resize(1160, 760)
+        # A small RDP desktop may shrink a resizable window to fit and trigger
+        # the production zoom fallback. Lock the test viewport, not the app.
+        from PySide6.QtCore import Qt
+        window.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        window.setFixedSize(1160, 760)
+        window.move(0, 0)
         window.show()
         page = window.view.page()
         results = []
+        def geometry():
+            print("DPI probe", scale, "screen", window.screen().availableGeometry(), "client", window.size(),
+                  "Qt", window.devicePixelRatioF(), "zoom", window.view.zoomFactor(), flush=True)
+
+        QTimer.singleShot(750, geometry)
 
         def result(raw):
             if raw:
@@ -194,6 +204,8 @@ def main():
         assert results, "chart replay timed out"
         print(json.dumps(results[0], ensure_ascii=False), flush=True)
         assert "error" not in results[0], results[0]
+        if scale:
+            assert abs(results[0]["scale"]-float(scale)) < .01, "requested DPI not reached"
 
 
 if __name__ == "__main__":
