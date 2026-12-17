@@ -12,6 +12,8 @@ from . import update46
 PROGRAM = Path("/opt/stockradar/StockRadar")
 PKEXEC = Path("/usr/bin/pkexec")
 HELPER = Path("/usr/libexec/stockradar/install-update")
+GDEBI = Path("/usr/bin/gdebi-gtk")
+GDEBI_SCRIPT = Path("/usr/share/gdebi/gdebi-gtk")
 MESSAGES = {
     20: "系统复核未通过，请重新下载正式版。",
     21: "软件管理器正忙。请等其他安装或系统更新完成后重试。",
@@ -35,12 +37,12 @@ class InvalidDownload(InstallationError):
     pass
 
 
-def trusted(path):
+def trusted(path, *, directory=False):
     """Check the fixed executable and its ancestors. Never search PATH."""
     try:
         for part in (*reversed(path.parents), path):
             info = part.lstat()
-            kind = stat.S_ISREG if part == path else stat.S_ISDIR
+            kind = stat.S_ISREG if part == path and not directory else stat.S_ISDIR
             if not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
                 return False
         return os.access(path, os.X_OK)
@@ -168,15 +170,34 @@ def restart(version):
     subprocess.Popen([str(PROGRAM)], cwd="/", env=env, close_fds=True, start_new_session=True)
 
 
+def trusted_installer(path):
+    """Debian's GDebi package uses a fixed alias. Never follow a user-selected link."""
+    if trusted(path):
+        return True
+    if path != GDEBI:
+        return False
+    try:
+        info = path.lstat()
+        return (
+            stat.S_ISLNK(info.st_mode)
+            and info.st_uid == 0
+            and trusted(path.parent, directory=True)
+            and os.readlink(path) in ("../share/gdebi/gdebi-gtk", str(GDEBI_SCRIPT))
+            and trusted(GDEBI_SCRIPT)
+        )
+    except OSError:
+        return False
+
+
 def open_installer(path):
     # Generic DEB associations can be archive viewers. Ask a desktop installer explicitly.
     for app, option in (
-        ("/usr/bin/gdebi-gtk", ""),
+        (str(GDEBI), ""),
         ("/usr/bin/deepin-deb-installer", ""),
         ("/usr/bin/gnome-software", "--local-filename="),
         ("/usr/bin/plasma-discover", "--local-filename="),
     ):
-        if trusted(Path(app)):
+        if trusted_installer(Path(app)):
             env = {
                 k: v
                 for k, v in os.environ.items()

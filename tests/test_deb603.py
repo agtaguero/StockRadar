@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -254,13 +255,70 @@ class LinuxInstall(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "右键"):
                     deb.open_installer(self.path)
             spawn.assert_not_called()
-            with patch.object(deb, "trusted", side_effect=lambda p: p.name == "gnome-software"):
+            with patch.object(deb, "trusted", side_effect=lambda p, **kw: p.name == "gnome-software"):
                 deb.open_installer(self.path)
             self.assertEqual(
                 spawn.call_args.args[0],
                 ["/usr/bin/gnome-software", "--local-filename=" + str(self.path)],
             )
             self.assertNotIn("LD_LIBRARY_PATH", spawn.call_args.kwargs["env"])
+
+    def test_gdebi_debian_entry_is_only_for_the_unprivileged_installer(self):
+        # Mirror the Debian package, including its world-readable symlink mode.
+        entry, target = deb.GDEBI, deb.GDEBI_SCRIPT
+        self.assertEqual(entry, Path("/usr/bin/gdebi-gtk"))
+        self.assertEqual(target, Path("/usr/share/gdebi/gdebi-gtk"))
+        directory = stat.S_IFDIR | 0o755
+        program = stat.S_IFREG | 0o755
+        link = stat.S_IFLNK | 0o777
+        paths = {p: (directory, 0) for p in (*entry.parents, *target.parents)}
+        paths.update({entry: (link, 0), target: (program, 0)})
+
+        def inspect(p):
+            if p not in paths:
+                raise FileNotFoundError
+            mode, uid = paths[p]
+            return SimpleNamespace(st_uid=uid, st_mode=mode)
+
+        with (
+            patch.object(Path, "lstat", inspect),
+            patch.object(os, "access", return_value=True) as access,
+            patch.object(os, "readlink", return_value="../share/gdebi/gdebi-gtk") as readlink,
+            patch.object(subprocess, "Popen") as spawn,
+        ):
+            self.assertFalse(deb.trusted(entry))
+            self.assertTrue(deb.trusted_installer(entry))
+            deb.open_installer(self.path)
+            self.assertEqual(spawn.call_args.args[0], [str(entry), str(self.path)])
+            spawn.assert_called_once()
+            readlink.return_value = str(target)
+            self.assertTrue(deb.trusted_installer(entry))
+            access.return_value = False
+            self.assertFalse(deb.trusted_installer(entry))
+            access.return_value = True
+            for path, mode, uid in (
+                (entry, link, 1000),
+                (entry.parent, directory | 0o020, 0),
+                (target.parent, directory, 1000),
+                (target.parent.parent, directory | 0o002, 0),
+                (target, link, 0),
+                (target, program | 0o020, 0),
+                (target, program, 1000),
+                (deb.HELPER, link, 0),
+                (deb.PKEXEC, link, 0),
+                (deb.PROGRAM, link, 0),
+            ):
+                with self.subTest(path=path), patch.dict(paths, {path: (mode, uid)}):
+                    if path in (deb.PKEXEC, deb.HELPER, deb.PROGRAM):
+                        self.assertFalse(deb.trusted(path))
+                        self.assertFalse(deb.trusted_installer(path))
+                    else:
+                        self.assertFalse(deb.trusted_installer(entry))
+            for bad in ("/tmp/gdebi-gtk", "../share/other", "/usr/bin/pkexec"):
+                readlink.return_value = bad
+                self.assertFalse(deb.trusted_installer(entry))
+            readlink.side_effect = OSError()
+            self.assertFalse(deb.trusted_installer(entry))
 
     def test_cancel_busy_permission_failure_no_shell_or_profile_in_request(self):
         args = self.signed()
