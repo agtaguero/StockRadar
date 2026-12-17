@@ -14,7 +14,7 @@ sources=(
     packaging/{build-linux.sh,ci-linux.sh,release.py,publish.py,check_tree.py,StockRadar-release.pem}
     packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}
     packaging/windows/{StockRadar.manifest,StockRadar.rc,lock.json,NOTICE.txt,README.txt,system.txt}
-    packaging/{StockRadar.spec,requirements-build.txt,dependencies.txt,stockradar.desktop,print-guide.py}
+    packaging/{StockRadar.spec,requirements-build.txt,requirements-test.txt,dependencies.txt,stockradar.desktop,print-guide.py}
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt
 )
 if [[ ${1:-} == --files ]]; then printf "%s\0" "${sources[@]}"; exit 0; fi

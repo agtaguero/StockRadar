@@ -49,7 +49,7 @@ foreach ($item in 'login','duplicate','partial','selfcheck','flow','workers') {
 }
 ```
 
-Windows 的离线套件排除由 Linux 主机完成的 DEB 打包和发行工具测试。XDG 登录项由 Linux 覆盖。符号链接需要当前系统允许实际创建。测试旧式 XLS 写入样本时可单独提供测试用 xlwt，应用只需 xlrd 读取。跨平台验收按顺序分别用 Linux、Windows、Linux 的解释器执行 `tests/migrate_windows45.py` 的 `send`、`exchange` 和 `receive`，每步最后一个参数指向同一临时交换目录。该目录包含临时测试口令，不得打包。
+Windows 的离线套件排除由 Linux 主机完成的 DEB 打包和发行工具测试。XDG 登录项由 Linux 覆盖。符号链接需要当前系统允许实际创建。Linux 单元测试要完整覆盖旧式 XLS，请仅在测试环境执行 `python -m pip install --only-binary=:all: --require-hashes -r packaging/requirements-test.txt`。xlwt 只用于写出合成样本，应用只需 xlrd 读取。跨平台验收按顺序分别用 Linux、Windows、Linux 的解释器执行 `tests/migrate_windows45.py` 的 `send`、`exchange` 和 `receive`，每步最后一个参数指向同一临时交换目录。该目录包含临时测试口令，不得打包。
 
 发布前在干净提交上比对安装目录与 ZIP 的每个文件。下例的 `installed` 是测试安装目录在构建机上的路径。签名私钥保存在仓库与输出目录之外。核验无需私钥。此过程只在本机写入项目 Ed25519 签名、清单、公钥和校验表，不创建 Authenticode 代码签名，也不上传发行文件。
 
