@@ -25,7 +25,7 @@ OPERATIONS = {
 }
 TABLE = "experiments55"
 TTL = 600
-SLOTS = ("A",)
+SLOTS = ("A", "B", "C")
 STATES = {
     "running": "未完成",
     "done": "已完成",
@@ -276,6 +276,7 @@ class Desk:
             fixed=trial55.available(db),
             costs=execution16.DEFAULT_COSTS,
             providers=providers(),
+            slots=SLOTS,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
             choices=trial55.CHOICES,
             selections=trial55.SELECTION,
@@ -290,7 +291,7 @@ class Desk:
         )
 
     def configure(self, op, x):
-        if self.active:
+        if self.active or {"contestRun56", "contestPreview56"} & set(self.b.jobs):
             raise ValueError("请先停止本次历史任务，再修改模型")
         slot = x.get("slot", "A")
         if slot not in SLOTS:

@@ -231,6 +231,7 @@ class Core:
             center17,
             cockpit35,
             collector41,
+            contest56,
             daily50,
             diary20,
             events29,
@@ -282,6 +283,7 @@ class Core:
         for module in (
             assistant29,
             audit50,
+            contest56,
             daily50,
             events29,
             experiment55,

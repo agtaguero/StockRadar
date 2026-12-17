@@ -154,7 +154,7 @@ def _legacy(data, rule):
     return result
 
 
-def prepare(path, mode, settings, token, post):
+def prepare(path, mode, settings, token, post, extra=()):
     days = point52.span(settings["start"], settings["end"], point52.history30._clock(mode)[1])
     if not 2 <= len(days) <= 60:
         raise ValueError("逐日实验为 2 至 60 个交易日，最后一天结算")
@@ -168,7 +168,7 @@ def prepare(path, mode, settings, token, post):
             raise ValueError("需有效成员，单次不超过 15 万个股票交易日")
         events, _ = book54.events_for(data)
         local = settings.get("local")
-        fields = set(PUBLIC)
+        fields = set(PUBLIC) | set(extra)
         program = legacy = None
         if local:
             spec = local["spec"]
@@ -270,6 +270,12 @@ def fixed_decision(world, day, p, book, token):
     rows = world.rows[day]
     if not local["rule"]:
         ranked = factors.rank(rows, spec, fields=world.program.fields, token=token)
+        if p.get("contest") and p["selection"] == "short":
+            common = {world.ids.map[k] for k in blind.bins(world.bins[day], "short", {})}
+            ranked = [v for v in ranked if v["code"] in common]
+            for i, v in enumerate(ranked):
+                if v["eligible"]:
+                    v.update(picked=i < spec["limit"], rank=i + 1)
         complete = any(v["score"] is not None and v["coverage"] >= spec["minCoverage"] for v in ranked)
         book54.fixed(book, rows, spec, ranked, complete=complete, fields=world.program.fields)
         return complete
@@ -346,7 +352,7 @@ def run(world, p, token, post, ask=None):
         ready=ok,
         rejected=rejected,
         sample=sample,
-        selection=p["selection"] if not local else "",
+        selection=p["selection"] if not local or p.get("contest") else "",
         usage=agent.stats if agent else blind.totals(),
         audit=agent.audit if agent else [],
         aliases=world.ids.map if agent else {},

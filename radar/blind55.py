@@ -299,7 +299,8 @@ def bins(day, mode, held):
             r = day[k]
             return (-(r[2] or 0), -(r[3] or 0), -(r[1] or 0), k)
 
-        return sorted(keys, key=key)[:SHORT]
+        # A common shortlist is fixed before considering any account's holdings.
+        return [k for k in sorted(day, key=key)[:SHORT] if k not in held]
     return keys
 
 

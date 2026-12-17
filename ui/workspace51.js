@@ -80,7 +80,7 @@
    ],
    [
     "用历史行情测策略",
-    "lab55 lab16 lab39 joint30 replay32 study22 study"
+    "lab55 arena56 lab16 lab39 joint30 replay32 study22 study"
    ]
   ]
  },
@@ -146,6 +146,7 @@
   const within=['home','market50','profile50','wallet','review50','ideas50','assistant','settings'];
   const context=Object.fromEntries(destinations.map(([,keys,desc],i)=>[within[i],{keys:keys.split(' '),desc}]));
   const hints={
+    arena56:'让多个云模型和固定策略使用相同的虚拟账户条件对比',
     lab55:'用虚拟账户逐日验证，预览脱敏请求或只回放本机规则',
     strategy54:'修改因子和买卖规则、保存版本、历史验证与跟踪',
     factor53:'按投资思路选股，查看每只股票的加分、风险和落选原因',
@@ -166,6 +167,7 @@
     ledger32:'查历史成员和修订',data25:'补充本机数据',schedule31:'安排采集时间',collector41:'在后台积累资料'
   };
   const aliases=[
+    [/对照|比较模型|多模型|擂台|竞赛|多轮/,'arena56'],
     [/历史操盘|云端回测|AI.*(复盘|回测|历史)|历史模拟|逐日操盘/i,'lab55'],
     [/数据体检|历史数据|资料缺口|当时可见|可用范围/,'coverage52'],
     [/提醒|盯着|盯盘|预警|跌到|涨到|通知我|到.{1,9}元/,'radar focus34'],

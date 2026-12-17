@@ -95,6 +95,7 @@
     return block('实验 #'+v.id+' · '+(p?.model||v.local?.spec.name||'离线演练'),R.banner(v.meta)+
       line(badge(v.kind)+stateBadge(d,v.state)+note('完成判断 '+v.ready+' / '+(v.meta.days-1)+' 日 · 数据摘要 '+v.fingerprint.slice(0,16)))+
       warn(v.issue)+(v.sample?warn('离线演练使用预设答案，不能用来判断真实模型的能力。'):'')+
+      (v.kind==='fixed'&&v.selection?note('同场候选 · '+d.selections[v.selection]):'')+
       (v.kind!=='fixed'?line(note(d.selections[v.selection]+' · '+(v.sample?'演练':'尝试')+' '+u.attempted+' 次 · 采纳 '+u.accepted+' · 无效 '+u.errors+
         (v.sample?' · 未产生费用':' · 已报告 '+u.reports+' 次，共 '+n(u.inputTokens+u.outputTokens,0)+' 令牌 · 已报告部分估算 '+money(u.estimated)+
         ' · 返回的模型版本 '+(u.versions.join('、')||'未报告'))),
@@ -110,7 +111,7 @@
       e(v.name)+note('#'+v.id+' · '+v.created),badge(v.kind)+note(d.selections[v.selection]||v.scope),
       e(v.first)+note('至 '+v.last),stateBadge(d,v.state),delta(v.metrics?.returnPct),v.metrics?btn('report55','查看','link',v.id):note(v.issue||'没有完整结果')],'尚未运行实验，建议先用离线演练。',8));
   }
-  const top=s=>line(tabs('p55',{setup:'新实验',history:'历史记录'},s.tab),go('cloud50','切到实时云端模拟'));
+  const top=s=>line(tabs('p55',{setup:'新实验',history:'历史记录'},s.tab),line(go('arena56','同场对照','btn')+go('cloud50','实时云端模拟')));
   function view(s){
     const d=s.data;
     if(d.active)return block(d.active==='historyPreview55'?'核对本机数据':'逐日操盘中',
