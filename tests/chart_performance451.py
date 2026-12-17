@@ -115,10 +115,33 @@ await until(()=>q('#minute18Chart')?.width>350);
 await settle();
 bind(q('#minute18Chart'));
 record.minutePlot=[rect.width,rect.height];
-await measure('minute', track);
-await measure('minuteZoom',scroll);
-await reset();
-down();await measure('minuteDrag',pan);up();
+// Within one process, keep the same picture, viewport and sample count.
+// Compare both execution orders so the first draw cannot dominate.
+record.minuteCompare={};
+const paint=document.createElement('style');
+document.head.append(paint);
+for(const mode of ['current1','layers1','layers2','current2']) {
+  const layers=mode.startsWith('layers');
+  paint.textContent=layers?'body > #shell,body > aside{will-change:transform}':'';
+  await settle();
+  check((getComputedStyle(q('#shell')).willChange==='transform')===layers,'unexpected layers');
+  bind(q('#minute18Chart'));
+  check(record.minutePlot[0]===rect.width && record.minutePlot[1]===rect.height,'plot geometry');
+  await reset();
+  await measure('minute',track);
+  await measure('minuteZoom',scroll);
+  await reset();
+  down();await measure('minuteDrag',pan);up();
+  const sample={};
+  for(const k of ['minute','minuteZoom','minuteDrag']) {
+    const count=record.fullPaints[k];
+    check(k==='minute'?count===0:count>0 && count<=SAMPLES,'unexpected complete redraw');
+    const {frameMs,scriptMs}=record.timings[k];
+    sample[k]=[frameMs.p50,frameMs.p95,scriptMs.p95];
+  }
+  record.minuteCompare[mode]=sample;
+}
+paint.remove();
 await reset();
 await measure('sameBar',()=>move(.5));
 window.requestAnimationFrame = next;

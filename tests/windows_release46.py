@@ -212,28 +212,22 @@ def windows_test(folder, version, proof):
         and version == "6.0.0"
         and not proof
     ):
-        print("Timing only. Comparing navigation on the verified 6.0.0 portable binary.", flush=True)
-        for width, height in ((1440, 960), (1024, 720)):
-            env.update(SR_TEST_WIDTH=str(width), SR_TEST_HEIGHT=str(height))
-            for dwell, rounds in ((0, 50), (650, 12)):
-                variants = ("default", "layers") if dwell == 0 else ("layers", "default")
-                for variant in variants:
-                    env.update(
-                        SR_NAV_IDLE_MS=str(dwell), SR_NAV_ROUNDS=str(rounds), SR_NAV_STYLE=variant
-                    )
-                    run(
-                        portable / "runtime/python.exe",
-                        "-I",
-                        "-B",
-                        "-u",
-                        "-X",
-                        "utf8",
-                        ROOT / "tests/desktop_navigation60.py",
-                        cwd=portable,
-                        timeout=320,
-                        label=f"navigation {width}x{height} {dwell} {rounds} {variant}",
-                    )
-        print("Signed ZIP navigation measurements finished", flush=True)
+        print("Timing only. Compare minute charts on the verified 6.0.0 ZIP.", flush=True)
+        for scale in ("1.25", "1", "1.5", "1.75", "2"):
+            env.update(SR_TEST_SCALE=scale, SR_FRAMES="54")
+            run(
+                portable / "runtime/python.exe",
+                "-I",
+                "-B",
+                "-u",
+                "-X",
+                "utf8",
+                ROOT / "tests/chart_performance451.py",
+                cwd=portable,
+                timeout=320,
+                label=f"minute comparison at {scale}",
+            )
+        print("Signed ZIP minute measurements finished", flush=True)
         return
 
     run(portable / "StockRadar.exe", "--self-test-quiet")
