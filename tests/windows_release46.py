@@ -204,6 +204,50 @@ def windows_test(folder, version, proof):
                 tail = output.read(5000).decode("utf-8", errors="replace")
                 print(f"{name} · {time.monotonic() - start:.1f}s\n{tail}", flush=True)
 
+    # Additional manual replay only. Compare both published ZIPs using the *same*
+    # tagged script, runner and display. The actual release installs are separate
+    # jobs on the default branch and always include the full assertions.
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+        and os.environ.get("GITHUB_REF") == "refs/heads/verification/stockradar-6-navigation"
+        and version == "6.0.2"
+        and not proof
+    ):
+        old = "6.0.0"
+        previous, _ = fetch(old, folder)
+        with zipfile.ZipFile(previous) as z:
+            z.extractall(folder / "previous")
+        paths = {version: portable, old: folder / "previous/StockRadar"}
+        order = (old, version, version, old)
+        print("Compare verified public archives, order:", order, flush=True)
+        for seq, build in enumerate(order, 1):
+            app = paths[build]
+            run(
+                app / "runtime/python.exe",
+                "-I", "-B", "-u", "-X", "utf8", "-c",
+                "import launch,os,runpy,sys;launch.prepare();sys.path.insert(0,os.environ['SR_TESTS']);"
+                "runpy.run_module('input_performance471',run_name='__main__')",
+                cwd=app,
+                label=f"input {build} round {seq}",
+            )
+        for scale in ("1.5", "1.25", "1"):
+            env.update(SR_TEST_SCALE=scale, SR_FRAMES="60")
+            for entry in ("market", "profile"):
+                for seq, build in enumerate(order, 1):
+                    app = paths[build]
+                    run(
+                        app / "runtime/python.exe",
+                        "-I", "-B", "-u", "-X", "utf8",
+                        tests / "chart_performance451.py",
+                        "--baseline",
+                        *(["--profile"] if entry == "profile" else []),
+                        cwd=app,
+                        timeout=310,
+                        label=f"charts {build} {entry} scale {scale} round {seq}",
+                    )
+        print("Completed signed package comparison", flush=True)
+        return
+
     # This branch is for a manual comparison. The installer and original release
     # checks continue to run from the normal release ref, with their tagged tests.
     if (
