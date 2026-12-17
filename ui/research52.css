@@ -1,0 +1,12 @@
+.r52-form,.r52-form .sr-line {gap:13px}
+.r52-form .sr-line {align-items:flex-end}
+.r52-form .sr-field {min-width:119px;flex:1 0 135px}
+.r52-form .sr-field input,.r52-form .sr-field select {width:100%}
+.r52-form .sr-field:has(select) {min-width:165px}
+.r52-form input[type=date] {min-width:140px}
+.r52-run {color:#9abfff;line-height:1.7}
+.r52-form button[type=submit] {min-height:36px}
+:is(#coverage52View,#factor53View) .sr-stats {grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+:is(#coverage52View,#factor53View) .sr-table td {font-size:13px}
+:is(#coverage52View,#factor53View) .sr-table td small {font-size:12px}
+:is(#coverage52View,#factor53View) .sr-block {gap:13px}

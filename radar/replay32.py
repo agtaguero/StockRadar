@@ -2,9 +2,11 @@
 
 import json
 import zlib
+from collections import defaultdict
+from contextlib import closing
 from datetime import date
 
-from . import joint30, lab16, signals16, timing, trading
+from . import joint30, lab16, signals16, sql41, timing, trading
 from .services import BLOCKING
 from .statements28 import STOCK
 
@@ -21,6 +23,10 @@ def setup(db):
     db.execute("""CREATE TABLE IF NOT EXISTS replay32_runs(
           id INTEGER PRIMARY KEY, created TEXT NOT NULL, title TEXT NOT NULL,
           overview TEXT NOT NULL, codes TEXT NOT NULL, payload BLOB NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS replay52_parts(
+          run INTEGER NOT NULL REFERENCES replay32_runs(id) ON DELETE CASCADE,
+          day TEXT NOT NULL, part INTEGER NOT NULL, payload BLOB NOT NULL,
+          PRIMARY KEY(run,day,part)) WITHOUT ROWID""")
     db.execute("""CREATE TABLE IF NOT EXISTS replay32_rows(
           run INTEGER NOT NULL REFERENCES replay32_runs(id) ON DELETE CASCADE,
           day TEXT NOT NULL, marks BLOB NOT NULL, payload BLOB NOT NULL,
@@ -85,11 +91,19 @@ def prepare(core, x):
         raise ValueError("请选择公司行动口径")
     params["rights"] = x.get("rights", "off")
     status, scale = x.get("facts", "off"), x.get("scale", "normal")
-    if not isinstance(status, str) or status not in facts41.MODES or scale not in ("normal", "wide"):
+    if (
+        not isinstance(status, str)
+        or status not in facts41.MODES
+        or scale not in ("normal", "wide", "batch")
+    ):
         raise ValueError("请选择证券沿革口径和计算规模")
     params.update(facts=status, scale=scale)
     # Never accept a current security list or board switches supplied by a saved form.
-    params.update(version="sr-4.1", growth=bool(core.config["growth"]), tech=bool(core.config["tech"]))
+    params.update(
+        version="sr-5.2" if scale == "batch" else "sr-4.1",
+        growth=bool(core.config["growth"]),
+        tech=bool(core.config["tech"]),
+    )
     return params
 
 
@@ -115,6 +129,52 @@ def _flag(row):
     return marks
 
 
+_SIZE = 64
+_PARTS = b"SR52"
+
+
+class Chunks:
+    """Index complete stock-days while compressing evidence in code order on the worker."""
+
+    def __init__(self):
+        self.marks = defaultdict(bytearray)
+        self.buffer = defaultdict(list)
+        self.parts = defaultdict(list)
+        self.codes = []
+        self.size = 0
+
+    def __len__(self):
+        return self.size
+
+    def flush(self, day):
+        records = self.buffer[day]
+        if records:
+            self.parts[day].append(_pack(records))
+            records.clear()
+
+    def append(self, row):
+        day, code = row["day"], row["code"]
+        at = len(self.marks[day])
+        if at == len(self.codes):
+            if not STOCK.fullmatch(code) or (at and self.codes[-1] >= code):
+                raise ValueError(_INVALID)
+            self.codes.append(code)
+        if self.codes[at] != code:
+            raise ValueError(_INVALID)
+        self.marks[day].append(_flag(row))
+        self.buffer[day].append(row)
+        self.size += 1
+        if len(self.buffer[day]) == _SIZE:
+            self.flush(day)
+
+    def finish(self, dates):
+        for day in dates:
+            self.flush(day)
+            if len(self.marks[day]) != len(self.codes):
+                raise ValueError(_INVALID)
+        return [(d, bytes(self.marks[d]), self.parts[d]) for d in dates]
+
+
 def archive(params, result, cancel=None):
     """Worker-side compression. One byte per stock-day indexes all report filters."""
     try:
@@ -130,25 +190,32 @@ def archive(params, result, cancel=None):
             or summary["matched"] != run["signals"]
         ):
             raise ValueError
-        groups = {d: [] for d in dates}
-        for row in result["rows"]:
-            groups[row["day"]].append(row)
-        codes = sorted(r["code"] for r in groups[dates[0]])
-        if (
-            len(set(codes)) != len(codes)
-            or len(codes) != summary["stockCount"]
-            or any(not STOCK.fullmatch(c) for c in codes)
-        ):
-            raise ValueError
-        blocks = []
-        for day, rows in groups.items():
-            if cancel is not None and cancel.is_set():
-                raise InterruptedError("历史池回测已取消")
-            rows.sort(key=lambda r: r["code"])
-            if [r["code"] for r in rows] != codes:
+        if isinstance(result["rows"], Chunks):
+            collector = result["rows"]
+            codes = collector.codes
+            if len(codes) != summary["stockCount"]:
+                raise ValueError(_INVALID)
+            blocks = collector.finish(dates)
+        else:
+            groups = {d: [] for d in dates}
+            for row in result["rows"]:
+                groups[row["day"]].append(row)
+            codes = sorted(r["code"] for r in groups[dates[0]])
+            if (
+                len(set(codes)) != len(codes)
+                or len(codes) != summary["stockCount"]
+                or any(not STOCK.fullmatch(c) for c in codes)
+            ):
                 raise ValueError
-            marks = bytes(_flag(r) for r in rows)
-            blocks.append((day, marks, _pack(rows)))
+            blocks = []
+            for day, rows in groups.items():
+                if cancel is not None and cancel.is_set():
+                    raise InterruptedError("历史池回测已取消")
+                rows.sort(key=lambda r: r["code"])
+                if [r["code"] for r in rows] != codes:
+                    raise ValueError
+                marks = bytes(_flag(r) for r in rows)
+                blocks.append((day, marks, _pack(rows)))
         overview = {k: params[k] for k in ("start", "end", "poolName")}
         overview.update(
             {
@@ -176,7 +243,7 @@ def archive(params, result, cancel=None):
         raise ValueError(_INVALID) from exc
 
 
-def save(db, params, packed):
+def save(db, params, packed, cancel=None):
     overview, codes, payload, blocks = packed
     if len(blocks) != params["dayCount"]:
         raise ValueError(_INVALID)
@@ -193,8 +260,21 @@ def save(db, params, packed):
         ).lastrowid
         db.executemany(
             "INSERT INTO replay32_rows(run,day,marks,payload) VALUES(?,?,?,?)",
-            ((key, *block) for block in blocks),
+            (
+                (key, d, marks, _PARTS if isinstance(block, list) else block)
+                for d, marks, block in blocks
+            ),
         )
+        for day, _, block in blocks:
+            if isinstance(block, list):
+                if cancel is not None and cancel.is_set():
+                    raise InterruptedError("已停止保存分批报告")
+                db.executemany(
+                    "INSERT INTO replay52_parts VALUES(?,?,?,?)",
+                    ((key, day, i, part) for i, part in enumerate(block)),
+                )
+        if cancel is not None and cancel.is_set():
+            raise InterruptedError("已停止保存分批报告")
     return key
 
 
@@ -251,6 +331,8 @@ def page(db, x):
         codes = json.loads(rec[0])
         mask = _FILTERS[kind]
         selected = []
+        position = codes.index(code) if code in codes else -1
+        flags = bytes(1 if not mask or i & mask else 0 for i in range(256))
         index = db.execute(
             "SELECT day,marks FROM replay32_rows WHERE run=? ORDER BY day DESC", (key,)
         ).fetchall()
@@ -266,22 +348,51 @@ def page(db, x):
         for stamp, marks in index:
             if day and stamp != day:
                 continue
-            for i, (c, mark) in enumerate(zip(codes, marks, strict=True)):
-                if (not code or c == code) and (not mask or mark & mask):
-                    selected.append((stamp, i, mark))
-        total = len(selected)
+            if len(marks) != len(codes):
+                raise ValueError
+            good = marks.translate(flags)
+            count = int(position >= 0 and good[position]) if code else good.count(1)
+            if count:
+                selected.append((stamp, marks, good, count))
+        total = sum(r[3] for r in selected)
         pages = max(1, (total + _LIMIT - 1) // _LIMIT)
         number = min(number, pages)
-        rows = []
-        last = None
-        for stamp, i, mark in selected[(number - 1) * _LIMIT : number * _LIMIT]:
+        skip = (number - 1) * _LIMIT
+        rows, wanted = [], []
+        for stamp, marks, good, count in selected:
+            if skip >= count:
+                skip -= count
+                continue
+            for i in [position] if code else range(len(marks)):
+                if not good[i]:
+                    continue
+                if skip:
+                    skip -= 1
+                    continue
+                wanted.append((stamp, i, marks[i]))
+                if len(wanted) == _LIMIT:
+                    break
+            if len(wanted) == _LIMIT:
+                break
+        last = part = None
+        for stamp, i, mark in wanted:
             if stamp != last:
                 blob = db.execute(
                     "SELECT payload FROM replay32_rows WHERE run=? AND day=?", (key, stamp)
                 ).fetchone()
-                block = _unpack(blob[0])
-                last = stamp
-            row = block[i]
+                block = None if blob[0] == _PARTS else _unpack(blob[0])
+                last, part = stamp, None
+            if block is None:
+                if part != i // _SIZE:
+                    part = i // _SIZE
+                    page_blob = db.execute(
+                        "SELECT payload FROM replay52_parts WHERE run=? AND day=? AND part=?",
+                        (key, stamp, part),
+                    ).fetchone()
+                    chunk = _unpack(page_blob[0])
+                row = chunk[i % _SIZE]
+            else:
+                row = block[i]
             if row["day"] != stamp or row["code"] != codes[i] or _flag(row) != mark:
                 raise ValueError
             rows.append(row)
@@ -293,11 +404,20 @@ def page(db, x):
 def _worker(path, params, token, post):
     from . import sim32
 
-    result = sim32.compute(path, params, token, lambda text: post("progress", text))
+    chunks = Chunks() if params.get("scale") == "batch" else None
+    result = sim32.compute(path, params, token, lambda text: post("progress", text), collector=chunks)
     if token.is_set():
         raise InterruptedError("历史池回测已取消")
     post("progress", "正在整理逐日信号和版本依据")
-    return archive(params, result, token)
+    packed = archive(params, result, token)
+    if chunks is None:
+        return packed
+    if token.is_set():
+        raise InterruptedError("历史池回测已取消")
+    post("progress", "正在分批写入可查证据")
+    # An independent connection prevents long UI stalls with large compressed ledgers.
+    with closing(sql41.connect(path, timeout=8)) as db:
+        return save(db, params, packed, token)
 
 
 class Desk:
@@ -357,7 +477,7 @@ class Desk:
             reply["replayError32"] = str(data)
         else:
             try:
-                reply["replayId32"] = save(store.connection, params, data)
+                reply["replayId32"] = data if type(data) is int else save(store.connection, params, data)
             except Exception as exc:
                 reply["replayError32"] = f"保存历史池回测失败 · {exc}"
         if "replayError32" in reply:

@@ -35,6 +35,7 @@
     return `<div class="stack" id="center17View">
       <div class="line c17head"><div><strong>${online?'联网库':'模拟库'}　·　${esc(d.latest||'暂无收盘日')}</strong>
       <small>按已确认的不复权日线统计，覆盖率以本地股票为准</small></div>
+      ${btn('nav','历史数据体检','btn','calendar31','coverage52')}
       <div class="btns">${btn('nav','行情增强','link','data25','data25')}${button('reload','刷新统计','btn','refresh')}${btn('check17','检查数据','btn','check')}${btn('nav','备份与修复','btn','database','tools')}</div></div>
       <div class="c17cards">
       ${[['最新收盘覆盖',pc+'%',fmt(d.ready,0)+' / '+fmt(d.total,0)+' 只'],['可用日线',fmt(d.candles,0),'剔除未收盘数据'],['至少 150 根',fmt(d.deep,0)+' 只','已确认的历史日线'],['数据库占用',fmt(d.size/1048576,2)+' MB',d.cached+' 项内存缓存']].map(([t,v,s],i)=>`<div class="panel"><small>${t}</small><b>${v}</b><small>${s}</small>${i===0?`<div class="c17meter"><i style="width:${pc}%"></i></div>`:''}</div>`).join('')}

@@ -63,9 +63,20 @@ def _inputs(db, p, before, days, cancel, progress, check):
     max_codes, max_rows, max_versions = (
         (600, 120_000, 600_000) if wide else (200, _MAX_ROWS, _MAX_VERSIONS)
     )
+    stream = p.get("scale") == "batch"
+    if stream:
+        max_codes, max_rows = 12_000, 240_000
     snapshots = pool32.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes)
     check()
     codes = sorted(current.union(*(s["codes"] for s in snapshots.values())))
+    if stream:
+        if len(codes) > max_codes or len(codes) * len(days) > max_rows:
+            raise ValueError(
+                f"分批模式支持 12000 只、24 万个股票交易日。并集 {len(codes)} 只，"
+                f"本次 {len(days)} 日，请缩短至 {max_rows // max(len(codes), 1)} 日以内"
+            )
+        index = bars32.versions(db, mode, _INDEX, days[-1], start=before[-20])
+        return clock[0], snapshots, current, codes, {_INDEX: index}, {}
     if len(codes) > max_codes or len(codes) * len(days) > max_rows:
         raise ValueError(
             f"历史与当前合格成员并集 {len(codes)} 只，共 {len(days)} 个交易日。"
@@ -471,7 +482,35 @@ def _summary(days, daily, codes, clock, mode):
     return result
 
 
-def compute(path, params, cancel=None, progress=lambda msg: None):
+def _load_batches(db, p, codes, days, clock, cancel, check, versions, history, facts):
+    """Read versioned records at one cutoff in bounded groups of warm-up histories."""
+    if p.get("scale") != "batch":
+        yield codes
+        return
+    start = _start(p["strategy"], days[0])
+    keys = {c["metric"] for c in p["extra"]}
+    window = True if "streak" in keys else 5 if "net5" in keys else False
+    for i in range(0, len(codes), 48):
+        part = codes[i : i + 48]
+        versions.clear()
+        history.clear()
+        facts.clear()
+        for c in part:
+            check()
+            versions[c] = bars32.versions(db, p["mode"], c, days[-1], start=start)
+            if p.get("facts", "off") != "off":
+                facts[c] = facts41.records(db, p["mode"], c, clock, execution=True)
+        if keys:
+            history.update(
+                history30.snapshots_db(
+                    db, p["mode"], part, days, cancel, window=window, as_of=(clock, days[-1])
+                )
+            )
+        check()
+        yield part
+
+
+def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=None):
     def check():
         if cancel is not None and cancel.is_set():
             raise InterruptedError("历史重放已取消")
@@ -492,60 +531,76 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
         )
         method = p.get("facts", "off")
         facts = {}
-        if method != "off":
+        if method != "off" and p.get("scale") != "batch":
             progress("核对证券沿革披露时间和采集版本")
             for code in codes:
                 check()
                 facts[code] = facts41.records(db, p["mode"], code, clock, execution=True)
-    daily, benchmark = _daily(days, snapshots, versions.pop(_INDEX), clock)
-    names = {s.code: s.name for s in demo._UNIVERSE} if p["mode"] == "demo" else {}
-    bars, buys, sells, rows = {_INDEX: benchmark}, defaultdict(list), defaultdict(list), []
-    raw_buys, raw_sells = defaultdict(list), defaultdict(list)
-    unavailable = {}
-    strategy = p["strategy"]
-    for n, code in enumerate(codes, 1):
-        progress(f"重放历史信号并核对版本 · {n} / {len(codes)} 只 · {code}")
-        check()
-        series = bars[code] = {}
-        for row, bar in _stock(
-            code,
-            names.get(code, code),
-            versions.pop(code),
-            history.pop(code, {}),
-            days,
-            clock,
-            snapshots,
-            current,
-            p,
-            check,
-            actions.get(code),
-            facts.get(code),
-        ):
-            day = row["day"]
-            rows.append(row)
-            if code in facts:
-                cutoff = min(clock, day + " 09:25:00")
-                opening = facts41.active(facts[code], day, cutoff, method)
-                eligible, why = facts41.restriction(opening, method)
-                if not eligible:
-                    unavailable[code, day] = why
-                    row["details"] += "\n当日开盘限制 · 09:25 · " + why
-            _count(daily[day], row)
-            # 每个交易日自己的日线只写一次，之后的修订不能倒改开盘撮合、持仓估值或基准。
-            if bar:
-                series[day] = bar
-            if row["matched"]:
-                buys[day].append(
-                    dict(date=day, code=code, name=row["name"], strategy=strategy["name"], score=0)
-                )
-            if row["sellTechnical"]:
-                sells[day].append(code)
-            if row.get("rawMatched"):
-                raw_buys[day].append(
-                    dict(date=day, code=code, name=row["name"], strategy=strategy["name"], score=0)
-                )
-            if row.get("rawSell"):
-                raw_sells[day].append(code)
+        # Freeze members and rights once. Version reads below apply the captured
+        # cutoff and must not hold a read lock during expensive signal evaluation.
+        db.rollback()
+        daily, benchmark = _daily(days, snapshots, versions.pop(_INDEX), clock)
+        names = {s.code: s.name for s in demo._UNIVERSE} if p["mode"] == "demo" else {}
+        bars, buys, sells, rows = {_INDEX: benchmark}, defaultdict(list), defaultdict(list), []
+        raw_buys, raw_sells = defaultdict(list), defaultdict(list)
+        unavailable = {}
+        strategy = p["strategy"]
+        if collector is not None:
+            rows = collector
+        n = complete = blocked = changed = 0
+        for batch in _load_batches(db, p, codes, days, clock, cancel, check, versions, history, facts):
+            for code in batch:
+                n += 1
+                if n == 1 or n == len(codes) or n % 32 == 0:
+                    progress(f"重放历史信号并核对版本 · {n} / {len(codes)} 只 · {code}")
+                check()
+                series = bars[code] = {}
+                for row, bar in _stock(
+                    code,
+                    names.get(code, code),
+                    versions.pop(code),
+                    history.pop(code, {}),
+                    days,
+                    clock,
+                    snapshots,
+                    current,
+                    p,
+                    check,
+                    actions.get(code),
+                    facts.get(code),
+                ):
+                    day = row["day"]
+                    if code in facts:
+                        cutoff = min(clock, day + " 09:25:00")
+                        opening = facts41.active(facts[code], day, cutoff, method)
+                        eligible, why = facts41.restriction(opening, method)
+                        if not eligible:
+                            unavailable[code, day] = why
+                            row["details"] += "\n当日开盘限制 · 09:25 · " + why
+                    rows.append(row)
+                    complete += bool(row.get("statusComplete"))
+                    blocked += bool(row.get("statusBlocked"))
+                    changed += row.get("rawMatched", row["matched"]) != row["matched"]
+                    _count(daily[day], row)
+                    # 每个交易日自己的日线只写一次，之后的修订不能倒改开盘撮合、持仓估值或基准。
+                    if bar:
+                        series[day] = bar
+                    if row["matched"]:
+                        buys[day].append(
+                            dict(
+                                date=day, code=code, name=row["name"], strategy=strategy["name"], score=0
+                            )
+                        )
+                    if row["sellTechnical"]:
+                        sells[day].append(code)
+                    if row.get("rawMatched"):
+                        raw_buys[day].append(
+                            dict(
+                                date=day, code=code, name=row["name"], strategy=strategy["name"], score=0
+                            )
+                        )
+                    if row.get("rawSell"):
+                        raw_sells[day].append(code)
     progress("按下一交易日开盘价模拟成交")
     check()
     book = dict(
@@ -563,8 +618,8 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
     if method != "off":
         summary["facts"] = dict(
             mode=facts41.MODES[method],
-            complete=sum(r["statusComplete"] for r in rows),
-            blocked=sum(r["statusBlocked"] for r in rows),
+            complete=complete,
+            blocked=blocked,
             openings=len(unavailable),
         )
         if method == "published":
@@ -585,7 +640,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
             settlement.report(days, skipped, policy),
             rawMetrics=raw["metrics"],
             rawSignals=sum(map(len, raw_buys.values())),
-            changed=sum(r["rawMatched"] != r["matched"] for r in rows),
+            changed=changed,
         )
         if policy == "published":
             summary["warnings"].insert(0, "按公告重建可能使用后来补录或更正的权益记录，仅供事后研究。")
@@ -597,5 +652,6 @@ def compute(path, params, cancel=None, progress=lambda msg: None):
     elif run["metrics"]["trades"] < 20:
         summary["warnings"].append("已平仓不足 20 笔，胜率样本较少。")
     check()
-    rows.sort(key=lambda r: r["day"], reverse=True)
+    if collector is None:
+        rows.sort(key=lambda r: r["day"], reverse=True)
     return dict(params=p, run=run, summary=summary, days=list(daily.values()), rows=rows)

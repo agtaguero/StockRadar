@@ -253,7 +253,7 @@ def _events(db, mode, code, start, warmup, end, cutoff):
     )
 
 
-def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None):
+def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None, cutoffs=None):
     """Use one _clock(mode) result across batches. Pass False or 5 to limit the lookback."""
     if window is True:
         depth = _MAX_WINDOW
@@ -279,7 +279,15 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None)
         out = result[code] = {day: {k: {} for k in _SIGNAL} for day in dates}
         if not eligible:
             continue
-        events = _events(db, mode, code, start, warmup, end, _cutoff(end, clock))
+        events = _events(
+            db,
+            mode,
+            code,
+            start,
+            warmup,
+            end,
+            min(cutoffs[end], clock) if cutoffs else _cutoff(end, clock),
+        )
         position, latest_report = 0, ""
         known = {k: {} for k in _SIGNAL}
         flows = {}
@@ -288,7 +296,7 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None)
                 return {}
             if day not in eligible:
                 continue
-            cutoff = _cutoff(day, clock)
+            cutoff = min(cutoffs[day], clock) if cutoffs else _cutoff(day, clock)
             while position < len(events) and events[position]["available"] <= cutoff:
                 row = events[position]
                 position += 1
@@ -303,6 +311,8 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None)
                     flows[period] = {
                         k: row[k] for k in ("day", "main", "source", "version", "seen", "available")
                     }
+            if cutoffs:
+                latest_report = max((d for d in known["report"] if d <= day), default="")
             stock = known["stock"].get(day, {})
             out[day] = dict(
                 stock=_window(stock, flows, day, depth, previous) if depth else stock,

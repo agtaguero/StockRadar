@@ -119,7 +119,7 @@ def _load(previous, local, prior, token, post, *, names_only=False):
     return _prepare(directory, frame, token)
 
 
-def _save_frame(db, frame, body, listing=""):
+def _save_frame(db, frame, body, listing="", *, directory=None):
     with db:
         if listing:
             db.execute(
@@ -130,6 +130,9 @@ def _save_frame(db, frame, body, listing=""):
             names.append("closing")
         for k in names:
             db.execute("INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (k, frame["observed"], body))
+        if directory:
+            from . import point52
+            point52.capture(db,directory,frame,body)
 
 
 def _calculate(path, frame, cfg, simulate, online, token, post, *, expansion=None):
@@ -1183,7 +1186,7 @@ class Desk:
                 if prev == now:
                     self.issues[WIDE] = "本次收盘覆盖较少，保留上次收盘快照"
                     return False
-            _save_frame(self.db, frame, body, listing)
+            _save_frame(self.db, frame, body, listing, directory=directory)
         self.frame, self.indexed, self.directory = frame, indexed, directory
         self.personal_cache.clear()
         self.sectors = sectors

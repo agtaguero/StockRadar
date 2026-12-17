@@ -35,6 +35,7 @@ from . import (
     quant47,
     refresh30,
     replay32,
+    research52,
     rights33,
     tester26,
     work50,
@@ -42,6 +43,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    research52,
     work50,
     practice50,
     cloud50,
@@ -127,6 +129,7 @@ class Desk:
             self.b.send(modelReset50=True)
 
     def detach(self, switch=False):
+        self.desks[research52].detach()
         self.desks[work50].detach()
         self.desks[practice50].detach()
         self.desks[cloud50].detach()

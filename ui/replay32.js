@@ -75,8 +75,8 @@
         ${row(heading('calendar31','股票池留档范围'),'<small>点击切换股票池</small>')}
         <div class="r32-pools">${list}</div>
         ${warn?`<div class="notice r32-warn">${esc(warn)}</div>`:''}
-        <small>本库首末留档日之间可能缺档。运行后可逐日核对成员、日线与条件覆盖。普通模式限 200 只、3 万个股票交易日。扩展模式限 600 只、12 万个股票交易日。扩展模式占用更多内存。</small>
-        <label>计算规模　<select name="scale">${option('normal','普通',p.scale||'normal')}${option('wide','扩展',p.scale)}</select></label>
+        <small>普通模式限 200 只、3 万个股票交易日。扩展模式限 600 只、12 万个股票交易日。分批模式按每批 48 只核对，最多 12,000 只、24 万个股票交易日。区间内可能缺档。</small>
+        ${row(`<label>计算规模　<select name="scale">${option('normal','普通',p.scale||'normal')}${option('wide','扩展',p.scale)}${option('batch','大池分批',p.scale)}</select></label>`,ui().btn('nav','历史数据体检','link','','coverage52'))}
         ${row(button('pool','查成员档案 '+icon('right',14)),noBars?button('center','更新日线','btn'):button('refresh',icon('refresh',14)+'刷新范围'))}
       </section>
     </div>
@@ -257,7 +257,7 @@
     const warnings=[...c.warnings,...r.run.warnings];
     return `<div class="r32-pad r32-notes">
       ${parameters(d,r.params)}
-      <small>计算规模 · ${r.params.scale==='wide'?'扩展':'普通'}　证券沿革 · ${esc(factModes[r.params.facts]||'沿用原回测')}</small>
+      <small>计算规模 · ${r.params.scale==='batch'?'大池分批':r.params.scale==='wide'?'扩展':'普通'}　证券沿革 · ${esc(factModes[r.params.facts]||'沿用原回测')}</small>
       <small>公司行动 · ${esc(window.rightsDisplay.modes[r.params.rights]||'原始口径')}</small>
       <div>佣金 ${fmt(m.commission)} 元　印花税 ${fmt(m.stamp)} 元　过户费 ${fmt(m.transfer)} 元　滑点成本 ${fmt(m.slippage)} 元<br>
         已实现盈亏 ${fmt(m.realizedPnl)} 元　浮动盈亏 ${fmt(m.unrealizedPnl)} 元　成交 ${count(m.filled)} 笔</div>

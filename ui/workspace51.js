@@ -92,7 +92,7 @@
   "a": [
    [
     "检查和补齐资料",
-    "center17 quality30 calendar31 ledger32 data25"
+    "coverage52 center17 quality30 calendar31 ledger32 data25"
    ],
    [
     "安排自动更新",
@@ -146,6 +146,7 @@
   const within=['home','market50','profile50','wallet','review50','ideas50','assistant','settings'];
   const context=Object.fromEntries(destinations.map(([,keys,desc],i)=>[within[i],{keys:keys.split(' '),desc}]));
   const hints={
+    coverage52:'检查每个交易日能用多少只股票，查缺口与补资料',
     cockpit35:'看今天的待办和未完成计划',market:'查本机跟踪的股票',assets25:'另看基金和北交所',
     facts41:'核对名称和上市状态的变化',history30:'找当时已披露的资料',account37:'导入券商交割单，和手工记录分开',
     review20:'检查单只股票',diary20:'记录自己的买卖理由',profile40:'查看操作习惯',
@@ -162,6 +163,7 @@
     ledger32:'查历史成员和修订',data25:'补充本机数据',schedule31:'安排采集时间',collector41:'在后台积累资料'
   };
   const aliases=[
+    [/数据体检|历史数据|资料缺口|当时可见|可用范围/,'coverage52'],
     [/提醒|盯着|盯盘|预警|跌到|涨到|通知我|到.{1,9}元/,'radar focus34'],
     [/多因子|自己写|自定义|指标权重|设计策略/,'formula26 multi'],
     [/选股|筛选|找股票|挑股票|选股票/,'language29 rules21 select multi'],
