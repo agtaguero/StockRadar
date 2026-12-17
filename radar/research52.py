@@ -1,12 +1,12 @@
 """Read-only research worker shared by inspection and strategy research pages."""
 
-from . import point52, research50
+from . import factors53, point52, research50
 from .services import BLOCKING
 
 JOB = "research52"
 JOBS = {JOB}
 OPERATIONS = {"research52", "runResearch52", "stopResearch52", "pageResearch52", "detailResearch52"}
-TASKS = {"coverage": point52.coverage}
+TASKS = {"coverage": point52.coverage, "factors": factors53.scan}
 LIMIT = 20
 
 
@@ -50,7 +50,15 @@ class Result:
         pages = max(1, (len(selected) + LIMIT - 1) // LIMIT)
         page = min(pages - 1, offset)
         items = [
-            dict(self.rows[idx], rowIndex=idx) for idx in selected[page * LIMIT : (page + 1) * LIMIT]
+            dict(
+                {
+                    k: v
+                    for k, v in self.rows[idx].items()
+                    if k not in {"parts", "proof", "reasons", "risks", "gates", "gaps"}
+                },
+                rowIndex=idx,
+            )
+            for idx in selected[page * LIMIT : (page + 1) * LIMIT]
         ]
         return dict(rows=items, page=page, pages=pages, filter=kind, term=term, total=len(selected))
 
@@ -85,6 +93,7 @@ class Desk:
         if op == "research52":
             return dict(
                 **point52.defaults(b.core),
+                catalog=factors53.catalog() if kind == "factors" else None,
                 params=self.params.get(kind),
                 active=self.active,
                 progress=self.progress,

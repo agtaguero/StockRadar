@@ -335,6 +335,39 @@ class Dataset:
             d: (self.bar_at(hist, INDEX, d, self.at[d]).get("bar") or {}).get("close") for d in self.days
         }
 
+    def _prior_frames(self, earlier, codes):
+        """Earlier quote archives can warm a one-day screen, never supply members.
+
+        Keep only numerical bars for the requested symbols. Stream through the
+        archives once rather than decoding every directory for every stock.
+        """
+        if self.pool != "market" or self.mode == "demo" or not codes:
+            return {}
+        dates = {
+            v[0]
+            for v in self.db.execute(
+                "SELECT DISTINCT day FROM market52 WHERE day>=? AND day<?",
+                (earlier[-1], self.days[0]),
+            )
+        }
+        wanted = set(codes)
+        result = {}
+        for day in earlier:
+            check(self.token)
+            if day not in dates:
+                continue
+            at = self.at[self.days[0]]
+            item = _archive(self.db, day, at)
+            if not item:
+                continue
+            version, seen, _, frame = item
+            for c, q in frame["quotes"].items():
+                if c in wanted and c not in frame.get("noTrades", {}):
+                    rec = _close(c, day, q, version, seen, at)
+                    if rec:
+                        result.setdefault(c, {})[day] = rec["bar"]
+        return result
+
     def points(self, warmup=1, *, flow_window=False, selected=None):
         """Yield per security in chronological order. Each point has only a contiguous trailing window."""
         db, days, mode = self.db, self.days, self.mode
@@ -347,11 +380,13 @@ class Dataset:
             earlier.append(str(session))
         all_days = earlier[::-1] + days
         offsets = {d: i for i, d in enumerate(all_days)}
+        prior = self._prior_frames(earlier, codes) if warmup > 1 else {}
         for i, c in enumerate(codes):
             check(self.token)
             if i % 64 == 0 or i + 1 == len(codes):
                 self.progress(f"按时点核对成员与资料 · {i + 1} / {len(codes)} 只")
             hist = bars32.versions(db, mode, c, days[-1], start=start)
+            older = prior.pop(c, {})
             securities = facts41.records(db, mode, c, self.clock, execution=True)
             data = self._history(c, flow_window)
             for day in days:
@@ -393,8 +428,18 @@ class Dataset:
                 if price:
                     end = offsets[day] + 1
                     for d in reversed(all_days[max(0, end - warmup) : end]):
-                        b = self.bar_at(hist, c, d, at).get("bar")
-                        if not b or b.get("volume", 0) <= 0:
+                        window_rec = self.bar_at(hist, c, d, at)
+                        b = window_rec.get("bar") if window_rec else older.get(d)
+                        if not b or b.get("volume", 0) <= 0 or (c, d) in self.halts:
+                            break
+                        if (
+                            d in older
+                            and window_rec
+                            and any(
+                                abs(b[k] - older[d][k]) > 0.0001
+                                for k in ("open", "high", "low", "close")
+                            )
+                        ):
                             break
                         bars.append(b)
                     bars.reverse()

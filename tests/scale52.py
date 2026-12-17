@@ -70,6 +70,25 @@ def main():
             assert result["meta"]["codes"] == len(codes) and result["usable"] == 5
             assert all(r["ready"] == len(codes) for r in result["daily"])
             t = time.perf_counter()
+            scan = research52.Result(
+                research52.compute(
+                    path,
+                    "live",
+                    "factors",
+                    dict(args, start=DAYS[4], strategy="flow"),
+                    Event(),
+                    lambda *a: None,
+                )
+            )
+            times["factors"] = time.perf_counter() - t
+            assert scan.info["members"] == len(codes)
+            assert len(scan.rows[0]["parts"]) == 4
+            t = time.perf_counter()
+            for page in range(100):
+                screen = scan.page(dict(page=page))
+                assert len(screen["rows"]) == 20 and "proof" not in screen["rows"][0]
+            times["factor_page_ms"] = (time.perf_counter() - t) * 10
+            t = time.perf_counter()
             key = replay32._worker(path, params, Event(), lambda *a: None)
             times["replay"] = time.perf_counter() - t
             db = c.db.connection

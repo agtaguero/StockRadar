@@ -10,3 +10,12 @@
 :is(#coverage52View,#factor53View) .sr-table td {font-size:13px}
 :is(#coverage52View,#factor53View) .sr-table td small {font-size:12px}
 :is(#coverage52View,#factor53View) .sr-block {gap:13px}
+.f53-preview {display:grid;gap:8px;padding:13px 16px;line-height:1.6;background:var(--panel2,#122239);border-radius:8px}
+.f53-preview b {margin:0 6px}
+.f53-weights {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.f53-weights>span {border-radius:6px;padding:2px 8px;background:#4079b922;color:#c2d8f9;font-size:13px;display:flex;gap:4px;align-items:center}
+.f53-weights .sr-hint {font-size:12px}
+:is(#factor53View,.f53-detail) summary {cursor:pointer;color:#a8c5eb;font-size:13px;margin:4px 0 8px}
+.f53-detail details {line-height:1.65;font-size:13px}
+.f53-detail .sr-table td {font-size:13px}
+.f53-why {display:block;white-space:normal;max-width:300px;min-width:92px}

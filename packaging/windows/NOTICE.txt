@@ -1,4 +1,4 @@
-StockRadar 5.2.0  /  Windows x64 个人试用包
+StockRadar 5.3.0  /  Windows x64 个人试用包
 
 本机使用的第三方组件、原始下载地址和 SHA-256 见 lock.json。
 其中 pefile 仅在构建时读取 PE 文件，未随软件安装。发行包未包含模型权重。
