@@ -10,7 +10,7 @@ body:
     attributes:
       label: 观潮版本
       description: 查看窗口左下角或「系统设置」中的版本。
-      placeholder: 4.6.0
+      placeholder: 例如 6.0.2
     validations:
       required: true
   - type: dropdown
@@ -36,7 +36,8 @@ body:
     id: steps
     attributes:
       label: 操作步骤
-      description: 请注明演示或联网模式，尽量用示例资料复现。
+      description: 请注明模拟行情或联网行情，尽量用示例资料复现。图表卡顿时请注明从哪个页面打开、当时在缩放还是拖动，以及是否正在更新行情。中文输入问题可补充输入法名称。
+      placeholder: 从「个股资料」打开日线图，用滚轮放大，再按住鼠标左右拖动。
     validations:
       required: true
   - type: textarea
