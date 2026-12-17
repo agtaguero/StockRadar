@@ -94,6 +94,7 @@
     DeskReturn50.restore(root(),view);
   }
   function refreshHome(s){
+    window.Workspace51.pulse();
     const el=document.getElementById('workbench50');
     if(!el)return;
     window.DeskPrefs50.paint(s);

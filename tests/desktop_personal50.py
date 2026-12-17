@@ -47,6 +47,7 @@ check(!input.validity.valid&&q('[data-manual-warning50]').hidden,'clear binding 
 edit(input,'600519');key(input);
 await save();
 check(state().watch[0]?.note==='待观察，等资料'&&!state().jobs.length,'watch without automatic network');
+await click('[data-w51=tab][data-id="mine.position"]');
 const search=q('#home-position-search');
 edit(search,'０００００１');
 check(q('[data-home-card=position] [data-a=load]'),'separate network lookup');

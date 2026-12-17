@@ -284,6 +284,7 @@
     s.query=params;
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
+    window.Guide51?.sync();
     if(categories[params.kind])s.kind=params.kind;
     s.line=null;++s.lineSeq;
     await followChart(s,api().state().config.auto?'show':'view');
@@ -322,6 +323,7 @@
     put('#stockJobs50',jobs(['detail50','viewport50']));
     put('#stockFlags50',warnings(d));
   }
+  window.guideStock51=()=>profile.root()&&!profile.state().data?.items?profile.state().data?.quote:null;
   const profile=register('profile50',{
     willEnter(s){
       clearTimeout(s.tick);

@@ -320,6 +320,7 @@ await until(()=>q('#popup [data-a=cached50]'),'global abbreviation');
 await click('#popup [data-a=cached50]');await ready('profile50');check(visible().includes('平安银行'),'top lookup');
 RadarUI.navigate('home');
 check(q('#homeHeat471').innerText.includes('贵州茅台'),'watch list on home');await shot('live-home');
+await click('[data-w51=tab][data-id="mine.position"]');
 field('#home-position-search','包钢');
 await click('[data-home-card=position] [data-choose-home="600010"]');
 await until(()=>q('form[data-inline-home] [name=qty]'),'use snapshot in overview');

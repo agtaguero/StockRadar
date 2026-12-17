@@ -10,7 +10,7 @@
     const input=document.getElementById('find35');if(!input)return;
     const dest=document.getElementById('results35');
     const query=input.value.trim().toLowerCase(),pages=api().pages(),pinned=pins();
-    const items=[...pinned,...Object.keys(pages).filter(k=>!pinned.includes(k))].filter(k=>[pages[k],k,...Object.keys(keys).filter(x=>keys[x]===k)].join(' ').toLowerCase().includes(query));
+    const items=[...new Set([...window.Workspace51.match(query,pages),...[...pinned,...Object.keys(pages)].filter(k=>[pages[k],k,...Object.keys(keys).filter(x=>keys[x]===k)].join(' ').toLowerCase().includes(query))])];
     dest.innerHTML=items.map(k=>'<div><button data-find35="'+k+'">'+e(pages[k])+'</button><button class="pin35 '+(pinned.includes(k)?'chosen':'')+'" data-pin35="'+k+'" title="'+(pinned.includes(k)?'取消固定':'固定到驾驶舱')+'" aria-label="'+(pinned.includes(k)?'取消固定':'固定')+e(pages[k])+'">'+api().icon('star',16,pinned.includes(k)?'currentColor':'none')+'</button></div>').join('')||empty('没有匹配的功能');
     dest.scrollTop=0;
   }
@@ -32,7 +32,7 @@
   });
   document.addEventListener('keydown',ev=>{
     if(!window.RadarUI?.state()||ev.isComposing||ev.defaultPrevented||document.querySelector('dialog[open]'))return;
-    if(ev.target.id==='find35'&&ev.key==='Enter'){ev.preventDefault();document.querySelector('[data-find35]')?.click();return;}
+    if(ev.target.id==='find35'&&ev.key==='Enter'){ev.preventDefault();document.querySelector('#results35 [data-find35]')?.click();return;}
     if(document.querySelector('#overlay>*')||ev.repeat)return;
     if(ev.altKey&&!ev.ctrlKey&&!ev.shiftKey&&!ev.metaKey&&/^Digit[1-6]$/.test(ev.code)&&!ev.target.matches('input,textarea,select,[contenteditable=true]')){
       const key=context().quick?.[Number(ev.code.slice(-1))-1];

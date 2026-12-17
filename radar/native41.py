@@ -374,6 +374,9 @@ class Guard(QObject):
         if self.locked or not sql41.active() or getattr(b, "sensitive", False):
             return
         self.locked = True
+        from . import companion51
+
+        companion51.clear(win)
         win.view.hide()
         b.timer.stop()
         b.plus.detach(True)

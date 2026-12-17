@@ -11,6 +11,45 @@ PINS = ["star", "focus34", "plan19", "review20"]
 QUICK = ["cockpit35", "star", "radar", "account37", "calendar38", "replay32"]
 LAYOUT = dict(finder="k", nav="all", prioritize=False, quick=QUICK)
 STALE = {timing.STALE, timing.UNDATED}
+CARDS = ("indices", "today", "mine", "activity", "cloud", "strategy", "practice", "links")
+
+
+def workspace(x):
+    """Validate a partial preference edit. Never store the assistant transcript or stock."""
+    if not isinstance(x, dict):
+        raise ValueError("请核对工作台设置")
+    result = {}
+    for k, value in x.items():
+        ok = False
+        if k in {"order", "hidden"}:
+            ok = (
+                isinstance(value, list)
+                and all(isinstance(i, str) and i in CARDS for i in value)
+                and len(set(value)) == len(value)
+                and (k != "order" or len(value) == len(CARDS))
+                and (k != "hidden" or len(value) < len(CARDS))
+            )
+        elif k in {"auto", "assistant", "showPins"}:
+            ok = type(value) is bool
+        elif k == "layout":
+            ok = value in ("daily", "trade", "pilot", "research", "custom")
+        elif k == "tabs":
+            ok = (
+                isinstance(value, dict)
+                and value.get("mine") in (None, "watch", "position")
+                and value.get("activity") in (None, "rule", "ideas")
+                and set(value) <= {"mine", "activity"}
+            )
+        elif k == "box":
+            ok = (
+                isinstance(value, list)
+                and len(value) == 4
+                and all(type(v) is int and 0 <= v <= 32768 for v in value)
+            )
+        if not ok:
+            raise ValueError("请检查工作台顺序、显示项目或悬浮窗设置")
+        result[k] = value
+    return result
 
 
 def setup(db):
@@ -38,6 +77,8 @@ def preferences(db):
 
 def save(db, x):
     p = preferences(db)
+    if "workspace51" in x:
+        p["workspace51"] = {**p.get("workspace51", {}), **workspace(x["workspace51"])}
     if "home" in x:
         if x["home"] not in ("home", "cockpit35"):
             raise ValueError("请选择首页")

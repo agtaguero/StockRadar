@@ -22,6 +22,7 @@ from radar import (
     assistant29,
     calendar38,
     cloud50,
+    companion51,
     factors15,
     facts41,
     feeds,
@@ -755,6 +756,8 @@ class Bridge(QObject):
                 raise ValueError("正在维护或窗口已锁定")
             if op == "updates46":
                 return encode(self.window.updater.request(x))
+            if op == "companion51":
+                return encode(companion51.request(self.window, x))
             if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
                 "center17",
                 "detail",
@@ -786,6 +789,7 @@ class Bridge(QObject):
                     if "backupLocal" in self.jobs or self.services.has_writer():
                         raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
                     self.stop(switching=True)
+                    companion51.clear(self.window)
                     try:
                         core.switch(x["mode"])
                     except Exception as exc:
@@ -1205,6 +1209,7 @@ class Window(QMainWindow):
             event.ignore()
             return
         if self.bridge.core.config["tray"] and not self.quitting and self.continuity.tray_available():
+            companion51.clear(self)
             self.hide()
             self.continuity.hidden()
             event.ignore()

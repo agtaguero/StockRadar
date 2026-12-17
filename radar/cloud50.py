@@ -265,6 +265,7 @@ class Desk:
         self.attached = False
         self.active = None
         self.label = ""
+        self.overview = None
         self.status = ""
         self.days = 0
         self.fault = ""
@@ -401,11 +402,26 @@ class Desk:
         self.status = s["status"] if s else ""
         self.days = len(s["daily"]) if s else 0
         self.label = STATE[self.status] if s else ""
+        self.overview = None
+        if s and s.get("book"):
+            book = s["book"]
+            values = book["holdings"].values()
+            equity = book["cash"] + sum(p["qty"] * p["mark"] for p in values)
+            last = s.get("lastDecision") or {}
+            self.overview = dict(
+                equity=equity / 100,
+                rate=round(equity / s["config"]["capital"] - 100, 4),
+                size=len(values),
+                mark=s.get("lastMark"),
+                decision=last.get("time"),
+                orders=len(last.get("orders") or ()) if last else None,
+            )
 
     def badge(self):
         return dict(
             id=self.active,
             label=self.label,
+            overview=self.overview,
             status=self.status,
             days=self.days,
             issue=self.fault,

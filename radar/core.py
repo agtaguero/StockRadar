@@ -700,6 +700,21 @@ class Core:
                 ):
                     self.db.record(q, s)
             data["records"] = self.db.snapshot()["records"]
+        # Do not load additional histories on the GUI thread for a miniature chart.
+        # Only the first watch rows need samples, and only from the in-memory cache.
+        mini = {}
+        for w in data["watch"]:
+            if w["group"] == "黑名单":
+                continue
+            c = w["code"]
+            ticks = self.intra.get(c, ())
+            series = ticks if ticks else self.history.get(c, ())
+            mini[c] = dict(
+                period="分时采样" if ticks else "日线采样",
+                line=[v["price" if ticks else "close"] for v in series[-30:]],
+            )
+            if len(mini) == 7:
+                break
         index = []
         for c in INDICES:
             if c in self.q:
@@ -716,6 +731,7 @@ class Core:
             scoreStatus=progress,
             config=cfg,
             preferences35=cockpit35.preferences(self.db.connection),
+            watchLines51=mini,
             mode=self.mode,
             quotes=[dict(q, quality=labels[c]) for c, q in self.q.items()],
             phase=DEMO if self.mode == "demo" else phase(t),

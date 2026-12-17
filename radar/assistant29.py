@@ -129,6 +129,37 @@ def _prompt(report, x):
     raise ValueError("请先生成本地报告或选择有效任务")
 
 
+def _guide(core, x):
+    """A separate, deliberately narrow source for the floating guide.
+
+    Do not reuse whichever private report happened to be open in another view.
+    """
+    facts = [
+        dict(id="E1", label="使用范围", value="A 股研究与模拟，不能下达真实订单。", source="观潮手册")
+    ]
+    code = x.get("code")
+    if code:
+        if not isinstance(code, str) or not re.fullmatch("[0-9]{6}", code) or code not in core.q:
+            raise ValueError("本地无可核实报价，可移除股票后只问概念")
+        q = core.q[code]
+        if not q.get("time") or not q.get("price") or q.get("suspended"):
+            raise ValueError("所选股票没有可用时点报价")
+        facts.append(
+            dict(
+                id="E2",
+                label=code + " 的本地报价",
+                value=f"价格 {q['price']} 元，昨收 {q.get('prev') or '未知'} 元，未保证实时。",
+                source="观潮本地行情",
+                day=q["time"],
+            )
+        )
+    question = _text(x.get("question"), 320)
+    return _prompt(
+        dict(mode=core.mode, title="问答，请解释概念并说明限制", facts=facts, day=facts[-1].get("day", "")),
+        dict(purpose="report", question=question),
+    )
+
+
 def _safe_numbers(answer, source):
     # Quantity and unit must agree. A reference ID or the question cannot supply a price.
     def figures(s):
@@ -298,7 +329,9 @@ class Desk:
             desk = self.models()
             config = desk.prepare()
             info = desk.snapshot()
-            system, user, facts = _prompt(self.report, x)
+            system, user, facts = (
+                _guide(c, x) if x.get("purpose") == "guide" else _prompt(self.report, x)
+            )
             ticket = secrets.token_urlsafe(24)
             self.preview = dict(
                 config=config,
@@ -329,7 +362,8 @@ class Desk:
                 raw = model29.generate(value["config"], value["system"], value["user"], token)
                 if token.is_set():
                     raise InterruptedError("已停止")
-                return validate_answer(value["purpose"], raw, value["user"], value["facts"])
+                purpose = "report" if value["purpose"] == "guide" else value["purpose"]
+                return validate_answer(purpose, raw, value["user"], value["facts"])
 
             try:
                 return b.hub.run(MODEL, work)

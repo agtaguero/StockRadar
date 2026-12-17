@@ -63,7 +63,7 @@
     manual41: '用户手册',
     settings: '系统设置'
   };
-  const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒'};
+  const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',tools51:'找工具'};
   const extensions={
     ...window.Studio.pages,
     ledger32:{page:'ledger32Page',enter:'enterLedger32',receive:'receiveLedger32',reset:'resetLedger32'},
@@ -173,6 +173,7 @@
   window.RadarUI={refreshLayout:()=>{allPages41=false;shell();},state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
+  window.RadarUI.quote51=personalQuote;
 
   function toast(msg) {
     $('toast').textContent = msg;
@@ -290,7 +291,7 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){portfolio.leave();DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){Workspace51.reset();portfolio.leave();DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     if(switched||newRows){
       Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
       stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
@@ -307,6 +308,7 @@
   let allPages41=false;
   let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
   function navParent(k) {
+    if(k==='tools51')return k;
     if(k==='model29')return modelOrigin||'ai29';
     if(secondaryTitles[k])return 'formula26';
     return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
@@ -319,11 +321,16 @@
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
     const pinned=pref.nav==='pinned',quick=(pinned||pref.nav==='daily')!==allPages41;
     const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings'&&k!=='manual41');
-    const navMode=(name,selected)=>`<button type="button" aria-pressed="${selected}" ${selected?'':'data-a="allPages41"'}>${name}</button>`;
-    const switching=`<div class="w50-nav-options" role="group" aria-label="临时切换导航">${navMode(pinned?'常用':'工作台',quick)}${navMode('全部功能',!quick)}</div>`;
+    const directory=page==='tools51', config=Workspace51.preferences();
+    const switching=`<div class="w50-nav-options" role="group" aria-label="切换导航">
+      <button type="button" aria-pressed="${quick&&!directory}" ${quick?'data-a="home"':'data-a="allPages41"'}>${pinned?'常用':'工作台'}</button>
+      <button type="button" aria-pressed="${directory}" data-w51="directory">找工具</button>
+      <button type="button" aria-pressed="${!quick&&!directory}" ${quick?'data-a="allPages41"':''} title="按原功能名展开全部功能" aria-label="全部功能">${quick?icon('grid',14):'全部功能'}</button></div>`;
     const dailyLinks=Object.keys(pages).slice(0,Object.keys(pages).indexOf('cockpit35'));
     const sections={home:'行情与账户',review50:'复盘与推荐',cloud50:'模拟与训练'};
     side.classList.toggle('w50-personal-nav',quick);
+    const favorites=quick&&!pinned&&config.showPins?(pref.pins||[]).filter(k=>!dailyLinks.includes(k)&&Object.hasOwn(window.RadarUI.pages(),k)):[];
+    const pins=favorites.length?`<section class="s51-favs"><div class="w50-nav-label">我的常用<button data-a="finder35" title="管理常用">＋</button></div>${favorites.map(k=>`<button data-w51="favorite" data-id="${k}" class="${page===k?'on':''}">${icon('star',16)}${esc(pages[k]||secondaryTitles[k])}</button>`).join('')}</section>`:'';
     const markup=switching+(quick?(pinned?quickLinks:dailyLinks):Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
       const label=!quick&&navGroups[k];
       if(label) group=k;
@@ -334,7 +341,7 @@
       k==='schedule31'?D.scheduleAlerts31:0;
       return section + header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
         `<small>${badge}</small>` : ''), k===active ? 'on' : '', '', k);
-    }).join('');
+    }).join('')+pins;
     if(navMarkup!==markup){
       navMarkup=markup;
       side.innerHTML=markup;
@@ -342,13 +349,17 @@
     }
     const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.0.3</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v5.1.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
     }
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
-    $('title').textContent = modelOrigin==='cloud50'?'操盘模型设置':pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
+    const heading=modelOrigin==='cloud50'?'操盘模型设置':pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
+    const related=Workspace51.context[page];
+    Workspace51.update($('title'),related?`<button class="s51-related" data-w51="related" data-id="${page}" title="${esc(related.desc)}" aria-label="${esc(heading)}的相关工具">${esc(heading)}${icon('down',15)}</button>`:esc(heading));
+    Workspace51.refreshPins();
+    window.Guide51.sync();
     const isolated=page==='paper16'||page==='replay23';
     $('shell').classList.toggle('paper16-shell',isolated);
     $('query').disabled=isolated;
@@ -360,7 +371,8 @@
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(page==='replay23') $('date').textContent='独立训练账户 · 按训练进度显示行情';
     const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
-    const tools = deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
+    const customize=page==='home'?`<button data-w51="custom" class="s51-custom" title="定制工作台" aria-label="定制工作台">${icon('grid',15)}<span>定制工作台</span></button>`:'';
+    const tools = customize+deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
       `<button title="刷新行情" data-a="refresh" class="tool ${D.jobs.length?'spin':''}">${icon('refresh',19)}</button>
     <button title="提醒中心" data-a="inbox" class="tool">${icon('bell',21)}${unread?'<i class="unread"></i>':''}</button>`;
@@ -446,6 +458,7 @@
     deferredPage = null;
     shell();
     if (page==='home') return home();
+    if (page==='tools51')return Workspace51.directory();
     if (page==='star'||page==='wallet')return portfolio.paint(page);
     $('main').innerHTML =
       `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,study,record,settings})[page]()}</div>`;
@@ -453,6 +466,7 @@
 
   function navigate(k,params={},mark=null) {
     if(changingMode)return;
+    if(k==='tools51')allPages41=D.preferences35?.nav==='all';
     const back=DeskReturn50.visit(page,k,D.mode,mark);
     extensions[page]?.leave?.();
     if (page === 'minute18') window.leaveMinute18();
@@ -641,16 +655,18 @@
   }
 
   function homeFollow(scope){
-    const list=D.watch.filter(w=>w.group!=='黑名单');
-    const liquid=!list.length&&scope?.liquid?.length;
-    const data=liquid?scope.liquid:list.slice(0,5).map(w=>personalQuote(w.code)||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'});
+    const term=$('s51watch')?.value.trim().toLowerCase()||'';
+    const list=D.watch.filter(w=>w.group!=='黑名单'&&(!term||w.code.includes(term)||Q[w.code]?.name?.toLowerCase().includes(term)));
+    const liquid=!term&&!list.length&&scope?.liquid?.length;
+    const data=liquid?scope.liquid:list.slice(0,7).map(w=>({...D.watchLines51?.[w.code],...(personalQuote(w.code)||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'})}));
     const title=liquid?'成交活跃':'我的自选';
     const tools=(stocks.length?btn('homeSwitch50','板块热度','more','','heat'):'')+
       btn('watch','添加自选','more','add')+more('star',liquid?'我的自选':'查看全部');
     const info=liquid?tag('快照 · '+scope.last.slice(5,16)):tag(list.length+' 只');
-    return top(title,tools,liquid?'market50':'star',info)+(!data.length?empty('加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
+    return top(liquid?title:'',tools,liquid?'market50':'',info)+(!data.length?empty(term?'没有匹配的自选股票。':'加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
       table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点','操作'],data.map(q=>row(Q[q.code]?q.code:'',[
-        window.Work50.name(q),fixed(q.price),q.price?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?clockLabel(q):'—',
+        window.Work50.name(q),fixed(q.price),q.price&&q.prev?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?
+          `<div class="s51-spark" title="${esc(q.period||'历史样本')}">${q.line?.length>1?spark(q):''}${clockLabel(q)}</div>`:'—',
         liquid?window.Work50.watch(q.code):btn('profile50','资料','link','',q.code)+(q.price?'　'+btn('rule','监测','link','',q.code):'　'+btn('watch','编辑','link','',q.code))
       ]))));
   }
@@ -663,13 +679,14 @@
       const card = (op,title,right,ico) => `<section class="panel home-card" data-home-card="${op}">
         ${top(title,btn(op,op==='rule'?'添加监测':'添加持仓','more home-add','add')+right,ico)}
         ${homeCards.field(op)}</section>`;
-      $('main').innerHTML=`<div id="home471" class="stack" data-mode="${esc(D.mode)}">
-        <div id="homeIntro471" class="stack"></div>
-        <div id="workbench50" class="w50"></div>
-        <div class="grid"><section class="panel picks" id="homePicks471"></section>
-        ${card('rule','监测动态',btn('inbox','查看全部'+icon('right',14),'more'),'radar')}</div>
-        <div class="grid"><section class="panel" id="homeHeat471"></section>
-        ${card('position','持仓概览',more('wallet','持仓详情'),'wallet')}</div></div>`;
+      $('main').innerHTML=Workspace51.homeShell(D.mode,
+        card('rule','',btn('inbox','查看全部'+icon('right',14),'more'),'radar'),
+        card('position','',more('wallet','持仓详情'),'wallet'));
+      $('s51watch').oninput=ev=>{
+        if(ev.isComposing)return;
+        tabs.homeHeat='watch';
+        $('homeHeat471').innerHTML=homeFollow(D.workBadge50?.scope);
+      };
     }
     const scope=D.workBadge50?.scope;
     const hasWide=live()&&scope?.count>0;
@@ -684,23 +701,27 @@
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
       $('homeIntro471').innerHTML=opening ? opening+calendarHint+(firstVisit?window.DeskPrefs50.empty():'')
         : calendarHint+warn(notice)+window.DeskPrefs50.empty();
-      $('homePicks471').replaceChildren();
+      $('s51indices').replaceChildren();
+      $('homePicks471').innerHTML=empty('获取上次收盘数据后可生成每日推荐。',more('ideas50','打开每日推荐'));
       $('homeHeat471').innerHTML=homeFollow(null);
     } else {
       const intro=live()||D.preferences35?.guide41?'':panel(
         '<div><h3>先试一次看盘与复盘</h3><small>当前是合成行情。切换联网后，可以按交易日自动复盘，或开设独立的云端模拟账户。</small></div>'+
         btn('startGuide41','快速上手','primary','manual41')+btn('switchLive50','切换联网','btn','database','live')+btn('dismissGuide41','不再显示','link'),'welcome41');
-      $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice()+homeIndices(wide)+breadth(wide);
+      $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice();
+      $('s51indices').innerHTML=homeIndices(wide)+breadth(wide);
       const daily=recommendation?.n&&(tabs.homeIdeas?tabs.homeIdeas==='daily':live());
       $('homePicks471').innerHTML=daily?homeIdeas(recommendation):
         top('经典精选',(recommendation?.n?btn('homeSwitch50','每日推荐','more','','daily'):'')+more('multi','多策略选股'),'spark',tab('home'))+
         pickTable(filter('home',D.picks).slice(0,5),true);
-      const showWatch=tabs.homeHeat?tabs.homeHeat==='watch':live();
+      const showWatch=tabs.homeHeat!=='heat';
       $('homeHeat471').innerHTML=showWatch||!stocks.length?homeFollow(wide):
         top('板块热度',btn('homeSwitch50','我的自选','more','','watch')+more('sector'),'grid')+heat();
     }
     window.Work50.refreshHome(D);
     homeCards.refresh();
+    Workspace51.focus();
+    Workspace51.arrange();
   }
 
   function noData() {
@@ -976,7 +997,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.0.3　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 5.1.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1314,6 +1335,7 @@
       case 'allPages41':{
         const keep=el===document.activeElement;
         allPages41=!allPages41;
+        if(page==='tools51')navigate('home');
         shell();$('nav').scrollTop=0;
         if(keep)$('nav').querySelector('.w50-nav-options [aria-pressed=true]')?.focus({preventScroll:true});
         return;
@@ -1701,6 +1723,7 @@
     $('query').onfocus = search;
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
+      window.Guide51.receive(msg);
       if(msg.tool?.name==='backupLocal'&&msg.tool.mode==='demo')
         changingMode?.onBackup?.(msg.tool.data||{});
       if(!unpack50(msg)){

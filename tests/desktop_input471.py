@@ -268,6 +268,7 @@ ruleCard.querySelector('[data-home-step="1"]').click();
 check(ruleCard.querySelectorAll('.alert').length===2&&ruleCard.innerText.includes('第6条'),'matching page');
 edit(monitor,'股价');
 check(ruleCard.querySelector('.alert')?.innerText.includes('股价'),'message search');
+await click('[data-w51=tab][data-id="mine.position"]');
 edit(account,'PAYH');
 check(posCard.innerText.includes('1 只匹配持仓')&&posCard.innerText.includes('匹配持仓市值'),'filter holdings');
 check(monitor.value==='股价','independent filters');
