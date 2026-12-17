@@ -4,18 +4,18 @@
 
 | 定稿日期 | 版本 | 方案 | 当前状态 |
 | --- | --- | --- | --- |
-| 2026-12-17 | V6.0.2 | [分时图与显示缩放验收](plan-6.0.md#v602) | 验证中 |
+| 2026-12-17 | V6.0.2 | [分时图与显示缩放验收](plan-6.0.md#v602) | [6.0.2 正式发行](checks-6.0.md#release602) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.2) |
 | 2026-12-17 | V6.0.1 | [切换页面与高分屏图表](plan-6.0.md#v601) | [草稿停止发布](checks-6.0.md#release601) · [流畅性对照](performance-6.0.md#perf601) · 改进随 6.0.2 交付 |
-| 2026-12-17 | V6.0 | [后台运行、换机、性能及发布](plan-6.0.md#v60) | [6.0.0 正式发行](checks-6.0.md#release60) · [性能实测](performance-6.0.md) |
-| 2026-12-17 | V5.9 | [复盘、行为分析与训练](plan-6.0.md#v59) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.8 | [个股深度研究与每日推荐](plan-6.0.md#v58) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.7 | [机器学习、市场环境与组合](plan-6.0.md#v57) | [验证口径](validation-57.md) · [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.6 | [多模型与固定策略同场对照](plan-6.0.md#v56) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.5 | [云端历史模拟与隐私隔离](plan-6.0.md#v55) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.4 | [专业策略编辑、版本与定制因子](plan-6.0.md#v54) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.3 | [多因子策略库与统一评分](plan-6.0.md#v53) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.2 | [数据中心、扩展历史池与时点隔离](plan-6.0.md#v52) | [合入 6.0.0](checks-6.0.md) |
-| 2026-12-17 | V5.1 | [工作台、找工具与悬浮助手](plan-6.0.md#v51) | [合入 6.0.0](checks-6.0.md) |
+| 2026-12-17 | V6.0 | [后台运行、换机、性能及发布](plan-6.0.md#v60) | [单版验收](checks-6.0.md#qa60) · [6.0.0 正式发行](checks-6.0.md#release60) · [性能实测](performance-6.0.md) · [阶段提交 a6375a7](https://github.com/agtaguero/StockRadar/commit/a6375a777b812956fb536996d3e43c97ca73a8e0) |
+| 2026-12-17 | V5.9 | [复盘、行为分析与训练](plan-6.0.md#v59) | [单版验收](checks-6.0.md#qa59) · [阶段提交 9063454](https://github.com/agtaguero/StockRadar/commit/9063454ba63feba1d19a24b6842c4e493b73a751) |
+| 2026-12-17 | V5.8 | [个股深度研究与每日推荐](plan-6.0.md#v58) | [单版验收](checks-6.0.md#qa58) · [阶段提交 df3c4d5](https://github.com/agtaguero/StockRadar/commit/df3c4d5a0f62e1da89655444575cb11b9015a38e) |
+| 2026-12-17 | V5.7 | [机器学习、市场环境与组合](plan-6.0.md#v57) | [验证口径](validation-57.md) · [单版验收](checks-6.0.md#qa57) · [阶段提交 4c43618](https://github.com/agtaguero/StockRadar/commit/4c43618870879f805eb7dfd87e29d08cbf49ad42) |
+| 2026-12-17 | V5.6 | [多模型与固定策略同场对照](plan-6.0.md#v56) | [单版验收](checks-6.0.md#qa56) · [阶段提交 0c70b2b](https://github.com/agtaguero/StockRadar/commit/0c70b2b57c79272f4e4df0214801b9467a70d233) |
+| 2026-12-17 | V5.5 | [云端历史模拟与隐私隔离](plan-6.0.md#v55) | [单版验收](checks-6.0.md#qa55) · [阶段提交 7daa636](https://github.com/agtaguero/StockRadar/commit/7daa6369aad4d4055334958286f9e6404fe7f31f) |
+| 2026-12-17 | V5.4 | [专业策略编辑、版本与定制因子](plan-6.0.md#v54) | [单版验收](checks-6.0.md#qa54) · [阶段提交 ac961c1](https://github.com/agtaguero/StockRadar/commit/ac961c10cb6fbcf3a00b740793fd98b644d9a149) |
+| 2026-12-17 | V5.3 | [多因子策略库与统一评分](plan-6.0.md#v53) | [单版验收](checks-6.0.md#qa53) · [阶段提交 d10a8a8](https://github.com/agtaguero/StockRadar/commit/d10a8a8bed500afb6204030388cd3c6c7c0b6e4b) |
+| 2026-12-17 | V5.2 | [数据中心、扩展历史池与时点隔离](plan-6.0.md#v52) | [单版验收](checks-6.0.md#qa52) · [阶段提交 64ab5a2](https://github.com/agtaguero/StockRadar/commit/64ab5a22c780664bc7282648c1138474bb66d033) |
+| 2026-12-17 | V5.1 | [工作台、找工具与悬浮助手](plan-6.0.md#v51) | [单版验收](checks-6.0.md#qa51) · [阶段提交 f4b0397](https://github.com/agtaguero/StockRadar/commit/f4b0397a0f45b8d447df86ae4f7860bc5babdb2b) |
 | 2026-12-16 | V5.0.3 | [全市场复盘读取与安全退出](plan-5.0.md#close503) | [5.0.3 正式发布](plan-5.0.md#results503) |
 | 2026-12-16 | V5.0.2 | [首次进入联网与自动备份](plan-5.0.md#switch502) | 已实现，保留候选标签，合入 5.0.3 |
 | 2026-12-16 | V5.0.1 | [首次启动、建库与发布验收](plan-5.0.md#startup501) | 已实现，保留候选标签，合入 5.0.2 |

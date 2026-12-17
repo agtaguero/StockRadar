@@ -8,7 +8,7 @@
 - Windows 分时页在有效显示比例为 125% 时分别绘制主区域和侧栏。关闭或离开分时图时释放。保留其他比例和 Linux 原有行为。
 - 修正 Windows 小桌面上专项测试的实际像素比。增加分时图退出、页面缩放及目标尺寸核对。日常窗口仍会根据屏幕大小自动适配。
 
-见[分时图对照和显示条件](docs/performance-6.0.md#perf602)与[升级说明](docs/UPGRADING.md)。
+[分时图对照和显示条件](docs/performance-6.0.md#perf602) · [升级说明](docs/UPGRADING.md) · [试装与下载验证](docs/checks-6.0.md#release602)
 
 ## 6.0.1 · 2026-12-17 · 未公开的候选版
 
