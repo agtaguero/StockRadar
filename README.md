@@ -8,6 +8,8 @@
 
 **[下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)**　·　[使用手册](docs/USER-GUIDE.md)　·　[版本变化](CHANGELOG.md)　·　[报告问题](https://github.com/agtaguero/StockRadar/issues/new/choose)
 
+[V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [每版验收](docs/checks-6.0.md)
+
 ## 下载与安装
 
 [5.0 个人投资工作台与云端 AI 模拟操盘](docs/plan-5.0.md) 包含[首次启动优化](docs/plan-5.0.md#startup501)、[首次进入联网的改进](docs/plan-5.0.md#switch502)和[全市场复盘读取与安全退出](docs/plan-5.0.md#close503)，支持自动收盘复盘、不同周期的每日推荐和五个交易日的独立模拟账户。
