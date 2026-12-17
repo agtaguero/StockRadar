@@ -204,6 +204,16 @@ def windows_test(folder, version, proof):
                 tail = output.read(5000).decode("utf-8", errors="replace")
                 print(f"{name} · {time.monotonic() - start:.1f}s\n{tail}", flush=True)
 
+    def profile(step, release):
+        run(
+            installed / "runtime/python.exe",
+            "-I", "-B", "-u", "-X", "utf8",
+            tests / "windows_upgrade60.py", step, release, home / "迁移样本",
+            cwd=installed,
+            label=f"Windows profile {release} {step}",
+        )
+
+    verify_upgrade = (tests / "windows_upgrade60.py").is_file() and version != "6.0.0"
     run(portable / "StockRadar.exe", "--self-test-quiet")
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
@@ -211,6 +221,11 @@ def windows_test(folder, version, proof):
         _, old = fetch(BASELINE, folder, installer_only=True)
         run(old, "/S")
         check((installed / "StockRadar.install").exists(), "升级前安装失败")
+        if verify_upgrade:
+            _, previous = fetch("6.0.0", folder, installer_only=True)
+            run(previous, "/S")
+            check((installed / "StockRadar.install").read_text() == "StockRadar 6.0.0", "中间版本安装失败")
+            profile("seed", "6.0.0")
         # Model a live StockRadar desktop releasing its mutex after the installer starts.
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -241,6 +256,8 @@ def windows_test(folder, version, proof):
                 str(target),
             )
     print("ZIP / installation match", flush=True)
+    if verify_upgrade:
+        profile("verify", version)
     run(installed / "StockRadar.exe", "--self-test-quiet")
     run_units(tests, installed, run)
     for test in (
@@ -279,6 +296,23 @@ def windows_test(folder, version, proof):
             cwd=installed,
             timeout=360 if "_performance" in test else 180,
         )
+    if (tests / "desktop_navigation60.py").is_file():
+        # The legacy quote table at 100% ran above. Exercise both sides of
+        # the CSS resolution threshold from both entry points.
+        for scale in ("1", "1.25", "1.5"):
+            env["SR_TEST_SCALE"] = scale
+            for entry in ("profile", "market"):
+                if scale == "1" and entry == "market":
+                    continue
+                run(
+                    installed / "runtime/python.exe",
+                    "-I", "-B", "-u", "-X", "utf8",
+                    tests / "chart_performance451.py",
+                    *(["--profile"] if entry == "profile" else []),
+                    label=f"chart_performance451 · {entry} × {scale}",
+                    cwd=installed,
+                    timeout=360,
+                )
     print("Windows x64 release OK", version, flush=True)
 
 
