@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run with the pinned 4.1.0, 5.0.3 and 6.0.0 baseline tags and an isolated Python 3.12 installation.
+# Run with the pinned 4.1.0, 5.0.3, 6.0.0 and 6.0.2 baseline tags and an isolated Python 3.12 installation.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. QT_QPA_PLATFORM=offscreen
@@ -14,6 +14,7 @@ case "${1:-test}" in
     "$python" -B tests/upgrade29.py --source --baseline
     ;;
   desktop)
+    "$python" -B tests/desktop_deb603.py
     for resolution in 1024x720 1440x960; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
       for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 \

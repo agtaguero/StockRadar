@@ -20,7 +20,7 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "6.0.2"
+TARGET = "6.0.3"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
@@ -28,8 +28,10 @@ BASELINES = {
     "4.1.0": "74039a2e5842b26d5f6d6bc7df1565140250fad5",
     "5.0.3": "e61739b174da05923c37565a9827ad2501e17202",
     "6.0.0": "fe23badd80e065ce4205383880132e8b6f084214",
+    "6.0.2": "e1bfe47b1a88dd5bda4f4ad89112a9903b123916",
 }
 SOURCES = {
+    "6.0.2": "297eaaea699a47065ba1131161a2ab4cf8651d2c9999d0bef5fd2cab7084b2c0",
     "6.0.0": "84f432602631d81b85489b05a9d1e8e5e87266e104c9c5fa84ab5f5065fe13d6",
     "5.0.3": "0e9aad85a6460a08244633440cd31dc75d773852f6327b1cbc326cbee93d0d43",
     "4.7.1": "a169c46222e00949ee0dee85c64dc59e0aafb8baf60d98427381f75b4396fa58",
@@ -576,7 +578,7 @@ def main():
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
-    parser.add_argument("--baseline", action="store_true", help="检查已固定提交的 v4.1.0、v5.0.3 和 v6.0.0 基线")
+    parser.add_argument("--baseline", action="store_true", help="检查已固定提交的 v4.1.0、v5.0.3、v6.0.0 和 v6.0.2 基线")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
         root = Path(temp).resolve()

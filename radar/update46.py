@@ -181,8 +181,9 @@ def destination(home, raw, windows, index, *, create=False):
     return folder / name, version, item
 
 
-def verify_file(path, item):
-    """Re-check the bytes immediately before allowing the OS to open a downloaded package."""
+@contextmanager
+def verified_file(path, item):
+    """Keep the inspected inode open across a desktop authorization prompt."""
     with host45.reader(path) as file:
         info = os.fstat(file.fileno())
         require(
@@ -194,6 +195,13 @@ def verify_file(path, item):
             and os.path.samestat(info, path.lstat()),
             "安装包已变动或不完整，请重新下载",
         )
+        file.seek(0)
+        yield file
+
+
+def verify_file(path, item):
+    with verified_file(path, item):
+        pass
 
 
 @contextmanager

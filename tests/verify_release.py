@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "6.0.2"
+VERSION = "6.0.3"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -111,6 +111,17 @@ def check_files(folder, temp):
     installed = root / "opt/stockradar"
     subprocess.run(["diff", "-qr", "--no-dereference", app, installed], check=True)
     check(os.readlink(root / "usr/bin/stockradar") == "/opt/stockradar/StockRadar", "启动链接")
+    policy = "com.github.agtaguero.stockradar.policy"
+    for member, original, mode in (
+        ("usr/libexec/stockradar/install-update", "packaging/install-deb.py", 0o755),
+        ("usr/libexec/stockradar/signature45.py", "radar/signature45.py", 0o644),
+        ("usr/share/polkit-1/actions/" + policy, "packaging/" + policy, 0o644),
+    ):
+        target = root / member
+        check(not target.is_symlink() and target.stat().st_mode & 0o7777 == mode, member)
+        check(target.read_bytes() == (source / original).read_bytes(), original)
+    depends = subprocess.check_output(["dpkg-deb", "-f", deb, "Depends"], text=True)
+    check(all(x in depends for x in ("python3-cryptography", "pkexec", "apt")), "安装更新依赖")
     desktop = root / "usr/share/applications/stockradar.desktop"
     if shutil.which("desktop-file-validate"):
         subprocess.run(["desktop-file-validate", desktop], check=True)
@@ -186,6 +197,9 @@ def check_files(folder, temp):
         ".github/workflows/release.yml",
         "tests/windows_release46.py",
         "tests/test_update46.py",
+        "tests/test_deb603.py",
+        "tests/desktop_deb603.py",
+        "radar/deb603.py",
         "tests/desktop_update46.py",
         "radar/update46.py",
         "radar/updater46.py",

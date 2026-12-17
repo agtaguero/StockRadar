@@ -1,5 +1,6 @@
 """Per-window update state. Network and hashing work never run on the WebChannel thread."""
 
+import os
 import queue
 import threading
 import time
@@ -57,6 +58,8 @@ class Updater(QObject):
         self.auto = False
         self.dismissed = False
         self.closed = False
+        self.pending_install = None
+        self.install_ready = False
         try:
             self.prefs = settings(self.file)
         except (OSError, ValueError):
@@ -67,6 +70,10 @@ class Updater(QObject):
                 self.doc = update.read_manifest(self.prefs["manifest"], self.windows)
             except ValueError:
                 self.prefs.update(manifest="", checked=0)
+        installed = os.environ.pop("STOCKRADAR_UPDATED_TO", "")
+        self.just_installed = bool(
+            not self.windows and self.doc and self.doc["version"] == installed == safety41.VERSION
+        )
         self.poll = QTimer(self)
         self.poll.setInterval(125)
         self.poll.timeout.connect(self.collect)
@@ -88,10 +95,16 @@ class Updater(QObject):
             for name in update.packages(version, self.windows):
                 files.append(dict(name=name, **self.doc["files"][name]))
         stamp = self.prefs["checked"]
+        direct = False
+        if self.phase == "ready" and self.index == 0 and not self.windows:
+            from . import deb603
+
+            direct = deb603.supported()
         return dict(
             current=safety41.VERSION,
             version=version,
             windows=self.windows,
+            direct=direct,
             available=available,
             enabled=self.prefs["enabled"],
             checked=datetime.fromtimestamp(stamp).strftime("%Y-%m-%d %H:%M") if stamp else "",
@@ -162,6 +175,35 @@ class Updater(QObject):
         windows = self.windows
         self.launch("checking", lambda stop, progress: update.latest(windows, stop))
 
+    def resume_deb(self):
+        """Only look at a previously signed target. Do not hit the network or start installation."""
+        if (
+            self.phase != "idle"
+            or self.problem
+            or self.worker
+            or self.windows
+            or self.preferred
+            or not self.available()
+            or self.prefs["skipped"] == self.doc["version"]
+        ):
+            return
+        try:
+            path, _, item = update.destination(self.home, self.prefs["manifest"], False, 0)
+            if not path.is_file():
+                return
+        except (OSError, ValueError):
+            return
+
+        def verify(stop, progress):
+            try:
+                update.verify_file(path, item)
+            except (OSError, ValueError):
+                raise ValueError("上次下载的安装包未通过校验，请重新下载。") from None
+            return path
+
+        self.index = 0
+        self.launch("verifying", verify)
+
     def collect(self):
         if self.closed or self.busy():
             return
@@ -189,6 +231,9 @@ class Updater(QObject):
                     self.index = self.preferred
                     self.dismissed = False
                     notify = self.auto and self.prefs["enabled"]
+                    if notify:
+                        self.resume_deb()
+                        notify = self.phase != "verifying"
                 except ValueError as exc:
                     self.problem = str(exc)
             else:
@@ -206,8 +251,14 @@ class Updater(QObject):
 
     def request(self, data):
         action = data.get("action")
+        update.require(not self.pending_install, "已请求安装，请等待观潮重新启动")
         if action == "status":
-            return self.view()
+            if data.get("resume") is True:
+                self.resume_deb()
+            result = self.view()
+            result["installed"] = self.just_installed
+            self.just_installed = False
+            return result
         if action == "cancel" and self.worker:
             self.stop.set()
         elif action == "auto":

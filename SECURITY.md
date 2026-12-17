@@ -6,6 +6,10 @@
 
 4.6.0 起，程序只从指定仓库检查正式版，先核验 Ed25519 签名与当前平台，再根据清单校验文件名、长度及 SHA-256。手动填写的 HTTPS 清单只供查看，无法更改更新来源。应用不会在后台自动执行安装程序。
 
+Linux DEB 从 6.0.3 起支持「安装并重启」。系统通过 PolicyKit 请求当前活动桌面的管理员授权。只在系统对话框中授权，观潮不会收集密码。授权仅对应 DEB 安装到 `/usr/libexec/stockradar/install-update` 的更新工具，不写入免密规则。用户取消或检查未通过时不安装。
+
+工具用发行包内置的公钥独立验签，按上限读取清单和数据流，在系统私有临时目录重新计算 SHA-256，检查包名、架构、版本及依赖。只接受比系统已装版本新的正式版。主程序关闭后才向工具发送安装确认，仅替换观潮包。重新启动使用原用户权限。自行选择外部安装器或复制命令时，请在安装前再次核实文件。
+
 手动下载时，请取同一版本的 `StockRadar-版本-checks.zip`，解压到安装包旁，保持原名。在已有的可信观潮中打开「安全与偏好 → 诊断与更新」，选中安装包核验。选择 JSON 只验证清单。
 
 首次安装请通过原有可信程序或其他独立渠道比对 Ed25519 公钥的 SPKI DER SHA-256。下载包中的公钥、摘要和文件如果来自同一处，无法单独证明发布者身份。
@@ -19,7 +23,7 @@ e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c
 ```sh
 openssl pkey -pubin -in StockRadar-release.pem -outform DER | openssl dgst -sha256
 openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
-sha256sum stockradar_6.0.2_amd64.deb
+sha256sum stockradar_6.0.3_amd64.deb
 ```
 
 请将最后一条输出与**已验证签名**的 `SHA256SUMS` 中对应文件逐字比对。Windows 的 ZIP 和 EXE 另有独立签名，详见 [PowerShell 核验步骤](docs/WINDOWS.md)。项目签名与 Windows Authenticode 分开，当前未配置后者。请勿关闭系统安全防护。核验失败请停止安装，并从正式渠道重新获取。

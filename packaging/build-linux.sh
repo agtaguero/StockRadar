@@ -15,6 +15,7 @@ sources=(
     packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}
     packaging/windows/{StockRadar.manifest,StockRadar.rc,lock.json,NOTICE.txt,README.txt,system.txt}
     packaging/{StockRadar.spec,requirements-build.txt,requirements-test.txt,dependencies.txt,stockradar.desktop,print-guide.py}
+    packaging/{install-deb.py,com.github.agtaguero.stockradar.policy}
     packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt
 )
 if [[ ${1:-} == --files ]]; then printf "%s\0" "${sources[@]}"; exit 0; fi
@@ -129,6 +130,10 @@ install -d "$deb/DEBIAN" "$deb/opt" "$deb/usr/bin"
 install -Dm644 "$here/stockradar.desktop" "$deb/usr/share/applications/stockradar.desktop"
 install -Dm644 "$src/ui/icon.svg" "$deb/usr/share/icons/hicolor/scalable/apps/stockradar.svg"
 install -Dm644 "$here/THIRD-PARTY.md" "$deb/usr/share/doc/stockradar/copyright"
+install -Dm755 "$here/install-deb.py" "$deb/usr/libexec/stockradar/install-update"
+install -Dm644 "$src/radar/signature45.py" "$deb/usr/libexec/stockradar/signature45.py"
+policy=com.github.agtaguero.stockradar.policy
+install -Dm644 "$here/$policy" "$deb/usr/share/polkit-1/actions/$policy"
 ln -s /opt/stockradar/StockRadar "$deb/usr/bin/stockradar"
 mv "$app" "$deb/opt/stockradar"
 cat > "$deb/DEBIAN/control" <<EOF
@@ -141,7 +146,7 @@ Maintainer: StockRadar <agtaguero@users.noreply.github.com>
 Homepage: https://github.com/agtaguero/StockRadar
 Bugs: https://github.com/agtaguero/StockRadar/issues
 Installed-Size: $(du -sk "$deb" | cut -f1)
-Depends: $(paste -sd ' ' "$here/dependencies.txt")
+Depends: $(paste -sd ' ' "$here/dependencies.txt"), apt, python3 (>= 3.10), python3-cryptography, pkexec | policykit-1
 Recommends: fonts-noto-cjk
 Suggests: libgtk-3-0t64 | libgtk-3-0, libcups2t64 | libcups2
 Description: StockRadar desktop stock monitor

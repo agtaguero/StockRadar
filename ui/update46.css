@@ -47,6 +47,8 @@
 #update46 .up-progress { display:block; width:100%; height:7px; border:0; border-radius:5px; margin:20px 0 10px; accent-color:var(--blue) }
 #update46 .up-actions { flex-wrap:wrap; justify-content:flex-end; margin-top:24px }
 #update46 summary { cursor:pointer }
+#update46 .up-more>div { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px }
+#update46 .up-more p { margin-top:8px }
 #update46 code { user-select:text; overflow-wrap:anywhere }
 #problem46:not(:empty) { padding:10px 12px; font-size:13px; border-radius:7px; margin:13px 0 0; color:#ffcd82; background:#392d20 }
 #update46 .up-meta { padding:16px 24px; flex-wrap:wrap; gap:6px; background:#0f1826; border-top:1px solid var(--line) }

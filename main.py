@@ -1253,6 +1253,10 @@ class Window(QMainWindow):
                     label = "正在完成本地备份等写入，随后退出"
                 native41.progress(self, label, finish)
             self.bridge.core.db.close()
+            if self.updater.pending_install is not None:
+                if self.has_tray:
+                    self.tray.hide()
+                self.updater.install_ready = True
             event.accept()
 
 
@@ -1366,7 +1370,10 @@ def run():
         return 1
     window.show()
     window.updater.start()
-    return app.exec()
+    result = app.exec()
+    if window.updater.pending_install is not None:
+        return native41.finish_install(window.updater, lock)
+    return result
 
 
 if __name__ == "__main__":

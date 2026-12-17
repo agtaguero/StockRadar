@@ -22,6 +22,7 @@
 
   function heading() {
     if (state.phase === 'checking') return '正在检查正式版…';
+    if (state.phase === 'verifying') return '正在核验已下载的安装包…';
     if (state.phase === 'downloading') return '正在下载 ' + state.version;
     if (state.phase === 'ready') return '下载完成，校验通过';
     if (state.phase === 'cancelled') return '已取消';
@@ -42,7 +43,7 @@
 
   function options() {
     const labels = state.windows ? ['安装版 EXE','免安装 ZIP'] : ['安装版 DEB','免安装 tar.gz'];
-    if (state.phase === 'checking') return '<progress aria-label="正在检查" class="up-progress"></progress>';
+    if (['checking','verifying'].includes(state.phase)) return '<progress aria-label="正在检查" class="up-progress"></progress>';
     if (state.phase === 'downloading') {
       return `<p>${api().esc(state.files[state.index].name)}</p>
         <progress class="up-progress" id="bar46" max="1" value="0" aria-label="安装包下载进度"></progress>
@@ -50,11 +51,16 @@
     }
     if (state.phase === 'ready') {
       const file = state.files[state.index];
+      const deb = !state.index && !state.windows;
       const tip = state.index ? '打开文件夹，将压缩包完整解压到新目录。退出旧版后启动新目录中的观潮。' :
-        '安装前请备份资料，暂停重点监测和后台积累。确认后将退出观潮，打开' +
-        (state.windows ? '安装程序。Windows 可能显示未知发布者。' : '系统软件包管理器。若系统未关联 DEB，请打开文件夹手动安装。');
+        state.windows ? '请先备份资料，暂停监测和后台积累。确认后将退出观潮，打开安装程序。Windows 可能显示未知发布者。' :
+        state.direct ? '在系统弹窗中授权，安装后观潮会自动重新打开。请先备份资料，暂停监测和后台积累。' :
+        '当前环境需通过系统软件安装器更新。请先备份资料并暂停监测和后台积累。安装完成后从应用菜单打开观潮。';
+      const more = deb ? `<details class="up-more"><summary>其他安装方式</summary>
+        <div>${state.direct ? button('system','使用系统软件安装器') : ''}${button('copy','复制安装命令')}</div>
+        <p>也可以打开文件夹，右键选择「软件安装」打开 DEB。使用终端前请先退出观潮。</p></details>` : '';
       return `<div class="up-file">${icon('vault41',17)}${api().esc(file.name)} · ${megabytes(file.bytes)}</div>
-        <p>${tip}</p><details><summary>查看文件 SHA-256</summary><code>${api().esc(file.sha256)}</code></details>`;
+        <p>${tip}</p>${more}<details><summary>查看文件 SHA-256</summary><code>${api().esc(file.sha256)}</code></details>`;
     }
     if (!state.available) return '<p>通过 GitHub Releases 检查正式版。仅在你选择下载后获取程序包，安装前会征求确认。</p>';
     return `<div class="up-pick" role="group" aria-label="选择下载格式">` +
@@ -65,12 +71,14 @@
   }
 
   function actions() {
-    if (['checking','downloading'].includes(state.phase)) return button('cancel','取消');
+    if (['checking','downloading','verifying'].includes(state.phase)) return button('cancel','取消');
     const check = button('check',state.problem ? '重试检查' : '检查更新',state.available ? 'btn' : 'primary');
     if (!state.available) return check;
-    if (state.phase === 'ready') return (!state.windows && !state.index ? button('copy','复制安装命令') : check) +
-      button('folder','打开文件夹',state.index ? 'primary' : 'btn') +
-      (state.index ? '' : button('install','退出并安装','primary'));
+    if (state.phase === 'ready') {
+      const proceed = state.windows ? '退出并安装' : state.direct ? '安装并重启' : '打开软件安装器';
+      return check + button('folder','打开文件夹',state.index ? 'primary' : 'btn') +
+        (state.index ? '' : button('install',proceed,'primary'));
+    }
     return check + (state.skipped ? '' : button('skip','跳过此版')) +
       button('download','下载更新','primary');
   }
@@ -98,6 +106,7 @@
     if (!state || next.version !== state.version || next.phase === 'checking') chosen = next.preferred;
     state = next;
     sidebar();
+    if (next.installed) api().toast('观潮已更新至 ' + next.current);
     if (dialog?.open) {
       if (progressOnly) meter(); else render();
     }
@@ -108,7 +117,7 @@
     notice.id = 'notice46';
     notice.setAttribute('role','status');
     notice.innerHTML = `<img src="icon.svg" alt=""><div><strong>${api().esc(heading())}</strong>
-      <p>观潮 · GitHub 正式版</p></div>${button('open',state.phase === 'ready' ? '查看文件' : '查看更新','primary')}` +
+      <p>观潮 · GitHub 正式版</p></div>${button('open',state.phase === 'ready' ? (state.direct ? '准备安装' : '查看文件') : '查看更新','primary')}` +
       '<button type="button" data-update46="later" aria-label="稍后提醒">' + icon('close',16) + '</button>';
     document.body.append(notice);
   }
@@ -125,7 +134,7 @@
     try {
       if (action === 'open') {
         notice?.remove();
-        receive(await api().call('updates46',{action:'status'}));
+        receive(await api().call('updates46',{action:'status',resume:true}));
         if (!dialog) {
           dialog = document.createElement('dialog');
           dialog.id = 'update46';
@@ -134,8 +143,11 @@
         }
         render();
         if (!dialog.open) dialog.showModal();
-      } else if (action === 'install') {
-        await api().call('install46');
+      } else if (action === 'install' || action === 'system') {
+        $('problem46').textContent = '';
+        const external = action === 'system' || (!state.windows && !state.direct);
+        const result = await api().call(external ? 'openDeb46' : 'install46');
+        if (result.cancelled) $('problem46').textContent = '已取消安装。文件已保留，可以稍后再试。';
       } else if (action === 'copy') {
         await api().call('copyApt46');
         $('problem46').textContent = '已复制 apt 安装命令。请先备份并退出观潮，再在终端中查看并执行。';

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <vendor>StockRadar</vendor>
+  <vendor_url>https://github.com/agtaguero/StockRadar</vendor_url>
+  <action id="com.github.agtaguero.stockradar.install-update">
+    <description>Install a signed StockRadar update</description>
+    <description xml:lang="zh_CN">安装已签名的观潮更新</description>
+    <message>Authentication is required to update StockRadar on this computer</message>
+    <message xml:lang="zh_CN">需要管理员授权才能在这台电脑上更新观潮 StockRadar</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/stockradar/install-update</annotate>
+  </action>
+</policyconfig>

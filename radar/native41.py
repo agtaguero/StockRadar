@@ -6,8 +6,7 @@ import threading
 import time
 from contextlib import nullcontext
 
-from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -35,6 +34,7 @@ OPS = {
     "update41",
     "checkUrl41",
     "install46",
+    "openDeb46",
     "copyApt46",
     "exportSync60",
     "previewSync60",
@@ -62,7 +62,21 @@ def new_password(parent, label):
     return first
 
 
-def confirm(win, title, text):
+def confirm(win, title, text, accept=""):
+    if accept:
+        dlg = QMessageBox(QMessageBox.Icon.Question, title, "", parent=win)
+        dlg.setTextFormat(Qt.TextFormat.PlainText)
+        dlg.setText(text)
+        proceed = dlg.addButton(accept, QMessageBox.ButtonRole.AcceptRole)
+        cancel = dlg.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        dlg.setDefaultButton(cancel)
+        dlg.setEscapeButton(cancel)
+        dlg.exec()
+        accepted = dlg.clickedButton() == proceed
+        dlg.deleteLater()
+        if not accepted:
+            raise Cancel
+        return
     choice = QMessageBox.question(
         win,
         title,
@@ -107,7 +121,7 @@ def start(home):
         return False
 
 
-def progress(win, title, task):
+def progress(win, title, task, hint="完成前请勿中断电源。"):
     """Keep the event loop responsive during large SQLCipher conversions and integrity checks."""
     result = []
 
@@ -117,7 +131,7 @@ def progress(win, title, task):
         except BaseException as exc:
             result.append((False, exc))
 
-    dlg = QProgressDialog(title + "\n完成前请勿中断电源。", None, 0, 0, win)
+    dlg = QProgressDialog(title + "\n" + hint, None, 0, 0, win)
     dlg.setCancelButton(None)
     dlg.setWindowTitle("观潮 · 处理中")
     dlg.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
@@ -172,17 +186,104 @@ def file_name(win, title, default, ext):
     return name if name.lower().endswith(ext) else name + ext
 
 
-def install_update(b, *, copy_command=False):
+def _can_install(b):
+    _quiescent(b)
+    cloud = b.window.continuity.desk
+    if cloud.attached and cloud.active and cloud.auth:
+        raise ValueError("请先在「云端 AI 操盘」暂停正在运行的模拟，再安装更新")
+
+
+def _invalid(updater):
+    updater.phase = "idle"
+    updater.problem = "下载文件校验未通过，请重新下载"
+    updater.emit()
+
+
+def _direct_deb(b, path, version, item):
+    from . import deb603
+
+    win = b.window
+    updater = win.updater
+    _can_install(b)
+    if not deb603.supported():
+        raise ValueError(deb603.UNAVAILABLE)
+    confirm(
+        win,
+        "安装观潮 " + version + " 并重启",
+        "请先保存并备份重要资料。系统将请求管理员授权，观潮不会读取密码。\n"
+        "授权和检查通过后，观潮会安全退出，完成安装后自动重新打开。\n\n" + path.name,
+        "继续安装",
+    )
+    _can_install(b)
+    try:
+        proc = progress(
+            win,
+            "正在核对安装条件，请在系统窗口授权",
+            lambda: deb603.prepare(path, item, updater.prefs["manifest"], version),
+            "取消授权后，观潮会保留已下载的文件。",
+        )
+    except deb603.InvalidDownload:
+        _invalid(updater)
+        raise
+    try:
+        _can_install(b)
+    except Exception:
+        deb603.abort(proc)
+        raise
+    updater.pending_install = proc
+
+    def close_after_reply():
+        # No new WebChannel request can start between preflight and shutdown.
+        b.sensitive = False
+        win.quit()
+
+    QTimer.singleShot(0, close_after_reply)
+    return {}
+
+
+def finish_install(updater, lock):
+    """The profile remains exclusively locked until dpkg has finished."""
+    from . import deb603
+
+    proc = updater.pending_install
+    if not updater.install_ready:
+        deb603.abort(proc)
+        return 1
+    try:
+        progress(
+            None,
+            "正在安装观潮 " + updater.doc["version"] + " · 完成后自动重新打开",
+            lambda: deb603.commit(proc),
+        )
+    except (OSError, ValueError) as exc:
+        detail = str(exc) if isinstance(exc, ValueError) else "无法确认系统安装结果。"
+        QMessageBox.warning(
+            None, "观潮 · 更新未完成", detail + "\n安装包已保留。请检查系统中的版本后再打开观潮。"
+        )
+        return 1
+    lock.unlock()
+    try:
+        deb603.restart(updater.doc["version"])
+    except OSError:
+        QMessageBox.information(None, "观潮 · 更新已安装", "请从应用菜单重新打开观潮。")
+    return 0
+
+
+def install_update(b, *, copy_command=False, external=False):
     win = b.window
     updater = win.updater
     path, version, item = updater.ready()
     if updater.index != 0:
         raise ValueError("免安装版请打开下载目录，解压至新文件夹")
+    if external and host45.WINDOWS:
+        raise ValueError("仅 Linux 安装版可使用系统软件安装器")
     if copy_command:
         if host45.WINDOWS or not path.name.endswith(".deb") or not str(path).isprintable():
             raise ValueError("当前路径无法安全复制为安装命令")
+    elif not host45.WINDOWS and not external:
+        return _direct_deb(b, path, version, item)
     else:
-        _quiescent(b)
+        _can_install(b)
         confirm(
             win,
             "安装观潮 " + version,
@@ -190,7 +291,7 @@ def install_update(b, *, copy_command=False):
             + (
                 "Windows 可能显示未知发布者，请确认文件来源。"
                 if host45.WINDOWS
-                else "请按系统提示完成安装。若系统未关联 DEB，可先取消，再选择「复制安装命令」。"
+                else "这是备用方式。请在软件安装器内确认安装，完成后从应用菜单打开观潮。"
             )
             + "\n\n"
             + path.name,
@@ -205,18 +306,18 @@ def install_update(b, *, copy_command=False):
         try:
             progress(win, "正在重新验证安装包", lambda: update46.verify_file(path, item))
         except (ValueError, OSError):
-            updater.phase = "idle"
-            updater.problem = "下载文件校验未通过，请重新下载"
-            updater.emit()
-            raise
+            _invalid(updater)
+            raise ValueError(updater.problem) from None
         if copy_command:
             QApplication.clipboard().setText("sudo apt install " + shlex.quote(str(path)))
             return {}
-        _quiescent(b)
+        _can_install(b)
         if host45.WINDOWS:
             subprocess.Popen([str(path), "/WAITFORSTOCKRADAR"], cwd=path.parent, close_fds=True)
-        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            raise ValueError("未能打开软件包管理器，请用「复制安装命令」或打开文件夹手动安装")
+        else:
+            from . import deb603
+
+            deb603.open_installer(path)
     QTimer.singleShot(0, win.quit)
     return {}
 
@@ -231,8 +332,8 @@ def _action(b, op, x):
         return _sync(b, op, x, label)
     if op == "vault41":
         return safety41.summary(b)
-    if op in ("install46", "copyApt46"):
-        return install_update(b, copy_command=op == "copyApt46")
+    if op in ("install46", "copyApt46", "openDeb46"):
+        return install_update(b, copy_command=op == "copyApt46", external=op == "openDeb46")
     if op == "lock41":
         if not sql41.active():
             raise ValueError("请先启用启动密码和加密")
@@ -344,8 +445,8 @@ def request(b, op, x):
     except (OSError, sql41.Error):
         raise ValueError("本机读写失败，请检查文件、磁盘空间和目录权限") from None
     finally:
-        b.sensitive = False
-        if started:
+        b.sensitive = op == "install46" and b.window.updater.pending_install is not None
+        if started and not b.sensitive:
             b.timer.start(5000)
         b.window.guard.touch()
 

@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from desktop_kit import run
 from test_update46 import fixture
 
-from radar import host45, native41
+from radar import deb603, host45, native41
 from radar import signature45 as sig
 from radar import update46 as update
 
@@ -40,8 +40,10 @@ def schedule(win):
 
 with (
     patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
+    patch.object(deb603, "supported", return_value=True),
+    patch.object(deb603, "authorize", side_effect=deb603.InstallationError(deb603.MESSAGES[126])) as auth,
     patch.object(update, "stream", side_effect=stream),
-    patch.object(native41, "confirm", side_effect=native41.Cancel) as confirm,
+    patch.object(native41, "confirm", side_effect=[native41.Cancel, None, native41.Cancel]) as confirm,
 ):
     run(
         "update46",
@@ -81,11 +83,24 @@ await action('download');
 await until(()=>q('[data-update46=install]'),'verified installer');
 await shot('verified');
 if(!(await status()).windows){
+  check(q('[data-update46=install]').innerText==='安装并重启','explicit installation');
+  check(!q('.up-more').open,'hide advanced options');
+  await click('.up-more summary');
   await action('copy');
   await until(()=>q('#problem46').innerText.includes('已复制 apt'),'copy Linux install command');
+  await click('.up-more summary');
 }
 await action('install');
-await until(()=>dialog()&&q('[data-update46=install]'));
+await until(()=>q('#problem46')?.innerText.includes('已取消安装'),'confirmation cancelled');
+if(!(await status()).windows){
+  await action('install');
+  await until(()=>q('#problem46')?.innerText.includes('已取消系统授权'),'authorization cancelled');
+  check((await status()).phase==='ready'&&dialog(),'retained verified package');
+  await shot('retry',true);
+  await click('.up-more summary');
+  await action('system');
+  await until(()=>q('#problem46')?.innerText.includes('已取消安装'),'installer cancelled');
+}
 check(!(await status()).enabled,'manual checks cannot silently turn on background checks');
 await action('close');
 await open('vault41',{tab:'check'});
@@ -97,5 +112,6 @@ await until(()=>!dialog());
 """,
         configure=schedule,
     )
-    assert confirm.call_count == 1
+    assert confirm.call_count == (1 if host45.WINDOWS else 3)
+    assert auth.call_count == (0 if host45.WINDOWS else 1)
     assert requests.count(update.CHANNELS[host45.WINDOWS]) == 3, requests
