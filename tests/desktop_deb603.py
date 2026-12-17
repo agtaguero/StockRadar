@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -17,7 +18,7 @@ from test_deb603 import VERSION, isolated_host, package, pipe_args
 from test_update46 import fixture
 
 import main
-from radar import deb603, native41
+from radar import deb603, native41, work50
 from radar import signature45 as sig
 from radar import update46 as update
 
@@ -61,6 +62,15 @@ def exercise(base):
     lock = profile / "stockradar.lock"
     commit = deb603.commit
     confirm = native41.confirm
+    calculate = work50._calculate
+    resume = Event()
+
+    def hold_review(*args, **kwargs):
+        # A new demo profile starts a review, followed by its first backup.
+        # Reproduce a slow first start without relying on machine speed.
+        if not resume.wait(25):
+            raise TimeoutError("No installation attempt during the demo review")
+        return calculate(*args, **kwargs)
 
     def consent(*args):
         def choose():
@@ -100,17 +110,45 @@ await until(()=>q('#update46[open]'));
 await until(()=>q('[data-update46=install]'),'recover signed package');
 check(q('[data-update46=install]').innerText.includes('重启'),'no direct update');
 await click('[data-update46=install]');
+await until(()=>q('#problem46')?.innerText.includes('请等待备份'),'blocked during review');
+window.answer='blocked';
+await until(()=>window.retryInstall,'wait for review and backup');
+await click('[data-update46=install]');
 })().catch(e=>{window.answer=String(e)});
 """
         )
+
+        def retry():
+            if win.bridge.jobs or win.bridge.services.has_writer():
+                QTimer.singleShot(60, retry)
+                return
+            win.view.page().runJavaScript("window.retryInstall=true")
+
+        def result(answer):
+            if not answer:
+                QTimer.singleShot(60, poll)
+                return
+            if answer != "blocked" or steps or work50.CLOSE not in win.bridge.jobs:
+                errors.append(f"Unexpected result during review: {answer}, {steps}")
+                resume.set()
+                win.quit()
+                return
+            steps.append("blocked")
+            resume.set()
+            retry()
+
+        def poll():
+            win.view.page().runJavaScript("window.answer || ''", result)
+
         def loaded():
             if win.bridge.ready:
                 win.view.page().runJavaScript(js)
+                poll()
             else:
                 QTimer.singleShot(60, loaded)
 
         QTimer.singleShot(100, loaded)
-        QTimer.singleShot(20000, win.quit)
+        QTimer.singleShot(35000, win.quit)
 
     def launch(args, **kwargs):
         if args[0] == str(deb603.PKEXEC):
@@ -136,6 +174,7 @@ await click('[data-update46=install]');
 
     with (
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
+        patch.object(work50, "_calculate", hold_review),
         patch.object(main.Window, "show", show),
         patch.object(native41, "confirm", side_effect=consent),
         patch.object(native41.QMessageBox, "warning", side_effect=warning),
@@ -146,10 +185,10 @@ await click('[data-update46=install]');
     ):
         status = main.run()
     assert not errors and status == 0, (status, errors)
-    assert steps == ["consent", "authorize", "commit", "restart"], json.dumps(steps)
+    assert steps == ["blocked", "consent", "authorize", "commit", "restart"], json.dumps(steps)
     assert child[0].wait(timeout=35) == 0
     assert not lock.exists()
-    print("DEB update: real Qt exit, isolated dpkg, profile lock and Qt reopen OK")
+    print("DEB update: busy rejection, retry, real Qt exit, isolated dpkg, profile lock and Qt reopen OK")
 
 
 if __name__ == "__main__":

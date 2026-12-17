@@ -105,7 +105,7 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 只有 DEB 提供 `/usr/libexec/stockradar/install-update` 和绑定该路径的 PolicyKit 操作。安装器用系统 Python 的隔离模式运行，复用与客户端完全相同的签名校验源码。按当前桌面的单次授权执行，没有后台服务或免密规则。不要将修改过的程序放在已安装路径试验。
 
 1. 运行 `PYTHONPATH=.:tests python3 -B -m unittest test_update46 test_deb603`。使用临时生成的签名、最小 DEB、独立 dpkg 数据库和不接入软件源的 APT 模拟。测试进程不会调用真实的提权程序。
-2. 在隔离环境执行 `QT_QPA_PLATFORM=offscreen python3 -B tests/desktop_deb603.py`。核对恢复已下载文件、等待资料关闭、安装、释放锁、重新打开窗口的顺序。另运行 `tests/desktop_update46.py` 检查下载、取消、备用入口和重试。
+2. 在隔离环境执行 `QT_QPA_PLATFORM=offscreen python3 -B tests/desktop_deb603.py`。核对恢复已下载文件、复盘写入期间阻止安装、备份结束后再次点击、等待资料关闭、安装、释放锁、重新打开窗口的顺序。另运行 `tests/desktop_update46.py` 检查下载、取消、备用入口和重试。
 3. 上线前用可丢弃的 Debian 桌面实测系统弹窗。先取消再重试，验证授权前后安装版本、签名与本地包摘要。预检只允许 APT 计划更新 `stockradar` 一项。安装只在客户端确认关闭后用 dpkg 对授权端的私有副本执行，完成后再读系统软件包状态。记录哪些步骤使用了替身和降版本号的测试构建。
 
 ### 旧资料迁移
