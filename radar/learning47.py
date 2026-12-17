@@ -73,9 +73,13 @@ def _features(rows, i):
 
 def _fit(samples):
     # Small positive-definite normal equations, unpenalized intercept. Inputs are bounded.
-    size = len(FEATURES) + 1
+    if not samples or not 1 <= len(samples[0][2]) <= 32:
+        raise ValueError("岭回归需要有效的样本和 1 至 32 项特征")
+    size = len(samples[0][2]) + 1
     a = [[0.0] * (size + 1) for _ in range(size)]
     for _, _, values, target in samples:
+        if len(values) != size - 1:
+            raise ValueError("训练样本的特征维度不一致")
         x = (1.0, *values, target)
         for j in range(size):
             for k in range(j, size + 1):

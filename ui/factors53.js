@@ -61,7 +61,9 @@
          ${note('当时可见只用已留档资料。当前资料重建有幸存者偏差和事后修订。')}</details>`,
         'stack r52-form')+R.progress(s,task),line(go('coverage52','先查数据')+btn('copy53','调整为我的策略')))+
       (d.report?results(s):'')+block('如何读懂结果',note('先试多因子均衡。点「看依据」逐项查看分数和缺口，点名称查看个股当前资料。高股息策略需有可核对的派息与可比较样本。')+
-        line(go('rights33','核对分红')+go('multi','原多策略选股')+go('select','经典选股')));
+        line(go('rights33','核对分红')+go('multi','原多策略选股')+go('select','经典选股')))+
+      block('另外两种思路需要多天数据',note('用过去的数据训练，留出最后一段对照简单规则。资料不足时会标明哪些日期只能使用基准。')+
+        line(go('learn57','机器学习排名','btn',{style:'ridge'})+go('learn57','环境自适应组合','btn',{style:'adaptive'})));
   }
   function capture(s){
     const el=page.root()?.querySelector('form[data-submit=scan53]');

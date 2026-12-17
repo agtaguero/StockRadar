@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,10 +32,23 @@ audit = script("check_tree")
 
 class Publication(unittest.TestCase):
     def test_public_links_and_channel(self):
-        version = safety41.VERSION
+        # A development milestone must link to the most recently shipped packages.
+        # Once the release is cut, the changelog, build and download versions must agree.
+        log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        version = re.search(r"(?m)^## (\d+\.\d+\.\d+) · ", log).group(1)
         self.assertEqual(update46.CHANNELS, publish.ALIASES)
         self.assertEqual(update46.RELEASES, f"https://github.com/{publish.REPO}/releases")
         page = (ROOT / "README.md").read_text(encoding="utf-8")
+        if log.split("## ", 1)[1].startswith("开发中 · "):
+            self.assertIn(f"{safety41.VERSION} 开发版", page.splitlines()[0])
+            self.assertIn(f"当前正式版 {version}", page.splitlines()[0])
+            self.assertGreater(
+                tuple(map(int, safety41.VERSION.split("."))), tuple(map(int, version.split(".")))
+            )
+        else:
+            self.assertEqual(version, safety41.VERSION)
+            self.assertNotIn("开发版", page.splitlines()[0])
+        self.assertEqual(set(re.findall(r"/releases/download/v([0-9.]+)/", page)), {version})
         self.assertIn(update46.RELEASES + "/latest", page)
         self.assertNotIn("downloads-v", page)
         for windows in (False, True):

@@ -34,9 +34,11 @@ def events_for(data):
     )
 
 
-def stream(data, fields, events, program=None):
+def stream(data, fields, events, program=None, *, materialize=False):
     # Bound intermediate features on long windows without changing the target clock.
-    size = max(1, 48000 // max(1, len(data.codes)))
+    # A learner retaining every row anyway should not repeatedly open the same
+    # security histories and warm-up archives at every artificial batch boundary.
+    size = len(data.days) if materialize else max(1, 48000 // max(1, len(data.codes)))
     for start in range(0, len(data.days), size):
         view = copy.copy(data)
         view.days = data.days[start : start + size]

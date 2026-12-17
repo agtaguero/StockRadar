@@ -2,18 +2,20 @@
 
 from datetime import timedelta
 
-from . import factors53, log54, point52, research50, strategy54
+from . import factors53, learning57, log54, point52, research50, strategy54
 from .services import BLOCKING
 
 JOB = "research52"
 JOBS = {JOB}
 OPERATIONS = {"research52", "runResearch52", "stopResearch52", "pageResearch52", "detailResearch52"}
 OPERATIONS |= log54.OPERATIONS
+OPERATIONS |= {"open57", "ledger57"}
 TASKS = {
     "coverage": point52.coverage,
     "factors": factors53.scan,
     "custom": strategy54.scan,
     "validate": log54.compute,
+    "learn": learning57.research,
 }
 FOLLOW = {"remind": log54.reminder, "paper": log54.compute}
 LIMIT = 20
@@ -134,9 +136,33 @@ class Desk:
         if not isinstance(kind, str) or kind not in TASKS:
             raise ValueError("请选择研究任务")
         result = self.results.get(kind)
+        if op == "open57" and kind == "learn":
+            if self.active:
+                raise ValueError("请先等待当前任务结束")
+            raw = learning57.restore(b.core.db.connection, x.get("id"))
+            result = self.results[kind] = Result(raw)
+            m = raw["meta"]
+            self.params[kind] = dict(
+                raw["params"],
+                pool=m["pool"],
+                status=m["status"],
+                cutoff=m["cutoff"],
+                start=m["first"],
+                end=m["last"],
+                basis="strict",
+            )
+            self.issues.pop(kind, None)
+            op = "research52"
+        if op == "ledger57" and kind == "learn" and result:
+            account = x.get("account")
+            if account not in ("base", "ridge", "adaptive"):
+                raise ValueError("请核对账户")
+            return log54.table(
+                result.private["_books"][account], x.get("tab", "orders"), x.get("page", 0)
+            )
         if op == "research52":
             return dict(
-                **point52.defaults(b.core),
+                **(learning57.home(b.core) if kind == "learn" else point52.defaults(b.core)),
                 catalog=factors53.catalog() if kind == "factors" else None,
                 params=self.params.get(kind),
                 active=self.active,
@@ -202,6 +228,8 @@ class Desk:
                     with db:
                         value["runId"] = log54.save(db, value, "history")
                     value.pop("_blob", None)
+                if kind == "learn":
+                    learning57.save(b.core.db.connection, value)
                 self.results[kind] = Result(value)
             except Exception as exc:
                 self.issues[kind] = f"结果未保存 · {str(exc)[:180]}"
