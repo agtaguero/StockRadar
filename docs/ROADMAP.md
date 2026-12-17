@@ -4,7 +4,7 @@
 
 | 定稿日期 | 版本 | 方案 | 当前状态 |
 | --- | --- | --- | --- |
-| 2026-12-17 | V6.0.5 | [Linux 更新的系统授权与退出时机](plan-6.0.md#v605) | [开发与验收](TODO.md) |
+| 2026-12-17 | V6.0.5 | [Linux 更新的系统授权与退出时机](plan-6.0.md#v605) | [6.0.5 正式发行](checks-6.0.md#release605) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.5) |
 | 2026-12-17 | V6.0.4 | [Linux 应用内更新与备用安装器兼容](plan-6.0.md#v604) | [草稿停止发布](checks-6.0.md#release604) · 改进随 6.0.5 交付 |
 | 2026-12-17 | V6.0.3 | [Linux 图形安装更新](plan-6.0.md#v603) | [草稿停止发布](checks-6.0.md#release603) · 改进随 6.0.5 交付 |
 | 2026-12-17 | V6.0.2 | [分时图与显示缩放验收](plan-6.0.md#v602) | [6.0.2 正式发行](checks-6.0.md#release602) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.2) |
