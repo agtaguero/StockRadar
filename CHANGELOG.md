@@ -2,7 +2,11 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
-## 开发中 · 2026-12-17
+## 6.0.0 · 2026-12-17
+
+[下载 6.0.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.0) · [如何升级](docs/UPGRADING.md) · [十个开发阶段与界面方案](docs/plan-6.0.md) · [验证记录](docs/checks-6.0.md)
+
+本次将 V5.1 至 V6.0 汇总为一个正式版本。旧版使用者可直接升级，专业工具可按旧名称搜索。请先备份资料，暂停独立任务并从托盘退出。
 
 V6.0 · 在「运行与换机」查看任务、托盘和云端账户状态。可手动交换加密文件，逐条核对自选、持仓、策略和工作台差异。改善中文搜索、监测和持仓表单、K 线缩放与拖动。复盘记录候选资金来源缺口，补齐双端图文手册。
 

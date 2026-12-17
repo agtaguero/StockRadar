@@ -11,10 +11,10 @@
 3. 依照构建说明执行 Linux 的 test、desktop、build 和 Windows 试装测试。使用临时资料库验证旧版升级、显示和备份。两端由同一提交生成。分别生成图文手册，Windows 手册须嵌入 ZIP 和安装包。
 4. 在可信签名环境中运行 `packaging/release.py sign` 与 `packaging/windows/distribute.py sign`。先核实本地安装目录与 ZIP 一致。私钥文件和父目录仅允许本人读写，始终位于仓库及发行目录外。切勿发送给 CI 或提交到 GitHub。
 
-以下命令在 Linux 构建机的项目根目录执行，已安装构建依赖并登录有发布权限的 GitHub CLI。示例变量适用于 5.0.3。替换成下一版和当前实际路径。
+以下命令在 Linux 构建机的项目根目录执行，已安装构建依赖并登录有发布权限的 GitHub CLI。示例变量适用于 6.0.0。替换成下一版和当前实际路径。
 
 ```sh
-version=5.0.3
+version=6.0.0
 linux="../releases/$version"
 windows="../releases/$version-windows-x64"
 repo=agtaguero/StockRadar
