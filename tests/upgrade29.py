@@ -49,7 +49,7 @@ SOURCES = {
     "2.7.0": "87e8b7630482a39007dfd3b77358b5df38500e537e31a34fccd56917a50364fa",
 }
 REQUIRED = {
-    (5, 0): "experiments50 evidence50",
+    (5, 0): "experiments50 evidence50 closes50 observations50 followed50",
     (4, 1): "batches37 fills37",
     (3, 2): "bars32 replay32_runs replay32_rows",
     (3, 1): "schedule31",
@@ -257,12 +257,21 @@ def seed(core, version):
         ledger.request("commit37", dict(confirm=True, token=preview["token"]))
         check(account37.codes(db) == {"002463"}, "原账本未清仓样例不符")
     if version >= (5, 0):
-        from radar import audit50, example50
+        from radar import audit50, daily50, example50
 
         # Use the prior app's offline five-day case. No live account, network,
         # authorization, or test credential is necessary to seed an old book.
         ledger, _ = example50._build()
         audit50.save(db, ledger)
+        # A normal 5.x desktop already ran its first demo close. Core alone
+        # creates the tables but does not attach work50. Generate the report
+        # with the historical release so the original hashes cover real rows.
+        report, prices, _ = daily50.calculate(
+            core.home / "demo.sqlite3", {}, core.config, datetime.fromisoformat(demo.AS_OF),
+            True, False, Event(), lambda _: None,
+        )
+        saved, _ = daily50.record(db, report, prices)
+        check(saved["demo"] and saved["revision"] == 1, "旧版演示复盘未保存")
 
 
 def use_core(version, prepare):
@@ -425,6 +434,11 @@ def launch(exe, home):
 def check_archives(database, version, before, after, started, ended):
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
         if version >= (5, 0):
+            check(after["closes50"][0] == 1, "旧版收盘复盘丢失或被重复生成")
+            check(
+                all(after[t][0] == 0 for t in ("shortlist58", "day59")),
+                "不得追补历史版本没有记录的选股和个人复盘依据",
+            )
             status, raw = db.execute("SELECT status,body FROM experiments50").fetchone()
             ledger = json.loads(raw)
             check(status == "finished" and len(ledger["daily"]) == 5, "五日实验未完整保留")
