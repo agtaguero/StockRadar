@@ -28,11 +28,34 @@ const next = requestAnimationFrame.bind(window);
 const frame = () => new Promise(resolve => next(resolve));
 const settle = async () => {await frame();await frame();};
 await until(()=>!RadarUI.state().jobs.length);
-RadarUI.navigate('market');
-await click('main [data-code]');
+const profile = PROFILE;
+record.entry=profile?'profile':'market';
+let savedPosition;
+if(profile) {
+  RadarUI.navigate('profile50',{code:'600519'});
+  await until(()=>q('#profile50View:not([aria-busy]) [data-a=direct50][data-op=detail]'));
+  if(VERIFY) {
+    field('#profile50View [name=term]','保留输入');
+    q('main').scrollTop=110;
+    await settle();
+    savedPosition=q('main').scrollTop;
+  }
+  await click('#profile50View [data-a=direct50][data-op=detail]');
+} else {
+  RadarUI.navigate('market');
+  await click('main [data-code]');
+}
 await until(()=>q('#chart canvas'));
 await settle();
 const wrap = q('#chart canvas').closest('.sr-chart').parentElement;
+if(VERIFY) {
+  check(getComputedStyle(q('#shell')).willChange!=='transform','chart background layer');
+  const isolate=profile && RadarUI.state().platform==='Windows' && matchMedia('(min-resolution: 1.25dppx)').matches;
+  const style=getComputedStyle(wrap.querySelector('.sr-chart'));
+  check((style.contain==='paint')===isolate && (style.willChange==='transform')===isolate,'chart layer');
+  const nav=wrap.querySelector('.sct-nav');
+  check(nav.clientWidth && nav.scrollWidth<=nav.clientWidth+2,'chart controls overflow');
+}
 const bars = Array.from({length:1750}, (_,i)=>{
   const price = 20 + Math.sin(i/20) + Math.sin(i*1.5)/4;
   return {date:new Date(Date.UTC(2018,0,i+1)).toISOString().slice(0,10),
@@ -108,6 +131,15 @@ await tap('week');
 await measure('week',track);
 closeChart();
 RadarUI.closeModal();
+await settle();
+if(VERIFY) {
+  check(!q('#chart') && getComputedStyle(q('#shell')).visibility==='visible','chart close');
+  if(profile) {
+    check(q('#profile50View [name=term]')?.value==='保留输入','profile draft lost');
+    check(q('main').scrollTop===savedPosition,'profile scroll lost');
+    check((getComputedStyle(q('#shell')).willChange==='transform')===(RadarUI.state().platform==='Windows'),'profile layer');
+  }
+}
 RadarUI.navigate('minute18');
 await until(()=>q('#minute18Chart'));
 await click('[data-m18-period="1"]');
@@ -143,6 +175,7 @@ def main():
     if scale := os.getenv("SR_TEST_SCALE"):
         os.environ["QT_SCALE_FACTOR"] = scale
     script = PRELUDE + REPLAY.replace("SAMPLES", str(samples)).replace("VERIFY", json.dumps("--baseline" not in sys.argv))
+    script = script.replace("PROFILE", json.dumps("--profile" in sys.argv))
     with tempfile.TemporaryDirectory() as folder:
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
             os.environ[key] = folder
@@ -171,6 +204,8 @@ def main():
         assert results, "chart replay timed out"
         print(json.dumps(results[0], ensure_ascii=False), flush=True)
         assert "error" not in results[0], results[0]
+        if scale and float(scale) >= 1.25:
+            assert results[0]["scale"] >= 1.25, "high-DPI test ran at standard scale"
 
 
 if __name__ == "__main__":

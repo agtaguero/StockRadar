@@ -56,8 +56,12 @@ async function visit(key,selector,options={}) {
   await find(selector);
   check(!/undefined|NaN|\[object Object\]/.test(visible()),'invalid '+key);
   check(!q('main .sr-alert')?.innerText,'alert '+key);
+  const composite = key==='home' || RadarUI.state().platform==='Windows';
+  check((getComputedStyle(q('#shell')).willChange==='transform')===composite,'compositing '+key);
 }
 await find('#s51today');
+check(['Linux','Windows'].includes(RadarUI.state().platform) &&
+      document.body.dataset.platform===RadarUI.state().platform,'desktop platform');
 if(q('[data-a=dismissGuide41]')) await click('[data-a=dismissGuide41]');
 const stocks=RadarUI.state().quotes.filter(q=>/^\d{6}$/.test(q.code)).length;
 check(stocks>=5900,'stock count');

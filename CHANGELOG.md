@@ -2,6 +2,14 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
+## 6.0.1 · 2026-12-17
+
+- Windows 切换到个股资料、沪深行情、自选和持仓时，减少重复绘制。打开 K 线后暂停后台页面的绘制优化。
+- Windows 在 125% 及以上显示缩放下，从个股资料打开的 K 线单独绘制。保留旧行情入口、普通分辨率和 Linux 的图表绘制方式。
+- 增加旧版和新版入口的绘制检查，以及从 6.0.0 升级时对自定义策略、每日推荐和复盘原始依据的核对。已有数据结构、策略及授权方式保持不变。
+
+见[切换与图表实测](docs/performance-6.0.md#perf601)。
+
 ## 6.0.0 · 2026-12-17
 
 [下载 6.0.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.0) · [如何升级](docs/UPGRADING.md) · [十个开发阶段与界面方案](docs/plan-6.0.md) · [验证记录](docs/checks-6.0.md)

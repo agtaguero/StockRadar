@@ -1,4 +1,4 @@
-# 观潮 StockRadar 6.0.0
+# 观潮 StockRadar 6.0.1
 
 在 Windows 或 Linux 上看沪深 A 股、管理自选和持仓、收盘复盘，也可以用历史行情练习交易。可选的云端实验让大模型管理 10 万元虚拟资金，留下五个交易日的选择、成交依据和盈亏。软件不连接券商。
 
@@ -12,20 +12,20 @@
 
 ## 下载与安装
 
-本次发布将 V5.1 至 V6.0 的更新合成一个安装包。可定制工作台，让悬浮助手解释术语，用多因子策略和历史数据练习，比较不同模型的模拟结果。原来的[五日模拟账户和收盘复盘](docs/plan-5.0.md)继续可用。
+本版包含 V5.1 至 V6.0 的全部更新，另有 [Windows 个股切换与高分屏 K 线优化](docs/performance-6.0.md#perf601)。可定制工作台，让悬浮助手解释术语，用多因子策略和历史数据练习，比较不同模型的模拟结果。原来的[五日模拟账户和收盘复盘](docs/plan-5.0.md)继续可用。
 
 选择一个与电脑匹配的程序包即可。内含运行环境和离线手册，支持 Intel / AMD 64 位处理器。
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-windows-x64-Guide.pdf) |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/stockradar_6.0.0_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/stockradar_6.0.1_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-Guide.pdf) |
 
 - **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
-- **Linux**　在下载目录运行 `sudo apt install ./stockradar_6.0.0_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
+- **Linux**　在下载目录运行 `sudo apt install ./stockradar_6.0.1_amd64.deb`，从应用菜单打开观潮。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ## 第一次打开
 
@@ -104,6 +104,6 @@
 
 [完整功能速查](docs/FEATURES.md) · [规划与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md) · [4.7.1 中文输入与股票选择](docs/plan-4.7.1.md) · [4.7 自动模拟交易](docs/plan-4.7.md) · [4.6.1 盘前行情](docs/plan-4.6.1.md)
 
-[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.0/StockRadar-6.0.0-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
+[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.0.1/StockRadar-6.0.1-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 
 提交问题时请附版本、系统和可以复现的步骤。请遮盖账号、股票列表和账本金额。项目源码公开可读，尚未指定项目开源许可证。第三方组件保留各自的[许可与声明](packaging/THIRD-PARTY.md)。

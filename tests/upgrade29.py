@@ -20,15 +20,17 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "6.0.0"
+TARGET = "6.0.1"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
 BASELINES = {
     "4.1.0": "74039a2e5842b26d5f6d6bc7df1565140250fad5",
     "5.0.3": "e61739b174da05923c37565a9827ad2501e17202",
+    "6.0.0": "fe23badd80e065ce4205383880132e8b6f084214",
 }
 SOURCES = {
+    "6.0.0": "84f432602631d81b85489b05a9d1e8e5e87266e104c9c5fa84ab5f5065fe13d6",
     "5.0.3": "0e9aad85a6460a08244633440cd31dc75d773852f6327b1cbc326cbee93d0d43",
     "4.7.1": "a169c46222e00949ee0dee85c64dc59e0aafb8baf60d98427381f75b4396fa58",
     "4.7.0": "2fe37a78ffc34360e117d5f9aca7c633e8f85ed01d14671637992ad4c26fc681",
@@ -266,12 +268,19 @@ def seed(core, version):
         # A normal 5.x desktop already ran its first demo close. Core alone
         # creates the tables but does not attach work50. Generate the report
         # with the historical release so the original hashes cover real rows.
-        report, prices, _ = daily50.calculate(
+        report, prices, extra = daily50.calculate(
             core.home / "demo.sqlite3", {}, core.config, datetime.fromisoformat(demo.AS_OF),
             True, False, Event(), lambda _: None,
         )
-        saved, _ = daily50.record(db, report, prices)
+        details = dict(trail=extra["trail"], archive59=extra["archive59"]) if version >= (6, 0) else {}
+        saved, _ = daily50.record(db, report, prices, **details)
         check(saved["demo"] and saved["revision"] == 1, "旧版演示复盘未保存")
+        if version >= (6, 0):
+            from radar import strategy54
+
+            spec = strategy54.build()
+            first = strategy54.save(db, spec)
+            strategy54.save(db, dict(spec, name="升级样本第二版"), first["id"])
 
 
 def use_core(version, prepare):
@@ -435,10 +444,14 @@ def check_archives(database, version, before, after, started, ended):
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
         if version >= (5, 0):
             check(after["closes50"][0] == 1, "旧版收盘复盘丢失或被重复生成")
-            check(
-                all(after[t][0] == 0 for t in ("shortlist58", "day59")),
-                "不得追补历史版本没有记录的选股和个人复盘依据",
-            )
+            if version >= (6, 0):
+                check(all(after[t][0] > 0 for t in ("shortlist58", "day59")), "选股与个人复盘依据丢失")
+                check(after["strategy54"][0] == 2, "自定义策略版本丢失")
+            else:
+                check(
+                    all(after[t][0] == 0 for t in ("shortlist58", "day59")),
+                    "不得追补历史版本没有记录的选股和个人复盘依据",
+                )
             status, raw = db.execute("SELECT status,body FROM experiments50").fetchone()
             ledger = json.loads(raw)
             check(status == "finished" and len(ledger["daily"]) == 5, "五日实验未完整保留")
@@ -563,7 +576,7 @@ def main():
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
-    parser.add_argument("--baseline", action="store_true", help="检查已固定提交的 v4.1.0 和 v5.0.3 基线")
+    parser.add_argument("--baseline", action="store_true", help="检查已固定提交的 v4.1.0、v5.0.3 和 v6.0.0 基线")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
         root = Path(temp).resolve()

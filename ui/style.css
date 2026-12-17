@@ -293,8 +293,10 @@ nav button small {
   flex-direction: column
 }
 
-/* Keep the dashboard composited when a stock form covers it. Limit the hint
-   to the overview, so other pages and their charts don't retain extra layers. */
+/* Keep the dashboard composited when a stock form covers it. On Windows
+   the same hint reduces rerasterization when moving between the quote
+   table, stock profile and personal views. Release it behind a chart. */
+body[data-platform="Windows"]:has(#market50View, #profile50View, #personal50):not(:has(> #overlay #chart)) > :is(#shell, aside),
 body:has(#home471) > :is(#shell, aside) {
   will-change: transform
 }
@@ -1024,6 +1026,15 @@ body:has(> #overlay #chart) > :is(aside, #shell) {
 #overlay:has(#chart) .modal {
   transform: translateZ(0);
   box-shadow: 0 12px 28px #0007
+}
+
+/* At high pixel densities a profile behind the plot can trigger large
+   software paints on Windows. Isolate just the chart in that case. */
+@media (min-resolution: 1.25dppx) {
+  body[data-platform="Windows"]:has(#profile50View) #overlay #chart .sr-chart {
+    will-change: transform;
+    contain: paint
+  }
 }
 
 .modal {

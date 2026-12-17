@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run with the pinned 4.1.0 and 5.0.3 baseline tags and an isolated Python 3.12 installation.
+# Run with the pinned 4.1.0, 5.0.3 and 6.0.0 baseline tags and an isolated Python 3.12 installation.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. QT_QPA_PLATFORM=offscreen
@@ -24,6 +24,8 @@ case "${1:-test}" in
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
     done
+    SR_TEST_SCALE=1 "$python" -B tests/chart_performance451.py
+    SR_TEST_SCALE=1.5 "$python" -B tests/chart_performance451.py --profile
     ;;
   build)
     out=$(mktemp -d "${TMPDIR:-/tmp}/stockradar-ci.XXXXXXXX")
