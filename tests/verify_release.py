@@ -150,6 +150,7 @@ def check_files(folder, temp):
         "docs/plan-4.7.1.md",
         "docs/plan-5.0.md",
         "docs/plan-6.0.md",
+        "docs/plan-6.3.md",
         "docs/checks-6.0.md",
         "docs/validation-57.md",
         *(f"radar/{name}.py" for name in MODULES60),

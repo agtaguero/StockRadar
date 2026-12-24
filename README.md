@@ -8,7 +8,7 @@
 
 **[下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)**　·　[使用手册](docs/USER-GUIDE.md)　·　[版本变化](CHANGELOG.md)　·　[报告问题](https://github.com/agtaguero/StockRadar/issues/new/choose)
 
-[V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [逐版提交与验收](docs/ROADMAP.md) · [本版安装与更新验证](docs/checks-6.0.md#release605) · [流畅性实测](docs/performance-6.0.md)
+[V6.0.6 至 V6.3 简化计划](docs/plan-6.3.md) · [V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [逐版提交与验收](docs/ROADMAP.md) · [本版安装与更新验证](docs/checks-6.0.md#release605) · [流畅性实测](docs/performance-6.0.md)
 
 ## 下载与安装
 
