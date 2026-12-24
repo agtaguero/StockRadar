@@ -21,6 +21,16 @@ def file_owner(source):
     return runner_file_owner()
 
 
+def full_temporary_path():
+    """TEMP can use an 8.3 alias such as RUNNER~1, while StockRadar resolves it to the full path.
+
+    Tests inject faults by comparing paths. With an alias those faults would silently never fire.
+    """
+    folder = str(Path(tempfile.gettempdir()).resolve())
+    os.environ.update(TEMP=folder, TMP=folder)
+    tempfile.tempdir = folder
+
+
 def run():
     source = "--source" in sys.argv[1:]
     if source:
@@ -50,6 +60,7 @@ def run():
         if not (args.test_libs / "xlwt" / "__init__.py").is_file():
             parser.error("--test-libs 目录下缺少 xlwt")
         sys.path.append(str(args.test_libs.resolve()))
+    full_temporary_path()
     linux_release = {"test_release_assets", "test_signature45"}
     names = args.tests or sorted(
         file.stem for file in base.glob("test_*.py") if file.stem not in linux_release
