@@ -5,7 +5,20 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
+
+
+def file_owner(source):
+    """Reuse the release check's setup on GitHub's disposable, elevated runner only.
+
+    New files there belong to the Administrators group and StockRadar rightly refuses them.
+    """
+    if not source or os.environ.get("GITHUB_ACTIONS") != "true":
+        return nullcontext()
+    from windows_release46 import runner_file_owner
+
+    return runner_file_owner()
 
 
 def run():
@@ -41,7 +54,7 @@ def run():
     names = args.tests or sorted(
         file.stem for file in base.glob("test_*.py") if file.stem not in linux_release
     )
-    with tempfile.TemporaryDirectory(prefix="sr-suite-") as tmp:
+    with file_owner(source), tempfile.TemporaryDirectory(prefix="sr-suite-") as tmp:
         os.environ["STOCKRADAR_HOME"] = tmp
         suite = unittest.defaultTestLoader.loadTestsFromNames(names)
         print(sys.version, "Windows tests", suite.countTestCases(), flush=True)
