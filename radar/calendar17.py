@@ -213,6 +213,12 @@ def next_year():
     return year
 
 
+def wanted(t):
+    """Annual notices appear in December. Also catch up after a missed year boundary."""
+    year = next_year()
+    return year <= t.year or (year == t.year + 1 and t.month == 12)
+
+
 def load(home):
     """Offline startup/GUI-thread activation. Never access the network here."""
     trading._install(_read(home))

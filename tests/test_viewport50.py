@@ -227,7 +227,7 @@ class Focused(unittest.TestCase):
         self.now = datetime.fromisoformat("2026-12-19 10:00:00")
         self.view()
         self.assertFalse(self.tick(5))
-        self.now = datetime.fromisoformat("2027-01-04 10:00:00")
+        self.now = datetime.fromisoformat("2028-01-04 10:00:00")
         self.view()
         self.assertFalse(self.tick(5))
 

@@ -1,4 +1,4 @@
-"""Local diagnostics and opt-in version checks. No raw errors in exported logs."""
+"""Local diagnostics and opt-in version checks. No error messages in exported logs."""
 
 import json
 import os
@@ -15,7 +15,9 @@ from urllib.request import Request, build_opener
 
 from . import channels34 as ch
 from . import (
+    clockcheck,
     collector41,
+    errorlog,
     host45,
     maintenance,
     portable41,
@@ -27,7 +29,7 @@ from . import (
     trading,
 )
 
-VERSION = "6.0.5"
+VERSION = "6.0.6"
 OPTIONS = ".safe41.json"
 TIMEOUTS = (0, 5, 10, 15, 30, 60)
 PLATFORM = "amd64"
@@ -98,6 +100,14 @@ def health(home):
         free = False
     test("本机可用空间", free, "可容纳当前库的副本", "请先检查磁盘空间和目录权限")
     test("本机数据目录", os.access(home, os.W_OK | os.X_OK), "有写入权限", "请检查当前用户权限")
+    clock = clockcheck.notice()
+    known = clockcheck.offset() is not None
+    test(
+        "本机时间",
+        not clock,
+        "与行情服务器基本一致" if known else "联网更新行情后自动比对",
+        clock.get("label", "") + "，请开启系统自动校时",
+    )
     test("密钥状态", sql41.active() == sql41.protected(home), "与本机设置一致", "请退出并重新解锁")
     return result
 
@@ -189,6 +199,8 @@ def reduced(b):
         day=str(timing.now().date()),
         checks=[dict(name=r["name"], ok=r["ok"]) for r in inspect(c.home, c.mode)],
         issues=dict(counts),
+        clock=clockcheck.offset(),
+        errors=errorlog.recent(c.home),
         sources=[
             dict(
                 provider=i + 1,

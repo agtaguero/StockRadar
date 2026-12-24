@@ -10,7 +10,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from . import opening461, sources17
+from . import clockcheck, opening461, sources17
 from .timing import CST, STALE, now, quality
 from .trading import is_session, previous_session
 
@@ -62,8 +62,10 @@ def _get(url: str) -> str:
         },
     )
     host = request.host  # urllib may replace this with a proxy host during the request.
+    started = clockcheck.begin()
     try:
         with urlopen(request, timeout=6) as response:
+            clockcheck.observe(host, getattr(response, "headers", None), started)
             if hasattr(response, "geturl") and not response.geturl().startswith("https://"):
                 raise FeedError("行情接口未使用 HTTPS")
             raw = response.read(_MAX_BYTES + 1)
@@ -483,6 +485,18 @@ def _fallback_rank(q, clock):
     return quality(q, clock, "live") != STALE and q["volume"] > 0, q["time"]
 
 
+def _settle(rows, cancel=None):
+    """A local clock a few seconds behind must not silently discard the newest trades."""
+    stamps = []
+    for group in (rows, getattr(rows, "references", {}), getattr(rows, "no_trades", {})):
+        for item in group.values():
+            try:
+                stamps.append(datetime.fromisoformat(item["time"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+    clockcheck.settle(stamps, now, cancel)
+
+
 def _page(symbols, provider, *, clock=None, cancel=None):
     batch = False
 
@@ -501,6 +515,7 @@ def _page(symbols, provider, *, clock=None, cancel=None):
         return _parse_quotes(body, symbols, provider)
 
     def usable(rows):
+        _settle(rows, cancel)
         received = now()
         if any(_usable(q, received) for q in rows.values()):
             return True

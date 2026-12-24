@@ -352,7 +352,7 @@
     }
     const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
         'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.0.5</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.0.6</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
@@ -411,7 +411,15 @@
     return {label:`${label} ${count}/${items.length} 只`,range,hint,missing};
   }
 
+  // Shown on every page. A wrong clock also affects pages that hide quote times.
   function footer() {
+    paintFooter();
+    const clock=live()&&D.clock606;
+    if(clock?.label)$('footer').insertAdjacentHTML('afterbegin',
+      `<button type="button" class="link gold" id="clock606" data-a="clock606" title="${esc(clock.text)}">${icon('clock',14)} ${esc(clock.label)}</button>`);
+  }
+
+  function paintFooter() {
     const info=D.workBadge50,scope=info?.scope;
     if(live()&&(['market50','ideas50','review50','profile50'].includes(page)||page==='home'&&scope?.count&&!stocks.length&&!D.opening)){
       const report=['ideas50','review50'].includes(page), profile=page==='profile50';
@@ -1001,7 +1009,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.0.5　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.0.6　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1402,6 +1410,12 @@
         navigate(transition.next||(D.preferences35?.home==='cockpit35'?'cockpit35':'home'));
         return;
       }
+      case 'clock606':
+        if(D.clock606?.label)modal(esc(D.clock606.label),`<div class="stack"><p>${esc(D.clock606.text)}</p>
+          <p>请在操作系统的「日期和时间」设置中开启自动校时。校准后，这条提示会在下次更新行情时消失。</p>
+          <p class="help">观潮只比对行情服务器返回的时间，不会修改系统时间或行情时间。</p>
+          <div class="line">${btn('close','知道了','primary')}</div></div>`);
+        break;
       case 'inbox':
         tabs.radar = '触发记录';
         return navigate('radar');

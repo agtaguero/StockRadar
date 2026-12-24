@@ -41,6 +41,7 @@ TITLES = {
     "compact17": ("整理资料库", "center17"),
     "history17": ("下载历史日线", "center17"),
     "calendar17": ("交易日历核对", "center17"),
+    "calendarAuto": ("自动核验后续年度日历", "center17"),
     "syncAdjust17": ("更新复权资料", "center17"),
     "quality": ("核对数据质量", "quality30"),
     "diagnose17": ("数据诊断", "center17"),

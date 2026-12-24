@@ -1,9 +1,10 @@
 """Qt bridge helpers for read-only analysis, maintenance, and repair."""
 
+import sys
 import threading
 from datetime import date, timedelta
 
-from . import archive, health25, maintenance, panorama, quality, sectors, trading, work50
+from . import archive, errorlog, health25, maintenance, panorama, quality, sectors, trading, work50
 from .core import INDICES, now
 from .service16 import Service
 from .workbench15 import Workbench
@@ -55,6 +56,7 @@ class DesktopServices:
         self.wake = ""
 
     def record_error(self, detail):
+        errorlog.record(sys.exc_info()[1])
         text = str(detail)[:320]
         repeated = bool(self.faults and self.faults[0]["detail"] == text)
         if repeated:
@@ -249,6 +251,7 @@ class DesktopServices:
                         commit=commit,
                     )
             except Exception as exc:
+                errorlog.record(exc)
                 result = dict(error=str(exc) or "任务失败，请稍后再试")
             post("finished", result)
 

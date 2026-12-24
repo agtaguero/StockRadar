@@ -8,7 +8,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 from radar import calendar17 as calendar
-from radar import timing, trading
+from radar import service17, timing, trading
+from radar.core import Core
+from radar.services import BLOCKING
 
 PATH = "/disclosure/announcement/general/c/c_20251222_10802507.shtml"
 TITLE = "关于上海证券交易所2026年部分节假日休市安排的通知"
@@ -166,4 +168,100 @@ class Calendar17(unittest.TestCase):
             self.assertFalse(trading.verified(date(2026, 1, 1)))
         fetch.assert_not_called()
         with self.assertRaises(ValueError):
-            trading._install({2027: ()})
+            trading._install({trading.BUILTIN_END + 2: ()})
+
+
+class Automatic(unittest.TestCase):
+    """The yearly lookup is quiet, rare and never blocks a page."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.now = datetime(2026, 12, 1, 9)
+        for mock in (
+            patch.object(timing, "now", lambda: self.now),
+            patch.object(trading, "BUILTIN_END", 2025),
+            patch.object(trading, "_RANGES", {year: trading._RANGES[year] for year in (2024, 2025)}),
+            patch.object(trading, "_calendar", trading._calendar),
+            patch.object(service17, "calendar17", calendar),
+        ):
+            mock.start()
+            self.addCleanup(mock.stop)
+        self.core = Core(self.home)
+        self.addCleanup(lambda: self.core.db.close())
+        self.core.switch("live")
+        self.b = MagicMock(core=self.core, jobs={})
+        self.b.services.has_writer.return_value = False
+        self.b.services.thread_map = {}
+        self.b.snapshot.return_value = {}
+        self.hub = service17.Hub(self.b, [])
+        self.runs = []
+        run = patch.object(self.hub, "run", lambda name, work: self.runs.append((name, work)))
+        run.start()
+        self.addCleanup(run.stop)
+
+    def poll(self, text):
+        self.now = datetime.fromisoformat(text)
+        before = len(self.runs)
+        self.hub.poll(self.now)
+        return len(self.runs) - before
+
+    def test_window_interval_and_missed_boundary(self):
+        # 2026 is not verified here, so both this and last December qualify.
+        self.assertEqual(self.poll("2025-11-30 10:00:00"), 0)
+        self.assertEqual(self.poll("2025-12-01 10:00:00"), 1)
+        self.assertEqual(self.poll("2025-12-01 13:59:59"), 0)
+        self.assertEqual(self.poll("2025-12-01 14:00:00"), 1)
+        self.assertEqual(self.poll("2026-03-02 10:00:00"), 1)
+        # A clock that was moved back does not postpone the lookup for months.
+        self.assertEqual(self.poll("2026-02-02 10:00:00"), 1)
+
+    def test_restart_keeps_the_interval(self):
+        self.assertEqual(self.poll("2025-12-01 10:00:00"), 1)
+        again = service17.Hub(self.b, [])
+        with patch.object(again, "run") as run:
+            again.poll(datetime(2025, 12, 1, 11))
+        run.assert_not_called()
+
+    def test_preference_other_jobs_and_writers_come_first(self):
+        self.core.config["auto"] = False
+        self.assertEqual(self.poll("2025-12-01 10:00:00"), 0)
+        self.core.config["auto"] = True
+        self.b.jobs["refresh"] = object()
+        self.assertEqual(self.poll("2025-12-01 10:00:05"), 0)
+        self.b.jobs.clear()
+        self.b.services.has_writer.return_value = True
+        self.assertEqual(self.poll("2025-12-01 10:00:10"), 0)
+        self.b.services.has_writer.return_value = False
+        self.assertEqual(self.poll("2025-12-01 10:00:15"), 1)
+
+    def test_pages_cannot_request_the_quiet_job_and_it_blocks_nothing(self):
+        self.assertNotIn(service17.AUTO_CALENDAR, service17.OPERATIONS)
+        self.assertIn(service17.AUTO_CALENDAR, service17.JOBS)
+        self.assertNotIn(service17.AUTO_CALENDAR, BLOCKING)
+        with self.assertRaises(ValueError):
+            self.hub.request(service17.AUTO_CALENDAR, {})
+
+    def finish(self):
+        name, work = self.runs[-1]
+        self.b.jobs[name] = token = MagicMock()
+        self.b.send.reset_mock()
+        self.hub.receive(name, "done", work(token, None), token)
+        self.assertNotIn(name, self.b.jobs)
+        return self.b.send.call_args.kwargs
+
+    def test_unpublished_is_silent_then_success_updates_without_restart(self):
+        self.poll("2025-12-22 08:00:00")
+        with patch.object(calendar, "_fetch", side_effect=OSError):
+            self.assertEqual(set(self.finish()), {"jobs"})
+        self.b.services.record_error.assert_not_called()
+        self.assertFalse(trading.verified(date(2026, 1, 5)))
+        self.poll("2025-12-22 20:00:00")
+        with patch.object(calendar, "_fetch", side_effect=[INDEX, ARTICLE]):
+            packet = self.finish()
+        self.assertIn("2026", packet["message"])
+        self.assertIn("state", packet)
+        self.assertTrue(trading.verified(date(2026, 1, 5)))
+        self.assertEqual(self.poll("2025-12-23 20:00:00"), 0)
+        self.assertEqual(self.poll("2026-12-01 09:00:00"), 1)

@@ -113,6 +113,7 @@ class LocalHealth(unittest.TestCase):
         for v in ("private-dir", "600036", "credential", "abc", "invalid", "私密", "/home/user"):
             self.assertNotIn(v, raw)
         self.assertEqual(json.loads(raw)["issues"], {"网络与证书": 1})
+        self.assertEqual(json.loads(raw)["errors"], [])
         assert_private(self, target)
         with self.assertRaises(ValueError):
             s.export(target, self.home, r)

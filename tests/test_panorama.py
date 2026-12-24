@@ -147,7 +147,7 @@ class Samples(unittest.TestCase):
 
 class Polling(unittest.TestCase):
     def setUp(self):
-        self.b = Mock()
+        self.b = Mock(last_clock="")
         self.b.jobs = {}
         self.b.core.mode = "live"
         self.b.core.config = dict(DEFAULTS, dailyBackup=False)

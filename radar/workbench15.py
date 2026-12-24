@@ -3,7 +3,7 @@
 import threading
 from datetime import timedelta
 
-from . import factors15, feeds, history15, journal15, multi15, screen15
+from . import errorlog, factors15, feeds, history15, journal15, multi15, screen15
 from .core import STOCK, now
 from .timing import LIVE, confirmed, finalize_series, phase
 
@@ -61,6 +61,7 @@ class Workbench:
                 result = work(token, lambda message: post("progress", message))
                 post("ready", result)
             except Exception as e:
+                errorlog.record(e)
                 post("error", str(e) or "计算失败")
 
         # Finish an already accepted closing snapshot on normal exit. stop() suppresses

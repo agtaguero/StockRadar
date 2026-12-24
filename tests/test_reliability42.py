@@ -190,7 +190,7 @@ class Cases(unittest.TestCase):
                 broker37.when(dict(date=D[0], time=tm))
 
     def test_unverified_year_inhibits_both_jobs(self):
-        t = datetime(2027, 1, 1, 10)
+        t = datetime(2028, 1, 3, 10)
         self.assertFalse(sentinel34.interval(t, 5, 0))
         self.assertFalse(collector41.target(collector41.DEFAULT, t.replace(hour=17)))
-        self.assertIn("2027", trading.describe(date(2026, 12, 13))["notice"])
+        self.assertIn("2028", trading.describe(date(2027, 12, 13))["notice"])

@@ -85,7 +85,7 @@ tick('2026-12-14 14:50:02');await until(()=>!q('input[name=full]'));
 check(dates()[0]==='12-15'&&amount.isConnected&&document.activeElement===amount,'late day');
 tick('2026-12-19 14:15:03');await until(()=>dates()[0]==='12-21');
 check(amount.isConnected&&document.activeElement===amount,'focus on weekend');
-tick('2026-12-29 09:31:00');await until(()=>q('#dates50').innerText.includes('2027'));
+tick('2027-12-29 09:31:00');await until(()=>q('#dates50').innerText.includes('2028'));
 check(!dates().length&&q(preview).disabled&&q('#dates50 [data-do=go]'),'unverified annual calendar');
 check(amount.value==='126000'&&amount.isConnected&&document.activeElement===amount,'retained input');
 check(q('input[name=requests]').value==='20'&&q('input[name=strictCoverage]').checked,'retained limits');

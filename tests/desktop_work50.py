@@ -351,7 +351,7 @@ await until(()=>visible().includes('2026-12-15 收盘后届满'),'calendar verif
 check(visible().includes('最近 60')&&visible().includes('未扣费'),'scope and disclaimers');
 await shot('performance');
 await act('today');check(visible().includes('候选跟踪'),'return to published day');
-await act('period','250');check(visible().includes('日历'),'no estimated dates');
+await act('period','250');check(visible().includes('等待 2027-12-23'),'date in the verified next year');
 await act('period','1');check(visible().includes('等待 2026-12-15'),'pending one day');
 await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'recalculate');
 await until(()=>all('[name=version50] option').length>=2,'version list');

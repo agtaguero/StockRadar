@@ -2,7 +2,7 @@
 
 import threading
 
-from . import lab16, paper16
+from . import errorlog, lab16, paper16
 from . import sql41 as sqlite3
 
 PAPER = {"paper16", "openPaper16", "orderPaper16", "cancelPaper16", "stepPaper16"}
@@ -62,6 +62,7 @@ class Service:
             except InterruptedError:
                 post("cancelled", None)
             except Exception as e:
+                errorlog.record(e)
                 post("error", str(e) or "计算失败")
 
         thread = threading.Thread(name="strategy-backtest", target=work, daemon=True)

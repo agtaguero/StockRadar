@@ -21,8 +21,10 @@ from radar import (
     alerts26,
     assistant29,
     calendar38,
+    clockcheck,
     cloud50,
     companion51,
+    errorlog,
     factors15,
     facts41,
     feeds,
@@ -142,6 +144,7 @@ class Bridge(QObject):
         self.last_tick = 0
         self.last_phase = phase(now())
         self.last_snapshot = 0
+        self.last_clock = clockcheck.notice().get("label", "")[:6]
         self.auto_started = ""
         self.market_list = []
         self.list_time = None
@@ -183,6 +186,7 @@ class Bridge(QObject):
             workBadge50=self.plus.desks[work50].badge(),
             personal50=self.plus.desks[work50].personal(),
             health41=getattr(self, "health41", []),
+            clock606=clockcheck.notice() if self.core.mode == "live" else {},
         )
 
     def snapshot(self, record=False):
@@ -223,6 +227,11 @@ class Bridge(QObject):
             self.send(state=self.snapshot())
         if core.mode != "live":
             return
+        skew = clockcheck.notice().get("label", "")[:6]
+        if skew != self.last_clock:
+            # Only the direction matters here. A changing number waits for the next snapshot.
+            self.last_clock = skew
+            self.send(state=self.snapshot())
         self.capture_pool(t)
         self.hub.poll(t)
         self.plus.poll(t)
@@ -359,6 +368,7 @@ class Bridge(QObject):
                     except feeds.FeedError as exc:
                         emit("indexWarning", str(exc))
             except Exception as exc:
+                errorlog.record(exc)
                 info = dict(status="error", stage="任务失败", message=str(exc))
                 codes = set()
                 universe = {}
@@ -602,6 +612,7 @@ class Bridge(QObject):
                     code if name == "detail" else summary + suffix,
                 )
             except Exception as e:
+                errorlog.record(e)
                 post("error", str(e) or "网络请求失败")
 
         threading.Thread(target=work, daemon=True, name=name).start()
@@ -1121,6 +1132,7 @@ class Bridge(QObject):
             return encode(dict(error=str(exc) or "请检查输入"))
         except Exception as exc:
             traceback.print_exc()
+            errorlog.record(exc)
             return encode(dict(error=str(exc) or "操作失败"))
 
 
@@ -1316,6 +1328,8 @@ def run():
         return 0
     if sys.argv[1:] in (["--archive"], ["--monitor"]) and not sql41.child_unlock(HOME):
         return 1
+    if sys.argv[1:] in (["--archive"], ["--monitor"]):
+        errorlog.install(HOME, sys.argv[1][2:], safety41.VERSION)
     if sys.argv[1:] == ["--archive"]:
         from radar.collector41 import serve
 
@@ -1354,11 +1368,13 @@ def run():
 
         QMessageBox.information(None, "观潮", "数据目录正在使用，请检查正在运行的窗口或托盘。")
         return 1
+    errorlog.install(HOME, "app", safety41.VERSION)
     if not native41.start(HOME):
         return 1
     try:
         window = Window(HOME)
-    except Exception:
+    except Exception as exc:
+        errorlog.record(exc, fatal=True)
         from PySide6.QtWidgets import QMessageBox
 
         QMessageBox.critical(
