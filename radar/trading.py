@@ -33,6 +33,17 @@ _RANGES = {
         ("中秋节", "09-25", "09-27"),
         ("国庆节", "10-01", "10-07"),
     ),
+    # Checked 2026-12-24 against press copies of the exchange notice and the State Council
+    # schedule. docs/trading.md records the sources and the pending check of the original.
+    2027: (
+        ("元旦", "01-01", "01-03"),
+        ("春节", "02-05", "02-13"),
+        ("清明节", "04-03", "04-05"),
+        ("劳动节", "05-01", "05-05"),
+        ("端午节", "06-09", "06-09"),
+        ("中秋节", "09-15", "09-15"),
+        ("国庆节", "10-01", "10-07"),
+    ),
 }
 _DAY = timedelta(days=1)
 

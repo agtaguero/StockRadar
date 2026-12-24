@@ -1,4 +1,4 @@
-观潮 StockRadar 6.0.5  /  Windows 10、11 x64
+观潮 StockRadar 6.0.6  /  Windows 10、11 x64
 
 下载与更新
 

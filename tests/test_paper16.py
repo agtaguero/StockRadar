@@ -478,7 +478,7 @@ class PaperAccount(unittest.TestCase):
 
     def test_unverified_calendar_warns_without_inventing_data(self):
         self.mode = "live"
-        self.now = "2027-03-01"
+        self.now = "2028-03-01"
         self.save(self.now)
         s = self.create()
         self.assertIn("推算", s["clock"]["warning"])

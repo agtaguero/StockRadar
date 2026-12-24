@@ -1,12 +1,19 @@
 """Desktop data center. The bridge thread alone commits app data and publishes state."""
 
 import threading
+from datetime import datetime, timedelta
 
-from . import adjust17, calendar17, center17, quality, sources17, timing, trading
+from . import adjust17, calendar17, center17, errorlog, quality, sources17, timing, trading
 from .core import STOCK
 
-JOBS = {"history17", "compact17", "diagnose17", "calendar17", "syncAdjust17"}
-OPERATIONS = JOBS | adjust17.OPERATIONS | {"center17", "toggle17", "clearCache17", "stop17"}
+# Not an operation. Only the poll below may start this quiet lookup.
+AUTO_CALENDAR = "calendarAuto"
+JOBS = {"history17", "compact17", "diagnose17", "calendar17", "syncAdjust17", AUTO_CALENDAR}
+CALENDAR_KEY = "calendarTried"
+CALENDAR_GAP = timedelta(hours=4)
+OPERATIONS = (
+    (JOBS - {AUTO_CALENDAR}) | adjust17.OPERATIONS | {"center17", "toggle17", "clearCache17", "stop17"}
+)
 
 
 class Hub:
@@ -22,8 +29,30 @@ class Hub:
             core.mode == "live" and center17.read(core.db.connection, "east17", False) is True
         )
 
+    def _calendar_due(self, t):
+        if not calendar17.wanted(t):
+            return False
+        try:
+            tried = datetime.fromisoformat(center17.read(self.b.core.db.connection, CALENDAR_KEY, ""))
+        except (TypeError, ValueError):
+            return True
+        # A corrected clock must not postpone the next attempt indefinitely.
+        return not timedelta() <= t - tried < CALENDAR_GAP
+
     def poll(self, t):
         b = self.b
+        if (
+            b.core.config["auto"] is True
+            and not b.jobs
+            and not b.services.has_writer()
+            and self._calendar_due(t)
+        ):
+            # The worker only writes a validated file. Pages stay usable and the
+            # active calendar changes later on this thread, in receive().
+            center17.write(b.core.db.connection, CALENDAR_KEY, str(t)[:19])
+            home = b.core.home
+            self.run(AUTO_CALENDAR, lambda token, post: calendar17.update(home))
+            return
         if (
             self.auto
             and not b.jobs
@@ -52,6 +81,7 @@ class Hub:
             try:
                 result = work(token, post)
             except Exception as exc:
+                errorlog.record(exc)
                 post("error", str(exc)[:300] or "请稍后重试")
             else:
                 post("done", result)
@@ -153,6 +183,7 @@ class Hub:
     def receive(self, name, event, arg, token):
         b = self.b
         core = b.core
+        found = False
         try:
             if event == "progress":
                 self.progress = arg
@@ -170,8 +201,14 @@ class Hub:
                 message = "行情源检查完成"
             else:
                 message = arg
-                if name == "calendar17":
+                if name in ("calendar17", AUTO_CALENDAR):
+                    before = calendar17.next_year()
                     calendar17.load(core.home)
+                    found = calendar17.next_year() > before
+                    if found:
+                        from . import safety41
+
+                        b.health41 = safety41.health(core.home)
                     quality._session.cache_clear()
                     core.cache.clear()
                 elif name == "history17":
@@ -182,11 +219,15 @@ class Hub:
             message = f"任务未完成 · {exc}"
             b.services.record_error(message)
         b.jobs.pop(name, None)
+        if name == AUTO_CALENDAR and not found:
+            # Before the notice is published this is the expected result.
+            b.send(jobs=list(b.jobs))
+            return
         if name == "history17":
             self.progress = ""
         packet = dict(message=message, jobs=list(b.jobs), centerReady=True)
         if name == "syncAdjust17":
             packet["adjust17"] = self.adjust_code
-        if name in ("history17", "calendar17"):
+        if name in ("history17", "calendar17", AUTO_CALENDAR):
             packet["state"] = b.snapshot()
         b.send(**packet)

@@ -12,6 +12,7 @@ from radar import timing, trading
 class TradingDays(unittest.TestCase):
     def test_every_weekday_closure_and_weekend(self):
         # Independent weekday lists from SSE notices 2023-47, 2024-38 and 2025-45.
+        # 2027 follows press copies of the SSE notice of 2026-12-23.
         closures = {
             2024: "0101 0209 0212 0213 0214 0215 0216 0404 0405 0501 0502 0503 0610 "
             "0916 0917 1001 1002 1003 1004 1007",
@@ -19,6 +20,8 @@ class TradingDays(unittest.TestCase):
             "1001 1002 1003 1006 1007 1008",
             2026: "0101 0102 0216 0217 0218 0219 0220 0223 0406 0501 0504 0505 0619 "
             "0925 1001 1002 1005 1006 1007",
+            2027: "0101 0205 0208 0209 0210 0211 0212 0405 0503 0504 0505 0609 0915 "
+            "1001 1004 1005 1006 1007",
         }
         for year, holidays in closures.items():
             day = date(year, 1, 1)
@@ -39,6 +42,13 @@ class TradingDays(unittest.TestCase):
             ("2026-02-13", "2026-02-24"),
             ("2026-09-30", "2026-10-08"),
             ("2026-10-09", "2026-10-12"),
+            ("2026-12-31", "2027-01-04"),
+            ("2027-02-04", "2027-02-15"),
+            ("2027-04-02", "2027-04-06"),
+            ("2027-04-30", "2027-05-06"),
+            ("2027-06-08", "2027-06-10"),
+            ("2027-09-14", "2027-09-16"),
+            ("2027-09-30", "2027-10-08"),
         ):
             with self.subTest(first=first):
                 before, after = map(date.fromisoformat, (last, first))
@@ -52,7 +62,8 @@ class TradingDays(unittest.TestCase):
         self.assertEqual((holiday["previous"], holiday["next"]), ("2026-02-13", "2026-02-24"))
         self.assertTrue(holiday["verified"] and holiday["previousVerified"] and holiday["nextVerified"])
         self.assertEqual(trading.describe(date(2026, 2, 28))["label"], "周末休市")
-        self.assertFalse(trading.describe(date(2026, 12, 31))["nextVerified"])
+        self.assertTrue(trading.describe(date(2026, 12, 31))["nextVerified"])
+        self.assertFalse(trading.describe(date(2027, 12, 31))["nextVerified"])
         future = trading.describe(date(2099, 2, 2))
         self.assertFalse(future["verified"])
         self.assertIn("推算", future["label"])

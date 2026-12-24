@@ -899,7 +899,7 @@ class Integration(unittest.TestCase):
             self.d.poll(at(hms="13:05:23"))
             self.d.poll(at(hms="14:50:00"))
             self.d.poll(at("2026-12-19", "19:55:00"))
-            self.d.poll(at("2026-12-29"))
+            self.d.poll(at("2027-12-29"))
         self.assertEqual(len(self.b.batches), 4)
         morning, late, sat, unavailable = (r["cloudPlan50"] for r in self.b.batches)
         self.assertTrue(morning["partial"])
@@ -908,7 +908,7 @@ class Integration(unittest.TestCase):
         self.assertFalse(late["partial"])
         self.assertEqual(sat["dates"][0], "2026-12-21")
         self.assertFalse(unavailable["dates"])
-        self.assertIn("2027", unavailable["notice"])
+        self.assertIn("2028", unavailable["notice"])
         self.assertFalse(self.b.jobs or self.b.requests)
 
     def test_expire_confirmation_on_wall_or_monotonic_timeout_open_boundary_and_clock_rollback(self):

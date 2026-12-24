@@ -113,12 +113,14 @@ def status() -> list[dict]:
         return rows
 
 
-def _record(index, kind, start, error="", pause=0, *, quote_day=None, retried=False, state=""):
+def _record(
+    index, kind, start, error="", pause=0, *, quote_day=None, retried=False, state="", end=None
+):
     with _lock:
         row = _health.setdefault(index, dict(successes=0, failures=0, retries=0))
         row["failures" if error else "successes"] += 1
         row["retries"] += int(retried)
-        end = time.monotonic()
+        end = time.monotonic() if end is None else end
         ms = max(0, round(1000 * (end - start)))
         sample = (end, not error, ms)
         row.setdefault("_recent", deque(maxlen=_WINDOW)).append(sample)
@@ -188,7 +190,7 @@ def _error_label(exc):
 
 
 def observe(index, kind, load, *, retry=False, valid=bool, quote_day=None, cancel=None):
-    """Time each attempt through validation. Never hold the lock during I/O or backoff."""
+    """Time each attempt until its reply is parsed. Never hold the lock during I/O or backoff."""
     from .feeds import FeedError
 
     for attempt in range(2 if retry else 1):
@@ -199,6 +201,8 @@ def observe(index, kind, load, *, retry=False, valid=bool, quote_day=None, cance
         meta = dict(quote_day=quote_day, retried=bool(attempt))
         try:
             result = load()
+            # Validation may wait for a slow local clock. That is not provider latency.
+            meta["end"] = time.monotonic()
             usable = valid(result)
         except FeedError as exc:
             cause = exc.__cause__

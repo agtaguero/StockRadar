@@ -428,6 +428,11 @@ footer>* {
   white-space: nowrap
 }
 
+#clock606 {
+  color: var(--gold);
+  font-size: inherit
+}
+
 footer .grow {
   overflow: hidden;
   text-overflow: ellipsis

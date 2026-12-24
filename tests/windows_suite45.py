@@ -1,4 +1,4 @@
-"""Exercise the packaged Windows runtime and the shared offline business logic."""
+"""Shared offline business logic on Windows. Use the packaged runtime, or --source for a checkout."""
 
 import argparse
 import os
@@ -9,16 +9,23 @@ from pathlib import Path
 
 
 def run():
-    import launch
+    source = "--source" in sys.argv[1:]
+    if source:
+        # Continuous integration checks each commit before any package exists.
+        app = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(app))
+    else:
+        import launch
 
+        launch.prepare()
+        app = Path(sys.executable).resolve().parents[1] / "app"
     import radar
 
-    launch.prepare()
-    app = Path(sys.executable).resolve().parents[1] / "app"
     if os.name != "nt" or not Path(radar.__file__).resolve().is_relative_to(app):
         raise RuntimeError("请用可信 Windows 发行包的 runtime/python.exe 运行")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-libs", type=Path, help="可选，仅供测试的 xlwt 所在目录")
+    parser.add_argument("--source", action="store_true", help="检查当前源码，仅用于持续集成")
     parser.add_argument("tests", nargs="*", help="用例或模块名，默认运行全部共享的离线模块")
     args = parser.parse_args()
     base = Path(__file__).resolve().parent
