@@ -40,6 +40,66 @@ ARTICLE = (
 )
 
 
+# SSE letter 2026 no. 4229, published 2026-12-23. New number format and a line of address.
+LETTER = [
+    "上证函〔2026〕4229号",
+    "各市场参与人：",
+    "根据中国证监会有关通知要求，上海证券交易所（以下简称本所）现将2027年部分节假日休市安排通知如下。",
+    "一、休市安排：",
+    "（一）元旦：1月1日（星期五）至1月3日（星期日）休市，1月4日（星期一）起照常开市。",
+    "（二）春节：2月5日（星期五）至2月13日（星期六）休市，2月15日（星期一）起照常开市。"
+    "另外，1月31日（星期日）、2月14日（星期日）为周末休市。",
+    "（三）清明节：4月3日（星期六）至4月5日（星期一）休市，4月6日（星期二）起照常开市。",
+    "（四）劳动节：5月1日（星期六）至5月5日（星期三）休市，5月6日（星期四）起照常开市。"
+    "另外，5月8日（星期六）为周末休市。",
+    "（五）端午节：6月9日（星期三）休市，6月10日（星期四）起照常开市。",
+    "（六）中秋节：9月15日（星期三）休市，9月16日（星期四）起照常开市。",
+    "（七）国庆节：10月1日（星期五）至10月7日（星期四）休市，10月8日（星期五）起照常开市。"
+    "另外，9月26日（星期日）、10月9日（星期六）为周末休市。",
+    "二、有关清算事宜，根据中国证券登记结算有限责任公司的安排进行。",
+    "三、有关春节、国庆节测试事宜，本所将另行通知。",
+    "请各市场参与人据此安排相关工作。",
+    "上海证券交易所",
+    "2026年12月23日",
+]
+LETTER_PATH = "/disclosure/announcement/general/c/c_20261223_10841920.shtml"
+
+
+def letter(lines):
+    title = TITLE.replace("2026", "2027")
+    body = "".join(f"<p>{p}</p>" for p in lines)
+    return f'<div class="article-infor"><h2>{title}</h2><div class="allZoom">{body}</div></div>'
+
+
+class Official2027(unittest.TestCase):
+    """The notice that releases up to 6.0.5 could not read."""
+
+    def setUp(self):
+        clock = patch.object(timing, "now", return_value=datetime(2026, 12, 25))
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def test_original_matches_the_built_in_year(self):
+        self.assertEqual(calendar._parse(2027, LETTER_PATH, letter(LETTER)), trading._RANGES[2027])
+
+    def test_opening_may_vary_but_dates_and_identity_may_not(self):
+        without = [LETTER[0], *LETTER[2:]]
+        self.assertEqual(calendar._parse(2027, LETTER_PATH, letter(without)), trading._RANGES[2027])
+        for lines in (
+            ["上证发〔2026〕4229号", *LETTER[1:]],
+            [LETTER[0].replace("2026", "2025"), *LETTER[1:]],
+            [LETTER[0], *LETTER[3:]],
+            [LETTER[0], LETTER[2], *LETTER[2:]],
+            [*LETTER[:2], "说明一", "说明二", *LETTER[2:]],
+            [*LETTER[:3], "补充说明", *LETTER[4:]],
+            [*LETTER[:4], *LETTER[5:]],
+            [*LETTER[:11], "二、另行休市。", *LETTER[12:]],
+            [*LETTER[:-1], "2026年12月22日"],
+        ):
+            with self.subTest(first=lines[:3]), self.assertRaises(ValueError):
+                calendar._parse(2027, LETTER_PATH, letter(lines))
+
+
 class Calendar17(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

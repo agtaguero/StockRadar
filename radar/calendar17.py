@@ -16,6 +16,7 @@ _SITE = "https://www.sse.com.cn"
 _INDEX = "/disclosure/dealinstruc/closed/list/"
 _NOTICE = re.compile(r"/disclosure/announcement/general/c/c_([0-9]{8})_[0-9]{6,10}\.shtml")
 _TITLE = "关于上海证券交易所{}年部分节假日休市安排的通知"
+_NUMBER = r"上证(?:公告|函)〔{}〕[0-9]{{1,5}}号"
 _MAX_BYTES = 256 * 1024
 _ONE = timedelta(days=1)
 _DAY = r"(?:[0-9]{4}年)?[0-9]{1,2}月[0-9]{1,2}日（星期[一二三四五六日]）"
@@ -176,13 +177,16 @@ def _parse(year, path, html):
     page = _Page(html)
     _require(page.headings == [_TITLE.format(year)])
     lines = page.paragraphs
-    _require(len(lines) >= 12 and re.fullmatch(rf"上证公告〔{printed.year}〕[0-9]{{1,4}}号", lines[0]))
-    _require(f"现将{year}年部分节假日休市安排通知如下" in lines[1])
-    _require(lines[2].rstrip("：") == "一、休市安排")
+    # The 2025 notice was numbered 上证公告, the 2026 one 上证函 with a line of address before
+    # the text. Allow these openings. Everything that decides a date stays exact below.
+    _require(len(lines) >= 12 and re.fullmatch(_NUMBER.format(printed.year), lines[0]))
+    start = next((i for i, p in enumerate(lines) if p.rstrip("：") == "一、休市安排"), 0)
+    _require(2 <= start <= 4)
+    _require(sum(f"现将{year}年部分节假日休市安排通知如下" in p for p in lines[1:start]) == 1)
     _require(lines[-2:] == ["上海证券交易所", f"{printed.year}年{printed.month}月{printed.day}日"])
     boundary = next((i for i, p in enumerate(lines) if p.startswith("二、")), 0)
-    _require(boundary > 3 and all("休市" not in p for p in lines[boundary:]))
-    return _periods(year, lines[3:boundary])
+    _require(boundary > start + 1 and all("休市" not in p for p in lines[boundary:]))
+    return _periods(year, lines[start + 1 : boundary])
 
 
 def _cache(home, year):

@@ -11,8 +11,7 @@ from radar import timing, trading
 
 class TradingDays(unittest.TestCase):
     def test_every_weekday_closure_and_weekend(self):
-        # Independent weekday lists from SSE notices 2023-47, 2024-38 and 2025-45.
-        # 2027 follows press copies of the SSE notice of 2026-12-23.
+        # Independent weekday lists from SSE notices 2023-47, 2024-38, 2025-45 and letter 2026-4229.
         closures = {
             2024: "0101 0209 0212 0213 0214 0215 0216 0404 0405 0501 0502 0503 0610 "
             "0916 0917 1001 1002 1003 1004 1007",

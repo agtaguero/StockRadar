@@ -33,8 +33,6 @@ _RANGES = {
         ("中秋节", "09-25", "09-27"),
         ("国庆节", "10-01", "10-07"),
     ),
-    # Checked 2026-12-24 against press copies of the exchange notice and the State Council
-    # schedule. docs/trading.md records the sources and the pending check of the original.
     2027: (
         ("元旦", "01-01", "01-03"),
         ("春节", "02-05", "02-13"),
