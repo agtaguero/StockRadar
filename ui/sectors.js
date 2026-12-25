@@ -194,7 +194,7 @@
         <span>每批最多 80 只，可中途停止</span>
         <button class="link" data-a="flowAll" ${disabled ? 'disabled' : ''}>分批查询全部 ${count} 只</button>
       </div>` : '';
-    let info = !live ? '模拟行情没有主力资金数据。切换至联网行情后可手动查询。' :
+    let info = !live ? '示例数据没有主力资金数据。切换至联网行情后可手动查询。' :
       data.flowBusy ? '正在查询东方财富的同日数据…' :
       data.flowError ? '本次未取得新资金数据。' :
       result ? '未返回同日行业主力净额。' : '尚未查询。更新后可查看行业及样本股的主力净额。';

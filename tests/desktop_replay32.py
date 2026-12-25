@@ -24,7 +24,7 @@ SCRIPT = r"""
   };
   const click=async s=>{await until(()=>q(s)&&!q(s).disabled);q(s).click()};
   const ready=()=>until(()=>q('#replay32View:not([aria-busy]) .r32-body'));
-  const enter=async()=>{await click('aside [data-v=replay32]');await ready()};
+  const enter=async()=>{RadarUI.navigate('replay32');await new Promise(r=>setTimeout(r,150));await ready()};
   const action=async(k,v,key='r32')=>{
     await click('[data-'+key+'="'+k+'"]'+(v==null?'':'[data-val="'+v+'"]'));await ready();
   };
@@ -47,7 +47,6 @@ SCRIPT = r"""
     window.capture='replay32-'+name;await until(()=>!window.capture);
   };
 
-  await click('#nav [data-a=allPages41]');
   await enter();
   check(q('.r32-pools [aria-pressed=true]').dataset.val==='watch','default watch');
   check(q('.r32-params').innerText.includes('ROE')&&all('.r32-pools button').length===3,'coverage and terms');
@@ -150,7 +149,6 @@ SCRIPT = r"""
   for(const mode of ['live','demo']){
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+mode+']');
     await until(()=>RadarUI.here()==='home'&&RadarUI.live()===(mode==='live'));
-    await click('#nav [data-a=allPages41]');
     await enter();
     check(!q('[data-r32=view][data-val=report]'),'clear previous report');
     if(mode==='live'){

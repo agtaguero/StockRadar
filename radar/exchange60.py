@@ -79,7 +79,7 @@ def unseal(password, data, mode):
     except (ValueError, TypeError, OverflowError, RecursionError, KeyError, AttributeError, IndexError):
         raise ValueError(INVALID) from None
     if obj["mode"] != mode:
-        raise ValueError("演示库和联网库不能混用，请切换到对应资料库")
+        raise ValueError("示例库和联网库不能混用，请切换到对应资料库")
     return obj
 
 

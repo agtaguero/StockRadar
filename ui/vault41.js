@@ -26,7 +26,7 @@
     const d=s.data,x=d.external;
     return block('只合并部分资料',note('只想带走自选、手工持仓、布局或策略时，可加密导出并逐项处理冲突。'),
       go('runtime60','选择性同步','btn',{tab:'sync'}))+
-      block('跨电脑迁移 · '+(d.mode==='live'?'联网库':'演示库'),line(btn('portable41','导出加密迁移包','primary')+btn('restore41','从迁移包恢复'))+
+      block('跨电脑迁移 · '+(d.mode==='live'?'联网库':'示例库'),line(btn('portable41','导出加密迁移包','primary')+btn('restore41','从迁移包恢复'))+
       note('每个 .srb 文件保存当前行情库的数据库，包括自选、计划、交割单和研究档案，不含独立服务授权、推送密钥、模型凭据或全市场扫描进度。另一台电脑先切到相同模式，再选择文件并输入迁移密码。')+
       note('恢复将替换当前库，程序先验证内容并保存原库安全副本。仅导入本人可信备份。迁移密码与启动密码分别管理。')+busy(d),'','sr-tint')+
       block('额外加密备份目录',(x.folder?'<div class="sr-text">'+e(x.folder)+'</div>'+note((x.last||'尚无副本')+'　'+(x.state||'下一次本机备份时保存'))+
@@ -41,12 +41,11 @@
     const p=api().state().preferences35,choices={'':'不绑定',...api().pages()};
     return block('当前行情库的工作区',form('layout',
       '<div class="sr-grid">'+select('home','启动首页',{home:'市场总览',cockpit35:'交易驾驶舱'},p.home)+
-      select('nav','左侧导航',{all:'显示所有功能',daily:'只看工作台',pinned:'常用优先'},p.nav)+
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
       line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
-      note('常用优先只列出首页、驾驶舱、星标与安全设置。左侧顶部可临时展开全部。输入文字时页面快捷键不跳转。')+
+      note('星标页面会显示在左侧「我的常用」。输入文字时页面快捷键不跳转。')+
       '<h2>快速打开页面</h2><div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>'+
-      line(submit('保存偏好')+btn('reset','重置为完整布局')),'stack'),btn('pins','管理星标','link'),'sr-tint');
+      line(submit('保存偏好')+btn('reset','恢复默认')),'stack'),btn('pins','管理星标','link'),'sr-tint');
   }
   function verification(r){
     if(!r)return '';
@@ -72,7 +71,7 @@
         note('「软件更新」使用 GitHub 正式版，可关闭每日检查。自填清单只用于本次比对，不能改变下载来源。')+
         verification(r)+
         '<details><summary>发布公钥和升级步骤</summary><div class="sr-text">'+e('公钥指纹 SHA-256（SPKI）　'+s.data.keyFingerprint)+'</div>'+
-        note('从独立可信渠道核对指纹。先备份演示库和联网库，记录当前版本，核对文件及发布签名。退出观潮后用系统安装新版。首次启动请检查自选、持仓、提醒和最近备份。')+
+        note('从独立可信渠道核对指纹。先备份示例库和联网库，记录当前版本，核对文件及发布签名。退出观潮后用系统安装新版。首次启动请检查自选、持仓、提醒和最近备份。')+
         note('如需回退，先另存当前资料，使用旧版软件和升级前的备份。不要用旧版覆盖新版数据。')+'</details>',btn('tab','备份与迁移','link','backup'));
   }
   async function reload(s){s.data=await api().call('vault41');}
@@ -82,7 +81,7 @@
     view(s){
       const d=s.data;
       return line(tabs('tab',sections,s.tab),btn('refresh','刷新','btn','',false,'refresh'))+
-        line(status(d.mode==='demo'?'当前 · 演示库':'当前 · 联网库',d.mode==='demo'?'wait':'good')+note('密码保护与额外目录适用于本机两个库，布局按库保存。'))+
+        line(status(d.mode==='demo'?'当前 · 示例库':'当前 · 联网库',d.mode==='demo'?'wait':'good')+note('密码保护与额外目录适用于本机两个库，布局按库保存。'))+
         ({guard,backup,layout,check:checks}[s.tab])(s);
     },
     async action(s,key,v){
@@ -91,7 +90,7 @@
       if(key==='updates46'){await window.updates46.open();return false;}
       if(key==='pins'){window.openFinder35();return false;}
       if(key==='layout'||key==='reset'){
-        const values=key==='reset'?{home:'home',nav:'all',finder:'k',quick:['cockpit35','star','radar','account37','calendar38','replay32'],compact:false,prioritize:false}:
+        const values=key==='reset'?{home:'home',finder:'k',quick:['cockpit35','star','radar','account37','calendar38','replay32'],compact:false,prioritize:false}:
           {...v,quick:Array.from({length:6},(_,i)=>v['quick'+i])};
         const state=api().state(),prefs=await call('pref35',values);
         if(state.mode!==api().state().mode)return false;

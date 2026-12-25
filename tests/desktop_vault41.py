@@ -67,16 +67,13 @@ await shot('backup');
 await act('portable41');await act('restore41');await ready('vault41');check(visible().includes('安全副本'),'restored');
 await act('forget41');await act('tab','check');await act('inspect41');check(visible().includes('文件摘要一致'),'inspect');
 await act('logs41');await act('update41');check(visible().includes('有更高版本'),'update');await shot('checks');
-await act('tab','layout');enter('home','cockpit35');enter('quick0','profile40');enter('finder','j');enter('nav','pinned');enter('compact',true);enter('prioritize',true);
-const layout=()=>q('#nav .w50-nav-options [aria-pressed=true]')?.innerText;
-await submit('layout');check(layout()==='常用'&&document.body.classList.contains('compact35'),'preferences');
-await shot('prefs');await click('[data-a=allPages41]');
-check(layout()==='全部功能'&&RadarUI.state().preferences35.nav==='pinned','temporary all');
+await act('tab','layout');enter('home','cockpit35');enter('quick0','profile40');enter('finder','j');enter('compact',true);enter('prioritize',true);
+await submit('layout');check(document.body.classList.contains('compact35')&&RadarUI.state().preferences35.finder==='j','preferences');
+await shot('prefs');
 document.body.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'j',ctrlKey:true}));await until(()=>q('#find35'),'custom finder');
 RadarUI.closeModal();document.body.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'1',code:'Digit1',altKey:true}));await ready('profile40');
 await open('vault41',{tab:'layout'});await act('reset');
-check(layout()==='全部功能'&&RadarUI.state().preferences35.nav==='all'&&!document.body.classList.contains('compact35'),'reset');
-await click('#nav [data-a=allPages41]');check(layout()==='工作台','default alternate layout');
+check(RadarUI.state().preferences35.finder==='k'&&!document.body.classList.contains('compact35'),'reset');
 await act('tab','guard');await act('unprotect41');check(visible().includes('未加密'),'unprotected');
 """,
             prepare=prepare,

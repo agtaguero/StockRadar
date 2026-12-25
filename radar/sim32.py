@@ -476,7 +476,7 @@ def _summary(days, daily, codes, clock, mode):
         ]
     )
     if mode == "demo":
-        warnings.append("模拟库使用合成历史，仅供演练。")
+        warnings.append("示例库使用合成历史，仅供演练。")
     else:
         warnings.append("不复权日线可能受除权影响，缺少历史简称时可能漏判特殊股票。")
     return result

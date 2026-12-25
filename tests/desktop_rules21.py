@@ -54,8 +54,7 @@ SCRIPT = r"""
     await click('#q21Dialog [type=submit]');
   };
   const list=async()=> (await RadarUI.call('rules21')).rules;
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=rules21]');
+  RadarUI.navigate('rules21');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.q21-result'));
   check(rows()===5&&count('.q21-result[open] .q21-check')===3,'short template');
   check(q('.q21-kpi').innerText.includes('45'),'sample');
@@ -125,7 +124,7 @@ SCRIPT = r"""
   await click('#q21Results [data-a=reviewFrom20]');
   await until(()=>q('.rv-stock'));
   check(q('.rv-stock').innerText.includes('600519'),'diagnose stock');
-  await click('aside [data-v=rules21]');
+  RadarUI.navigate('rules21');await new Promise(r=>setTimeout(r,150));
   check(rows()===2&&q('#q21Codes').value==='000001,600519','restore');
   await set('#q21Day','2020-01-02');await act('run');
   await act('filter','missing');

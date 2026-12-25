@@ -30,7 +30,7 @@
   function toolbar(s){
     const views={setup:'回测设置',history:'历史报告'};
     if(s.report)views.report='报告 #'+esc(s.report.id);
-    const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('模拟库 · 虚构数据','wait');
+    const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('示例库 · 虚构数据','wait');
     const edit=s.view==='report'?button('reuse',icon('undo')+'沿用参数','btn'):
       s.view==='setup'?button('reset','恢复默认'):'';
     return row(tabs('view',views,s.view)+badge,edit+button('pool',icon('ledger32')+'股票池与日线','btn'));

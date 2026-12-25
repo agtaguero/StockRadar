@@ -23,6 +23,12 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const check=(ok,why)=>{if(!ok)throw Error(why)};
 const until=async(f,label='')=>{for(let i=0;i<450;i++){if(f())return;await delay(40)}throw Error('timeout '+(label||f))};
 await until(()=>window.RadarUI&&RadarUI.state());
+if(!window.keepWelcome){
+  // Most tours start behind the one-time choice. Tests of that choice pass welcome=True.
+  await until(()=>q('#home471')||RadarUI.here()!=='home','first page');
+  const later=q('[data-a=dismissGuide41]');
+  if(later){later.click();await until(()=>!q('.welcome41'),'welcome dismissed');}
+}
 const visible=()=>q('main').innerText;
 const ready=async key=>{await until(()=>q('#'+key+'View:not([aria-busy])')&&!q('#'+key+'View .sr-body .sr-empty:only-child')?.innerText.includes('正在读取'),key);await delay(70)};
 const open=async(key,params={})=>{RadarUI.navigate(key,params);await ready(key)};
@@ -61,7 +67,7 @@ def offline_libraries(folder):
         core.db.close()
 
 
-def run(name, script, prepare=None, configure=None, timeout=65000):
+def run(name, script, prepare=None, configure=None, timeout=65000, welcome=False):
     with tempfile.TemporaryDirectory() as folder:
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
             os.environ[key] = folder
@@ -106,7 +112,9 @@ def run(name, script, prepare=None, configure=None, timeout=65000):
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(PRELUDE + script + ENDING))
+        QTimer.singleShot(800, lambda: page.runJavaScript(
+                f"window.keepWelcome={str(welcome).lower()};" + PRELUDE + script + ENDING
+            ))
         QTimer.singleShot(1000, poll)
         QTimer.singleShot(timeout, win.quit)
         app.exec()

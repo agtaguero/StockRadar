@@ -46,7 +46,7 @@ def _time(mode, as_of=None):
 
 def _unavailable(mode, t):
     if mode != "live":
-        return "演示库使用合成历史，不能手动留档。"
+        return "示例库使用合成历史，不能手动留档。"
     if not trading.verified(t.date()):
         return "请先到数据中心核验本年度交易日历。"
     if not trading.is_session(t.date()):
@@ -166,7 +166,7 @@ def capture(core, t, *, manual=False):
 
 
 def _demo(day, pool):
-    """固定合成路径，不使用可能已由用户编辑的演示库自选或持仓。"""
+    """固定合成路径，不使用可能已由用户编辑的示例库自选或持仓。"""
     for version in (2, 1) if day == "2025-12-15" else (1,):
         after = day > "2025-12-15" or version == 2
         watch = {"600519", "600036", "002463", "601899", "600276", "002475", "300308", "002594"}

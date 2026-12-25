@@ -118,7 +118,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   function healthBody() {
     const q=quality;
     if(!q) return empty('检查日线缺口、异常价格、收盘确认与样本长度。'+
-      (live()?'检查仅使用本地数据库。':'在演示库内离线执行，不影响联网数据。'));
+      (live()?'检查仅使用本地数据库。':'在示例库内离线执行，不影响联网数据。'));
     if(q.error) return warn(esc(q.error));
     if(q.status==='running') return `<div class="pad stack"><div class="line"><strong>${esc(q.stage)}</strong>
       <span>${q.done} / ${q.total||'…'}</span></div><progress max="${q.total||1}" value="${q.done}"></progress></div>`;
@@ -147,7 +147,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   function backups() {
     const files=tools.backups||[];
     return panel(top('本地备份',busy('backupLocal')?tag('正在保存'):btn('localBackup','立即备份','primary','save'),'database')+
-      `<div class="pad stack"><div class="line"><span>${live()?'联网库':'模拟库'} · 每日自动备份</span>
+      `<div class="pad stack"><div class="line"><span>${live()?'联网库':'示例库'} · 每日自动备份</span>
        ${btn('dailyBackup',state().config.dailyBackup?'已开启 · 关闭':'开启自动备份','btn')}</div>
        <small>每天首次运行当前库时自动保存，保留最近 7 份。手动备份和恢复前副本将持续保留。恢复会替换当前库并重置扫描进度。</small>
        <div class="textselect srHint">${esc(state().path)}</div></div>`+
@@ -171,7 +171,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   function toolPage(){
     if (!tools) return panel(empty('正在读取本机状态…'));
     return `<div class="toolbar"><div class="seg">${Object.entries({health:'日历与检查',sources:'数据源',backups:'备份与恢复'}).map(([k,v])=>btn('toolSection',v,section===k?'on':'','',k)).join('')}</div>
-        <div class="grow"></div>${tag(live()?'联网库':'模拟库',live()?'':'wait')}</div>`+({health,sources,backups})[section]();
+        <div class="grow"></div>${tag(live()?'联网库':'示例库',live()?'':'wait')}</div>`+({health,sources,backups})[section]();
   }
   function view(k){
     if(k==='tools') return toolPage();
@@ -198,13 +198,13 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
         return update(await call('settings',{dailyBackup:!state().config.dailyBackup}),'已更新自动备份设置');
       case 'localBackup':return start('backupLocal');
       case 'confirmRepair':
-        return modal('修复日线',`<div class="stack"><p>${live()?'将向公开行情源查询有问题的股票，并写入核实后的日线。首次批量补取可能耗时较长，可随时停止。':'将从模拟库的固定样本恢复可核实的日线。'}修复会影响后续统计，已归档的信号保持不变。建议先保存一份备份。</p>
+        return modal('修复日线',`<div class="stack"><p>${live()?'将向公开行情源查询有问题的股票，并写入核实后的日线。首次批量补取可能耗时较长，可随时停止。':'将从示例库的固定样本恢复可核实的日线。'}修复会影响后续统计，已归档的信号保持不变。建议先保存一份备份。</p>
         <div class="line">${btn('close','取消')}${btn('doRepair','开始修复','primary')}</div></div>`);
       case 'doRepair':closeModal();return start('quality',{repair:true});
       case 'askRestore':{
         const file=tools.backups.find(f=>f.name===v);
         if(!file) return;
-        return modal('恢复'+(live()?'联网库':'模拟库'),`<div class="stack"><p>将恢复到 <strong>${esc(file.time)}</strong>。当前自选、持仓、提醒、日线、信号档案、回测和模拟账户会被替换，扫描进度将重置。</p>
+        return modal('恢复'+(live()?'联网库':'示例库'),`<div class="stack"><p>将恢复到 <strong>${esc(file.time)}</strong>。当前自选、持仓、提醒、日线、信号档案、回测和模拟账户会被替换，扫描进度将重置。</p>
           ${warn('恢复前会先创建安全副本，可用它撤销本次恢复。另一行情库不受影响。')}
           <div class="line">${btn('close','取消')}${btn('restoreBackup','确认恢复','danger','',v)}</div></div>`);
       }

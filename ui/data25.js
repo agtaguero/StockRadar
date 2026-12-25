@@ -49,7 +49,7 @@
     ${r.missing?`<strong class="d25-gold">缺少 ${r.missing} 个收盘日</strong><div class="d25-gaps">${r.gaps.map(d=>`<span>${d}</span>`).join('')}</div>`:note(r.expected?'所选区间的有效交易日均已有收盘数据。':'当前区间没有应补交易日，请核对上市及停复牌记录。')}
     <div class="d25-row">${task('daily','仅补此股',true)}${btn('view','证券状态','link','actions')}${btn('view','分钟档案','link','minutes')}</div>
     ${note('综合更新含双源核价、日线补缺、公司资料和分钟归档。仅处理本页，最多 '+p.cap+' 只。')}
-    ${note('按交易日历与登记状态核算。'+(p.estimated?'日历未核验的年份按两市历史指数或工作日推算。':'')+(ui().live()?'资料不全时可能包含上市前日期。':'演示库只核算样本覆盖区间。'))}</section></div>`;
+    ${note('按交易日历与登记状态核算。'+(p.estimated?'日历未核验的年份按两市历史指数或工作日推算。':'')+(ui().live()?'资料不全时可能包含上市前日期。':'示例库只核算样本覆盖区间。'))}</section></div>`;
   }
   function candles(bars){
     const high=Math.max(...bars.map(r=>r.high)),low=Math.min(...bars.map(r=>r.low)),v=Math.max(1,...bars.map(r=>r.volume));
@@ -109,7 +109,7 @@
     ${s.error?`<div class="notice d25-gold">${e(s.error)}</div>`:''}`;
     if(!p)return top+(s.error?'':empty('正在读取本地档案…'));
     const inner=s.view==='auto'?auto(p):s.view==='health'?health(p):!r?empty('当前范围暂无股票。可选择「本地沪深股票」或输入指定代码。'):s.view==='minutes'?minutes(r):s.view==='actions'?actions(p,r):daily(p,r);
-    return top+scope(p)+(!ui().live()?note('演示库 · 仅供熟悉操作，切换至联网行情即可下载和维护实盘数据。'):'')+report(p)+inner;
+    return top+scope(p)+(!ui().live()?note('示例库 · 仅供熟悉操作，切换至联网行情即可下载和维护实盘数据。'):'')+report(p)+inner;
   }
   function paint(){
     if(!root())return;

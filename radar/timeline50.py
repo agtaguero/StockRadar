@@ -194,7 +194,7 @@ class Timeline:
         t = datetime.fromisoformat(demo.AS_OF) if demo_mode else timing.now()
         if demo_mode:
             if c not in self.desk.b.core.q:
-                raise ValueError("演示库没有这只股票")
+                raise ValueError("示例库没有这只股票")
             p = shape(c, minute18.fetch(c, {}, [], "demo", t), t, True)
         else:
             if not self.desk.attached or self.active != c or self.desk.visible()[1] != c:

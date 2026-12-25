@@ -43,7 +43,7 @@
       `<button type="submit" form="study22Form" class="primary" ${!s.data.last||s.starting?'disabled':''}>${icon('activity')}开始检验</button>`:'';
     return `<div class="s22-row"><div class="line">
       <div class="seg">${tabs.map(([k,t])=>action('tab',t,s.view===k?'on':'',k)).join('')}</div>
-      ${ui().tag(ui().live()?'联网库':'模拟行情',ui().live()?'good':'wait')}</div>
+      ${ui().tag(ui().live()?'联网库':'示例数据',ui().live()?'good':'wait')}</div>
       <div class="line">${controls}</div></div>`;
   }
   function setup(s){

@@ -63,7 +63,7 @@ def configure(core, profiles, x):
     if type(x.get("sample", False)) is not bool or x.get("sample") and slots:
         raise ValueError("离线协议演练不能与真实云模型混排")
     if slots and core.mode != "live":
-        raise ValueError("演示库不能调用云端模型")
+        raise ValueError("示例库不能调用云端模型")
     base = dict(
         start=x.get("start"),
         end=x.get("end"),

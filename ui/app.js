@@ -63,7 +63,7 @@
     manual41: '用户手册',
     settings: '系统设置'
   };
-  const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',tools51:'找工具',
+  const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',
     coverage52:'历史数据体检',factor53:'多因子策略库',strategy54:'我的策略',lab55:'AI 历史操盘',arena56:'同场对照',
     learn57:'机器学习与组合',challenge59:'实验对照练习',habits59:'交易行为复盘',runtime60:'运行与换机'};
   const extensions={
@@ -172,7 +172,7 @@
   const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
-  window.RadarUI={refreshLayout:()=>{allPages41=false;shell();},state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
+  window.RadarUI={refreshLayout:()=>shell(),state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
   window.RadarUI.quote51=personalQuote;
@@ -219,7 +219,7 @@
     dialog.className='modal';
     dialog.setAttribute('aria-labelledby','waitDemoHeading50');
     dialog.setAttribute('aria-describedby','waitDemoBody50');
-    dialog.innerHTML='<h2 id="waitDemoHeading50">正在备份模拟行情</h2>'+
+    dialog.innerHTML='<h2 id="waitDemoHeading50">正在备份示例数据</h2>'+
       '<p id="waitDemoBody50">备份完成后将切换到联网行情。<br>最多等待 10 秒。取消切换不会中断备份。</p>'+
       '<button type="button" class="btn" autofocus>取消切换</button>';
     const cancel=()=>transition.onBackup({cancelled:true});
@@ -235,11 +235,11 @@
     try{
       const result=await done;
       if(result.cancelled||transition!==changingMode||D.mode!=='demo')
-        throw Error('已取消切换，仍在模拟行情');
+        throw Error('已取消切换，仍在示例数据');
       if(result.timeout||Date.now()>=deadline)
-        throw Error('等待备份超时，仍在模拟行情。请在备份完成后重新切换');
+        throw Error('等待备份超时，仍在示例数据。请在备份完成后重新切换');
       if(!result.daily||result.error)
-        throw Error('备份未成功，仍在模拟行情。请在「备份与迁移」检查后重试');
+        throw Error('备份未成功，仍在示例数据。请在「备份与迁移」检查后重试');
     }finally{
       clearTimeout(reveal);
       clearTimeout(expire);
@@ -294,7 +294,7 @@
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){Workspace51.reset();portfolio.leave();DeskReturn50.clear();StockInput.close();allPages41=false;desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){Workspace51.reset();portfolio.leave();DeskReturn50.clear();StockInput.close();desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
     if(switched||newRows){
       Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
       stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
@@ -306,62 +306,41 @@
     }
   }
 
-  const navGroups={home:'我的工作台',cockpit35:'研究与计划',market:'更多行情',multi:'选股与监测',plan19:'账户与模拟',lab16:'策略分析',center17:'数据与维护'};
-  const collapsed=new Set();
-  let allPages41=false;
-  let navMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
-  function navParent(k) {
-    if(['tools51','coverage52','factor53','strategy54','lab55','arena56','learn57','challenge59','habits59','runtime60'].includes(k))return k;
-    if(k==='model29')return modelOrigin||'ai29';
-    if(secondaryTitles[k])return 'formula26';
-    return k==='validation20'?'lab16':multi.pages[k]?'multi':lab.parent(k);
-  }
+  // Pins that were never edited belong to the cockpit and should not lengthen a new sidebar.
+  const DEFAULT_PINS='star,focus34,plan19,review20';
+  let navMarkup, subMarkup, localMarkup, toolsMarkup, latestQuoteTime, deferredPage,modelOrigin;
   function shell() {
     const unread = D.alerts.filter(a => !a.read).length + (D.scheduleAlerts31||0);
-    let group;
-    const active=navParent(page);
+    const spot=modelOrigin==='cloud50'&&page==='model29'?'cloud50':page;
+    const current=Menu61.of(spot)?.id;
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
-    const pinned=pref.nav==='pinned',quick=(pinned||pref.nav==='daily')!==allPages41;
-    const quickLinks=[...new Set(['home','cockpit35',...(pref.pins||[]),'vault41'])].filter(k=>Object.hasOwn(pages,k)&&k!=='settings'&&k!=='manual41');
-    const directory=page==='tools51', config=Workspace51.preferences();
-    const switching=`<div class="w50-nav-options" role="group" aria-label="切换导航">
-      <button type="button" aria-pressed="${quick&&!directory}" ${quick?'data-a="home"':'data-a="allPages41"'}>${pinned?'常用':'工作台'}</button>
-      <button type="button" aria-pressed="${directory}" data-w51="directory">找工具</button>
-      <button type="button" aria-pressed="${!quick&&!directory}" ${quick?'data-a="allPages41"':''} title="按原功能名展开全部功能" aria-label="全部功能">${quick?icon('grid',14):'全部功能'}</button></div>`;
-    const dailyLinks=Object.keys(pages).slice(0,Object.keys(pages).indexOf('cockpit35'));
-    const sections={home:'行情与账户',review50:'复盘与推荐',cloud50:'模拟与训练'};
-    side.classList.toggle('w50-personal-nav',quick);
-    const favorites=quick&&!pinned&&config.showPins?(pref.pins||[]).filter(k=>!dailyLinks.includes(k)&&Object.hasOwn(window.RadarUI.pages(),k)):[];
+    const entry=s=>`<button data-a="nav" data-v="${s.tabs[0]}" data-section="${s.id}" ${s.id===current?'class="on" aria-current="true"':''}>${icon(s.icon,19)}${esc(s.title)}${s.id==='watch'&&D.watch.length?`<small>${D.watch.length}</small>`:s.id==='setup'&&D.scheduleAlerts31?`<small>${D.scheduleAlerts31}</small>`:''}</button>`;
+    const pinned=(pref.pins||[]).filter(k=>Object.hasOwn(window.RadarUI.pages(),k));
+    const favorites=Workspace51.preferences().showPins&&pinned.join()!==DEFAULT_PINS?pinned:[];
     const pins=favorites.length?`<section class="s51-favs"><div class="w50-nav-label">我的常用<button data-a="finder35" title="管理常用">＋</button></div>${favorites.map(k=>`<button data-w51="favorite" data-id="${k}" class="${page===k?'on':''}">${icon('star',16)}${esc(pages[k]||secondaryTitles[k])}</button>`).join('')}</section>`:'';
-    const markup=switching+(quick?(pinned?quickLinks:dailyLinks):Object.keys(pages).slice(0, -1).filter(k=>k!=='manual41')).map(k => {
-      const label=!quick&&navGroups[k];
-      if(label) group=k;
-      const header=label?`<button data-a="navGroup" data-v="group-${k}" aria-expanded="${!collapsed.has(group)}" class="nav-heading">${label}${icon('down',13)}</button>`:'';
-      if(!quick&&collapsed.has(group))return header;
-      const section=quick&&!pinned&&sections[k]?`<div class="w50-nav-label">${sections[k]}</div>`:'';
-      const badge = k === 'star' ? D.watch.length : k === 'radar' ? D.rules.filter(r => r.enabled).length + D.subscriptions.filter(r=>r.enabled).length+D.multiWatch.filter(r=>r.enabled&&r.state!=='黑名单暂停').length :
-      k==='schedule31'?D.scheduleAlerts31:0;
-      return section + header + btn('nav', icon(k==='sweep'?'activity':k==='multi'?'spark':k, 19) + pages[k] + (badge ?
-        `<small>${badge}</small>` : ''), k===active ? 'on' : '', '', k);
-    }).join('')+pins;
+    const markup=Menu61.list.filter(s=>!s.hidden&&!s.bottom).map(entry).join('')+pins;
     if(navMarkup!==markup){
       navMarkup=markup;
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    const local = '<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41')+btn('nav', icon('settings', 19) + '系统设置', page === 'settings' ? 'on' : '', '',
-        'settings') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.0.6</span></button>';
+    const strip=Menu61.strip(spot);
+    if(subMarkup!==strip){
+      const keep=$('subnav').contains(document.activeElement)&&document.activeElement.dataset.v;
+      $('subnav').innerHTML=subMarkup=strip;
+      $('subnav').hidden=!strip;
+      if(keep)$('subnav').querySelector(`[data-v="${keep}"]`)?.focus({preventScroll:true});
+    }
+    const local = entry(Menu61.list.find(s=>s.bottom))+'<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41') +
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.1.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
     }
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
     const heading=modelOrigin==='cloud50'?'操盘模型设置':pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
-    const related=Workspace51.context[page];
-    Workspace51.update($('title'),related?`<button class="s51-related" data-w51="related" data-id="${page}" title="${esc(related.desc)}" aria-label="${esc(heading)}的相关工具">${esc(heading)}${icon('down',15)}</button>`:esc(heading));
-    Workspace51.refreshPins();
+    Workspace51.update($('title'),esc(heading));
     window.Guide51.sync();
     const isolated=page==='paper16'||['replay23','challenge59'].includes(page);
     $('shell').classList.toggle('paper16-shell',isolated);
@@ -370,12 +349,12 @@
     $('date').textContent = stamp.slice(0, 10).replace('-', ' 年 ').replace('-', ' 月 ') + ' 日  周' + '日一二三四五六' [
       new Date(stamp.slice(0, 10) + 'T12:00:00').getDay()
     ];
-    if(page==='cloud50'&&!live()) $('date').textContent='演示库 · 不调用云端模型';
+    if(page==='cloud50'&&!live()) $('date').textContent='示例库 · 不调用云端模型';
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(['replay23','challenge59'].includes(page)) $('date').textContent='独立训练账户 · 按训练进度显示行情';
     const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
     const customize=page==='home'?`<button data-w51="custom" class="s51-custom" title="定制工作台" aria-label="定制工作台">${icon('grid',15)}<span>定制工作台</span></button>`:'';
-    const tools = customize+deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '模拟行情') + icon('down', 13),
+    const tools = customize+deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '示例数据') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
       `<button title="刷新行情" data-a="refresh" class="tool ${D.jobs.length?'spin':''}">${icon('refresh',19)}</button>
     <button title="提醒中心" data-a="inbox" class="tool">${icon('bell',21)}${unread?'<i class="unread"></i>':''}</button>`;
@@ -431,7 +410,7 @@
       return;
     }
     if(page==='quant47'||page==='cloud50'){
-      $('footer').innerHTML='<span class="flex smallGap blue"><i class="dot"></i>'+ (live()?'联网模拟':'合成演示')+'</span><span class="grow">独立虚拟账本 · 北京时间 · 不连接券商</span><span>'+icon('database',13)+' 本地存储</span>';
+      $('footer').innerHTML='<span class="flex smallGap blue"><i class="dot"></i>'+ (live()?'联网模拟':'示例数据')+'</span><span class="grow">独立虚拟账本 · 北京时间 · 不连接券商</span><span>'+icon('database',13)+' 本地存储</span>';
       return;
     }
     if(['replay23','challenge59'].includes(page)){
@@ -443,11 +422,11 @@
     const stamp=latestQuoteTime;
     const delayed=personal?!!personal.missing:!stamp||
       Date.parse(D.time.replace(' ', 'T'))-Date.parse(stamp.replace(' ', 'T'))>120000;
-    const status=personal?.label||D.opening?.label||(live()?D.phase+(D.stale?' · '+(local?'本地 ':'')+D.stale+' 只过期或无日期':''):'离线演示');
+    const status=personal?.label||D.opening?.label||(live()?D.phase+(D.stale?' · '+(local?'本地 ':'')+D.stale+' 只过期或无日期':''):'示例数据');
     const when=personal?.empty?'':personal?(personal.range?'报价 '+personal.range+' CST':'暂无可用报价'):
       page==='paper16'?'按账户日期结算 · 仅模拟资金':
       (D.opening?'盘前数据　':local?'本地报价　':'最新报价　')+(stamp||'—')+' CST';
-    const hint=personal?.hint||(!live()?'模拟数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':
+    const hint=personal?.hint||(!live()?'虚构数据仅供体验':D.opening&&stamp?'盘前数据仅供参考':
       local&&stamp?'自选与持仓的报价时间见明细':stamp?'行情源可能延迟，请核对报价时间':'等待数据');
     const running=D.jobs.includes('replay32')?'正在逐日核对历史池和日线':D.jobs.includes('refresh30')?'正在更新关注数据':D.jobs.includes('calendar31')?'正在统计历史覆盖':D.jobs.includes('joint30')?'正在核对联合回测数据':D.jobs.includes('buildResearch29')?'正在核对报告依据':D.jobs.includes('generateAI29')?'正在等待模型解读':D.jobs.includes('tester26')?'策略工坊 · 回测计算中':D.jobs.includes('maintain25')?'行情增强 · 正在维护本地数据':D.jobs.some(k=>k==='screen21'||k==='screen26')?(screenProgress||'正在计算选股条件…'):D.jobs.includes('study22')?'正在检验历史信号，可在信号检验查看进度':D.jobs.includes('validation20')?'样本外验证中，可在策略回测查看进度':D.jobs.includes('history17')?'日线更新中，可在数据中心查看进度或暂停':D.jobs.includes('backtest16')?'正在回测，可在策略回测页查看进度':D.jobs.includes('rank15')?'正在计算多策略信号…':D.jobs.includes('sweep')?D.scan.stage+'  '+(D.scan.done||0)+' / '+(D.scan.total||'…'):'';
     const detail=esc(running||progress||D.status||hint);
@@ -469,7 +448,6 @@
     deferredPage = null;
     shell();
     if (page==='home') return home();
-    if (page==='tools51')return Workspace51.directory();
     if (page==='star'||page==='wallet')return portfolio.paint(page);
     $('main').innerHTML =
       `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,study,record,settings})[page]()}</div>`;
@@ -477,7 +455,6 @@
 
   function navigate(k,params={},mark=null) {
     if(changingMode)return;
-    if(k==='tools51')allPages41=D.preferences35?.nav==='all';
     const back=DeskReturn50.visit(page,k,D.mode,mark);
     extensions[page]?.leave?.();
     if (page === 'minute18') window.leaveMinute18();
@@ -490,11 +467,6 @@
     if((page==='star'||page==='wallet')&&page!==k)portfolio.leave();
     modelOrigin=k==='model29'&&params?.from==='cloud50'?'cloud50':null;
     page = k;
-    let group;
-    for(const key in pages){
-      if(navGroups[key])group=key;
-      if(key===navParent(page)){collapsed.delete(group);break;}
-    }
     offset = 0;
     if (k !== 'market') sectorFilter = '';
     extensions[k]?.willEnter?.(params);
@@ -639,8 +611,8 @@
     return panel(`<div class="srMarketBar"><strong>${scope?'沪深快照':'样本涨跌'}</strong>
         ${n?`<span class="up">涨 ${up}</span><div class="srMeter">${[up,flat,down].map((count,i)=>count?`<i style="flex:${count};background:var(--${['red','muted','green'][i]})"></i>`:'').join('')}</div>
           <span class="dim">平 ${flat}</span><span class="dn">跌 ${down}</span>`:'<div class="grow dim">暂无有效样本</div>'}
-        ${scope?tag(scope.quality+' · '+scope.last.slice(5,16),scope.quality==='已过期'?'wait':''):live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextVerified?'':'（推算）'}</small>`:tag('模拟样本','wait')}
-        ${scope?more('market50','查看行情'):more('mood','市场情绪')}${more('review50','收盘复盘')}</div>`);
+        ${scope?tag(scope.quality+' · '+scope.last.slice(5,16),scope.quality==='已过期'?'wait':''):live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextVerified?'':'（推算）'}</small>`:tag('示例样本','wait')}
+        </div>`);
   }
   function homeIndices(scope){
     if(!scope?.indices?.length||D.indices.length&&D.indices.some(q=>q.time>=scope.last))return indices();
@@ -669,16 +641,18 @@
     const term=$('s51watch')?.value.trim().toLowerCase()||'';
     const list=D.watch.filter(w=>w.group!=='黑名单'&&(!term||w.code.includes(term)||Q[w.code]?.name?.toLowerCase().includes(term)));
     const liquid=!term&&!list.length&&scope?.liquid?.length;
-    const data=liquid?scope.liquid:list.slice(0,7).map(w=>({...D.watchLines51?.[w.code],...(personalQuote(w.code)||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'})}));
+    const data=liquid?scope.liquid:list.slice(0,5).map(w=>({...D.watchLines51?.[w.code],...(personalQuote(w.code)||D.workBadge50?.unpriced?.[w.code]||{code:w.code,name:'待补行情'})}));
     const title=liquid?'成交活跃':'我的自选';
+    // Names open the stock page. Only rows that need something get a button of their own.
+    const act=liquid||data.some(q=>!q.price);
     const tools=(stocks.length?btn('homeSwitch50','板块热度','more','','heat'):'')+
       btn('watch','添加自选','more','add')+more('star',liquid?'我的自选':'查看全部');
     const info=liquid?tag('快照 · '+scope.last.slice(5,16)):tag(list.length+' 只');
     return top(liquid?title:'',tools,liquid?'market50':'',info)+(!data.length?empty(term?'没有匹配的自选股票。':'加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
-      table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点','操作'],data.map(q=>row(Q[q.code]?q.code:'',[
+      table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点',...(act?['操作']:[])],data.map(q=>row(Q[q.code]?q.code:'',[
         window.Work50.name(q),fixed(q.price),q.price&&q.prev?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?
           `<div class="s51-spark" title="${esc(q.period||'历史样本')}">${q.line?.length>1?spark(q):''}${clockLabel(q)}</div>`:'—',
-        liquid?window.Work50.watch(q.code):btn('profile50','资料','link','',q.code)+(q.price?'　'+btn('rule','监测','link','',q.code):'　'+btn('watch','编辑','link','',q.code))
+        ...(!act?[]:[liquid?window.Work50.watch(q.code):q.price?'':btn('watch','编辑','link','',q.code)])
       ]))));
   }
 
@@ -716,9 +690,13 @@
       $('homePicks471').innerHTML=empty('获取上次收盘数据后可生成每日推荐。',more('ideas50','打开每日推荐'));
       $('homeHeat471').innerHTML=homeFollow(null);
     } else {
-      const intro=live()||D.preferences35?.guide41?'':panel(
-        '<div><h3>先试一次看盘与复盘</h3><small>当前是合成行情。切换联网后，可以按交易日自动复盘，或开设独立的云端模拟账户。</small></div>'+
-        btn('startGuide41','快速上手','primary','manual41')+btn('switchLive50','切换联网','btn','database','live')+btn('dismissGuide41','不再显示','link'),'welcome41');
+      const first=!live()&&!D.preferences35?.guide41;
+      $('home471').classList.toggle('home-first',first);
+      const choice=(op,name,text,ico,primary='')=>`<button type="button" data-a="${op}" class="m61-choice ${primary}">${icon(ico,26)}<b>${name}</b><small>${text}</small></button>`;
+      const intro=first?panel(`<h2>想从哪里开始？</h2><div class="m61-choices">
+        ${choice('firstLive61','看真实行情','联网获取沪深公开行情。没有数据时会先引导同步，免费行情可能有延迟。','market50','main')}
+        ${choice('dismissGuide41','先看示例','用虚构的股票数据熟悉功能，不联网。随时可在右上角切换。','replay23')}</div>
+        <small>两种数据分开保存，自选和持仓互不影响。</small>${btn('startGuide41','查看快速上手','link','manual41')}`,'welcome41'):'';
       $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice();
       $('s51indices').innerHTML=homeIndices(wide)+breadth(wide);
       const daily=recommendation?.n&&(tabs.homeIdeas?tabs.homeIdeas==='daily':live());
@@ -869,7 +847,7 @@
       ${field('监测股票',StockInput.field(c,'监测股票'))}
       ${field('策略',`<select name="strategy">${options(D.strategyNames.map((k,i)=>[k,(i<6?'短线':'波段')+' · '+k]),rule)}</select>`)}
       <label class="check"><input type="checkbox" name="closeOnly" ${item?.closeOnly?'checked':''}>仅在收盘确认后提醒</label>
-      ${warn('首次取得有效数据时记录状态。之后条件满足、风险升高或跌破锁定的失效参考时提醒。演示行情只供预览。')}
+      ${warn('首次取得有效数据时记录状态。之后条件满足、风险升高或跌破锁定的失效参考时提醒。示例数据只供预览。')}
       <div class="line"><button type="button" class="btn" data-a="close">取消</button><button class="primary" type="submit">保存并启用</button></div>
     </form>`);
   }
@@ -886,7 +864,7 @@
     }
     const events=tabs.radar==='触发记录', strategy=tabs.radar==='策略提醒';
     const list=events?D.alerts:strategy?D.subscriptions:D.rules;
-    const info=strategy?'只关注状态变化。确认时锁定失效参考，首次收到数据只建立基线。进入触发记录可还原当时的价格、成交量和依据。':live()?'普通价格规则仅检查交易时间内的有效报价，过期报价不会触发提醒。':'当前为静态模拟行情。普通规则会用模拟收盘价检查一次。';
+    const info=strategy?'只关注状态变化。确认时锁定失效参考，首次收到数据只建立基线。进入触发记录可还原当时的价格、成交量和依据。':live()?'普通价格规则仅检查交易时间内的有效报价，过期报价不会触发提醒。':'当前为静态示例数据。普通规则会用模拟收盘价检查一次。';
     const title=events?'触发记录':strategy?'策略跟踪':'我的监测';
     return `<div class="toolbar">${tab('radar',['监测规则','策略提醒','多策略提醒','触发记录'])}${btn('nav','自定义策略提醒','link','','alerts26')}<div class="grow"></div>${events?btn('read','全部已读','btn','check'):''}${strategy?btn('follow','添加策略提醒','primary','add'):btn('rule','添加监测','primary','add')}</div>`+
       (events&&D.scheduleAlerts31?warn('有 '+D.scheduleAlerts31+' 条自动维护提醒待处理　'+btn('nav','查看并重试','link','schedule31','schedule31')):'')+
@@ -994,8 +972,8 @@
   function settings() {
     return `<div class="split">
  <div class="stack" style="align-content:start">
- ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'模拟行情'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
- <p class="help">联网库与模拟库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
+ ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'示例数据'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
+ <p class="help">联网库与示例库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
  <div class="line"><h3>后台任务与多台电脑</h3>${btn('nav','运行与换机','btn','settings','runtime60')}</div>
  <div class="line"><h3>密码、备份与快捷键</h3>${btn('nav','安全与偏好','btn','vault41','vault41')}</div>
  ${(D.health41||[]).filter(r=>!r.ok).map(r=>warn(esc(r.name+' · '+r.item))).join('')}
@@ -1009,7 +987,7 @@
  <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
  <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
  <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.0.6　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>演示库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
+ ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.1.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>示例库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
  </div>
  ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
  ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
@@ -1122,7 +1100,7 @@
       ${field('触发条件',`<select name="kind">${options(choices,'below')}</select>`)}
       ${field('提醒价（元）',`<input name="value" type="number" min="0.01" step="0.01" required value="${esc(hint.value||'')}">`)}
       ${field('冷却时间（分钟）','<input name="cooldown" type="number" min="1" max="1440" required value="30">')}
-      <small>${live()?(D.config.auto?'程序运行时，按后续有效报价监测。':'自动刷新已关闭，需主动更新行情。'):'演示提醒只在模拟库生效。'}不会买卖股票。</small>
+      <small>${live()?(D.config.auto?'程序运行时，按后续有效报价监测。':'自动刷新已关闭，需主动更新行情。'):'演示提醒只在示例库生效。'}不会买卖股票。</small>
       <div role="status" data-notice></div>
       <div class="btns"><div class="grow"></div><button type="button" data-a="close" class="btn">取消</button>
         <button type="submit" class="primary">保存提醒</button></div>
@@ -1344,26 +1322,24 @@
       case 'stopMarket50':return window.DeskPrefs50.wide(true);
       case 'dailySettings50':return window.DeskPrefs50.show(v);
       case 'dailyChange50':return window.DeskPrefs50.change(v,el,setData);
-      case 'allPages41':{
-        const keep=el===document.activeElement;
-        allPages41=!allPages41;
-        if(page==='tools51')navigate('home');
-        shell();$('nav').scrollTop=0;
-        if(keep)$('nav').querySelector('.w50-nav-options [aria-pressed=true]')?.focus({preventScroll:true});
-        return;
-      }
-      case 'navGroup':{
-        const group=v.slice(6);
-        if(collapsed.has(group))collapsed.delete(group);
-        else collapsed.add(group);
-        shell();
-        $('nav').querySelector(`[data-v="${v}"]`)?.focus({preventScroll:true});
+      case 'sectionMore':{
+        {const body=Menu61.menu(v,page),wide=(body.match(/m61-item/g)||[]).length>6;
+          popup(el.getBoundingClientRect(),`<div class="m61-menu ${wide?'wide':''}">${body}</div>`,wide?560:300);}
+        $('popup').querySelector('button')?.focus({preventScroll:true});
         return;
       }
       case 'startGuide41':
         return navigate('manual41',{chapter:0});
       case 'lastCloseHelp41':
         return navigate('manual41',{topic:'周末和节假日'});
+      case 'firstLive61': {
+        const current=D.mode,prefs=await call('pref35',{guide41:true});
+        if(D.mode!==current)return;
+        D.preferences35=prefs;
+        // A cancelled or failed switch leaves the example home, not the question again.
+        try{return await handle('switch','live',el);}
+        finally{if(D.mode===current&&page==='home')render();}
+      }
       case 'dismissGuide41': {
         const current=D.mode,prefs=await call('pref35',{guide41:true});
         if(D.mode===current){D.preferences35=prefs;if(page==='home')render();}
@@ -1375,7 +1351,7 @@
         return navigate('home');
       case 'mode':
         return popup(el.getBoundingClientRect(), ['demo', 'live'].map(k => btn('switch', (k === 'demo' ?
-          '模拟行情 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
+          '示例数据 · 离线' : '联网行情 · 沪深') + (k === D.mode ? '　✓' : ''), '', '', k)).join(''), 202);
       case 'cloudSettings50':if(live())return navigate('model29',{from:'cloud50'});return;
       case 'switchDesk50':
         if(live()||!el.closest('main')||!['market50','profile50','ideas50','review50','cloud50'].includes(page))return;
@@ -1387,10 +1363,10 @@
         const shell=$('shell');
         const main=$('main'),previous=document.createDocumentFragment();
         previous.append(...main.childNodes);
-        main.innerHTML=empty('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…');
+        main.innerHTML=empty('正在切换到'+(v==='live'?'联网行情':'示例数据')+'…');
         shell.inert=true;
         shell.setAttribute('aria-busy','true');
-        const hint=setTimeout(()=>toast('正在切换到'+(v==='live'?'联网行情':'模拟行情')+'…'),250);
+        const hint=setTimeout(()=>toast('正在切换到'+(v==='live'?'联网行情':'示例数据')+'…'),250);
         try{
           const state=await switchMode50(v,transition,hint);
           progress='';
@@ -1666,16 +1642,18 @@
       e.preventDefault();DeskReturn50.go();return;
     }
     if(!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
-        e.target.closest?.('.w50-nav-options')&&['ArrowLeft','ArrowRight'].includes(e.key)){
+        e.target.closest?.('#subnav')&&['ArrowLeft','ArrowRight'].includes(e.key)){
       e.preventDefault();
-      const group=e.target.closest('.w50-nav-options');
-      const target=e.key==='ArrowLeft'?group.firstElementChild:group.lastElementChild;
-      target.focus({preventScroll:true});target.click();return;
+      const items=[...$('subnav').children];
+      items[(items.indexOf(e.target.closest('button'))+(e.key==='ArrowLeft'?-1:1)+items.length)%items.length]?.focus();
+      return;
     }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       if ($('popup').innerHTML) {
+        const more=$('popup').contains(document.activeElement)&&$('subnav').querySelector('[aria-haspopup]');
         $('popup').innerHTML = '';
-        $('query').blur()
+        $('query').blur();
+        if(more)more.focus({preventScroll:true});
       } else closeModal();
     }
     if (!['paper16','replay23','challenge59'].includes(page) && !document.querySelector('dialog[open]') && e.key === '/' && !e.target.matches('input,textarea,select') && !$('overlay').innerHTML) {

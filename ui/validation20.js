@@ -44,7 +44,7 @@
     return `<div class="v20-bar">
       ${ui().btn('nav', '策略回测', 'btn', 'undo', 'lab16')}
       ${choice('view', view, tabs, '验证页面')}
-      ${ui().tag(ui().live() ? '联网库' : '模拟行情', ui().live() ? 'good' : 'wait')}
+      ${ui().tag(ui().live() ? '联网库' : '示例数据', ui().live() ? 'good' : 'wait')}
       <div class="grow"></div>${actions}</div>`;
   }
 

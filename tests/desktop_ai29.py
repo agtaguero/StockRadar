@@ -32,8 +32,7 @@ SCRIPT = r"""
   window.confirm=()=>true;
   const action=k=>click('[data-ai29='+k+']');
   const tab=k=>click('[data-ai29=tab][data-value='+k+']');
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=ai29]');
+  RadarUI.navigate('ai29');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.a29-fact'));fits();
   check(!(await RadarUI.call('ai29')).settings.enabled,'opt-in');
   await shot('ai29-stock');
@@ -68,10 +67,10 @@ SCRIPT = r"""
   await until(()=>q('.a29-analysis'));
   await tab('history');await action('delete');
   await until(()=>!q('.a29-entry'));
-  await click('aside [data-v=language29]');
+  RadarUI.navigate('language29');await new Promise(r=>setTimeout(r,150));
   await click('[data-l29=model]');await click('#a29Approve');await until(()=>q('#l29Confirm'));
   check(q('[data-l29=run]').disabled,'strategy review');
-  await click('aside [data-v=events29]');
+  RadarUI.navigate('events29');await new Promise(r=>setTimeout(r,150));
   await click('[data-ev29=ai]');await click('#a29Approve');await until(()=>q('.ev29-answer'));
   check(q('.ev29-answer').innerText.includes('核对公告'),'event');
   window.outcome='OK';

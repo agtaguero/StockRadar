@@ -116,7 +116,7 @@
         `${({factors:'因子',listing:'上市',bonus:'分红'})[k]} ${esc(t)}`).join(' · ');
       get('.aj-summary').innerHTML = `<b>上市日 ${esc(listed?.date || '未知')}</b> · 停牌 ${stops ? '已录 '+stops+' 段':'未录入'} ·
         ${pairs.length ? '累计因子 '+pairs.length+' 条':'尚无在线因子'}
-        <div class="aj-hint">${stamps?'新浪财经获取时间　'+stamps:'可手动补录。'+(live()?'同步将查询新浪财经的因子、分红和上市日期。':'模拟行情仅使用本地资料。')}</div>`;
+        <div class="aj-hint">${stamps?'新浪财经获取时间　'+stamps:'可手动补录。'+(live()?'同步将查询新浪财经的因子、分红和上市日期。':'示例数据仅使用本地资料。')}</div>`;
       get('.aj-events').innerHTML = events.length ? `
         <table><thead><tr><th>生效日</th><th>事项</th><th>来源</th><th></th></tr></thead><tbody>
           ${events.map((a,i)=>{
@@ -163,7 +163,7 @@
           if (info) describe(info);
         }
         const issue = !live() && error.message.includes('暂无可用因子')
-          ? '模拟行情可手动补录区间内的分红送转' : error.message;
+          ? '示例数据可手动补录区间内的分红送转' : error.message;
         status = issue + '。当前显示不复权。';
         show(true);
         toast(issue);

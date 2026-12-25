@@ -20,8 +20,8 @@ const click = async css=>{
 };
 const expect=(condition,text)=>{ if(!condition) throw new Error(text) };
 const go=async value=>{
- await click('[data-a=nav][data-v='+value+']');
- expect(find('#main').innerText.length>0 && find('h1').textContent===find('aside [data-v='+value+']').childNodes[1].textContent,'page '+value);
+ RadarUI.navigate(value);await wait();
+ expect(find('#main').innerText.length>0 && find('h1').textContent===RadarUI.pages()[value],'page '+value);
 };
 try{
  expect(find('tr[data-code]'), 'home');
@@ -29,7 +29,6 @@ try{
  expect(find('#chart canvas'),'candles');
  await click('#styleTab button:last-child');
  await click('[data-a=close]');
- await click('#nav [data-a=allPages41]');
  for(const p of ['market','sector','select','radar','star','wallet','record','study']) await go(p);
  await click('[data-form=study] .primary');
  expect(find('#studyResult h2'),'study submitted');

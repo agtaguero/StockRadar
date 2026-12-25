@@ -346,7 +346,7 @@ class Desk:
         if op != "financeRefresh28":
             return request(b.core, op, x)
         if b.core.mode != "live":
-            raise ValueError("模拟库只使用合成样例")
+            raise ValueError("示例库只使用合成样例")
         code = source.code_of(x.get("code"))
         self.owner = b.core.db
         self.progress = f"{code} · 正在连接东方财富"

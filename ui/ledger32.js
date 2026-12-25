@@ -30,7 +30,7 @@
     const capture=`<span title="${esc(d?.captureHint)}">${action('capture',icon('save')+'今日留档','','btn',!d?.canCapture)}</span>`;
     return `<div class="l32-line l32-tools">
       ${tabs('tab',{pool:'股票池成员',bars:'日线版本'},s.tab)}
-      ${ui().live()?ui().tag('本地记录','good'):ui().tag('合成演示','wait')}
+      ${ui().live()?ui().tag('本地记录','good'):ui().tag('示例数据','wait')}
       <div class="grow"></div>
       ${action('joint',icon('joint30')+'联合回测','','btn')}
       ${action('replay',icon('replay32')+'历史池回测','','btn')}

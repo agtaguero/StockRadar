@@ -30,8 +30,7 @@ SCRIPT = r"""
   };
   const button = (name,value='')=>'[data-s22="'+name+'"]'+(value?'[data-val="'+value+'"]':'');
   const fits=()=>check(q('main').scrollWidth<=q('main').clientWidth+1,'window overflow');
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=rules21]');
+  RadarUI.navigate('rules21');await new Promise(r=>setTimeout(r,150));
   await click('[data-r21=study]');
   await until(()=>q('#study22Form'));
   check(q('#study22Form [name=rule]').selectedOptions[0].innerText.includes('短线放量突破'),'rule transfer');
@@ -56,20 +55,12 @@ SCRIPT = r"""
   await click(button('day'));
   await until(()=>q('[data-r21=study]'));
   check(q('#rules21View').innerText.includes('条件'),'review day');
-  await click('aside [data-v=study22]');
+  RadarUI.navigate('study22');await new Promise(r=>setTimeout(r,150));
   await click(button('tab','history'));
   await click(button('open'));
   await until(()=>q('.s22-metrics'));
   await click(button('repeat'));
   await until(()=>q('#study22Form'));
-  await click('aside [data-v=group-home]');
-  check(!q('aside [data-v=home]')&&q('aside [data-v=rules21]'),'collapse only overview');
-  await click('aside [data-v=group-home]');
-  check(q('aside [data-v=home]'),'expand overview');
-  await click('aside [data-v=group-multi]');
-  check(!q('aside [data-v=rules21]')&&q('aside [data-v=home]'),'collapse only selection');
-  await click('aside [data-v=group-multi]');
-  check(q('aside [data-v=rules21]'),'expand');
   // Above 250 codes Qt returns an acknowledgement and delivers the result later.
   const codes=Array.from({length:300},(_,i)=>String(i+1).padStart(6,'0'));
   const rule={name:'异步',logic:'all',conditions:[{metric:'close',days:0,op:'>',value:0}]};

@@ -279,7 +279,7 @@ class Membership(TestCase):
         self.core.switch("demo")
         self.assertFalse(self.poll())
         self.assertFalse(self.view()["canCapture"])
-        with self.assertRaisesRegex(ValueError, "演示"):
+        with self.assertRaisesRegex(ValueError, "示例"):
             self.archive()
         self.assertEqual(self.db.execute("SELECT count(*) FROM pool32").fetchone()[0], 0)
         self.assertEqual(pool32.bounds(self.core)["watch"]["days"], 160)

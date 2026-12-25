@@ -102,7 +102,7 @@ def summary(core, t=None):
         )
     elapsed = worker.seconds(t, book.get("beat"))
     status = (
-        "离线演示"
+        "示例数据"
         if not live
         else "暂停中"
         if not cfg["enabled"] and active
@@ -227,7 +227,7 @@ class Desk:
                 b.jobs[quality44.JOB].set()
             return dict(stopping=True)
         if c.mode != "live":
-            raise ValueError("模拟行情不会开启本机后台服务或推送，请先切换到联网行情")
+            raise ValueError("示例数据不会开启本机后台服务或推送，请先切换到联网行情")
         path = c.home / worker.CONFIG
         if op == quality44.JOB:
             file = c.home / "live.sqlite3"

@@ -165,7 +165,7 @@ def _options(mode, op, x):
         raise ValueError("请选择已收盘的沪深交易日")
     example = x.get("example", False)
     if example and mode != "demo":
-        raise ValueError("教学样例仅限模拟库")
+        raise ValueError("教学样例仅限示例库")
     return dict(date=day, cutoff=cutoff, example=example, mode=mode)
 
 

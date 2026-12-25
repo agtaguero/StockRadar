@@ -20,8 +20,7 @@ SCRIPT = r"""
   const until=async f=>{for(let i=0;i<100;i++){if(f())return;await wait(50)}throw Error('Timeout '+f)};
   const click=async s=>{await until(()=>q(s));q(s).click();await wait(120)};
   const act=(k,v='')=>click('[data-f28="'+k+'"]'+(v?'[data-val="'+v+'"]':''));
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=finance28]');
+  RadarUI.navigate('finance28');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.f28-overview'));
   const body=()=>q('#finance28View').innerText;
   check(body().includes('本地合成')&&body().includes('贵州茅台'),'demo');
@@ -41,8 +40,7 @@ SCRIPT = r"""
   await click('[data-a=mode]');
   await click('[data-a=switch][data-v=live]');
   await until(()=>RadarUI.live()&&!q('#shell').inert);
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=finance28]');
+  RadarUI.navigate('finance28');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.f28-empty'));
   check(!body().includes('本地合成'),'isolated cache');
   await act('import');

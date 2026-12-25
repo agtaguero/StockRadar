@@ -55,7 +55,7 @@ with TemporaryDirectory() as tmp, ExitStack() as stack:
         "quant47",
         r"""
 await open('quant47');
-check(visible().includes('合成演示')&&q('[name=capital]').value==='100000','setup');
+check(visible().includes('示例数据')&&q('[name=capital]').value==='100000','setup');
 await shot('setup');
 await submit('preview');check(all('.q47-days strong').length===5,'five exchange dates');
 await shot('preview');await act('edit');

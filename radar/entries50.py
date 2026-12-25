@@ -178,7 +178,7 @@ def _decode(desk, x):
         elif code in positions:
             row["reason"] = "已有持仓，请单独编辑"
         elif desk.simulated and code not in c.q:
-            row["reason"] = "演示库没有此股"
+            row["reason"] = "示例库没有此股"
         elif not name:
             row.update(status="verify", reason="本地未查到名称")
         elif (

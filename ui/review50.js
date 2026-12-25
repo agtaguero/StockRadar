@@ -29,7 +29,7 @@
   }
   function config(s){
     const {config:cfg,plan={}}=s.data.badge;
-    if(!api().live())return line(note('演示库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('switchDesk50','切换联网','btn','database'));
+    if(!api().live())return line(note('示例库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('switchDesk50','切换联网','btn','database'));
     const mode=cfg.enabled?(cfg.network?'full':'local'):'off';
     const desc={local:'应用开启或驻留托盘时，每个交易日 15:05 先按本地数据复盘。重新打开会检查最近收盘。',
       full:'15:05 先用本地记录复盘，随后下载沪深清单、报价，并补充部分财报与日线。完全退出期间无法更新。',
@@ -63,7 +63,7 @@
       (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
-        r?`${r.demo?'合成演示 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         conflictNote(r)+jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
@@ -277,7 +277,7 @@
        outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
   }
   function historical(s){
-    if(s.data.report?.demo)return block('',head('ideas50','历次推荐表现','演示库只有一个合成收盘日，无法计算后续收益。',btn('today','返回名单')+helper('每日推荐'))+
+    if(s.data.report?.demo)return block('',head('ideas50','历次推荐表现','示例库只有一个合成收盘日，无法计算后续收益。',btn('today','返回名单')+helper('每日推荐'))+
       '<p>在联网行情中，先保存收盘复盘。之后每个交易日继续更新，程序会把入选当日的名单和后续收盘价逐一对照。</p>'+
       note('支持观察 1、3、5、10、20、60、120、250 个交易日。每份名单等权比较，列出跑赢沪深 300 的幅度、可比股票数和缺项。')+
       line(note('每天只采用次日 09:30 前已保存的最后一版。'),api().btn('switchDesk50','切换联网','btn','database')),'','w50');

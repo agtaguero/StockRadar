@@ -123,7 +123,7 @@
   function scope(){
     const {data:d,pool,day,codes,side}=state;
     return `<section class="panel f26-scope">
-      <div class="panelTop"><h2>${icon('rules21',18)}筛选范围</h2><small>${ui().live()?'联网库':'模拟库'} · 本地收盘日线</small></div>
+      <div class="panelTop"><h2>${icon('rules21',18)}筛选范围</h2><small>${ui().live()?'联网库':'示例库'} · 本地收盘日线</small></div>
       <div class="f26-content">
         <div class="f26-row">
           <label class="field">股票池<select id="f26Pool">${Object.entries(pools).map(([k,v])=>option(k,v+(k==='custom'?'':' · '+d.poolCounts[k]+' 只'),pool)).join('')}</select></label>

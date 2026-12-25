@@ -84,7 +84,7 @@
     const l=s.log;
     const prompt=s.follow?(warn(s.follow==='paper'?'将从下一个收盘开始，用独立虚拟资金跟踪这个版本。不会连接券商。':'每个收盘日入选的股票会加入本机提醒。不会启用外部推送。')+
       line(select('followDays54','跟踪交易日',{5:'5 日',10:'10 日',20:'20 日'},s.duration),btn('cancelFollow54','取消')+btn('confirmFollow54','确认启用','primary'))):'';
-    return block('收盘跟踪',note(api().live()?'仅使用本机留档。请在收盘后运行软件并更新行情。每个交易日采用首次满足评分覆盖且不晚于截止时间的快照，缺档时等待。':'演示库没有未来交易日。切到联网库，在该库保存版本后可启用提醒或独立模拟账户。')+prompt+
+    return block('收盘跟踪',note(api().live()?'仅使用本机留档。请在收盘后运行软件并更新行情。每个交易日采用首次满足评分覆盖且不晚于截止时间的快照，缺档时等待。':'示例库没有未来交易日。切到联网库，在该库保存版本后可启用提醒或独立模拟账户。')+prompt+
       (l.follows.length?pageTable(s,'follow',['版本','用途','日期','进度','状态'],l.follows,a=>[
         e(a.name)+' v'+a.revision,e(a.kind==='paper'?'模拟':'提醒'),e(a.start)+note('至 '+a.finish),
         e(a.last||'未开始')+note(a.note), (a.run?btn('openRun54','看账本','link',a.run):'')+(a.active?btn('stop54','结束','btn',a.id):note('已结束'))],'',5):''),

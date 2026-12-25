@@ -30,12 +30,12 @@
     const update=s.busy?action('stop',s.stopping?'正在停止…':'停止更新','danger','',s.pending||s.stopping):
       s.view==='check'?action('start',ui().icon('refresh',15)+'一键更新'+(d?' · '+d.total+' 只':''),
         'primary','',demo||!d?.total||s.loading||s.pending):'';
-    const info=demo?'演示库仅供查看合成数据，切换到联网行情后可手动更新。':
+    const info=demo?'示例库仅供查看合成数据，切换到联网行情后可手动更新。':
       '仅发送证券查询参数，失败保留缓存。列表筛选不改变更新范围。';
     const scope=s.jobScope?`<b>${scopes[s.jobScope]}</b>`:'';
     return `<div class="q30-row">
       ${tabs('view',{check:'本地检查',log:'更新记录'},s.view)}
-      ${demo?tag('离线演示','wait'):tag('联网库','good')}<div class="grow"></div>
+      ${demo?tag('示例数据','wait'):tag('联网库','good')}<div class="grow"></div>
       ${s.view==='check'?tabs('scope',scopes,s.scope):'<small>所有范围 · 最近 30 批</small>'}
       ${action('reload',s.loading?'检查中…':'重新检查','btn','',s.loading)}${update}
     </div>

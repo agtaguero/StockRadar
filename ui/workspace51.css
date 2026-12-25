@@ -1,17 +1,10 @@
 /* Workbench, task directory, helper. Component names are scoped to preserve original pages. */
-:is(#home471,#s51guide,#tools51) [hidden],#s51guide[hidden],#s51launch[hidden] {display:none!important}
-#nav .w50-nav-options {grid-template-columns:1fr 1fr auto}
-#nav .w50-nav-options button:nth-child(2) {border-radius:0}
-#nav .w50-nav-options button:last-child {padding:0 7px;border-left:0}
-#nav .w50-nav-options [data-a],#nav .w50-nav-options [data-w51] {cursor:pointer}
+:is(#home471,#s51guide) [hidden],#s51guide[hidden],#s51launch[hidden] {display:none!important}
 #nav .s51-favs {margin-top:6px;border-top:1px solid var(--line);flex:none}
 #nav .s51-favs .w50-nav-label {display:flex;align-items:center;justify-content:space-between;padding-bottom:0;height:30px}
 #nav .s51-favs .w50-nav-label button {height:26px;padding:0 2px;width:auto}
 #nav .s51-favs button[data-w51] {min-height:31px;height:34px;margin:0;gap:13px;font-size:13px}
-#nav.w50-personal-nav:has(.s51-favs)>button[data-a=nav]{flex-shrink:0;height:clamp(32px,4.55vh,45px)}
 @media(max-height:839px){#nav .s51-favs{display:none}}
-.s51-related {font:inherit;color:inherit}
-.s51-related svg {color:#7999bf}
 .s51-custom {font-size:13px;border:1px solid #304667;padding:7px 10px;color:#bfdbff;background:#152338;border-radius:7px}
 @media(max-width:1260px){header:has(.s51-custom) #date{display:none} #tools{gap:9px}}
 @media(max-width:1090px){.s51-custom span{display:none}.s51-custom{padding:6px}header{gap:10px}}
@@ -65,33 +58,6 @@
 }
 @media(max-width:984px){#home471 {grid-template-columns:minmax(0,1fr)}#home471 .home-card{--pad:16px}}
 @media(max-width:810px){.s51-watchfilter{width:150px}.s51-mine .tablewrap{overflow-x:auto}}
-#tools51 {display:grid;gap:clamp(15px,3vh,30px);max-width:1360px;padding:clamp(8px,2vh,20px) 14px 62px;margin:auto}
-#tools51 h2 {font-size:clamp(22px,2vw,28px);line-height:1.3}
-.s51-find {position:relative;display:flex;align-items:center;color:#79b5fd}
-.s51-find>svg{position:absolute;left:19px;pointer-events:none}
-.s51-find input {font-size:15px;padding:0 100px 0 54px;width:100%;height:56px;border:1px solid #385e8c;border-radius:11px;background:#101c2e}
-.s51-find kbd{background:#0a121f;color:#acc3e1;right:18px;line-height:24px;padding:0 9px}
-#s51groups {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
-#s51groups>section {padding:0 18px;transition:border-color .14s}
-#s51groups>section:hover{border-color:#41618b}
-#s51groups h3 {display:flex;gap:13px;align-items:center;height:clamp(58px,8vh,80px);font-size:17px}
-#s51groups h3 span {display:grid;place-items:center;width:38px;height:38px;border-radius:10px}
-#s51groups button,.s51-option {display:flex;width:100%;min-height:clamp(47px,7vh,71px);justify-content:space-between;color:#bdcde4;font-size:15px;border-top:1px solid var(--line);text-align:left}
-#s51groups button:hover,.s51-option:hover {color:#78b4ff}
-.s51-option {padding:10px 6px;white-space:normal}
-.s51-option small {display:block;line-height:1.65;margin-top:3px}
-.s51-list>small {display:block;line-height:1.7;margin:0 0 12px}
-.s51-list b{color:var(--txt)}
-.s51-pins,#s51pins,.s51-more>div {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-#s51pins svg {color:#ffc068}
-#s51pins button:last-child {margin-left:auto}
-.s51-more {color:var(--muted);font-size:13px}
-.s51-more summary {cursor:pointer}
-.s51-more div {margin-top:12px}
-.s51-more b {width:108px}
-#s51matches {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:12px}
-@media(max-width:1050px){#tools51{padding:6px 0 40px}#s51groups>section{padding:0 13px}#s51groups button{font-size:13px}}
-@media(max-width:895px){#s51groups{grid-template-columns:1fr 1fr}}
 .modal.s51-wide {width:860px}
 .s51-presets {display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 .s51-editgrid {display:grid;grid-template-columns:1fr 1fr;gap:25px;margin:18px 0}

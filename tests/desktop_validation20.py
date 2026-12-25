@@ -55,8 +55,7 @@ SCRIPT = r"""
     }
   };
   try {
-    await click('#nav [data-a=allPages41]');
-    await click('aside [data-v="lab16"]');
+    RadarUI.navigate('lab16');await new Promise(r=>setTimeout(r,150));
     await click('[data-a="nav"][data-v="validation20"]');
     await until('#validation20Form');
     check(all('[data-v20=strategy][aria-pressed=true]').length === 12, 'default strategies');

@@ -83,7 +83,7 @@
         </div>
       </section>
       <section class="panel">
-        <div class="panelTop"><h2>${icon('database',18)}选股范围</h2><small>本地日线 · ${ui().live()?'联网库':'模拟库'}</small></div>
+        <div class="panelTop"><h2>${icon('database',18)}选股范围</h2><small>本地日线 · ${ui().live()?'联网库':'示例库'}</small></div>
         <div class="q21-pool">
           <label class="field">股票池<select id="q21Pool">${options.join('')}</select></label>
           <label class="field">截止日期

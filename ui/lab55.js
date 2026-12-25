@@ -24,7 +24,7 @@
         (p==='compatible'?field('endpoint','兼容服务 HTTPS 地址','','text','required maxlength="320" autocomplete="off"'):note(details.endpoint))+
         (s.auth==='env'?note('只在本机读取 '+details.env+'，应用重启后需要重新授权。'):field('key','本次会话密钥','','password','required autocomplete="new-password" maxlength="1024" spellcheck="false"'))+
         line(toggle('consent','允许本次会话使用此历史模型，开始实验还要另行确认',false),submit('保存到会话')),'stack'):
-        warn('演示库只支持本机回放和协议演练，无法填写或启用云端密钥。')),
+        warn('示例库只支持本机回放和协议演练，无法填写或启用云端密钥。')),
       d.slots?.length>1?tabs('slot55',Object.fromEntries(d.slots.map(k=>[k,'模型 '+k])),slot):'');
   }
   function tariff(s){

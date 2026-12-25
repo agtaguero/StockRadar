@@ -29,8 +29,7 @@ SCRIPT = r"""
     window.capture=name;
     await until(()=>!window.capture);
   };
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=cycle27]');
+  RadarUI.navigate('cycle27');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.c27-hero'));
   check(q('.c27-hero').innerText.includes('启动期'),'phase');
   check(q('.c27-decision').innerText.includes('MA20 回踩'),'strategies');
@@ -68,7 +67,7 @@ SCRIPT = r"""
   check(document.querySelectorAll('#cycle27View tbody tr').length===2,'hot');
   await click(button('example'));
   await until(()=>q('.c27-hero'));
-  check(q('.c27-source').innerText.includes('模拟库'),'back');
+  check(q('.c27-source').innerText.includes('示例库'),'back');
   window.outcome='OK';
 })().catch(e=>{window.capture='error27';window.outcome=e.message+' '+e.stack+' '+document.querySelector('main').innerText.slice(0,380)});
 """

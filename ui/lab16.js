@@ -23,7 +23,7 @@
     const tone=value=>value>0?'up':value<0?'dn':'dim';
     const ret=(value,points=false)=>`<span class="num ${tone(value)}">${points ? (value>0?'+':'')+fixed(value) : pct(value)}</span>`;
     const sourceName=source=>source==='history'?'历史重算':'档案回放';
-    const modeTag=()=>tag(live()?'联网库':'模拟行情',live()?'good':'wait');
+    const modeTag=()=>tag(live()?'联网库':'示例数据',live()?'good':'wait');
     const format=(n,d=0)=>fixed(n,d);
     const choice=(key,items,active)=>`<div class="seg l16-choices">${items.map(([value,title])=>
       `<button type="button" data-l16-set="${key}" data-value="${value}" aria-pressed="${String(active)===String(value)}"

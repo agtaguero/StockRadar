@@ -34,8 +34,7 @@ SCRIPT = r"""
     q('#r20Search').requestSubmit();await wait(240);
   };
   const amount=s=>document.querySelectorAll(s).length;
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v="review20"]');
+  RadarUI.navigate('review20');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#rv-picks .rv-signal'));
   check(amount('#rv-picks .rv-signal')===5,'five picks');
   check(q('.rv-rise').innerText.includes('26'),'breadth');

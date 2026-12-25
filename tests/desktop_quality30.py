@@ -26,11 +26,10 @@ SCRIPT = r"""
     el.value=value;
     el.dispatchEvent(new Event(id==='Search'?'input':'change',{bubbles:true}));
   };
-  const nav=page=>click('aside [data-v="'+page+'"]');
+  const nav=page=>{RadarUI.navigate(page);return new Promise(r=>setTimeout(r,120))};
   const mode=async name=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']');
     await until(()=>RadarUI.state().mode===name&&!q('#shell').inert);
-    await click('#nav [data-a=allPages41]');
   };
   const body=()=>q('#quality30View').innerText;
   const ready=()=>q('#quality30View:not([aria-busy])');
@@ -51,7 +50,6 @@ SCRIPT = r"""
     if(['refresh30','retryRefresh30','stopRefresh30'].includes(op))calls.push([op,args]);
     return original(op,args);
   };
-  await click('#nav [data-a=allPages41]');
   await nav('star');
   await click('[data-a=qualityFrom30][data-v=watch]');
   await until(()=>q('.q30-matrix'));
@@ -62,7 +60,7 @@ SCRIPT = r"""
   check(q('[data-q30=scope].on').dataset.val==='positions','positions scope');
   await act('scope','all');
   await until(()=>q('.q30-matrix'));
-  check(q('[data-q30=start]').disabled&&body().includes('离线演示'),'demo lock');
+  check(q('[data-q30=start]').disabled&&body().includes('示例数据'),'demo lock');
   q('[data-q30=start]').click();
   check(!calls.length,'unexpected automatic refresh');
   check(document.querySelectorAll('.q30-metric').length===6,'coverage');

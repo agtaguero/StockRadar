@@ -51,7 +51,7 @@
       ['盘中有记录',r.count+' / 20 日','每分钟均采样 '+r.complete+' 日'],['报价有效率',rate(r.rate),count(z.valid)+' / '+count(z.asked)+' 股次'],
       ['单股断报',z.asked?count(z.incidents)+' 次':'—','整体中断 '+count(z.outages)+' 次'],['收盘不符',z.mismatch||z.matched?count(z.mismatch)+' 股次':'—','可对照 '+count((z.mismatch||0)+(z.matched||0))+' 股次']
     ])+(!r.verified?warn('当前年份待核验，仅列出可确认的历史交易日。'):'')+
-       (!r.count?note(r.demo?'演示库不采集真实监测记录。':'尚无盘中记录。请启用重点监测，交易时段会自动积累。'):'')+
+       (!r.count?note(r.demo?'示例库不采集真实监测记录。':'尚无盘中记录。请启用重点监测，交易时段会自动积累。'):'')+
        note('仅统计实际监测。盘中有效报价须有成交且不超过 45 秒。无采样时段、停牌及收盘不进入有效率。统计截至 '+r.observed),
       r.selected?status(r.selected)+btn('all44','取消日期筛选','link'):status('全部日期'),'sr-tint')+
       line(tabs('part44',parts,s.part),note(s.part==='days'?'显示整个窗口':r.selected||'全部日期'))+

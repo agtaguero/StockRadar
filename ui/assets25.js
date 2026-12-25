@@ -23,7 +23,7 @@
       (d.tab==='watch'?'':action('catalog',ico('database')+'更新名录'))+
       action('refresh',ico('refresh')+'刷新本页','','primary',!d.rows.length);
     return `<div class="a25-line a25-tools"><div class="seg">${tabs}</div>
-        <div class="a25-line">${ui().tag(d.demo?'模拟行情 · 本地合成':'联网行情 · 手动刷新',d.demo?'wait':'good')}
+        <div class="a25-line">${ui().tag(d.demo?'示例数据 · 本地合成':'联网行情 · 手动刷新',d.demo?'wait':'good')}
         ${d.demo?'':liveButtons}</div></div>
         ${s.error||s.busy||s.note?`<div id="a25-info" class="${s.error?'gold':'blue'}" role="status">${esc(s.error||(s.busy?s.progress:s.note))}</div>`:''}`;
   }

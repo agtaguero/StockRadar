@@ -27,39 +27,25 @@ with ExitStack() as stack:
 const action=v=>'#overlay [data-v="'+v+'"]';
 const option=async v=>{await click(action(v));await until(()=>!q('.w50-options[aria-busy]'))};
 const selected=v=>q(action(v))?.getAttribute('aria-pressed')==='true';
-const links=()=>all('#nav [data-a=nav]').map(a=>a.dataset.v);
+const entries=()=>all('aside [data-section]').map(a=>a.dataset.section).join();
+const eight='today,market,watch,holdings,review,pick,lab,setup';
 const settings=async()=>{await click('#tools [data-a=dailySettings50]');await until(()=>q('.w50-options'))};
 await until(()=>q('.welcome41'));
-check(links().length===9&&q('#nav .w50-nav-options [aria-pressed=true]').innerText==='工作台','new personal default');
-check(q('#nav').scrollHeight<=q('#nav').clientHeight+2,'all nine items fit '+q('#nav').scrollHeight+' / '+q('#nav').clientHeight);
+check(all('main button').filter(b=>b.getClientRects().length).length===3,'one question');
+check(entries()===eight,'eight entries '+entries());
+check(q('#nav').scrollHeight<=q('#nav').clientHeight+2,'entries fit without scrolling');
 await shot('welcome');
-const side=q('#nav'),modeSwitch='.w50-nav-options [aria-pressed=true]';
-const stepMode=async key=>{
-  q(modeSwitch).focus();
-  q(modeSwitch).dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  await delay(90);
-  check(document.activeElement===q(modeSwitch),'keyboard focus restored');
-};
-await stepMode('ArrowRight');check(links().length>30,'expanded by arrow key');
-side.scrollTop=side.scrollHeight;
-check(q(modeSwitch).getBoundingClientRect().top>=side.getBoundingClientRect().top-1,'switch remains visible');
-await stepMode('ArrowLeft');check(links().length===9&&side.scrollTop===0,'back with keyboard');
 const pins=JSON.stringify(RadarUI.state().preferences35.pins);
 await settings();
 check(!q(action('review.full'))&&q(action('live')),'demo only');
-check(selected('nav.daily'),'daily selected for new library');
-await option('nav.pinned');check(selected('nav.pinned')&&links().includes('cockpit35'),'old favorites');
-await option('nav.daily');
-check(selected('nav.daily')&&links().join(',')==='home,market50,profile50,star,wallet,review50,ideas50,cloud50,replay23','personal navigation '+links());
+check(!q('#overlay [data-v^="nav."]'),'one navigation, no mode to choose');
 check(JSON.stringify(RadarUI.state().preferences35.pins)===pins,'existing pins');
 await shot('demo');
 await click('#overlay [data-a=close]');
-await click('#nav [data-a=allPages41]');check(links().length>30,'all pages');
-await click('#nav [data-a=allPages41]');check(links().length===9,'back to personal');
 await settings();
 await option('live');
 await until(()=>RadarUI.live()&&!q('#shell').inert&&!q('.w50-options'));
-check(links().length===9,'new live default');
+check(entries()===eight,'new live default');
 await shot('first-live');
 await click('.w50-intro [data-a=dailySettings50][data-v=review]');
 check(selected('review.local')&&!q(action('extra.yes')),'review shortcut');
@@ -72,8 +58,6 @@ await until(()=>q('#firstState50').innerText.includes('已停止')&&!RadarUI.sta
 check(!RadarUI.state().workBadge50.config.network,'manual load leaves schedule alone');
 await settings();
 check(selected('auto.no')&&selected('review.local'),'isolated defaults');
-await option('nav.all');check(links().length>30,'set today default to all');
-await option('nav.daily');check(links().length===9,'switch back to nine');
 await option('auto.yes');check(selected('auto.yes')&&RadarUI.state().config.auto,'auto on');
 check(selected('rate.0'),'keep existing quote interval');
 await option('rate.5');check(selected('rate.5')&&RadarUI.state().workBadge50.viewport.seconds===5,'fast page');
@@ -113,15 +97,11 @@ check(!RadarUI.state().cloudBadge50?.id,'no paid tasks');
 await option('cloud50');await ready('cloud50');
 check(!q('.w50-options'),'navigate');
 await click('#nav [data-v=home]');await settings();
-check(selected('review.local')&&selected('nav.daily'),'restored');
+check(selected('review.local'),'restored');
 await option('settings');await until(()=>RadarUI.here()==='settings');
-await settings();await option('nav.all');check(links().length>30,'restore all');
-await click('#overlay [data-a=close]');
-await click('#nav [data-a=allPages41]');
-check(links().length===9&&RadarUI.state().preferences35.nav==='all','quick without changing saved all');
 await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
-check(links().length===9,'demo preferences remembered');
+check(entries()===eight,'same entries in both libraries');
 await settings();check(selected('scope.growth'),'board settings isolated');
 await click('#overlay [data-a=close]');
 for(const page of ['market50','profile50','review50','ideas50']){
@@ -130,13 +110,14 @@ for(const page of ['market50','profile50','review50','ideas50']){
   await click('main [data-a=switchDesk50]');
   await until(()=>RadarUI.live()&&!q('#shell').inert);
   await ready(page);
-  check(RadarUI.here()===page&&!visible().includes('300308')&&!visible().includes('合成演示'),'new library only '+page);
+  check(RadarUI.here()===page&&!visible().includes('300308')&&!visible().includes('示例数据'),'new library only '+page);
   check(!RadarUI.state().workBadge50.config.network&&!RadarUI.state().cloudBadge50?.id,'no new consents');
   await click('#tools [data-a=mode]');await click('[data-a=switch][data-v=demo]');
   await until(()=>!RadarUI.live()&&!q('#shell').inert);
   check(RadarUI.here()==='home','top menu respects home preference');
 }
 """,
+        welcome=True,
         prepare=offline_libraries,
         configure=lambda win: win.updater.timer.stop(),
     )

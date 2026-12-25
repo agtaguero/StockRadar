@@ -46,8 +46,7 @@ SCRIPT = r"""
       await until(()=>!window.capture);
     }
   };
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v="stress24"]');
+  RadarUI.navigate('stress24');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.sx-metrics'));
   check(header()==='-11,678.25','market pnl');
   check(document.querySelectorAll('.sx-grid td').length===9,'matrix size');
@@ -90,7 +89,7 @@ SCRIPT = r"""
   await until(()=>q('#p19Account')?.value==='1');
   await click('[data-a=stressFrom24]');
   check(q('#s24Account').value==='1','plan entry');
-  await click('aside [data-v=wallet]');
+  RadarUI.navigate('wallet');await new Promise(r=>setTimeout(r,150));
   await click('[data-a=stressFrom24]');
   check(q('#s24Account').value==='0'&&header()==='-11,678.25','manual entry');
   window.outcome='OK';

@@ -86,7 +86,7 @@
       activity(d)+
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
       `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
-      (d.demo?note('模拟库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
+      (d.demo?note('示例库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
          line(Work50.speed()+Work50.profileRate(),!d.active&&!d.sections.quote?note('补充全部资料会访问行情、财报、公告和资讯等公开来源。'):''))+
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
@@ -254,7 +254,7 @@
   function headlines(d,s){
     const p=d.press||{},rows=p.rows||[],named=rows.filter(r=>r.mentions);
     const subset=s.directNews?named:rows;
-    const hint=d.demo?'模拟库不下载媒体报道。切换联网后可手动查询。':
+    const hint=d.demo?'示例库不下载媒体报道。切换联网后可手动查询。':
       p.time?`新浪财经 · 北京时间 · ${p.time} 取得 · ${p.name}（${d.code}）`:
       '点「仅更新本栏」查询新浪财经的个股资讯。此列表不会随股价自动刷新。';
     const controls=rows.length?tabs('mentions',{all:'全部 '+rows.length,match:'标题含简称 '+named.length},s.directNews?'match':'all'):'';

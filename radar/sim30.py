@@ -265,7 +265,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
         "附加条件仅限制买入，卖出条件和止盈止损独立生效。",
     ]
     if p["mode"] == "demo":
-        warnings.append("模拟库的价格和历史版本为合成示例，结果仅供演练。")
+        warnings.append("示例库的价格和历史版本为合成示例，结果仅供演练。")
     info = dict(missingBars=0, warnings=warnings)
     coverage = _coverage(p)
     buys, sells, evidence = defaultdict(list), defaultdict(list), {}

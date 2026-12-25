@@ -124,7 +124,7 @@
     if(!d)return controls+`<div class="empty">${s.error?'请检查输入的代码。':'正在读取本地财务数据…'}</div>`;
     if(!Object.values(d.groups).some(a=>a.length))return controls+`<section class="panel f28-empty">
       <h2>${esc(d.name)} ${esc(d.code)} 暂无财务记录</h2>
-      <span>${d.demo?'试试 600519、300750 或 000001 的合成演示数据。':'点击上方更新按钮向东方财富查询此代码及同行估值，也可粘贴 CSV 补充。'}</span>
+      <span>${d.demo?'试试 600519、300750 或 000001 的示例数据。':'点击上方更新按钮向东方财富查询此代码及同行估值，也可粘贴 CSV 补充。'}</span>
       <small>支持财报指标、同行估值、股东人数、机构持仓和业绩预告。未披露或缺失的数值显示为 —。</small></section>`;
     const f=d.latest.forecast;
     return controls+overview(d)+`<div class="f28-pair">${valuation(d)}${ownership(d)}</div>

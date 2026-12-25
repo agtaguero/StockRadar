@@ -207,7 +207,7 @@ def build(core, book=None):
             )
     phase = timing.DEMO if core.mode == "demo" else timing.phase(clock)
     notes = [
-        "模拟库为虚构行情，仅供体验"
+        "示例库为虚构行情，仅供体验"
         if core.mode == "demo"
         else "仅统计本地同日有效报价，覆盖范围随行情更新变化"
     ]

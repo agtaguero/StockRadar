@@ -69,7 +69,7 @@ class _Report:
         self.warnings = []
         self.comparison = None
         if self.demo:
-            self.warnings.append("演示库使用虚构行情，数据与分析仅供体验。")
+            self.warnings.append("示例库使用虚构行情，数据与分析仅供体验。")
         elif kind != "diary" and not trading.verified(cutoff):
             self.warnings.append("该年度交易日历未核验，请核对休市安排。")
 
@@ -83,7 +83,7 @@ class _Report:
                 id=ref,
                 label=label,
                 value=str(value),
-                source=("演示库 · " if self.demo else "") + source,
+                source=("示例库 · " if self.demo else "") + source,
                 day=self.day if day is None else day,
             )
         )

@@ -30,7 +30,7 @@ SCRIPT = r"""
     document.activeElement?.blur();await wait(130);
     window.capture=name;await until(()=>!window.capture);
   };
-  await click('aside [data-v=settings]');
+  RadarUI.navigate('settings');await new Promise(r=>setTimeout(r,150));
   await click('main [data-v=model29]');
   await until(()=>q('#m29-model'));
   check(!q('#m29-enabled').checked&&!q('#m29-key'),'local/off default');

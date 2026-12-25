@@ -29,8 +29,7 @@ SCRIPT = r"""
   };
   const fits=()=>check(q('main').scrollWidth<=q('main').clientWidth+1,'window overflow');
 
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=funds28]');
+  RadarUI.navigate('funds28');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#f28-chart'));
   const page=()=>q('#funds28View').innerText;
   check(page().includes('本地合成示例')&&page().includes('4 日'),'sample');

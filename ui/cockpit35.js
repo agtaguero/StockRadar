@@ -11,11 +11,15 @@
     const dest=document.getElementById('results35');
     const query=input.value.trim().toLowerCase(),pages=api().pages(),pinned=pins();
     const items=[...new Set([...window.Workspace51.match(query,pages),...[...pinned,...Object.keys(pages)].filter(k=>[pages[k],k,...Object.keys(keys).filter(x=>keys[x]===k)].join(' ').toLowerCase().includes(query))])];
-    dest.innerHTML=items.map(k=>'<div><button data-find35="'+k+'">'+e(pages[k])+'</button><button class="pin35 '+(pinned.includes(k)?'chosen':'')+'" data-pin35="'+k+'" title="'+(pinned.includes(k)?'取消固定':'固定到驾驶舱')+'" aria-label="'+(pinned.includes(k)?'取消固定':'固定')+e(pages[k])+'">'+api().icon('star',16,pinned.includes(k)?'currentColor':'none')+'</button></div>').join('')||empty('没有匹配的功能');
+    const star=k=>'<button class="pin35 '+(pinned.includes(k)?'chosen':'')+'" data-pin35="'+k+'" title="'+(pinned.includes(k)?'取消固定':'固定到左侧和驾驶舱')+'" aria-label="'+(pinned.includes(k)?'取消固定':'固定')+e(pages[k])+'">'+api().icon('star',16,pinned.includes(k)?'currentColor':'none')+'</button>';
+    const row=(k,where)=>'<div><button data-find35="'+k+'"><b>'+e(pages[k])+'</b><small>'+(where?e(Menu61.place(k))+' · ':'')+e(Workspace51.hints[k]||'')+'</small></button>'+star(k)+'</div>';
+    // Without a query this is the full map, in the same order as the sidebar and its tabs.
+    dest.innerHTML=query?items.map(k=>row(k,true)).join('')||empty('没有匹配的功能。可以搜「提醒」「数据」或原来的页面名。'):
+      Menu61.list.map(s=>'<h3>'+e(s.title)+'</h3>'+Menu61.keys(s).map(k=>row(k)).join('')).join('');
     dest.scrollTop=0;
   }
   window.openFinder35=()=>{
-    api().modal('查找功能','<div class="stack"><input id="find35" aria-label="查找功能" placeholder="输入页面名或关键词，回车打开首项" autocomplete="off">'+note('星标可固定到驾驶舱，最多 8 项。按 Esc 返回。')+'<div id="results35"></div></div>','finder35');
+    api().modal('查找功能','<div class="stack"><input id="find35" aria-label="查找功能" placeholder="试试「股价到 18 元提醒我」或「多因子选股」，回车打开首项" autocomplete="off">'+note('星标可固定到左侧和驾驶舱，最多 8 项。按 Esc 返回。')+'<div id="results35"></div></div>','finder35');
     listFinder();document.getElementById('find35').focus();
   };
   document.addEventListener('click',async ev=>{
@@ -44,7 +48,7 @@
   });
   function banner(d){
     const m=d.brief,links=pins().map(k=>go(k,api().pages()[k],'btn')).join('');
-    return block('',line(status(d.demo?'模拟库 · '+d.day:(d.session?'交易日':'休市')+' · '+d.day,d.demo?'wait':'good')+
+    return block('',line(status(d.demo?'示例库 · '+d.day:(d.session?'交易日':'休市')+' · '+d.day,d.demo?'wait':'good')+
       note((d.demo?'合成样例':d.phase)+'　候选行情 '+(d.latest||'待更新')),links+btn('find','常用入口','link'))+
       stats([['本地行情样本',n(m.total,0)+' 只','排除过期及无成交报价'],['上涨占比',m.ratio==null?'—':n(m.ratio,1)+'%',m.up+' 涨 · '+m.down+' 跌 · '+m.state],
         ['日线候选',d.picks.length+' 项','共评估 '+d.signals+' 个信号'],['持仓市值',n(d.risk.marketValue),'手工持仓 · '+d.risk.positions.length+' 只'],['今日未读',n(d.unread,0)+' 条','重点监测 · '+d.monitor]])+

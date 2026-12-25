@@ -10,7 +10,7 @@
   const advanced=f=>select('status','证券状态',{known:'排除当时已知限制',strict:'上市、交易和风险状态齐全'},f.status)+
     field('cutoff','按日截止时间（北京）',f.cutoff,'time','min="15:00" max="23:59" required');
   function banner(m){
-    return line(status(m.mode==='demo'?'合成演示':'联网库 · 本机计算',m.mode==='demo'?'wait':'good')+
+    return line(status(m.mode==='demo'?'示例数据':'联网库 · 本机计算',m.mode==='demo'?'wait':'good')+
       status(m.vintage,strict(m)?'good':'wait')+note(m.scope+' · '+m.first+' 至 '+m.last+' · '+(strict(m)?'每天截至 '+m.cutoff+' 分末':'使用当前可用修订')+' · 本次读取 '+m.clock.slice(0,19)))+
       (!strict(m)?warn('使用现在的名单和修订，存在幸存者偏差与事后信息，只供资料研究。'):'')+
       (strict(m)&&!m.codes&&m.days>m.missing.length?warn('已有成员档案，所选范围在留档时没有股票。可先更新沪深清单，或添加股票后重新留档。'):'')+
@@ -47,7 +47,7 @@
   function view(s){
     const d=s.data,f=s.edit||d.params||d.form;
     const supplementary=api().live()?line(btn('supplement','补日线','btn','next')+btn('supplement','补财报与估值','btn','all')+
-      go('market50','更新沪深清单')+go('funds28','补资金')):note('演示库仅用虚构资料。进入联网库可批量补充日线、财报与估值。');
+      go('market50','更新沪深清单')+go('funds28','补资金')):note('示例库仅用虚构资料。进入联网库可批量补充日线、财报与估值。');
     return block('先检查当时能用的数据',
       note('想验证历史策略，请选「当时可见」。今天补采的数据从实际入库时起生效。查旧资料时可以切换到「当前资料重建」。')+
       form('check',line(periods(d,f))+line(advanced(f)+field('warmup','连续日线要求',f.warmup||1,'number','min="1" max="251" required')+

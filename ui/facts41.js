@@ -68,7 +68,7 @@
     async load(s,p){await read(s,p);},
     view(s){
       const d=s.data;
-      return line(status(d.demo?'模拟库 · 合成沿革':'联网库 · 本机沿革',d.demo?'wait':'good')+note('北京时间 · 本库日期 '+d.today),s.preview?'':tabs('tab',labels,s.tab))+
+      return line(status(d.demo?'示例库 · 合成沿革':'联网库 · 本机沿革',d.demo?'wait':'good')+note('北京时间 · 本库日期 '+d.today),s.preview?'':tabs('tab',labels,s.tab))+
         (s.preview?preview(s):s.tab==='input'?input(s):d.code?detail(s):list(s));
     },
     async action(s,key,v){

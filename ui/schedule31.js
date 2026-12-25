@@ -68,7 +68,7 @@
     for(const key of ['save','undo']){
       $('Editor').querySelector('[data-s31='+key+']').disabled=locked||!changed;
     }
-    $('Note').textContent=!live(d)?'演示库只读':s.pending==='saveSchedule31'?'保存中…':changed?'尚未保存':s.note;
+    $('Note').textContent=!live(d)?'示例库只读':s.pending==='saveSchedule31'?'保存中…':changed?'尚未保存':s.note;
     $('Note').classList.toggle('gold',changed);
   }
 
@@ -132,7 +132,7 @@
       </div>`).join('')}`;
   }
   function body(d){
-    return `<div class="s31-row s31-tools">${live(d)?tag('联网库','good'):tag('离线演示','wait')}
+    return `<div class="s31-row s31-tools">${live(d)?tag('联网库','good'):tag('示例数据','wait')}
       <span>更新报价、收盘日线、个股资金、估值和财报。</span>
       <div class="grow"></div>${button('quality',icon('quality30')+'数据质量')}${button('calendar',icon('calendar31')+'覆盖日历')}
     </div>

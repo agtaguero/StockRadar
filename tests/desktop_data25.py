@@ -29,8 +29,7 @@ SCRIPT = r"""
   };
   const fits=()=>check(q('main').scrollWidth<=q('main').clientWidth+1,'window overflow');
   window.confirm=()=>true;
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=data25]');
+  RadarUI.navigate('data25');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.d25-stats'));
   check(q('#data25View').innerText.includes('160'),'daily coverage');fits();await shot('data25');
   await click('[data-d25=view][data-v=minutes]');
@@ -49,7 +48,7 @@ SCRIPT = r"""
   await click('[data-d25=view][data-v=auto]');
   await until(()=>q('#d25Auto button'));
   check(q('#d25Auto button').disabled,'demo auto must be disabled');fits();
-  await click('aside [data-v=formula26]');
+  RadarUI.navigate('formula26');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#formula26View:not([aria-busy]) #f26Picker'));
   await click('[data-f26=alerts]');
   await until(()=>q('#n26Form'));

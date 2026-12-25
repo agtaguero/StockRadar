@@ -21,12 +21,11 @@ SCRIPT = r"""
   const check=(ok,label)=>{if(!ok)throw Error(label)};
   const until=async f=>{for(let i=0;i<160;i++){if(f())return;await sleep(40)}throw Error('Timeout '+f)};
   const click=async selector=>{await until(()=>q(selector)&&!q(selector).disabled);q(selector).click();await sleep(60)};
-  const nav=page=>click('aside [data-v="'+page+'"]');
+  const nav=page=>{RadarUI.navigate(page);return new Promise(r=>setTimeout(r,120))};
   const act=(key,id='')=>click('[data-s31="'+key+'"]'+(id?'[data-id="'+id+'"]':''));
   const mode=async key=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+key+']');
     await until(()=>RadarUI.state().mode===key&&!q('#shell').inert);
-    await click('#nav [data-a=allPages41]');
   };
   const ready=()=>q('#schedule31View:not([aria-busy]) #s31Editor');
   const text=()=>q('#schedule31View')?.innerText||'';
@@ -49,10 +48,9 @@ SCRIPT = r"""
       calls.push([op,args]);
     return request(op,args);
   };
-  await click('#nav [data-a=allPages41]');
   await nav('schedule31');
   await until(()=>ready());
-  check(q('#s31Enabled').disabled&&q('[data-s31=save]').disabled&&text().includes('离线演示'),'demo');
+  check(q('#s31Enabled').disabled&&q('[data-s31=save]').disabled&&text().includes('示例数据'),'demo');
   q('#s31Enabled').click();q('[data-s31=save]').click();
   await shot('demo');
   await mode('live');await nav('schedule31');
@@ -84,7 +82,7 @@ SCRIPT = r"""
   check(q('#s31Hour').value==='19'&&q('#s31Runtime').innerText.includes('16:31'),'draft survives finish');
   await act('undo');
   check(text().includes('17:01')&&text().includes('失败 1')&&text().includes('缺项 3'),'retry notice');
-  check(q('aside [data-v=schedule31] small')?.innerText==='1','sidebar alert');
+  check(q('#local [data-section=setup] small')?.innerText==='1','sidebar alert');
   await shot('failed');
   await click('[data-a=inbox]');
   check(q('main').innerText.includes('自动维护提醒'),'reminder center');
@@ -104,7 +102,7 @@ SCRIPT = r"""
   check(text().includes('跳过 4')&&text().includes('手动重试'),'stop');
   await shot('stopped');
   await act('dismiss','3');await until(()=>ready()&&!q('.s31-alert'));
-  check(!q('aside [data-v=schedule31] small')&&text().includes('最近批次 #3'),'dismiss preserves history');
+  check(!q('#local [data-section=setup] small')&&text().includes('最近批次 #3'),'dismiss preserves history');
   await act('calendar');
   await until(()=>q('#calendar31View [data-c31=scope].on')?.dataset.val==='watch');
   await until(()=>q('.c31-overview'));

@@ -164,7 +164,7 @@ def _runs(db, alerts=False):
 
 def _status(desk, prefs, t, today, total):
     if desk.b.core.mode != "live":
-        return "演示库不发起自动更新，请切换至联网行情库"
+        return "示例库不发起自动更新，请切换至联网行情库"
     if not prefs["enabled"]:
         return "自动更新已关闭"
     if not trading.verified(t.date()):

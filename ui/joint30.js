@@ -71,7 +71,7 @@
   function toolbar(s){
     const choices={setup:'回测设置',history:'历史报告'};
     if(s.report)choices.report='报告 #'+s.report.id;
-    const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('模拟库 · 虚构数据','wait');
+    const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('示例库 · 虚构数据','wait');
     const actions=s.view==='setup'?act('reset','恢复默认')+
       act('checkRange',icon('calendar31')+'检查可用区间','btn','',!s.data.last||s.data.first>=s.data.last)+
       `<button class="primary" type="submit" form="joint30Form" ${s.data.last&&s.data.first<s.data.last?'':'disabled'}>${icon('joint30')}开始联合回测</button>`:
