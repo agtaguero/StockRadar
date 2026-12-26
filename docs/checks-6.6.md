@@ -233,6 +233,8 @@
 
 固定 [45e5deb](https://github.com/agtaguero/StockRadar/commit/45e5deb91910df54f918b0e985a64bfaf7f2c9c9)。使用隔离资料。Linux 运行 `packaging/ci-linux.sh` 的测试和桌面流程。按相同提交构建，检查安装包和后台任务。Windows 以下先列 Wine 10 的安装演练。
 
+版本提交的父提交 [cb47d81 的 GitHub Actions](https://github.com/agtaguero/StockRadar/actions/runs/51933497520) 已通过 Linux 测试、桌面、构建和 Windows 四项检查。两次提交间只有首页、更新记录和安全说明变化。原生 Windows 单测共 1,714 项，跳过 17 项 Linux DEB、5 项 XDG 和 1 项另有 Windows 文件权限检查覆盖的路径用例。读取日历时替换公告的用例在 Windows 实际运行并通过。
+
 | 检查 | 观察到的结果 |
 | --- | --- |
 | 测试与桌面 | 静态检查、1,725 项单元测试、2 项本机通信测试、独立进程日历更新和股票池验证通过。1024×720 和 1440×960 全套桌面操作通过，另测 1366×768 页面密度、12 幅首页示例、卡片输入及两档 K 线缩放。 |
