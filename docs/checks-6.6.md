@@ -16,7 +16,7 @@
 | 公开下载 | [草稿附件及原生安装](#native661)验证后公开。通过普通下载地址匿名取回全部 10 项，共 608,947,395 字节。核对文件大小、SHA-256、两份清单和 5 份文件签名。两端图文手册均可单独下载。Windows 有项目签名，未使用 Microsoft Authenticode 签名。 |
 | 内置更新 | 6.0.5 更新模块成功读取两端清单和程序文件。另在 Linux 和 Wine 各运行 6.3.0、6.6.0、6.6.1 三版程序的 `--check-updates`。前两版提示更新，本版提示没有更高版本，六次核对的目标版本、提交和签名一致。 |
 | Windows 公开版 | [原生 Windows Server 2025 复验](https://github.com/agtaguero/StockRadar/actions/runs/51986145118/job/160733569272)通过。使用公开附件运行安装版和 ZIP，验证 6.0.0 资料升级。89 个模块共 756 项，755 项通过、1 项按平台跳过，与[草稿试装](#native661)一致。 |
-| 主分支 | [d45c803 的四项检查](https://github.com/agtaguero/StockRadar/actions/runs/51986656300)通过。Linux 单测 1,734 项、传输测试 2 项，另有桌面操作、构建与 16 组跨进程恢复。Windows 源码测试共 1,723 项，其中 23 项按平台跳过。后续状态见[持续检查](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml)。 |
+| 主分支 | [d45c803 的四项检查](https://github.com/agtaguero/StockRadar/actions/runs/51986656300)通过。Linux 单测 1,734 项、传输测试 2 项，另有桌面操作、构建与 16 组跨进程恢复。Windows 源码测试共 1,723 项，其中 23 项按平台跳过。另见[后续桌面脚本修正](#editor661)与[持续检查](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml)。 |
 
 使用五日实验前，注意加密资料库自动锁定会暂停授权。历史检验的局限见[固定样本结论](#qa64)和[扩大范围后的数据缺口](#coverage66)。模拟操作不连接券商，使用预设答复的测试也不衡量模型选股能力。
 
@@ -594,6 +594,16 @@ Linux 卡片用 5,948 只合成行情，监测和持仓各输入 30 次，输入
 GitHub 直传返回 HTTP 401，复查草稿为空。按[既有中转流程](RELEASING.md)使用本仓库 Git LFS 中转 6 个已签名文件，共约 0.56 GiB。[核验及上传](https://github.com/agtaguero/StockRadar/actions/runs/51970074166)完成后逐项复读草稿。10 个附件名、长度、SHA-256 及发布说明与本地一致。未向 Git 提交安装包、下载分支或 LFS 指针。本次集成无权查询账户剩余额度，未更改账户配额或付费设置。中转会消耗额外存储和流量。
 
 [原生 Windows Server 2025](https://github.com/agtaguero/StockRadar/actions/runs/51970074171/job/160682716436) 使用 6.6.1 的发布文件执行安装、覆盖升级、退出等待、6.0.0 资料升级、ZIP 与安装目录核对及桌面检查。安装目录中的 89 个共享测试模块分 15 组运行，756 项中 755 项通过、1 项跳过。跳过项所在的 78 项测试组包含 `test_update46`。其中 `test_folder_and_output_cannot_be_symlinks` 明确在 Windows 跳过，在 Linux 单独重跑通过。脚本最终报告 `Windows x64 release OK 6.6.1`。未在用户自己的 Windows 10 或 11 电脑上实测驱动、显示器及系统提示。
+
+<a id="editor661"></a>
+
+### 2026-12-27 · 桌面脚本在首次筛选结束前点击了禁用表单
+
+[97eefe9 的 Linux 桌面检查](https://github.com/agtaguero/StockRadar/actions/runs/51989127948/job/160743020006)在策略工坊的展开断言处失败。[排查方案](plan-6.6.md#editor661)和[测试修正](https://github.com/agtaguero/StockRadar/commit/53e41c8aa9c523125755d3363a364688761ab718)均保留。签名版程序未变。
+
+- 让程序完成真实的示例筛选，暂缓交付结果。此时策略选择框已经出现，表单仍标为 `inert`，`toggleAttribute` 设置的 `aria-busy` 值为空。旧检查只匹配值为 `true` 的标记。脚本的 `.click()` 可以操作禁用表单，随后结果到达，旧控件被新控件替换。1024×720 和 1440×960 均重现这一过程。用旧判断核对首轮请求发出时的状态，两档都误判为可编辑。
+- 在两档 Linux 离屏窗口另用 Qt 鼠标事件点击相同位置。筛选中均没有激活表单。完成后逐次展开、收起、再展开，每档 3 次点击都传到目标，指标输入可见性随之切换。未使用真实硬件。
+- `tests/desktop_tasks62.py` 现在检查忙碌标记和禁用范围，在发出首轮请求时核对不可操作，收到结果后检查真实股票行，再验证原来的展开、草稿、模拟账户与授权。没有延长固定等待。1024×720、1366×768、1440×960 各一次通过。另在最小和最大窗口各把结果推迟 240 和 750 毫秒，4 组全部通过。相关单元测试 53 项通过。
 
 <a id="cloud66"></a>
 
