@@ -140,11 +140,12 @@
     if(b.hasAttribute('data-chapter'))refresh(Number(b.dataset.chapter));
   });
   async function help(){
-    const k=api().here(),blocked=()=>document.querySelector('#overlay>*,dialog[open]');
+    const key=()=>api().here()==='home'&&byId('cockpit35View')?'cockpit35':api().here();
+    const k=key(),blocked=()=>document.querySelector('#overlay>*,dialog[open]');
     if(blocked())return;
     try{
       await read();
-      if(api().here()!==k||blocked())return;
+      if(key()!==k||blocked())return;
       const id=topic(k);
       const actions=`<div class="guide-tools"><button class="primary" data-guidefull="${id}">打开完整手册</button>
         <button class="btn" data-a="close">返回本页</button></div>`;

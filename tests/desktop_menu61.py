@@ -39,6 +39,17 @@ for(const s of entries){
   for(const k of Menu61.keys(s)){
     await click('aside [data-section='+s.id+']');
     check(RadarUI.here()===s.tabs[0]&&active()===s.id,'entry '+s.id);
+    if(s.id==='today'){
+      check(q('#subnav').hidden,'Today has no duplicate cockpit tab');
+      if(k==='cockpit35'){
+        await click('#s51today [data-v=cockpit35]');await ready('cockpit35');
+        check(q('#home471 #cockpit35View')&&RadarUI.here()==='home'&&active()==='today','tasks inside Today');
+        fits(k);
+        await act('collapse65');
+        check(!q('#cockpit35View')&&buttons()<=25,'close tasks');
+      }else check(k==='home'&&q('#title').textContent===RadarUI.pages().home,'home heading');
+      continue;
+    }
     const task=Menu61.task(k);
     if(task!==s.tabs[0]){
       if(!s.tabs.includes(task))await click('#subnav [data-a=sectionMore]');

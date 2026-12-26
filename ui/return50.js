@@ -61,7 +61,7 @@
   function capture(from,mode){
     if(!allowed.has(from))return null;
     const book=$('personal50');
-    return {from,mode,view:reading($('main')),
+    return {from,mode,view:reading($('main')),tasks65:from==='home'&&!!$('cockpit35View'),
       draft:$('jump50')?.querySelector('input')?.value,
       personal:book&&{at:book.at,term:$('termPersonal50').value,sort:$('sortPersonal50').value}};
   }

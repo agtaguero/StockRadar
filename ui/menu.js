@@ -4,7 +4,7 @@
   const api=()=>window.RadarUI, e=v=>api().esc(v);
   // tabs are always visible. more holds [heading, pages] groups in one menu.
   const list=[
-    {id:'today',title:'今日',icon:'home',tabs:['home','cockpit35']},
+    {id:'today',title:'今日',icon:'home',tabs:['home'],within:['cockpit35']},
     {id:'market',title:'行情',icon:'market50',tabs:['market50','sector','mood','minute18'],
       more:[['更多行情',['market','assets25']],['市场分析',['cycle27','funds28']]]},
     {id:'watch',title:'自选与提醒',icon:'star',tabs:['star','radar','focus34','alerts26']},
@@ -40,7 +40,7 @@
   const members=k=>modes[k]?Object.keys(modes[k][1]):[k];
   const groups=new Map(Object.keys(modes).flatMap(k=>members(k).map(child=>[child,k])));
   const task=k=>groups.get(parent(k))||parent(k);
-  const keys=s=>[...s.tabs.flatMap(members),...(s.more||[]).flatMap(([,k])=>k)];
+  const keys=s=>[...s.tabs.flatMap(members),...(s.more||[]).flatMap(([,k])=>k),...(s.within||[])];
   const owner=new Map(list.flatMap(s=>keys(s).map(k=>[k,s])));
   const parent=k=>inner[k]||k;
   const of=k=>owner.get(parent(k));
@@ -49,7 +49,7 @@
   const button=(k,active)=>api().btn('nav',e(modes[k]?.[0]||title(k)),active?'on':'','',k);
   function strip(page){
     const s=of(page),here=task(page);
-    if(!s||keys(s).length<2)return '';
+    if(!s||keys(s).length-(s.within?.length||0)<2)return '';
     // The opened page is always visible, including when it lives in the menu.
     const extra=s.tabs.includes(here)?'':button(here,true);
     const more=s.more?`<button type="button" data-a="sectionMore" data-v="${s.id}" aria-haspopup="true">更多${api().icon('down',13)}</button>`:'';

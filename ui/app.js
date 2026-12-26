@@ -463,6 +463,8 @@
     if(!D||changingMode)return;
     if(k==='collector41'&&params?.tab==='settings')k='schedule31';
     if(k==='tools51')return window.openFinder35();
+    const tasks=k==='cockpit35';
+    if(tasks)k='home';
     const back=DeskReturn50.visit(page,k,D.mode,mark);
     extensions[page]?.leave?.();
     if (page === 'minute18') window.leaveMinute18();
@@ -474,6 +476,7 @@
     $('toast').textContent='';
     if((page==='star'||page==='wallet')&&page!==k)portfolio.leave();
     modelOrigin=k==='model29'&&params?.from==='cloud50'?'cloud50':null;
+    if(k==='home'&&!tasks&&page==='home')window.Today65.close(false);
     page = k;
     offset = 0;
     if (k !== 'market') sectorFilter = '';
@@ -487,7 +490,7 @@
     multi.enter(k);
     lab.enter(k);
     const enter=extensions[k]&&window[extensions[k].enter];
-    const entered=enter&&(back?enter(params,true):enter(params));
+    const entered=tasks||back?.tasks65?window.Today65.open(back?.tasks65?{resume65:true}:params):enter&&(back?enter(params,true):enter(params));
     if(back)DeskReturn50.finish(back,entered,portfolio).catch(()=>toast('未能恢复列表位置'));
     if(k==='plan19')window.enterPlan19(params);
     if(k==='minute18')window.enterMinute18(params);

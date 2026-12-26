@@ -270,7 +270,8 @@ def windows_test(folder, version, proof):
         "desktop_input471",
         *recent_suites(tests, "desktop"),
         *(
-            ["desktop_quality30", "desktop_schedule31", "desktop_collector41", "desktop_replay32"]
+            ["desktop_quality30", "desktop_schedule31", "desktop_collector41", "desktop_replay32",
+             *(["desktop_cockpit35"] if (tests / "desktop_density65.py").is_file() else [])]
             if (tests / "desktop_options63.py").is_file()
             else []
         ),

@@ -155,7 +155,7 @@
     strategy54:'修改因子和买卖规则、保存版本、历史验证与跟踪',
     factor53:'按投资思路选股，查看每只股票的加分、风险和落选原因',
     coverage52:'检查每个交易日能用多少只股票，查缺口与补资料',
-    cockpit35:'看今天的待办和未完成计划',market:'查本机跟踪的股票',assets25:'另看基金和北交所',
+    cockpit35:'今日 → 时段待办、提醒与明日计划',market:'查本机跟踪的股票',assets25:'另看基金和北交所',
     facts41:'核对名称和上市状态的变化',history30:'找当时已披露的资料',account37:'导入券商交割单，和手工记录分开',
     review20:'检查单只股票',diary20:'记录自己的买卖理由',profile40:'查看操作习惯',
     forward36:'按首次入选日跟踪表现',record:'查经典策略当时的名单',archive:'查历次扫描记录',
@@ -306,7 +306,8 @@
     return `<div id="home471" data-mode="${e(mode)}">
       <div id="homeIntro471" class="stack"></div>
       <div id="s51indices" data-slot="indices" class="stack"></div>
-      <section id="s51today" data-slot="today"></section>
+      <div id="day65" data-slot="today"><section id="s51today"></section>
+        <section id="tasks65" tabindex="-1" aria-label="时段待办" hidden></section></div>
       <section class="panel s51-mine" data-slot="mine">
         ${tabs('mine',{watch:'我的自选',position:'持仓概览'})}
         ${part('mine','watch','我的自选',`<div class="s51-watchfilter">${icon('search',15)}
@@ -339,6 +340,8 @@
   function arrange(){
     const root=$('home471');if(!root)return;
     const cfg=preferences(),order=cfg.order.filter(k=>!cfg.hidden.includes(k));
+    // A saved shortcut remains usable when the user normally hides Today.
+    if(!$('tasks65').hidden&&!order.includes('today'))order.unshift('today');
     const narrow=window.innerWidth<985, auto=cfg.auto?phase():'';
     const tab={
       mine:cfg.tabs.mine||'watch',
@@ -400,7 +403,10 @@
         p==='盘后'?'收盘复盘尚未生成，可检查数据与自动设置。':'可以补充历史资料或进行盲盘训练。';
       tools=link('review50','查看复盘')+link(p==='休市'?'replay23':'ideas50',p==='休市'?'盲盘训练':'每日推荐');
     }
-    update($('s51today'),`<b>${icon('activity',18)} 今日关注</b><span>${p} · ${e(text)}${unread?' '+unread+' 条提醒未读。':''}</span>${tools} ${link('cockpit35','待办')}`);
+    const open=!$('tasks65').hidden;
+    const desk=api().live()&&!['休市','示例'].includes(p)?p:'盘后';
+    const tasks=open?'':'<button type="button" class="link" data-a="nav" data-v="cockpit35" aria-controls="tasks65" title="展开今日的盘前、盘中、盘后任务与明日观察">'+desk+'待办</button>';
+    update($('s51today'),`<b>${icon('activity',18)} 今日关注</b><span>${p} · ${e(text)}${unread?' '+unread+' 条提醒未读。':''}</span>${tools} ${tasks}`);
   }
   document.addEventListener('click',async ev=>{
     const btn=ev.target.closest('[data-w51]');if(!btn||$('shell').inert)return;

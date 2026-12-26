@@ -40,9 +40,9 @@
   function layout(){
     const p=api().state().preferences35,choices={'':'不绑定',...api().destinations()};
     return block('当前行情库的工作区',form('layout',
-      '<div class="sr-grid">'+select('home','启动首页',{home:'市场总览',cockpit35:'交易驾驶舱'},p.home)+
+      '<div class="sr-grid">'+select('home','启动首页',{home:'今日 · 市场总览',cockpit35:'今日 · 时段待办（交易驾驶舱）'},p.home)+
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
-      line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
+      line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','今日待办优先显示风险',p.prioritize))+
       note('星标页面会显示在左侧「我的常用」。输入文字时页面快捷键不跳转。')+
       Forms62.fold('keys63','设置 Alt + 1 至 6 快捷键',
         '<div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>')+
