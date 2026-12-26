@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 from threading import Event
 
-from radar import evidence64, execution16, rights33, tape64, trading
+from radar import evidence64, execution16, market50, rights33, tape64, trading
 
 DIGESTS = {
     "daily": "2cb5bdafc18f7c690e1fdb1bcfcf4d342a6dbc73d5c42df64dd21e2ad5f4a363",
@@ -24,6 +24,42 @@ DIGESTS = {
 CODES = [str(i) for i in range(600000, 600080)] + [
     f"{i:06d}" for i in (*range(1, 81), *range(2001, 2041))
 ]
+EXTENDED_BOARDS = (dict(tech=True, growth=True), dict(tech=False, growth=False))
+
+
+def sessions(*, extended):
+    if extended:
+        start = trading.next_session(date(2025, 12, 31))
+        day = start
+        for _ in range(20):
+            day = trading.previous_session(day)
+        end = date(2026, 12, 10)
+    else:
+        day, start, end = date(2022, 1, 4), date(2023, 1, 3), date(2025, 12, 31)
+    days = []
+    while day <= end:
+        days.append(day.isoformat())
+        day = trading.next_session(day)
+    return days, days.index(start.isoformat())
+
+
+def supported(codes):
+    return sorted(code for code in codes if market50.stock(code))
+
+
+def unique_rows(rows):
+    previous = None
+    for row in rows:
+        pair = row[:2]
+        if previous is not None and previous >= pair:
+            raise ValueError(f"请检查股票与日期的顺序或重复记录 {pair}")
+        previous = pair
+        yield row
+
+
+def batches(cursor):
+    while chunk := cursor.fetchmany(8192):
+        yield from chunk
 
 
 def files(folder):
@@ -38,20 +74,29 @@ def files(folder):
         yield name, str(path)
 
 
-def source(folder):
+def source(folder, *, extended=False):
     import duckdb
 
     con = duckdb.connect(config={"threads": 2, "memory_limit": "700MB"})
     for name, path in files(folder):
         con.read_parquet(path).create_view("raw_" + name)
     q = con.execute
-    q("CREATE TEMP TABLE fixed AS SELECT unnest(?) AS stock_code", [CODES])
-    q("""CREATE TEMP TABLE featured AS
+    days, _ = sessions(extended=extended)
+    span = [date.fromisoformat(x) for x in (days[0], days[-1])]
+    codes = CODES
+    if extended:
+        codes = supported(row[0] for row in q("SELECT DISTINCT stock_code FROM raw_daily").fetchall())
+    q("CREATE TEMP TABLE fixed AS SELECT unnest(?) AS stock_code", [codes])
+    q(
+        """CREATE TEMP TABLE featured AS
          SELECT b.stock_code,CAST(b.date AS DATE) AS day,b.open,b.high,b.low,b.close,b.volume,b.amount,v.is_st
          FROM raw_daily b JOIN fixed USING(stock_code)
          LEFT JOIN raw_valuation v USING(stock_code,date)
-         WHERE b.date BETWEEN '2022-01-01' AND '2025-12-31'""")
-    q("""CREATE TEMP TABLE rights AS
+         WHERE b.date BETWEEN ? AND ?""",
+        span,
+    )
+    q(
+        """CREATE TEMP TABLE rights AS
          WITH factors AS (
            SELECT stock_code, CAST(ex_date AS DATE) d,
               lag(back_factor) OVER (PARTITION BY stock_code ORDER BY ex_date) / back_factor AS factor
@@ -63,35 +108,58 @@ def source(folder):
          )
          SELECT stock_code,d,factor,record_date,cash_dividend,bonus_shares,transfer_shares
          FROM factors FULL JOIN notices USING(stock_code,d)
-         WHERE d BETWEEN '2022-01-01' AND '2025-12-31'""")
+         WHERE d BETWEEN ? AND ?""",
+        span,
+    )
     return con
 
 
-def sample(con):
+def sample(con, *, extended=False):
     q = con.execute
-    day = date(2022, 1, 4)
-    days = []
-    while day <= date(2025, 12, 31):
-        days.append(day.isoformat())
-        day = trading.next_session(day)
+    days, start = sessions(extended=extended)
     book = tape64.Book(days)
     offset = {d: i for i, d in enumerate(days)}
-    book.start = offset["2023-01-03"]
-    prices = q("""SELECT CAST(date AS DATE),open,high,low,close,volume,amount FROM raw_index_daily
-        WHERE index_code='000300' AND date BETWEEN '2022-01-01' AND '2025-12-31' ORDER BY date""").fetchall()
+    book.start = start
+    if extended:
+        for (code,) in q("SELECT stock_code FROM fixed ORDER BY 1").fetchall():
+            book.add(code)
+    prices = q(
+        """SELECT CAST(date AS DATE),open,high,low,close,volume,amount FROM raw_index_daily
+        WHERE index_code='000300' AND date BETWEEN ? AND ? ORDER BY date""",
+        [date.fromisoformat(days[0]), date.fromisoformat(days[-1])],
+    ).fetchall()
     assert [str(x[0]) for x in prices] == days
     for i, (day, op, hi, lo, close, volume, amount) in enumerate(prices):
         book.benchmark.put(
             i, dict(date=str(day), open=op, high=hi, low=lo, close=close, volume=volume, amount=amount)
         )
+    rows = batches(q("SELECT * FROM featured ORDER BY 1,2"))
+    audit = read_bars(rows, book, offset, extended=extended)
+    read_rights(book, q, offset, audit)
+    data = dict(codes=len(book.stocks), days=len(days), calibration=tape64.CALIBRATION, audit=audit)
+    if extended:
+        counts = [
+            sum(x.state[i] == tape64.PRICE for x in book.stocks.values())
+            for i in range(start, len(days))
+        ]
+        data.update(
+            start=days[start],
+            end=days[-1],
+            signals=len(counts),
+            minimum=min(counts),
+            maximum=max(counts),
+        )
+    print(json.dumps(data), flush=True)
+    return book
+
+
+def read_bars(rows, book, offset, *, extended):
     calibration = []
     audit = Counter()
-    for c, d, op, hi, lo, close, volume, amount, st in q(
-        "SELECT * FROM featured ORDER BY 1,2"
-    ).fetchall():
+    for c, d, op, hi, lo, close, volume, amount, st in unique_rows(rows):
         day = str(d)
         line = book.add(c)
-        if not volume or not amount or st is None:
+        if not volume or not amount or st is None or volume < 0 or amount < 0:
             audit["empty"] += 1
             continue
         row = dict(
@@ -104,12 +172,19 @@ def sample(con):
             amount=amount,
             name="ST 样本" if st else "样本",
         )
-        if day < "2023-01-01":
+        if extended:
+            audit["received"] += 1
+        elif day < "2023-01-01":
             calibration.append(row)
         else:
             audit["threshold"] += int((amount >= 1e8) != (tape64.estimate(row) >= 1e8))
         line.put(offset[day], row)
-    assert dict(tape64.calibrate(calibration), through="2022-12-31") == tape64.CALIBRATION
+    if not extended:
+        assert dict(tape64.calibrate(calibration), through="2022-12-31") == tape64.CALIBRATION
+    return audit
+
+
+def read_rights(book, q, offset, audit):
     # Independently check that both published cash terms and the raw
     # ex-date adjustment imply the same reference price to one fen.
     for c, line in book.stocks.items():
@@ -125,7 +200,7 @@ def sample(con):
                 or bonus != 0
                 or transfer != 0
                 or not cash
-                or str(register) != days[i - 1]
+                or str(register) != book.days[i - 1]
                 or i in events
                 or not line.close[i - 1]
             ):
@@ -139,16 +214,9 @@ def sample(con):
         line.prepare(events, suspect)
         audit["matched"] += len(events.keys() - suspect)
         audit["unknown"] += len(suspect)
-    print(
-        json.dumps(
-            dict(codes=len(book.stocks), days=len(days), calibration=tape64.CALIBRATION, audit=audit)
-        ),
-        flush=True,
-    )
-    return book
 
 
-def evaluate(book, estimated):
+def evaluate(book, estimated, *, extended=False):
     if estimated:
         for line in book.stocks.values():
             for i in range(book.start, len(book.days)):
@@ -156,13 +224,23 @@ def evaluate(book, estimated):
     result = evidence64.evaluate(book, execution16.DEFAULT_COSTS, Event(), lambda _: None)
     result.pop("details")
     result["estimated"] = estimated
+    if extended:
+        assert not result["issues"].get("估算成交额")
+        result["boards"] = book.cfg
     print(json.dumps(result, ensure_ascii=False, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    with source(parser.parse_args().folder) as conn:
-        data = sample(conn)
-    for estimate in (False, True):
-        evaluate(data, estimate)
+    parser.add_argument("--extended", action="store_true", help="按冻结方案追加 2026 年的两组核对")
+    args = parser.parse_args()
+    with source(args.folder, extended=args.extended) as conn:
+        data = sample(conn, extended=args.extended)
+    if args.extended:
+        for boards in EXTENDED_BOARDS:
+            data.cfg = dict(boards)
+            evaluate(data, False, extended=True)
+    else:
+        for estimate in (False, True):
+            evaluate(data, estimate)
