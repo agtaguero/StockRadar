@@ -31,7 +31,7 @@ window.addEventListener('unhandledrejection',ev=>errors.push(String(ev.reason)))
 const width=()=>{for(const el of all('header,.s51-pane,.s51-tabs,#s51today,#s51cloud,#s51groups,.s51-actions,#s51guide,#homeHeat471 .tablewrap')){
   if(el.clientWidth)check(el.scrollWidth<=el.clientWidth+2,'width '+el.className+' '+el.id+' '+el.scrollWidth+'/'+el.clientWidth);
 }};
-const tab=k=>click('[data-w51="tab"][data-id="'+k+'"]');
+const tab=k=>q('[data-w51="tab"][data-id="'+k+'"]').click();
 const saveLayout=async()=>{
   await click('[data-w51=save]');
   // The editor closes only after the asynchronous preferences write succeeds.
@@ -46,9 +46,12 @@ const watch=q('#s51watch');
 watch.focus();field('#s51watch','贵州');
 RadarUI.render();
 check(document.activeElement===watch&&watch.value==='贵州'&&q('#homeHeat471').innerText.includes('贵州'),'watch focus');
-await tab('mine.position');
-await tab('activity.ideas');
+// Two clicks before the first save replies must not overwrite the other card.
+tab('mine.position');tab('activity.ideas');
+await until(()=>Workspace51.preferences().tabs.mine==='position'&&Workspace51.preferences().tabs.activity==='ideas','both tab changes persisted');
 check(!q('[data-tab51=position]').hidden&&!q('[data-tab51=ideas]').hidden,'tabs');
+const stored=(await RadarUI.call('pref35',{})).workspace51.tabs;
+check(stored.mine==='position'&&stored.activity==='ideas','read both tabs from database');
 await shot('tabs');
 await click('[data-w51=custom]');
 await click('[data-w51=preset][data-id=trade]');

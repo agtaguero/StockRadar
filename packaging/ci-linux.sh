@@ -17,7 +17,7 @@ case "${1:-test}" in
     "$python" -B tests/desktop_deb603.py
     for resolution in 1024x720 1440x960; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
-      for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 \
+      for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 exit41 \
           manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 planning50 pool50 example50 picklesson50 repeat50 dailysetup50 \
           history50 ideas50 faults50 ratings50 dense50 practice50 basket50 press50 return50 runtime50 preview50 expand50 personal50 \
           marks50 switch50 listprices50 entries50 replay23 language29 workspace51 research52 factors53 strategy54 lab55 arena56 learn57 evidence58 study59 runtime60 navigation60 clock606 menu61 firstlive61; do

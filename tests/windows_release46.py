@@ -111,11 +111,11 @@ def runner_file_owner():
 
 
 def recent_suites(tests, kind):
-    """Shared 5.0–6.0 tests, excluding older patch numbers like chart451."""
+    """Shared 5.0–6.3 tests, excluding older patch numbers like chart451."""
     return [
         module.stem
         for module in sorted(tests.glob(kind + "_*.py"))
-        if re.search(r"(?<!\d)(5[0-9]|60)$", module.stem)
+        if re.search(r"(?<!\d)(5[0-9]|6[0-3])$", module.stem)
     ]
 
 
@@ -263,6 +263,7 @@ def windows_test(folder, version, proof):
     for test in (
         "desktop_release45",
         "desktop_update46",
+        *(["desktop_clock606"] if (tests / "desktop_clock606.py").is_file() else []),
         "desktop_chart451",
         "desktop_opening461",
         "desktop_quant47",

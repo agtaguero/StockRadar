@@ -219,11 +219,13 @@
     return {layout:key,order:[...shown,...hidden],hidden,tabs:{},auto:true,assistant:true,showPins:true};
   };
   const preferences=()=>({...preset(),...state().preferences35?.workspace51});
-  let draft=null,pins=[],dragging,epoch=0;
+  let draft=null,pins=[],dragging,epoch=0,serial=0,applied=0;
   async function save(options,extra={}){
-    const token=epoch;
+    const token=epoch,request=++serial;
     const prefs=await api().call('pref35',{...extra,workspace51:options});
     if(token!==epoch)return false;
+    if(request<applied)return true;
+    applied=request;
     state().preferences35=prefs;
     api().shell();
     if($('home471'))arrange();
@@ -234,6 +236,8 @@
   }
   function customize(){
     draft=structuredClone(preferences());
+    // The layout editor does not edit card tabs. Only a preset/reset should clear them.
+    delete draft.tabs;
     pins=state().preferences35.pins.slice();
     api().modal('定制工作台','<div id="s51edit"></div>','s51-wide');
     editor();
@@ -394,8 +398,7 @@
       if(op==='explain')return window.Guide51.open('为什么最近一条提醒会触发？');
       if(op==='tab'){
         const [slot,target]=k.split('.');
-        const next={...preferences().tabs,[slot]:target};
-        await save({tabs:next});
+        await save({tabs:{[slot]:target}});
         return;
       }
       if(!$('s51edit'))return;

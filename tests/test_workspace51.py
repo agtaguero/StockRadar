@@ -28,6 +28,17 @@ class Workbench(unittest.TestCase):
         self.c.switch("demo")
         self.assertEqual(p, cockpit35.preferences(self.c.db.connection))
 
+    def test_independent_card_edits_and_explicit_reset(self):
+        self.save(tabs={"mine": "position"})
+        self.save(tabs={"activity": "ideas"})
+        stored = cockpit35.preferences(self.c.db.connection)
+        self.assertEqual(stored["workspace51"]["tabs"], {"mine": "position", "activity": "ideas"})
+        self.save(tabs={"mine": "watch"})
+        prefs = cockpit35.preferences(self.c.db.connection)
+        self.assertEqual(prefs["workspace51"]["tabs"], {"mine": "watch", "activity": "ideas"})
+        self.save(tabs={})
+        self.assertEqual(cockpit35.preferences(self.c.db.connection)["workspace51"]["tabs"], {})
+
     def test_layout_rejects_corruption(self):
         for bad in (
             dict(order=["today"] * 8),

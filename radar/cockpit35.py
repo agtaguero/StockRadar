@@ -78,7 +78,13 @@ def preferences(db):
 def save(db, x):
     p = preferences(db)
     if "workspace51" in x:
-        p["workspace51"] = {**p.get("workspace51", {}), **workspace(x["workspace51"])}
+        saved = p.get("workspace51", {})
+        changes = workspace(x["workspace51"])
+        # A single card click is a delta. A full layout or an explicit empty
+        # tabs object still replaces the choices, including on preset resets.
+        if set(changes) == {"tabs"} and changes["tabs"]:
+            changes["tabs"] = {**saved.get("tabs", {}), **changes["tabs"]}
+        p["workspace51"] = {**saved, **changes}
     if "home" in x:
         if x["home"] not in ("home", "cockpit35"):
             raise ValueError("请选择首页")

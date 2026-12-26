@@ -66,7 +66,8 @@ def check(home):
         worker = win.bridge.services.thread_map.get("backupLocal")
         assert worker is not None and not worker.is_alive()
         assert not errors and "backupLocal" not in signal and not win.isVisible(), (errors, signal)
-        assert len(dialogs) == 1 and "备份" in dialogs[0][0] and "维护" in dialogs[0][1], dialogs
+        assert len(dialogs) == 1 and "备份" in dialogs[0][0], dialogs
+        assert dialogs[0][1] == "程序正在退出，已停止接收请求", dialogs
         assert len(results) == 1 and maintenance._matches(results[0]), results
         with closing(sqlite3.connect(results[0])) as db:
             assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
