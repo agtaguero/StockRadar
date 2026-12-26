@@ -1,5 +1,6 @@
 """Watchlist and position refresh. Only the owner thread writes to SQLite."""
 
+import hashlib
 import re
 from threading import Event
 
@@ -21,7 +22,7 @@ from .core import tick_bar
 
 JOB = "refresh30"
 JOBS = {JOB}
-OPERATIONS = {"quality30", JOB, "retryRefresh30", "stopRefresh30"} | schedule31.OPERATIONS
+OPERATIONS = {"quality30", JOB, "repair63", "retryRefresh30", "stopRefresh30"} | schedule31.OPERATIONS
 INTERVAL = 0.65
 _WRITE_ERROR = "更新中断，记录未能完整保存，请检查磁盘空间和写入权限后重新打开行情库"
 _ORDER = ("quote", "bars", "stock", "value", "report")
@@ -161,6 +162,18 @@ def _plan(core, scope, retry):
             raise _EmptyPlan("当前范围内没有可重试的项目")
         raise _EmptyPlan("所选范围暂无可更新的沪深股票")
     return scope, tasks
+
+
+def _repair_plan(check):
+    """Never let a changed watchlist silently enlarge an approved repair."""
+    tasks = [
+        (row["code"], item["kind"])
+        for row in check["rows"]
+        for item in row["items"]
+        if item["status"] in ("missing", "stale", "partial")
+    ]
+    plan = check["scope"], check["target"], check["reportTarget"], tasks
+    return tasks, hashlib.sha256(repr(plan).encode()).hexdigest()
 
 
 def _member(db, scope, code):
@@ -458,10 +471,13 @@ class Desk:
             return schedule31.snapshot(self)
         if op == "quality30":
             result = quality30.snapshot(core, scope)
+            tasks, reference = _repair_plan(result)
             runs, run = _history(db, x.get("id"))
             busy = JOB in b.jobs and self.owner is core.db
             return dict(
                 result,
+                repairCount=len(tasks),
+                repairPlan=reference,
                 runs=runs,
                 run=run,
                 busy=busy,
@@ -475,12 +491,16 @@ class Desk:
                 b.jobs[JOB].set()
                 self.progress = "正在停止，保留已完成项目"
             return dict(jobs=list(b.jobs), id=self.key)
-        if op not in (JOB, "retryRefresh30") or core.mode != "live":
+        if op not in (JOB, "retryRefresh30", "repair63") or core.mode != "live":
             raise ValueError("请切换到联网行情库后手动更新")
+        if op == "repair63":
+            if x.get("confirm") is not True or not isinstance(x.get("plan"), str):
+                raise ValueError("请先检查范围并确认联网修复")
+            return self._start(scope, None, timing.now(), repair=x["plan"])
         retry = _id(x.get("id")) if op == "retryRefresh30" else None
         return self._start(scope, retry, timing.now())
 
-    def _start(self, scope, retry, clock, *, automatic=False, allow_retry=False):
+    def _start(self, scope, retry, clock, *, automatic=False, allow_retry=False, repair=None):
         from .services import BLOCKING
 
         b = self.b
@@ -501,7 +521,14 @@ class Desk:
             }
         ).intersection(b.jobs):
             raise ValueError("请等待当前行情更新或研究任务结束")
-        scope, tasks = _plan(core, scope, retry)
+        if repair is None:
+            scope, tasks = _plan(core, scope, retry)
+        else:
+            tasks, reference = _repair_plan(quality30.snapshot(core, scope, clock=clock))
+            if reference != repair:
+                raise ValueError("待修复的项目已变化，请重新检查后再修复")
+            if not tasks:
+                raise _EmptyPlan("当前范围内没有需要修复的项目")
         target = center17.latest(clock)
         with db:
             key = db.execute(

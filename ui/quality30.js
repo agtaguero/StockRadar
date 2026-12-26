@@ -21,17 +21,15 @@
   let state;
   window.resetQuality30=()=>{
     state={data:null,scope:'all',jobScope:'',view:'check',id:null,code:'',check:filters(),log:filters(),
-      loading:false,serial:0,busy:false,pending:false,stopping:false,progress:'',note:'',error:''};
+      loading:false,serial:0,busy:false,pending:false,stopping:false,progress:'',note:'',error:'',expanded:false};
   };
   window.resetQuality30();
 
   function controls(s){
     const d=s.data, demo=!ui().live()||d?.demo;
-    const update=s.busy?action('stop',s.stopping?'正在停止…':'停止更新','danger','',s.pending||s.stopping):
-      s.view==='check'?action('start',ui().icon('refresh',15)+'一键更新'+(d?' · '+d.total+' 只':''),
-        'primary','',demo||!d?.total||s.loading||s.pending):'';
+    const update=s.busy?action('stop',s.stopping?'正在停止…':'停止更新','danger','',s.pending||s.stopping):'';
     const info=demo?'示例库仅供查看合成数据，切换到联网行情后可手动更新。':
-      '仅发送证券查询参数，失败保留缓存。列表筛选不改变更新范围。';
+      '检查只读本机资料。修复时向公开来源查询相关股票代码，失败保留缓存。';
     const scope=s.jobScope?`<b>${scopes[s.jobScope]}</b>`:'';
     return `<div class="q30-row">
       ${tabs('view',{check:'本地检查',log:'更新记录'},s.view)}
@@ -41,12 +39,31 @@
     </div>
     <div class="q30-row q30-caption"><small>${info}</small><div class="grow"></div>
       ${action('calendar',ui().icon('calendar31',15)+'覆盖日历','link')}
-      ${action('schedule',ui().icon('schedule31',15)+'自动维护','link')}</div>
+      ${action('schedule',ui().icon('schedule31',15)+'自动更新','link')}</div>
     ${s.error?`<div role="alert" class="q30-alert gold">${esc(s.error)}</div>`:''}
     ${s.busy?`<div class="q30-row q30-alert">${scope}<b id="q30Progress" role="status">${esc(s.progress||'正在准备更新…')}</b>
       <div class="grow"></div><small>${s.stopping?'等待当前请求结束，保留已写入的数据。':'任务在后台运行，可切换页面。'}</small></div>`:
       s.note&&s.view==='check'?`<div class="q30-row q30-alert" role="status">${scope}${esc(s.note)}
       <div class="grow"></div>${action('latest','查看本次结果','link')}</div>`:''}`;
+  }
+
+  function summary(s){
+    const d=s.data,c=d.counts,n=d.repairCount,available=d.total*5-c.suspended;
+    const title=n?'有 '+n+' 项需要处理':!available?'暂无可核对项目':d.verified?'正常':'交易日历待核验';
+    const off=d.demo||s.loading||s.busy||s.pending;
+    const detail=n?'其中 '+d.issues+' 只需要补资料。只修复有问题的项目。':'已核对报价、日线、资金、估值和财报。';
+    return `<section class="panel summary63">
+      <div class="q30-row"><div class="grow">
+        <h2 role="status" class="${n||!available||!d.verified?'gold':'good'}">${title}</h2>
+        <p>${scopes[s.scope]} · ${d.total} 只　${detail}</p></div>
+        ${n?action('repair',ui().icon('refresh',15)+'一键修复','primary','',off):''}
+      </div>
+      ${n?`<div class="q30-row counts63">${['missing','stale','partial'].filter(k=>c[k]).map(k=>marker(k,{[k]:quality[k]+' '+c[k]+' 项'})).join('')}</div>`:''}
+      <div class="q30-row"><small>收盘核对至 ${esc(d.target)}${d.verified?'':' · 日历估算'}
+        ${c.suspended?' · 停牌等 '+c.suspended+' 项已排除':''} · 检查于 ${esc(d.checked)} 北京时间</small>
+        <div class="grow"></div><button type="button" class="link" data-q30="details" aria-controls="checks63" aria-expanded="${s.expanded}">${s.expanded?'收起明细':'查看明细'}${ui().icon('down',14)}</button>
+      </div>
+    </section>`;
   }
 
   function coverage(label,ok,total,main=false){
@@ -186,15 +203,19 @@
     const top=controls(s),d=s.data;
     if(!d)return top+(s.error?'':'<div class="empty">正在检查本地数据…</div>');
     if(s.view==='log')return top+log(s);
+    const full=action('start','联网更新全部 · '+d.total+' 只','btn','',d.demo||!d.total||s.busy||s.loading||s.pending);
     if(!d.total)return top+`<section class="panel empty">
       <h2>${scopes[s.scope]}范围内暂无可检查的股票</h2>
       <p>仅检查沪深 A 股，已排除黑名单 ${d.blocked} 只。请先添加自选或录入持仓。</p>
-      <div class="q30-row">${action('go','我的自选','btn','star')}${action('go','持仓管理','btn','wallet')}</div>
+      <div class="q30-row">${action('go','我的自选','btn','star')}${action('go','持仓管理','btn','wallet')}${full}</div>
     </section>`;
     const {count,html,details}=checks(s);
-    return top+overview(d)+`<div class="q30-grid">
+    return top+summary(s)+`<section id="checks63" ${s.expanded?'':'hidden'}>
+      <div class="q30-row"><small>完整更新会联网核对整个范围，包含正常项。明细筛选不改变更新和修复范围。</small>
+        <div class="grow"></div>${full}</div>
+      ${overview(d)}<div class="q30-grid">
       <section class="panel">${filterBar(s.check,false,count)}<div id="q30Rows">${html}</div></section>
-      <section class="panel" id="q30Detail" ${details?'':'hidden'}>${details||''}</section></div>`;
+      <section class="panel" id="q30Detail" ${details?'':'hidden'}>${details||''}</section></div></section>`;
   }
   function drawRows(){
     const list=$('q30Rows');
@@ -234,8 +255,10 @@
     if(stop?(!s.busy||s.stopping):(!s.data||s.busy||s.loading))return;
     const r=s.data?.run;
     if(!stop&&(retry?!r||r.state==='running'||!(r.missing+r.failed+r.skipped):!s.data.total))return;
-    const op=stop?'stopRefresh30':retry?'retryRefresh30':'refresh30';
-    const args=stop?{}:retry?{id:r.id}:{scope:s.scope};
+    const repair=key==='repair';
+    if(repair&&!s.data.repairCount)return;
+    const op=stop?'stopRefresh30':retry?'retryRefresh30':repair?'repair63':'refresh30';
+    const args=stop?{}:retry?{id:r.id}:repair?{scope:s.scope,plan:s.data.repairPlan,confirm:true}:{scope:s.scope};
     s.pending=true;s.error='';s.note='';
     if(stop)s.stopping=true;
     else Object.assign(s,{id:null,busy:true,jobScope:retry?r.scope:s.scope,log:filters(),progress:'正在准备更新…'});
@@ -261,7 +284,8 @@
     }else if(p.code||Object.hasOwn(scopes,p.scope)){
       const scope=Object.hasOwn(scopes,p.scope)?p.scope:'all';
       Object.assign(s,{scope,view:'check',check:{...filters(),query:p.code||''},code:p.code||'',id:null,data:null});
-    }
+    }else s.view='check';
+    if(p.code)s.expanded=true;
     load(s);
   };
   window.receiveQuality30=msg=>{
@@ -282,7 +306,13 @@
     if(!el||el.disabled)return;
     const {q30:key,val:v}=el.dataset,s=state;
     switch(key){
-      case 'start':case 'retry':case 'stop':return task(s,key);
+      case 'start':case 'retry':case 'stop':case 'repair':return task(s,key);
+      case 'details':
+        s.expanded=!s.expanded;
+        $('checks63').hidden=!s.expanded;
+        el.setAttribute('aria-expanded',String(s.expanded));
+        el.firstChild.nodeValue=s.expanded?'收起明细':'查看明细';
+        return;
       case 'reload':return load(s);
       case 'calendar':return ui().navigate('calendar31',{scope:s.scope});
       case 'schedule':return ui().navigate('schedule31');

@@ -47,7 +47,7 @@ SCRIPT = r"""
   const original=RadarUI.call;
   const calls=[];
   RadarUI.call=(op,args={})=>{
-    if(['refresh30','retryRefresh30','stopRefresh30'].includes(op))calls.push([op,args]);
+    if(['refresh30','retryRefresh30','stopRefresh30','repair63'].includes(op))calls.push([op,args]);
     return original(op,args);
   };
   await nav('star');
@@ -60,6 +60,9 @@ SCRIPT = r"""
   check(q('[data-q30=scope].on').dataset.val==='positions','positions scope');
   await act('scope','all');
   await until(()=>q('.q30-matrix'));
+  check(q('#checks63').hidden&&!q('#checks63').clientHeight,'details initially hidden');
+  check(!q('[data-q30=repair]')||q('[data-q30=repair]').disabled,'demo repair disabled');
+  await act('details');
   check(q('[data-q30=start]').disabled&&body().includes('示例数据'),'demo lock');
   q('[data-q30=start]').click();
   check(!calls.length,'unexpected automatic refresh');
@@ -84,10 +87,15 @@ SCRIPT = r"""
   await mode('live');
   await nav('quality30');
   await until(()=>q('#quality30View .empty h2'));
+  check(!q('.summary63')&&!q('[data-q30=repair]'),'empty library is not healthy');
   check(q('[data-q30=start]').disabled&&!body().includes('贵州'),'empty live pool');
   await shot('seed');
   await act('reload');
   await until(()=>q('.q30-matrix'));
+  check(q('.summary63 h2').innerText==='有 10 项需要处理','counts separate items');
+  check(q('#checks63').hidden&&!calls.length,'local check only');
+  await shot('repair63');
+  await act('details');
   check(q('#q30Count').innerText==='2 只'&&!body().includes('600036'),'deduplicate and exclude');
   check(body().includes('缺失 10 项')&&body().includes('待补日期'),'missing data');
   await shot('quality30-missing');
@@ -105,8 +113,10 @@ SCRIPT = r"""
   await act('view','check');
   await act('scope','watch');
   await until(()=>ready()&&q('#q30Count')?.innerText==='1 只');
-  await act('start');
+  await act('repair');
+  check(calls.at(-1)[0]==='repair63'&&calls.at(-1)[1].confirm,'explicit repair');
   await until(()=>ready()&&q('[data-q30=latest]')&&body().includes('成功 1'));
+  check(q('.summary63 h2').innerText==='有 4 项需要处理','recheck after failure');
   check(body().includes('待核查')&&body().includes('离线样本'),'saved data');
   await act('latest');
   await until(()=>q('#q30Run')?.value==='2');
@@ -140,6 +150,8 @@ SCRIPT = r"""
   await shot('extra');
   await act('view','check');await act('reload');
   await until(()=>ready()&&q('.q30-pager'));
+  check(q('.summary63 h2').innerText==='有 65 项需要处理','exclude suspensions');
+  await act('details');
   check(body().includes('停牌等 4 项')&&body().includes('1 / 66 项正常'),'suspension denominator');
   await act('page','2');
   check(document.querySelectorAll('.q30-matrix tbody tr').length===4,'pagination');
@@ -155,8 +167,10 @@ SCRIPT = r"""
   check(q('.q30-item').innerText.includes('PB'),'selected issue first');
   q('main').scrollTop=0;
   await shot('quality30-issues');
+  const plan=calls[2][1].plan;
+  check(/^[0-9a-f]{64}$/.test(plan),'local plan reference only');
   check(JSON.stringify(calls)===JSON.stringify([
-    ['refresh30',{scope:'all'}],['stopRefresh30',{}],['refresh30',{scope:'watch'}],
+    ['refresh30',{scope:'all'}],['stopRefresh30',{}],['repair63',{scope:'watch',plan,confirm:true}],
     ['retryRefresh30',{id:2}],['refresh30',{scope:'positions'}]
   ]),'unexpected update arguments');
   window.outcome='OK';

@@ -153,6 +153,50 @@ class Refresh30(TestCase):
             self.desk.request("refresh30", {})
         self.bridge.hub.run.assert_not_called()
 
+    def test_repair_checks_scope_and_targets_only_the_shown_items(self):
+        self.core.db.watch(CODE, "自选")
+        view = self.page()
+        self.assertEqual(view["repairCount"], 5)
+        request = dict(scope="all", confirm=True, plan=view["repairPlan"])
+        for changed in (dict(confirm=1), dict(plan=""), dict(scope="watch")):
+            with self.assertRaises(ValueError):
+                self.desk.request("repair63", request | changed)
+        self.core.db.watch("000001", "自选")
+        with self.assertRaisesRegex(ValueError, "项目已变化"):
+            self.desk.request("repair63", request)
+        self.bridge.hub.run.assert_not_called()
+        self.assertIsNone(self.page()["run"])
+        self.core.db.watch("000001", "黑名单")
+
+        def partial(code, kind, target, token):
+            return [] if kind == "stock" else sample(code, kind, target, token)
+
+        first = self.collect(partial, op="repair63", **request)
+        self.assertEqual(first["missing"], 1)
+        view = self.page()
+        self.assertEqual(view["repairCount"], 1)
+        with self.assertRaisesRegex(ValueError, "项目已变化"):
+            self.desk.request("repair63", request)
+        fetch = Mock(side_effect=sample)
+        second = self.collect(fetch, op="repair63", confirm=True, plan=view["repairPlan"])
+        fetch.assert_called_once_with(CODE, "stock", DAY, self.token)
+        self.assertEqual((len(second["items"]), second["ok"]), (1, 1))
+        view = self.page()
+        self.assertEqual(view["repairCount"], 0)
+        with self.assertRaisesRegex(ValueError, "没有需要修复"):
+            self.desk.request("repair63", dict(confirm=True, plan=view["repairPlan"]))
+        self.core.switch("demo")
+        with self.assertRaisesRegex(ValueError, "联网行情库"):
+            self.desk.request("repair63", request)
+
+    def test_repair_excludes_suspensions_but_counts_partial_and_stale_separately(self):
+        items = zip(("quote", "bars", "stock", "report"), ("stale", "suspended", "ok", "partial"))
+        row = dict(code=CODE, items=[dict(kind=k, status=v) for k, v in items])
+        view = dict(scope="watch", target=DAY, reportTarget="2025-09-30", rows=[row])
+        tasks, key = refresh30._repair_plan(view)
+        self.assertEqual(tasks, [(CODE, "quote"), (CODE, "report")])
+        self.assertNotEqual(key, refresh30._repair_plan(view | dict(target="2026-03-30"))[1])
+
     def test_public_queries_real_parsers_owner_thread_and_archives(self):
         self.core.db.watch(CODE, "重点关注", "本地样例备注")
         self.core.db.position(CODE, 321.24, 875432)

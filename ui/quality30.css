@@ -104,3 +104,12 @@
   .q30-source {font-size:11px}
   #q30Rows .q30-results :is(td,th) {padding:6px; font-size:12px}
 }
+
+.summary63 {padding:var(--q30-pad);display:grid;gap:12px;background:linear-gradient(110deg,#182e4d,var(--panel) 65%)}
+#quality30View .summary63 h2 {font-size:20px}
+.summary63 h2.good {color:#48d5b0}
+.summary63 p {color:#bfd0e6;margin:7px 0 0;font-size:13px;line-height:1.65}
+.summary63 [aria-expanded=true] svg {transform:rotate(180deg)}
+.summary63 .q30-mark {font-size:13px;justify-content:center;min-width:80px}
+#checks63:not([hidden]) {display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+#checks63[hidden] {display:none}
