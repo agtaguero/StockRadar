@@ -15,9 +15,16 @@
 | 等待时间 | 6.6.0 的五日限流检查在第二天停止。6.6.1 在 Linux 源码版与 Wine 中的 Windows 安装版各回放五日（8 倍速）。每端 10 次重试均满足 180 秒或 90 秒的等待要求。另在 Linux 按正常速度运行 6 小时，超时后收到的买入判断未成交。 |
 | 公开下载 | [草稿附件及原生安装](#native661)验证后公开。通过普通下载地址匿名取回全部 10 项，共 608,947,395 字节。核对文件大小、SHA-256、两份清单和 5 份文件签名。两端图文手册均可单独下载。Windows 有项目签名，未使用 Microsoft Authenticode 签名。 |
 | 内置更新 | 6.0.5 更新模块成功读取两端清单和程序文件。另在 Linux 和 Wine 各运行 6.3.0、6.6.0、6.6.1 三版程序的 `--check-updates`。前两版提示更新，本版提示没有更高版本，六次核对的目标版本、提交和签名一致。 |
-| 持续复验 | 发布时自动触发[使用公开附件的原生 Windows 安装与升级](https://github.com/agtaguero/StockRadar/actions/runs/51986145118)。主分支的单测、桌面操作、构建和资料升级见[持续检查](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml)。 |
+| Windows 公开版 | [原生 Windows Server 2025 复验](https://github.com/agtaguero/StockRadar/actions/runs/51986145118/job/160733569272)通过。使用公开附件运行安装版和 ZIP，验证 6.0.0 资料升级。89 个模块共 756 项，755 项通过、1 项按平台跳过，与[草稿试装](#native661)一致。 |
+| 主分支 | [d45c803 的四项检查](https://github.com/agtaguero/StockRadar/actions/runs/51986656300)通过。Linux 单测 1,734 项、传输测试 2 项，另有桌面操作、构建与 16 组跨进程恢复。Windows 源码测试共 1,723 项，其中 23 项按平台跳过。后续状态见[持续检查](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml)。 |
 
 使用五日实验前，注意加密资料库自动锁定会暂停授权。历史检验的局限见[固定样本结论](#qa64)和[扩大范围后的数据缺口](#coverage66)。模拟操作不连接券商，使用预设答复的测试也不衡量模型选股能力。
+
+### 归档文件与仓库的复核
+
+- 6.6.0 和 6.6.1 的源码包分别包含 884 和 885 个文件，与各自版本标签逐一比对，路径、数量与内容全部一致。每版 Linux 免安装包内 495 个文件与链接和 DEB 中的应用目录一致。桌面入口、安装更新程序等 6 份系统文件与仓库一致。
+- 逐版核对 Linux 的 275 份界面和文档文件，以及 Windows ZIP 中的 504 份 Python、界面和文档文件，均与标签一致。Linux 内置离线手册，单独下载的 PDF 在签名清单中。Windows PDF 与 ZIP 内手册逐字节相同。
+- 从 4.5.1 到 6.6.1，按 [Releases](https://github.com/agtaguero/StockRadar/releases) 里的 15 个正式版逐一下载校验包，共 64,089 字节。核对两个平台的 30 份签名清单、版本标签和公开清单文件的摘要。清单内 90 份文件的长度与 SHA-256 均与 GitHub 附件记录相符。旧版本未逐个重新下载安装包。更早的 4.5.0 使用[单独的验证记录](plan-4.5.md#archive450)。
 
 <a id="release66"></a>
 
