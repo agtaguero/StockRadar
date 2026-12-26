@@ -3,6 +3,8 @@
 Eight rounds for CI. Set SR_NAV_ROUNDS=200 for a longer comparison. With
 SR_NAV_IDLE_MS=650 the user pauses before the next action. Idle time is not
 included in results. Times end at a frame callback before presentation.
+On Linux, SR_NAV_RSS=1 also samples the application and renderer separately
+after each timed round. The two RSS readings can include shared pages.
 """
 
 import json
@@ -122,6 +124,31 @@ def summarize(rows):
     return result
 
 
+def rss_mib(pid):
+    """Read just the resident set size for one of this test's own processes."""
+    if pid > 0:
+        with Path(f"/proc/{pid}/status").open(encoding="utf-8", errors="replace") as status:
+            for line in status:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024
+    raise RuntimeError("RSS sample unavailable")
+
+
+def memory_summary(values):
+    count = len(values)
+    blocks = min(count, 5)
+    return {
+        "n": count,
+        "min": round(min(values), 1),
+        "max": round(max(values), 1),
+        "p95": round(sorted(values)[math.ceil(0.95 * count) - 1], 1),
+        "medians": [
+            round(median(values[i * count // blocks : (i + 1) * count // blocks]), 1)
+            for i in range(blocks)
+        ],
+    }
+
+
 def main():
     rounds = int(os.getenv("SR_NAV_ROUNDS", "8"))
     if not 2 <= rounds <= 500:
@@ -129,12 +156,22 @@ def main():
     dwell = int(os.getenv("SR_NAV_IDLE_MS", "0"))
     if not 0 <= dwell <= 3000:
         raise ValueError("SR_NAV_IDLE_MS must be in [0, 3000]")
-    samples = []
+    trace = os.getenv("SR_NAV_RSS") == "1"
+    if trace and sys.platform != "linux":
+        raise ValueError("SR_NAV_RSS requires Linux /proc")
+    samples, host, renderer = [], [], []
     original = LocalPage.javaScriptConsoleMessage
 
     def collect(page, level, message, *args):
         if message.startswith("navigation60 "):
             samples.append(json.loads(message.removeprefix("navigation60 ")))
+            if trace:
+                try:
+                    host.append(rss_mib(os.getpid()))
+                    renderer.append(rss_mib(page.renderProcessPid()))
+                except (OSError, RuntimeError, ValueError):
+                    # Report unavailable samples after leaving the Qt callback.
+                    pass
         else:
             original(page, level, message, *args)
 
@@ -147,7 +184,11 @@ def main():
             timeout=90000 + rounds * (5000 + 6 * dwell),
         )
     assert len(samples) == rounds
-    print(json.dumps({"idleMs": dwell, **summarize(samples)}))
+    report = {"idleMs": dwell, **summarize(samples)}
+    if trace:
+        assert len(host) == len(renderer) == rounds, "incomplete RSS samples"
+        report["rssMiB"] = {"host": memory_summary(host), "renderer": memory_summary(renderer)}
+    print(json.dumps(report))
 
 
 if __name__ == "__main__":
