@@ -120,6 +120,7 @@
 <details>
 <summary>查看历次方案与性能实测</summary>
 
+- [6.6.1 云端模拟的最短等待](docs/plan-6.6.md#v661)
 - [6.3.1 至 6.6 迭代计划](docs/plan-6.6.md#continue) · [分阶段验收](docs/checks-6.6.md) · [2026 年扩大样本检验](docs/checks-6.6.md#coverage66) · [日常响应实测](docs/checks-6.6.md#timings66) · [原生 Windows 对照](docs/checks-6.6.md#paired66) · [逐日复算](docs/checks-6.6.md#recount66)
 - [6.0.6 至 6.3 简化计划](docs/plan-6.3.md) · [接续开发与交付](docs/plan-6.3.md#relay) · [选股、回测与模拟](docs/plan-6.3.md#v62) · [设置与数据](docs/plan-6.3.md#v63)
 - [5.1 至 6.0 界面方案](docs/plan-6.0.md) · [流畅性实测](docs/performance-6.0.md) · [Windows 个股切换与高分屏 K 线](docs/performance-6.0.md#perf601) · [分时图优化](docs/performance-6.0.md#perf602)
