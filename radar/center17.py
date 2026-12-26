@@ -21,10 +21,15 @@ def read(db, key, default=None):
 
 def write(db, key, value):
     with db:
-        db.execute(
-            "INSERT OR REPLACE INTO prefs17 VALUES(?,?)",
-            (key, json.dumps(value, ensure_ascii=False, allow_nan=False)),
-        )
+        stage(db, key, value)
+
+
+def stage(db, key, value):
+    """Write within the caller's transaction without committing unrelated changes."""
+    db.execute(
+        "INSERT OR REPLACE INTO prefs17 VALUES(?,?)",
+        (key, json.dumps(value, ensure_ascii=False, allow_nan=False)),
+    )
 
 
 def latest(clock):

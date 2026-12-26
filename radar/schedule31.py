@@ -48,11 +48,15 @@ def settings(db):
 
 
 def save(db, x):
-    prefs = _validate(x)
     with db:
-        if not prefs["autoRetry"] or prefs["scope"] != settings(db)["scope"]:
-            db.execute("UPDATE schedule31 SET allow_retry=0, retry_at='' WHERE allow_retry=1")
-        center17.write(db, "schedule31", prefs)
+        stage(db, x)
+
+
+def stage(db, x):
+    prefs = _validate(x)
+    if not prefs["autoRetry"] or prefs["scope"] != settings(db)["scope"]:
+        db.execute("UPDATE schedule31 SET allow_retry=0, retry_at='' WHERE allow_retry=1")
+    center17.stage(db, "schedule31", prefs)
 
 
 def alert_count(db):
@@ -198,6 +202,8 @@ def busy(b):
 
 
 def snapshot(desk):
+    from . import updates63
+
     b = desk.b
     core = b.core
     db = core.db.connection
@@ -214,6 +220,7 @@ def snapshot(desk):
     running = desk.key is not None and desk.owner is core.db
     return dict(
         **prefs,
+        updates=updates63.preview(core, prefs),
         mode=core.mode,
         total=total,
         counts=counts,

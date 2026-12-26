@@ -88,7 +88,7 @@ OPERATIONS = (
     | manual41.OPERATIONS
     | profile40.OPERATIONS
     | cockpit35.OPERATIONS
-    | {"stopScreen26", "history30"}
+    | {"stopScreen26", "history30", "saveUpdates63"}
     | set.union(*(m.OPERATIONS for m in DESKS))
 )
 JOBS = {SCREEN} | set.union(*(m.JOBS for m in DESKS))
@@ -190,6 +190,12 @@ class Desk:
         c = b.core
         if not isinstance(x, dict):
             raise ValueError("请核对参数")
+        if op == "saveUpdates63":
+            from . import schedule31, updates63
+
+            updates63.save(self.desks[collector41], x)
+            b.send(scheduleChanged31=True, scheduleAlerts31=schedule31.alert_count(c.db))
+            return schedule31.snapshot(self.desks[refresh30])
         if op in strategy54.OPERATIONS:
             return strategy54.request(c, op, x)
         if op in pool32.OPERATIONS:
