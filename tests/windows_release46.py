@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASES = "https://github.com/" + REPO + "/releases/download/v"
 BASELINE = "4.5.1"
 DAILY_BASELINE = "6.3.0"
+# Larger first windows can be silently clamped by the hosted desktop.
+DAILY_VIEWPORT = (1024, 720)
 
 
 def fetch(version, folder, proof=None, *, only=None):
@@ -194,8 +196,8 @@ def compare_daily(folder, tests, portable, version, run):
             timeout=300,
             overrides=dict(
                 STOCKRADAR_HOME=str(home),
-                SR_TEST_WIDTH="1366",
-                SR_TEST_HEIGHT="768",
+                SR_TEST_WIDTH=str(DAILY_VIEWPORT[0]),
+                SR_TEST_HEIGHT=str(DAILY_VIEWPORT[1]),
                 SR_TEST_SCALE="1",
                 QT_SCALE_FACTOR="1",
                 SR_DAILY_ROUNDS="60",
@@ -209,7 +211,7 @@ def compare_daily(folder, tests, portable, version, run):
             item["version"] == target
             and item["platform"] == "Windows"
             and item["rounds"] == 60
-            and item["viewport"] == [1366, 768]
+            and item["viewport"] == list(DAILY_VIEWPORT)
             and item["scale"] == 1,
             "窗口版本、视口或采样数不符",
         )

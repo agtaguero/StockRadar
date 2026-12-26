@@ -101,11 +101,14 @@ class Publication(unittest.TestCase):
             def run(program, *args, overrides, **kw):
                 home = Path(overrides["STOCKRADAR_HOME"])
                 self.assertTrue(home.is_dir() and home not in homes)
+                self.assertEqual(
+                    (overrides["SR_TEST_WIDTH"], overrides["SR_TEST_HEIGHT"]), ("1024", "720")
+                )
                 homes.add(home)
                 target = "6.6.0" if program.is_relative_to(folder / "new") else "6.3.0"
                 versions.append(target)
                 return json.dumps(
-                    dict(platform="Windows", version=target, rounds=60, viewport=[1366, 768], scale=1)
+                    dict(platform="Windows", version=target, rounds=60, viewport=[1024, 720], scale=1)
                 )
 
             windows.compare_daily(folder, folder, folder / "new", "6.6.0", run)
@@ -114,6 +117,15 @@ class Publication(unittest.TestCase):
             another.mkdir()
             with self.assertRaisesRegex(ValueError, "缺少窗口测量"):
                 windows.compare_daily(another, folder, folder / "new", "6.6.0", lambda *a, **k: "")
+            clamped = folder / "clamped"
+            clamped.mkdir()
+
+            def limited(*args, **kwargs):
+                report = json.loads(run(*args, **kwargs))
+                return json.dumps(report | dict(viewport=[1028, 749]))
+
+            with self.assertRaisesRegex(ValueError, "视口"):
+                windows.compare_daily(clamped, folder, folder / "new", "6.6.0", limited)
 
     def test_public_links_and_channel(self):
         # A development milestone must link to the most recently shipped packages.

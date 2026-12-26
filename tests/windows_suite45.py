@@ -34,7 +34,10 @@ def full_temporary_path():
 
 def desktop_samples(base):
     """Use separate native windows after the hosted source suite, never in an installed app."""
-    env = dict(os.environ, SR_TEST_WIDTH="1366", SR_TEST_HEIGHT="768", SR_DAILY_ROUNDS="20")
+    from windows_release46 import DAILY_VIEWPORT
+
+    width, height = DAILY_VIEWPORT
+    env = dict(os.environ, SR_TEST_WIDTH=str(width), SR_TEST_HEIGHT=str(height), SR_DAILY_ROUNDS="20")
     # The unit tests use offscreen Qt. Measure the hosted Windows desktop separately.
     env["QT_QPA_PLATFORM"] = "windows"
     env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)

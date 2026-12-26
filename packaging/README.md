@@ -212,7 +212,7 @@ python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.6.0/StockRadar-6.6
 
 从 6.0.6 起，工作流同时在 Windows 上用 `tests/windows_suite45.py --source` 运行共享的离线测试，源码来自当前提交，依赖取自 `packaging/windows/lock.json`，不代替发行包的安装检查。
 
-6.6.0 交付时补入两项持续检查。Linux 的 `desktop` 任务使用 Qt 离屏窗口，GitHub 托管的全量 Windows 源码套件通过后另外打开原生窗口。两端在新进程中各运行以下两个脚本，窗口为 1366×768，使用临时资料库。
+6.6.0 交付时补入两项持续检查。Linux 的 `desktop` 任务使用 Qt 离屏窗口，GitHub 托管的全量 Windows 源码套件通过后另外打开原生窗口。两端在新进程中各运行以下两个脚本，使用临时资料库。Linux 使用 1366×768，Windows 采用托管显示器能完整容纳的 1024×720。
 
 - `tests/daily_performance65.py` 设置 `SR_DAILY_ROUNDS=20`。三次预热后连续测 20 轮，记录打开推荐、复盘、行情和切换量价、估值列的布局时间和下一帧回调时间。
 - `tests/window_scale64.py --quick --trace` 在 320 只、64 日的检验过程中录入，检查焦点、行选择、勾选、取消和结果持久化。用 `--short` 代替 `--quick` 可检查 5,000 只、64 日。两者都去掉则测 5,000 只、250 日。
