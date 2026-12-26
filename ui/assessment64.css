@@ -1,0 +1,45 @@
+.score64,.periods64>div,.parameters64{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
+.score64{
+  background:none;border:0;color:var(--muted);text-align:left;font-size:12px;
+  min-height:30px;padding:0;line-height:1.55;
+}
+.score64 b {display:inline-flex;align-items:center;color:var(--blue);font-weight:550;}
+.score64 span{white-space:nowrap;}
+.score64 small,.periods64 small{color:var(--muted);font-size:11px;}
+.score64:hover b{text-decoration:underline;}
+.audit64,.results64,.controls64{min-width:0;}
+.audit64 .sr-block{gap:12px;}
+.audit64 summary{cursor:pointer;font-weight:550;color:var(--blue);padding:6px 0;}
+.controls64,.results64,.periods64{display:grid;gap:10px;}
+.parameters64 {align-items:end;column-gap:14px;}
+.parameters64 .sr-field{flex:none;min-width:0;}
+.controls64 input[type=number]{width:122px;}
+.controls64 input[type=date]{width:164px;}
+.controls64 select{min-width:162px;}
+.costs64 .parameters64{padding:5px 0 8px;}
+.costs64 input[type=number]{width:113px;}
+.audit64 .how64 p{color:var(--muted);font-size:13px;line-height:1.85;}
+.periods64 b{font-size:13px;margin-right:6px;}
+.periods64 button{min-height:32px;line-height:1.5;font-size:13px;border-radius:7px;padding:5px 10px;background:var(--in);border:1px solid var(--line);}
+.periods64 button[aria-pressed=true],.periods64 button:hover{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--in));}
+.poor64,.few64{color:var(--gold);}
+.poor64{font-weight:650;}
+.ahead64{color:var(--txt);}
+.plain64{color:var(--muted);}
+.ledger64{display:grid;gap:2px;min-width:0;}
+.ledger64>div:first-child,.ledger64 details>summary{display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:6px;text-align:right;padding:8px;font-size:13px;border-bottom:1px solid var(--line);}
+.ledger64>div:first-child{color:var(--muted);font-size:12px;}
+.ledger64 span:first-child{text-align:left;}
+.ledger64 summary>span:first-child::before{content:"▸ ";color:var(--muted);}
+.ledger64 [open] summary>span:first-child::before{content:"▾ ";}
+.ledger64 details{min-width:0;}
+.ledger64 details[open]{background:var(--in);padding-bottom:8px;}
+.ledger64 details .sr-hint{display:block;margin:9px;}
+.ledger64 details table{font-size:12px;}
+@media (max-width:1100px){
+  .audit64 .parameters64{column-gap:9px;}
+  .controls64 input[type=number]{width:98px;}
+  .periods64 button{padding:4px 7px;}
+}

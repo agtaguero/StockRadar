@@ -10,8 +10,8 @@
 | --- | --- | --- | --- |
 | 2026-12-26 | V6.6 | [写库等待、日历兜底与入口整理](plan-6.6.md#v66) | [接续开发](plan-6.6.md#continue) |
 | 2026-12-26 | V6.5 | [精简每天看的页面](plan-6.6.md#v65) | [接续开发](plan-6.6.md#continue) |
-| 2026-12-26 | V6.4 | [检验每日推荐](plan-6.6.md#v64) | [接续开发](plan-6.6.md#continue) |
-| 2026-12-26 | V6.3.1 | [盘中修复与页面名称](plan-6.6.md#v631) | [接续开发](plan-6.6.md#continue) |
+| 2026-12-26 | V6.4 | [检验每日推荐](plan-6.6.md#v64) | [公开样本与实测](checks-6.6.md#qa64) |
+| 2026-12-26 | V6.3.1 | [盘中修复与页面名称](plan-6.6.md#v631) | [候选已验证](checks-6.6.md#qa631) |
 | 2026-12-24 | V6.3 | [合并数据与设置](plan-6.3.md#v63) | [修复、授权与旧版兼容](checks-6.3.md#qa63) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.3.0) |
 | 2026-12-24 | V6.2 | [合并选股、回测和模拟](plan-6.3.md#v62) | [任务入口与逐笔对照](checks-6.3.md#qa62) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.2.0) |
 | 2026-12-24 | V6.1 | [导航和首次使用](plan-6.3.md#v61) | [导航、布局与升级验收](checks-6.3.md#qa61) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.1.0) |

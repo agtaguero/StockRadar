@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSy
 from radar import (
     account37,
     alerts26,
+    assessment64,
     assistant29,
     calendar38,
     clockcheck,
@@ -132,6 +133,7 @@ class Bridge(QObject):
         self.services = DesktopServices(self)
         self.services.last_seen = now()
         self.hub = service17.Hub(self, UNIVERSE)
+        self.audit64 = assessment64.Desk(self)
         self.minutes = service18.Monitor(self)
         self.desk20 = service20.Desk(self)
         self.workshop = service24.Workshop(self)
@@ -626,7 +628,9 @@ class Bridge(QObject):
             self.jobs.received(name, event)
         core = self.core
         try:
-            if name in service27.JOBS:
+            if name == assessment64.JOB:
+                self.audit64.receive(event, arg, token)
+            elif name in service27.JOBS:
                 self.plus.receive(name, event, arg, token)
                 if name == work50.CLOSE and core.mode == "demo" and name not in self.jobs:
                     self.services.daily(now())
@@ -775,6 +779,8 @@ class Bridge(QObject):
                 raise ValueError("正在维护或窗口已锁定")
             if op == "updates46":
                 return encode(self.window.updater.request(x))
+            if op in assessment64.OPERATIONS:
+                return encode(self.audit64.request(op, x))
             if op == "companion51":
                 return encode(companion51.request(self.window, x))
             if op in ("runtime60", "discard60", "exchangePage60"):

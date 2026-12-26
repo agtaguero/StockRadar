@@ -138,5 +138,10 @@ class Actual(TestCase):
         self.assertIsNone(history64.published(self.db, DATE, "2026-12-15")[0])
         with self.db:
             self.db.execute("UPDATE closes50 SET created=?", (report["created"],))
+            self.db.execute("UPDATE shortlist58 SET body=X'00'")
+        skipped, note = history64.published(self.db, DATE, "2026-12-15")
+        self.assertIsNone(skipped)
+        self.assertIn("不完整", note)
+        with self.db:
             self.db.execute("DELETE FROM shortlist58")
         self.assertIsNone(history64.published(self.db, DATE, "2026-12-15")[0])

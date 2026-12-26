@@ -63,7 +63,7 @@
       (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
-        r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas&&r?btn('history','历次表现','btn'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas?(r?btn('history','历次表现','btn'):btn('open64','检验表现','btn','short')):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         conflictNote(r)+jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
@@ -267,7 +267,7 @@
     const d=s.data,r=d.report,k=s.horizon,g=r.groups[k],m=d.methods[k];
     const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].picks.length)]));
     const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
-    const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+
+    const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+Assessment64.badge(s,k)+
       picks(r,k,g.picks)+
       Evidence58.market(s)+
       note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`)+
@@ -325,12 +325,14 @@
       async load(s,x){
         if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
+        if(isIdeas)await Assessment64.load(s);
         await fetchReport(s,x);
       },
       async resume(s){
         const r=s.data.report;
         const pages=s.pages;
         s.confirm=s.deep=s.bars=false;
+        if(s.panel64){s.test64=await api().call('audit64');return;}
         if(s.study?.result)return;
         s.study=null;
         await fetchReport(s,r?{day:r.day,revision:r.revision}:{},true);
@@ -338,11 +340,13 @@
       },
       view(s){
         const r=s.data.report;
+        if(isIdeas&&s.panel64)return Assessment64.view(s);
         if(s.study)return historical(s);
         return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn')))+(!s.ideas?activity(s,r):''):
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v){
+        if(isIdeas&&a.endsWith('64'))return Assessment64.action(s,a,v);
         if(!isIdeas&&a==='detail59')return Study59.read(s,v);
         if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return Evidence58.action(s,a,v);
         if(a==='new58'){s.audit58=null;return fetchReport(s);}
@@ -397,6 +401,8 @@
       },
       receive(s,msg,draw,work,root){
         if(!root()||!s.data)return;
+        if(isIdeas&&(msg.progress64||msg.audit64)){Assessment64.receive(s,msg,root,draw);return;}
+        if(s.panel64)return;
         progress(root,msg);
         if(isIdeas&&(msg.viewportChanged50||msg.workChanged50==='viewport50'||msg.state))IdeaTape50.update(s);
         if(msg.workChanged50==='track50'){
@@ -422,7 +428,7 @@
         }
         clearTimeout(s.refresh);
         const refresh=async()=>{
-          if(!root()||s!==page.state())return;
+          if(!root()||s!==page.state()||s.panel64)return;
           if(s.busy){s.refresh=setTimeout(refresh,100);return;}
           const seq=s.seq;
           try{
@@ -434,6 +440,13 @@
           }catch(err){api().toast(err.message);}
         };
         s.refresh=setTimeout(refresh,95);
+      }
+    });
+    if(isIdeas)document.addEventListener('input',ev=>{
+      const el=ev.target,p=page.state()?.panel64;
+      if(p&&page.root()?.contains(el)&&el.form?.dataset.submit==='start64'&&Object.hasOwn(p.draft,el.name)){
+        p.draft[el.name]=el.value;
+        p.openFees=el.form.querySelector('.costs64').open;
       }
     });
     window.addEventListener('reviewPreferences50',()=>{

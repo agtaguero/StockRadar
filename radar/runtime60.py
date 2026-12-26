@@ -57,6 +57,7 @@ TITLES = {
     "reports50": ("补充财务资料", "ideas50"),
     "studyBars50": ("补充历史行情", "ideas50"),
     "track50": ("核对历史推荐", "ideas50"),
+    "audit64": ("检验每日推荐", "ideas50"),
     "viewport50": ("更新可见报价", "market50"),
     "boardCycle50": ("刷新行情排名", "market50"),
     "expand50": ("扩充研究资料", "ideas50"),
@@ -95,7 +96,7 @@ RESEARCH = {
     "remind": ("收盘策略提醒", "strategy54"),
 }
 STOP = (
-    {"sweep", "history17", "research52", "refresh30", work50.DETAIL, work50.TRACK}
+    {"sweep", "history17", "research52", "refresh30", "audit64", work50.DETAIL, work50.TRACK}
     | work50.BULK
     | experiment55.JOBS
     | contest56.JOBS
@@ -300,6 +301,8 @@ class Desk:
             b.plus.desks[research52].detach()
         elif name == "refresh30":
             b.plus.request("stopRefresh30", {})
+        elif name == "audit64":
+            b.audit64.stop()
         elif name == "history17":
             b.hub.request("stop17", {})
         elif name == "sweep":

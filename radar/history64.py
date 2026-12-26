@@ -1,5 +1,6 @@
 """Collect price tapes and frozen constituent lists for an offline recommendation study."""
 
+import zlib
 from datetime import date, datetime
 
 from . import (
@@ -67,6 +68,13 @@ def _calendar(end, n, latest):
 
 def published(db, day, following):
     """Use the last edition actually saved before the next open, including its exact peers."""
+    try:
+        return _edition(db, day, following)
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError, RecursionError, zlib.error):
+        return None, "当时逐股筛选记录不完整"
+
+
+def _edition(db, day, following):
     rev, r, why = track50._as_published(db, day, following)
     if not r:
         return None, why

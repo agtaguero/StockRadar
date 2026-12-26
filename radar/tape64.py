@@ -106,6 +106,10 @@ class Tape:
             return
         self.state[i] = PRICE
         label = row.get("name") or name
+        # Keep the historical spelling on each date without retaining millions
+        # of duplicate strings when bars originate in separate JSON documents.
+        if i and label == self.names[i - 1]:
+            label = self.names[i - 1]
         self.names[i] = label if isinstance(label, str) else ""
         self.special[i] = bool(row.get("exRight") or mood._exception(self.names[i]) == "除权除息")
         self.open[i], self.high[i], self.low[i], self.close[i] = (

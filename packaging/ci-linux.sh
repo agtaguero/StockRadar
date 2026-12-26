@@ -21,7 +21,7 @@ case "${1:-test}" in
           manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 planning50 pool50 example50 picklesson50 repeat50 dailysetup50 \
           history50 ideas50 faults50 ratings50 dense50 practice50 basket50 press50 return50 runtime50 preview50 expand50 personal50 \
           marks50 switch50 listprices50 entries50 replay23 language29 workspace51 research52 factors53 strategy54 lab55 arena56 learn57 evidence58 study59 runtime60 navigation60 clock606 menu61 firstlive61 \
-          rules21 formula26 tester26 joint30 replay32 lab39 tasks62 backtest62 quality30 schedule31 repair63 intraday631 options63 startup63; do
+          rules21 formula26 tester26 joint30 replay32 lab39 tasks62 backtest62 quality30 schedule31 repair63 intraday631 options63 startup63 assessment64; do
         "$python" -B "tests/desktop_${page}.py"
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
