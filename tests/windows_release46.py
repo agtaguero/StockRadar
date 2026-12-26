@@ -288,20 +288,25 @@ def windows_test(folder, version, proof):
             "import os,sys,runpy,launch;launch.prepare();sys.path.insert(0,os.environ['SR_TESTS']);"
             f"runpy.run_module('{test}',run_name='__main__')"
         )
-        args = ["flow"] if test == "windows_payload45" else []
-        run(
-            installed / "runtime/python.exe",
-            "-I",
-            "-B",
-            "-u",
-            "-X",
-            "utf8",
-            "-c",
-            code,
-            *args,
-            cwd=installed,
-            timeout=360 if "_performance" in test else 180,
-        )
+        cases = [()]
+        if test == "windows_payload45":
+            cases = [("flow",)]
+            if (tests / "test_updates63.py").is_file():
+                cases.append(("workers",))
+        for args in cases:
+            run(
+                installed / "runtime/python.exe",
+                "-I",
+                "-B",
+                "-u",
+                "-X",
+                "utf8",
+                "-c",
+                code,
+                *args,
+                cwd=installed,
+                timeout=360 if "_performance" in test else 180,
+            )
     if (tests / "desktop_navigation60.py").is_file():
         # The legacy quote table at 100% ran above. Exercise both sides of
         # the CSS resolution threshold from both entry points.

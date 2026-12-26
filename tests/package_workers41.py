@@ -13,11 +13,25 @@ import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
 from verify_release import DEBIAN, DEFAULT, check
 
-from radar import account37, center17, channels34, collector41, sentinel34, sql41, timing, vault41
+from radar import (
+    account37,
+    center17,
+    channels34,
+    collector41,
+    host45,
+    schedule31,
+    sentinel34,
+    sql41,
+    timing,
+    updates63,
+    vault41,
+)
 from radar.core import Core
 
 
@@ -30,6 +44,49 @@ def child(exe, home, flag):
     with proc.stdin as pipe:
         pipe.write(sql41.key())
     return proc
+
+
+def switch_worker(exe, home):
+    """Exercise both editor transitions against the encrypted, empty package profile."""
+    core = Core(home)
+    desk = collector41.Desk(SimpleNamespace(core=core, jobs={}))
+
+    def apply(background, consent):
+        state = updates63.preview(core, schedule31.settings(core.db))
+        check(state["protected"], "未识别加密资料")
+        request = dict(
+            revision=state["revision"],
+            selection=dict(state["selection"], enabled=True, background=background, time="18:42"),
+            consent=consent,
+        )
+        updates63.save(desk, request)
+        check(schedule31.settings(core.db)["enabled"] != background, "两种任务未正确切换")
+        check(collector41.configured(home) == background, "独立任务配置不符")
+
+    try:
+        check(not collector41.pool(core, collector41.DEFAULT), "应当使用空范围离线检查")
+        with patch.object(host45, "command", return_value=[str(exe)]):
+            apply(True, True)
+        proc = desk.proc
+        check(proc is not None, "收盘更新未启动独立进程")
+        until = time.monotonic() + 20
+        while proc.poll() is None and time.monotonic() < until:
+            state = channels34.read(home / collector41.HEART)
+            if state.get("beat") and state["status"] != "已停止" and collector41.running(home):
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("切换到独立更新后未收到新心跳")
+        apply(False, False)
+        check(proc.wait(timeout=15) == 0 and not collector41.running(home), "切回窗口后未停止")
+        check(schedule31.settings(core.db)["time"] == "18:42", "切换后丢失时间")
+        check(channels34.read(home / collector41.HEART)["status"] == "已停止", "暂停未写入")
+        print("统一更新设置 · 已验证加密库授权、进程启动、切回窗口和独立任务停止")
+    finally:
+        if desk.proc and desk.proc.poll() is None:
+            desk.proc.terminate()
+            desk.proc.wait(timeout=10)
+        core.db.close()
 
 
 def run(exe, home, sample, minutes=False):
@@ -128,7 +185,11 @@ def run(exe, home, sample, minutes=False):
             check(proc.returncode == 0 and not module.running(home), "服务未停止")
             check(channels34.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
             check(b"600036" not in (home / module.HEART).read_bytes(), "心跳披露代码")
-        sql41.activate(None)
+        try:
+            if not sample:
+                switch_worker(exe, home)
+        finally:
+            sql41.activate(None)
     print("Windows" if os.name == "nt" else "DEB", "· 加密库独立监测、积累、心跳、防重入和暂停通过")
 
 
