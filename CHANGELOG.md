@@ -2,6 +2,12 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
+## 开发中 · 6.6.1
+
+- 修复云端 AI 模拟在非整秒时收到限流或发现回答校验失败后可能提前不足一秒重试的问题。服务要求等待到收盘集合竞价时，当天只继续估值。重新授权仍须遵守服务要求。
+- 分批初选精确到微秒计算用户设置的最短请求间隔，界面显示下一批最早可用的整秒。原有请求预算、授权和成交规则不变。
+- [五日试用指南](docs/FIVE-DAYS.md#waiting)补充等待开市、限流、暂停和委托未成交的排查方法。升级前建议等待当日结算，退出后须重新授权。
+
 ## 6.6.0 · 2026-12-26
 
 本次合并交付 6.3.1、6.4、6.5 和 6.6。已有安装可直接升级。[下载 6.6.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) · [正式包验证](docs/checks-6.6.md#release66) · [版本计划](docs/plan-6.6.md#continue) · [阶段验收](docs/checks-6.6.md)

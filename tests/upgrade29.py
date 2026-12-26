@@ -20,7 +20,7 @@ from pathlib import Path
 from threading import Event
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = "6.6.0"
+TARGET = "6.6.1"
 CST = timezone(timedelta(hours=8))
 PREFS31 = dict(enabled=True, scope="positions", time="16:42", autoRetry=True)
 # 运行历史代码前，同时核对原发布记录与随包清单。
@@ -34,8 +34,10 @@ BASELINES = {
     "6.1.0": "d9c99273a18cc026655bed925d33acac80bfc631",
     "6.2.0": "33e096f00a3eb6e0f699b34fb65733e853697510",
     "6.3.0": "55ceb3207f195058318cdf4ef10c903b7d155b71",
+    "6.6.0": "45e5deb91910df54f918b0e985a64bfaf7f2c9c9",
 }
 SOURCES = {
+    "6.6.0": "5fbda8991676ea2a81408766300b9b4d1cda1b37b0b180dc1a08a9b1f27ef6b4",
     "6.3.0": "881a4817e7fb2f47f048c7c4bf6f5d5f913de224b35a21c6575c43c8996b9be9",
     "6.2.0": "4f9c9bc7e514c1384c5f6f30c93805c6a70b8e92160b295ac3524ccbec08566e",
     "6.1.0": "9e1e294a12eee551b0a43e236d3f0be7d695e6264045b1c5fd28b6d0fd08ae88",
