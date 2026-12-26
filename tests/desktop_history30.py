@@ -2,14 +2,11 @@
 
 import json
 import os
-import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from main import QApplication, QTimer, Window
+from desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
 (async () => {
@@ -131,8 +128,7 @@ def run_offline(script):
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(script))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(page, script, poll)
         QTimer.singleShot(45000, win.quit)
         app.exec()
         assert results == ["OK"], results

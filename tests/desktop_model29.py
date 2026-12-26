@@ -3,15 +3,13 @@
 import json
 import os
 import sqlite3
-import sys
 import tempfile
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from desktop_kit import QApplication, QTimer, Window, start_when_ready
 
-from main import QApplication, QTimer, Window
 from radar import model29
 
 SCRIPT = r"""
@@ -104,8 +102,7 @@ if __name__ == "__main__":
                 result,
             )
 
-        QTimer.singleShot(850, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(1100, poll)
+        start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(20000, win.quit)
         app.exec()
         assert results == ["OK"], results

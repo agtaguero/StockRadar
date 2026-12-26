@@ -2,18 +2,14 @@
 
 import json
 import os
-import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
+from desktop_kit import QApplication, QTimer, Window, start_when_ready
 
-from desktop_kit import start_when_ready
-
-from main import QApplication, QTimer, Window
 from radar import feeds, refresh30, timing
 from radar.core import Core
 

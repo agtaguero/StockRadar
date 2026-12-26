@@ -2,14 +2,11 @@
 
 import json
 import os
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from main import QApplication, QTimer, Window
+from desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
 (async () => {
@@ -270,8 +267,7 @@ def main():
                 capture,
             )
 
-        QTimer.singleShot(900, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(55000, win.quit)
         app.exec()
         print(result)

@@ -1,13 +1,9 @@
 """Exercise actual QtWebChannel screens, using an independent temporary database."""
 
 import os
-import sys
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from main import Core, QApplication, QTimer, Window
+from desktop_kit import Core, QApplication, QTimer, Window, start_when_ready
 
 JS = r"""
 (async () => {
@@ -80,8 +76,7 @@ if __name__ == "__main__":
         def query():
             page.runJavaScript('window.outcome||""', consume)
 
-        QTimer.singleShot(1400, lambda: page.runJavaScript(JS))
-        QTimer.singleShot(2000, query)
+        start_when_ready(page, JS, query)
         QTimer.singleShot(18000, w.quit)
         app.exec()
         assert result == ["OK"]
