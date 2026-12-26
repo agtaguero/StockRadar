@@ -37,10 +37,15 @@ class Hub:
         except (TypeError, ValueError):
             return True
         # A corrected clock must not postpone the next attempt indefinitely.
+        if tried.tzinfo is not None:
+            # We store a local, naive time. Treat other formats like an absent setting.
+            return True
         return not timedelta() <= t - tried < CALENDAR_GAP
 
     def poll(self, t):
         b = self.b
+        if b.core.mode != "live":
+            return
         if (
             b.core.config["auto"] is True
             and not b.jobs

@@ -17,7 +17,10 @@ REPEAT = 600
 FRAMES = 12
 KINDS = ("app", "archive", "monitor")
 ROOT = Path(__file__).resolve().parents[1]
-_THREAD = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,40}")
+_THREAD = re.compile(
+    r"MainThread|market-sweep|strategy-backtest|local-maintenance|refresh|detail|history17"
+    r"|calendar(?:Auto|17)|release-(?:checking|downloading|verifying)|other"
+)
 _CJK = re.compile("[\u4e00-\u9fff]")
 _lock = threading.Lock()
 _file = None
@@ -51,7 +54,9 @@ def _frames(exc):
     tb = exc.__traceback__
     while tb is not None:
         code = tb.tb_frame.f_code
-        rows.append(f"{_place(code.co_filename)}:{tb.tb_lineno} {code.co_name}")
+        line = f"{_place(code.co_filename)}:{tb.tb_lineno} {code.co_name}"
+        if _LINE.fullmatch(line):
+            rows.append(line)
         tb = tb.tb_next
     return rows[-FRAMES:]
 
@@ -151,19 +156,29 @@ def uninstall():
 
 _ENTRY = {
     "time": re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}"),
-    "version": re.compile(r"[0-9.]{5,14}"),
+    "version": re.compile(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}"),
     "thread": _THREAD,
 }
-_LINE = re.compile(r"[A-Za-z0-9_./<>-]{1,120}(?::[0-9]{1,7} [A-Za-z0-9_<>]{1,120})?")
-_TYPE = re.compile(r"[A-Za-z0-9_.<>]{1,120}(?: [A-Z0-9_]{1,60})?")
+_LINE = re.compile(
+    r"(?:main\.py|(?:radar|lib)/[A-Za-z_][A-Za-z0-9_]{0,70}\.py|lib/<[A-Za-z_]{1,40}>)"
+    r":[0-9]{1,7} [A-Za-z_<>][A-Za-z0-9_<>]{0,119}"
+)
+_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.<>]{0,119}(?: [A-Z][A-Z0-9_]{0,59})?")
 
 
 def _clean(raw):
     """Files can be edited by hand. Export only entries that still have the written form."""
     try:
+        if len(raw) > 8192:
+            return None
         entry = json.loads(raw)
         if (
-            not all(rx.fullmatch(entry[k]) for k, rx in _ENTRY.items())
+            not isinstance(entry, dict)
+            or not isinstance(entry["error"], list)
+            or not 1 <= len(entry["error"]) <= 4
+            or not isinstance(entry["at"], list)
+            or len(entry["at"]) > FRAMES
+            or not all(rx.fullmatch(entry[k]) for k, rx in _ENTRY.items())
             or not all(_TYPE.fullmatch(v) for v in entry["error"])
             or not all(_LINE.fullmatch(v) for v in entry["at"])
         ):
@@ -172,11 +187,13 @@ def _clean(raw):
         if type(entry.get("repeated")) is int:
             result["repeated"] = entry["repeated"]
         return result
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, RecursionError):
         return None
 
 
 def recent(home, limit=60):
+    if (Path(home) / FOLDER).is_symlink():
+        return []
     rows = []
     for kind in KINDS:
         for suffix in (".log.1", ".log"):

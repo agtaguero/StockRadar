@@ -284,6 +284,18 @@ class Automatic(unittest.TestCase):
             again.poll(datetime(2025, 12, 1, 11))
         run.assert_not_called()
 
+    def test_demo_never_polls_even_when_auto_flags_are_set(self):
+        self.core.switch("demo")
+        self.core.config["auto"] = self.hub.auto = True
+        self.assertEqual(self.poll("2025-12-01 17:00:00"), 0)
+
+    def test_unusable_calendar_timestamp_is_replaced_by_local_time(self):
+        service17.center17.write(
+            self.core.db.connection, service17.CALENDAR_KEY, "2025-12-01T08:00:00+08:00"
+        )
+        self.assertEqual(self.poll("2025-12-01 10:00:00"), 1)
+        self.assertEqual(self.poll("2025-12-01 10:01:00"), 0)
+
     def test_preference_other_jobs_and_writers_come_first(self):
         self.core.config["auto"] = False
         self.assertEqual(self.poll("2025-12-01 10:00:00"), 0)
