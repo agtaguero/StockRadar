@@ -188,8 +188,16 @@ await settle();
 check(table.isConnected && getComputedStyle(table).visibility==='visible' && market.scrollTop===priorTop,
   'market position not restored');
 RadarUI.navigate('minute18');
-await until(()=>q('#minute18Chart'));await click('[data-m18-period="1"]');
-await until(()=>q('#minute18Chart')?.width>350);
+await until(()=>q('#minute18Chart'));
+const oldMinute=q('#minute18Chart'),normalCall=RadarUI.call;
+// Exercise the second read with a reply later than the click helper's delay.
+RadarUI.call=async(op,x)=>{
+  if(op==='minute18')await delay(140);
+  return normalCall(op,x);
+};
+try{await click('[data-m18-period="1"]');}finally{RadarUI.call=normalCall;}
+await until(()=>q('#minute18Chart')!==oldMinute&&q('#minute18Chart')?.width>350&&
+  q('[data-m18-period="1"][aria-pressed=true]'),'minute read settled');
 await bind(q('#minute18Chart'));
 const quote=()=>q('#m18Quote b').textContent;
 const quoteNode=q('#m18Quote b');
