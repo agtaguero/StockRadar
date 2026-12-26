@@ -339,7 +339,7 @@
       if(keep)$('subnav').querySelector(`${focused.hasAttribute('data-mode62')?'[data-mode62]':''}[data-v="${keep}"]`)?.focus({preventScroll:true});
     }
     const local = entry(Menu61.list.find(s=>s.bottom))+'<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41') +
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.4.0</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.5.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
       window.updates46.sidebar();
@@ -1008,7 +1008,7 @@
         ${live()?'<p class="help">使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。最后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code>':''}
       </details></div>`);
     const about=panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+
-      `<div class="pad help">StockRadar 6.4.0　·　${D.platform==='Windows'?'Windows 64 位':'Linux'} 桌面版<br>每日推荐按规则计算。所有交易均为模拟，软件不连接券商。</div>`);
+      `<div class="pad help">StockRadar 6.5.0　·　${D.platform==='Windows'?'Windows 64 位':'Linux'} 桌面版<br>每日推荐按规则计算。所有交易均为模拟，软件不连接券商。</div>`);
     return `<div id="prefs63"><div class="stack">${daily}${models}</div><div class="stack">${system}${files}${about}</div></div>`;
   }
 

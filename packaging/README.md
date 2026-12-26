@@ -1,4 +1,4 @@
-# 构建和验证 StockRadar 6.4.0 · Linux x86-64 与 Windows x64
+# 构建和验证 StockRadar 6.5.0 · Linux x86-64 与 Windows x64
 
 两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
 
@@ -11,7 +11,7 @@
 ```sh
 export PYTHON=python3.12
 cache=../windows-cache
-out=../releases/6.4.0-windows-x64
+out=../releases/6.5.0-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
@@ -73,13 +73,13 @@ python3.12 -m venv .venv
 PYTHON=.venv/bin/python bash packaging/build-linux.sh
 ```
 
-默认输出到 `../releases/6.4.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/6.4.0-rebuild`。相对路径以项目根目录为准。
+默认输出到 `../releases/6.5.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/6.5.0-rebuild`。相对路径以项目根目录为准。
 
 | 文件 | 内容 |
 | --- | --- |
-| `StockRadar-6.4.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
-| `stockradar_6.4.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
-| `StockRadar-6.4.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
+| `StockRadar-6.5.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
+| `stockradar_6.5.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
+| `StockRadar-6.5.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
 | `SHA256SUMS` | 上述三个文件的 SHA-256 校验值 |
 
 脚本把列出的文件复制到空目录并从该副本构建两个程序包。若构建用 CPython 在 `ssl.py` 旁提供 `codex-rejected-cas.pem`，PyInstaller 会将该拒绝列表随包放到 `_internal/`。脚本对实际可执行文件运行 `--check-https`、`--check-guide` 和 `--check-security`。离线检查默认 SSL 上下文和证书验证设置、手册章节和页面覆盖，并在独立临时库导入示例 XLSX、加密、修改密码和迁移恢复，失败即停止。项目内的虚拟环境、数据库、编译缓存、日志和旧发行包不会打包。添加新目录、资源类型或依赖时，请同步检查脚本中的文件清单、PyInstaller 配置、系统依赖及许可。
@@ -111,11 +111,11 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ### 旧资料迁移
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 6.4.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0、4.5.1、4.6.0、4.6.1、4.7.0、4.7.1、5.0.3、6.0.0、6.0.2、6.0.5、6.0.6、6.1.0 和 6.2.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 6.5.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0、4.5.1、4.6.0、4.6.1、4.7.0、4.7.1、5.0.3、6.0.0、6.0.2、6.0.5、6.0.6、6.1.0 和 6.2.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 
-## 6.4.0 数据修复和两种运行方式
+## 6.5.0 数据修复和两种运行方式
 
 在项目根目录执行以下检查，使用临时的空库或合成资料。请勿传入自己的资料目录。Windows 发行检查会使用安装目录内的应用模块。
 
@@ -129,7 +129,7 @@ done
 
 第一组验证修复范围与读写、已有任务、授权变更、保存失败的回滚和重试。桌面测试实际点击一键修复、撤销、切换收盘更新方式和换机入口。Linux 的 `tests/package_workers41.py` 与 Windows 的 `windows_payload45.py workers` 还会用已打包的程序，在无证券的加密资料库启动独立进程，检查新心跳，改回窗口内更新并核对进程停止和时间保留。默认不使用外部行情。
 
-## 6.4.0 工作台与云端操盘验证
+## 6.5.0 工作台与云端操盘验证
 
 在 Linux 的项目根目录用隔离的 Python 3.12 环境运行。首先执行 `bash packaging/ci-linux.sh test` 和 `bash packaging/ci-linux.sh desktop`，或为这两条命令指定 `PYTHON` 和 `RUFF`。前者包含临时回环 TLS 服务、测试证书与模拟回答，后者用两种窗口尺寸操作工作台、模拟操盘、历史训练和旧版流程。需允许临时本机端口、当前用户的 Qt WebEngine 子进程和临时文件。
 
@@ -200,7 +200,7 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 export SR_SHOTS="$(mktemp -d)"
 QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
   .venv/bin/python -B tests/capture_guide41.py
-python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.4.0/StockRadar-6.4.0-Guide.pdf
+python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.5.0/StockRadar-6.5.0-Guide.pdf
 ```
 
 两端均须用当前版本、独立资料目录和 1024 × 720 窗口。截图脚本关闭自动更新，用合成数据和内置教学案例填充页面，检查没有调用行情及模型接口。每个系统分别核对 66 张插图，不能混用。变更章节顺序时一起核对截图编号和封面入口。
@@ -234,7 +234,7 @@ test 核查 Python、JS、单元测试和固定提交的 4.1.0、5.0.3、6.0.0�
 4. 同一目录重复签名会停止。已公开版本不得覆盖。请在空目录重建新版本，再按[正式发布流程](../docs/RELEASING.md)完成标签、附件和公开回读。
 
 ```sh
-out=../releases/6.4.0
+out=../releases/6.5.0
 "$PYTHON" packaging/release.py sign "$out" --key "$STOCKRADAR_SIGNING_KEY"
 "$PYTHON" packaging/release.py verify "$out"
 ```

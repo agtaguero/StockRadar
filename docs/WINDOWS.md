@@ -1,4 +1,4 @@
-# 观潮 StockRadar 6.4.0 · Windows 试用说明
+# 观潮 StockRadar 6.5.0 · Windows 试用说明
 
 适用于 64 位 Windows 10 和 11，面向 Intel 或 AMD 电脑。可在「设置 → 系统 → 系统信息」查看系统类型。本版没有单独制作 32 位或 ARM 原生程序。
 
@@ -8,8 +8,8 @@
 
 | 文件 | 适合场景 | 如何启动 |
 | --- | --- | --- |
-| StockRadar-6.4.0-windows-x64.zip | 在多台电脑试用 | 右键选择「全部解压」，在新文件夹内双击 StockRadar.exe |
-| StockRadar-6.4.0-windows-x64-setup.exe | 固定在经常用的电脑上 | 双击安装到当前用户，从桌面或开始菜单打开「观潮 StockRadar」 |
+| StockRadar-6.5.0-windows-x64.zip | 在多台电脑试用 | 右键选择「全部解压」，在新文件夹内双击 StockRadar.exe |
+| StockRadar-6.5.0-windows-x64-setup.exe | 固定在经常用的电脑上 | 双击安装到当前用户，从桌面或开始菜单打开「观潮 StockRadar」 |
 
 两份文件内都有运行库、离线自检和图文手册。无需另装 Python、Qt、浏览器、数据库或本地模型。ZIP 请完整解压到较短的本机路径。已解压的整个文件夹可以移动。单独复制主程序将无法启动。
 
@@ -58,16 +58,16 @@
 
 请在 [Releases](https://github.com/agtaguero/StockRadar/releases/latest) 获取校验包并解压到原程序旁。版本清单保留原文件名。本试用版使用项目 Ed25519 分离签名，没有 Windows Authenticode 代码签名。SmartScreen 可能显示「未知发布者」。遇到安全警告，请先核对来源与校验结果，勿关闭保护或添加排除项。
 
-- 已有可信的本版程序时，把原名 ZIP 或安装程序和 StockRadar-6.4.0-windows-x64.json 放在同一个文件夹。从「安全与备份 → 安全与加密 → 诊断与更新」选中 ZIP 或 EXE，确认显示「安装包签名有效」。只选 JSON 无法确认所下载的文件。
+- 已有可信的本版程序时，把原名 ZIP 或安装程序和 StockRadar-6.5.0-windows-x64.json 放在同一个文件夹。从「安全与备份 → 安全与加密 → 诊断与更新」选中 ZIP 或 EXE，确认显示「安装包签名有效」。只选 JSON 无法确认所下载的文件。
 - 第一次使用时，可以在下载目录打开 PowerShell，对所选文件执行下列对应的一行，将输出与可信来源提供的 SHA-256 逐位比较。摘要可检出下载损坏，无法单独确认发布者。
 
-    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-6.4.0-windows-x64.zip
+    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-6.5.0-windows-x64.zip
 
-    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-6.4.0-windows-x64-setup.exe
+    Get-FileHash -Algorithm SHA256 -LiteralPath .\StockRadar-6.5.0-windows-x64-setup.exe
 
 如果已有通过其他可信渠道取得的项目发布公钥、对应 .sig 签名和 OpenSSL 3，可在运行前验证完整文件。验证安装程序时，将下例中的 ZIP 文件名和签名文件名同时换成安装程序的文件名和对应的 .exe.sig。
 
-    openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in StockRadar-6.4.0-windows-x64.zip -sigfile StockRadar-6.4.0-windows-x64.zip.sig
+    openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in StockRadar-6.5.0-windows-x64.zip -sigfile StockRadar-6.5.0-windows-x64.zip.sig
 
 固定公钥指纹（SPKI DER 的 SHA-256）为 e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c。校验失败时停止安装，保留原件并重新获取可信文件。
 
