@@ -9,8 +9,9 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from PySide6 import QtGui
 from PySide6.QtCore import QLockFile, QObject, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon
+from PySide6.QtGui import QAction, QColor, QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -842,7 +843,7 @@ class Bridge(QObject):
                 else notice50.link(self.core, code, ref, x.get("doc"))
             )
             error = "无法打开系统浏览器，请核对系统的默认浏览器"
-        if not QDesktopServices.openUrl(QUrl(url)):
+        if not QtGui.QDesktopServices.openUrl(QUrl(url)):
             raise ValueError(error)
         return dict(opened=True)
 
