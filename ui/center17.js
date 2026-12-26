@@ -20,6 +20,8 @@
       const target=document.getElementById('c17progress');
       if(target) target.textContent=msg.centerProgress;
     } else if(msg.centerReady || msg.state || (msg.jobs && msg.jobs.join()!==data?.jobs?.join())) {
+      // Calendar confirmation refreshes the centre before dismissing the form.
+      if(msg.centerReady&&msg.state&&document.querySelector('#dates66[aria-busy]'))return;
       window.enterCenter17();
     }
   };

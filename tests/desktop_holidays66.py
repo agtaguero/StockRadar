@@ -69,14 +69,28 @@ await shot('verify');
 await click('#edit66');
 check(q(pick(1,'end')).value==='02-22','back to editing');
 await click('#dates66 [name=workers]');
+// Hold the actual refreshed stats until we have checked what a slow window shows.
+const send=RadarUI.call;
+let release,reads=0;
+const held=new Promise(resolve=>{release=resolve});
+RadarUI.call=async(op,...args)=>{
+  const reply=await send(op,...args);
+  if(op==='center17'){reads++;await held}
+  return reply;
+};
 await click('#preview66');await click('#apply66');
+await until(()=>reads&&RadarUI.state().calendar.manual,'saved but waiting for current statistics');
+check(q('#dates66')&&q('#apply66').disabled,'do not expose stale configuration while saving');
+release();RadarUI.call=send;
 await until(()=>RadarUI.state().calendar.manual&&q(target)&&!q('#dates66'),'calendar saved');
 check(!RadarUI.state().calendar.verified&&visible().includes('手动录入，未经官网核验'),'manual status');
 check(visible().includes('已授权的独立'),'worker status');
+check(reads===1,'one fresh set of statistics per confirmation');
 q(target).scrollIntoView({block:'center'});await shot('active');
 await click(target);
 await click('#remove66');await click('#apply66');
 await until(()=>!RadarUI.state().calendar.manual&&q(target)&&!q('#dates66'),'manual withdrawal');
+check(q(target).textContent.includes('录入')&&!visible().includes('可供已授权的独立'),'withdrawal already rendered');
 await click(target);
 for(const [i,[first,last]] of periods.entries()){
   field(pick(i,'start'),first);field(pick(i,'end'),last);

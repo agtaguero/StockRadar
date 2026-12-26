@@ -104,14 +104,20 @@
       }catch(ex){fail(ex);}finally{fields.disabled=false;}
     }
     async function save(){
-      if(!pending||!form.isConnected)return;
+      if(!pending||!form.isConnected||form.hasAttribute('aria-busy'))return;
       const controls=reviewBox.querySelectorAll('button');
+      form.setAttribute('aria-busy','true');
       controls.forEach(el=>el.disabled=true);
       try{
         await api().call('confirmCalendar66',{token:pending});
-        if(form.isConnected)api().closeModal();
+        // Qt can deliver the new calendar before the centre's data has been
+        // read. Do one read after confirmation and keep stale controls covered.
         if(api().here()==='center17')await window.enterCenter17();
-      }catch(ex){fail(ex);}finally{controls.forEach(el=>el.disabled=false);}
+        if(form.isConnected)api().closeModal();
+      }catch(ex){fail(ex);}finally{
+        form.removeAttribute('aria-busy');
+        controls.forEach(el=>el.disabled=false);
+      }
     }
     form.addEventListener('submit',ev=>{ev.preventDefault();check(false);});
     form.querySelector('#remove66')?.addEventListener('click',()=>check(true));
