@@ -218,6 +218,7 @@ def match(
     available=0,
     name="",
     reference=None,
+    halted=(),
 ):
     """执行日开盘整单模拟撮合。调用方按 T+1 提供可卖股数、按账户余额限制买入预算。"""
     try:
@@ -225,6 +226,15 @@ def match(
         if side not in ("buy", "sell"):
             raise ValueError("委托方向须为 buy 或 sell")
         before = _previous_day(day)
+        # A replay may document a contiguous chain of suspended sessions
+        # before a sale. Keep the original previous-day requirement otherwise.
+        if halted:
+            if side != "sell" or not isinstance(halted, tuple):
+                raise ValueError("仅卖出时可核对连续停牌日")
+            for session in reversed(halted):
+                if session != before:
+                    raise ValueError("停牌日期不连续，无法核对复牌参考价")
+                before = _previous_day(session)
         _check_name(name)
         _check_bar(code, bar, day, "执行日")
         _check_bar(code, previous, before, "上一交易日")
