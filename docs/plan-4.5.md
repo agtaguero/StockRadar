@@ -67,7 +67,15 @@
 ## 2026-12-13 · 发行与回读
 
 - 北京时间 19:09 发布 [v4.5.0](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)，GitHub 返回正式、最新、非草稿。标签和签名版本清单对应 `e2d9d1d547b6ee89bf0bdf5883c75ae1b8f8457f`。482 个源码文件全部与提交一致，保留原有 30 次提交和 6 个标签。
-- 发布管理和代码推送可用，但原生附件域名 `uploads.github.com` 返回 HTTP 401。为保留完整私有下载能力，发行说明顶部链接[独立下载分支](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)，发行物提交 `d266cedf1aeeafa10fbb4bcb620251e8f2d4707a`。DEB 和便携版放在 Git LFS。源码主线不保存二进制包，绝不把下载分支合入主线。GitHub 自动生成的源码快照与已签名的发行物分别提供。
+- 发布管理和代码推送可用，但原生附件域名 `uploads.github.com` 返回 HTTP 401。为保留完整私有下载能力，当时在发行说明顶部链接独立下载分支 `downloads-v4.5.0`（[已归档](#archive450)），发行物提交 `d266cedf1aeeafa10fbb4bcb620251e8f2d4707a`。DEB 和便携版放在 Git LFS。源码主线不保存二进制包，绝不把下载分支合入主线。GitHub 自动生成的源码快照与已签名的发行物分别提供。
 - 在另一个全新目录克隆下载分支并拉取两个 Git LFS 对象。核对 10 个文件的全部字节摘要，校验表、项目固定公钥、版本清单和 OpenSSL 分离验签均通过。DEB 为 134,536,756 字节，SHA-256 为 `57aa3282b180bc74e459825e633928ca5e0a3c80f35e2e02c35589e67796e4da`。回读的 DEB 和便携版均通过启动、TLS、手册、加密、表格和隔离资料库自检。修改本地副本 1 字节后，安装包内的命令行验签明确拒绝。
-- 已签名 DEB 完成 11 份旧库升级和周末手动收盘核对。样本估值接口首次访问失败并保留缓存，独立重测取得 128 条。未用成功的复测覆盖波动记录。详情见[验收记录](https://github.com/agtaguero/StockRadar/blob/downloads-v4.5.0/VERIFICATION.md)。
+- 已签名 DEB 完成 11 份旧库升级和周末手动收盘核对。样本估值接口首次访问失败并保留缓存，独立重测取得 128 条。未用成功的复测覆盖波动记录。详情见[验收记录](checks-4.5.md)。
 - 发行提交对应的[云端任务](https://github.com/agtaguero/StockRadar/actions/runs/49101408365)三项仍因付款或消费额度限制而未启动。管理员可在确认账户条件后用 Actions 手动触发。未改变账户设置。本段和 TODO 最后一项是在签名发行和回读后追加，已签名版本里的清单仍反映打包时点。
+
+<a id="archive450"></a>
+
+## 2026-12-27 · 发行记录归档
+
+4.5.0 发行页上原来用于下载的分支已撤下，旧链接会返回 404。需要安装时请用[最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)。
+
+[验收原文](checks-4.5.md)与发行物提交 `d266ced` 的 `VERIFICATION.md` 一致，Git 文件对象均为 `554a623858204144e3283a4148aa39d92b43535b`。重新核对本地保存的签名清单、标签和四份文件的大小与 SHA-256，DEB 与摘要表的分离签名均通过。仅归档文字，保留原标签、签名和发行文件。

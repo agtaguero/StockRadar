@@ -288,4 +288,4 @@
 - [x] 更新离线手册、PDF、版本方案与验收记录。
 - [x] Linux DEB、便携包、源码、签名及私有 GitHub 版本同步和回读。
 
-2026-12-13 本地检查结果和云端运行条件见[验收记录](plan-4.5.md)。19:09 已在[私有发行页](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)发布。四版共 18 项开发与本机验收完成。GitHub 附件接口未授权，改由[独立下载分支](https://github.com/agtaguero/StockRadar/tree/downloads-v4.5.0)提供全部 10 份文件，均已下载回读，Git LFS、摘要和签名检查通过。托管运行器的账户限制仍在。
+2026-12-13 本地检查结果和云端运行条件见[验收记录](plan-4.5.md)。19:09 在当时的私有仓库[发布 4.5.0](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。四版共 18 项开发与本机验收完成。GitHub 附件接口未授权，当时通过独立分支交付全部 10 份文件，均已下载回读，Git LFS、摘要和签名检查通过。当时托管运行器的账户限制仍在。旧分支已撤下，见[验收原文](checks-4.5.md)与[归档复核](plan-4.5.md#archive450)。
