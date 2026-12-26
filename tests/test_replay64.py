@@ -161,6 +161,38 @@ class Signals(TestCase):
         example.prepare()
         self.assertFalse(replay64.signals(book, 21, Event()).picks["swing"])
 
+    def test_large_universe_bounds_temporary_scoring_without_changing_winners(self):
+        book = tape64.Book(dates())
+        # Mixed ties and missing series across several batch boundaries. The
+        # latest eligible code wins on price, identical grades resolve by code.
+        for i in reversed(range(1180)):
+            line = sample(book, f"60{i:04d}")
+            price = round(10.7 + 0.02 * (i % 8), 2) if i < 1179 else 10.96
+            line.put(21, bar(book.days[21], price, open=10.4, low=10.33, high=price + 0.01))
+            if i % 6 == 2:
+                line.state[10] = tape64.INVALID
+            line.prepare()
+        choose = recommend50.select
+        sizes = []
+
+        def bounded(quotes, *args):
+            sizes.append(len(quotes))
+            return choose(quotes, *args)
+
+        with (
+            patch.object(recommend50, "universe", wraps=recommend50.universe) as universe,
+            patch.object(recommend50, "select", side_effect=bounded),
+        ):
+            result = replay64.signals(book, 21, Event())
+        eligible, _ = recommend50.universe(*universe.call_args.args)
+        reference = choose(eligible, {c: replay64._series(book.stocks[c], 21) for c in eligible}, {}, {})
+        self.assertEqual(result.eligible, sorted(eligible))
+        self.assertEqual(len(eligible), 1180)
+        for k in ("short", "swing"):
+            self.assertEqual(result.picks[k], [row["code"] for row in reference[k]["picks"]])
+        self.assertLessEqual(max(sizes), 512)
+        self.assertGreater(len(sizes), 2)
+
     def test_scope_board_flags_clock_and_cutoff(self):
         book = tape64.Book(dates())
         a = sample(book)

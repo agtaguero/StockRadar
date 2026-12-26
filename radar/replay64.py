@@ -87,14 +87,20 @@ def signals(book, i, token):
             source="本机确认日线",
         )
     eligible, excluded = recommend50.universe(quotes, settings, blocked, set())
-    series = {}
-    for pos, c in enumerate(eligible):
-        if not pos % 128:
-            tape64.check(token)
-        series[c] = _series(book.stocks[c], i)
-    # Do not supply today's reports, valuations or flows to a historical screen.
-    groups = recommend50.select(eligible, series, {}, {})
-    picks = {k: [r["code"] for r in groups[k]["picks"]] for k in ("short", "swing")}
+    # V2 ranks each stock independently, with a fixed cap and code tie-break.
+    # A stock outside the top CAP of all preceding rows cannot enter a later
+    # union's top CAP. Let the very same selector resolve both lists, including
+    # ties, after each small batch. Keep *all* peers for the comparison.
+    symbols = list(eligible)
+    picks = {"short": [], "swing": []}
+    for first in range(0, len(symbols), 384):
+        tape64.check(token)
+        candidates = dict.fromkeys(picks["short"] + picks["swing"] + symbols[first : first + 384])
+        chunk = {c: eligible[c] for c in candidates}
+        series = {c: _series(book.stocks[c], i) for c in candidates}
+        # Do not supply today's reports, valuations or flows to a historical screen.
+        groups = recommend50.select(chunk, series, {}, {})
+        picks = {k: [r["code"] for r in groups[k]["picks"]] for k in picks}
     issues.update(excluded)
     return Signal(sorted(eligible), picks, estimated, dict(issues))
 
