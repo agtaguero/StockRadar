@@ -106,3 +106,21 @@
 @container (max-width:744px){
   #tasks65 .notes65 .sr-block:last-child {grid-row:1}
 }
+/* One action strip, outside the quote scroller. No buttons in the body. */
+.w50-market.sr-block{overflow:visible;gap:9px}
+.marketBar65,#marketActions65{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.marketBar65{
+  position:sticky;top:0;z-index:3;padding:4px 10px;background:var(--panel);
+  border-block:1px solid var(--line);justify-content:space-between;
+}
+#marketActions65>span{color:var(--muted);font-size:13px}
+#marketActions65>span b{color:var(--bright);font-size:14px;margin-right:6px}
+.marketBar65 .link{font-size:13px;padding:4px 1px}
+.marketBar65 .btn{padding:6px 11px;font-size:13px}
+#marketRows50 tbody tr{cursor:pointer;scroll-margin-top:60px}
+#marketRows50 tbody tr[aria-current] td{background:#19395d}
+#marketRows50 tbody tr[aria-current] td:first-child{box-shadow:inset 3px 0 #6fb2ff}
+#marketRows50 tbody tr:focus-visible{outline:2px solid #94caff;outline-offset:-2px}
+#marketRows50 .w50-name:hover b{text-decoration:underline;color:#94caff}
+#marketRows50 .w50-name b{color:var(--bright)}
+#marketRows50 .w50-name{cursor:pointer}

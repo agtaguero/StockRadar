@@ -74,7 +74,7 @@ const box1=q('#marketRows50 input[type=checkbox]');box1.click();
 const list=q('#marketRows50 .tablewrap');list.scrollLeft=80;const left=list.scrollLeft;
 const search=q('[name=search50]');search.focus();
 await until(()=>row().innerText.includes('10.23')&&row().innerText.includes('核对中'));
-check(row().innerText.includes('单独核对')&&!row().querySelector('[data-a=direct50]'),'preview actions');
+check(q('#marketActions65').innerText.includes('单独核对')&&!q('#marketActions65 [data-a=direct50]'),'preview actions');
 check(box1.checked&&box1.isConnected&&list.scrollLeft===left,'ticks reset selection');
 check(document.activeElement===search,'focus lost');
 check(!RadarUI.state().workBadge50.scope.count,'preview count');

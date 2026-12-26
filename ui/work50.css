@@ -42,7 +42,6 @@
 .w50-price { display:block; font-weight:600 }
 .w50-market .sr-table { max-height:max(45vh,calc(100vh - 570px)) }
 .w50-market .sr-table td { padding-block:7px }
-.w50-market td:last-child .link { font-size:12.5px }
 .w50-market .sr-table td:first-child,.w50-market .sr-table th:first-child,.w50-compare .sr-table :is(th,td):first-child {
   position:sticky; left:0; z-index:1; background:var(--panel); box-shadow:6px 0 9px -8px #020812 }
 .w50-market .sr-table th:first-child,.w50-compare .sr-table th:first-child { z-index:2 }

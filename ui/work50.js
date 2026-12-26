@@ -164,11 +164,15 @@
   const sides={all:'全部',up:'上涨',down:'下跌',unknown:'无报价'};
   const scopes={all:'全部股票',watch:'仅自选',held:'仅持仓'};
   const query=s=>({term:s.term,side:s.side,by:s.by,order:s.order,page:s.at,scope:s.scope,sector:s.sector,preview:true});
-  async function pull(s){
+  async function pull(s,passive=false){
     const version=++s.serial;
     const r=await api().call('market50',query(s));
     if(s!==market.state()||version!==s.serial)return false;
     s.data=r;s.at=r.page;
+    // A new ranking may eject the highlighted stock. Never move an armed
+    // action to another code unless the user changes the view or selects it.
+    if(!r.rows.some(row=>row.code===s.active65))
+      s.active65=passive&&s.active65!==''?null:r.rows[0]?.code||'';
     apply(r.badge);
     if(market.root())follow(r.rows.map(t=>t.code));
     return true;
@@ -200,7 +204,7 @@
       checkup(q)+(cat.warning||q.warning?warn(cat.warning||q.warning):'')+line(speed()+ranking()+note(s.data.demo?'可按名称、代码或拼音首字母查询。':'按快照筛选和排序。过期报价只供查阅。'),
       go('market','行情中心')+go('assets25','ETF 与北交所'));
   }
-  const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'勾选 2–5 只股票可对照'),
+  const compareSelector=s=>line(note(s.selected.length?'已选 '+s.selected.join('、'):'↑ ↓ 选股 · 回车查看 · 空格对比 2–5 只'),
     (s.selected.length?btn('clear','清空','link'):'')+btn('compare','对比资料','btn','',s.selected.length<2));
   const jump=({page,pages,total})=>`<form class="w50-jump" data-submit="jump">
     <small aria-live="polite">共 ${fmt(total)} 只</small>
@@ -214,7 +218,7 @@
     return `<th scope="col" ${sorted?'aria-sort="'+(asc?'descending':'ascending')+'"':''}><button type="button"
       data-quote-sort="${k}" title="${title}" aria-label="${title}">${heads[k]}<span aria-hidden="true">${sorted?(asc?'↓':'↑'):'↕'}</span></button></th>`;
   }
-  const headings=s=>columnKeys(s).map(k=>header(s,k)).join('')+'<th scope="col">操作</th>';
+  const headings=s=>columnKeys(s).map(k=>header(s,k)).join('');
   function scaled(value,unit,label){
     if(!Number.isFinite(value))return '—';
     const shown=value/unit,places=shown>0&&shown<.01?Math.min(10,1-Math.floor(Math.log10(shown))):2;
@@ -227,11 +231,79 @@
     return n(r[k])+(k==='turnoverPct'?'%':'');
   }
   const cells=(r,s)=>[
-    `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}" ${s.selected.includes(r.code)?'checked':''}>${name(r)}</div>`,
-    ticker(r),delta(r.change),scaled(r.amount,1e8,'元'),...groups[s.fields].map(k=>optional(r,k)),
-    r.noTrade?btn('profile','查公告','link',r.code)+personal(r):r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
-    btn('profile','查看','link',r.code)+personal(r)
+    `<div class="w50-cell"><input type="checkbox" data-compare50="${e(r.code)}" aria-label="对比 ${e(r.name)}"
+      tabindex="-1" ${s.selected.includes(r.code)?'checked':''}>
+      <span class="w50-name" role="link" data-a="profile50" data-v="${e(r.code)}" title="查看个股资料">
+        <b>${e(r.name)}</b><small>${e(r.code)}</small></span></div>`,
+    ticker(r),delta(r.change),scaled(r.amount,1e8,'元'),...groups[s.fields].map(k=>optional(r,k))
   ];
+  function marketRow(r,s){
+    const current=r.code===s.active65;
+    const stop=current||!s.active65&&r===s.data.rows[0];
+    return `<tr data-market65="${e(r.code)}" tabindex="${stop?0:-1}" ${current?'aria-current="true"':''}
+      aria-keyshortcuts="ArrowUp ArrowDown Home End Space Enter">
+      ${cells(r,s).map(v=>'<td>'+v+'</td>').join('')}</tr>`;
+  }
+  function marketActions(s){
+    const r=s.data.rows.find(item=>item.code===s.active65);
+    if(!r)return s.data.rows.length?note('原股票已离开本页，请重新选中一行。'):'';
+    const actions=r.noTrade?btn('profile','查公告','link',r.code)+personal(r):
+      r.preview||r.quality==='报价冲突'?btn('profile','单独核对','link',r.code):
+      r.price?watch(r.code)+direct('detail',r.code,'K 线')+direct('position',r.code,'持仓'):
+      btn('profile','查看','link',r.code)+personal(r);
+    return `<span aria-live="polite"><b>${e(r.name)}</b> ${e(r.code)}</span>${actions}`;
+  }
+  function paintActions(s){
+    const bar=document.getElementById('marketActions65');
+    if(!bar)return;
+    // Keep a focused control mounted on ordinary price ticks.
+    const html=marketActions(s);
+    if(s.actions65===html)return;
+    const old=bar.contains(document.activeElement)?document.activeElement.dataset:null;
+    bar.innerHTML=s.actions65=html;
+    if(old){
+      const same=[...bar.querySelectorAll('button')].find(b=>
+        b.dataset.v===old.v&&b.dataset.op===old.op&&b.dataset.a===old.a&&b.dataset.do===old.do);
+      same?.focus({preventScroll:true});
+    }
+  }
+  function chooseRow(row,focus){
+    const s=market.state(),code=row.dataset.market65;
+    if(!row.isConnected||s.busy||!s.data?.rows.some(r=>r.code===code))return;
+    if(s.active65!==code){
+      const previous=row.parentNode.querySelector('tr[tabindex="0"]');
+      if(previous){previous.tabIndex=-1;previous.removeAttribute('aria-current');}
+      row.tabIndex=0;
+      row.setAttribute('aria-current','true');
+      s.active65=code;
+      paintActions(s);
+    }
+    if(focus){
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  document.addEventListener('focusin',ev=>{
+    const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
+    if(row&&!market.state().active65)chooseRow(row,false);
+  });
+  document.addEventListener('click',ev=>{
+    const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
+    if(row)chooseRow(row,!ev.target.closest('input,[role=link]'));
+  },true);
+  document.addEventListener('keydown',ev=>{
+    const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
+    if(!row||ev.isComposing||ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey)return;
+    if(ev.key===' '&&ev.target.matches('input'))return;
+    const body=row.parentNode;
+    const next={ArrowUp:row.previousElementSibling,ArrowDown:row.nextElementSibling,
+      Home:body.firstElementChild,End:body.lastElementChild};
+    if(!Object.hasOwn(next,ev.key)&&ev.key!=='Enter'&&ev.key!==' ')return;
+    ev.preventDefault();
+    chooseRow(next[ev.key]||row,true);
+    if(!ev.repeat&&ev.key===' ')row.querySelector('[data-compare50]').click();
+    if(!ev.repeat&&ev.key==='Enter')row.querySelector('.w50-name').click();
+  });
   function marketMeta(s){
     const rows=s.data.rows;
     if(!rows.length||s.fields!=='value')return '';
@@ -242,7 +314,7 @@
   function results(s){
     const d=s.data;
     const content=d.rows.length?`<div class="tablewrap sr-table"><table aria-label="沪深行情，按快照排序"><thead><tr>${headings(s)}</tr></thead>
-      <tbody>${d.rows.map(r=>'<tr>'+cells(r,s).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:
+      <tbody>${d.rows.map(r=>marketRow(r,s)).join('')}</tbody></table></div>`:
       empty(s.scope==='all'?'没有匹配的股票。可清空搜索条件或先更新行情。':'当前范围内没有符合条件的股票。请核对自选、持仓或切换到全部股票。');
     const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&s.scope==='all'&&StockInput.marketCode(code)?
       line(note('本地尚无此证券'),btn('profile','查看 '+code+' 的资料','primary',code)):'';
@@ -264,11 +336,16 @@
       '本轮暂无该行业门类样本，请更新全市场。'),btn('allSectors','取消门类筛选','link'));
   }
   function marketView(s){
+    s.actions65=marketActions(s);
     return block('',`<div id="wideStatus50" class="w50-v">${toolbar(s)}</div>`,'','w50')+
       block('',`<div class="w50-filters">${field('search50','搜索股票',s.term,'search','maxlength="48" placeholder="名称、代码或首字母" autocomplete="off"')}
        ${select('range50','范围',scopes,s.scope)}${tabs('side',sides,s.side)}${orderInput(s)}</div>
-       <div class="w50-quick">${columns(s)}<div class="w50-jump"><div id="sectorInput50">${sectorInput(s)}</div><div id="jump50">${jump(s.data)}</div></div><div id="comparison50">${compareSelector(s)}</div></div>
+       <div class="w50-quick">${columns(s)}<div class="w50-jump"><div id="sectorInput50">${sectorInput(s)}</div><div id="jump50">${jump(s.data)}</div></div></div>
        <div id="sectorHint50">${sectorHint(s)}</div>
+       <div class="marketBar65">
+         <div id="marketActions65" role="group" aria-label="当前股票操作">${s.actions65}</div>
+         <div id="comparison50">${compareSelector(s)}</div>
+       </div>
        <div id="marketRows50" class="w50-v">${results(s)}</div>
        <div id="marketMeta50">${marketMeta(s)}</div>`,'','w50 w50-market');
   }
@@ -302,15 +379,23 @@
     if(!market.root()||s.busy||s!==market.state())return;
     try{
       const old=s.data;
-      if(!(await pull(s))||!market.root()||s.busy)return;
+      if(!(await pull(s,!reset))||!market.root()||s.busy)return;
       const el=document.getElementById('marketRows50'),t=el.querySelector('.tablewrap');
       if(reset||!patchPrices(el,old,s)){
         const y=reset?0:t?.scrollTop||0,x=t?.scrollLeft||0;
+        const focus=!reset&&el.querySelector('tr[data-market65]:focus-within');
+        const box=focus&&document.activeElement.matches('[data-compare50]');
         el.innerHTML=results(s);
         patchJump(old,s.data,reset);
         const next=el.querySelector('.tablewrap');
         if(next){next.scrollTop=y;next.scrollLeft=x;}
+        if(focus&&focus.dataset.market65===s.active65){
+          const current=el.querySelector('tr[aria-current]');
+          (box?current?.querySelector('input'):current)?.focus({preventScroll:true});
+          current?.scrollIntoView({block:'nearest',inline:'nearest'});
+        }
       }
+      paintActions(s);
       replace(document.getElementById('wideStatus50'),toolbar(s));
       if(JSON.stringify(old.sectors)!==JSON.stringify(s.data.sectors))replace(document.getElementById('sectorInput50'),sectorInput(s));
       replace(document.getElementById('sectorHint50'),sectorHint(s));
@@ -319,7 +404,7 @@
   }
   const market=register('market50',{
     willEnter(s){clearTimeout(s.refresh);clearTimeout(s.debounce);s.data=null;s.serial++;},
-    initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',order:'desc',fields:'tape',serial:0,selected:[]}),
+    initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',order:'desc',fields:'tape',serial:0,selected:[],active65:''}),
     async load(s,params){
       if(params.term!=null||params.sector!=null){
         s.term=String(params.term||'').slice(0,48);s.at=1;s.side='all';s.scope='all';

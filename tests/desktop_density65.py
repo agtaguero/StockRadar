@@ -83,6 +83,80 @@ for (const k of ['short','swing','long']){
   await until(()=>at(k,1)===document.activeElement,'return to same row');
   check(!q('.w50-candidate'),'closed detail');
 }
+await open('market50');
+const marketRows=()=>all('#marketRows50 tbody tr');
+check(marketRows().length>=6,'loaded several quotes');
+check(!q('#marketRows50 tbody :is(button,[role=button])'),'no row buttons, even hidden');
+const marketButtons=all('main button,main [role=button]').length;
+check(marketButtons<=32,'fixed count '+marketButtons);
+await shot('market-start-'+marketButtons);
+const activeQuote=()=>q('#marketRows50 [aria-current=true]');
+const marketCode=row=>row.querySelector('[data-compare50]').dataset.compare50;
+const key65=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+const verifyMarket=row=>{
+  const code=marketCode(row),bar=q('#marketActions65');
+  check(row===activeQuote()&&row.tabIndex===0&&bar.innerText.includes(code),'one target '+code);
+  check(all('#marketRows50 tr[tabindex="0"]').length===1,'one row tab stop');
+  for(const op of ['star','detail','position'])
+    check(bar.querySelector('[data-op="'+op+'"]')?.dataset.v===code,'target '+code+' '+op);
+};
+verifyMarket(marketRows()[0]);
+marketRows()[1].cells[3].click();
+verifyMarket(marketRows()[1]);
+check(document.activeElement===activeQuote(),'click then arrows');
+key65('ArrowDown');
+verifyMarket(marketRows()[2]);
+key65(' ');
+check(activeQuote().querySelector('input').checked,'space compares');
+key65('End');verifyMarket(marketRows().at(-1));
+for(let i=0;i<5;i++)key65('ArrowUp');
+check(q('#marketRows50 thead th').getBoundingClientRect().bottom<=activeQuote().getBoundingClientRect().top+1,
+  'arrow focus clear of sticky headings');
+key65('Home');key65('ArrowDown');key65('ArrowUp');verifyMarket(marketRows()[0]);
+check(marketRows()[2].querySelector('input').checked,'navigation is separate from comparison');
+const detailCode=marketCode(marketRows()[2]);
+await click('[data-market-fields=value]');
+marketRows()[2].cells[1].click();verifyMarket(marketRows()[2]);
+const snapshot=RadarUI.call;
+try{
+  RadarUI.call=async(op,...args)=>{
+    const data=await snapshot(op,...args);
+    if(op==='market50')data.rows.reverse();
+    return data;
+  };
+  window.market50_receive({viewportChanged50:true});
+  await until(()=>marketCode(marketRows().at(-3))===detailCode,'fresh order');
+  verifyMarket(marketRows().at(-3));
+  check(document.activeElement===activeQuote()&&activeQuote().querySelector('input').checked,'focus follows ticker');
+}finally{RadarUI.call=snapshot;}
+await shot('market-'+all('main button').length);
+activeQuote().focus();key65('Enter');await ready('profile50');
+check(visible().includes(detailCode),'open selected profile');
+await open('market50');
+verifyMarket(marketRows()[2]);
+q('#marketActions65 [data-op=detail]').focus();
+const heldControl=document.activeElement;
+try{
+  let changed=false,drop=false;
+  RadarUI.call=async(op,...args)=>{
+    const data=await snapshot(op,...args);
+    if(op==='market50'){
+      if(drop)data.rows.splice(2,1);
+      else data.rows[0].price=87.65;
+      changed=true;
+    }
+    return data;
+  };
+  window.market50_receive({viewportChanged50:true});
+  await until(()=>changed&&marketRows()[0].innerText.includes('87.65'),'same order price tick');
+  check(heldControl===document.activeElement,'focused toolbar survives a tick');
+  drop=true;
+  window.market50_receive({viewportChanged50:true});
+  await until(()=>!activeQuote()&&!q('#marketActions65 button'),'passive refresh cannot silently retarget');
+  check(q('#marketActions65').innerText.includes('重新选'),'explain a lost row');
+  marketRows()[1].cells[1].click();
+  verifyMarket(marketRows()[1]);
+}finally{RadarUI.call=snapshot;}
 """,
     prepare=offline_libraries,
 )
