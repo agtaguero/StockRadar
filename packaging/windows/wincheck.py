@@ -85,10 +85,22 @@ def render(home):
 
     def probe():
         win.view.page().runJavaScript(
-            """Boolean(window.RadarUI && RadarUI.state() &&
-            RadarUI.state().platform === 'Windows' && RadarUI.state().mode === 'demo'
-            && document.querySelector('main')?.innerText.includes('上证指数')
-            && document.body.innerText.includes('用户手册'))""",
+            """(() => {
+              const state = window.RadarUI?.state();
+              if (state?.platform !== 'Windows' || state.mode !== 'demo') return false;
+              // This window has its own temporary home. Never choose the live service.
+              const example = document.querySelector('.welcome41 [data-a=dismissGuide41]');
+              if (example) {
+                if (!window.stockRadarCheckingExample && !example.disabled && example.getClientRects().length) {
+                  window.stockRadarCheckingExample = true;
+                  example.click();
+                }
+                return false;
+              }
+              return state.preferences35?.guide41 === true &&
+                document.querySelector('main')?.innerText.includes('上证指数') &&
+                document.body.innerText.includes('用户手册');
+            })()""",
             result,
         )
 
