@@ -10,6 +10,20 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import main as app
+from radar import (
+    account37,
+    assistant29,
+    calendar38,
+    cloud50,
+    factors15,
+    facts41,
+    lab16,
+    lab39,
+    maintenance,
+    quant47,
+    report50,
+    service27,
+)
 
 OPEN = {
     "fileFacts41": ("预览证券沿革文件", "证券沿革 (*.csv)"),
@@ -71,34 +85,34 @@ class Dialogs(unittest.TestCase):
         self.desks = b.plus.desks = {
             m: Mock()
             for m in (
-                app.account37,
-                app.lab39,
-                app.facts41,
-                app.calendar38,
-                app.quant47,
-                app.cloud50,
-                app.assistant29,
+                account37,
+                lab39,
+                facts41,
+                calendar38,
+                quant47,
+                cloud50,
+                assistant29,
             )
         }
         report = dict(day="2026-12-11")
-        self.desks[app.quant47].report.return_value = report
-        self.desks[app.assistant29].report = report
-        replace(app.report50, "report", report)
-        markdown = replace(app.assistant29, "write_file", None)
-        transfer = replace(app.service27, "transfer", {"saved": True})
+        self.desks[quant47].report.return_value = report
+        self.desks[assistant29].report = report
+        replace(report50, "report", report)
+        markdown = replace(assistant29, "write_file", None)
+        transfer = replace(service27, "transfer", {"saved": True})
         self.outputs = {
             "exportQuant47": (markdown, 1),
             "exportCloud50": (markdown, 1),
             "exportResearch29": (markdown, 1),
-            "fileFacts41": (self.desks[app.facts41].stage_csv, 0),
-            "file39": (self.desks[app.lab39].stage_csv, 0),
-            "file38": (self.desks[app.calendar38].prepare, 0),
-            "file37": (self.desks[app.account37].read, 0),
-            "template37": (replace(app.account37, "template", {"saved": True}), 1),
-            "export16": (replace(app.lab16, "export_zip", None), 2),
-            "importAuction15": (replace(app.factors15, "import_auctions", 9), 1),
+            "fileFacts41": (self.desks[facts41].stage_csv, 0),
+            "file39": (self.desks[lab39].stage_csv, 0),
+            "file38": (self.desks[calendar38].prepare, 0),
+            "file37": (self.desks[account37].read, 0),
+            "template37": (replace(account37, "template", {"saved": True}), 1),
+            "export16": (replace(lab16, "export_zip", None), 2),
+            "importAuction15": (replace(factors15, "import_auctions", 9), 1),
             "import": (core.import_daily, 0),
-            "backup": (replace(app.maintenance, "export_backup", None), 2),
+            "backup": (replace(maintenance, "export_backup", None), 2),
             "exportStudy22": (b.workshop.export, 1),
         }
         for key in ("importFormula26", "exportFormula26", "importStrategy54", "exportStrategy54"):
@@ -207,7 +221,7 @@ class Dialogs(unittest.TestCase):
 
     def test_report_generation_and_encrypted_backup_paths(self):
         def replace(*args):
-            self.desks[app.assistant29].report = {"day": "2026-12-11"}
+            self.desks[assistant29].report = {"day": "2026-12-11"}
             return str(self.folder / "x.md"), ""
 
         self.save.side_effect = replace
@@ -216,4 +230,24 @@ class Dialogs(unittest.TestCase):
         self.active.return_value = True
         self.assertEqual(request(self.b, "backup"), {"native": True})
         self.native.assert_called_once_with(self.b, "portable41", {})
+        self.save.assert_not_called()
+
+    def test_file_groups_are_explicit(self):
+        from radar import fileops66
+
+        self.assertEqual(set(fileops66.ROUTES), set(OPEN) | set(SAVE))
+        self.assertTrue(all(callable(handler) for handler in fileops66.ROUTES.values()))
+        with self.assertRaises(TypeError):
+            fileops66.ROUTES["backup"] = object()
+
+    def test_job_guards_still_apply_before_open(self):
+        self.core.mode = "demo"
+        self.assertEqual(request(self.b, "importAuction15"), dict(error="请先切换到联网行情"))
+        self.core.mode = "live"
+        self.b.jobs = {"sweep": object()}
+        self.assertEqual(request(self.b, "importAuction15"), dict(error="请在扫描或计算结束后导入竞价"))
+        self.assertEqual(request(self.b, "import"), dict(error="请先结束扫描或检查，再导入日线"))
+        self.b.jobs = {"calendar17": object()}
+        self.assertEqual(request(self.b, "template37"), dict(error="请等待数据库维护或交易日历核验结束"))
+        self.open.assert_not_called()
         self.save.assert_not_called()
