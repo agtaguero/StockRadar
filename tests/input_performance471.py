@@ -25,7 +25,12 @@ const measure = (key, start) => {
 await frame();
 for (const op of ['rule','position']) {
   const tab='[data-w51=tab][data-id="'+(op==='rule'?'activity.rule':'mine.position')+'"]';
-  if(q(tab))await click(tab);
+  if(q(tab)){
+    await click(tab);
+    // The card switches after the asynchronous preference save. Wait outside
+    // the timing samples, then still verify the actual button and input.
+    await until(()=>q(tab)?.getAttribute('aria-pressed')==='true',op+' tab selection');
+  }
   const button = q('main [data-home-card="'+op+'"] .home-add')||q('main [data-a="'+op+'"]');
   check(button,'missing '+op);
   check(button.getClientRects().length,'not visible '+op);
