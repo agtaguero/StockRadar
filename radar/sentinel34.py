@@ -75,7 +75,7 @@ def seconds(t, then):
 
 def interval(t, setting, failures):
     """Do not strain the free endpoints at auctions, during lunch or on non-trading days."""
-    if not trading.automatic(t.date()):
+    if not trading.worker_session(t.date()):
         return 0
     hm = (t.hour, t.minute)
     if (9, 30) <= hm < (11, 30) or (13, 0) <= hm < (15, 0):
@@ -292,7 +292,7 @@ def start(home, *, lock=LOCK, command_name="--monitor"):
     return child
 
 
-def tick(home, db, book, cfg, clock=timing.now):
+def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
     t = clock()
     codes = resolve(db, cfg)[:LIMIT]
     phase = gaps43.session(t)
@@ -324,7 +324,7 @@ def tick(home, db, book, cfg, clock=timing.now):
         )
     delay = interval(t, cfg["interval"], book.get("failures", 0))
     if not codes or not delay:
-        status = "请核验交易日历" if not trading.verified(t.date()) else "非交易时段待机"
+        status = "请核验交易日历" if not trading.worker_allowed(t.date()) else "非交易时段待机"
         book.update(status="等待添加重点股票" if not codes else status, next="")
         if book.get("nextDelivery"):
             delivery43.cancel(db)
@@ -338,7 +338,8 @@ def tick(home, db, book, cfg, clock=timing.now):
 
     def authorized():
         return (
-            allowed(cfg)
+            (calendar is None or calendar.current())
+            and allowed(cfg)
             and ch.read(home / CONFIG) == cfg
             and ch.read(home / ch.PRIVATE) == private
             and resolve(db, cfg)[:LIMIT] == codes
@@ -429,7 +430,7 @@ def serve(home):
                 try:
                     if calendar.refresh():
                         book.update(next="", failures=0, outage=False)
-                    tick(home, db, book, cfg)
+                    tick(home, db, book, cfg, calendar=calendar)
                     book["error"] = ""
                 except (sqlite3.Error, ValueError, OSError, KeyError, TypeError):
                     book.update(

@@ -28,10 +28,10 @@
         btn('retry','刷新状态')+go('schedule31','自动更新设置',d.cfg.enabled?'btn':'primary'))+
         (d.demo?note('仅在联网行情库支持启用，默认关闭。'):d.other?
           note('当前由观潮在运行期间更新。可在自动更新设置中切换运行方式。'):
-          !d.verified?warn('交易日历未经核验，后台积累暂停。请到数据中心核验。'):'')+
+          d.manualNotice?warn(d.manualNotice):!d.verified?warn('交易日历未经核验，后台积累暂停。请到数据中心核验。'):'')+
         block(d.demo?'仅查看功能说明':d.status,
           line(status(choices[d.cfg.scope]+(d.cfg.ledger?' + 账本':'')+' · '+d.count+' 只')+status('交易日 '+d.cfg.time)+status(d.cfg.minutes?'含分钟线':'日线及财务'),note('最近心跳 '+(d.beat||'—')))+
-          (d.cfg.enabled?line(btn('retryday','补最近收盘 '+d.latest,'primary','',!d.verified)+btn('pause','暂停积累'),go('calendar31','覆盖日历'))+
+          (d.cfg.enabled?line(btn('retryday','补最近收盘 '+d.latest,'primary','',!d.workerAllowed)+btn('pause','暂停积累'),go('calendar31','覆盖日历'))+
             note('补最近收盘会向来源重试上次缺项，不倒填旧日的股票池成员。'):
             note('启用后按股票和项目保存进度。已有的后台记录会保留。'))+
           note(d.protected?'资料已加密，锁定或退出时暂停。':'退出软件后可以继续。切换到示例库时暂停，注销或关机后需重新打开观潮。'),'','sr-tint')+

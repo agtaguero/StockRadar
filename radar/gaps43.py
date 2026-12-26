@@ -10,7 +10,7 @@ LIMIT = 60
 
 def session(t):
     hm = t.hour * 60 + t.minute
-    if trading.automatic(t.date()):
+    if trading.worker_session(t.date()):
         if 570 <= hm < 690:
             return str(t.date()) + " AM"
         if 780 <= hm < 900:

@@ -24,7 +24,7 @@
       ['盘中有效',d.phase==='盘中'&&!d.demo?n(current.length,0)+' 只':'—','45 秒内且有成交'],
       ['轮询间隔',d.cfg.interval+' 秒','连续失败时延长'],
       ['独立进程',d.running?'运行中':'未运行',d.beat?'心跳 '+d.beat:'等待启用']
-    ])+warn(d.fault)+(d.skipped?warn('超过 30 只，另有 '+d.skipped+' 只未监测。请调整范围。'):'')+
+    ])+warn(d.manualNotice)+warn(d.fault)+(d.skipped?warn('超过 30 只，另有 '+d.skipped+' 只未监测。请调整范围。'):'')+
       table(['证券','价格','报价时间 · 北京','距今','状态','来源'],d.quotes.map(q=>[
         e(q.name)+note(q.code),n(q.price),e(q.stamp||'—'),q.age==null||q.age<0?'—':q.age>=3600?n(q.age/3600,1)+' 小时':n(q.age,0)+' 秒',
         status(q.label,/过期|超出|未知/.test(q.label)?'wait':'good')+gap(q),e(window.RadarUI.sourceLabel(q.source))]),'尚无重点股票。先到「范围与频率」填写代码，或将自选分组改为「重点关注」。'),

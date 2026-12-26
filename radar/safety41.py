@@ -83,7 +83,12 @@ def health(home):
         result.append(dict(name=label, ok=bool(ok), item=yes if ok else no))
 
     t = timing.now()
-    test("交易日历", trading.verified(t.date()), "已核验本年度", "当前按工作日估算，请核验日历")
+    test(
+        "交易日历",
+        trading.verified(t.date()),
+        "已核验本年度",
+        "手动录入，未经官网核验" if trading.manual(t.date()) else "当前按工作日估算，请核验日历",
+    )
     try:
         ctx = ssl.create_default_context()
         trusted = (

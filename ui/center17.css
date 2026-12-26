@@ -24,3 +24,26 @@
 @media(max-width:1130px){.c17cards>div,.c17feeds>div,.c17body,.c17rows>div{padding:12px}.c17feeds .line,.c17head{flex-wrap:wrap}.c17bar select{min-width:130px}}
 
 @media(max-height:748px){#nav button{margin:0;height:25px}#nav label{padding-block:4px 2px}}
+/* The editor is a modal so background quote refreshes cannot replace an in-progress year. */
+.modal.calendar66 { width:660px }
+.calendar66 #dates66 [hidden] {display:none}
+#dates66 fieldset {min-width:0;border:0;padding:0;margin:0}
+#dates66 small,#dates66 fieldset>.line {font-size:13px;color:var(--muted);line-height:1.6}
+#dates66 fieldset>.line {margin:9px 0;flex-wrap:wrap}
+#dates66 .worker66 {justify-content:flex-start;color:var(--txt)}
+#dates66 .worker66 input {width:auto;accent-color:var(--blue)}
+#dates66 .days66 {display:grid;gap:5px;margin:9px 0}
+#dates66 .days66>div {display:grid;grid-template-columns:126px 1fr 1fr;align-items:center;gap:10px;font-size:14px}
+#dates66 .days66>div:first-child {font-size:12px;color:var(--muted)}
+#dates66 :is(select,input) {width:100%;padding:6px 10px;min-width:0;font-size:14px}
+#dates66 select {width:auto;font-size:13px}
+#dates66 b {font-weight:500}
+#dates66 .review66>div {grid-template-columns:1fr repeat(3,1fr);padding:6px 0;border-bottom:1px solid var(--line)}
+#dates66 .review66>div:not(:first-child)>span:last-child {color:#91c4ff}
+#dates66 .actions66 {display:flex;align-items:center;gap:9px;justify-content:flex-end;margin-top:14px}
+#error66:empty {display:none}
+#error66:not(:empty) {color:var(--gold);line-height:1.6;margin-top:8px}
+#center17View .notice66 {padding:0 var(--gap,16px);margin:2px 0 12px}
+.differences66 {border-top:1px solid var(--line)}
+.differences66 summary {cursor:pointer;color:#9fcaff}
+.differences66 p {font-size:13px;line-height:1.6;color:var(--muted)}

@@ -5,7 +5,7 @@ import re
 import time
 
 from . import channels34 as ch
-from . import delivery43, gaps43, quality44, sources17, sql41, store, timing, watch18
+from . import delivery43, gaps43, quality44, sources17, sql41, store, timing, trading, watch18
 from . import sentinel34 as worker
 from .core import STOCK
 from .sentinel34 import setup as setup
@@ -118,6 +118,7 @@ def summary(core, t=None):
     return dict(
         demo=not live,
         phase=timing.phase(t),
+        manualNotice=trading.describe(t.date())["notice"] if live and trading.manual(t.date()) else "",
         now=worker.stamp(t),
         cfg={k: cfg[k] for k in worker.DEFAULT},
         status=status,

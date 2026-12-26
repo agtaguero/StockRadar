@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import history25
+from . import history25, holidays66
 
 # Inclusive ranges from the SSE annual notices. Weekend make-up workdays stay closed.
 _RANGES = {
@@ -60,8 +60,10 @@ def _holidays(years):
 class _Calendar:
     """A reader always sees an entire schedule, including its own adjacency cache."""
 
-    def __init__(self, extensions):
+    def __init__(self, extensions, manual=None):
         self.years = {**_RANGES, **extensions}
+        self.manual = dict(manual or {})
+        self.official = frozenset(self.years) - self.manual.keys()
         self.closed = _holidays(self.years)
         # This inferred historical series can exclude closures, but does not
         # qualify a date as verified for trading-day notifications.
@@ -85,30 +87,50 @@ _calendar = _Calendar({})
 BUILTIN_END = max(_RANGES)
 
 
-def _install(extensions):
+def _install(extensions, manual=None):
     """Publish validated, consecutive years without invalidating in-flight readers."""
     global _calendar
     if sorted(extensions) != list(range(BUILTIN_END + 1, BUILTIN_END + 1 + len(extensions))):
         raise ValueError("扩展日历年度不连续")
-    if _calendar.years != {**_RANGES, **extensions}:
-        _calendar = _Calendar(extensions)
+    manual = manual or {}
+    if not manual.keys() <= extensions.keys() or any(
+        type(value) is not bool for value in manual.values()
+    ):
+        raise ValueError("手动日历年度或许可有误")
+    if _calendar.years != {**_RANGES, **extensions} or _calendar.manual != manual:
+        _calendar = _Calendar(extensions, manual)
         _Calendar.adjacent.cache_clear()
 
 
 def verified(day: date) -> bool:
     """Whether we have an exchange holiday schedule for this year."""
-    return day.year in _calendar.years
+    return day.year in _calendar.official
 
 
 def is_session(day: date) -> bool:
-    """Fall back to a weekday estimate outside the verified years."""
+    """Local date lookup, including provisional schedules and weekday estimates."""
     return _calendar.session(day)
 
 
 def automatic(day: date) -> bool:
     """Only an exchange-confirmed calendar can start live automatic jobs."""
     current = _calendar
-    return day.year in current.years and current.session(day)
+    return day.year in current.official and current.session(day)
+
+
+def worker_allowed(day: date) -> bool:
+    """Only for already-enabled independent monitoring and archival workers."""
+    current = _calendar
+    return day.year in current.official or current.manual.get(day.year, False)
+
+
+def worker_session(day: date) -> bool:
+    current = _calendar
+    return (day.year in current.official or current.manual.get(day.year, False)) and current.session(day)
+
+
+def manual(day: date) -> bool:
+    return day.year in _calendar.manual
 
 
 def previous_session(day: date) -> date:
@@ -129,19 +151,32 @@ def describe(day: date) -> dict:
     if day.year not in current.years:
         label += "（据两市历史指数推算）" if day.year in history25.YEARS else "（仅按周一至周五推算）"
     notice = ""
-    if day.year not in current.years:
+    if day.year in current.manual:
+        label += "（" + holidays66.LABEL + "）"
+        workers = (
+            "已授权的独立监测与积累按录入日期运行。"
+            if current.manual[day.year]
+            else "独立监测与积累暂停。"
+        )
+        notice = f"本年日历{holidays66.LABEL}。{workers}请继续核验交易所公告。"
+    elif day.year not in current.years:
         notice = "本年度日历未核验，自动监测与积累暂停。请核验后续年度。"
+    elif day.month == 12 and day.year + 1 in current.manual:
+        notice = f"{day.year + 1} 年日历{holidays66.LABEL}。请继续核验交易所公告。"
     elif day.month == 12 and day.year + 1 not in current.years:
         notice = f"日历已核验至 {day.year} 年。请在交易所发布安排后核验 {day.year + 1} 年。"
     return dict(
         notice=notice,
         date=day.isoformat(),
         session=current.session(day),
-        verified=day.year in current.years,
+        verified=day.year in current.official,
+        manual=day.year in current.manual,
         label=label,
         previous=previous.isoformat(),
         next=following.isoformat(),
-        previousVerified=previous.year in current.years,
-        nextVerified=following.year in current.years,
-        coverage=f"{min(current.years)}–{max(current.years)}",
+        previousVerified=previous.year in current.official,
+        nextVerified=following.year in current.official,
+        previousManual=previous.year in current.manual,
+        nextManual=following.year in current.manual,
+        coverage=f"{min(current.official)}–{max(current.official)}",
     )

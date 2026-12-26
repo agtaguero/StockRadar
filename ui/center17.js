@@ -56,8 +56,9 @@
       <small>${esc(r.checked?r.kind+' · '+r.checked:i===2?'可选备用 · 检测时临时访问':'本次运行尚未请求')}</small>${r.error?`<small class="c17err">${esc(r.error)}</small>`:''}</div>`).join('')}</div>
       ${d.diagnosis?`<div class="c17diag textselect">${esc(d.diagnosis)}</div>`:''}</section>
       <section class="panel c17rows">
-      <div class="line"><div>交易日历　${esc(d.calendar.coverage)}<small>${esc(d.calendar.label)} · 下一交易日 ${esc(d.calendar.next)}${d.calendar.nextVerified?'':'（推算）'}</small></div>${button('calendar17',busy('calendar17')?'核验中…':'核验后续年度','btn','refresh',!online||busy('calendar17'))}</div>
-      ${online && d.calendar.notice?'<p class="help">'+esc(d.calendar.notice)+'</p>':''}
+      <div class="line"><div>交易日历　${esc(d.calendar.coverage)}<small>${esc(d.calendar.label)} · 下一交易日 ${esc(d.calendar.next)}${d.calendar.nextManual?'（手动）':d.calendar.nextVerified?'':'（推算）'}</small></div>${button('calendar17',busy('calendar17')?'核验中…':'核验后续年度','btn','refresh',!online||busy('calendar17'))}</div>
+      ${online && d.calendar.notice?'<p class="help notice66">'+esc(d.calendar.notice)+'</p>':''}
+      ${online?Calendar66.summary(d.manualCalendar,busy('calendar17')||busy('calendarAuto')):''}
       ${online&&(units.quotes||units.bars||units.provisional||units.skipped)?`<details class="pad" id="quantityFix50">
          <summary>科创板成交量核对 · ${esc(units.time)}</summary>
          <p>升级时已按股修正腾讯证券的 ${fmt(units.quotes,0)} 条行情、${fmt(units.bars,0)} 条确认日线和 ${fmt(units.provisional,0)} 条未收盘日线。</p>
@@ -73,6 +74,8 @@
     if(e.target.id==='c17limit')limit=Number(e.target.value);
   });
   document.addEventListener('click',async e=>{
+    const year=e.target.closest('[data-year66]')?.dataset.year66;
+    if(year&&data&&at())return Calendar66.open(data.manualCalendar?.choices.find(r=>r.year===Number(year)));
     const target=e.target.closest('[data-c17]');
     if(!target||!data||!at())return;
     const key=target.dataset.c17;

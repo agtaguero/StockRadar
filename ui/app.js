@@ -623,7 +623,7 @@
     return panel(`<div class="srMarketBar"><strong>${scope?'沪深快照':'样本涨跌'}</strong>
         ${n?`<span class="up">涨 ${up}</span><div class="srMeter">${[up,flat,down].map((count,i)=>count?`<i style="flex:${count};background:var(--${['red','muted','green'][i]})"></i>`:'').join('')}</div>
           <span class="dim">平 ${flat}</span><span class="dn">跌 ${down}</span>`:'<div class="grow dim">暂无有效样本</div>'}
-        ${scope?tag(scope.quality+' · '+scope.last.slice(5,16),scope.quality==='已过期'?'wait':''):live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextVerified?'':'（推算）'}</small>`:tag('示例样本','wait')}
+        ${scope?tag(scope.quality+' · '+scope.last.slice(5,16),scope.quality==='已过期'?'wait':''):live()?tag(c.label,c.session?'good':'wait')+`<small class="srNext">下个交易日 ${c.next}${c.nextManual?'（手动）':c.nextVerified?'':'（推算）'}</small>`:tag('示例样本','wait')}
         </div>`);
   }
   function homeIndices(scope){
@@ -695,7 +695,7 @@
     $('home471').classList.toggle('home-unloaded',unloaded);
     if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
-        : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
+        : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextManual?'（手动）':D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
       $('homeIntro471').innerHTML=opening ? opening+calendarHint+(firstVisit?window.DeskPrefs50.empty():'')
         : calendarHint+warn(notice)+window.DeskPrefs50.empty();
       $('s51indices').replaceChildren();

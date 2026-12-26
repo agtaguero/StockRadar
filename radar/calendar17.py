@@ -4,13 +4,13 @@ import json
 import os
 import re
 import tempfile
-from datetime import date, timedelta
+from datetime import date
 from html.parser import HTMLParser
 from http.client import HTTPException
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import timing, trading
+from . import holidays66, timing, trading
 
 _SITE = "https://www.sse.com.cn"
 _INDEX = "/disclosure/dealinstruc/closed/list/"
@@ -18,24 +18,11 @@ _NOTICE = re.compile(r"/disclosure/announcement/general/c/c_([0-9]{8})_[0-9]{6,1
 _TITLE = "关于上海证券交易所{}年部分节假日休市安排的通知"
 _NUMBER = r"上证(?:公告|函)〔{}〕[0-9]{{1,5}}号"
 _MAX_BYTES = 256 * 1024
-_ONE = timedelta(days=1)
 _DAY = r"(?:[0-9]{4}年)?[0-9]{1,2}月[0-9]{1,2}日（星期[一二三四五六日]）"
 _PERIOD = re.compile(
     rf"（([一二三四五六七])）([^：]{{2,8}})：({_DAY})(?:至({_DAY}))?休市，({_DAY})起照常开市。"
     rf"(?:另外，({_DAY}(?:、{_DAY}){{0,3}})为周末休市。)?"
 )
-_FESTIVALS = ["元旦", "春节", "清明节", "劳动节", "端午节"]
-_MONTHS = {
-    "元旦": (1,),
-    "春节": (1, 2),
-    "清明节": (4,),
-    "劳动节": (4, 5),
-    "端午节": (5, 6),
-    "中秋节": (9, 10),
-    "国庆节": (9, 10),
-    "国庆节、中秋节": (9, 10),
-    "中秋节、国庆节": (9, 10),
-}
 
 
 def _require(ok):
@@ -132,44 +119,25 @@ def _find(year, html):
 def _day(year, printed):
     parts = re.findall(r"[0-9]+", printed)
     result = date(int(parts[0]) if len(parts) == 3 else year, int(parts[-2]), int(parts[-1]))
-    _require("一二三四五六日"[result.weekday()] == printed[-2])
+    _require(holidays66.weekday(result) == printed[-4:-1])
     return result
 
 
 def _periods(year, lines):
-    names, ranges = [], []
-    previous = date(year, 1, 1) - _ONE
+    records = []
     for order, line in enumerate(lines):
         match = _PERIOD.fullmatch(line)
         _require(match and order < 7 and match[1] == "一二三四五六七"[order])
         _, name, first, last, reopen, weekends = match.groups()
         start, end, resume = (_day(year, item) for item in (first, last or first, reopen))
-        if start.year != year:
-            # A New Year's notice can begin on the preceding December weekend.
-            _require(name == "元旦" and 0 < (date(year, 1, 1) - start).days <= 2)
-            while start.year != year:
-                _require(start.weekday() >= 5)
-                start += _ONE
-        _require(previous < start <= end and end.year == year and (end - start).days <= 11)
-        _require(start.month in _MONTHS.get(name, ()))
-        for festival, month in (("元旦", 1), ("劳动节", 5), ("国庆节", 10)):
-            if festival in name:
-                _require(start <= date(year, month, 1) <= end)
-        expected = end + _ONE
-        while expected.weekday() >= 5:
-            expected += _ONE
-        _require(resume == expected)
         if weekends:
             for extra in weekends.split("、"):
                 _require(_day(year, extra).weekday() >= 5)
-        previous = end
-        names.append(name)
-        ranges.append((name, start.strftime("%m-%d"), end.strftime("%m-%d")))
-    _require(
-        names[:5] == _FESTIVALS
-        and names[5:] in (["中秋节", "国庆节"], ["国庆节、中秋节"], ["中秋节、国庆节"])
-    )
-    return tuple(ranges)
+        records.append((name, start, end, resume))
+    try:
+        return holidays66.validate(year, records)
+    except ValueError:
+        raise ValueError("休市公告校验失败") from None
 
 
 def _parse(year, path, html):
@@ -193,21 +161,138 @@ def _cache(home, year):
     return Path(home) / f"sse-calendar-{year}.json"
 
 
-def _read(home):
-    extensions = {}
+_INVALID = (ValueError, TypeError, KeyError, RecursionError, AssertionError, OverflowError)
+
+
+def _entry(home, year):
+    file = _cache(home, year)
+    try:
+        _require(not file.is_symlink() and file.is_file())
+        with file.open("rb") as stream:
+            blob = stream.read(2 * _MAX_BYTES + 1)
+        _require(len(blob) <= 2 * _MAX_BYTES)
+        entry = json.loads(blob)
+        _require(isinstance(entry, dict))
+        return entry
+    except (OSError, *_INVALID):
+        return {}
+
+
+def _manual(year, entry):
+    try:
+        _require(isinstance(entry, dict) and set(entry) == {"source", "year", "workers", "periods"})
+        _require(entry["source"] == "manual66" and type(entry["year"]) is int and entry["year"] == year)
+        _require(type(entry["workers"]) is bool)
+        return holidays66.parse(year, entry["periods"]), entry["workers"]
+    except _INVALID:
+        return None
+
+
+def _official(year, entry):
+    try:
+        _require(isinstance(entry["path"], str) and isinstance(entry["html"], str))
+        return _parse(year, entry["path"], entry["html"])
+    except _INVALID:
+        return None
+
+
+def _schedules(home):
+    """Read one consecutive chain. A provisional year never advances the SSE cursor."""
+    official, manual = {}, {}
     for year in range(trading.BUILTIN_END + 1, timing.now().year + 2):
-        file = _cache(home, year)
-        try:
-            _require(not file.is_symlink() and file.is_file())
-            with file.open("rb") as stream:
-                blob = stream.read(2 * _MAX_BYTES + 1)
-            _require(len(blob) <= 2 * _MAX_BYTES)
-            entry = json.loads(blob)
-            _require(isinstance(entry["path"], str) and isinstance(entry["html"], str))
-            extensions[year] = _parse(year, entry["path"], entry["html"])
-        except (OSError, ValueError, TypeError, KeyError, RecursionError, AssertionError):
+        entry = _entry(home, year)
+        if not manual and (parsed := _official(year, entry)):
+            official[year] = parsed
+        elif tentative := _manual(year, entry):
+            manual[year] = tentative
+        else:
             break
-    return extensions
+    return official, manual
+
+
+def _candidate(home, year, official, manual):
+    if type(year) is not int or year > timing.now().year + 1:
+        return False
+    first = trading.BUILTIN_END + len(official) + 1
+    if year in manual:
+        return True
+    return year == first + len(manual) and not _official(year, _entry(home, year))
+
+
+def editor(home):
+    official, manual = _schedules(home)
+    first = trading.BUILTIN_END + len(official) + 1
+    following = first + len(manual)
+    choices = [
+        dict(year=y, periods=holidays66.rows(periods), workers=workers, removable=y == following - 1)
+        for y, (periods, workers) in manual.items()
+    ]
+    if _candidate(home, following, official, manual):
+        choices.append(dict(year=following, periods=[], workers=False, removable=False))
+    comparisons = []
+    # A newer release can also bring the formerly entered schedule as a built-in.
+    for year, periods in reversed({**trading._RANGES, **official}.items()):
+        entry = _entry(home, year)
+        prior = _manual(year, entry.get("replacedManual", entry))
+        if prior:
+            comparisons.append(dict(year=year, changes=holidays66.changes(prior[0], periods)))
+    return dict(first=first, following=following, choices=choices, comparisons=comparisons)
+
+
+def _stamp(target):
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return None
+    if target.is_symlink() or not target.is_file():
+        raise ValueError("日历文件异常，请检查本机存储")
+    return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def draft(home, x):
+    year = x.get("year")
+    official, manual = _schedules(home)
+    if not _candidate(home, year, official, manual):
+        raise ValueError("该年度已核验或不可录入，请刷新交易日历")
+    workers = x.get("workers", False)
+    withdraw = x.get("withdraw", False)
+    if type(workers) is not bool or type(withdraw) is not bool:
+        raise ValueError("日历许可参数无效")
+    if withdraw:
+        if not manual or year != max(manual):
+            raise ValueError("请先撤回最后一个手动年度")
+        periods = manual[year][0]
+        workers = False
+    else:
+        periods = holidays66.parse(year, x.get("periods"))
+    preview = dict(
+        year=year, workers=workers, withdraw=withdraw, periods=holidays66.preview(year, periods)
+    )
+    value = (
+        dict(source="withdrawn", year=year)
+        if withdraw
+        else dict(source="manual66", year=year, workers=workers, periods=holidays66.rows(periods))
+    )
+    return preview, (value, _stamp(_cache(home, year)))
+
+
+def apply_draft(home, proposal):
+    value, expected = proposal
+    year = value["year"]
+    target = _cache(home, year)
+    official, manual = _schedules(home)
+    if not _candidate(home, year, official, manual) or expected != _stamp(target):
+        raise ValueError("日历已变化，请重新校验日期")
+    withdrawing = value["source"] == "withdrawn"
+    if withdrawing and (not manual or year != max(manual)):
+        raise ValueError("请先撤回最后一个手动年度")
+    try:
+        _save(target, value)
+    except OSError:
+        raise ValueError("无法保存日历，请检查本地存储") from None
+    if withdrawing:
+        return f"已撤回 {year} 年手动日历。"
+    return f"已保存 {year} 年日历。{holidays66.LABEL}。"
 
 
 def next_year():
@@ -225,7 +310,11 @@ def wanted(t):
 
 def load(home):
     """Offline startup/GUI-thread activation. Never access the network here."""
-    trading._install(_read(home))
+    official, manual = _schedules(home)
+    trading._install(
+        {**official, **{y: periods for y, (periods, _) in manual.items()}},
+        {y: workers for y, (_, workers) in manual.items()},
+    )
 
 
 class Watcher:
@@ -236,7 +325,7 @@ class Watcher:
         self.last = None
         self.refresh()
 
-    def refresh(self):
+    def _stamps(self):
         files = []
         for year in range(trading.BUILTIN_END + 1, timing.now().year + 2):
             try:
@@ -244,6 +333,14 @@ class Watcher:
             except OSError:
                 break
             files.append((year, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+        return files
+
+    def current(self):
+        # In-flight requests must not outlive a revoked, provisional year.
+        return self.last == self._stamps()
+
+    def refresh(self):
+        files = self._stamps()
         if files == self.last:
             return False
         load(self.home)
@@ -254,8 +351,8 @@ class Watcher:
         return True
 
 
-def _save(target, path, html):
-    blob = json.dumps({"path": path, "html": html}, ensure_ascii=False).encode()
+def _save(target, value):
+    blob = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
     _require(len(blob) <= 2 * _MAX_BYTES)
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
         staging = Path(temp.name)
@@ -271,8 +368,13 @@ def _save(target, path, html):
 
 def update(home) -> str:
     """Fetch one missing annual notice on demand. The GUI then calls load(home)."""
-    year = trading.BUILTIN_END + len(_read(home)) + 1
-    unchanged = f"现有日历未变，{year} 年仍按周一至周五推算。"
+    official, manual = _schedules(home)
+    year = trading.BUILTIN_END + len(official) + 1
+    unchanged = (
+        f"保留 {year} 年日历。{holidays66.LABEL}。"
+        if year in manual
+        else f"现有日历未变，{year} 年仍按周一至周五推算。"
+    )
     if year > timing.now().year + 1:
         return f"已核验至 {year - 1} 年，{year} 年暂按周一至周五推算。"
     try:
@@ -286,7 +388,16 @@ def update(home) -> str:
     except (ValueError, TypeError, RecursionError, AssertionError):
         return "上交所年度公告来源或内容未通过校验。" + unchanged
     try:
-        _save(_cache(home, year), path, html)
+        entry = dict(path=path, html=html)
+        note = ""
+        if year in manual:
+            old, enabled = manual[year]
+            entry["replacedManual"] = dict(
+                source="manual66", year=year, workers=enabled, periods=holidays66.rows(old)
+            )
+            changes = holidays66.changes(old, periods)
+            note = "已替换手动日历。" + ("。".join(changes) if changes else "休市区间一致。")
+        _save(_cache(home, year), entry)
     except (OSError, ValueError):
         return "无法保存年度休市公告，请检查本地存储。" + unchanged
-    return f"已核验并保存上交所 {year} 年度休市安排，共 {len(periods)} 段。"
+    return f"已核验并保存上交所 {year} 年度休市安排，共 {len(periods)} 段。" + note

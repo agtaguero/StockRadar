@@ -1,5 +1,6 @@
 """Desktop data center. The bridge thread alone commits app data and publishes state."""
 
+import secrets
 import threading
 from datetime import datetime, timedelta
 
@@ -12,7 +13,9 @@ JOBS = {"history17", "compact17", "diagnose17", "calendar17", "syncAdjust17", AU
 CALENDAR_KEY = "calendarTried"
 CALENDAR_GAP = timedelta(hours=4)
 OPERATIONS = (
-    (JOBS - {AUTO_CALENDAR}) | adjust17.OPERATIONS | {"center17", "toggle17", "clearCache17", "stop17"}
+    (JOBS - {AUTO_CALENDAR})
+    | adjust17.OPERATIONS
+    | {"center17", "toggle17", "clearCache17", "stop17", "previewCalendar66", "confirmCalendar66"}
 )
 
 
@@ -23,6 +26,7 @@ class Hub:
         self.progress = ""
         self.diagnosis = ""
         self.auto_day = ""
+        self.calendar_preview = None
         core = bridge.core
         self.auto = center17.read(core.db.connection, "auto17", False) is True
         sources17.set_enabled(
@@ -62,6 +66,7 @@ class Hub:
             self.auto
             and not b.jobs
             and not b.services.has_writer()
+            and trading.verified(t.date())
             and timing.phase(t) == timing.CLOSED
             and (t.hour, t.minute) >= (16, 0)
             and self.auto_day != str(t.date())
@@ -113,6 +118,7 @@ class Hub:
                 diagnosis=self.diagnosis,
                 progress=self.progress,
                 calendar=trading.describe(timing.now().date()),
+                manualCalendar=calendar17.editor(home) if mode == "live" else None,
                 conflicts=[
                     dict(row)
                     for row in db.execute("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
@@ -141,6 +147,27 @@ class Hub:
             return self.run(op, lambda token, post: center17.compact(home, mode))
         if mode != "live":
             raise ValueError("请先切换到联网行情")
+        if op == "previewCalendar66":
+            result, proposal = calendar17.draft(home, x)
+            key = secrets.token_urlsafe(18)
+            self.calendar_preview = (key, db, timing.preview_window(300), proposal)
+            return dict(result, token=key)
+        if op == "confirmCalendar66":
+            pending = self.calendar_preview
+            if (
+                not pending
+                or x != {"token": pending[0]}
+                or pending[1] is not db
+                or timing.preview_expired(pending[2])
+            ):
+                raise ValueError("日历预览已失效，请重新校验日期")
+            if b.jobs or b.services.has_writer():
+                raise ValueError("请等待后台任务完成后再更新交易日历")
+            self.calendar_preview = None
+            message = calendar17.apply_draft(home, pending[3])
+            self._reload_calendar()
+            b.send(state=b.snapshot(), centerReady=True)
+            return dict(message=message)
         if op == "toggle17":
             key = x.get("key")
             value = x.get("enabled")
@@ -185,6 +212,18 @@ class Hub:
             return self.run(op, lambda token, post: sources17.diagnose())
         raise ValueError("未知任务")
 
+    def _reload_calendar(self):
+        from . import safety41
+
+        core = self.b.core
+        previous = trading._calendar
+        calendar17.load(core.home)
+        if previous is trading._calendar:
+            return
+        quality._session.cache_clear()
+        core.cache.clear()
+        self.b.health41 = safety41.health(core.home)
+
     def receive(self, name, event, arg, token):
         b = self.b
         core = b.core
@@ -208,14 +247,8 @@ class Hub:
                 message = arg
                 if name in ("calendar17", AUTO_CALENDAR):
                     before = calendar17.next_year()
-                    calendar17.load(core.home)
+                    self._reload_calendar()
                     found = calendar17.next_year() > before
-                    if found:
-                        from . import safety41
-
-                        b.health41 = safety41.health(core.home)
-                    quality._session.cache_clear()
-                    core.cache.clear()
                 elif name == "history17":
                     center17.write(core.db.connection, "report17", message)
                     b.check_risk()

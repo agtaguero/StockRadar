@@ -93,7 +93,7 @@ def current(home):
 
 
 def target(cfg, t):
-    if not trading.verified(t.date()):
+    if not trading.worker_allowed(t.date()):
         return ""
     if cfg.get("manual") == center17.latest(t) and cfg.get("requested") == str(t.date()):
         return cfg["manual"]
@@ -196,13 +196,14 @@ def save(c, code, kind, rows, day):
     return state, " · ".join(filter(None, (last, source, note)))
 
 
-def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now):
+def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calendar=None):
     code, kind, tries = item
     db = c.db.connection
 
     def same():
         return (
-            current(c.home) == cfg
+            (calendar is None or calendar.current())
+            and current(c.home) == cfg
             and target(cfg, clock()) == day
             and member(db, cfg, code)
             and not schedule31.settings(db)["enabled"]
@@ -261,7 +262,7 @@ def serve(home):
                     book["target"] = day
                     if not day:
                         book["status"] = (
-                            "等待交易日收盘" if trading.verified(t.date()) else "请核验交易日历"
+                            "等待交易日收盘" if trading.worker_allowed(t.date()) else "请核验交易日历"
                         )
                     else:
                         if serial != (day, cfg) or time.monotonic() - last_refresh >= 45:
@@ -272,7 +273,7 @@ def serve(home):
                         if item:
                             book.update(status="积累中 · " + KINDS[item[1]], beat=sentinel34.stamp(t))
                             ch.write(home / HEART, book)
-                            if work(c, cfg, day, item):
+                            if work(c, cfg, day, item, calendar=calendar):
                                 book["version"] += 1
                             delay = 1
                         else:
@@ -331,6 +332,8 @@ def snapshot(c, x):
         dates=dates,
         status=status,
         verified=trading.verified(t.date()),
+        workerAllowed=trading.worker_allowed(t.date()),
+        manualNotice=trading.describe(t.date())["notice"] if live and trading.manual(t.date()) else "",
         other=schedule31.settings(db)["enabled"],
         running=active,
         beat=book.get("beat", ""),
@@ -427,7 +430,7 @@ class Desk:
                 raise ValueError("请先启用后台积累")
             t = timing.now()
             day = center17.latest(t)
-            if not trading.verified(t.date()):
+            if not trading.worker_allowed(t.date()):
                 raise ValueError("请先核验今年的交易日历")
             ch.write(path, dict(cfg, manual=day, requested=str(t.date()), serial=secrets.token_hex(8)))
             with db:
