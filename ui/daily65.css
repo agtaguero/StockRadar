@@ -1,0 +1,69 @@
+/* Daily reports keep their publication date while drilling into a single item. */
+#ideas50View .sr-body {gap:12px}
+.toolbar65,.toolbar65 .sr-field,.group65,.group65 span,.w50-pick>span,.fold65>summary {
+  display:flex;align-items:center;min-width:0
+}
+.toolbar65 {padding:12px 16px;flex-wrap:wrap;gap:10px 14px}
+.toolbar65 .sr-field {white-space:nowrap;gap:9px}
+.toolbar65 .sr-field select {width:auto}
+.toolbar65 button {white-space:nowrap}
+.ideas65 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+.basket65 {display:grid;grid-template-rows:44px auto 1fr;min-width:0;padding:0 14px 6px}
+.group65,.w50-pick,.basket65 .score64 {
+  width:100%;text-align:left;background:none;border:0;color:var(--txt);padding:0;cursor:pointer
+}
+.group65 {justify-content:space-between;gap:4px}
+.group65 strong {font-size:16px;font-weight:650}
+.group65 span {color:var(--muted);font-size:12px;gap:3px}
+.group65:hover span,.group65.on span,.group65:focus-visible span {color:var(--blue)}
+.group65.on svg {transform:rotate(90deg)}
+.basket65 .score64 {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 9px;padding:7px 10px;
+  margin:0 0 6px;background:var(--in);border-radius:7px;line-height:1.6;color:var(--muted)}
+.basket65 .score64:has(span+span) {display:grid;grid-template-columns:1fr auto;gap:1px 5px}
+.basket65 .score64:has(span+span) b {grid-row:1 / 4}
+.basket65 .score64:has(span+span) span {display:flex;gap:14px;justify-content:space-between}
+.ideas65:has(.score64 span+span) .basket65 {grid-template-rows:44px minmax(80px,auto) 1fr}
+.w50-picks {display:grid;align-content:start;min-width:0}
+.w50-pick {display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:9px 4px;border-radius:5px;font-variant-numeric:tabular-nums;min-width:0}
+.w50-pick+.w50-pick {border-top:1px solid var(--line)}
+.w50-pick:hover,.group65:hover,.w50-pick[aria-expanded=true],.w50-pick:focus-visible {background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.w50-pick>span {gap:7px;justify-content:space-between;line-height:20px}
+.w50-pick i {font-weight:500;font-style:normal;font-size:12px;color:var(--muted)}
+.w50-pick b {font-size:15px;font-weight:580}
+.w50-pick b,.w50-pick .why65,.w50-pick .risk65 {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w50-pick .code65 {font-size:11px;color:var(--muted)}
+.w50-pick .price65 {margin-left:auto;font-size:14px;font-weight:530}
+.w50-pick strong {min-width:56px;font-size:13px;font-weight:570;color:var(--blue);text-align:right}
+.w50-pick>span+span {margin-top:4px;color:var(--muted);font-size:12px;padding-left:15px}
+.w50-pick .risk65::before {content:"风险 · ";color:var(--gold)}
+.w50-pick .price65,.w50-pick strong {white-space:nowrap}
+#ideas50View .w50-candidate {scroll-margin-top:14px}
+#ideas50View [id^=ideaGroup-] {scroll-margin-top:12px;outline-offset:2px}
+.fold65 {min-width:0;padding:0}
+.fold65>summary {list-style:none;cursor:pointer;gap:10px 18px;padding:14px 18px;font-size:15px;font-weight:570;flex-wrap:wrap}
+.fold65>summary small {font-weight:400}
+.fold65>summary:hover {color:var(--blue)}
+.fold65>summary::after {content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 auto}
+.fold65[open]>summary::after {transform:rotate(225deg);margin-top:5px}
+.fold65>div {padding:0 15px 15px}
+.fold65>div>.sr-block {padding:8px 0;border:none;background:none}
+@container(max-width:1000px) {
+  .toolbar65 {gap:7px;padding:9px 12px}
+  .toolbar65 .sr-field {gap:5px}
+  .toolbar65 .sr-field>span {position:absolute;clip-path:inset(100%)}
+  .basket65 {padding:0 10px 5px}
+  .ideas65 {gap:9px}
+  .w50-pick {padding:8px 2px}
+  .w50-pick .code65,.w50-pick i {display:none}
+  .w50-pick>span+span {padding:0}
+  .w50-pick b {font-size:14px}
+  .basket65 .score64 {padding:5px 8px;gap:1px 5px}
+  .ideas65:has(.score64 span+span) .basket65 {grid-template-rows:44px minmax(96px,auto) 1fr}
+  .basket65 .score64:has(span+span) {grid-template-columns:1fr}
+  .basket65 .score64:has(span+span) b {grid-row:auto}
+  .group65 strong {font-size:15px}
+}
+@container(max-width:660px){
+  .ideas65 {grid-template-columns:1fr}
+  .w50-pick .code65 {display:inline}
+}

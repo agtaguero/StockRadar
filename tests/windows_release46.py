@@ -111,11 +111,11 @@ def runner_file_owner():
 
 
 def recent_suites(tests, kind):
-    """Shared 5.0–6.3 tests, excluding older patch numbers like chart451."""
+    """Shared 5.0–6.6 tests, excluding older patch numbers like chart451."""
     return [
         module.stem
         for module in sorted(tests.glob(kind + "_*.py"))
-        if re.search(r"(?<!\d)(5[0-9]|6[0-3])$", module.stem)
+        if re.search(r"(?<!\d)(5[0-9]|6[0-6]|631)$", module.stem)
     ]
 
 

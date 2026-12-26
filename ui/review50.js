@@ -62,6 +62,10 @@
     const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
       (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
+    if(s.ideas&&r&&r.market.n)return `<div class="panel toolbar65">
+        ${filters}<span class="grow"></span>${btn('history','历次表现','link')}${nav}${actions}</div>`+
+      conflictNote(r)+jobs()+(s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
+      (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):'');
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
         r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas?(r?btn('history','历次表现','btn'):btn('open64','检验表现','btn','short')):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
@@ -197,28 +201,48 @@
       ${diff?note('较上年同期　'+diff):''}
       ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
   }
-  function picks(report,horizon,items){
-    if(!items.length)return '';
-    const compare=items.length>=2&&items.length<=5?
-      go('profile50','对比最新资料','link',{codes:items.map(p=>p.code)}):'';
-    const title=`<b>${options[horizon]}名单</b>${note(report.day+' 收盘与当日涨跌 · 选择股票查看依据')}`;
-    return line(title,compare)+`<div class="w50-picks" role="group" aria-label="${e(report.day)} 入选名单">
-      ${items.map((p,i)=>{
-        const code=e(p.code),title=e(p.name+' '+p.code+' · 查看入选依据');
-        return `<button type="button" class="w50-pick" data-do="ideaJump" data-value="${code}" id="ideaJump-${code}"
-            aria-controls="ideaCard-${code}" title="${title}">
-          <span><i>${String(i+1).padStart(2,'0')}</i><b>${e(p.name)}</b></span>
-          <span><small>${code}</small><strong>${n(p.grade,1)} 分</strong></span>
-          <span>${n(p.price)}${delta(p.change)}</span>
-        </button>`;
-      }).join('')}</div>`;
+  // The small copy is derived from the original publication, never from today's quote.
+  function briefRisk(text="请核对原文"){
+    for(const [key,label] of [
+      ['跳空','冲高或回落'],['缩量','低开或缩量'],['均线有滞后','均线滞后'],
+      ['同比增幅','留意低基数'],['负债率较高','负债率偏高'],['估值受行业周期','增速或难续']
+    ])if(text.includes(key))return label;
+    return text.split(/[，。]/)[0];
   }
-  function locate(a,v){
-    const card=a==='ideaJump';
-    const el=document.getElementById((card?'ideaCard-':'ideaJump-')+v);
-    if(!el)return;
-    el.focus({preventScroll:true});
-    el.scrollIntoView({block:card?'start':'center',inline:'nearest'});
+  function picks(s,k){
+    const r=s.data.report,g=r.groups[k],items=g.picks,active=s.inspect65&&s.horizon===k;
+    const title=options[k]+' · '+items.length+' 只';
+    const head=`<button type="button" id="ideaHeading-${k}" class="group65 ${active?'on':''}" data-do="horizon" data-value="${k}"
+      aria-expanded="${!!active}" title="查看${options[k]}的筛选条件、落选原因与次日跟踪">
+      <strong>${title}</strong><span>筛选与跟踪 ${api().icon('right',14)}</span></button>`;
+    const emptyText={short:'请检查收盘价、昨收和成交额。',swing:'需要连续 21 根有效日线。',long:'需要近期财报和同日估值。'};
+    const list=items.map((p,i)=>{
+      const code=e(p.code),chosen=active&&s.selected65===p.code;
+      const title=e(`${p.name} ${p.code} · ${r.day} 收盘 ${n(p.price)} · ${p.points.join('，')} · ${p.risk}`);
+      const why=p.points[0]?.replace('加权 ROE','ROE')||'查看评分依据';
+      return `<button type="button" class="w50-pick" data-do="ideaJump" data-value="${code}" id="ideaJump-${k}-${code}"
+          aria-expanded="${!!chosen}" ${chosen?'aria-controls="ideaCard-'+code+'"':''} title="${title}">
+        <span><i>${i+1}</i><b>${e(p.name)}</b><small class="code65">${code}</small><span class="price65">${n(p.price)}</span><strong>${n(p.grade,1)} 分</strong></span>
+        <span><span class="why65">${e(why)}</span><span class="risk65">${e(briefRisk(p.risk))}</span></span>
+      </button>`;
+    }).join('');
+    return `<section class="panel basket65" data-kind="${k}" aria-label="${options[k]}名单">
+      ${head}${Assessment64.badge(s,k)}
+      <div class="w50-picks">${list||empty('暂无符合条件的'+options[k]+'标的。'+emptyText[k])}</div></section>`;
+  }
+  function locate(id,position='start'){
+    requestAnimationFrame(()=>{
+      const el=document.getElementById(id);
+      if(!el)return;
+      el.focus({preventScroll:true});
+      el.scrollIntoView({block:position,inline:'nearest'});
+    });
+  }
+  function fold(s,id,label,render){
+    s.readers65[id]=render;
+    const open=!!s.open65[id];
+    return `<details data-more65="${id}" class="panel fold65" data-reading50="section-${id}" ${open?'open':''}>
+      <summary>${label}</summary><div class="stack">${open?render():''}</div></details>`;
   }
   function candidate(r,i,day,horizon,report){
     const c=e(r.code),f=r.follow;
@@ -263,18 +287,32 @@
     }
     return block('候选跟踪',body+note('以本版入选名单为准。全组齐全时才给出等权平均，空缺不补零。除权、缺收盘或次日开盘后生成的信号不计表现。'),controls,'w50');
   }
-  function ideas(s){
+  function inspect(s){
     const d=s.data,r=d.report,k=s.horizon,g=r.groups[k],m=d.methods[k];
-    const distinct=Object.fromEntries(Object.entries(options).map(([key,title])=>[key,title+' · '+fmt(r.groups[key].picks.length)]));
-    const hint={short:'需要匹配交易日的收盘价、昨收与成交额。',swing:'需要至少 21 根连续有效日线。可先更新全市场收盘或补充日线。',long:'需要近期财报、披露日和有效估值。可先在下方补齐财报。'};
-    const criteria=block('',line(tabs('horizon',distinct,k),status('观察期 '+m.horizon,'good'))+Assessment64.badge(s,k)+
-      picks(r,k,g.picks)+
+    const i=g.picks.findIndex(p=>p.code===s.selected65);
+    const compare=g.picks.length>=2&&g.picks.length<=5?
+      go('profile50','对比最新资料','btn',{codes:g.picks.map(p=>p.code)}):'';
+    const title=`<h2>${options[k]} · 筛选与跟踪</h2>`+status('观察期 '+m.horizon);
+    const criteria=block('',line(title,compare+btn('close65','收起','link'))+
       Evidence58.market(s)+
       note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`)+
       currentScope(r)+`<details class="w50-evidence w50-rules" data-reading50="rules-${e(k)}" ${g.picks.length?'':'open'}>
         <summary>筛选条件 · ${e(m.idea)}</summary>${note(m.needs)}${note(m.logic)}</details>`,'','w50');
-    return criteria+(s.newer58?line(note('刚刚生成了收盘复盘。以下保留正在核对的版本。'),btn('new58','查看最新版本')):'')+Evidence58.auditView(s)+(g.picks.length?IdeaTape50.content(s):'')+(g.picks.length?g.picks.map((p,i)=>candidate(p,i,r.day,k,r)).join(''):block('',empty('暂无符合条件的'+m.name+'标的。'+hint[k],go('market50','查看行情','btn'))))+
-       outcomes(s,g)+scope(s)+note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。');
+    return (i>=0?candidate(g.picks[i],i,r.day,k,r):'')+
+      `<div id="ideaGroup-${k}" class="stack" tabindex="-1">${criteria}${Evidence58.auditView(s)}
+      ${g.picks.length?IdeaTape50.content(s):go('market50','查看行情','btn')}
+      ${outcomes(s,g)}${note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。')}</div>`;
+  }
+  function ideas(s){
+    const r=s.data.report,c=r.coverage;
+    const source=r.demo?'示例数据固定在 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created;
+    const alert=s.newer58?line(note('刚刚生成了收盘复盘。以下保留正在核对的版本。'),btn('new58','查看最新版本')):'';
+    const missing=(c.candidateCount||0)-(c.candidateFlows||0);
+    const summary='数据范围与补充资料'+note(`${fmt(r.market.n)} 只有效报价 · ${fmt(c.series)} 只日线完整 · ${fmt(c.reports)} 只有近期财报`+
+      (missing>0&&!r.demo?` · ${missing} 只缺当日资金`:''));
+    return alert+`<div class="ideas65">${Object.keys(options).map(k=>picks(s,k)).join('')}</div>`+
+      note(source+' · 点股票看评分、风险和提醒，点周期标题查入选与落选。分数仅供排序。')+
+      (s.inspect65?inspect(s):'')+fold(s,'data',summary,()=>scope(s)+helper('每日推荐'));
   }
   function historical(s){
     if(s.data.report?.demo)return block('',head('ideas50','历次推荐表现','示例库只有一个合成收盘日，无法计算后续收益。',btn('today','返回名单')+helper('每日推荐'))+
@@ -313,6 +351,7 @@
     let page;
     const fetchReport=async(s,x={},preload=false)=>{
       const r=await api().call('review50',x);
+      if(s.data?.report?.day!==r.report?.day||s.data?.report?.revision!==r.report?.revision)s.selected65='';
       s.data=r;
       if(!Evidence58.matches(s))s.audit58=null;
       s.newer58=false;
@@ -321,9 +360,11 @@
       if(isIdeas)await IdeaTape50.select(s,preload);
     };
     page=register(key,{
-      initial:()=>({ideas:isIdeas,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
+      initial:()=>({ideas:isIdeas,open65:{},readers65:{},selected65:'',inspect65:false,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
       async load(s,x){
-        if(x.horizon&&options[x.horizon])s.horizon=x.horizon;
+        s.inspect65=!!(x.horizon&&options[x.horizon]);
+        if(s.inspect65)s.horizon=x.horizon;
+        s.selected65='';s.recalc65=false;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
         if(isIdeas)await Assessment64.load(s);
         await fetchReport(s,x);
@@ -345,14 +386,28 @@
         return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn')))+(!s.ideas?activity(s,r):''):
           s.ideas?ideas(s):summary(s));
       },
-      async action(s,a,v){
+      async action(s,a,v,el){
         if(isIdeas&&a.endsWith('64'))return Assessment64.action(s,a,v);
         if(!isIdeas&&a==='detail59')return Study59.read(s,v);
         if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return Evidence58.action(s,a,v);
-        if(a==='new58'){s.audit58=null;return fetchReport(s);}
-        if(a==='ideaJump'||a==='ideaBack'){
-          requestAnimationFrame(()=>locate(a,v));
-          return false;
+        if(a==='new58'){s.audit58=null;s.selected65='';return fetchReport(s);}
+        if(a==='ideaJump'||(a==='horizon'&&!s.study)){
+          const k=a==='horizon'?v:el.closest('[data-kind]').dataset.kind;
+          const same=k===s.horizon&&s.inspect65;
+          if(!same){s.audit58=null;s.period='';s.pages.history=0;}
+          s.horizon=k;s.inspect65=true;s.selected65=a==='ideaJump'?v:'';
+          if(!same)await IdeaTape50.select(s,true);
+          locate(s.selected65?'ideaCard-'+v:'ideaGroup-'+k);
+          return;
+        }
+        if(a==='ideaBack'||a==='close65'){
+          s.selected65='';
+          if(a==='close65'){
+            s.inspect65=false;s.audit58=null;
+            IdeaTape50.detach();
+            locate('ideaHeading-'+s.horizon,'center');
+          }else locate(`ideaJump-${s.horizon}-${v}`,'center');
+          return;
         }
         s.actionNote='';
         if(a==='ideaPrice'){
@@ -395,7 +450,10 @@
         }else if(a==='supply'){s.bars=false;s.supplementNote='';b=await api().call('deepenBars50',{confirm:true,scope:v});}
         else if(a==='collect'){s.deep=false;s.supplementNote='';b=await api().call('deepen50',{confirm:true,scope:v});}
         else if(a==='stop50')b=await api().call('stopWork50',{name:v});
-        else b=await api().call('refreshClose50',{online:a==='online'});
+        else{
+          b=await api().call('refreshClose50',{online:a==='online'});
+          if(isIdeas)s.recalc65=true;
+        }
         apply(b);s.data.badge=b;
         if(a==='supply'||a==='collect')document.getElementById('main').scrollTop=0;
       },
@@ -417,10 +475,10 @@
         }
         if(!msg.workBadge50||!['wide50','cache50','close50','reports50','studyBars50','expand50',undefined].includes(msg.workChanged50))return;
         if(msg.reportNote50)s.supplementNote=msg.reportNote50;
-        if(isIdeas&&Evidence58.matches(s)){
+        if(isIdeas&&(Evidence58.matches(s)||s.selected65&&msg.workChanged50==='close50'&&!s.recalc65)){
           if(msg.workChanged50==='close50'){
             s.newer58=true;
-            const host=root().querySelector('.e58-audit');
+            const host=root().querySelector('.e58-audit')||root().querySelector('.w50-candidate');
             if(host&&!root().querySelector('[data-do=new58]'))host.insertAdjacentHTML('beforebegin',
               line(note('收盘复盘已更新，保留正在核对的版本。'),btn('new58','查看最新版本')));
           }
@@ -434,6 +492,7 @@
           try{
             const d=await api().call('review50',msg.workChanged50==='close50'?{}:{day:s.data.report?.day,revision:s.data.report?.revision});
             if(s.seq!==seq||s.busy||!root()||s!==page.state())return;
+            if(msg.workChanged50==='close50'){s.recalc65=false;s.newer58=false;}
             s.data=d;s.actionNote=msg.reviewNote50||s.actionNote;
             if(isIdeas)IdeaTape50.select(s);
             preserve(root,draw);
@@ -442,6 +501,13 @@
         s.refresh=setTimeout(refresh,95);
       }
     });
+    document.addEventListener('toggle',ev=>{
+      const el=ev.target,id=el.dataset?.more65;
+      if(!id||!page.root()?.contains(el))return;
+      const s=page.state(),target=el.querySelector(':scope > div');
+      s.open65[id]=el.open;
+      if(el.open&&!target.childElementCount)target.innerHTML=s.readers65[id]();
+    },true);
     if(isIdeas)document.addEventListener('input',ev=>{
       const el=ev.target,p=page.state()?.panel64;
       if(p&&page.root()?.contains(el)&&el.form?.dataset.submit==='start64'&&Object.hasOwn(p.draft,el.name)){

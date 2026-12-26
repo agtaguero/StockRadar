@@ -24,7 +24,7 @@
     const mode=category(s,k),r=s.test64?.reports?.[mode];
     const rows=r?.groups[k];
     const labels=rows?rows.map(p=>`<span class="${tone(p.verdict)}">${p.h} 日 · ${e(p.verdict)} <small>${size(p.n)} 天</small></span>`).join(''):
-      `<span class="few64">证据不足 <small>0 天</small></span>`;
+      `<span class="few64">${terms[k].join(" / ")} 日 · 证据不足 <small>0 天</small></span>`;
     const caption=s.test64?.running&&s.test64.mode===mode?'检验中':!r?'检验表现':r.basis==='demo'?'示例检验':modes[mode];
     return `<button type="button" data-do="open64" data-value="${k}" class="score64"
       aria-label="${kinds[k]}检验表现" title="天数为可比较的信号日，点开查看依据">
@@ -171,8 +171,19 @@
     }
     if(msg.audit64){
       s.test64=msg.audit64;
-      if(s.panel64)s.panel64.detail=null;
-      if(!s.busy)Work50.preserve(root,draw);
+      if(s.busy)return;
+      if(s.panel64){
+        s.panel64.detail=null;
+        Work50.preserve(root,draw);
+      }else{
+        // A completed calculation must never recreate the live search field,
+        // interrupt IME composition, or shift the selected stock.
+        for(const el of root()?.querySelectorAll('.ideas65 .score64')||[]){
+          const focused=el===document.activeElement,k=el.dataset.value;
+          el.outerHTML=badge(s,k);
+          if(focused)root().querySelector('.score64[data-value="'+k+'"]')?.focus({preventScroll:true});
+        }
+      }
     }
   };
   window.Assessment64={badge,view,load,action,receive};

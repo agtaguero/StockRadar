@@ -51,8 +51,7 @@ await screen('同场对照','arena56');await screen('机器学习与组合','lea
 await screen('沪深行情与自选跟踪','market50');
 await screen('个股资料与分项更新','profile50',{code:'600519',kind:'trend'});
 await screen('收盘复盘与自动更新','review50');
-await page('ideas50');await act('horizon','long');
-await until(()=>q('.w50-candidate'));await capture('每日推荐与不同持有周期');
+await page('ideas50');await until(()=>all('.ideas65 .w50-pick').length===15);await capture('每日推荐与不同持有周期');
 await screen('云端 AI 操盘与五日报告','cloud50');
 const opts=q('main [name="batch"]').closest('details');
 opts.open=true;

@@ -6,7 +6,7 @@
   const here=()=>api().here()==='ideas50';
   const host=()=>document.getElementById('ideaTape50');
   const ref=s=>({day:s.data.report.day,revision:s.data.report.revision,kind:s.horizon});
-  const active=s=>here()&&!s.study&&!s.panel64&&!s.data?.report?.demo&&s.data?.report?.groups[s.horizon]?.picks.length>0;
+  const active=s=>here()&&s.inspect65&&!s.study&&!s.panel64&&!s.data?.report?.demo&&s.data?.report?.groups[s.horizon]?.picks.length>0;
   let timer,owner,serial=0,subscribed='';
   function detach(){
     clearTimeout(timer);owner=null;++serial;

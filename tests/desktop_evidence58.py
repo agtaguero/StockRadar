@@ -6,12 +6,14 @@ run(
     "evidence58",
     r"""
 await open('ideas50');
+await act('horizon','short');
 await until(()=>q('[data-do=audit58]'),'new archived report');
 check(visible().includes('短线')&&visible().includes('上涨占比'),'context');
 await shot('summary');
 for(const k of ['short','swing','long']){
  await act('horizon',k);
- const proof=q('.e58-saved');
+ await click('.ideas65 [data-kind="'+k+'"] .w50-pick');
+ const proof=q('.e58-saved');check(proof,'archived evidence '+k);
  if(proof){
    proof.open=true;proof.scrollIntoView({block:'start'});
    check(visible().includes('支持继续观察')&&visible().includes('需要留意的风险'),'both sides');
@@ -35,6 +37,9 @@ await click('.w50-back');await ready('ideas50');
 check(q('[name=term]').value==='招商'&&q('.e58-audit tbody').innerText.includes('600036'),'return');
 const term=q('[name=term]');
 term.focus();enter('term','平安');
+const status=await RadarUI.call('audit64');
+window.ideas50_receive({audit64:status});
+check(q('[name=term]')===term&&term.value==='平安'&&term===document.activeElement,'completed check leaves search undisturbed');
 await RadarUI.call('refreshClose50',{online:false});
 await until(()=>q('[data-do=new58]'),'new report');
 check(q('[name=term]')===term&&term.value==='平安'&&term===document.activeElement,'typing survives');

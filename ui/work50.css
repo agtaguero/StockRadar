@@ -305,30 +305,10 @@
 .w50-lookup .w50-back svg { transform:rotate(180deg) }
 
 /* A fixed publication. The next-day tape and the live multi-stock page are separate. */
-.w50-picks { display:grid; gap:9px; grid-template-columns:repeat(5,minmax(0,1fr)) }
-.w50-pick { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; padding:12px; gap:5px; background:var(--surface); color:var(--txt);
-  border:1px solid var(--line); border-radius:9px; text-align:left; font-variant-numeric:tabular-nums; cursor:pointer }
-.w50-pick:hover,.w50-pick:focus { background:#172e4a; border-color:#497fc3 }
-.w50-pick>span { display:flex; align-items:baseline; justify-content:space-between; font-size:13px; gap:5px; min-width:0; flex-wrap:wrap }
-.w50-pick>span:first-child { flex-wrap:nowrap; justify-content:start; align-items:center; gap:8px }
-.w50-pick i { color:#80b4ff; font-size:12px; font-style:normal; font-weight:600 }
-.w50-pick b { font-size:15px; color:#eef5ff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.w50-pick small { font-size:12px }
-.w50-pick strong { font-size:12px; color:#ffcb76; font-weight:550 }
-.w50-pick>span:last-child { border-top:1px solid var(--line); margin-top:2px; padding-top:7px; font-weight:550 }
 .w50-candidate { scroll-margin-top:14px }
 .w50-candidate:focus { outline:2px solid #477dc1; outline-offset:-1px }
 .w50-rules[open] { padding-bottom:11px }
 .w50-rules[open] .sr-hint { display:block; margin:3px 12px 0; line-height:1.7 }
-@media(max-width:1180px) {
-  .w50-picks { gap:6px }
-  .w50-pick { padding:9px }
-  .w50-pick b { font-size:14px }
-}
-@media(max-width:970px) {
-  .w50-picks { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)) }
-}
-
 /* Quote columns switch locally so input, comparison choices and the scroll box survive. */
 .w50-order > div { display:flex; align-items:center; gap:5px }
 .w50-order .btn { flex:none; font-size:12px; padding:8px }

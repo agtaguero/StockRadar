@@ -145,21 +145,24 @@ check(chosen.innerText==='入选 短5 波5 长5'&&chosen.scrollWidth<=chosen.cli
 for(const id of ['market50','review50','ideas50','cloud50'])check(q('#workbench50 [data-v="'+id+'"]'),id);
 await click('#workbench50 [data-v=review50]');await ready('review50');await shot('demo-review');checkSources('review');
 await open('ideas50');
+const ideasReport=(await RadarUI.call('review50',{})).report;
+const groupPicks=k=>all('.ideas65 [data-kind="'+k+'"] .w50-pick');
 for(const k of ['short','swing','long']){
   await act('horizon',k);
-  check(q('.w50-candidate')&&visible().includes('主要风险'),'demo ideas '+k);
   check(visible().includes('示例数据固定在')&&!visible().includes('补算，当时')&&!visible().includes('生成于'),'synthetic date '+k);
-  const picks=all('.w50-pick'),codes=picks.map(el=>el.dataset.value);
-  check(codes.length===5&&codes.join()===all('.w50-candidate .w50-name').map(el=>el.dataset.v).join(),'publication order '+k);
+  const picks=groupPicks(k),codes=picks.map(el=>el.dataset.value);
+  check(codes.length===5&&codes.join()===ideasReport.groups[k].picks.map(p=>p.code).join(),'publication order '+k);
   q('main').scrollTop=0;await shot('demo-'+k);checkSources('ideas '+k);
   check(picks.every(p=>p.getBoundingClientRect().bottom<=q('main').getBoundingClientRect().bottom+2),'first screen '+k);
-  const fourth=codes[3],card=q('#ideaCard-'+fourth);
-  check(card&&picks[3].innerText.includes(card.querySelector('strong').innerText),'closing price '+k);
-  await act('ideaJump',fourth);
-  await until(()=>document.activeElement===card,'focus stock '+k);
+  const fourth=codes[3];
+  picks[3].click();
+  await until(()=>q('#ideaCard-'+fourth)===document.activeElement,'focus stock '+k);
+  const card=q('#ideaCard-'+fourth);
+  check(all('.w50-candidate').length===1&&visible().includes('主要风险'),'demo ideas '+k);
+  check(groupPicks(k)[3].innerText.includes(card.querySelector('strong').innerText),'closing price '+k);
   check(card.getBoundingClientRect().top>=q('main').getBoundingClientRect().top-2,'stock visible');
   await act('ideaBack',fourth);
-  await until(()=>document.activeElement===picks[3],'focus list '+k);
+  await until(()=>document.activeElement===groupPicks(k)[3],'focus list '+k);
   if(k==='long'){
     await click('main button[data-do=go][data-value*=codes]');await ready('profile50');
     check(visible().includes('返回每日推荐')&&visible().includes('最近可得资料'),'compare scope');
@@ -167,6 +170,8 @@ for(const k of ['short','swing','long']){
     await shot('compare-picks');await click('.w50-back');await ready('ideas50');
     check(q('main [data-do=horizon].on').dataset.value===k,'same horizon');
   }
+  groupPicks(k)[0].click();
+  await until(()=>q('#ideaCard-'+codes[0]),'first idea '+k);
   await act('ideaPrice');
   const cue=q('[data-idea-price]');
   check(cue&&((cue.elements.value.value==='')===(k==='long')),'level '+k+' '+cue?.innerText);
@@ -175,7 +180,16 @@ for(const k of ['short','swing','long']){
 {
   const root=()=>q('#ideas50View'),cards=()=>all('main .w50-candidate');
   const code=el=>el.querySelector('.w50-name').dataset.v;
-  const original=cards().map(x=>x.outerHTML),second=code(cards()[1]);
+  // Build a synthetic stack to keep exercising old reading positions with reordered or missing peers.
+  const original=[];
+  for(const [i,p] of ideasReport.groups.long.picks.entries()){
+    groupPicks('long')[i].click();await until(()=>cards().length===1&&code(cards()[0])===p.code);
+    original.push(cards()[0].outerHTML);
+  }
+  groupPicks('long')[1].click();
+  const second=ideasReport.groups.long.picks[1].code;
+  await until(()=>cards().length===1&&code(cards()[0])===second);
+  cards()[0].outerHTML=original.join('');
   const score=card=>card.querySelector('details summary'),expanded=()=>cards().find(c=>c.querySelector('details[open]'));
   const target=score(cards()[1]);
   target.click();target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
@@ -190,7 +204,9 @@ for(const k of ['short','swing','long']){
   await click('main .w50-candidate .w50-name');await ready('profile50');
   await click('.w50-back');await ready('ideas50');
   await until(()=>expanded()&&code(expanded())===second,'return after list order changed');
-  check(code(cards()[1])===second,'actual report order restored');
+  check(cards().length===1&&code(cards()[0])===second&&groupPicks('long')[1].dataset.value===second,'actual report order restored');
+  cards()[0].outerHTML=original.join('');
+  cards()[1].querySelector('details').open=true;
   reorder([0,2,3,4]);check(!expanded(),'missing pick never opens its neighbour');
 }
 await act('history');check(visible().includes('一个合成收盘日')&&visible().includes('250 个交易日'),'demo horizon');
@@ -334,7 +350,9 @@ check(visible().includes('J 金融业')&&visible().includes('C 制造业'),'same
 q('main [data-do=segment]').scrollIntoView({block:'center'});await shot('groups');
 await open('ideas50');
 for(const k of ['short','swing','long']){
-  await act('horizon',k);check(q('.w50-candidate')&&visible().includes('下一步观察'),'live ideas '+k);
+  await act('horizon',k);
+  groupPicks(k)[0].click();await until(()=>q('.w50-candidate'),'show '+k);
+  check(visible().includes('下一步观察'),'live ideas '+k);
   await shot(k);
   await click('.w50-candidate .w50-evidence summary');
   check(q('.w50-candidate .w50-evidence').innerText.includes('分项尾差'),'score breakdown '+k);
@@ -358,6 +376,7 @@ await act('recalc');await until(()=>!RadarUI.state().jobs.includes('close50'),'r
 await until(()=>all('[name=version50] option').length>=2,'version list');
 enter('version50','1');await until(()=>q('[name=version50]')?.value==='1'&&!q('.studio[aria-busy]'));
 await shot('revision');
+await click('[data-more65=data] summary');
 await act('bars');check(visible().includes('仅自选与持仓'),'explicit scope');
 q('#main').scrollTop=q('#main').scrollHeight;await shot('supply');
 await act('supply','personal');await until(()=>visible().includes('日线新增'),'resumable history');

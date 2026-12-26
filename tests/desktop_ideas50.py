@@ -84,13 +84,18 @@ with ExitStack() as stack:
         "ideas50",
         r"""
 await open('ideas50');
+const active=()=>q('.group65.on')?.closest('[data-kind]');
+const rows=()=>all('.ideas65 [data-kind=short] .w50-pick');
+await click('[data-more65=data] summary');
 check(visible().includes('HTTP 502')&&visible().includes('不能按零计算')&&
       visible().includes('核对资金流向'),'unavailable candidate flows');
+await click('[data-more65=data] summary');
+rows()[0].click();await until(()=>q('.w50-candidate'));
 const latest=()=>q('#ideaTape50')?.innerText||'';
 await until(()=>latest().includes('可比 2 / 2'), 'Friday selections on Monday');
 check(latest().includes('10.21')&&latest().includes('10:12:20'),'price and timestamp');
 check(q('.w50-candidate .w50-entry strong').innerText==='10.00','original entry price');
-check(all('.w50-pick').length===2&&q('.w50-pick').innerText.includes('10.00'),'original two stocks');
+check(rows().length===2&&q('.w50-pick').innerText.includes('10.00'),'original two stocks');
 check(!q('.w50-picks').innerText.includes('10.21'),'later quotes do not modify publication');
 check(q('main button[data-do=go][data-value*=codes]'),'two stocks can compare');
 q('#ideaTape50').scrollIntoView();
@@ -133,15 +138,16 @@ window.ideas50_receive({viewportChanged50:true});
 await until(()=>latest().includes('9.90'),'independent price refresh');
 check(grade.isConnected&&grade.open,'evidence remains open');
 await act('horizon','long');check(!q('#ideaTape50'),'no watch list after leaving short');
-check(!q('.w50-pick')&&q('.w50-rules').open&&!q('main button[data-value*=codes]'),'open criteria on empty group');
+check(!active().querySelector('.w50-pick')&&q('.w50-rules').open&&!q('main button[data-value*=codes]'),'open criteria on empty group');
 await act('horizon','short');await until(()=>latest().includes('10.21'));
-enter('day50','2026-12-09');await until(()=>all('.w50-pick').length===1,'single');
+enter('day50','2026-12-09');await until(()=>rows().length===1,'single');
 check(q('.w50-pick').title.includes('超长模拟证券股份有限公司'),'full name in tooltip');
 check(!q('main button[data-do=go][data-value*="profile50"][data-value*=codes]'),'no compare with single stock');
 q('.w50-picks').scrollIntoView({block:'center'});await shot('single');
 enter('day50','2025-12-10');await until(()=>latest().includes('用本组练习'),'link after five sessions');
 check(!latest().includes('10.21'),'no price from unrelated session');
 await shot('older');
+rows()[0].click();await until(()=>q('.w50-candidate'));
 fields=await proposed();
 check(fields.value.value===''&&offer().innerText.includes('自行填写'),'no preset from old edition');
 await cancelRule();

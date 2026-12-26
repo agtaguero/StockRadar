@@ -52,6 +52,18 @@ check(sold.innerText.includes('净盈亏'),'trade details');
 await shot('day');
 await act('return64');
 await until(()=>q('[data-do=open64][data-value=short]')?.innerText.includes('3 日'),'badge after finish');
+const labels=()=>q('[data-do=open64][data-value=short]').innerText;
+const verdict=labels();
+check(all('.ideas65 .w50-pick').length===15,'all horizons with results');
+for(const el of all('.ideas65 .w50-pick,.score64')){
+  check(el.getBoundingClientRect().bottom<=q('main').getBoundingClientRect().bottom+1,'all outcomes and lists on first screen');
+  check(el.scrollWidth<=el.clientWidth+1,'no horizontal clipping');
+}
+await shot('badges');
+await act('open64','long');
+check(q('[data-do=source64][data-value=published]').classList.contains('on'),'long requires published lists');
+await act('return64');
+check(labels()===verdict,'empty long report does not conceal short verdicts');
 await open('review50');await open('ideas50');
 await show();
 check(q('.results64')&&q('[name=commissionBps]').value==='3.2','read complete result and chosen fees again');

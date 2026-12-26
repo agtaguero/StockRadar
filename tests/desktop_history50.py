@@ -78,6 +78,7 @@ await open('ideas50');
 await until(()=>q('main .w50-conflicts'),'price conflict banner');
 check(visible().includes('收盘记录冲突')&&q('main .w50-conflicts').innerText.includes('600519'),'archive conflict details');
 await shot('conflict');
+await act('horizon','short');
 await click('main [data-a=dailySettings50]');
 await click('#overlay [data-v="scope.all"]');
 await until(()=>RadarUI.state().config.tech&&RadarUI.state().config.growth);
