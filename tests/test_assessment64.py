@@ -46,6 +46,21 @@ class Audit(TestCase):
         self.d.receive("done", self.result(), self.token)
         return self.req()["reports"]
 
+    def test_ranges_include_the_signal_next_open_and_last_exit(self):
+        limits = self.req()["limits"]
+        self.assertEqual((limits["signals"], limits["intervals"], limits["sessions"]), (60, 20, 1200))
+        self.assertEqual(
+            limits["minimum"],
+            {"1": 62, "3": 81, "5": 121, "10": 221, "20": 421, "30": 621, "120": 2421, "250": 5021},
+        )
+        for duration, days in limits["minimum"].items():
+            h = int(duration)
+            for n, sufficient in ((days - 1, False), (days, True)):
+                buys = list(range(1, n - h))
+                disjoint = buys[:: h + 1]
+                self.assertEqual(len(buys) >= 60 and len(disjoint) >= 20, sufficient)
+        self.assertFalse(self.b.jobs)
+
     def test_offline_permissions_validation_and_persisted_drilldown(self):
         self.assertFalse(self.req()["reports"])
         for x in (

@@ -125,6 +125,7 @@ class Desk:
             note=self.note,
             mode=self.category,
             defaults=execution16.DEFAULT_COSTS,
+            limits=evidence64.limits(),
             demo=b.core.mode == "demo",
         )
 

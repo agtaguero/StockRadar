@@ -68,7 +68,7 @@
       conflictNote(r)+jobs()+(s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
       (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):'');
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
-        r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas?(r?btn('history','历次表现','btn'):btn('open64','检验表现','btn','short')):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
+        r?`${r.demo?'示例数据 · 行情截至 '+r.day+' 收盘':'收盘资料 · 生成于 '+r.created} · ${fmt(r.market.n)} 只有效报价`:'首次生成后可按收盘日回看',(s.ideas?(r?btn('history','历次表现','btn'):'')+btn('open64','检验表现','btn','short'):'')+nav+helper(s.ideas?'每日推荐':'收盘复盘'))+
         `<div class="w50-filters">${filters}<span class="grow"></span>${actions}</div>`+
         conflictNote(r)+jobs()+(!s.ideas?config(s):'')+
         (s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
@@ -543,6 +543,11 @@
     });
     document.addEventListener('toggle',ev=>{
       const el=ev.target,id=el.dataset?.more65;
+      if(isIdeas&&el.matches?.('.options64,.costs64')&&page.root()?.contains(el)){
+        const p=page.state()?.panel64;
+        if(p)p[el.matches('.options64')?'openOptions':'openFees']=el.open;
+        return;
+      }
       if(!id||!page.root()?.contains(el))return;
       const s=page.state(),target=el.querySelector(':scope > div');
       const changed=!!s.open65[id]!==el.open;

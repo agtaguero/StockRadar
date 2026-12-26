@@ -3,8 +3,9 @@
 from unittest.mock import patch
 
 from desktop_kit import offline_libraries, run
+from test_comparison64 import one_day
 
-from radar import feeds, history64, transport29
+from radar import feeds, history64, tape64, transport29
 
 read = history64.load
 attempts = []
@@ -17,6 +18,10 @@ def load(path, mode, cfg, x, token, post):
         if not token.wait(10):
             raise AssertionError("cancel not received")
         raise InterruptedError
+    if len(attempts) == 4:
+        fixture = one_day()
+        fixture.benchmark.state[1] = tape64.MISSING
+        return fixture
     return read(path, mode, cfg, x, token, post)
 
 
@@ -41,8 +46,18 @@ enter('days','100');
 await submit('start64');
 await until(()=>q('.results64')&&!q('[data-do=stop64]'),'completed');
 check(q('.results64').innerText.includes('3.2')&&q('.results64').innerText.includes('合格'),'exact costs and peer group');
+check(!q('.options64').open&&q('.results64').getBoundingClientRect().top<330,'result before parameters');
+check(q('.results64').innerText.includes('历史表现'),'keep caution visible');
 await shot('summary');
+await act('term64','30');
+check(q('.limits64')?.innerText.includes('621')&&visible().includes('20 段'),'thirty-day range is too short');
+await click('.options64 summary');
+await click('.costs64 summary');
+enter('days','121');
+enter('minCommission','4');
 await act('term64','3');
+check(q('.options64').open&&q('.costs64').open&&q('[name=days]').value==='121'&&q('[name=minCommission]').value==='4','keep edited, unsubmitted parameters');
+await click('.options64 summary');
 await act('days64','0');
 await until(()=>q('.ledger64'),'day comparison');
 check(q('.ledger64 details summary'),'single-day orders');
@@ -67,7 +82,9 @@ check(labels()===verdict,'empty long report does not conceal short verdicts');
 await open('review50');await open('ideas50');
 await show();
 check(q('.results64')&&q('[name=commissionBps]').value==='3.2','read complete result and chosen fees again');
+check(q('[name=days]').value==='100','no unsubmitted parameters in the report');
 const before=await RadarUI.call('audit64');
+await click('.options64 summary');
 await submit('start64');
 await until(()=>q('[data-do=stop64]'),'stop button');
 await act('stop64');
@@ -83,11 +100,24 @@ await act('source64','published');
 await submit('start64');
 await until(()=>q('.results64')&&!q('[data-do=stop64]'),'empty real lists');
 check(visible().includes('长线')&&visible().includes('证据不足'),'never simulate real long-term lists');
+check(visible().includes('未找到')&&visible().includes('次日开盘前'),'missing lists have a specific explanation');
+await act('term64','250');
+check(visible().includes('5,021')&&visible().includes('1,200')&&visible().includes('仅供跟踪'),'long cannot meet the inference threshold');
+await act('term64','120');
+check(visible().includes('2,421')&&visible().includes('仅供跟踪'),'120 days is also descriptive');
+check(!visible().includes('无未配对日期'),'no duplicate empty counts');
 await shot('empty');
+await click('.options64 summary');
+await submit('start64');
+await until(()=>!q('[data-do=stop64]')&&visible().includes('本机检验完成'),'new report');
+await act('term64','1');
+check(visible().includes('缺少沪深 300')&&visible().includes('开盘价'),'explain a missing index');
+await act('term64','3');
+check(visible().includes('还没到期')&&!visible().includes('缺少沪深 300'),'a pending trade is not a gap');
 """,
         prepare=offline_libraries,
         timeout=80000,
     )
     quotes.assert_not_called()
     model.assert_not_called()
-    assert len(attempts) == 3
+    assert attempts == ["auto", "auto", "published", "published"]

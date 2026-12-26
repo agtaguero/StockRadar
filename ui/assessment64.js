@@ -33,7 +33,7 @@
   function panel(s,k,mode){
     const saved=s.test64.reports[mode];
     const draft={days:saved?.sessions||250,basis:saved?.options?.basis||'auto',end:saved?.options?.end||'',...(saved?.costs||s.test64.defaults)};
-    return {mode,h:terms[k][0],draft,openFees:false};
+    return {mode,h:terms[k][0],draft,openFees:false,openOptions:false};
   }
   const costText=c=>Object.entries(fees).map(([key,label])=>label.split(' · ')[0]+' '+c[key]+(key==='minCommission'?' 元':' 基点')).join('，');
   const help=()=>`<details class="how64"><summary>费用、成交与判断方法</summary>
@@ -51,13 +51,39 @@
       'step="any" min="0" max="'+(k==='minCommission'?1000000:10000)+'" required')).join('');
     const scope=mode==='replay'&&!a.demo?select('basis','股票范围',scopes,v.basis):'';
     return form('start64',`<div class="parameters64">${scope}
-      ${field('days','回看交易日数',v.days,'number','step="1" min="3" max="1200" required')}
+      ${field('days','回看交易日数',v.days,'number',`step="1" min="3" max="${a.limits.sessions}" required`)}
       ${field('end','截至收盘日',v.end,'text','maxlength="10" placeholder="最近收盘" title="留空或输入 YYYY-MM-DD"')}
       <div class="grow"></div>${submit('开始检验')}</div>
       <details class="costs64" ${openFees?'open':''}><summary>调整费用与滑点</summary>
         <div class="parameters64">${costFields}${btn('reset64','恢复默认','link')}</div>
         ${note('每个基点为 0.01%。费用只用于本次检验，不修改模拟账户与其他回测。')}</details>`,'controls64')+
       note('截止日留空取最近收盘。只读本机资料，不联网、不下单。可切到其他页面等待，停止后保留上次完整结果。');
+  }
+  function limits(t,r,rules){
+    if(t.verdict!=='证据不足')return '';
+    const min=rules.minimum[t.h],span=x=>x.toLocaleString('zh-CN');
+    const missing=[];
+    if(t.n<rules.signals)missing.push(`还差 ${rules.signals-t.n} 个有效信号日`);
+    if(t.independent<rules.intervals)missing.push(`独立区间 ${t.independent} / ${rules.intervals} 段`);
+    if(t.n&&!t.filled)missing.push('可比日期内没有模拟买入成交');
+    const more=min>rules.sessions?
+      `此期限仅供跟踪。至少需 ${span(min)} 个交易日，超过单次上限 ${span(rules.sessions)} 天。`:
+      r.sessions<min?`即使每天都有信号且没有顺延，至少也要回看 ${span(min)} 个交易日。`:'';
+    return `<div class="limits64">${note(missing.join('，')+'。'+more)}</div>`;
+  }
+  function whyEmpty(t,r){
+    if(t.signals&&t.skips.pending===t.signals)
+      return '入选的交易都还没到期或仍在顺延，请等到期后再检验。';
+    if(t.skips.benchmark)
+      return '缺少沪深 300 在计划买入或卖出日的开盘价。请在数据状态核对指数日线。';
+    if(t.skips.peers||t.skips.picks)
+      return '同日候选或合格股中有资料待核。展开逐日明细，检查缺少的行情和权益。';
+    if(r.basis==='published')
+      return '未找到这个期限可用的真实名单。需要在次日开盘前保存当日推荐和逐股依据，再积累后续日线。';
+    if(!t.signals&&r.issues.缺当日股票池)
+      return '所选日期缺少当时的股票池。可缩短范围，或改用现有股票重建。重建会漏掉已退市股票，结果可能偏高。';
+    if(!r.stocks)return '股票范围内没有可回放的记录，请先在数据状态检查本机日线。';
+    return '所选范围内没有可比较的信号，请展开资料缺口与剔除原因。';
   }
   function breakdown(t){
     const selected=t.selected,peers=t.peers;
@@ -101,10 +127,11 @@
         '<b class="'+tone(t.verdict)+'">'+e(t.verdict)+'</b>')}${source}
       ${warn(r.warning)}<div class="periods64">${groups}</div>
       ${note('天数为资料齐备的信号日。同一天多只股票只计一个样本。所有历史表现都不代表未来。')}
-      ${t.n?metrics:empty('没有三组都齐全的可比较记录。'+(p.mode==='published'?'请持续保存收盘复盘和后续日线。':'请检查股票池、沪深 300 与个股日线的覆盖日期。'),btn('go','数据状态','link',JSON.stringify(['quality30',{}])))}
-      ${note(t.n+' 个信号日 · '+t.independent+' 个不重叠区间 · '+caps)}
+      ${limits(t,r,s.test64.limits)}
+      ${t.n?metrics:empty(whyEmpty(t,r),btn('go','数据状态','link',JSON.stringify(['quality30',{}])))}
+      ${t.n?note(t.n+' 个信号日 · '+t.independent+' 个不重叠区间 · '+caps):''}
       ${t.n?note('结算最大回撤 '+percent(t.drawdown)+' · 最差一次 '+percent(t.worst)+'（'+t.worstDay+'）'):''}
-      ${breakdown(t)}${i.估算成交额?note('成交额估算 '+size(i.估算成交额)+' 个股票日。2022 年 '+size(cal.n)+' 条校验，中位误差 '+percent(cal.median)+'，P95 '+percent(cal.p95)+'。'):''}
+      ${t.signals?breakdown(t):''}${i.估算成交额?note('成交额估算 '+size(i.估算成交额)+' 个股票日。2022 年 '+size(cal.n)+' 条校验，中位误差 '+percent(cal.median)+'，P95 '+percent(cal.p95)+'。'):''}
       ${note(costText(r.costs))}
       ${t.years.length?years:''}
       ${t.signals?btn('days64',p.detail?'收起逐日明细':'逐日明细与成交','btn',p.detail?-1:0)+ledger(p,r):''}
@@ -114,10 +141,13 @@
   }
   function view(s){
     const p=s.panel64,a=s.test64;
+    const formBody=controls(s);
+    const options=report(s)&&!a.running?
+      `<details class="options64" ${p.openOptions?'open':''}><summary>调整范围与费用，重新检验</summary>${formBody}</details>`:formBody;
     return `<div class="stack audit64">${block('',line('<h2>检验每日推荐</h2>'+tabs('source64',modes,p.mode),btn('return64','返回名单'))+
-      note(p.mode==='published'?'只检验次日开盘前保存的真实名单，可跟踪长线 120、250 日。':'只用收盘前后当时能确定的资料，回看短线和波段。长线依赖当时的财报，不做历史回放。')+
-      (a.demo?note('示例数据 · 只用于练习，未接入真实市场。'):'')+controls(s)+
-      (a.notice?warn(a.notice):'')+(a.note&&!a.running?note(a.note):''),'','w50')}${results(s)}</div>`;
+      (report(s)?'':note(p.mode==='published'?'只检验次日开盘前保存的真实名单。长线 120、250 日仅供跟踪，单次范围不足以判断领先或落后。':'用收盘时的资料检验短线和波段。长线依赖当时的财报，不做历史回放。'))+
+      (!report(s)&&a.demo?note('示例数据 · 只用于练习，未接入真实市场。'):'')+options+
+      (a.notice?warn(a.notice):'')+(a.note&&!a.running&&a.mode===p.mode?note(a.note):''),'','w50')}${results(s)}</div>`;
   }
   async function load(s){
     s.test64=await api().call('audit64');
@@ -158,6 +188,7 @@
       Object.assign(p.draft,v);
       p.openFees=false;
       s.test64=await api().call('startAudit64',opts);
+      p.openOptions=false;
     }else if(a==='stop64'){
       s.test64=await api().call('stopAudit64',{id:s.test64.id});
     }

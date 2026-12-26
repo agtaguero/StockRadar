@@ -32,6 +32,7 @@ BASIS = dict(
 )
 # A 5,000-stock, four-year run fits within this bound. One extra index is independent.
 MAX_CELLS = 6_500_000
+MAX_SESSIONS = 1200
 
 
 def options(x):
@@ -40,13 +41,13 @@ def options(x):
     basis = x.get("basis", "auto")
     if (
         type(n) is not int
-        or not 3 <= n <= 1200
+        or not 3 <= n <= MAX_SESSIONS
         or not isinstance(end, str)
         or not isinstance(basis, str)
         or basis not in BASIS
         or basis == "demo"
     ):
-        raise ValueError("请核对检验范围与截止日期，支持 3 至 1200 个交易日")
+        raise ValueError(f"请核对检验范围与截止日期，支持 3 至 {MAX_SESSIONS} 个交易日")
     return dict(days=n, end=end, basis=basis)
 
 

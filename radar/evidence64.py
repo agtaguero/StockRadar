@@ -12,6 +12,24 @@ MIN_DISJOINT = 20
 DRAWS = 3000
 
 
+def limits():
+    """Theoretical lower bounds with a signal every day, no gaps and no delays.
+
+    After the first close each holding uses H + 1 opens including both legs.
+    Entry on a previous exit day is not a new disjoint observation.
+    """
+    return dict(
+        signals=MIN_DAYS,
+        intervals=MIN_DISJOINT,
+        sessions=history64.MAX_SESSIONS,
+        minimum={
+            str(h): max(MIN_DAYS + h + 1, 1 + MIN_DISJOINT * (h + 1))
+            for periods in replay64.TERMS.values()
+            for h in periods
+        },
+    )
+
+
 def _interval(values, block, token):
     """Circular moving-block bootstrap. Preserve serial dependence across adjacent entries."""
     n = len(values)
