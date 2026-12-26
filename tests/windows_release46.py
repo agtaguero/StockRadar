@@ -25,10 +25,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 RELEASES = "https://github.com/" + REPO + "/releases/download/v"
 BASELINE = "4.5.1"
+DAILY_BASELINE = "6.3.0"
 
 
-def fetch(version, folder, proof=None, *, installer_only=False):
+def fetch(version, folder, proof=None, *, only=None):
     names = sig.filenames(version, windows=True)
+    requested = {None: names, "installer": names[1:], "zip": names[:1]}[only]
     base = RELEASES + version + "/"
     if proof:
         raw = proof["manifests"][1]
@@ -41,7 +43,7 @@ def fetch(version, folder, proof=None, *, installer_only=False):
         doc.get("platform") == "windows" and doc["version"] == version and doc["commit"] == commit,
         "签名、版本与标签不一致",
     )
-    for name in names[1:] if installer_only else names:
+    for name in requested:
         item = doc["files"][name]
         target = folder / name
         with target.open("xb") as output:
@@ -158,8 +160,77 @@ def run_units(tests, installed, run):
     print(f"Passed {len(modules)} shared test modules in {len(groups)} groups", flush=True)
 
 
-def windows_test(folder, version, proof):
-    archive, installer = fetch(version, folder, proof)
+def compare_daily(folder, tests, portable, version, run):
+    """Opt-in, read-only replay of two signed Windows ZIPs on the same hosted desktop."""
+    check(
+        version != DAILY_BASELINE and (tests / "daily_performance65.py").is_file(),
+        "目标版本需包含日常页面对照脚本",
+    )
+    earlier = folder / "earlier"
+    earlier.mkdir()
+    archive, _ = fetch(DAILY_BASELINE, earlier, only="zip")
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(earlier)
+    old = DAILY_BASELINE, earlier / "StockRadar"
+    new = version, portable
+    code = (
+        "import os,sys,runpy,launch;launch.prepare();sys.path.insert(0,os.environ['SR_TESTS']);"
+        "runpy.run_module('daily_performance65',run_name='__main__')"
+    )
+    for trial, (target, app) in enumerate((old, new, new, old), 1):
+        home = folder / f"daily-{trial}"
+        home.mkdir()
+        log = run(
+            app / "runtime/python.exe",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            "-c",
+            code,
+            cwd=app,
+            label=f"Daily comparison {trial} · {target}",
+            timeout=300,
+            overrides=dict(
+                STOCKRADAR_HOME=str(home),
+                SR_TEST_WIDTH="1366",
+                SR_TEST_HEIGHT="768",
+                SR_TEST_SCALE="1",
+                QT_SCALE_FACTOR="1",
+                SR_DAILY_ROUNDS="60",
+                SR_TESTS=str(tests),
+            ),
+        )
+        rows = [json.loads(line) for line in log.splitlines() if line.startswith('{"platform"')]
+        check(len(rows) == 1, "缺少窗口测量")
+        item = rows[0]
+        check(
+            item["version"] == target
+            and item["platform"] == "Windows"
+            and item["rounds"] == 60
+            and item["viewport"] == [1366, 768]
+            and item["scale"] == 1,
+            "窗口版本、视口或采样数不符",
+        )
+
+
+def comparison_requested(event):
+    """Only the explicit portable benchmark can request the two-ZIP path."""
+    data = event.get("client_payload") or {}
+    return (
+        event.get("action") == "stockradar-check-windows"
+        and "release" not in event
+        and "manifests" not in data
+        and data.get("compare_daily") is True
+    )
+
+
+def windows_test(folder, version, proof, *, compare=False):
+    if compare:
+        check(proof is None, "对照仅使用正式公开的两份 ZIP")
+        print("Windows ZIP comparison only · separate from release verification", flush=True)
+    archive, installer = fetch(version, folder, proof, only="zip" if compare else None)
     tests = folder / "source" / "tests"
     # Always use the tests that belong to the tag, including when main has advanced.
     command("git", "archive", f"v{version}", "--format=zip", "--output", str(folder / "source.zip"))
@@ -181,7 +252,7 @@ def windows_test(folder, version, proof):
     )
     env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)
 
-    def run(*args, cwd=folder, timeout=180, label=None):
+    def run(*args, cwd=folder, timeout=180, label=None, overrides=None):
         name = label or f"{Path(args[0]).name} {str(args[-1])[:48]}"
         print("Testing", name, flush=True)
         start = time.monotonic()
@@ -192,7 +263,7 @@ def windows_test(folder, version, proof):
                 subprocess.run(
                     args,
                     cwd=cwd,
-                    env=env,
+                    env=env if overrides is None else env | overrides,
                     stdin=subprocess.DEVNULL,
                     stdout=output,
                     stderr=subprocess.STDOUT,
@@ -203,6 +274,12 @@ def windows_test(folder, version, proof):
                 output.seek(max(0, output.seek(0, os.SEEK_END) - 5000))
                 tail = output.read(5000).decode("utf-8", errors="replace")
                 print(f"{name} · {time.monotonic() - start:.1f}s\n{tail}", flush=True)
+        return tail
+
+    if compare:
+        compare_daily(folder, tests, portable, version, run)
+        print("Windows ZIP comparison OK", version, flush=True)
+        return
 
     def profile(step, release):
         run(
@@ -218,11 +295,11 @@ def windows_test(folder, version, proof):
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
     if version != BASELINE:
-        _, old = fetch(BASELINE, folder, installer_only=True)
+        _, old = fetch(BASELINE, folder, only="installer")
         run(old, "/S")
         check((installed / "StockRadar.install").exists(), "升级前安装失败")
         if verify_upgrade:
-            _, previous = fetch("6.0.0", folder, installer_only=True)
+            _, previous = fetch("6.0.0", folder, only="installer")
             run(previous, "/S")
             check((installed / "StockRadar.install").read_text() == "StockRadar 6.0.0", "中间版本安装失败")
             profile("seed", "6.0.0")
@@ -350,7 +427,7 @@ def main():
         version = (event.get("client_payload") or event["inputs"])["version"]
     sig.filenames(version)
     with runner_file_owner(), TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
-        windows_test(Path(tmp), version, proof)
+        windows_test(Path(tmp), version, proof, compare=comparison_requested(event))
 
 
 if __name__ == "__main__":

@@ -67,3 +67,14 @@ gh release view "v$version" --repo "$repo" --json url,tagName,isDraft,isPrerelea
 - Windows 检查运行在 GitHub 托管的临时环境，公开后还会从 Release 重新下载文件进行安装与桌面测试。可在 Actions 的 StockRadar Windows 页面按版本手动重跑。常规 Linux CI 和 Windows 检查只有读取权限。
 - 核验桌面软件的检查入口、跳过、取消、重试、安装和启动后资料保留。首页同步正式版本入口，记录验收链接、验证环境和未实测项。
 - Windows 未提供 Microsoft Authenticode 签名。若升级发生异常应停止安装并保留本机资料。需回退时使用可信的旧版与升级前备份。
+## 可选的 Windows 桌面对照
+
+正式版公开后，若需核对 Windows 上页面切换是否变慢，可在已有只读的 `stockradar-check-windows` 检查中明确选择两份 ZIP 对照。以下示例使用 6.3.0 作为基线，目标 6.6.0 标签包含 `tests/daily_performance65.py`。需有仓库派发权限、GitHub 托管的 Windows 运行器及可用 Actions 额度。
+
+```sh
+printf '%s\n' '{"event_type":"stockradar-check-windows","client_payload":{"version":"6.6.0","compare_daily":true}}' |
+  gh api repos/agtaguero/StockRadar/dispatches --input -
+```
+
+- 从本仓库的公开附件读取两个版本，验证两份 Windows 签名清单、标签提交和 ZIP 摘要。测量用四个独立的临时资料目录。每次在当前免安装目录运行自己的解释器和客户端，共用目标版本标签里的测试脚本。预热后，分别跑旧、新、新、旧各 60 轮。
+- 此操作仅对照两个公开 ZIP。结果以 `Windows ZIP comparison OK` 结束。只有正常安装、升级及启动验证全部通过才会有 `Windows x64 release OK`。普通手动工作流、带草稿清单的请求、附加文件和发布事件仍执行原有正式版检查。对照用例不修改草稿或发行文件。

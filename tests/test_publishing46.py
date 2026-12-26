@@ -2,10 +2,12 @@
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -31,6 +33,88 @@ audit = script("check_tree")
 
 
 class Publication(unittest.TestCase):
+    def test_portable_comparison_is_separate_from_all_release_runs(self):
+        from windows_release46 import comparison_requested
+
+        payload = dict(version="6.6.0", compare_daily=True)
+        request = dict(action="stockradar-check-windows", client_payload=payload)
+        self.assertTrue(comparison_requested(request))
+        for event in (
+            {},
+            dict(inputs=payload),
+            request | dict(release={"tag_name": "v6.6.0"}),
+            request | dict(action="stockradar-attach"),
+            request | dict(action="published"),
+            request | dict(client_payload=payload | dict(manifests=[])),
+            request | dict(client_payload=payload | dict(compare_daily="true")),
+            request | dict(client_payload={"version": "6.6.0"}),
+        ):
+            self.assertFalse(comparison_requested(event))
+
+    def test_release_fetch_limits_comparison_and_upgrade_downloads(self):
+        import windows_release46 as windows
+
+        version = windows.DAILY_BASELINE
+        names = sig.filenames(version, windows=True)
+        commit = "3" * 40
+        body = b"offline sample"
+        file = dict(bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
+        manifest = dict(
+            version=version, platform="windows", commit=commit, files=dict.fromkeys(names, file)
+        )
+        with (
+            patch.object(windows.sig, "validate", return_value=manifest) as validate,
+            patch.object(windows, "command", return_value=commit.encode()),
+            patch("builtins.print"),
+        ):
+            for only, expected in (("zip", names[:1]), ("installer", names[1:]), (None, names)):
+                data = [io.BytesIO(b"signed manifest"), *(io.BytesIO(body) for _ in expected)]
+                with (
+                    tempfile.TemporaryDirectory() as tmp,
+                    patch.object(windows, "urlopen", side_effect=data),
+                ):
+                    paths = windows.fetch(version, Path(tmp), only=only)
+                    validate.assert_called_with(b"signed manifest")
+                    self.assertEqual(tuple(p.name for p in paths if p.exists()), expected)
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                patch.object(
+                    windows, "urlopen", side_effect=[io.BytesIO(b"manifest"), io.BytesIO(b"bad")]
+                ),
+                self.assertRaisesRegex(ValueError, "文件不完整"),
+            ):
+                windows.fetch(version, Path(tmp), only="zip")
+
+    def test_native_comparison_uses_four_fresh_profiles_and_checks_report(self):
+        import windows_release46 as windows
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "daily_performance65.py").touch()
+            archive = folder / "old.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("StockRadar/runtime/python.exe", b"fixture")
+            self.enterContext(patch.object(windows, "fetch", return_value=(archive, None)))
+            homes = set()
+            versions = []
+
+            def run(program, *args, overrides, **kw):
+                home = Path(overrides["STOCKRADAR_HOME"])
+                self.assertTrue(home.is_dir() and home not in homes)
+                homes.add(home)
+                target = "6.6.0" if program.is_relative_to(folder / "new") else "6.3.0"
+                versions.append(target)
+                return json.dumps(
+                    dict(platform="Windows", version=target, rounds=60, viewport=[1366, 768], scale=1)
+                )
+
+            windows.compare_daily(folder, folder, folder / "new", "6.6.0", run)
+            self.assertEqual(versions, ["6.3.0", "6.6.0", "6.6.0", "6.3.0"])
+            another = folder / "another"
+            another.mkdir()
+            with self.assertRaisesRegex(ValueError, "缺少窗口测量"):
+                windows.compare_daily(another, folder, folder / "new", "6.6.0", lambda *a, **k: "")
+
     def test_public_links_and_channel(self):
         # A development milestone must link to the most recently shipped packages.
         # Once the release is cut, the changelog, build and download versions must agree.
