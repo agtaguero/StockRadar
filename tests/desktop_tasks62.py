@@ -20,8 +20,13 @@ function inspect(key,min=1,root='main'){
     check(!el.clientWidth||el.scrollWidth<=el.clientWidth+2,'overflow '+key+' '+el.className);
   }
 }
+// Pages using toggleAttribute set aria-busy="" and may render a disabled preview.
+const interactive=selector=>{
+  const el=q(selector);
+  return el&&!el.closest('[inert]')&&!q('main [aria-busy]:not([aria-busy=false])');
+};
 const loaded=async(key,selector)=>{
-  await until(()=>q(selector)&&!q('main [aria-busy=true]'),key);
+  await until(()=>interactive(selector),key);
   inspect(key);
 };
 const back=()=>side('today');
@@ -58,7 +63,17 @@ await task('strategy54');await ready('strategy54');inspect('strategy54',4);
 await click('[data-fold62=weights54] summary');enter('factors.0.weight',19);
 await click('[data-fold62=weights54] summary');
 check(visible().includes('19%')&&visible().includes('合计 99%'),'draft summary recalculated');
-await mode('formula26');await loaded('formula26','#f26Picker');
+// Observe the real first scan before dispatch, even if the runner completes it in one frame.
+const originalCall=RadarUI.call;
+let pendingBlocked=false;
+RadarUI.call=(op,...args)=>{
+  if(op==='screen26')pendingBlocked=!!q('#f26Picker')&&!interactive('#f26Picker');
+  return originalCall(op,...args);
+};
+try{
+  await mode('formula26');await loaded('formula26','#f26Picker');
+}finally{RadarUI.call=originalCall;}
+check(pendingBlocked&&q('#f26Results .f26-stock'),'only edit after initial scan');
 await click('[data-fold62=formula26] summary');
 check(q('[data-path] [name=metric]').clientHeight>0,'technical rules expandable');
 await mode('strategy54');await ready('strategy54');
