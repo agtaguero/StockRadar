@@ -153,6 +153,41 @@ class Refresh30(TestCase):
             self.desk.request("refresh30", {})
         self.bridge.hub.run.assert_not_called()
 
+    def test_summary_details_and_journal_only_load_the_requested_part(self):
+        self.core.db.watch(CODE, "自选")
+        with patch("radar.refresh30._history", side_effect=AssertionError("unneeded history")):
+            summary = self.page(part="status")
+            items = self.page(part="items")
+        self.assertTrue({"rows", "runs", "run"}.isdisjoint(summary))
+        self.assertEqual(items.pop("rows")[0]["code"], CODE)
+        self.assertEqual(items, summary)
+        self.assertEqual(summary["repairCount"], 5)
+        complete = self.page()
+        self.assertEqual(complete["repairPlan"], summary["repairPlan"])
+        self.collect(op="repair63", confirm=True, plan=summary["repairPlan"])
+        result = self.page()
+        with patch("radar.quality30.snapshot", side_effect=AssertionError("unneeded scan")):
+            log = self.page(part="log", id=result["run"]["id"])
+        self.assertEqual(log["run"], result["run"])
+        self.assertEqual(log["runs"], result["runs"])
+        self.assertNotIn("rows", log)
+        self.assertNotIn("repairPlan", log)
+        with self.assertRaises(ValueError):
+            self.page(part="unknown")
+
+    def test_collapsed_large_watchlist_returns_only_statistics_and_the_same_plan(self):
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO watch VALUES (?, '自选', '')", ((f"600{i:03}",) for i in range(600))
+            )
+        full = self.page()
+        compact = self.page(part="status")
+        self.assertEqual(compact["total"], 600)
+        self.assertEqual(compact["repairCount"], 3000)
+        self.assertEqual(compact, {k: v for k, v in full.items() if k not in ("rows", "runs", "run")})
+        encoded = json.dumps(compact, ensure_ascii=False, separators=(",", ":")).encode()
+        self.assertLess(len(encoded), 1024)
+
     def test_repair_checks_scope_and_targets_only_the_shown_items(self):
         self.core.db.watch(CODE, "自选")
         view = self.page()

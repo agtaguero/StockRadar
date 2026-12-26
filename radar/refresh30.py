@@ -470,16 +470,25 @@ class Desk:
                 self._start(scope, retry, timing.now())
             return schedule31.snapshot(self)
         if op == "quality30":
-            result = quality30.snapshot(core, scope)
-            tasks, reference = _repair_plan(result)
-            runs, run = _history(db, x.get("id"))
+            # Older callers still receive the complete result. A collapsed page
+            # needs the same repair plan, but no per-stock payload or journal.
+            part = x.get("part", "all")
+            if part not in ("all", "status", "items", "log") or scope not in ("all", "watch", "positions"):
+                raise ValueError("请核对检查范围和查看内容")
+            if part == "log":
+                result = dict(scope=scope, demo=core.mode == "demo")
+            else:
+                result = quality30.snapshot(core, scope)
+                tasks, reference = _repair_plan(result)
+                result.update(repairCount=len(tasks), repairPlan=reference)
+                if part == "status":
+                    del result["rows"]
+            if part in ("log", "all"):
+                runs, run = _history(db, x.get("id"))
+                result.update(runs=runs, run=run)
             busy = JOB in b.jobs and self.owner is core.db
             return dict(
                 result,
-                repairCount=len(tasks),
-                repairPlan=reference,
-                runs=runs,
-                run=run,
                 busy=busy,
                 progress=self.progress if busy else "",
                 jobs=list(b.jobs),

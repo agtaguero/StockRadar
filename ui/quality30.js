@@ -59,7 +59,7 @@
       ${n?`<div class="q30-row counts63">${['missing','stale','partial'].filter(k=>c[k]).map(k=>marker(k,{[k]:quality[k]+' '+c[k]+' 项'})).join('')}</div>`:''}
       <div class="q30-row"><small>收盘核对至 ${esc(d.target)}${d.verified?'':' · 日历估算'}
         ${c.suspended?' · 停牌等 '+c.suspended+' 项已排除':''} · 检查于 ${esc(d.checked)} 北京时间</small>
-        <div class="grow"></div><button type="button" class="link" data-q30="details" aria-controls="checks63" aria-expanded="${s.expanded}">${s.expanded?'收起明细':'查看明细'}${ui().icon('down',14)}</button>
+        <div class="grow"></div><button type="button" class="link" data-q30="details" aria-controls="checks63" aria-expanded="${s.expanded}" ${s.loading?'disabled':''}>${s.expanded?'收起明细':'查看明细'}${ui().icon('down',14)}</button>
       </div>
     </section>`;
   }
@@ -207,6 +207,7 @@
       <p>仅检查沪深 A 股，已排除黑名单 ${d.blocked} 只。请先添加自选或录入持仓。</p>
       <div class="q30-row">${action('go','我的自选','btn','star')}${action('go','持仓管理','btn','wallet')}${full}</div>
     </section>`;
+    if(!d.rows)return top+summary(s)+`<section id="checks63" ${s.expanded?'':'hidden'} role="status">正在读取明细…</section>`;
     const {count,html,details}=checks(s);
     return top+summary(s)+`<section id="checks63" ${s.expanded?'':'hidden'}>
       <div class="q30-row"><small>完整更新会联网核对整个范围，包含正常项。明细筛选不改变更新和修复范围。</small>
@@ -232,16 +233,18 @@
     root().innerHTML=markup(state);
     root().toggleAttribute('aria-busy',state.loading);
   }
-  async function load(s){
+  async function load(s,focusDetails=false){
     const serial=++s.serial;
+    const log=s.view==='log';
+    if(s.data&&log!==Object.hasOwn(s.data,'runs'))s.data=null;
     s.loading=true;s.error='';draw();
     try{
-      const args={scope:s.scope};
-      if(s.id!=null)args.id=s.id;
+      const args={scope:s.scope,part:log?'log':s.expanded?'items':'status'};
+      if(log&&s.id!=null)args.id=s.id;
       const d=await ui().call('quality30',args);
       if(s!==state||serial!==s.serial)return;
       if(d.demo===ui().live()||d.scope!==s.scope)throw Error('数据范围已变更，请重新检查。');
-      d.rows.sort((a,b)=>b.issues-a.issues||a.code.localeCompare(b.code));
+      d.rows?.sort((a,b)=>b.issues-a.issues||a.code.localeCompare(b.code));
       Object.assign(s,{data:d,busy:d.busy,progress:d.progress||''});
       if(!s.busy)s.stopping=false;
     }catch(err){
@@ -249,6 +252,8 @@
       s.error=err.message;s.id=null;s.data=null;
     }
     s.loading=false;draw();
+    if(focusDetails&&document.activeElement===document.body)
+      root()?.querySelector('[data-q30=details]')?.focus({preventScroll:true});
   }
   async function task(s,key){
     if(!ui().live()||s.data?.demo||s.pending)return;
@@ -310,6 +315,7 @@
       case 'start':case 'retry':case 'stop':case 'repair':return task(s,key);
       case 'details':
         s.expanded=!s.expanded;
+        if(s.expanded&&!s.data?.rows)return load(s,true);
         $('checks63').hidden=!s.expanded;
         el.setAttribute('aria-expanded',String(s.expanded));
         el.firstChild.nodeValue=s.expanded?'收起明细':'查看明细';
@@ -319,7 +325,9 @@
       case 'calendar':return ui().navigate('calendar31',{scope:s.scope});
       case 'schedule':return ui().navigate('schedule31');
       case 'locate':return window.enterQuality30({code:v});
-      case 'view':s.view=v;return draw();
+      case 'view':
+        if(s.view===v)return;
+        s.view=v;return load(s);
       case 'latest':s.view='log';s.log=filters();s.id=null;return load(s);
       case 'clear':s[s.view]=filters();return draw();
       case 'page':

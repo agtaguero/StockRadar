@@ -57,6 +57,7 @@ await done('正常');
 check(!q(repair)&&q('#checks63').hidden,'no repair action for healthy data');
 await shot('healthy');
 await click('[data-q30=details]');
+await until(()=>q('#quality30View:not([aria-busy]) .q30-matrix'),'details loaded');
 check(visible().includes('5 / 5 项正常'),'item counts after repair');
 await click('[data-q30=schedule]');
 await until(()=>q('#schedule31View:not([aria-busy]) #s31Enabled'),'open automatic updates');
