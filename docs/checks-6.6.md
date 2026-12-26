@@ -2,6 +2,23 @@
 
 [接续决定](plan-6.6.md#continue) · [版本索引](ROADMAP.md) · [上一轮验收](checks-6.3.md)
 
+<a id="release66"></a>
+
+## 2026-12-26 · 正式交付
+
+[下载 6.6.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) · [从旧版升级](UPGRADING.md) · [双端试装](#build66) · [旧版更新器验证](#upgrade66) · [日常使用对照](#timings66) · [输入法](#ime66) · [大样本检验期间的操作](#lag66)
+
+三个阶段候选与 6.6 的改进合并成一次更新。版本标签指向 [45e5deb](https://github.com/agtaguero/StockRadar/commit/45e5deb91910df54f918b0e985a64bfaf7f2c9c9)，两份签名清单均指向该提交。后续补充的测试和记录在主分支，不改变已发布程序。
+
+| 范围 | 实际结果 |
+| --- | --- |
+| 阶段版本 | [6.3.1](#qa631) 盘中修复和标题，[6.4](#qa64) 推荐检验，[6.5](#qa65) 每日页面，[6.6](#qa66) 写入等待、日历和程序入口。保留四个经典工具及其历史。 |
+| 下载 | [附件核验](https://github.com/agtaguero/StockRadar/actions/runs/51937387059) 通过。草稿和本地的 10 个名称、长度、SHA-256 一致。公开后按普通用户路径匿名取回全部 608,805,794 字节，核对两份清单、5 份文件签名和各自摘要。Windows ZIP 内的 PDF 和单独下载的手册一致。 |
+| 原生 Windows 环境 | GitHub [Windows Server 2025 安装检查](https://github.com/agtaguero/StockRadar/actions/runs/51937386931) 通过。核对独立安装目录与 ZIP、覆盖升级、读入旧资料、89 个共享测试模块和推荐检验、键盘、日历、待办等桌面操作。未实测 Windows 10、11 个人电脑的显示器、驱动和系统提示。 |
+| 内置更新 | 先用 6.0.5 的更新模块取回公开程序，再用 Linux 安装包和 Wine 中的 Windows 程序各自执行 `--check-updates`。两端 6.3.0 均提示有新版本，两端 6.6.0 均提示无更高版本。签名和目标提交均正确。 |
+
+直传端点拒绝附件上传，草稿中没有遗留文件。按[仓库发布流程](RELEASING.md)用同一仓库 Git LFS 中转 6 个对象，约 0.56 GiB，随后由 Actions 生成并上传普通附件。中转会使用存储和流量，本次没有更改账户额度或付费设置。没有提交安装包、LFS 指针或下载分支。用户直接下载 Release 附件即可。Windows 提供项目签名，未使用 Microsoft Authenticode 签名。
+
 ## 2026-12-26 · 验收起点
 
 基于 6.3.0 后主线 e7ffd72 和审查任务书 b0a331d。以下按阶段记录实际完成与边界。跨年回放不能代替 2027 年首个交易日的实用观察。

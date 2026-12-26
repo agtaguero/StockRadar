@@ -115,7 +115,7 @@
 
 ## 项目与反馈
 
-[完整功能速查](docs/FEATURES.md) · [双端试装](docs/checks-6.6.md#build66) · [中文输入](docs/checks-6.6.md#ime66) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
+[完整功能速查](docs/FEATURES.md) · [双端升级与下载核验](docs/checks-6.6.md#release66) · [中文输入](docs/checks-6.6.md#ime66) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
 
 <details>
 <summary>查看历次方案与性能实测</summary>
