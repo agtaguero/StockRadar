@@ -1,10 +1,27 @@
 # 观潮 V6.3.1 至 V6.6.1 验收记录
 
-[6.6.1 等待时间修正](#qa661) · [6.6.0 正式交付](#release66) · [接续决定](plan-6.6.md#continue) · [版本索引](ROADMAP.md) · [上一轮验收](checks-6.3.md)
+[6.6.1 正式交付](#release661) · [等待时间修正](#qa661) · [6.6.0 正式交付](#release66) · [接续决定](plan-6.6.md#continue) · [版本索引](ROADMAP.md) · [上一轮验收](checks-6.3.md)
+
+<a id="release661"></a>
+
+## 2026-12-27 · 6.6.1 正式交付
+
+[下载 6.6.1](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.1) · [升级方法](UPGRADING.md) · [五日实验和重试](FIVE-DAYS.md#waiting) · [重启与授权](#reopen661) · [小屏幕](#scale661) · [实际锁定](#idle661) · [试装与迁移](#build661) · [跨年和五日故障](#cloud66)
+
+北京时间 2026 年 12 月 27 日发布。两份平台签名清单和版本标签均指向 [7dd4fd1](https://github.com/agtaguero/StockRadar/commit/7dd4fd11f2758361c0937fad4247fe39030d3403)。6.6.0 及更早版本保留。主分支在发布提交之后补充验证记录、使用说明和自动化升级测试，程序本身和发布用工作流不变。
+
+| 核对项 | 结果 |
+| --- | --- |
+| 等待时间 | 6.6.0 的五日限流检查在第二天停止。6.6.1 在 Linux 源码版与 Wine 中的 Windows 安装版各回放五日（8 倍速）。每端 10 次重试均满足 180 秒或 90 秒的等待要求。另在 Linux 按正常速度运行 6 小时，超时后收到的买入判断未成交。 |
+| 公开下载 | [草稿附件及原生安装](#native661)验证后公开。通过普通下载地址匿名取回全部 10 项，共 608,947,395 字节。核对文件大小、SHA-256、两份清单和 5 份文件签名。两端图文手册均可单独下载。Windows 有项目签名，未使用 Microsoft Authenticode 签名。 |
+| 内置更新 | 6.0.5 更新模块成功读取两端清单和程序文件。另在 Linux 和 Wine 各运行 6.3.0、6.6.0、6.6.1 三版程序的 `--check-updates`。前两版提示更新，本版提示没有更高版本，六次核对的目标版本、提交和签名一致。 |
+| 持续复验 | 发布时自动触发[使用公开附件的原生 Windows 安装与升级](https://github.com/agtaguero/StockRadar/actions/runs/51986145118)。主分支的单测、桌面操作、构建和资料升级见[持续检查](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml)。 |
+
+使用五日实验前，注意加密资料库自动锁定会暂停授权。历史检验的局限见[固定样本结论](#qa64)和[扩大范围后的数据缺口](#coverage66)。模拟操作不连接券商，使用预设答复的测试也不衡量模型选股能力。
 
 <a id="release66"></a>
 
-## 2026-12-26 · 正式交付
+## 2026-12-26 · 6.6.0 正式交付
 
 [下载 6.6.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) · [从旧版升级](UPGRADING.md) · [双端试装](#build66) · [发布后 Windows 复验](#native66) · [旧版更新器验证](#upgrade66) · [日常使用对照](#timings66) · [小窗口同机对照](#paired66) · [连续和间隔使用](#longnav66) · [输入法](#ime66) · [大样本检验期间的操作](#lag66)
 
