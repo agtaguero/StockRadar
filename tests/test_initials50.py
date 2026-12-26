@@ -34,6 +34,8 @@ class Initials(unittest.TestCase):
         data = initials50.read(self.root)
         self.assertEqual(len(data), 89034)
         self.assertFalse(gc.is_tracked(data))
+        # The fast market filter assumes readings cannot add digits or Han characters.
+        self.assertTrue(all(v.isascii() and v.isalpha() for v in data.values()))
         for name in list(data) + [
             "重庆钢铁",
             "平安银行",
