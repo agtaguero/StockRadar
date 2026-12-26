@@ -73,6 +73,7 @@ with ExitStack() as stack:
         r"""
 await until(()=>RadarUI.live()&&RadarUI.state().workBadge50.close?.n===2);
 await open('review50');
+await click('[data-more65=plan] summary');
 const version=()=>q('main [name=version50]');
 await until(()=>version()?.value==='1');
 const choose=async v=>{await click('#overlay [data-v="'+v+'"]');await until(()=>!q('.w50-options[aria-busy]'))};

@@ -11,6 +11,7 @@ PINS = ["star", "focus34", "plan19", "review20"]
 QUICK = ["cockpit35", "star", "radar", "account37", "calendar38", "replay32"]
 LAYOUT = dict(finder="k", nav="all", prioritize=False, quick=QUICK)
 STALE = {timing.STALE, timing.UNDATED}
+REVIEW_SECTIONS = {"market", "portfolio", "activity", "breadth", "notes", "plan", "data"}
 CARDS = ("indices", "today", "mine", "activity", "cloud", "strategy", "practice", "links")
 
 
@@ -77,6 +78,16 @@ def preferences(db):
 
 def save(db, x):
     p = preferences(db)
+    if "reviewSections65" in x:
+        sections = x["reviewSections65"]
+        if (
+            not isinstance(sections, list)
+            or len(sections) > len(REVIEW_SECTIONS)
+            or not all(isinstance(section, str) and section in REVIEW_SECTIONS for section in sections)
+            or len(set(sections)) != len(sections)
+        ):
+            raise ValueError("请核对收盘复盘的展开项目")
+        p["reviewSections65"] = sections
     if "workspace51" in x:
         saved = p.get("workspace51", {})
         changes = workspace(x["workspace51"])

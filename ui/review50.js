@@ -29,7 +29,7 @@
   }
   function config(s){
     const {config:cfg,plan={}}=s.data.badge;
-    if(!api().live())return line(note('示例库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),api().btn('switchDesk50','切换联网','btn','database'));
+    if(!api().live())return line(note('示例库使用固定的合成行情、财报和账户，联网后将单独保存真实收盘资料。'),s.data.report?.market.n?'':api().btn('switchDesk50','切换联网','btn','database'));
     const mode=cfg.enabled?(cfg.network?'full':'local'):'off';
     const desc={local:'应用开启或驻留托盘时，每个交易日 15:05 先按本地数据复盘。重新打开会检查最近收盘。',
       full:'15:05 先用本地记录复盘，随后下载沪深清单、报价，并补充部分财报与日线。完全退出期间无法更新。',
@@ -40,9 +40,10 @@
        ${note(desc[mode])}${state}${expansion(s.data.badge)}${s.confirm?warn('启用后，交易日收盘会访问公开行情、日线、估值、财报和候选资金接口。首次可能耗时数分钟。如覆盖不足，最多再补查两次，分别间隔 5 分钟和 20 分钟。可以取消，不调用模型。')+
          line(btn('accept','开启全市场收盘','primary')+btn('cancel','取消')):''}</div>`;
   }
+  const disputed=r=>[...new Set([...(r.coverage?.disputes||[]),...(r.coverage?.conflictCodes||[])])];
   function conflictNote(r){
     if(!r)return '';
-    const then=[...new Set([...(r.coverage?.disputes||[]),...(r.coverage?.conflictCodes||[])])];
+    const then=disputed(r);
     const codes=Array.from(new Set([...then,...(r.disputesNow||[])]));
     if(!codes.length)return '';
     const picked=new Set(Object.values(r.groups||{}).flatMap(g=>g.picks.map(p=>p.code)));
@@ -60,10 +61,10 @@
     const filters=r?select('day50','收盘日',Object.fromEntries(d.days.map(x=>[x.day,x.day])),r.day)+
       select('version50','数据版本',Object.fromEntries(d.versions.map(x=>[x.revision,r.demo?`第 ${x.revision} 版 · 演示`:`第 ${x.revision} 版 · ${x.created.slice(5,16)}`])),r.revision):'';
     const actions=btn('recalc','本地复盘','btn','',disabled,'refresh')+
-      (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):s.ideas?api().btn('switchDesk50','切换联网','btn','database'):'');
+      (api().live()?btn('online','更新全市场收盘','primary','',disabled||!['收盘快照','上次收盘'].includes(api().state().phase),'market50'):(s.ideas||r?.market.n)?api().btn('switchDesk50','切换联网','btn','database'):'');
     const nav=s.ideas?go('review50','查看复盘','link',r?{day:r.day,revision:r.revision}:{}):go('ideas50','查看推荐','link',r?{day:r.day,revision:r.revision}:{});
-    if(s.ideas&&r&&r.market.n)return `<div class="panel toolbar65">
-        ${filters}<span class="grow"></span>${btn('history','历次表现','link')}${nav}${actions}</div>`+
+    if(r?.market.n)return `<div class="panel toolbar65">
+        ${filters}<span class="grow"></span>${s.ideas?btn('history','历次表现','link'):helper('收盘复盘')}${nav}${actions}</div>`+
       conflictNote(r)+jobs()+(s.actionNote?note(s.actionNote):'')+(s.supplementNote?note(s.supplementNote):'')+
       (api().live()&&!['收盘快照','上次收盘'].includes(api().state().phase)?note('盘中可查最近收盘记录。新一轮全市场收盘更新将在收市后可用。'):'');
     return block('',head(s.ideas?'ideas50':'review50',s.ideas?'三个持有周期':'每日收盘复盘',
@@ -113,7 +114,6 @@
            btn('collect','两项一起补','primary','all')+btn('cancel','取消')):''),
        controls,'w50');
   }
-  const split=(a,b)=>`<div class="w50-split">${a}${b}</div>`;
   const rows=(list,blank)=>table(['股票','收盘','涨跌幅','成交 / 亿'],list.map(r=>[name(r),n(r.price),delta(r.change),n(r.amountYi)]),blank);
   function groups(s,r){
     const d=r.segments;
@@ -151,16 +151,42 @@
     }
     return block('当日操作',body,go('account37','查看交割单')+go('cloud50','另看 AI 模拟'),'w50');
   }
+  function brief(r){
+    const {market:m,personal:p,coverage:c}=r,missing=p.watchN-p.watchPriced;
+    const scope=r.demo?'示例数据':c.complete&&m.n>=.8*c.listed?'沪深清单':'局部样本';
+    const market=`${scope} ${fmt(m.n)} 只，${fmt(m.up)} 只上涨，${fmt(m.down)} 只下跌，涨跌中位数 ${delta(m.median)}。`;
+    const move=p.moves[0];
+    const watch=p.watchN?(p.watchPriced?`${fmt(p.watchPriced)} 只有收盘价，${fmt(p.unusual)} 只涨跌达到 3%`+
+      (move&&p.unusual?`，其中 ${e(move.name)} ${delta(move.change)}`:'')+
+      (missing?`，另有 ${fmt(missing)} 只缺价`:'')+'。':'没有可核对的收盘价。'):'这份复盘没有记录自选股。';
+    const complete=p.dayCount===p.count;
+    const held=p.count?(complete?`${fmt(p.count)} 只均有可比收盘`:`${fmt(p.count)} 只中有 ${fmt(p.dayCount)} 只可比`)+
+      (api().hideBalance()?'，金额已隐藏':p.dayPnl==null?'，暂无可计算的当日盈亏':`，${complete?'':'可比部分'}当日参考盈亏 ${pnl(p.dayPnl)}`)+
+      (p.changed?`，${fmt(p.changed)} 只持仓有变动`:'')+'。':'这份复盘没有记录持仓。';
+    const leader=r.groups.short.picks[0],first=p.holdings[0];
+    const attention=disputed(r).length||r.disputesNow?.length?'先核对有冲突的价格，再查看后续表现。':
+      p.missingN||p.dayCount<p.count||p.changed?'核对持仓变动与交割单，缺价部分暂不计入参考盈亏。':
+      missing?'先补齐自选股的收盘价，再核对提醒。':
+      !api().hideBalance()&&first?.weight>=35?`${e(first.name)} 占已定价持仓 ${n(first.weight,1)}%，请核对集中度和仓位计划。`:
+      p.alerts?`复查当天触发的 ${fmt(p.alerts)} 条提醒，记录哪些情况还需要跟踪。`:
+      leader?`${e(leader.name)} · ${e(leader.watch)}。`:'核对复盘资料覆盖范围，补足缺少的日线和财报。';
+    const rows=[['市场',market],['自选',watch],['持仓',held],['下个交易日',attention]];
+    const source=r.demo?'示例收盘 · 仅供练习':'按 '+r.created+' 保存的记录';
+    return `<section class="panel brief65">${line('<h2>'+e(m.trend)+'</h2>'+note(source),
+      go('cockpit35','记录明日计划','btn',{tab:'after'}))}
+      <dl>${rows.map(([title,text])=>'<dt>'+title+'</dt><dd>'+text+'</dd>').join('')}</dl></section>`;
+  }
   function summary(s){
+
     const r=s.data.report,m=r.market,p=r.personal;
-    const body=stats([['上涨',`<span class="up">${fmt(m.up)}</span>`,'占比 '+n(m.ratio,1)+'%'],['平盘',fmt(m.flat)],['下跌',`<span class="dn">${fmt(m.down)}</span>`],
+    const body=()=>stats([['上涨',`<span class="up">${fmt(m.up)}</span>`,'占比 '+n(m.ratio,1)+'%'],['平盘',fmt(m.flat)],['下跌',`<span class="dn">${fmt(m.down)}</span>`],
         ['中位涨跌',delta(m.median)],['样本成交额',fmt(m.totalYi)+' 亿']])+
       `<div class="w50-breadth" role="img" aria-label="涨跌分布"><i style="width:${100*m.up/m.n}%"></i><i style="width:${100*m.flat/m.n}%"></i><i style="width:${100*m.down/m.n}%"></i></div>`+
       `<div class="w50-indices">${m.indexes.map(r=>`<div><small>${e(r.name)}</small><b>${n(r.price)}</b>${delta(r.change)}</div>`).join('')}</div>`+
       note(Object.entries(m.sources).map(([src,count])=>api().sourceLabel(src)+' '+fmt(count)+' 只').join('　'));
     const lessons=api().hideBalance()?r.notes.filter(t=>!t.includes('占已定价持仓')):r.notes;
     const list=`<ul class="w50-list">${lessons.map(item=>`<li>${e(item)}</li>`).join('')}</ul>`;
-    const mine=stats([['持仓市值',money(p.subtotal),`已核价 ${p.count-p.missingN} / ${p.count} 只`],
+    const mine=()=>stats([['持仓市值',money(p.subtotal),`已核价 ${p.count-p.missingN} / ${p.count} 只`],
       ['当日参考盈亏',pnl(p.dayPnl),`可比 ${p.dayCount} 只`],['持仓浮盈亏',pnl(p.floating),'相对手工成本'],
       ['自选异动',p.unusual+' 只',`涨跌幅绝对值 ≥ 3%`],['触发监测',p.alerts+' 条']])+
       (p.missingN?warn(`${p.missingN} 只股票缺收盘或持仓已变，未纳入估值。${p.missing.join('、')}`):'')+
@@ -168,12 +194,22 @@
           h=>[name(h),n(h.price),delta(h.change),money(h.value),api().hideBalance()?'•••':n(h.weight,1)+'%',pnl(h.dayPnl),pnl(h.floating),e(h.status||'—')],'',8):'')+
       note('按生成时的持仓与成本估算，剔除当日有变动的参考盈亏。这里不包含成交费用或实际买卖记录。');
     const select=s.mov||'liquid';
-    return block(m.trend,body,status(r.demo?'模拟样本':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
-      block('复盘要点',list,go('habits59','交易行为复盘')+go('cockpit35','记录明日计划','link',{tab:'after'}),'w50')+
-      block('我的组合',mine,go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
-      activity(s,r)+Study59.close(s,r)+groups(s,r)+
-      split(block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'),
-       block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+scope(s);
+    const cfg=s.data.badge.config,plan=s.data.badge.plan||{},a=p.activity;
+    const schedule=r.demo?'示例库不联网':cfg.enabled?cfg.network?'本地与全市场':'仅用本地资料':'已关闭';
+    const account=a?.trades||a?.edits?.count||a?.other;
+    return brief(r)+
+      fold(s,'notes','复盘要点'+note('入选依据、组合风险和观察事项'),()=>block('收盘时的观察',list,go('habits59','交易行为复盘'),'w50'))+
+      fold(s,'portfolio','自选与持仓'+note(`${fmt(p.watchN)} 只自选 · ${fmt(p.count)} 只持仓 · ${fmt(p.alerts)} 条提醒`),()=>
+        block('我的组合',mine(),go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
+        block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'))+
+      fold(s,'activity','当日操作与完整记录'+note(account?`交割单 ${fmt(a.trades)} 笔 · 持仓手工修改 ${fmt(a.edits.count)} 次`:'全部自选、持仓和交割单'),()=>
+        activity(s,r)+Study59.close(s,r))+
+      fold(s,'market','市场表现与异动'+note(`${fmt(m.totalYi)} 亿成交 · 查看指数与涨跌榜`),()=>
+        block(m.trend,body(),status(r.demo?'示例数据':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
+        block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+
+      (r.segments?.boards.length?fold(s,'breadth','涨跌分布'+note('上市板块与行业门类'),()=>groups(s,r)):'')+
+      fold(s,'data','数据范围与补充资料'+note('报价、日线、资金、财报与估值'),()=>scope(s))+
+      fold(s,'plan','自动复盘'+note(schedule+(plan.retry?' · 等待补查':'')),()=>config(s));
   }
   function scoring(r){
     if(!r.breakdown?.length)return '';
@@ -367,6 +403,10 @@
         s.selected65='';s.recalc65=false;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
         if(isIdeas)await Assessment64.load(s);
+        else{
+          const remembered=api().state().preferences35?.reviewSections65;
+          if(Array.isArray(remembered))s.open65=Object.fromEntries(remembered.map(k=>[k,true]));
+        }
         await fetchReport(s,x);
       },
       async resume(s){
@@ -505,8 +545,20 @@
       const el=ev.target,id=el.dataset?.more65;
       if(!id||!page.root()?.contains(el))return;
       const s=page.state(),target=el.querySelector(':scope > div');
+      const changed=!!s.open65[id]!==el.open;
       s.open65[id]=el.open;
       if(el.open&&!target.childElementCount)target.innerHTML=s.readers65[id]();
+      if(!isIdeas&&changed){
+        const visible=Object.keys(s.open65).filter(k=>s.open65[k]);
+        const ticket=s.save65=(s.save65||0)+1;
+        const mode=api().state().mode;
+        api().call('pref35',{reviewSections65:visible}).then(prefs=>{
+          if(s===page.state()&&s.save65===ticket&&api().state().mode===mode)
+            api().state().preferences35.reviewSections65=prefs.reviewSections65;
+        }).catch(err=>{
+          if(s===page.state()&&s.save65===ticket&&api().state().mode===mode)api().toast('展开偏好未保存 · '+err.message);
+        });
+      }
     },true);
     if(isIdeas)document.addEventListener('input',ev=>{
       const el=ev.target,p=page.state()?.panel64;

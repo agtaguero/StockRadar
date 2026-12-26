@@ -17,6 +17,21 @@ class DayDesk(unittest.TestCase):
     def page(self, op="cockpit35", **params):
         return cp.request(self.c, op, params)
 
+    def test_review_folds_are_named_persistent_and_private_to_this_library(self):
+        demo = self.page("pref35", reviewSections65=["portfolio", "market"])
+        self.assertEqual(demo["reviewSections65"], ["portfolio", "market"])
+        for invalid in ("portfolio", ["other"], ["market", "market"], [1], [{}], None):
+            with self.assertRaises(ValueError):
+                self.page("pref35", reviewSections65=invalid)
+        self.c.switch("live")
+        self.assertNotIn("reviewSections65", cp.preferences(self.c.db.connection))
+        self.page("pref35", reviewSections65=["plan"])
+        self.c.switch("demo")
+        self.assertEqual(
+            cp.preferences(self.c.db.connection)["reviewSections65"], ["portfolio", "market"]
+        )
+        self.assertEqual(self.page("pref35", reviewSections65=[])["reviewSections65"], [])
+
     def test_fresh_layout_and_both_legacy_preferences_survive_reopen(self):
         self.assertEqual(cp.preferences(self.c.db.connection)["nav"], "daily")
         # The old default was "all" even with an empty pref35 table.

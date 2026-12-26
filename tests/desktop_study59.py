@@ -45,6 +45,7 @@ check(!visible().includes('591.42'),'separated');
 await submit('calc59');await until(()=>visible().includes('未成交原因'),'account');
 await shot('ledger');
 await open('review50');
+await click('[data-more65=activity] summary');
 await until(()=>q('[data-do=detail59]'),'close');
 for(const k of ['watch','holdings','trades']){
  await act('detail59',k);
@@ -53,6 +54,7 @@ for(const k of ['watch','holdings','trades']){
  await shot('archive-'+k);
 }
 await act('detail59','hide');
+await click('[data-more65=notes] summary');
 await click('main [data-do=go][data-value*="habits59"]');await ready('habits59');
 """,
     prepare=prepare,

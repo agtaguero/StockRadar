@@ -67,3 +67,19 @@
   .ideas65 {grid-template-columns:1fr}
   .w50-pick .code65 {display:inline}
 }
+#review50View .sr-body {gap:10px}
+.brief65 {padding:15px 20px 13px}
+.brief65 h2 {font-size:18px;font-weight:620;margin:0 5px 0 0}
+.brief65 dl {display:grid;grid-template-columns:6.5em 1fr;gap:7px 12px;align-items:baseline;
+  margin:13px 0 0;font-size:14px;line-height:1.66;font-variant-numeric:tabular-nums}
+.brief65 dt {color:var(--muted);font-size:13px}
+.brief65 dd {margin:0;min-width:0;overflow-wrap:anywhere}
+.brief65 dl > :nth-last-child(-n+2) {margin-top:5px;padding-top:10px;border-top:1px solid var(--line)}
+.brief65 dt:last-of-type {color:var(--blue)}
+#review50View .fold65>summary {padding:12px 18px;font-size:14px}
+#review50View .fold65>summary small {color:var(--muted)}
+@container(max-width:880px){
+  .brief65 {padding:12px 15px}
+  .brief65 dl {grid-template-columns:5.5em 1fr;gap:6px 8px;font-size:13px}
+  #review50View .fold65>summary {padding:10px 15px}
+}
