@@ -1,6 +1,10 @@
 """Capture the public README from an isolated offline desktop, without user files."""
 
+import argparse
 import os
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from desktop_kit import offline_libraries, run
@@ -30,8 +34,20 @@ await click('[data-g51=min]');
 RadarUI.navigate('market');await until(()=>q('main [data-code]'));
 await click('main [data-code]');await until(()=>q('#chart canvas'));
 await save('chart');RadarUI.closeModal();
-await open('ideas50');await act('horizon','long');await until(()=>q('.w50-candidate'));
+await open('review50');
+await until(()=>all('.brief65 dd').length===4,'complete close summary');
+await save('review');
+await open('ideas50');
+await until(()=>['short','swing','long'].every(kind=>
+  all('.ideas65 [data-kind="'+kind+'"] [data-do=ideaJump]').length===5),'all three groups');
 await save('ideas');
+await act('open64','short');
+await until(()=>q('form[data-submit=start64]'),'scorecard');
+await submit('start64');
+await until(()=>q('.results64')&&!q('[data-do=stop64]'),'completed check');
+check(visible().includes('示例')&&q('.results64').innerText.includes('历史表现'),'demo results only');
+await save('scorecard');
+await act('return64');
 await open('factor53');await submit('scan53');await until(()=>q('[data-do=why53]'));
 await save('screener');
 await open('cloud50');await act('example');
@@ -47,9 +63,11 @@ await click('#rpSetup .primary');await until(()=>q('#rpChart'));
 await save('practice');
 """
 
-if __name__ == "__main__":
-    if not os.environ.get("SR_SHOTS"):
-        raise SystemExit("请指定一个新的临时截图目录 SR_SHOTS")
+
+def capture():
+    folder = Path(os.environ["SR_SHOTS"])
+    if any(folder.glob("demo60-*.png")):
+        raise SystemExit("请使用新的截图目录，以免覆盖以前的示例")
     with (
         patch.object(feeds, "_get", side_effect=AssertionError("network")) as quotes,
         patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
@@ -63,3 +81,20 @@ if __name__ == "__main__":
             timeout=95000,
         )
         assert not (quotes.called or chat.called or network.called)
+    page = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    expected = set(re.findall(r"!\[[^\]]*\]\(docs/images/([\w-]+\.png)\)", page))
+    found = {p.name.removeprefix("demo60-") for p in folder.glob("demo60-*.png") if p.stat().st_size}
+    assert found and expected == found, (expected - found, found - expected)
+    print(f"{len(found)} README examples OK")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="只在临时目录中验证所有插图")
+    if parser.parse_args().check:
+        with TemporaryDirectory(prefix="showcase-") as tmp, patch.dict(os.environ, SR_SHOTS=tmp):
+            capture()
+    elif os.environ.get("SR_SHOTS"):
+        capture()
+    else:
+        parser.error("请指定一个新的临时截图目录 SR_SHOTS")

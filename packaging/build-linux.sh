@@ -9,7 +9,7 @@ sources=(
     .github/workflows/{ci,release,windows}.yml .github/PULL_REQUEST_TEMPLATE.md
     .github/ISSUE_TEMPLATE/{config,bug,feature}.yml
     pyproject.toml requirements.txt main.py radar/*.py tests/*.py ui/*.{html,js,css,svg}
-    docs/*.md docs/images/{overview,chart,screener,picker,week,curve,ideas,practice,assistant,tools}.png
+    docs/*.md docs/images/{overview,chart,screener,picker,week,curve,ideas,practice,assistant,tools,review,scorecard}.png
     docs/images/plan60-{Workbench-Market,Workbench-Settings,Workbench-Floating,Workbench-Explain,Design-Tools,Design-Strategy,Design-Privacy}.png
     packaging/{build-linux.sh,ci-linux.sh,release.py,publish.py,check_tree.py,StockRadar-release.pem}
     packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}

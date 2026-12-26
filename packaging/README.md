@@ -182,7 +182,7 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 
 ## 首页示例与研究功能验收
 
-在项目根目录用新的临时目录设置 SR_SHOTS，指定 SR_TEST_WIDTH=1440、SR_TEST_HEIGHT=960、QT_QPA_PLATFORM=offscreen 和 PYTHONPATH=. ，再运行 `python -B tests/capture_showcase60.py`。只使用独立的合成示例库。逐图检查内容，确认无个人数据或错误提示，去掉 demo60- 前缀后放入 docs/images。请勿把日志、临时库和整批截图一起提交。
+在项目根目录用新的临时目录设置 SR_SHOTS，指定 SR_TEST_WIDTH=1440、SR_TEST_HEIGHT=960、QT_QPA_PLATFORM=offscreen 和 PYTHONPATH=. ，再运行 `python -B tests/capture_showcase60.py`。只使用独立的合成示例库。逐图检查内容，确认无个人数据或错误提示，去掉 demo60- 前缀后放入 docs/images。请勿把日志、临时库和整批截图一起提交。使用 `python -B tests/capture_showcase60.py --check` 可在临时目录中演练流程，验证 12 个示例与 README 逐个匹配。
 
 在同一 Python 环境可运行 `tests/scale52.py`、`tests/scale57.py` 和 `tests/scale59.py`，分别测试大股票池的历史体检与因子筛选、滚动验证、收盘复盘和训练翻页。用 `tests/ablation57.py` 比较简化树与岭回归。数据为合成样本，不能用来证明收益。两套桌面脚本新增的历史实验和同场对照均无需真实 API 密钥。
 
@@ -203,7 +203,7 @@ QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
 python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.6.0/StockRadar-6.6.0-Guide.pdf
 ```
 
-两端均须用当前版本、独立资料目录和 1024 × 720 窗口。截图脚本关闭自动更新，用合成数据和内置教学案例填充页面，检查没有调用行情及模型接口。每个系统分别核对 67 张插图，不能混用。变更章节顺序时一起核对截图编号和封面入口。
+两端均须用当前版本、独立资料目录和 1024 × 720 窗口。截图脚本关闭自动更新，用合成数据和内置教学案例填充页面，检查没有调用行情及模型接口。每个系统分别核对 68 张插图，不能混用。变更章节顺序时一起核对截图编号和封面入口。
 
 生成器拒绝覆盖原文件。长章按完整段落分页，插图放在所在章节最后一页。完成后会重开 PDF，核对章节、正文、书签、章内跳转、目录、插图像素和图文边界。还须人工查看封面、目录、云端模型授权与同方案、历史训练和售后帮助。Linux 签名步骤会将 PDF 加入 SHA256SUMS。Windows 版随安装包和 ZIP 提供，发布时从 ZIP 同步提取。
 

@@ -55,7 +55,7 @@
 按 **F1** 看当前页面的操作说明。行情有疑问时，先看[盘前与休市的报价口径](docs/trading.md)，再到「设置与数据 → 数据状态 → 行情源与日线」检查行情源。[Linux 中文输入法](packaging/LINUX.md#ime)
 
 <details>
-<summary>展开界面示例（搜索、悬浮助手、持仓输入、K 线、推荐、盲盘和多因子选股）</summary>
+<summary>展开界面示例（搜索、悬浮助手、持仓输入、K 线、复盘、推荐与检验、盲盘和多因子选股）</summary>
 
 ![按八个入口列出全部功能，也可按原名或日常说法搜索](docs/images/tools.png)
 
@@ -65,7 +65,11 @@
 
 ![日 K、均线与成交量](docs/images/chart.png)
 
-![每日推荐的候选、检验入口和风险，均为合成数据](docs/images/ideas.png)
+![收盘复盘先读四行摘要，再展开需要的部分](docs/images/review.png)
+
+![每日推荐中同屏查看短线、波段、长线的候选和历史结论](docs/images/ideas.png)
+
+![用合成数据演示如何阅读短线成绩单和同日对照](docs/images/scorecard.png)
 
 ![盲盘训练隐藏后续走势，按交易进度记录决定](docs/images/practice.png)
 

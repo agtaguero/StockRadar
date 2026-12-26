@@ -201,6 +201,8 @@ def check_files(folder, temp):
         "tests/capture_showcase60.py",
         "docs/images/picker.png",
         "docs/images/ideas.png",
+        "docs/images/review.png",
+        "docs/images/scorecard.png",
         "docs/images/practice.png",
         "docs/images/week.png",
         "docs/images/curve.png",

@@ -27,6 +27,7 @@ case "${1:-test}" in
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
     done
+    SR_TEST_WIDTH=1440 SR_TEST_HEIGHT=960 "$python" -B tests/capture_showcase60.py --check
     SR_TEST_WIDTH=1366 SR_TEST_HEIGHT=768 "$python" -B tests/desktop_density65.py
     SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 "$python" -B tests/input_performance471.py
     SR_TEST_SCALE=1 "$python" -B tests/chart_performance451.py
