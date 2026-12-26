@@ -38,7 +38,7 @@
       block('当前库的本机恢复点',pageTable(s,'copies',['类型','创建时间','存储方式','大小'],d.copies,r=>[e(types[r.kind]),e(r.time),status(r.encrypted?'已加密':'普通 SQLite',r.encrypted?'good':''),size(r.size)],'暂无本机恢复点，可点击立即备份。'),go('tools','数据管理与恢复','btn'))+space(d);
   }
   function layout(){
-    const p=api().state().preferences35,choices={'':'不绑定',...api().pages()};
+    const p=api().state().preferences35,choices={'':'不绑定',...api().destinations()};
     return block('当前行情库的工作区',form('layout',
       '<div class="sr-grid">'+select('home','启动首页',{home:'市场总览',cockpit35:'交易驾驶舱'},p.home)+
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+

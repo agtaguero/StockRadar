@@ -243,7 +243,7 @@
     editor();
   }
   function editor(){
-    const pages=api().pages(),sel=draft.layout,root=$('s51edit');
+    const pages=api().destinations(),sel=draft.layout,root=$('s51edit');
     root.innerHTML=`<div class="s51-presets">${Object.entries(layouts).map(([k,[name]])=>
       `<button class="${k===sel?'primary':'btn'}" data-w51="preset" data-id="${k}">${name}</button>`).join('')}
       <small>${sel==='custom'?'已自定义':'可拖动排序或用上下箭头调整'}</small></div>
@@ -422,7 +422,7 @@
   const reset=()=>{epoch++;draft=dragging=null;pins=[];window.Guide51?.reset();};
   window.addEventListener('resize',arrange);
   const describeLayout=p=>{
-    const w={...preset(),...p.workspace51},pages=api().pages();
+    const w={...preset(),...p.workspace51},pages=api().destinations();
     const list=ids=>ids.map(k=>!k?'空':Object.hasOwn(pages,k)?pages[k]:k).join('、')||'无';
     const option={watch:'我的自选',position:'持仓概览',rule:'监测动态',ideas:'每日推荐'};
     const active=w.order.filter(k=>!w.hidden.includes(k)).map(k=>labels[k]).join('、');

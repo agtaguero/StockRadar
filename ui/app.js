@@ -175,6 +175,8 @@
   window.RadarUI={refreshLayout:()=>shell(),state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
+  // The old tools page became a dialog. It is still a valid pin and Alt shortcut.
+  window.RadarUI.destinations=()=>({...window.RadarUI.pages(),tools51:'查找功能'});
   window.RadarUI.quote51=personalQuote;
 
   function toast(msg) {
@@ -316,9 +318,10 @@
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
     const entry=s=>`<button data-a="nav" data-v="${s.tabs[0]}" data-section="${s.id}" ${s.id===current?'class="on" aria-current="true"':''}>${icon(s.icon,19)}${esc(s.title)}${s.id==='watch'&&D.watch.length?`<small>${D.watch.length}</small>`:s.id==='setup'&&D.scheduleAlerts31?`<small>${D.scheduleAlerts31}</small>`:''}</button>`;
-    const pinned=(pref.pins||[]).filter(k=>Object.hasOwn(window.RadarUI.pages(),k));
+    const destinations=window.RadarUI.destinations();
+    const pinned=(pref.pins||[]).filter(k=>Object.hasOwn(destinations,k));
     const favorites=Workspace51.preferences().showPins&&pinned.join()!==DEFAULT_PINS?pinned:[];
-    const pins=favorites.length?`<section class="s51-favs"><div class="w50-nav-label">我的常用<button data-a="finder35" title="管理常用">＋</button></div>${favorites.map(k=>`<button data-w51="favorite" data-id="${k}" class="${page===k?'on':''}">${icon('star',16)}${esc(pages[k]||secondaryTitles[k])}</button>`).join('')}</section>`:'';
+    const pins=favorites.length?`<section class="s51-favs"><div class="w50-nav-label">我的常用<button data-a="finder35" title="管理常用">＋</button></div>${favorites.map(k=>`<button data-w51="favorite" data-id="${k}" class="${page===k?'on':''}">${icon('star',16)}${esc(destinations[k])}</button>`).join('')}</section>`:'';
     const markup=Menu61.list.filter(s=>!s.hidden&&!s.bottom).map(entry).join('')+pins;
     if(navMarkup!==markup){
       navMarkup=markup;
@@ -455,6 +458,7 @@
 
   function navigate(k,params={},mark=null) {
     if(changingMode)return;
+    if(k==='tools51')return window.openFinder35();
     const back=DeskReturn50.visit(page,k,D.mode,mark);
     extensions[page]?.leave?.();
     if (page === 'minute18') window.leaveMinute18();
