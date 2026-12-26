@@ -508,6 +508,10 @@ def check_archives(database, version, before, after, started, ended):
 def upgrade(args, release, folder, exe):
     version = tuple(map(int, release.split(".")))
     source = unpack(args.releases, release, folder, args.baseline)
+    if release == "6.6.0" and exe is None and args.source.resolve() == ROOT:
+        from upgrade_cloud66 import check_restarts
+
+        check_restarts(folder, source, release, ROOT, TARGET, environment)
     home = folder / "home"
     (home / "runtime").mkdir(mode=0o700, parents=True)
     run_core(source, home, version, True)

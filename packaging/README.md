@@ -111,7 +111,11 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ### 旧资料迁移
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 6.6.1 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 1.6.0、1.6.1、1.9.0、2.0.0、2.4.0、2.7.0、2.9.0、3.0.0、3.1.0、3.2.0、4.1.0、4.5.0、4.5.1、4.6.0、4.6.1、4.7.0、4.7.1、5.0.3、6.0.0、6.0.2、6.0.5、6.0.6、6.1.0、6.2.0 和 6.3.0 源码包与校验清单。也可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+在可信的历次发行文件齐全时，执行 `.venv/bin/python -B tests/upgrade29.py --source` 可用当前源码测试升级。省略 `--source` 则从 6.6.1 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 [源代码清单 SOURCES](https://github.com/agtaguero/StockRadar/blob/main/tests/upgrade29.py)指定的源码包与各版校验清单。6.6.1 的升级验证包含从 1.6.0 至 6.6.0 的 26 个版本。可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+
+本地没有旧包时，可在保留完整 Git 历史和发布标签的仓库中运行 `.venv/bin/python -B tests/upgrade29.py --source --baseline`。这条命令核对 BASELINES 中的 10 个固定提交，不需要旧安装包。Linux 持续集成也运行这条命令。
+
+主分支用当前源码验证 6.6.0 升级时，还会运行 [16 组云端模拟重启检查](https://github.com/agtaguero/StockRadar/blob/main/tests/upgrade_cloud66.py)。每组用两个进程和一个新建的临时库，核对退出或直接关闭数据库之后的授权状态、限流截止时刻、请求次数和交易记录。测试使用合成回答，禁止联网。发布后的这项补测只在主分支提供。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 

@@ -593,12 +593,20 @@ class Integration(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         p = Path(tmp.name)
-        (p / "mode").write_text("live")
-        self.a = core.Core(p)
-        self.a.db.configure({"auto": False, "dailyBackup": False})
+        # Several test suites share setUp without inheriting this TestCase.
+        Integration.open_profile(self, p, at(hms="09:30:55"))
+
+    def open_profile(self, home, now, *, resume=False):
+        """Use a fresh temporary profile or reopen it without resetting any data."""
+        if not resume:
+            (home / "mode").write_text("live")
+        self.a = core.Core(home)
         self.addCleanup(self.a.db.close)
+        if not resume:
+            self.a.db.configure({"auto": False, "dailyBackup": False})
         self.db = self.a.db.connection
-        self.now = at(hms="09:30:55")
+        self.prior_calls = audit50.read(self.db)["serial"] if resume else 0
+        self.now = now
         self.patch(timing, "now", lambda: self.now)
         self.b = Controlled(self.a)
         self.d = self.b.d
@@ -616,7 +624,8 @@ class Integration(unittest.TestCase):
         self.profile = dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
         self.seen = []
         self.actions = []
-        self.a.db.watch("600456", "持仓观察", PRIVATE)
+        if not resume:
+            self.a.db.watch("600456", "持仓观察", PRIVATE)
 
     def patch(self, owner, name, f):
         ctx = patch.object(owner, name, f)
@@ -639,7 +648,7 @@ class Integration(unittest.TestCase):
         system, user = payload["messages"]
         data = json.loads(user["content"])
         reserved = audit50.read(self.db, active=True)
-        self.assertEqual(reserved["serial"], len(self.b.requests) + 1)
+        self.assertEqual(reserved["serial"], self.prior_calls + len(self.b.requests) + 1)
         self.b.requests.append(data)
         if system["content"] == pilot50.SCOUT:
             codes = [r[0] for r in data["rows"]]
