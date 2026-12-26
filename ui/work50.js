@@ -175,11 +175,11 @@
   }
   const ticker=r=>{
     if(r.noTrade){
-      const t=r.noTrade,info=`${t.source} · ${t.time} 量额均为 0，原因以公司公告为准`;
+      const t=r.noTrade,info=`${window.RadarUI.sourceLabel(t.source)} · ${t.time} 量额均为 0，原因以公司公告为准`;
       return `<span class="w50-price" title="${e(info)}">${r.price?n(r.price):'—'}</span><small class="gold" title="${e(info)}">${r.price?'旧价 '+e(r.time.slice(5,10))+' · ':''}无成交</small>`;
     }
     const stale=['已过期','日期未知','无报价','报价冲突'].includes(r.quality);
-    const hint=r.time?[r.source||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
+    const hint=r.time?[window.RadarUI.sourceLabel(r.source)||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
     const time=stale&&r.quality==='已过期'&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
     return `<span class="w50-price ${stale?'dim':''}" title="${e(hint)}">${n(r.price)}</span>`+
       `<small title="${e(hint)}" class="${stale||r.preview?'gold':'dim'}">${r.preview?'核对中 · ':''}${e(time)}</small>`;
@@ -189,8 +189,8 @@
     const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.expand50||p.close50),cat=b.catalog||{};
     const pending=Math.max(0,q.listed-q.count-(q.zeroVolume||0));
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
-      `${q.source} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
-      q.listed?`${q.source} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
+      `${window.RadarUI.sourceLabel(q.source)} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
+      q.listed?`${window.RadarUI.sourceLabel(q.source)} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('switchDesk50','切换联网','primary','database'):btn('names','只取名录','btn','',busy)+btn('wide','更新全市场','primary','',busy,'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','boardCycle50','cache50','close50','reports50','studyBars50','expand50','viewport50'])+

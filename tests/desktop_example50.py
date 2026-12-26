@@ -33,7 +33,7 @@ await act('exampleDay','4');
 check(scene().innerText.includes('卖出亏了钱')&&scene().innerText.includes('+255.17'),'loss limited');
 scene().querySelector('details').open=true;
 scene().scrollIntoView({block:'start'});
-check(scene().innerText.includes('模拟行情')&&!scene().querySelector('[data-a=profile50]'),'invented close');
+check(scene().innerText.includes('示例数据')&&!q('main').innerHTML.includes('模拟行情')&&!scene().querySelector('[data-a=profile50]'),'invented close');
 await shot('sale');
 await click('[data-curve-act=trough]');
 const chart=()=>q('[data-path50]'),trough=chart().ariaValueText;

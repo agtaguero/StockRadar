@@ -83,7 +83,7 @@ boxes()[0].click();
 check(q('[data-do=lessonSkip]').disabled,'cannot conflate a skip with selections');
 await shot('blind');
 await act('lessonReveal');
-check(visible().includes('共同选中')&&visible().includes('教学甲')&&visible().includes('模拟行情'),'disclose teaching identity');
+check(visible().includes('共同选中')&&visible().includes('教学甲')&&visible().includes('示例数据')&&!q('main').innerHTML.includes('模拟行情'),'disclose teaching identity');
 check(visible().includes(memo)&&!q('#example-pick')&&!visible().includes('600001'),'notes as text only');
 check(visible().includes('现价（元） 10.2')&&visible().includes('较昨收（%） 2'),'original basis');
 check(visible().includes('可比较 1 / 1 日')&&visible().includes('0.00 个百分点'),'same first pick');

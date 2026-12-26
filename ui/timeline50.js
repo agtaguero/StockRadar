@@ -98,7 +98,7 @@
     const auto=api().state().config.auto&&!state.paused;
     const tools=d.demo?'':state.busy?btn('stopLine','停止','link'):
       (auto?btn('stopLine','暂停分时','link'):'')+btn('refreshLine',state.paused?'恢复分时':'刷新分时','link');
-    const title=state.busy?'正在取得完整分钟…':v?`${v.source} · ${v.time} · ${v.quality}`:'分时按需加载';
+    const title=state.busy?'正在取得完整分钟…':v?`${window.RadarUI.sourceLabel(v.source)} · ${v.time} · ${v.quality}`:'分时按需加载';
     const header=line(note(title),tools)+(state.issue?note(state.issue):'');
     if(!v)return header+(state.busy?'':empty('暂无可核对的完整分钟，请稍后刷新。'));
     const points=v.points.map(([slot,label,open,high,low,close,volume,avg])=>({slot,label,open,high,low,close,volume,avg}));

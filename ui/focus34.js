@@ -27,7 +27,7 @@
     ])+warn(d.fault)+(d.skipped?warn('超过 30 只，另有 '+d.skipped+' 只未监测。请调整范围。'):'')+
       table(['证券','价格','报价时间 · 北京','距今','状态','来源'],d.quotes.map(q=>[
         e(q.name)+note(q.code),n(q.price),e(q.stamp||'—'),q.age==null||q.age<0?'—':q.age>=3600?n(q.age/3600,1)+' 小时':n(q.age,0)+' 秒',
-        status(q.label,/过期|超出|未知/.test(q.label)?'wait':'good')+gap(q),e(q.source)]),'尚无重点股票。先到「范围与频率」填写代码，或将自选分组改为「重点关注」。'),
+        status(q.label,/过期|超出|未知/.test(q.label)?'wait':'good')+gap(q),e(window.RadarUI.sourceLabel(q.source))]),'尚无重点股票。先到「范围与频率」填写代码，或将自选分组改为「重点关注」。'),
       go('radar','设置价格规则')+go('star','管理自选'),'sr-tint')+
     block('来源健康度',table(['来源','评分 / 100','延迟','有效 / 请求','上次检查','状态'],d.metrics.map(r=>[
       e(r.name),n(r.score,0),r.latency+' ms',r.coverage+' / '+r.expected,e(r.time),e(r.error||'正常')+note(r.retry?'重试 '+r.retry.slice(11):'')]),'启用后在交易时段采样。休市不反复访问行情接口。')+

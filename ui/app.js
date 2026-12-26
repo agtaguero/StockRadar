@@ -162,6 +162,8 @@
   const star = c =>
     `<button class="flag ${starred(c)?'on':''}" data-a="star" data-v="${c}" title="${starred(c)?'从自选移除':'加入自选'}">${icon('star',17,starred(c)?'currentColor':'none')}</button>`;
   const quoteTime = q => q.time || ('日期未知 ' + (q.ticktime || ''));
+  // The old identifier belongs to stored quotes and source checks only.
+  const sourceLabel = value => typeof value==='string'?value.replaceAll('模拟行情','示例数据'):value;
   const live = () => D.mode === 'live';
   const homeCards=window.makeHomeCards471({
     state:()=>D, stocks:()=>stocks, quote:code=>Q[code], icon, esc,
@@ -172,7 +174,7 @@
   const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
     closeModal,btn,live,esc,empty});
   const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
-  window.RadarUI={refreshLayout:()=>shell(),state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
+  window.RadarUI={refreshLayout:()=>shell(),state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,sourceLabel,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
     star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
   const deskPages=['tools','mood','sector','archive'];
   // The old tools page became a dialog. It is still a valid pin and Alt shortcut.
@@ -623,7 +625,7 @@
   }
   function homeIndices(scope){
     if(!scope?.indices?.length||D.indices.length&&D.indices.some(q=>q.time>=scope.last))return indices();
-    return `<section class="indices">${scope.indices.map(q=>`<div class="card" title="${esc(q.source+' · '+q.time)}">
+    return `<section class="indices">${scope.indices.map(q=>`<div class="card" title="${esc(sourceLabel(q.source)+' · '+q.time)}">
       <div class="indexTitle">${esc(q.name)} <small>${esc(q.time.slice(11,16))}</small></div>
       <div class="${color(ratio(q))}"><div class="indexPrice">${fixed(q.price)}</div>
       <div class="delta num"><span>${sign(q.price-q.prev)}</span><span>${pct(ratio(q))}</span></div></div></div>`).join('')}</section>`;
@@ -775,7 +777,7 @@
 
   function clockLabel(q){
     const stale=!timelyLabels.has(q.quality);
-    return `<div class="stamp ${stale?'gold':'dim'}" title="${esc(quoteTime(q))} · ${esc(q.source||'来源待核对')}">${esc(q.quality)}　${esc(q.time?.slice(5)||q.ticktime||'—')}</div>`;
+    return `<div class="stamp ${stale?'gold':'dim'}" title="${esc(quoteTime(q))} · ${esc(sourceLabel(q.source)||'来源待核对')}">${esc(q.quality)}　${esc(q.time?.slice(5)||q.ticktime||'—')}</div>`;
   }
 
   function closeNotice(){
@@ -1070,7 +1072,7 @@
       `<div class="btns">${live()?btn('load','更新数据','btn','refresh',code):''}${!isIndex?
   btn('compare15','多策略','btn','spark',code)+btn('watch',starred(code)?'编辑自选':'加入自选','btn','star',code)+btn('position',p?'编辑持仓':'添加持仓','btn','wallet',code)+btn('rule','添加监测','primary','bell',code):''}</div>`;
     const info =
-      `<div class="line"><small>${esc(q.quality)} · ${esc(q.source)}　${esc(quoteTime(q))}　·　报价与评分不复权</small>${actions}</div>
+      `<div class="line"><small>${esc(q.quality)} · ${esc(sourceLabel(q.source))}　${esc(quoteTime(q))}　·　报价与评分不复权</small>${actions}</div>
  <div class="flex wrap" style="gap:22px">${[['今开',fixed(q.open)],['最高',fixed(q.high)],['最低',fixed(q.low)],['昨收',fixed(q.prev)],['成交额',q.amount?fixed(q.amount/1e8)+' 亿':'—'],['成交量',fixed(q.volume/10000)+' 万股']].map(([k,v])=>`<span><small>${k} </small> ${v}</span>`).join('')}</div>`;
     tabs.detail = style;
     modal(title, `<div class="stack">${info}<div class="${isIndex?'':'detailGrid'}">
@@ -1103,7 +1105,7 @@
     modal('设置股价提醒',`<form data-form="rule" data-idea-price>
       <input type="hidden" name="code" value="${esc(q.code)}">
       <div class="line">${named(q)}<strong>${fixed(q.price)} 元</strong></div>
-      <small>打开时的报价 · ${esc(quoteTime(q))} · ${esc(q.source)}</small>
+      <small>打开时的报价 · ${esc(quoteTime(q))} · ${esc(sourceLabel(q.source))}</small>
       <div class="notice">${esc(reference)}</div>
       ${field('触发条件',`<select name="kind">${options(choices,'below')}</select>`)}
       ${field('提醒价（元）',`<input name="value" type="number" min="0.01" step="0.01" required value="${esc(hint.value||'')}">`)}

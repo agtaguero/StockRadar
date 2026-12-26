@@ -229,9 +229,9 @@
     const stage=r.live?'盘中样本':'上次收盘样本';
     const headline=status(stage,r.live?'':'wait')+' '+e(r.day)+'　'+status(fmt(r.valid)+' / '+fmt(r.listed)+' 只符合条件',eligible?'good':'wait');
     const reasons=Object.entries(r.excluded).map(([k,v])=>k+' '+fmt(v)+' 只');
-    const sources=Object.entries(r.providers).map(([k,v])=>k+' '+fmt(v)+' 只');
+    const sources=Object.entries(r.providers).map(([k,v])=>api().sourceLabel(k)+' '+fmt(v)+' 只');
     const counts=`清单 ${fmt(r.listed)} 只，取得报价 ${fmt(r.quoted)} 只。未取得 ${fmt(r.missing)} 只有效报价，其中 ${fmt(r.noTrades)} 只无成交。`;
-    const detailText=note('检查于 '+r.checked+' · '+r.source+' '+r.directoryDay+' · '+sources.join('、'))+
+    const detailText=note('检查于 '+r.checked+' · '+window.RadarUI.sourceLabel(r.source)+' '+r.directoryDay+' · '+sources.join('、'))+
       note(counts)+note(reasons.length?'报价中另排除 · '+reasons.join('、'):'已取得的报价均符合检查条件。')+
       note('本次没有请求模型。正式初选会重新核实当天的名录和盘中行情，数量可能变化。');
     let message='';
@@ -404,7 +404,7 @@
   function liveLevels(w){
     const list=table(['代码','观察条件','判断时 / 元','最新采样 / 元','采样时间','状态'],w.items.map((r,i)=>[
       go('profile50',r.code,'link',{code:r.code}),e(threshold(r)),n(r.base),n(r.last),
-      e(r.observed?.slice(11)||'—')+(r.source?note(r.source):''),r.invalid?status('原报价冲突','wait'):
+      e(r.observed?.slice(11)||'—')+(r.source?note(window.RadarUI.sourceLabel(r.source)):''),r.invalid?status('原报价冲突','wait'):
       w.hits?.[i]?status('等待确认','wait'):r.fresh?status('未达到'):note(w.checks?'缺本次报价':'等待采样')]));
     return block('盘中观察价位',line(note(w.start.slice(11)+' 至 '+w.stop.slice(11)+' · 已采样 '+w.checks+' 次'),viewNumber(w.number))+list+
       note('两笔新报价都满足时提前请求一次判断。抽样可能错过短暂变化，观察价不能直接成交。'),'','w50');
@@ -427,7 +427,7 @@
   }
   function inventory(a){
     const list=table(['股票','股数','含费成本价','估值价','市值 / 元','浮动盈亏','估值时间','来源','状态'],
-      a.positions.map(p=>[name(p),fmt(p.qty),n(p.cost/100/p.qty,3),fen(p.mark),fen(p.mark*p.qty),pnl(p.mark*p.qty-p.cost),e(p.asof),e(p.source),
+      a.positions.map(p=>[name(p),fmt(p.qty),n(p.cost/100/p.qty,3),fen(p.mark),fen(p.mark*p.qty),pnl(p.mark*p.qty-p.cost),e(p.asof),e(window.RadarUI.sourceLabel(p.source)),
         a.frozen[p.code]?note(a.frozen[p.code]):p.available!=null?status('可卖 '+fmt(p.available)+' 股',p.available?'good':'wait'):
           status(p.opened.slice(0,10)===a.today.day?'当日买入':'已跨日')]),'当前虚拟账户没有股票');
     const lots=a.positions.flatMap(p=>(p.lots||[]).map(r=>[name(p),e(r.opened),fmt(r.qty),fen(r.cost),
@@ -442,7 +442,7 @@
   }
   const effects=a=>(a?.daily||[]).flatMap(d=>d.impact?.rows||[]);
   const impactOf=(a,t)=>effects(a).find(r=>r.code===t.code&&r.decision===t.decision&&r.time===t.time);
-  const sampleLabel=(at,price,source)=>fen(price)+note((at||'').slice(11)+' '+(source||''));
+  const sampleLabel=(at,price,source)=>fen(price)+note((at||'').slice(11)+' '+(api().sourceLabel(source)||''));
   function impactTrade(r,linked=true,teaching=false){
     const title=line((teaching?status(r.name):name(r))+status(r.side)+' '+fmt(r.qty)+' 股',linked?viewNumber(r.decision):note('判断 #'+r.decision));
     if(r.issue)return title+note('无法核对 · '+r.issue);
@@ -516,7 +516,7 @@
     return stats([['沪深清单',fmt(scan.listed)],['获取报价',fmt(scan.quoted)],['符合初选',fmt(scan.valid)],
       ['模型已答复',fmt(scan.seen),hint],['完成批次',fmt(scan.index)+' / '+fmt(scan.parts),'含重试请求 '+fmt(scan.attempts)+' 次']])+
       `<progress max="${scan.valid}" value="${scan.seen}" aria-label="已完成的股票数"></progress>`+
-      note(scan.source+' · '+scan.started+' 至 '+scan.observed+(scan.completed?' · 模型完成于 '+scan.completed:''))+
+      note(window.RadarUI.sourceLabel(scan.source)+' · '+scan.started+' 至 '+scan.observed+(scan.completed?' · 模型完成于 '+scan.completed:''))+
       Work50.checkup(scan)+(scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
       chips([status('未取到报价 '+fmt(scan.missing)),...exclusions.map(([k,v])=>status(k+' '+fmt(v),'wait')),
         ...Object.entries(scan.providers||{}).map(([k,v])=>status(k+' '+fmt(v)))])+
@@ -550,7 +550,7 @@
        (rows?viewNumber(x.number):btn('compare','逐股核对','link',x.number)):viewNumber(x.number)]))+note(compareNote)+
       (rows?table(['股票','买入意向','判断前报价','样本时间','收盘价','涨跌幅','来源与确认时间'],
         rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
-         x.close?e(x.source)+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
+         x.close?e(window.RadarUI.sourceLabel(x.source))+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
   }
   function trail(d,screen=false,a,review=false){
     const k=d.item,t=k.trade,o=k.order;
@@ -561,7 +561,7 @@
     if(k.nextNumber)body+=line(note('查看提前复查'),viewNumber(k.nextNumber));
     if(k.usage)body+=consumption({...k.usage,calls:1});
     if(o)body+=proposal(o);
-    if(t)body+=line(name(t)+status(t.side)+note(t.source+' · '+t.time))+
+    if(t)body+=line(name(t)+status(t.side)+note(window.RadarUI.sourceLabel(t.source)+' · '+t.time))+
       stats([['成交股数',fmt(t.qty)],['触发价 / 元',fen(t.quote)],['成交价 / 元',fen(t.price)],['费用 / 元',fen(t.fees)],['已实现盈亏',pnl(t.pnl)]])+
       line(note('原始判断 · '+t.decided+'　决策样本 · '+t.sample+'　报价 '+n(t.proposal)))+text(t.reason)+proof(t.evidence)+
       note('风险 · '+t.risk)+note(`佣金 ${fen(t.commission)} 元 · 印花税 ${fen(t.stamp)} 元 · 过户费 ${fen(t.transfer)} 元 · 滑点 ${fen(t.slippage)} 元`);
@@ -641,7 +641,7 @@
   }
   function paths(s,w){
     if(!w.paths?.length)return '';
-    const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+x.source);
+    const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+window.RadarUI.sourceLabel(x.source));
     return block('持仓过程与离场时机',
       pageTable(s,'paths',['股票 / 判断','估值高点','估值低点','持仓盈亏 / 元','最佳可卖 / 元','与卖出差额 / 元'],w.paths,x=>[
         name(x)+note(fmt(x.qty)+' 股 · '+x.n+' 次采样')+viewNumber(x.number),point(x.high),point(x.low),
@@ -668,7 +668,7 @@
   }
   function matchedDay(d){
     const s=d.summary,issues=Object.entries(s.issues).map(([k,v])=>k+' '+fmt(v)+' 只');
-    const names=d.batches.flatMap(b=>b.picks.map(p=>[name(p),e(p.at),n(p.start),p.issue?note(p.issue):n(p.close)+note(p.source),
+    const names=d.batches.flatMap(b=>b.picks.map(p=>[name(p),e(p.at),n(p.start),p.issue?note(p.issue):n(p.close)+note(window.RadarUI.sourceLabel(p.source)),
         delta(p.rate),delta(b.baseline),p.rate==null||b.baseline==null?'—':points(p.rate-b.baseline),
         btn('number','第 '+b.part+' 批','link',b.number)]));
     const totals=stats([['收盘已核对',fmt(s.matched)+' / '+fmt(s.total)],['入围',fmt(s.selected)+' 只'],

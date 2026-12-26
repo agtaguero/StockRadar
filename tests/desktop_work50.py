@@ -138,11 +138,12 @@ with ExitStack() as stack:
         "work50",
         r"""
 await until(()=>RadarUI.state().workBadge50?.close?.n,'demo review');
-await shot('home');
+const checkSources=label=>check(!q('main').innerHTML.includes('模拟行情'),label+' should only display 示例数据');
+await shot('home');checkSources('home');
 const chosen=q('#workbench50 [data-v=ideas50] small');
 check(chosen.innerText==='入选 短5 波5 长5'&&chosen.scrollWidth<=chosen.clientWidth+1,'true shortlist count fits '+chosen.innerText);
 for(const id of ['market50','review50','ideas50','cloud50'])check(q('#workbench50 [data-v="'+id+'"]'),id);
-await click('#workbench50 [data-v=review50]');await ready('review50');await shot('demo-review');
+await click('#workbench50 [data-v=review50]');await ready('review50');await shot('demo-review');checkSources('review');
 await open('ideas50');
 for(const k of ['short','swing','long']){
   await act('horizon',k);
@@ -150,7 +151,7 @@ for(const k of ['short','swing','long']){
   check(visible().includes('示例数据固定在')&&!visible().includes('补算，当时')&&!visible().includes('生成于'),'synthetic date '+k);
   const picks=all('.w50-pick'),codes=picks.map(el=>el.dataset.value);
   check(codes.length===5&&codes.join()===all('.w50-candidate .w50-name').map(el=>el.dataset.v).join(),'publication order '+k);
-  q('main').scrollTop=0;await shot('demo-'+k);
+  q('main').scrollTop=0;await shot('demo-'+k);checkSources('ideas '+k);
   check(picks.every(p=>p.getBoundingClientRect().bottom<=q('main').getBoundingClientRect().bottom+2),'first screen '+k);
   const fourth=codes[3],card=q('#ideaCard-'+fourth);
   check(card&&picks[3].innerText.includes(card.querySelector('strong').innerText),'closing price '+k);
@@ -194,7 +195,7 @@ for(const k of ['short','swing','long']){
 }
 await act('history');check(visible().includes('一个合成收盘日')&&visible().includes('250 个交易日'),'demo horizon');
 await act('today');check(q('.w50-candidate')&&visible().includes('示例数据固定在'),'return demo');
-await open('profile50',{code:'600519'});await shot('demo-profile');
+await open('profile50',{code:'600519'});await shot('demo-profile');checkSources('profile');
 const inspect=async(label)=>{
   const field=q('.w50-field');
   field.scrollIntoView({block:'center'});field.focus();
@@ -215,7 +216,7 @@ check(q('#w50-graph .avg')&&visible().includes('累计成交均价'),'known volu
 await shot('minute-demo');
 await act('span','d60');
 await act('kind','report');await shot('demo-report');
-await open('market50');check(q('main tbody tr'),'demo market');
+await open('market50');check(q('main tbody tr'),'demo market');checkSources('quotes and hover text');
 check(q('#marketRows50 tbody tr').cells[7].innerText!=='—'&&q('[data-quote-sort=volume]'),'volume visible');
 await click('[data-market-fields=value]');
 check(q('#marketMeta50').innerText.includes('本页报价没有'),'no fake quote extensions');

@@ -33,7 +33,7 @@
     const list=d.rows.map(r=>{
       const q=r.quote;
       return `<button type="button" data-as25="select" data-val="${r.code}" class="a25-row" aria-pressed="${r.code===d.focus}"
-          title="${esc(r.name+' · '+(q?q.time+' '+q.source+' '+q.quality:'未加载报价'))}">
+          title="${esc(r.name+' · '+(q?q.time+' '+window.RadarUI.sourceLabel(q.source)+' '+q.quality:'未加载报价'))}">
         <span><b>${esc(r.name)}</b><small>${exchange[r.market]} ${r.code} ${r.watched?ico('star',12):''}
           ${q?.quality==='已过期'?'<em>历史</em>':''}</small></span>
         <strong class="${tone(q?.pct)}">${num(q?.price,digits(r))}</strong>
@@ -95,7 +95,7 @@
         ${candles}${ma(5,'#edbb65')}${ma(20,'#659fff')}${axis}
         <path id="a25-cursor" d="" stroke="#9aacc5" stroke-dasharray="3 3"/>
       </svg>
-      <small class="a25-caption">已收盘 ${n} 根 · ${esc([...new Set(bars.map(b=>b.source))].join(' / '))} · ${d.bars.length===1?'点击「刷新此项」加载历史日线':'移动鼠标查看每日数据'}</small>`;
+      <small class="a25-caption">已收盘 ${n} 根 · ${esc([...new Set(bars.map(b=>window.RadarUI.sourceLabel(b.source)))].join(' / '))} · ${d.bars.length===1?'点击「刷新此项」加载历史日线':'移动鼠标查看每日数据'}</small>`;
   }
   function values(b,r){
     return `<b>${esc(b.date)}</b> ${[['开',b.open],['高',b.high],['低',b.low],['收',b.close]].map(([k,v])=>
@@ -117,7 +117,7 @@
         <div class="a25-price ${tone(q?.pct)}"><strong>${num(q?.price,n)}</strong>
           <b>${q?sign(q.price-q.prev,n):'—'}</b><b>${ui().pct(q?.pct)}</b>
           ${ui().tag(tag||'待刷新',q&&q.quality!=='已过期'&&!d.demo?'good':'wait')}</div>
-        <small class="a25-source">${q?esc(q.source)+' · '+esc(q.time)+' 北京时间'+(d.demo?' · 仅供演示':' · 本地缓存'):'尚无有效报价，请刷新行情。'}</small>
+        <small class="a25-source">${q?esc(window.RadarUI.sourceLabel(q.source))+' · '+esc(q.time)+' 北京时间'+(d.demo?' · 仅供演示':' · 本地缓存'):'尚无有效报价，请刷新行情。'}</small>
         <div class="a25-stats">${fields.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       </div>
       ${chart(s,d,r)}

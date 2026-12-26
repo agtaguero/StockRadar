@@ -379,7 +379,7 @@
       ${metric('量比',fixed(q.ratio),q.ratio>=2?'gold':'')}</div></div>
       <div class="m18-source">
         <span class="${valid(q) ? 'm18-ok' : 'gold'}"><i class="dot"></i>${esc(q.quality || '仅复盘')}</span>
-        <span>${esc(q.time || '时间未知')}</span><span title="${esc(q.source)}">${esc(q.source)}</span>
+        <span>${esc(q.time || '时间未知')}</span><span title="${esc(window.RadarUI.sourceLabel(q.source))}">${esc(window.RadarUI.sourceLabel(q.source))}</span>
         <div class="grow"></div><small>${s.data.rows.length} 根 · ${s.period} 分钟</small>
       </div>`;
   }
@@ -428,7 +428,7 @@
         <td class="${tone(q.change)}">${fixed(q.price)}</td>
         ${[q.change,q.speed1,q.speed3,q.speed5].map(n=>`<td class="${tone(n)}">${pct(n)}</td>`).join('')}
         <td>${fixed(q.ratio)}</td><td>${multiple(q.volumeSpike)}</td><td>${multiple(q.amountSpike)}</td>
-        <td title="${esc(q.time)} · ${esc(q.source)}">${esc(q.time?.slice(5,16) || '—')}<small class="${valid(q)?'m18-ok':''}">${esc(q.quality || '仅复盘')}</small></td>
+        <td title="${esc(q.time)} · ${esc(window.RadarUI.sourceLabel(q.source))}">${esc(q.time?.slice(5,16) || '—')}<small class="${valid(q)?'m18-ok':''}">${esc(q.quality || '仅复盘')}</small></td>
       </tr>`).join('')}</tbody></table></div>`;
   }
   function render(keepList = false) {

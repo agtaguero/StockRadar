@@ -128,7 +128,7 @@
       const observed=x.observed?'采集 '+esc(x.observed):'';
       return `<div class="q30-item ${focus===x.kind?'q30-focus':''}" data-kind="${esc(x.kind)}">
         <div class="q30-row"><b>${esc(x.label)}</b>${marker(x.status)}<div class="grow"></div>${link}</div>
-        <div class="q30-source">${x.kind==='report'?'报告期 ':''}${esc(x.date||'日期未知')} · ${esc(x.source||'来源未知')}</div>
+        <div class="q30-source">${x.kind==='report'?'报告期 ':''}${esc(x.date||'日期未知')} · ${esc(window.RadarUI.sourceLabel(x.source)||'来源未知')}</div>
         ${x.reason?`<p>${esc(x.reason)}</p>`:''}${gaps}
         ${notice||observed?`<small>${[notice,observed].filter(Boolean).join(' · ')}</small>`:''}
       </div>`;
@@ -192,7 +192,7 @@
       <th>数据日期</th><th>来源</th><th>更新说明</th></tr></thead><tbody>
       ${rows.map(x=>`<tr><td>${action('locate',esc(x.code),'link',x.code)}</td>
         <td>${esc(x.label)}</td><td>${marker(x.status,results)}</td>
-        <td>${esc(x.date||'—')}</td><td>${esc(x.source||'—')}</td><td>${esc(x.reason||'—')}
+        <td>${esc(x.date||'—')}</td><td>${esc(window.RadarUI.sourceLabel(x.source)||'—')}</td><td>${esc(x.reason||'—')}
           ${x.checked?`<small>处理于 ${esc(x.checked)}</small>`:''}</td>
       </tr>`).join('')}</tbody></table>${pager}`;
     return {count,html};

@@ -85,7 +85,7 @@
       id(i),e(r.name)+(r.code?note(r.code):''),
       r.chosen||r.buy?status(r.chosen&&r.buy?'共同选中':r.chosen?'我':who,r.chosen?'good':''):'—',
       n(r.given.price)+note(r.given.time),r.close==null?'—':n(r.close),delta(r.rate),
-      r.closeTime?e(r.closeTime.slice(11))+note(r.source):'缺收盘'
+      r.closeTime?e(r.closeTime.slice(11))+note(window.RadarUI.sourceLabel(r.source)):'缺收盘'
     ]));
     const rows=a.scores.map((r,i)=>[e(r.day),scored(r.mine),scored(r.model),r.common+' 只',diff(r.delta),
       p.notes[i]?`<details><summary>查看</summary><div>${e(p.notes[i])}</div></details>`:'—']);

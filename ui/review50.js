@@ -153,7 +153,7 @@
         ['中位涨跌',delta(m.median)],['样本成交额',fmt(m.totalYi)+' 亿']])+
       `<div class="w50-breadth" role="img" aria-label="涨跌分布"><i style="width:${100*m.up/m.n}%"></i><i style="width:${100*m.flat/m.n}%"></i><i style="width:${100*m.down/m.n}%"></i></div>`+
       `<div class="w50-indices">${m.indexes.map(r=>`<div><small>${e(r.name)}</small><b>${n(r.price)}</b>${delta(r.change)}</div>`).join('')}</div>`+
-      note(Object.entries(m.sources).map(([src,count])=>src+' '+fmt(count)+' 只').join('　'));
+      note(Object.entries(m.sources).map(([src,count])=>api().sourceLabel(src)+' '+fmt(count)+' 只').join('　'));
     const lessons=api().hideBalance()?r.notes.filter(t=>!t.includes('占已定价持仓')):r.notes;
     const list=`<ul class="w50-list">${lessons.map(item=>`<li>${e(item)}</li>`).join('')}</ul>`;
     const mine=stats([['持仓市值',money(p.subtotal),`已核价 ${p.count-p.missingN} / ${p.count} 只`],
@@ -186,7 +186,7 @@
     const pct=(k,v)=>v==null?'—':k==='cashflow'?n(v/1e8):n(v)+'%';
     const values=metrics.map(([k,label])=>[label,...d.rows.map(r=>pct(k,r[k]))]);
     const extra=Work50.reportValues(d.rows);
-    values.push(...extra,['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(r.source||'—'))]);
+    values.push(...extra,['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(window.RadarUI.sourceLabel(r.source)||'—'))]);
     const terms={roe:'加权 ROE',margin:'毛利率',debt:'资产负债率'};
     const diff=Object.entries(d.delta).map(([k,v])=>terms[k]+' '+(v>0?'+':'')+n(v)+' 个百分点').join('　');
     const label=(x,t)=>x.n?t+' '+x.positive+' / '+x.n+' 期':t+' · 缺资料';
@@ -222,9 +222,9 @@
   }
   function candidate(r,i,day,horizon,report){
     const c=e(r.code),f=r.follow;
-    const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${r.valuationSource}`:
+    const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${window.RadarUI.sourceLabel(r.valuationSource)}`:
       r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
-    const observed=f?line(note(f.day+(f.source?' · '+f.source+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
+    const observed=f?line(note(f.day+(f.source?' · '+window.RadarUI.sourceLabel(f.source)+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
       `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
     return `<section class="panel w50 w50-candidate" id="ideaCard-${c}" tabindex="-1" aria-label="${e(r.name)}入选依据" data-reading50="idea-${e(day)}-${e(horizon)}-${c}">
       <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
@@ -234,7 +234,7 @@
       <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
       ${r.flowWan!=null?note([r.flowDay||r.time.slice(0,10),r.flowSource||'',r.bigWan!=null?'大单净额 '+n(r.bigWan)+' 万元':'',r.superWan!=null?'超大单净额 '+n(r.superWan)+' 万元':''].filter(Boolean).join(' · ')):note('当日主力净额待补充')}
       ${note(source)}${scoring(r)}${Evidence58.evidence(r)}${yearly(r.annual)}${observed}${Evidence58.follow(r,report,horizon)}
-      ${line(note(r.time+' · '+r.source),btn('ideaBack','回到名单','link',c)+watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
+      ${line(note(r.time+' · '+window.RadarUI.sourceLabel(r.source)),btn('ideaBack','回到名单','link',c)+watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
   function outcomes(s,g){
@@ -253,7 +253,7 @@
         if(hit.change!=null){complete++;total+=hit.change;if(hit.change>0)win++;}
         if(hit.excess!=null){above++;excess+=hit.excess;}
         return [name(p),n(p.price),n(hit.price),delta(hit.change),delta(hit.benchmark),
-          delta(hit.excess,' 点'),e(hit.issue||(hit.benchmarkIssue?'基准'+hit.benchmarkIssue:hit.source)||'尚无记录')];
+          delta(hit.excess,' 点'),e(hit.issue||(hit.benchmarkIssue?'基准'+hit.benchmarkIssue:window.RadarUI.sourceLabel(hit.source))||'尚无记录')];
       });
       const all=g.picks.length;
       body=line(note(`${r.day} → ${range.day} · 按实际交易日核对`),status(`可比 ${complete} / ${all} 只`))+

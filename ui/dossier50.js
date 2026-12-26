@@ -11,7 +11,7 @@
   const percent=v=>unit(v,'%');
   const source=(r,label='报告期')=>!r?.period?'尚无'+label+'资料':
     label+' '+r.period+(r.notice?' · '+r.notice+' 披露':'')+' · '+r.source+(r.observed?' · '+r.observed+' 取得':'');
-  const quoteStamp=(q,badge)=>q.price?[q.time||'日期未知',q.source,badge===q.quality?'':q.quality].filter(Boolean).join(' · '):'暂无有效报价';
+  const quoteStamp=(q,badge)=>q.price?[q.time||'日期未知',api().sourceLabel(q.source),badge===q.quality?'':q.quality].filter(Boolean).join(' · '):'暂无有效报价';
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
   const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
   function lookup(s){
@@ -22,7 +22,7 @@
   function comparisonRows(d){
     const entries=[
       ['所属板块',r=>e(r.board)],['行业',r=>e(r.industry||'—')],['最新价',r=>n(r.quote.price)],['涨跌幅',r=>delta(r.quote.change)],
-      ['行情时间',r=>e(r.quote.time||'—')],['来源与状态',r=>r.noTrade?e(r.noTrade.source+' · 无成交 '+r.noTrade.time):e([r.quote.source,r.quote.quality].filter(Boolean).join(' · ')||'缺报价')],
+      ['行情时间',r=>e(r.quote.time||'—')],['来源与状态',r=>r.noTrade?e(api().sourceLabel(r.noTrade.source)+' · 无成交 '+r.noTrade.time):e([api().sourceLabel(r.quote.source),r.quote.quality].filter(Boolean).join(' · ')||'缺报价')],
       ['当日均价 / 元',r=>n(r.quote.vwap,4)],['较当日均价',r=>delta(r.quote.vwapGapPct)],
       ['成交额 / 亿',r=>yi(r.quote.amount)],['换手率',r=>percent(r.quote.turnoverPct)],['总市值 / 亿',r=>n(r.quote.capYi)],
       ['日线截止日',r=>e(r.tech.seriesDay||'—')],['近 5 日涨跌',r=>delta(r.tech.pct5)],['近 20 日涨跌',r=>delta(r.tech.pct20)],
@@ -68,7 +68,7 @@
   function activity(d){
     if(!d.noTrade)return '';
     const filing=(d.news?.rows||[]).find(r=>r.ref&&/停牌|复牌|停复牌/.test(r.title));
-    return line(note(`${d.noTrade.source} · 截至 ${d.noTrade.time} 当日未见成交。${d.quote.price?'所列价格为此前报价。':''}停复牌以公告为准。`),
+    return line(note(`${api().sourceLabel(d.noTrade.source)} · 截至 ${d.noTrade.time} 当日未见成交。${d.quote.price?'所列价格为此前报价。':''}停复牌以公告为准。`),
       btn('section','核对公司及公告','btn','news',!!d.active))+
       (filing?line(note(`相关公告 · ${filing.date} · ${filing.title}`),btn('sourcePDF','原文 PDF ↗','link',filing.ref)):'');
   }

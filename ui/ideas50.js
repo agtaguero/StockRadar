@@ -21,7 +21,7 @@
     if(d.rows.length){
       const picks=s.data.report.groups[s.horizon].picks;
       const rows=d.rows.map((row,i)=>{
-        const time=row.time?`${e(row.time.slice(11))}<small>${e(row.source)}</small>`:'—';
+        const time=row.time?`${e(row.time.slice(11))}<small>${e(window.RadarUI.sourceLabel(row.source))}</small>`:'—';
         const summary=row.issue?`<span class="gold">${e(row.issue)}</span>`:delta(row.change);
         return [name(picks[i]),n(row.selected),n(row.price),summary,delta(row.gap),time];
       });
