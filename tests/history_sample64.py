@@ -216,12 +216,16 @@ def read_rights(book, q, offset, audit):
         audit["unknown"] += len(suspect)
 
 
-def evaluate(book, estimated, *, extended=False):
+def evaluate(book, estimated, *, extended=False, verify=False):
     if estimated:
         for line in book.stocks.values():
             for i in range(book.start, len(book.days)):
                 line.amount[i] = 0
     result = evidence64.evaluate(book, execution16.DEFAULT_COSTS, Event(), lambda _: None)
+    if verify:
+        from verify_summary64 import verify as check_summary
+
+        check_summary(book, result)
     result.pop("details")
     result["estimated"] = estimated
     if extended:
@@ -234,13 +238,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--extended", action="store_true", help="按冻结方案追加 2026 年的两组核对")
+    parser.add_argument("--verify", action="store_true", help="从已生成的逐笔和逐日明细独立复算汇总")
     args = parser.parse_args()
     with source(args.folder, extended=args.extended) as conn:
         data = sample(conn, extended=args.extended)
     if args.extended:
         for boards in EXTENDED_BOARDS:
             data.cfg = dict(boards)
-            evaluate(data, False, extended=True)
+            evaluate(data, False, extended=True, verify=args.verify)
     else:
         for estimate in (False, True):
-            evaluate(data, estimate)
+            evaluate(data, estimate, verify=args.verify)

@@ -4,11 +4,13 @@ from random import Random
 from statistics import fmean
 from threading import Event
 from unittest import TestCase
+from unittest.mock import patch
 
-from test_comparison64 import COSTS, audit, one_day
-from test_replay64 import dates
+from test_comparison64 import COSTS, PEER, audit, one_day
+from test_replay64 import CODE, bar, dates
+from verify_summary64 import verify
 
-from radar import evidence64
+from radar import evidence64, replay64, tape64
 
 
 def fixtures(values, h=1, delay=0):
@@ -34,6 +36,37 @@ def fixtures(values, h=1, delay=0):
 
 
 class Paired(TestCase):
+    def test_daily_verification_detects_altered_orders_intervals_and_years(self):
+        book = tape64.Book(dates(93, "2024-11-15"))
+        book.basis = "published"
+        for i in range(len(book.days)):
+            book.publications[i] = replay64.Signal(
+                [CODE, PEER], dict(short=[CODE], swing=[], long=[]), 0, {}, 2
+            )
+        for code in (CODE, PEER, tape64.INDEX):
+            tape = book.add(code)
+            for i, d in enumerate(book.days):
+                price = round(10 + 0.02 * i + 0.03 * (i % 3), 2) if code == CODE else 10
+                tape.put(i, bar(d, price))
+            tape.prepare()
+        result = evidence64.evaluate(book, COSTS, Event(), lambda _: None)
+        first = result["groups"]["short"][0]
+        self.assertEqual(first["verdict"], "历史上领先")
+        self.assertEqual(len(first["years"]), 2)
+        verify(book, result)
+        for data, key in (
+            (result["details"]["1"][-1]["orders"][0], "net"),
+            (first["years"][0], "n"),
+            (first, "independent"),
+            (first, "high"),
+        ):
+            with (
+                self.subTest(key=key),
+                patch.dict(data, {key: data[key] + 1}),
+                self.assertRaises(AssertionError),
+            ):
+                verify(book, result)
+
     def test_thresholds_are_number_of_signal_days_and_disjoint_intervals(self):
         self.assertEqual(evidence64.summarize(fixtures([1.0] * 59), 1)["verdict"], "证据不足")
         good = evidence64.summarize(fixtures([1.0] * 60), 1)
@@ -67,6 +100,7 @@ class Paired(TestCase):
     def test_report_never_blends_lists_and_never_mutates_the_book(self):
         book = one_day()
         r = evidence64.evaluate(book, COSTS, Event(), lambda v: None)
+        verify(book, r)
         self.assertEqual(r, evidence64.evaluate(book, COSTS, Event(), lambda v: None))
         self.assertEqual(r["basis"], "published")
         self.assertEqual([t["h"] for t in r["groups"]["long"]], [120, 250])
