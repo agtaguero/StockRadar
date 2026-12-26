@@ -292,9 +292,13 @@ def load(path, mode, cfg, x, token, post):
     post("核对历史成员与当时可见的收盘记录")
     # Read each archive or ticker independently under the same upper time
     # bound. Never hold a database transaction during the matching phase.
-    with research50.read(path) as db:
-        _scopes(db, book, clock, token)
-        _frames(db, book, clock, token)
-        _prices(db, book, clock, token, post)
-    tape64.check(token)
-    return book
+    try:
+        with research50.read(path) as db:
+            _scopes(db, book, clock, token)
+            _frames(db, book, clock, token)
+            _prices(db, book, clock, token, post)
+        tape64.check(token)
+        return book
+    except BaseException:
+        book.release()
+        raise

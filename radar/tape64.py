@@ -63,6 +63,14 @@ class Book:
         self.basis = "rebuild"
         self.start = 0
 
+    def release(self):
+        # One large mapping teardown holds the GIL across millions of releases.
+        # A bytecode boundary per tape gives the Qt thread time to run even
+        # when the allocator needs to return many pages to the system.
+        for data in (self.publications, self.scopes, self.stocks):
+            while data:
+                data.popitem()
+
     def add(self, code):
         if code == INDEX:
             return self.benchmark

@@ -48,7 +48,10 @@ def _work(path, mode, cfg, options, costs, key, token, post):
 
     try:
         book = history64.load(path, mode, cfg, options, token, progress)
-        summary = evidence64.evaluate(book, costs, token, progress)
+        try:
+            summary = evidence64.evaluate(book, costs, token, progress)
+        finally:
+            book.release()
         # Prepare every page off the GUI thread before opening the transaction.
         packed = []
         for duration, rows in summary.pop("details").items():

@@ -75,8 +75,13 @@ def evaluate(path, token, post, n):
     print(
         "load_seconds", round(time.monotonic() - start, 3), len(book.stocks), len(book.days), flush=True
     )
-    result = evidence64.evaluate(book, None, token, post)
-    return result
+    try:
+        return evidence64.evaluate(book, None, token, post)
+    finally:
+        post("释放逐股资料")
+        start = time.monotonic()
+        book.release()
+        print("release_seconds", round(time.monotonic() - start, 3), flush=True)
 
 
 def run(size, n):

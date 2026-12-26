@@ -121,6 +121,22 @@ class Audit(TestCase):
         self.d.receive("done", waiting, self.token)
         self.assertEqual(self.req()["reports"], {})
 
+    def test_retire_large_tapes_individually_on_success_and_during_stop(self):
+        for interrupted in (False, True):
+            self.launch()
+            book = one_day()
+            self.assertTrue(book.stocks)
+            with patch.object(history64, "load", return_value=book):
+                if interrupted:
+                    with patch.object(assessment64.evidence64, "evaluate", side_effect=InterruptedError):
+                        self.token.set()
+                        self.assertIsNone(self.result())
+                    self.d.receive("done", None, self.token)
+                else:
+                    self.finish()
+            self.assertFalse(book.stocks)
+            self.assertFalse(book.publications)
+
     def test_damaged_summary_can_be_rebuilt_with_original_scope_intact(self):
         self.launch()
         old = self.finish()["replay"]["id"]
