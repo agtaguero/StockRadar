@@ -8,32 +8,26 @@
 
 **[下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)**　·　[使用手册](docs/USER-GUIDE.md)　·　[版本变化](CHANGELOG.md)　·　[报告问题](https://github.com/agtaguero/StockRadar/issues/new/choose)
 
-[V6.0.6 至 V6.3 简化计划](docs/plan-6.3.md) · [V5.1 至 V6.0 开发计划与界面方案](docs/plan-6.0.md) · [逐版提交与验收](docs/ROADMAP.md) · [本版验证记录](docs/checks-6.3.md#qa63) · [流畅性实测](docs/performance-6.0.md)
-
 ## 下载与安装
 
-[6.0.6 至 6.3 开发与交付顺序](docs/plan-6.3.md#relay) · [数据与设置方案](docs/plan-6.3.md#v63) · [升级与数据保护](docs/UPGRADING.md)
-
-**Linux 安装版可在观潮内完成更新。** 从 6.0.5 起，点左下角版本号，选择「下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需终端或重启电脑。[图形安装说明](packaging/LINUX.md#update)
-
-**想确认收盘资料是否齐全，点左下角「设置与数据」。** 先在本机看缺项，再按需点「一键修复」。收盘资料的自动更新、日常偏好、备份和换机也在这里。已有设置、模拟记录和个人布局继续保留。按 Ctrl + K 搜索旧名称。[更新内容](CHANGELOG.md)
-
-本版包含 V5.1 至 V6.0 的全部更新，以及 Windows [个股切换、高分屏 K 线](docs/performance-6.0.md#perf601)和[分时图优化](docs/performance-6.0.md#perf602)。可定制工作台，让悬浮助手解释术语，用多因子策略和历史数据练习，比较不同模型的模拟结果。原来的[五日模拟账户和收盘复盘](docs/plan-5.0.md)继续可用。
-
-选择一个与电脑匹配的程序包即可。内含运行环境和离线手册，支持 Intel / AMD 64 位处理器。
+选择一个适合电脑的程序包即可。安装版和免安装版都包含运行环境和离线手册，支持 Intel / AMD 64 位处理器。
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64-Guide.pdf) |
 | Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/stockradar_6.3.0_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-windows-x64-Guide.pdf) |
 
-- **Windows**　双击 EXE，按向导为当前用户安装。用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序采用项目 Ed25519 签名，Windows 可能提示未知发布者。请核实来源后再运行。[安装、验签与换机](docs/WINDOWS.md)
-- **Linux**　首次安装或从 6.0.2 及更早版本升级时，退出旧版，右键 DEB，选择「打开方式 → 软件安装」并授权。若看到压缩包内容，请改选系统软件安装器。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
-- **[已有旧版](docs/UPGRADING.md)**　先备份资料并退出旧程序。4.5.1 及更早版本需手动升级一次。4.6.0 起，点左下角版本号即可检查、下载并核验更新。支持跳过单个版本和关闭每日检查，安装前需要确认。
+- **Linux**　右键 DEB，选择「打开方式 → 软件安装」并按系统提示授权。如果看到压缩包内容，请改用软件安装器。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
+- **Windows**　双击 EXE，按向导安装到当前用户。使用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序附有项目 Ed25519 签名，未提供 Authenticode 签名。若系统提示未知发布者，请先核实来源。[安装、验签与换机](docs/WINDOWS.md)
 
 [下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
-[6.2 选股、回测和模拟的简化范围](docs/plan-6.3.md#v62)
+### 已经装过旧版
+
+**可以直接升到 6.3.0。** 建议先[备份资料](docs/UPGRADING.md)。升级保留原有自选、持仓、策略、模拟记录和工作台布局。6.0.5 及更早版本的内置交易日历只到 2026 年，跨年五日模拟前请先更新。
+
+- **Linux 系统安装版从 6.0.5 起**，点左下角版本号，选择「检查更新 → 下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需终端或重启电脑。[图形安装说明](packaging/LINUX.md#update)
+- **其他版本**　4.6.0 起也可以点左下角版本号检查、下载并核验更新，按提示安装。4.5.1 及更早版本请手动下载。手动安装前请退出旧程序。免安装版请完整解压到新目录。
 
 ## 第一次打开
 
@@ -46,6 +40,7 @@
 | 盘中看行情 | 「沪深行情」可按代码、名称和拼音首字母查找。核对报价时间、来源和实际覆盖。「日常设置」里可把盘中当前页刷新调到约 5 或 10 秒。全市场排行单独更新。 |
 | 了解一家公司 | 点击股票打开「个股资料」。查走势、分时与盘口、财务估值、资金、公告和资讯。用「仅更新本栏」补单项，按 Alt + ← 返回原列表。 |
 | 记录自选和成本 | 点星标，或在「我的自选」「持仓管理」批量添加。手工持仓按每股成本和股数录入，与交割单和模拟账户分开。 |
+| 检查资料是否齐全 | 打开「设置与数据 → 数据状态」，先看本机缺项，再按需点「一键修复」。在「更新记录」查看未补齐的项目和原因。 |
 | 定时补收盘资料 | 「设置与数据 → 自动更新」默认关闭。选范围与时间后保存。想在完全退出后继续，另行授权独立进程。加密库锁定或退出后会暂停。 |
 | 收盘后自动复盘 | 在「收盘复盘」设置。默认于交易日北京时间 15:05 用本地资料生成。需要扩大范围时，选「本地与全市场」并确认。请保持程序运行或驻留托盘。 |
 | 查看每日推荐 | 「每日推荐」分短线 1–5 个交易日、波段 2–6 周和长线 6–12 个月。每类至多 5 只，可看评分、风险、原始版本及后续表现。缺少资料时可能没有候选。 |
@@ -59,7 +54,7 @@
 按 **F1** 看当前页面的操作说明。行情有疑问时，先看[盘前与休市的报价口径](docs/trading.md)，再到「设置与数据 → 数据状态 → 行情源与日线」检查行情源。[Linux 中文输入法](packaging/LINUX.md#ime)
 
 <details>
-<summary>查看查找功能、悬浮助手、持仓输入、K 线、推荐、盲盘和多因子选股</summary>
+<summary>展开界面示例（搜索、悬浮助手、持仓输入、K 线、推荐、盲盘和多因子选股）</summary>
 
 ![按八个入口列出全部功能，也可按原名或日常说法搜索](docs/images/tools.png)
 
@@ -113,7 +108,16 @@
 
 ## 项目与反馈
 
-[完整功能速查](docs/FEATURES.md) · [规划与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md) · [4.7.1 中文输入与股票选择](docs/plan-4.7.1.md) · [4.7 自动模拟交易](docs/plan-4.7.md) · [4.6.1 盘前行情](docs/plan-4.6.1.md)
+[完整功能速查](docs/FEATURES.md) · [本版验证记录](docs/checks-6.3.md#qa63) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
+
+<details>
+<summary>查看历次方案与性能实测</summary>
+
+- [6.0.6 至 6.3 简化计划](docs/plan-6.3.md) · [接续开发与交付](docs/plan-6.3.md#relay) · [选股、回测与模拟](docs/plan-6.3.md#v62) · [设置与数据](docs/plan-6.3.md#v63)
+- [5.1 至 6.0 界面方案](docs/plan-6.0.md) · [流畅性实测](docs/performance-6.0.md) · [Windows 个股切换与高分屏 K 线](docs/performance-6.0.md#perf601) · [分时图优化](docs/performance-6.0.md#perf602)
+- [五日模拟与收盘复盘](docs/plan-5.0.md) · [中文输入与股票选择](docs/plan-4.7.1.md) · [本地自动模拟交易](docs/plan-4.7.md) · [盘前行情](docs/plan-4.6.1.md)
+
+</details>
 
 [本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.3.0/StockRadar-6.3.0-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 
