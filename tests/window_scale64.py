@@ -2,8 +2,10 @@
 
 PYTHONPATH=. python tests/window_scale64.py                  # 5,000 stocks x 250 days
 PYTHONPATH=. python tests/window_scale64.py --quick          # 320 x 64
+PYTHONPATH=. python tests/window_scale64.py --short --trace  # 5,000 x 64, add web timings
 The temporary live-format library is synthetic. Qt timer gaps are observations,
-not an FPS guarantee. Synthetic composition events do not test a native IME.
+not an FPS guarantee. The trace records locally dispatched composition events,
+not a native IME. A frame callback does not measure physical presentation.
 """
 
 import argparse
@@ -84,6 +86,18 @@ function compose(value){
 }
 compose('观');
 console.info('audit-step edit');
+const trace=TRACE_ENABLED, samples={timer:[],call:[],input:[],frame:[]};
+function summarize(values){
+  const n=values.length;
+  values.sort((a,b)=>a-b);
+  const p=f=>n?Number(values[Math.ceil(n*f)-1].toFixed(2)):null;
+  return {n,median:p(.50),p95:p(.95),p99:p(.99),maximum:p(1),over200:values.filter(v=>v>200).length};
+}
+let prev=performance.now();
+const heartbeat=trace&&setInterval(()=>{
+  const t=performance.now();samples.timer.push(t-prev);prev=t;
+},20);
+const pendingFrames=[];
 function intact(){
   check(document.activeElement===el&&el.isConnected&&el.value===text,'composition or focus');
   const picked=q('#marketRows50 [aria-current=true]');
@@ -95,13 +109,32 @@ const stages=new Set();
 check(data.running,'test must overlap the full replay');
 while(data.running){
   intact();polls++;
-  if(polls%10===0)compose(text.endsWith('潮')?'观':'观潮');
+  if(trace?(polls-1)%3===0:polls%10===0){
+    const begin=trace&&performance.now();
+    compose(text.endsWith('潮')?'观':'观潮');
+    if(trace){
+      samples.input.push(performance.now()-begin);
+      pendingFrames.push(new Promise(resolve=>requestAnimationFrame(()=>{
+        samples.frame.push(performance.now()-begin);
+        resolve();
+      })));
+    }
+  }
   stages.add(data.progress);
   await delay(500);
+  const started=trace&&performance.now();
   data=await status();
+  if(trace)samples.call.push(performance.now()-started);
 }
 const elapsed=performance.now()-began;
 console.info('audit-window-done');
+const webMs={};
+if(trace){
+  clearInterval(heartbeat);
+  await Promise.all(pendingFrames);
+  check(samples.input.length===samples.frame.length,'missing frame callback');
+  for(const [k,v] of Object.entries(samples))webMs[k]=summarize(v);
+}
 intact();
 el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
 field(input,'');
@@ -120,7 +153,7 @@ await until(()=>q('.ledger64 details summary'),'first page of operations');
 await cancel();
 check((await status()).reports.replay.id===r.id,'last report retained');
 check(!errs.length,errs.join(' / '));
-console.info('audit-window '+JSON.stringify({elapsed,filtered,polls,stages:stages.size,latency}));
+console.info('audit-window '+JSON.stringify({elapsed,filtered,polls,stages:stages.size,latency,webMs}));
 """
 
 
@@ -157,8 +190,13 @@ def inspect(path, size, days):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quick", action="store_true")
-    size, days = (320, 64) if parser.parse_args().quick else (5000, 250)
+    dimensions = parser.add_mutually_exclusive_group()
+    dimensions.add_argument("--quick", action="store_true")
+    dimensions.add_argument("--short", action="store_true")
+    parser.add_argument("--trace", action="store_true")
+    args = parser.parse_args()
+    size = 320 if args.quick else 5000
+    days = 64 if args.quick or args.short else 250
     result = {}
     times, steps = [], []
     original = LocalPage.javaScriptConsoleMessage
@@ -188,6 +226,7 @@ def main():
         stack.enter_context(patch.object(LocalPage, "javaScriptConsoleMessage", receive))
 
     script = SCRIPT.replace("DAYS", str(days)).replace("SIZE", str(size))
+    script = script.replace("TRACE_ENABLED", json.dumps(args.trace))
     with (
         ExitStack() as stack,
         patch("socket.create_connection", side_effect=AssertionError("offline")) as network,
@@ -210,7 +249,19 @@ def main():
         key: max(spans[max(0, lo - 1) : hi - 1], default=None)
         for (key, lo), (_, hi) in zip(steps, steps[1:] + [("end", len(times))])
     }
-    result["qtMs"] = dict(n=len(gaps), p95=gaps[math.ceil(0.95 * len(gaps)) - 1], maximum=gaps[-1])
+    result["qtMs"] = dict(
+        n=len(gaps),
+        median=gaps[math.ceil(0.50 * len(gaps)) - 1],
+        p95=gaps[math.ceil(0.95 * len(gaps)) - 1],
+        p99=gaps[math.ceil(0.99 * len(gaps)) - 1],
+        maximum=gaps[-1],
+        over200=sum(v > 200 for v in gaps),
+    )
+    if args.trace:
+        assert result["webMs"]["call"]["n"] == result["polls"]
+        assert result["webMs"]["input"]["n"] == math.ceil(result["polls"] / 3)
+    else:
+        assert not result.pop("webMs")
     print(json.dumps(result, allow_nan=False))
 
 
