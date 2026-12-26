@@ -79,7 +79,7 @@
     view(s){
       if(s.row)return details(s);
       const d=s.data;
-      return line(tabs('tab',tabs38,s.tab),status(d.demo?'离线演示':d.policy.enabled?'自动跟踪':'手动更新',d.policy.enabled?'good':'')+
+      return line(tabs('tab',tabs38,s.tab),status(d.demo?'示例数据':d.policy.enabled?'自动跟踪':'手动更新',d.policy.enabled?'good':'')+
         (d.busy?btn('stop','暂停更新'):btn('sync','轮换查公告','btn','',d.demo))+btn('reload','刷新'))+
         (s.info?note(s.info):'')+({agenda,month,add:editor,sync}[s.tab])(s);
     },

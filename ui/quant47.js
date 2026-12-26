@@ -16,7 +16,7 @@
       <small>${i<done?'已结算':i===4?'退出与复盘':'第 '+(i+1)+' 日'}</small><strong>${e(d.slice(5))}</strong></div>`).join('')}</div>`;
   }
   function headline(d,title,sub,actions=''){
-    return `<div class="q47-header">${line(mark(d.demo?'合成演示':'联网模拟',d.demo?'demo':'')+`<h2>${e(title)}</h2>`,actions)}
+    return `<div class="q47-header">${line(mark(d.demo?'示例数据':'联网模拟',d.demo?'demo':'')+`<h2>${e(title)}</h2>`,actions)}
       ${note(sub)}</div>`;
   }
   function rules(){
@@ -71,7 +71,7 @@
         s.control==='pause'?'暂停后不再采集或交易。仍按原定日期结算，恢复时不会补单。':'恢复后继续使用原有股票池、交易日期及风控设置，仅接受恢复后的新报价。';
       dialog=`<div class="q47-confirm">${line(e(text),btn('cancel','取消')+btn('apply',end?'确认结束':s.control==='pause'?'确认暂停':'确认继续','primary'))}</div>`;
     }
-    return line(mark(d.demo?'合成演示':'联网模拟',d.demo?'demo':'')+status(labels[r.status],r.status==='paused'?'wait':'good'),action)+dialog;
+    return line(mark(d.demo?'示例数据':'联网模拟',d.demo?'demo':'')+status(labels[r.status],r.status==='paused'?'wait':'good'),action)+dialog;
   }
   function hero(s){
     const d=s.data,r=d.run,ai=r.summary.ai,c=r.config,live=d.active===r.id;

@@ -50,7 +50,7 @@
   function overview(d){
     const span=d.first?d.first===d.last?d.first:d.first+' 至 '+d.last:'暂无存档';
     return `<div class="panel h30-metrics"><div><div class="h30-line"><h2>${icon('history30',18)} ${esc(d.kinds[d.kind])} · ${esc(d.code)}</h2>
-      ${ui().tag(d.demo?'合成演示':'本地档案',d.demo?'wait':'good')}</div><small>${esc(d.day)} 回看　·　资料期 ${esc(span)}</small></div>
+      ${ui().tag(d.demo?'示例数据':'本地档案',d.demo?'wait':'good')}</div><small>${esc(d.day)} 回看　·　资料期 ${esc(span)}</small></div>
       <div><small>全部版本</small><strong>${d.total}</strong></div>
       <div><small>当时可读</small><strong class="h30-blue">${d.usable}</strong></div>
       <div><small>当时不可用</small><strong>${d.total-d.usable}</strong></div></div>`;

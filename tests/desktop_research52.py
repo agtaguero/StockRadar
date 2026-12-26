@@ -8,7 +8,7 @@ run(
 await open('coverage52');await shot('overview');
 enter('warmup',10);await submit('check');
 await until(()=>visible().includes('末日可用'),'coverage');
-check(visible().includes('合成演示')&&visible().includes('当时可见'),'vintage');
+check(visible().includes('示例数据')&&visible().includes('当时可见'),'vintage');
 await shot('coverage');
 await act('page52',1);check(visible().includes('2 / 3'),'paged list');
 enter('term','600519');await submit('search52');check(visible().includes('1 条'),'filter');
@@ -28,7 +28,7 @@ await open('coverage52');check(!visible().includes('区间明细'),'isolated');
 await act('supplement','next');check(visible().includes('200 只')&&!RadarUI.state().jobs.includes('studyBars50'),'explicit');
 await act('supplement','');await shot('empty');
 await submit('check');await until(()=>visible().includes('成员档案'),'missing');
-check(!visible().includes('合成演示'),'no backfill');
+check(!visible().includes('示例数据'),'no backfill');
 enter('pool','market');await submit('check');
 await until(()=>visible().includes('个交易日无成员档案'),'missing market archive');
 """,

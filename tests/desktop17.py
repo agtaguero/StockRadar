@@ -27,10 +27,9 @@ SCRIPT = r"""
     window.capture=name;
     await until(()=>!window.capture);
   };
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=center17]');
+  RadarUI.navigate('center17');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#center17View'));
-  check(q('.c17head').innerText.includes('模拟库'),'demo');
+  check(q('.c17head').innerText.includes('示例库'),'demo');
   check(q('[data-c17=history17]').disabled && q('[data-c17=calendar17]').disabled,'offline controls');
   check(document.querySelectorAll('.c17feeds>div').length===3,'sources');
   check(q('main').scrollWidth<=q('main').clientWidth+1,'data center overflow');

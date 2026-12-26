@@ -72,9 +72,7 @@ SCRIPT = r"""
   window.addEventListener('error', e => errors.push(e.message));
   window.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   try {
-    await click('#nav [data-a=allPages41]');
-    await until('aside [data-v=minute18]');
-    await click('aside [data-v=minute18]');
+    RadarUI.navigate('minute18');await new Promise(r=>setTimeout(r,150));
     await until(available);
     await until('[data-m18-event]');
     check(one('#title').innerText.includes('盘中异动'), 'Navigation title');
@@ -170,9 +168,9 @@ SCRIPT = r"""
     await until(() => !one('#m18Settings[open]') && available() && all('[data-m18-stock]').length === 2);
     check(one('[data-m18-stock="300308"]') && one('[data-m18-stock="002475"]'), 'Custom pool');
     check(!one('.m18-ok') && RadarUI.state().alerts.length === alertCount, 'No simulated notification');
-    await click('aside [data-v=home]');
+    RadarUI.navigate('home');await new Promise(r=>setTimeout(r,150));
     check(!one('#minute18View'), 'Leave monitor');
-    await click('aside [data-v=minute18]');
+    RadarUI.navigate('minute18');await new Promise(r=>setTimeout(r,150));
     await until(available);
     check(all('[data-m18-stock]').length === 2, 'Preserved cache');
     await click('[data-m18=settings]');
@@ -211,8 +209,8 @@ SCRIPT = r"""
     await click('[data-a=toggle18]');
     await until(() => one('[data-a=toggle18]')?.innerText === '暂停');
     check(row().innerText.includes('仅收盘'), 'Toggling preserves close-only setting');
-    await click('aside [data-v=home]');
-    await click('aside [data-v=radar]');
+    RadarUI.navigate('home');await new Promise(r=>setTimeout(r,150));
+    RadarUI.navigate('radar');await new Promise(r=>setTimeout(r,150));
     await until('[data-a=toggle18]');
     await shot('subscriptions');
     await click('[data-a=remove18]');

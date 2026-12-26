@@ -13,7 +13,7 @@
     if(subscribed){subscribed='';Work50.leave();}
   }
   function markup(s){
-    if(s.data?.report?.demo)return note('演示行情固定在 '+s.data.report.day+' 收盘。切换联网后，可跟踪入选股票的次日表现。');
+    if(s.data?.report?.demo)return note('示例数据固定在 '+s.data.report.day+' 收盘。切换联网后，可跟踪入选股票的次日表现。');
     const d=s.tape;
     if(!d)return '';
     if(d.issue)return note(d.issue+'。保留原始入选依据，不计次日对照。');

@@ -35,8 +35,7 @@ SCRIPT = r"""
     }
     await wait(180);window.capture=name;await until(()=>!window.capture);
   }
-  await click('#nav .w50-nav-options [data-a=allPages41]');
-  await click('aside [data-v=language29]');await ready();
+  RadarUI.navigate('language29');await new Promise(r=>setTimeout(r,150));await ready();
   await shot('language29-start');
   check(!q('.l29-stock')&&q('.l29-term')&&q('[data-l29=run]'),'manual confirmation');
   await action('run');

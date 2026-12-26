@@ -277,7 +277,7 @@ def request(core, op, x):
         return dict(**overview(value), runId=x["id"])
     if op == "follow54":
         if core.mode != "live":
-            raise ValueError("演示库没有后续交易日，请在联网库启用收盘跟踪")
+            raise ValueError("示例库没有后续交易日，请在联网库启用收盘跟踪")
         subscribe(db, x, timing.now())
     if op == "stopFollow54":
         if type(x.get("follow")) is not int:

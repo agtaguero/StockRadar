@@ -21,7 +21,7 @@ SCRIPT = r"""
     throw Error('timeout '+test)
   };
   const click=async q=>{check(el(q),q);el(q).click();await wait(170)};
-  const nav=p=>click('aside [data-v="'+p+'"]');
+  const nav=p=>{RadarUI.navigate(p);return new Promise(r=>setTimeout(r,120))};
   const action=a=>click('[data-a="'+a+'"]');
   const shot=async name=>{
     check(el('main').scrollWidth <= el('main').clientWidth+1,'overflow '+name);
@@ -30,7 +30,6 @@ SCRIPT = r"""
   const main=()=>el('main').innerText;
   try{
     await until('.srMarketBar');
-    await click('#nav [data-a=allPages41]');
     await nav('multi');await until('[data-p15-row]');
     check(el('#title').textContent==='多策略选股','title');
     const count=q=>document.querySelectorAll(q).length;

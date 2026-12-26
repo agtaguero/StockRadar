@@ -30,7 +30,7 @@
     const d=s.data;
     const choices=Object.entries(pools).map(([k,t])=>`<option value="${k}" ${s.pool===k?'selected':''}>${t} · ${d.counts[k]} 只</option>`).join('');
     return `<section class="panel l29-input">
-      ${heading('search','描述选股条件',ui().tag(ui().live()?'联网库 · 本地数据':'模拟库 · 虚构数据',ui().live()?'good':'wait'))}
+      ${heading('search','描述选股条件',ui().tag(ui().live()?'联网库 · 本地数据':'示例库 · 虚构数据',ui().live()?'good':'wait'))}
       <div class="l29-row l29-examples"><small>试一试</small>${examples.map(([t,text],i)=>act('example',t,s.text===text?'on':'',i)).join('')}</div>
       <textarea id="l29Text" aria-label="选股条件或策略需求" rows="2" maxlength="600" placeholder="用逗号分隔条件，例如量比大于1.2，收盘站上20日均线，止损5%">${esc(s.text)}</textarea>
       <div class="l29-row"><select id="l29Pool" aria-label="股票池">${choices}</select>

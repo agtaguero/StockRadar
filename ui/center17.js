@@ -33,7 +33,7 @@
     const east=d.sources[2].enabled;
     const units=d.quantityFix||{};
     return `<div class="stack" id="center17View">
-      <div class="line c17head"><div><strong>${online?'联网库':'模拟库'}　·　${esc(d.latest||'暂无收盘日')}</strong>
+      <div class="line c17head"><div><strong>${online?'联网库':'示例库'}　·　${esc(d.latest||'暂无收盘日')}</strong>
       <small>按已确认的不复权日线统计，覆盖率以本地股票为准</small></div>
       ${btn('nav','历史数据体检','btn','calendar31','coverage52')}
       <div class="btns">${btn('nav','行情增强','link','data25','data25')}${button('reload','刷新统计','btn','refresh')}${btn('check17','检查数据','btn','check')}${btn('nav','备份与修复','btn','database','tools')}</div></div>
@@ -47,7 +47,7 @@
       <select id="c17limit" aria-label="目标日线数" ${busy('history17')?'disabled':''}>${options([[150,'近期 150 根'],[320,'近期 320 根'],[640,'近期 640 根']],limit)}</select>
       ${busy('history17')?button('stop17','暂停下载'):button('history17','一键更新','primary','save',!online)}
       <div class="grow"></div>${btn('nav','盘后扫描','link','right','sweep')}</div>
-      <div id="c17progress">${esc(d.progress||d.report||(online?'选择范围后开始补充，已确认日线不会被覆盖。':'模拟库仅供试用，联网后可批量下载真实历史数据。'))}</div>
+      <div id="c17progress">${esc(d.progress||d.report||(online?'选择范围后开始补充，已确认日线不会被覆盖。':'示例库仅供试用，联网后可批量下载真实历史数据。'))}</div>
       <small>自选与持仓为空时使用内置样本。跳过黑名单，暂停后可按原范围继续。全市场更新可能需要数十分钟。</small></div></section>
       <section class="panel"><div class="panelTop"><h2>${icon('activity',18)}行情源状态</h2><div class="grow"></div>${button('quality44','20 日质量','link')}
       ${online?button('east17',east?'停用东方财富':'启用东方财富','link')+button('diagnose17',busy('diagnose17')?'正在检测…':'检测三源','btn','activity',busy('diagnose17')):tag('联网后可检测')}</div>

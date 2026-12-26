@@ -43,5 +43,6 @@ await until(()=>q('[data-a=lastCloseHelp41]'));await shot('empty');
 await click('[data-a=lastCloseHelp41]');await ready('manual41');
 check(q('#guideBody h2').innerText.includes('周末'),'last close');
 """,
+    welcome=True,
     prepare=offline_libraries,
 )

@@ -56,7 +56,7 @@ SCRIPT = r"""
     }
   };
   const action = name => click('[data-d20="' + name + '"]');
-  const nav = page => click('aside [data-v="' + page + '"]');
+  const nav=page=>{RadarUI.navigate(page);return new Promise(r=>setTimeout(r,120))};
   const fields = values => {
     for (const [key, value] of Object.entries(values)) set('#d20Entry [name=' + key + ']', value);
   };
@@ -65,7 +65,6 @@ SCRIPT = r"""
   const kpi = () => el('.d20-metrics strong').textContent;
   const group = key => click('[data-d20=group][data-value=' + key + ']');
   try {
-    await click('#nav [data-a=allPages41]');
     await nav('diary20');
     await until('#d20Filters');
     check(el('.d20-start') && el('[data-d20=export]').disabled, 'empty');

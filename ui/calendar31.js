@@ -32,7 +32,7 @@
       required pattern="[0-9]{6}" maxlength="6" placeholder="股票代码" value="${esc(x.code)}">`:'';
     return `<form class="c31-line" id="c31Form">${tabs('scope',scopes,x.scope)}${symbol}
       <button class="btn" type="submit">${icon('refresh')}${symbol?'查询':'重新统计'}</button>
-      <div class="grow"></div>${ui().tag(s.meta.demo?'合成演示':'本地统计',s.meta.demo?'wait':'good')}
+      <div class="grow"></div>${ui().tag(s.meta.demo?'示例数据':'本地统计',s.meta.demo?'wait':'good')}
       ${act('go',icon('schedule31')+'自动维护','schedule31','btn')}
       ${act('go',icon('joint30')+'联合回测','joint30','btn')}</form>`;
   }

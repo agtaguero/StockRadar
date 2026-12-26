@@ -20,7 +20,7 @@
   function viewBoard(d){
     const current=d.quotes.filter(q=>q.label==='盘中');
     return block('行情时效',stats([
-      ['重点范围',n(d.quotes.length,0)+' 只',d.demo?'演示库':d.phase],
+      ['重点范围',n(d.quotes.length,0)+' 只',d.demo?'示例库':d.phase],
       ['盘中有效',d.phase==='盘中'&&!d.demo?n(current.length,0)+' 只':'—','45 秒内且有成交'],
       ['轮询间隔',d.cfg.interval+' 秒','连续失败时延长'],
       ['独立进程',d.running?'运行中':'未运行',d.beat?'心跳 '+d.beat:'等待启用']
@@ -42,7 +42,7 @@
         line(select('interval','连续交易时轮询',{3:'3 秒',5:'5 秒',10:'10 秒',15:'15 秒',30:'30 秒'},a.interval)+
         toggle('authorizedFirst','已授权接口优先',a.authorizedFirst,!d.channel.quote))+
         line(toggle('enabled','启用重点监测',a.enabled)+toggle('background',d.protected?'已加密，锁定或退出时暂停':'退出软件后继续运行',a.background&&!d.protected,d.protected))+
-        warn('启用后会向行情源发送所选证券代码。单独进程只负责价格规则和连接提醒。切换到模拟库时暂停，回到联网库时恢复。电脑关机或注销可能中断，重开软件后自动恢复。')+
+        warn('启用后会向行情源发送所选证券代码。单独进程只负责价格规则和连接提醒。切换到示例库时暂停，回到联网库时恢复。电脑关机或注销可能中断，重开软件后自动恢复。')+
         line(submit('保存监测设置',d.demo)+btn('tab','返回状态','btn','board')),'stack'),go('radar','查看价格规则'))+
       block('交易时段',note('连续交易按设定间隔检查，午间及收盘边界放慢至 30 秒。休市待机，连续失败时延长间隔，最长 150 秒。连续交易时两轮以上且持续至少 60 秒单股缺报时提醒一次，恢复后再提示。已知停牌、午休不累计。全体断报统一提醒。陈旧价格不触发新提醒。普通行情更新与重点监测开关相互独立。'));
   }
@@ -72,7 +72,7 @@
       const d=s.data;
       return line(tabs('tab',choices,s.tab),status(d.status,d.running?'good':'')+btn('refresh','刷新','btn','',false,'refresh')+
       (d.cfg.enabled?btn('pause','暂停监测'):s.tab!=='config'?btn('tab','设置监测','primary','config'):'') )+
-        (d.demo?note('当前为离线演示。切换到联网行情后才可启用后台监测、授权行情及推送。'):'')+
+        (d.demo?note('当前为示例数据。切换到联网行情后才可启用后台监测、授权行情及推送。'):'')+
         (s.tab==='board'?viewBoard(d):s.tab==='quality'?Quality44.view(s):s.tab==='config'?config(d):s.tab==='delivery'?receipts(s):s.tab==='log'?block('最近 100 条运行记录',pageTable(s,'logs',['时间','类型','内容'],d.logs,r=>[e(r.time),e(r.kind),e(r.message)],'尚无连接变更或提醒。')):channel(s,s.tab==='phone'));
     },
     async action(s,key,v){

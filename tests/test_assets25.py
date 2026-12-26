@@ -111,7 +111,7 @@ class Assets(unittest.TestCase):
         self.assertEqual(view["rows"][0]["quote"]["time"], demo.AS_OF)
         self.assertEqual(view["rows"][0]["quote"]["price"], view["bars"][-1]["close"])
         for op in ("assetRefresh25", "assetCatalog25"):
-            with self.assertRaisesRegex(ValueError, "模拟"):
+            with self.assertRaisesRegex(ValueError, "示例"):
                 self.ask(op, {})
         self.a_only_empty()
         self.assertFalse(self.b.hub.run.called)

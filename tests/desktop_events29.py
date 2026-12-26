@@ -30,8 +30,7 @@ SCRIPT = r"""
     }
     await wait(180);window.capture=name;await until(()=>!window.capture);
   }
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=events29]');
+  RadarUI.navigate('events29');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.ev29-summary'));
   check(text().includes('虚构')&&text().includes('多空并存'),'demo');
   await shot('events29');
@@ -60,7 +59,7 @@ SCRIPT = r"""
   await act('tab','saved');await act('remove');await act('delete');
   check(!q('[data-ev29=open]'),'deleted');
   await act('tab','search');
-  check(q('#events29View').innerText.includes('模拟行情')&&!q('#ev29-search'),'demo offline');
+  check(q('#events29View').innerText.includes('示例数据')&&!q('#ev29-search'),'demo offline');
   RadarUI.navigate('events29',{code:'600519'});await until(()=>field('code')?.value==='600519');
   await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
   await until(()=>RadarUI.live());

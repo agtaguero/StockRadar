@@ -457,7 +457,7 @@ class Desk:
     def start(self, t, manual):
         b = self.b
         if b.core.mode != "live":
-            raise ValueError("模拟库不能联网更新")
+            raise ValueError("示例库不能联网更新")
         if time.monotonic() < self.next or JOB in b.jobs:
             raise ValueError("请等待上一批公告检查完成")
         codes = queue(b.core.db.connection, t, manual=manual)
@@ -525,7 +525,7 @@ class Desk:
                 b.jobs[JOB].set()
         elif op == "enable38":
             if c.mode != "live":
-                raise ValueError("演示库不启用联网更新")
+                raise ValueError("示例库不启用联网更新")
             if str(x.get("hours")) not in ("2", "6", "12", "24"):
                 raise ValueError("请选择更新间隔")
             enabled = x.get("enabled") is True

@@ -388,7 +388,7 @@ def request(core, op, x):
     kind, code, day = _params(core, x)
     if op == "importFunds28":
         if core.mode != "live":
-            raise ValueError("模拟行情只显示合成示例，请在联网行情库导入")
+            raise ValueError("示例数据只显示合成示例，请在联网行情库导入")
         rows = _parse(kind, x.get("text"))
         n = _save(core.db.connection, rows, True)
         return dict(message=f"已保存 {n} 条资金数据", code=rows[0]["code"])
@@ -429,7 +429,7 @@ class Desk:
         if op != "refreshFunds28":
             return request(b.core, op, x)
         if b.core.mode != "live":
-            raise ValueError("模拟行情仅使用本地合成示例")
+            raise ValueError("示例数据仅使用本地合成示例")
         kind, code, day = _params(b.core, x)
         if kind == "shares" and not code.startswith("5"):
             raise ValueError("深市 ETF 份额请使用 CSV 导入")

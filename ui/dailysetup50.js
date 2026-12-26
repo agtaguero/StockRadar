@@ -10,9 +10,7 @@
   function body(d,confirm,saved){
     const live=d.mode==='live',prefs=d.preferences35||{},cfg=d.workBadge50?.config||{},plan=d.workBadge50?.plan||{};
     const current=cfg.enabled?(cfg.network?'full':'local'):'off';
-    const head=`<div class="w50-context">${status(live?'联网行情':'模拟行情',live?'good':'wait')}${note('只应用于当前行情库。点选后立即保存。')}<span role="status">${e(saved)}</span></div>`;
-    const nav=item('左侧导航','工作台保留行情、个股、自选、持仓、复盘、推荐、操盘和训练。随时可展开全部功能。',
-      choice('nav',prefs.nav||'all',{daily:'只看工作台',all:'全部',pinned:'常用'}));
+    const head=`<div class="w50-context">${status(live?'联网行情':'示例数据',live?'good':'wait')}${note('只应用于当前行情库。点选后立即保存。')}<span role="status">${e(saved)}</span></div>`;
     const basic=item('盘中自动刷新',live?'按 '+d.config.interval+' 秒间隔刷新个人行情与当前页面，可能受源站延迟影响。':'切换至联网行情后，可更新沪深股票、跟踪自选与持仓。',
       live?choice('auto',on(d.config.auto),{yes:'开启',no:'关闭'}):api().btn('switchLive50','切换联网','primary','database','live'));
     const rate=live?item('当前页面刷新','需开启盘中自动刷新。沪深行情、个股、对比和推荐会更新当前报价。选约 5 或 10 秒还会加快自选和持仓当前页，向行情商查询最多 30 只已有报价的股票，跳过黑名单。请求量增加，遇限流会放慢。',
@@ -38,9 +36,9 @@
       choice('scope',boards,{main:'仅主板',growth:'加创业板',tech:'加科创板',all:'全部'}));
     const tray=item('关闭主窗口',d.hasTray?'驻留时继续运行。电脑休眠、应用退出或锁定时不能持续操盘。':'没有检测到系统托盘。关闭窗口会退出，请改用最小化，并保持电脑唤醒。',
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
-    const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'演示库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
+    const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'示例库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+nav+basic+rate+profile+ranking+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return head+basic+rate+profile+ranking+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
   const show=(focus='')=>{
     api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
@@ -62,8 +60,7 @@
     root.setAttribute('aria-busy','true');
     try{
       let result;
-      if(k==='nav')result=await api().call('pref35',{nav:v});
-      else if(k==='profile'&&['yes','no'].includes(v))result=await api().call('autoProfile50',{enabled:v==='yes'});
+      if(k==='profile'&&['yes','no'].includes(v))result=await api().call('autoProfile50',{enabled:v==='yes'});
       else if(k==='ranking'&&['0','5','10','15'].includes(v))result=await api().call('rankingRate50',{minutes:Number(v)});
       else if(k==='rate'&&['0','5','10'].includes(v))result=await api().call('visibleRate50',{seconds:Number(v)});
       else if(k==='extra'&&['accept','no'].includes(v))result=await api().call('schedule50',{enabled:true,network:true,expand:v==='accept',confirmExpansion:v==='accept'});
@@ -73,11 +70,7 @@
       else if(k==='tray'||k==='auto')result=await api().call('settings',{[k]:v==='yes'});
       else return;
       if(api().state().mode!==mode)return;
-      if(k==='nav'){
-        api().state().preferences35=result;
-        api().refreshLayout();
-        document.getElementById('nav').scrollTop=0;
-      }else if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
+      if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
       if(api().here()==='settings'||['star','wallet'].includes(api().here())&&['auto','rate'].includes(k))api().render();
@@ -97,7 +90,7 @@
       <section><div><b>快速看盘</b>${note('指数、常用股票和你关注的证券。先看行情时间，再加入自选或录入持仓。')}</div>${btn('refresh','获取行情','primary','refresh')}</section>
       <section><div><b>浏览沪深市场</b>${note('分批获取沪深 A 股清单与报价。休市时会补收盘资料和推荐，可能需要几分钟。')}</div><div id="firstWide50">${btn('startMarket50','更新全市场','btn','market50')}</div></section>
       <div role="status" hidden id="firstState50"></div>
-      <div class="btns">${btn('dailySettings50','设置每日复盘','link','','review')+link('center17','检查行情源')+btn('lastCloseHelp41','上次收盘帮助','link')+btn('import','导入日线 CSV','link')+btn('switch','返回演示','link','','demo')}</div>
+      <div class="btns">${btn('dailySettings50','设置每日复盘','link','','review')+link('center17','检查行情源')+btn('lastCloseHelp41','上次收盘帮助','link')+btn('import','导入日线 CSV','link')+btn('switch','返回示例','link','','demo')}</div>
     </section>`;
   }
   function paint(d){

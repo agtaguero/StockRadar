@@ -397,7 +397,7 @@ class Desk:
 
     def _wide(self, *, review=False, names_only=False):
         if self.simulated:
-            raise ValueError("演示库仅显示合成数据")
+            raise ValueError("示例库仅显示合成数据")
         if set(self.b.jobs) & BULK:
             raise ValueError("请先等待全市场更新或停止当前任务")
         if CACHE in self.b.jobs and not self.frame:
@@ -592,7 +592,7 @@ class Desk:
     def _adopt(self, c):
         c = statements28.code_of(c)
         if self.simulated and c not in self.b.core.q:
-            raise ValueError("演示库没有这只股票")
+            raise ValueError("示例库没有这只股票")
         q = self._quote(c)
         if q.get("priceConflict") or dossier50.price_conflict(self.db, c, q.get("time")):
             raise ValueError("同秒报价冲突，请等下一笔报价后再试")

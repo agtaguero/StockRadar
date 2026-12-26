@@ -378,7 +378,7 @@ class Desk:
             return self.prepare({}, [(1, x)], "手工登记")
         if op == "sample37":
             if c.mode != "demo":
-                raise ValueError("合成样例仅可导入模拟库")
+                raise ValueError("合成样例仅可导入示例库")
             return self.prepare(*fmt.mapped(sample()), "演示样例")
         if op == "commit37":
             commit(c, self.stage, x)

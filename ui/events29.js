@@ -37,7 +37,7 @@
     </div>`;
   }
   function search(s){
-    if(!ui().live())return `<div class="ev29-placeholder">${icon('database')}<b>模拟行情仅使用本地材料</b>
+    if(!ui().live())return `<div class="ev29-placeholder">${icon('database')}<b>示例数据仅使用本地材料</b>
       <p>切换到联网行情后，可按沪深 A 股代码检索巨潮资讯公告标题。</p>${button('example','查看虚构示例','btn')}</div>`;
     const data=s.search;
     return `<div class="ev29-body">

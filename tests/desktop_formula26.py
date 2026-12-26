@@ -48,8 +48,7 @@ SCRIPT = r"""
   const submit=()=>click('#f26Dialog [type=submit]');
   const name=async text=>{await set('#f26Dialog input',text);await submit()};
   const line=(path,field)=>'[data-path="'+path+'"] [name='+field+']';
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=formula26]');
+  RadarUI.navigate('formula26');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('.f26-stock'));
   check(rows()>0&&count('.f26-stock[open] .f26-check')===4,'template evidence');
   check(q('#f26Picker option[value=l0]'),'legacy list');
@@ -129,7 +128,7 @@ SCRIPT = r"""
   await act('stop');check(q('#f26Error').innerText.includes('取消')&&rows()===2,'cancel retains snapshot');
   navigate('home');navigate('formula26');await ready();
   check(q('[name=value]').value==='3','restore draft');
-  await click('aside [data-v=rules21]');await until(()=>q('[data-r21=edit26]'));
+  RadarUI.navigate('rules21');await new Promise(r=>setTimeout(r,150));await until(()=>q('[data-r21=edit26]'));
   await click('[data-r21=edit26]');await submit();
   check(count('.f26-line[data-path]')===3&&q('[name=period]').value==='D'&&!q('[data-f26=delete]'),'legacy draft');
   const call=RadarUI.call;

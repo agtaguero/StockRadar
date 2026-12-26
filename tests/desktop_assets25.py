@@ -26,8 +26,7 @@ SCRIPT = r"""
     document.activeElement?.blur();await wait(220);
     window.capture=name;await until(()=>!window.capture);
   };
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=assets25]');
+  RadarUI.navigate('assets25');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#a25-candles'));
   check(q('.a25-source').innerText.includes('本地合成'),'source');
   check(q('.a25-name').innerText.includes('510300'),'first ETF');

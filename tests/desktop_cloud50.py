@@ -237,7 +237,7 @@ check(!q('#m29-auth option[value=none]'),'no loopback-only keyless choice');
 await click('[data-m29=provider][data-id=openai]');
 check(q('#m29-model').value==='gpt-6-luna','modern default');
 check(q('#m29-check').innerText.includes('OpenAI')&&!q('#m29-check').innerText.includes('Ollama'),'unsaved model card');
-check(q('aside button.on').innerText.includes('云端'),'model return location');
+check(q('aside button.on').dataset.section==='lab'&&q('#subnav .on').dataset.v==='cloud50','model return location');
 await click('[data-suggest29="gpt-6.2-sol"]');
 check(q('#m29-model').value==='gpt-6.2-sol'&&!q('#m29-enabled').checked,'suggestion stays disabled');
 await click('[data-suggest29="gpt-6-luna"]');

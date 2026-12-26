@@ -7,7 +7,7 @@ run(
     r"""
 await open('lab55');await shot('entry');
 await act('kind55','cloud');
-check(visible().includes('演示库只支持')&&!q('input[type=password]'),'cloud off');
+check(visible().includes('示例库只支持')&&!q('input[type=password]'),'cloud off');
 await act('kind55','sample');await submit('prepare55');
 await until(()=>q('[data-submit=start55]'),'sample preview');
 check(visible().includes('留在这台电脑')&&visible().includes('第一个完整'),'privacy');

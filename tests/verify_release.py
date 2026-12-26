@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-VERSION = "6.0.6"
+VERSION = "6.1.0"
 PORTABLE = f"StockRadar-{VERSION}-linux-x86_64.tar.gz"
 SOURCE = f"StockRadar-{VERSION}-source.tar.gz"
 DEBIAN = f"stockradar_{VERSION}_amd64.deb"
@@ -158,6 +158,10 @@ def check_files(folder, temp):
         "tests/test_clockcheck.py",
         "tests/test_errorlog.py",
         "tests/desktop_clock606.py",
+        "ui/menu.js",
+        "ui/menu.css",
+        "tests/desktop_menu61.py",
+        "tests/desktop_firstlive61.py",
         "docs/validation-57.md",
         *(f"radar/{name}.py" for name in MODULES60),
         *(f"ui/{name}.js" for name in VIEWS60),

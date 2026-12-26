@@ -5,7 +5,7 @@
   const call=(op,x={})=>api().call(op,x);
   const title={tasks:'运行状态',sync:'选择性同步'};
   const kind={diff:'有差异',add:'可新增',conflict:'有冲突',same:'相同',selected:'已勾选',all:'全部'};
-  const label=d=>d.mode==='live'?'联网库':'演示库';
+  const label=d=>d.mode==='live'?'联网库':'示例库';
   const elapsed=v=>v<1?'不足 1 秒':v<60?Math.floor(v)+' 秒':Math.floor(v/60)+' 分 '+Math.floor(v%60)+' 秒';
   const selectClass='sr-inline rt60-query';
   const start=()=>requestAnimationFrame(()=>document.getElementById('runtime60View')?.scrollIntoView({block:'start'}));

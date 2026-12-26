@@ -407,7 +407,7 @@ def page(core, c, q, directory, *, compare=False):
     c = statements28.code_of(c)
     simulate = core.mode == "demo"
     if simulate and c not in core.q:
-        raise ValueError("模拟库中没有这只股票")
+        raise ValueError("示例库中没有这只股票")
     t = datetime.fromisoformat(demo.AS_OF) if simulate else timing.now()
     day = market50.asof(t)
     db = core.db.connection

@@ -7,7 +7,7 @@ window.makeEntries50=({state,modal,call,esc,tag,groups,closeModal,done})=>held=>
   const button=(a,label,cls='btn')=>`<button type="button" class="${cls}" data-batch50="${a}">${label}</button>`;
   modal('批量添加'+title,`<form data-form="entries50" class="stack" id="entries50" autocomplete="off">
     <div id="paste50" class="stack">
-      <div class="line"><div>${tag(mode==='live'?'联网库':'演示库')}　粘贴表格或输入六位代码</div>
+      <div class="line"><div>${tag(mode==='live'?'联网库':'示例库')}　粘贴表格或输入六位代码</div>
         ${held?'':`<label>存入　<select name="group">${choices.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>`}</div>
       <label for="rawEntries50">${held?'每行依次填写「证券代码　每股成本（元）　股数」。请核对列顺序。':'代码之间可用换行、空格或逗号分隔。带名称或备注时请包含表头。'}</label>
       <textarea id="rawEntries50" name="raw" spellcheck="false" wrap="off" rows="7" placeholder="${esc(hint)}"></textarea>
@@ -51,7 +51,7 @@ window.makeEntries50=({state,modal,call,esc,tag,groups,closeModal,done})=>held=>
       return `<tr><td>${cell}</td><td>${r.line}</td><td>${esc(r.code||'—')}　${esc(r.name||'')}${origin}</td>
         ${value}<td class="${warn?'caution':skip?'dim':''}">${esc(r.reason)}</td></tr>`;
     };
-    review.innerHTML=`<div class="line"><b>${tag(mode==='live'?'联网库':'演示库')}　${label}</b>
+    review.innerHTML=`<div class="line"><b>${tag(mode==='live'?'联网库':'示例库')}　${label}</b>
       <label><input type="checkbox" id="chooseReady50"> 全选可添加项（跨页）</label></div>
       <div class="seg">${filters.map(([k,v])=>button(k,v+' '+list.filter(r=>k==='all'||k===r.status).length,active===k?'on':'')).join('')}</div>
       <div class="batch-list50"><table><thead><tr><th></th>${headers.map(k=>`<th>${k}</th>`).join('')}</tr></thead>

@@ -9,10 +9,10 @@
   const nav={totals:'总体效果',groups:'分组验证',rows:'逐条核查',days:'发布记录'};
   function controls(s){
     const d=s.data,p=d.params,final=d.demo?'demo':p.track;
-    return block('',form('run',(d.demo?status('合成演示','wait'):select('track','样本库',{forward:tracks.forward,archive:tracks.archive},final))+
+    return block('',form('run',(d.demo?status('示例数据','wait'):select('track','样本库',{forward:tracks.forward,archive:tracks.archive},final))+
       select('origin','首发来源',d.demo?{daily:'演示收盘'}:d.origins,p.origin)+select('h','重点周期',{1:'1 日',3:'3 日',5:'5 日',10:'10 日',20:'20 日'},p.h)+
       field('until','观察截止',p.until,'date','required')+submit('核验效果',s.pending)+(s.pending?btn('stop','停止'):''))
-      +note(d.demo?'演示库为历史合成样本，不计入联网观察。':'最近 60 个发布日。向前观察只收录本机当日实际发布的首份名单，收盘后更新关注行情或完成全市场扫描可积累样本。'),'','sr-tint');
+      +note(d.demo?'示例库为历史合成样本，不计入联网观察。':'最近 60 个发布日。向前观察只收录本机当日实际发布的首份名单，收盘后更新关注行情或完成全市场扫描可积累样本。'),'','sr-tint');
   }
   function about(){
     return '<details><summary>成交、费用与统计口径</summary>'+note('每条独立使用 2 万元预算，下一交易日按开盘价尝试买入。开盘涨停、停牌、预算不足等不延后追入。可成交率的分母仅含能判断的样本，缺报及未到期另计。')+

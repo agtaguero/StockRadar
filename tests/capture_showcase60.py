@@ -14,14 +14,13 @@ const save=async name=>{
  await shot(name);
 };
 await until(()=>q('#s51today')&&!RadarUI.state().jobs.length);
-await click('[data-a=dismissGuide41]');
 await save('overview');
 await click('[data-w51=tab][data-id="mine.position"]');
 field('#home-rule-search','平安');
 field('#home-position-search','贵州');
 await save('picker');
-await click('[data-w51=directory]');
-await save('tools');
+await click('[data-a=finder35]');await until(()=>q('#find35'));
+await save('tools');RadarUI.closeModal();
 await open('profile50',{code:'600519'});
 await click('#s51launch');
 field('#s51ask','这只股票的报价如何？');

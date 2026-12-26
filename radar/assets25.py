@@ -441,7 +441,7 @@ class Desk:
             result = request(b.core, op, x)
             return dict(result, busy=JOB in b.jobs, progress=self.progress if JOB in b.jobs else "")
         if b.core.mode != "live":
-            raise ValueError("模拟行情仅使用本地合成样例")
+            raise ValueError("示例数据仅使用本地合成样例")
         if JOB in b.jobs:
             raise ValueError("请等待本次刷新完成")
         tab = x.get("tab", "etf")

@@ -132,7 +132,7 @@
     return `<div class="rv-row">
       <div class="rv-asof">${archive?act('history','返回历史','link'):''}
       <strong>${esc(r.day||'本地行情')}</strong>
-      ${ui().tag(archive?'已存快照':r.mode==='demo'?'模拟行情':r.phase||'联网行情',archive||r.mode==='demo'?'wait':'')}
+      ${ui().tag(archive?'已存快照':r.mode==='demo'?'示例数据':r.phase||'联网行情',archive||r.mode==='demo'?'wait':'')}
       <small>${esc(archive?'生成于 '+r.generated:r.kind==='daily'&&r.next?'下一交易日 '+r.next+(r.verified?'':'（推算）'):'生成于 '+r.generated.slice(11,16))}</small>
       </div><div class="btns">
         ${valid?act('local',icon('spark')+' 本机解读','btn')+act('export',icon('save')+' 导出','btn'):''}
@@ -148,7 +148,7 @@
       (r.kind==='daily'?daily(r):stocks(r));
   }
   function history(){
-    return `<section class="panel">${head('archive','复盘历史',ui().tag(ui().live()?'联网库':'模拟库'))}
+    return `<section class="panel">${head('archive','复盘历史',ui().tag(ui().live()?'联网库':'示例库'))}
       ${state.history.length?state.history.map(r=>`<div class="rv-saved"><span>${esc(r.day)}</span>
         ${act('open',esc(r.title),'link',r.id)}<small>保存于 ${esc(r.created)}</small>${act('remove','删除','link',r.id)}</div>`).join(''):
         empty('还没有保存的复盘。生成日报或诊断个股后，点击“保存复盘”即可留存当时的数据。')}

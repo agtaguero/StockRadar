@@ -40,7 +40,6 @@ const saveLayout=async()=>{
 const guide=key=>click('[data-g51="'+key+'"]');
 const shortcut=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'i',ctrlKey:true,bubbles:true,cancelable:true}));
 await until(()=>q('#s51today'));
-await click('[data-a=dismissGuide41]');
 await shot('home');width();
 check(q('#s51launch').getBoundingClientRect().top>=q('main').getBoundingClientRect().bottom,'launcher covers stock rows');
 const watch=q('#s51watch');
@@ -58,22 +57,8 @@ await click('[data-check51=indices]');
 await shot('custom');
 await saveLayout();
 check(q('#s51indices').hidden&&q('[data-slot=mine]').style.gridRowStart==='2','hide and reorder');
-await click('[data-w51=directory]');await shot('directory');width();
-const items=Workspace51.groups.flatMap(g=>g.a.map(a=>a[1])).join(' ').split(' ');
-const placed=Object.values(Workspace51.context).flatMap(c=>c.keys);
-const titles=RadarUI.pages();
-check(Workspace51.groups.length===6&&all('#s51groups button').length===12,'six by two tasks');
-check(new Set([...items,...placed]).size===items.length+placed.length&&items.length>=34&&placed.length>=15,'no duplicated legacy tools');
-for(const k of [...items,...placed])check(titles[k]&&Workspace51.match(titles[k])[0]===k,'missing destination '+k);
-for(const [phrase,goal] of [['股价到 18 元提醒我','radar'],['交割单账本','account37'],['盲盘训练','replay23']]){
- field('#s51search',phrase);
- check(q('#s51matches button')?.dataset.v===goal,'search '+phrase);
- RadarUI.render();check(q('#s51search').value===phrase,'search preserved');
-}
-field('#s51search','');
-await click('[data-w51=group][data-id="0.0"]');
-check(all('.s51-list button').length===4,'related options');RadarUI.closeModal();
-await click('#nav [data-a=home]');check(q('#s51indices').hidden,'layout across pages');
+RadarUI.navigate('settings');
+RadarUI.navigate('home');check(q('#s51indices').hidden,'layout across pages');
 await click('[data-w51=custom]');await click('[data-w51=reset]');await saveLayout();
 check(!q('#s51indices').hidden,'reset layout');
 await click('[data-w51=explain]');

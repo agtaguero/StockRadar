@@ -1,0 +1,38 @@
+/* Eight entries, one row of related pages, one search. Loaded last. */
+#nav {display:flex;flex-direction:column;padding-top:4px;padding-bottom:6px}
+#nav button[data-section] {height:clamp(38px,6.1vh,48px);min-height:34px;flex-shrink:0;gap:12px;margin:1px 0;padding:0 12px;letter-spacing:0;white-space:nowrap;font-size:14.5px}
+#nav button[data-section] svg,#local>button[data-section] svg {width:19px;height:19px}
+.compact35 #nav button[data-section] {height:34px}
+#local>button.on {background:#1b355c}
+#nav .w50-nav-label {flex-shrink:0;height:30px;padding:0 12px;letter-spacing:1px;color:#8599b9;font-size:11.5px}
+#subnav {flex:none;display:flex;gap:4px;align-items:stretch;height:42px;padding:0 var(--pad);border-bottom:1px solid #202d40;background:#0f1724;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#subnav[hidden] {display:none}
+#subnav button {display:flex;align-items:center;gap:5px;flex:none;padding:0 13px;font-size:13.5px;color:#9db0cb;border-bottom:2px solid transparent;border-top:2px solid transparent}
+#subnav button:hover {color:#d5e6ff}
+#subnav button.on {color:#78b1ff;border-bottom-color:#5b9cff;font-weight:600}
+#subnav button:focus-visible {outline:2px solid #629dff;outline-offset:-3px;border-radius:7px}
+#subnav button[aria-haspopup] {color:#7f95b4}
+.m61-head {padding:9px 12px 4px;font-size:11.5px;letter-spacing:1px;color:#8599b9}
+.popover .m61-item {display:block;width:100%;height:auto;padding:7px 12px;text-align:left;white-space:normal;line-height:1.5}
+.m61-item b {display:block;font-size:13.5px;font-weight:500;color:var(--txt)}
+.m61-item small {display:block;line-height:1.5}
+.m61-item.on b {color:#78b1ff}
+#results35 h3 {grid-column:1/-1;margin:12px 0 2px;font-size:13px;color:#8fa8ca}
+#results35 h3:first-child {margin-top:0}
+#results35 button:first-child {display:block;height:auto;min-height:50px;padding:7px 11px;min-width:0;line-height:1.45}
+#results35 button b {display:block;font-size:13.5px;font-weight:500}
+#results35 button small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home471.home-first [data-slot] {display:none!important}
+.welcome41 {display:grid;gap:20px;justify-items:start;padding:clamp(22px,5vh,46px) clamp(20px,4vw,52px)}
+.welcome41 h2 {font-size:22px}
+.m61-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px;width:100%}
+.m61-menu.wide {columns:2;column-gap:4px}
+.m61-menu section {break-inside:avoid}
+.m61-choice {display:grid;justify-content:start;gap:9px;justify-items:start;align-content:start;text-align:left;white-space:normal;padding:22px 24px;border:1px solid #33507a;border-radius:12px;background:#14233a;color:#8cbeff}
+.m61-choice b {font-size:17px;color:#f0f6ff}
+.m61-choice small {font-size:13px;line-height:1.7;color:#b6c8e2}
+.m61-choice.main {border-color:#4b87e8;background:#1b3a6b}
+.m61-choice:hover {border-color:#7db4ff}
+.m61-choice:focus-visible {outline:2px solid #8cbeff;outline-offset:2px}
+@media(max-height:760px){#subnav{height:37px}#nav button[data-section]{height:36px;font-size:14px}.brand{height:62px}}
+@media(max-width:1090px){#subnav button{padding:0 9px;font-size:13px}}

@@ -31,7 +31,7 @@
       const x=d.rows[s.show],v=d.rows[s.pending];
       const drafts=d.drafts.length?block('个股详情中的分红资料',note('来自个股「同步复权资料」或旧版手工记录。核对缺失的日期后保存，才会进入回测。')+
         pageTable(s,'draft',['除权日','来源','派息','送转',''],d.drafts,(r,i)=>[e(r.ex),e(r.source),n(r.cash),n(r.bonus+r.transfer),btn('draft','带入补录','link',i)])):'';
-      return line(status(d.demo?'模拟库 · 合成演示':'联网库 · 本机记录',d.demo?'wait':'good')+note('保留公告和采集版本，原始行情不会改写。'),
+      return line(status(d.demo?'示例库 · 示例数据':'联网库 · 本机记录',d.demo?'wait':'good')+note('保留公告和采集版本，原始行情不会改写。'),
         btn('replay','按当时资料回测','primary')+go('ledger32','查日线版本','btn',{tab:'bars',code:d.code||undefined}))+
         block('分配方案',search,status(schemes.length+' 项有效 · '+d.rows.length+' 个版本'),'sr-tint')+
         (s.edit?editor(s.edit):'')+

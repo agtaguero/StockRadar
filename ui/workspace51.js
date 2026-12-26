@@ -1,4 +1,4 @@
-/* Daily workflow, task directory and a preference editor. Keep inputs mounted on ticks. */
+/* Daily workflow, task search words and a preference editor. Keep inputs mounted on ticks. */
 (() => {
   'use strict';
   const api=()=>window.RadarUI, state=()=>api().state(), $=id=>document.getElementById(id);
@@ -207,51 +207,9 @@
     return result;
   }
   const link=(k,label)=>api().btn('nav',e(label||api().pages()[k]),'link','',k);
-  const tile=k=>`<button data-a="nav" data-v="${k}" class="s51-option">
-    <span><b>${e(api().pages()[k])}</b><small>${e(hints[k]||'打开页面')}</small></span>${icon('right',14)}</button>`;
-  function chooser(title,keys,desc){
-    api().modal(title,`<div class="s51-list">${desc?`<small>${e(desc)}</small>`:''}${keys.map(tile).join('')}</div>`,'s51-dialog');
-  }
-  function related(k){
-    const d=context[k];if(d)chooser((api().pages()[k]||'AI 助手')+' · 相关工具',d.keys,d.desc);
-  }
-  function directory(){
-    if($('tools51'))return;
-    const hot=state().preferences35.finder;
-    $('main').innerHTML=`<section id="tools51">
-      <div class="line"><h2>今天想做什么？</h2><button class="link" data-a="finder35">${icon('grid',15)} 按原功能名查找</button></div>
-      <div class="s51-find">${icon('search',21)}<input id="s51search" aria-label="搜索功能" placeholder="试试「股价到 18 元提醒我」或「多因子选股」" autocomplete="off">
-      ${hot==='off'?'':`<kbd>Ctrl + ${e((hot||'k').toUpperCase())}</kbd>`}</div><div id="s51matches" hidden></div>
-      <div id="s51groups">${groups.map(({g,ic,c,p,a},i)=>`<section class="panel">
-        <h3><span style="color:${c};background:${p}">${icon(ic,20)}</span>${g}</h3>
-        ${a.map(([label],j)=>`<button data-w51="group" data-id="${i}.${j}">${label}${icon('right',15)}</button>`).join('')}</section>`).join('')}</div>
-      <div class="s51-pins" id="s51pins"></div>
-      <details class="s51-more"><summary>原来的功能现在在哪里？</summary>
-        ${Object.entries(context).map(([key,d])=>`<div><b>${e(api().pages()[key]||'AI 助手')}</b>${d.keys.map(k=>link(k)).join('')}</div>`).join('')}
-      </details></section>`;
-    refreshPins();
-    $('s51search').addEventListener('input',search);
-    $('s51search').addEventListener('keydown',ev=>{
-      if(ev.isComposing)return;
-      if(ev.key==='Enter')$('s51matches').querySelector('button')?.click();
-      if(ev.key==='Escape'){$('s51search').value='';search();}
-    });
-    $('s51search').focus();
-  }
-  function refreshPins(){
-    if(!$('s51pins'))return;
-    const items=(state().preferences35.pins||[]).filter(k=>Object.hasOwn(api().pages(),k));
-    $('s51pins').innerHTML=icon('star',16)+items.map(k=>link(k)).join('')+`<button class="more" data-a="finder35">管理常用</button>`;
-  }
-  function search(){
-    const q=$('s51search').value.trim(),m=$('s51matches');
-    $('s51groups').hidden=!!q;
-    m.hidden=!q;
-    m.innerHTML=q?(match(q).map(tile).join('')||`<p>暂时没有匹配的工具。可以搜「提醒」「数据」或输入原功能名。</p>`):'';
-  }
   const labels={indices:'指数和涨跌分布',today:'今日关注',mine:'自选与持仓',activity:'监测动态与每日推荐',cloud:'AI 模拟进度',strategy:'我的策略',practice:'盲盘训练',links:'快捷入口'};
   const layouts={
-    daily:['日常', ['indices','today','mine','activity','cloud','links']],
+    daily:['日常', ['indices','today','mine','activity']],
     trade:['短线盯盘',['today','mine','activity','indices','links']],
     pilot:['AI 操盘',['cloud','today','indices','mine','activity','links']],
     research:['量化研究',['strategy','practice','today','indices','activity','mine','cloud']]
@@ -356,7 +314,7 @@
   }
   function phase(){
     const d=state();
-    if(!api().live())return '演示';
+    if(!api().live())return '示例';
     if(!d.calendar.session)return '休市';
     if(d.opening||d.phase==='上次收盘')return '盘前';
     return d.phase==='收盘快照'?'盘后':'盘中';
@@ -405,7 +363,7 @@
       <small>${data.decision?e(data.decision)+' · '+(data.orders?'提出 '+data.orders+' 笔委托':'未提出委托'):'尚无判断'}${data.mark?' · 估值 '+e(data.mark):''}</small>`:'';
     update($('s51cloud'),`<div class="line"><b>${icon('cloud50',18)} AI 模拟操盘</b>
       ${api().tag(cloud.label?cloud.label+' · 已结 '+cloud.days+'/5 日':'独立虚拟账户','good')}</div>${result}
-      <div class="line"><small>${e(cloud.issue||cloud.task||(!data?(api().live()?'10 万元 · 5 个交易日 · 需单独授权':'演示库不调用云端模型'):'只供模拟验证'))}</small>
+      <div class="line"><small>${e(cloud.issue||cloud.task||(!data?(api().live()?'10 万元 · 5 个交易日 · 需单独授权':'示例库不调用云端模型'):'只供模拟验证'))}</small>
       ${link('cloud50',data?'查看判断依据':'了解实验')}</div>`);
   }
   function focus(){
@@ -431,14 +389,7 @@
     const btn=ev.target.closest('[data-w51]');if(!btn||$('shell').inert)return;
     const {w51:op,id:k}=btn.dataset;
     try{
-      if(op==='directory')return api().navigate('tools51');
       if(op==='favorite')return api().navigate(k);
-      if(op==='related')return related(k);
-      if(op==='group'){
-        const [i,j]=k.split('.'),[title,ids]=groups[i].a[j],keys=ids.split(' ');
-        if(keys.length===1)return api().navigate(keys[0]);
-        return chooser(title,keys);
-      }
       if(op==='custom')return customize();
       if(op==='explain')return window.Guide51.open('为什么最近一条提醒会触发？');
       if(op==='tab'){
@@ -478,10 +429,9 @@
       ['监测与推荐',option[w.tabs?.activity]||'默认'],['助手入口',w.assistant?'开':'关'],
       ['显示常用',w.showPins?'是':'否'],['我的常用',list(p.pins)],['快捷入口',list(p.quick)],
       ['查找快捷键',p.finder==='off'?'关':'Ctrl + '+p.finder.toUpperCase()],
-      ['导航',{daily:'工作台',pinned:'常用',all:'全部功能'}[p.nav]],
       ['紧凑显示',p.compact?'开':'关'],['常用优先',p.prioritize?'是':'否']
     ];
   };
-  window.Workspace51={match,groups,context,preferences,save,directory,refreshPins,related,describeLayout,
+  window.Workspace51={match,groups,context,preferences,save,describeLayout,
     homeShell,arrange,pulse,focus,reset,customize,update,hints,link};
 })();

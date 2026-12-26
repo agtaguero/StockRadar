@@ -60,7 +60,7 @@
   }
   const home=s=>{
     const d=s.data,options=Object.fromEntries(d.sources.map(v=>[v.id,`#${v.id} · ${v.name} · ${v.first} 至 ${v.last}`]));
-    return block('如果换你来决定',line(status(api().live()?'历史资料':'合成演示','wait')+note('复用同一组历史行情与费用。你只看当日可见的匿名信息，下一交易日开盘尝试成交，最后揭晓双方的决策。'))+
+    return block('如果换你来决定',line(status(api().live()?'历史资料':'示例数据','wait')+note('复用同一组历史行情与费用。你只看当日可见的匿名信息，下一交易日开盘尝试成交，最后揭晓双方的决策。'))+
       busy(d,'preparing59')+(d.sources.length?
         form('prepare59',select('source','已结算实验',options,s.source)+submit('准备练习',!!d.active),'sr-inline s59-start')+
         note('不调用模型。请先选一轮实验，旧资料无法验证时会暂停。看过答案或重练的结果只适合学习。'):

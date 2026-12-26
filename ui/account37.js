@@ -100,7 +100,7 @@
     },
     view(s){
       const d=s.data;
-      return line(status(d.demo?'模拟库 · 独立演示账本':'联网库 · 个人交割单',d.demo?'wait':'good'),note('不改变手工持仓及模拟账户，不发送委托'))+(s.preview?preview(s):line(tabs('tab',sections,s.tab),btn('refresh','刷新','btn','',false,'refresh'))+
+      return line(status(d.demo?'示例库 · 独立演示账本':'联网库 · 个人交割单',d.demo?'wait':'good'),note('不改变手工持仓及模拟账户，不发送委托'))+(s.preview?preview(s):line(tabs('tab',sections,s.tab),btn('refresh','刷新','btn','',false,'refresh'))+
         ({summary:()=>summary(d),flow,daily:reports,import:imports,plans,batches}[s.tab])(s));
     },
     async action(s,key,v){

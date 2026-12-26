@@ -47,8 +47,7 @@ SCRIPT = r"""
     window.capture='joint30-'+name;await until(()=>!window.capture)
   };
 
-  await click('#nav [data-a=allPages41]');
-  await click('aside [data-v=joint30]');await ready();
+  RadarUI.navigate('joint30');await new Promise(r=>setTimeout(r,150));await ready();
   check(q('[name=pool]').value==='local'&&all('.j30-factor').length===2,'default multi-stock');
   check(q('[name=metric]').value==='main'&&all('[name=metric]')[1].value==='roe','fund and report');
   await shot('setup');
@@ -121,7 +120,7 @@ SCRIPT = r"""
   await click('.j30-check [data-val$="|report"]');
   await until(()=>q('#h30Results'));
   check(q('#h30Code').value===refCode&&q('#h30Day').value===refDay&&q('[data-h30=kind].selected').dataset.value==='report','archive link');
-  await click('aside [data-v=joint30]');await ready();
+  RadarUI.navigate('joint30');await new Promise(r=>setTimeout(r,150));await ready();
   await click('[data-j30=quality]');await until(()=>q('#quality30View'));
   RadarUI.navigate('language29',{text:'行业为银行，PE大于0，市盈率小于30，ROE大于5%'});
   await click('#language29View:not([aria-busy]) [data-l29=joint]');await ready();
@@ -144,8 +143,7 @@ SCRIPT = r"""
   for(const mode of ['live','demo']){
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+mode+']');
     await until(()=>RadarUI.here()==='home'&&RadarUI.live()===(mode==='live'));
-    await click('#nav [data-a=allPages41]');
-    await click('aside [data-v=joint30]');await ready();
+    RadarUI.navigate('joint30');await new Promise(r=>setTimeout(r,150));await ready();
     if(mode==='live'){
       check(q('[form=joint30Form]').disabled&&q('.j30-warn'),'no bars in live library');
       check(!q('[data-j30=view][data-val=report]'),'cleared report');

@@ -24,7 +24,7 @@
       <div class="c27-items">
         ${d?.available?`<label>收盘日 <input id="c27-date" type="date" aria-label="收盘日" value="${esc(d.date)}" max="${esc(d.cutoff)}" min="${esc(d.firstDate)}"></label>`:''}
         ${action('latest',ui().icon('refresh',14)+'最新收盘','','btn')}
-        ${!ui().live()?action('example',d?.example?'返回模拟库':'梯队教学样例','','btn'):''}
+        ${!ui().live()?action('example',d?.example?'返回示例库':'梯队教学样例','','btn'):''}
       </div></div>`;
   }
   function hero(d){
@@ -173,7 +173,7 @@
     if(!d)return err?toolbar(null)+err:'<div class="empty">正在读取收盘快照…</div>';
     if(!d.available)return toolbar(d)+err+`<div class="panel empty">${esc(d.reason)}${ui().btn('nav','前往数据中心','link','database','center17')}</div>`;
     const a=d.today;
-    const source=d.example?'独立教学样例 · 全部虚构':ui().live()?'联网库 · 本地快照':'模拟库';
+    const source=d.example?'独立教学样例 · 全部虚构':ui().live()?'联网库 · 本地快照':'示例库';
     const bar=`<div class="c27-line c27-source"><div class="c27-items">${ui().tag(source,d.example?'wait':'')}
       <small>${esc(d.date)}　收盘有效 ${a.count} / ${a.total} 只 · ${rate(a.coverage)}　仅反映本地样本</small></div>
       <small>价格限制为估算 · 仅供复盘</small></div>`;

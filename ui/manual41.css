@@ -1,7 +1,5 @@
 /* Keep the directory and the article independently scrollable, including small laptops. */
-.welcome41{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 20px;background:linear-gradient(110deg,#183055,#101d31);border-color:#294469}
-.welcome41>div{flex:1 1 280px}
-.welcome41 h3{margin:0 0 4px}
+.welcome41{background:linear-gradient(110deg,#183055,#101d31);border-color:#294469}
 .welcome41 small{color:#b6c8e2;line-height:1.6}
 .guide-shell{display:grid;grid-template-columns:clamp(214px,22%,290px) minmax(0,1fr);height:max(370px,calc(100vh - 157px));min-width:0;overflow:hidden}
 .guide-index{display:flex;min-height:0;flex-direction:column;border-right:1px solid var(--line);background:var(--in);min-width:0}

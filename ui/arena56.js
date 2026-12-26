@@ -30,7 +30,7 @@
   function preview(s){
     const p=s.data.preview,cloud=p.profiles>0;
     return block('核对同场条件',
-      line(status(p.mode==='demo'?'合成演示':'联网库')+status(s.data.selections[p.base.selection])+note('每账户 '+n(p.base.capital,0)+' 元 · 仅用当时可见资料 · 每轮独立记账'))+
+      line(status(p.mode==='demo'?'示例数据':'联网库')+status(s.data.selections[p.base.selection])+note('每账户 '+n(p.base.capital,0)+' 元 · 仅用当时可见资料 · 每轮独立记账'))+
       L.fees(p.base.costs)+table(['区间','交易日','最少可用','共同数据摘要','每个模型最多'],p.rounds.map(a=>[
         e(a.start)+' — '+e(a.end),a.days,n(a.eligible,0),e(a.fingerprint.slice(0,12)),cloud?a.needed+' 次':'不联网']))+
       table(['账户','方法','版本 / 地址','预计调用','参考费用'],p.actors.map(a=>[
@@ -51,7 +51,7 @@
     const data=r.results[s.round];
     const base=r.actors[0];
     const recap=block('同场记录 #'+r.id,
-      line(status(r.mode==='demo'?'合成演示':'联网库')+status(d.selections[r.base.selection])+status('可比 '+r.paired+' / '+r.results.length+' 轮',r.paired===r.results.length?'good':'wait'))+
+      line(status(r.mode==='demo'?'示例数据':'联网库')+status(d.selections[r.base.selection])+status('可比 '+r.paired+' / '+r.results.length+' 轮',r.paired===r.results.length?'good':'wait'))+
       note('对照为 '+base.name+'，每轮从 '+n(r.base.capital,0)+' 元独立开始。区间平均使用各轮扣费后净收益。胜负按相对固定对照的差额判定。')+
       table(['账户','平均收益','平均差额','胜 / 平 / 负','最深回撤','轮间波动','未完成'],r.stats.map(v=>[
         title(v.key),delta(v.avg),v.key===base.key?'基准':diff(v.excess),v.key===base.key||!v.paired?'—':v.wins+' / '+v.ties+' / '+v.losses,

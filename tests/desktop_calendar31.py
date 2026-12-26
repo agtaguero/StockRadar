@@ -22,7 +22,7 @@ SCRIPT = r"""
   const until=async f=>{for(let n=0;n<150;n++){if(f())return;await delay(50)}throw Error('timeout '+f)};
   const click=async selector=>{await until(()=>q(selector)&&!q(selector).disabled);q(selector).click();await delay(60)};
   const act=(key,v='')=>click('[data-c31="'+key+'"]'+(v?'[data-val="'+v+'"]':''));
-  const nav=page=>click('aside [data-v="'+page+'"]');
+  const nav=page=>{RadarUI.navigate(page);return new Promise(r=>setTimeout(r,120))};
   const body=()=>q('#calendar31View')?.innerText||'';
   const ready=()=>q('#calendar31View:not([aria-busy]) #c31Details')&&!q('#c31Details [role=status]');
   const change=(id,v)=>{const el=q(id);el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))};
@@ -39,9 +39,7 @@ SCRIPT = r"""
   const mode=async name=>{
     await click('[data-a=mode]');await click('[data-a=switch][data-v='+name+']');
     await until(()=>RadarUI.state().mode===name&&RadarUI.here()==='home');
-    await click('#nav [data-a=allPages41]');
   };
-  await click('#nav [data-a=allPages41]');
   await nav('calendar31');await until(ready);
   check(q('#c31Month').value==='2025-12'&&body().includes('104 / 104'),'default monthly summary');
   check(all('.c31-cell').length===31&&all('.c31-cell:enabled').length===13,'session count');

@@ -42,7 +42,7 @@ SCRIPT = r"""
     check(q('[data-rp23=sell]').disabled,'no shorting');
     blind();
   };
-  await click('aside [data-v=replay23]');
+  RadarUI.navigate('replay23');await new Promise(r=>setTimeout(r,150));
   await until(()=>q('#rpSetup'));
   await shot('replay23');
   await click('[data-rp23=source][data-val=watch]');
@@ -101,7 +101,7 @@ SCRIPT = r"""
   q('.rp50').scrollIntoView({block:'start'});await shot('replay23-lesson');
   await click('.rp50 [data-rp23=open]');
   check(!title().includes('与原局')&&title().includes('601899'),'original unchanged');
-  await click('aside [data-v=home]');
+  RadarUI.navigate('home');await new Promise(r=>setTimeout(r,150));
   document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
   check(!q('#rpChart')&&RadarUI.here()==='home','leave');
   window.outcome='OK';

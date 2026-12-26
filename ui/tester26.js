@@ -94,7 +94,7 @@
   function toolbar(s){
     const list={setup:s.busy?'运行中':'回测设置',history:'历史报告'};
     if(s.report)list.report='报告 #'+s.report.id;
-    const tag=ui().tag(ui().live()?'联网库':'模拟行情',ui().live()?'good':'wait');
+    const tag=ui().tag(ui().live()?'联网库':'示例数据',ui().live()?'good':'wait');
     const controls=s.view==='setup'&&!s.busy?button('reset','恢复默认')+submit(s):
       s.view==='report'?button('repeat',icon('undo')+'沿用参数','btn')+button('apply','带入策略工坊 '+icon('right'),'btn'):'';
     return row(`<div class="line">${tabs('view',list,s.view)}${tag}</div>` ,`<div class="line">${controls}</div>`);

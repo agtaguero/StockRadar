@@ -22,7 +22,7 @@ SCRIPT = r"""
     throw Error('timeout '+test)
   };
   const click=async q=>{check(el(q),q);el(q).click();await wait(170)};
-  const nav=p=>click('aside [data-v="'+p+'"]');
+  const nav=p=>{RadarUI.navigate(p);return new Promise(r=>setTimeout(r,120))};
   const action=a=>click('[data-a="'+a+'"]');
   const shot=async name=>{
     check(el('main').scrollWidth <= el('main').clientWidth+1,'overflow '+name);
@@ -32,7 +32,6 @@ SCRIPT = r"""
   try{
     await until('.srMarketBar');
     await shot('overview');
-    await click('#nav [data-a=allPages41]');
     await nav('mood');await until('.mood-results');
     check(main().includes('48 / 48'),'demo count');
     await shot('mood');

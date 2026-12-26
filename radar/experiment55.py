@@ -296,7 +296,7 @@ class Desk:
         if slot not in SLOTS:
             raise ValueError("请选择历史模型")
         if op == "profile55" and self.b.core.mode != "live":
-            raise ValueError("演示库不能授权云端模型")
+            raise ValueError("示例库不能授权云端模型")
         profile = Credential(x, self.b.plus.desks[model29]._limits) if op == "profile55" else None
         if slot in self.profiles:
             self.profiles.pop(slot).revoke()

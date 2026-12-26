@@ -298,28 +298,6 @@
 .w50-next .gold { display:inline-block; max-width:16em; white-space:normal; overflow-wrap:anywhere }
 .w50-next .sr-line { flex-wrap:wrap }
 
-/* Quick navigation keeps a comfortable target size even when the full directory needs scrolling. */
-#nav { scroll-padding-top:44px }
-#nav.w50-personal-nav { display:flex; flex-direction:column; padding-bottom:6px }
-#nav .w50-nav-options {
-  flex-shrink:0;
-  display:grid; grid-template-columns:1fr 1fr; position:sticky; top:0; z-index:2;
-  background:var(--nav); padding:2px 0 8px; margin-bottom:3px;
-}
-#nav .w50-nav-options button {
-  display:flex; justify-content:center; align-items:center; height:31px; padding:0 2px; margin:0;
-  font-size:12.5px; color:#a0b2cd; letter-spacing:0; border:1px solid #233552;
-  border-radius:0 7px 7px 0; background:#0b1525;
-}
-#nav .w50-nav-options button:first-child { border-radius:7px 0 0 7px; border-right:0 }
-#nav .w50-nav-options button[aria-pressed=true] { background:#203552; color:#d7e8ff; cursor:default }
-#nav .w50-nav-options button[aria-pressed=false]:hover { color:#a5ceff; background:#152747 }
-#nav.w50-personal-nav button[data-a=nav] { height:46px; min-height:32px; gap:12px; margin:0 }
-#nav .w50-nav-label {
-  flex-shrink:0; height:clamp(22px,calc((100vh - 411px) / 12),42px); padding:0 12px 5px; display:flex;
-  align-items:flex-end; letter-spacing:1px; color:#8599b9; font-size:11.5px;
-}
-.compact35 #nav.w50-personal-nav button[data-a=nav] { height:32px }
 #nav button:focus-visible { outline:2px solid #629dff; outline-offset:-2px }
 .w50-preferences.modal { scroll-padding-top:60px }
 .w50-preferences.modal>.panelTop { position:sticky; top:0; z-index:1; background:var(--panel) }

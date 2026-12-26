@@ -53,7 +53,7 @@
       if(!q?.price||!q?.time)return result('当前没有这只股票的有效报价。可进个股资料核对数据来源和日期。',['profile50'],'本机 · 缺少报价',{code});
       const change=q.prev?'，较昨收 '+api().pct((q.price/q.prev-1)*100):'，缺少昨收';
       return result(`${q.name||''}（${q.code}）在 ${q.time} 的报价为 ${q.price} 元${change}。请核对报价时点和停牌状态。`,['profile50'],
-        (api().live()?'本地行情':'合成演示')+' · '+(q.quality||'时点快照'),{code:q.code});
+        (api().live()?'本地行情':'示例数据')+' · '+(q.quality||'时点快照'),{code:q.code});
     }
     if(/报告|盘后|复盘|市场怎么样|推荐理由/.test(raw)){
       const r=d.workBadge50?.close;
@@ -65,11 +65,11 @@
       return result(a?.status?`这轮虚拟账户${a.label}，已经结算 ${a.days} 个交易日。可在判断记录中区分模型提议和实际成交。`:
         '先切换联网库并检查数据、预算与发送范围。确认授权后，模型只管理独立的虚拟账户。',['cloud50'],'本机 · 模拟进度');
     }
-    const found=Workspace51.match(raw).filter(k=>k!=='tools51').slice(0,4);
+    const found=Workspace51.match(raw).slice(0,4);
     if(found.length)return result('这些工具可能用得上。\n'+found.map(k=>api().pages()[k]+' · '+(Workspace51.hints[k]||'查看详情')).join('\n'),found,'本机 · 功能目录');
     const about=Workspace51.context[ctx.page];
     return result((about?.desc||Workspace51.hints[ctx.page]||'可以查找工具、解释术语或核对本地报价。')+
-      '\n本机未能进一步理解时，可改用更具体的说法，或自行预览模型请求。',about?.keys||['tools51','manual41']);
+      '\n本机未能进一步理解时，可改用更具体的说法，或自行预览模型请求。',about?.keys||['manual41']);
   }
   function syncNative(start=false){
     if(!standalone)return;

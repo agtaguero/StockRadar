@@ -41,7 +41,7 @@ SCRIPT = r"""
     input.dispatchEvent(new Event('input', {bubbles: true}));
     input.dispatchEvent(new Event('change', {bubbles: true}));
   };
-  const nav = page => click('aside [data-v="' + page + '"]');
+  const nav=page=>{RadarUI.navigate(page);return new Promise(r=>setTimeout(r,120))};
   const act = name => click('[data-p19="' + name + '"]');
   const input = name => el('#p19Plan [name="' + name + '"]').value;
   const number = name => Number(input(name));
@@ -59,7 +59,6 @@ SCRIPT = r"""
     }
   };
   try {
-    await click('#nav [data-a=allPages41]');
     await nav('plan19');
     await until('#p19Lookup');
     await shot('start');

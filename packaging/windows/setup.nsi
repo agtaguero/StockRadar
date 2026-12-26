@@ -31,7 +31,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\StockRadar.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "打开观潮"
-!define MUI_FINISHPAGE_TEXT "已创建开始菜单和桌面快捷方式。$\r$\n$\r$\n首次使用可先看模拟行情。按 F1 打开内置手册。换电脑时请通过「安全与偏好」导出和恢复加密迁移包。"
+!define MUI_FINISHPAGE_TEXT "已创建开始菜单和桌面快捷方式。$\r$\n$\r$\n首次使用可先看示例数据。按 F1 打开内置手册。换电脑时请通过「安全与偏好」导出和恢复加密迁移包。"
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "将移除当前用户的观潮程序和快捷方式。$\r$\n$\r$\n自选、账本、密码保护、备份和行情库保留在 %LOCALAPPDATA%\StockRadar。"
 !insertmacro MUI_UNPAGE_CONFIRM

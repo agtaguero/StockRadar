@@ -1045,7 +1045,7 @@ class Bridge(QObject):
             if op in OPERATIONS:
                 return encode(self.services.request(op, x))
             if op == "refresh" and core.mode == "demo":
-                return encode(dict(message="演示行情固定在模拟收盘日，切换到联网行情可获取新数据"))
+                return encode(dict(message="示例数据固定在模拟收盘日，切换到联网行情可获取新数据"))
             if op in ("refresh", "market", "scan", "load"):
                 self.launch("detail" if op == "load" else op, x.get("code"))
                 return encode(dict(jobs=list(self.jobs)))
