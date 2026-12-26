@@ -22,7 +22,12 @@ for(const mode of ['demo','live']){
    RadarUI.navigate(k);await delay(140);
    if(q('main .studio'))await ready(k);
    await until(()=>visible().trim().length>0,route);
-   check(q('#title').textContent===title,route+' title');
+   const embedded=k==='cockpit35';
+   check(q('#title').textContent===(embedded?RadarUI.pages().home:title),route+' title');
+   if(embedded){
+     check(RadarUI.here()==='home'&&q('#tasks65 #cockpit35View')?.getClientRects().length,
+       route+' tasks are visible in today');
+   }
    check(!q('main .sr-alert')?.innerText,route+' alert '+q('main .sr-alert')?.innerText);
    check(!/undefined|NaN|\[object Object\]/.test(visible()),route+' invalid value');
    for(const el of all('main,#main>.stack,.studio,.sr-body,.sr-block,.sr-line,#shell>header,aside,#local,#nav')){
