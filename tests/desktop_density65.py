@@ -83,6 +83,20 @@ for (const k of ['short','swing','long']){
   await until(()=>at(k,1)===document.activeElement,'return to same row');
   check(!q('.w50-candidate'),'closed detail');
 }
+// On a slower renderer the reader can focus the score before the first paint.
+// A pending scroll request must not steal that focus or move the reading point.
+const originalFrame=window.requestAnimationFrame,delayed=[];
+window.requestAnimationFrame=callback=>delayed.push(callback);
+try{
+  at('long',2).click();
+  await until(()=>q('.w50-candidate details summary')&&delayed.length,'new card before paint');
+}finally{window.requestAnimationFrame=originalFrame;}
+const proof=q('.w50-candidate details summary');
+proof.click();proof.focus({preventScroll:true});proof.scrollIntoView({block:'center'});
+const position=proof.getBoundingClientRect().top;
+for(const callback of delayed)callback(performance.now());
+check(document.activeElement===proof,'late frame never takes focus from evidence');
+check(Math.abs(proof.getBoundingClientRect().top-position)<3,'late frame keeps reading location');
 await open('market50');
 const marketRows=()=>all('#marketRows50 tbody tr');
 check(marketRows().length>=6,'loaded several quotes');

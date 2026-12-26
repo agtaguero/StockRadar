@@ -266,10 +266,14 @@
       ${head}${Assessment64.badge(s,k)}
       <div class="w50-picks">${list||empty('暂无符合条件的'+options[k]+'标的。'+emptyText[k])}</div></section>`;
   }
-  function locate(id,position='start'){
+  function locate(s,id,position='start'){
+    const root=document.getElementById('ideas50View'),seq=s.seq;
     requestAnimationFrame(()=>{
       const el=document.getElementById(id);
-      if(!el)return;
+      // A user may already have tabbed into the new card or opened another
+      // panel before this paint. Only place focus on an untouched result.
+      if(!el||!root?.isConnected||!root.contains(el)||s.seq!==seq||
+        document.activeElement!==document.body||document.querySelector('#overlay > *'))return;
       el.focus({preventScroll:true});
       el.scrollIntoView({block:position,inline:'nearest'});
     });
@@ -437,7 +441,7 @@
           if(!same){s.audit58=null;s.period='';s.pages.history=0;}
           s.horizon=k;s.inspect65=true;s.selected65=a==='ideaJump'?v:'';
           if(!same)await IdeaTape50.select(s,true);
-          locate(s.selected65?'ideaCard-'+v:'ideaGroup-'+k);
+          locate(s,s.selected65?'ideaCard-'+v:'ideaGroup-'+k);
           return;
         }
         if(a==='ideaBack'||a==='close65'){
@@ -445,8 +449,8 @@
           if(a==='close65'){
             s.inspect65=false;s.audit58=null;
             IdeaTape50.detach();
-            locate('ideaHeading-'+s.horizon,'center');
-          }else locate(`ideaJump-${s.horizon}-${v}`,'center');
+            locate(s,'ideaHeading-'+s.horizon,'center');
+          }else locate(s,`ideaJump-${s.horizon}-${v}`,'center');
           return;
         }
         s.actionNote='';
