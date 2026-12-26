@@ -39,6 +39,7 @@ const show=async()=>{await act('open64','short');await until(()=>q('.audit64'),'
 check(q('[data-do=open64]'),'inspect the recommendation next to its list');
 await show();
 check(q('form[data-submit=start64]')&&!q('.results64'),'nothing runs by default');
+await until(()=>document.activeElement===q('.audit64 h2'),'announce the scorecard title');
 check(!visible().includes('胜率')&&visible().includes('示例数据'),'illustrative only');
 await click('.costs64 summary');
 enter('commissionBps','3.2');
@@ -51,6 +52,7 @@ check(q('.results64').innerText.includes('历史表现'),'keep caution visible')
 await shot('summary');
 await act('term64','30');
 check(q('.limits64')?.innerText.includes('621')&&visible().includes('20 段'),'thirty-day range is too short');
+await until(()=>document.activeElement===q('[data-do=term64][aria-pressed=true]'),'focus follows holding period');
 await click('.options64 summary');
 await click('.costs64 summary');
 enter('days','121');
@@ -67,8 +69,11 @@ check(sold.innerText.includes('净盈亏'),'trade details');
 await shot('day');
 await act('return64');
 await until(()=>q('[data-do=open64][data-value=short]')?.innerText.includes('3 日'),'badge after finish');
+await until(()=>document.activeElement===q('[data-do=open64][data-value=short]'),'back to original short badge');
 const labels=()=>q('[data-do=open64][data-value=short]').innerText;
 const verdict=labels();
+const spoken=q('[data-do=open64][data-value=short]').getAttribute('aria-label');
+check(spoken.includes('示例检验')&&spoken.includes('短线')&&spoken.includes('证据不足')&&spoken.includes('天'),'announced source, horizon and evidence');
 check(all('.ideas65 .w50-pick').length===15,'all horizons with results');
 for(const el of all('.ideas65 .w50-pick,.score64')){
   check(el.getBoundingClientRect().bottom<=q('main').getBoundingClientRect().bottom+1,'all outcomes and lists on first screen');
@@ -77,7 +82,11 @@ for(const el of all('.ideas65 .w50-pick,.score64')){
 await shot('badges');
 await act('open64','long');
 check(q('[data-do=source64][data-value=published]').classList.contains('on'),'long requires published lists');
+await act('source64','replay');
+await until(()=>document.activeElement===q('[data-do=source64][data-value=replay]'),'keyboard on active source');
+await act('term64','10');
 await act('return64');
+await until(()=>document.activeElement===q('[data-do=open64][data-value=long]'),'changed source and term still return to long');
 check(labels()===verdict,'empty long report does not conceal short verdicts');
 await open('review50');await open('ideas50');
 await show();

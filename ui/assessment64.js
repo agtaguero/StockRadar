@@ -26,14 +26,16 @@
     const labels=rows?rows.map(p=>`<span class="${tone(p.verdict)}">${p.h} 日 · ${e(p.verdict)} <small>${size(p.n)} 天</small></span>`).join(''):
       `<span class="few64">${terms[k].join(" / ")} 日 · 证据不足 <small>0 天</small></span>`;
     const caption=s.test64?.running&&s.test64.mode===mode?'检验中':!r?'检验表现':r.basis==='demo'?'示例检验':modes[mode];
+    const spoken=rows?rows.map(t=>`持有 ${t.h} 日，${t.verdict}，${size(t.n)} 天`).join('。'):
+      terms[k].join('、')+' 日，证据不足，0 天';
     return `<button type="button" data-do="open64" data-value="${k}" class="score64"
-      aria-label="${kinds[k]}检验表现" title="天数为可比较的信号日，点开查看依据">
+      aria-label="${kinds[k]}${caption}。${e(spoken)}" title="天数为可比较的信号日，点开查看依据">
       <b>${caption} ${api().icon('right',13)}</b>${labels}</button>`;
   }
-  function panel(s,k,mode){
+  function panel(s,k,mode,origin=k){
     const saved=s.test64.reports[mode];
     const draft={days:saved?.sessions||250,basis:saved?.options?.basis||'auto',end:saved?.options?.end||'',...(saved?.costs||s.test64.defaults)};
-    return {mode,h:terms[k][0],draft,openFees:false,openOptions:false};
+    return {mode,h:terms[k][0],origin,draft,openFees:false,openOptions:false};
   }
   const costText=c=>Object.entries(fees).map(([key,label])=>label.split(' · ')[0]+' '+c[key]+(key==='minCommission'?' 元':' 基点')).join('，');
   const help=()=>`<details class="how64"><summary>费用、成交与判断方法</summary>
@@ -144,7 +146,7 @@
     const formBody=controls(s);
     const options=report(s)&&!a.running?
       `<details class="options64" ${p.openOptions?'open':''}><summary>调整范围与费用，重新检验</summary>${formBody}</details>`:formBody;
-    return `<div class="stack audit64">${block('',line('<h2>检验每日推荐</h2>'+tabs('source64',modes,p.mode),btn('return64','返回名单'))+
+    return `<div class="stack audit64">${block('',line('<h2 id="auditHeading64" tabindex="-1">检验每日推荐</h2>'+tabs('source64',modes,p.mode),btn('return64','返回名单'))+
       (report(s)?'':note(p.mode==='published'?'只检验次日开盘前保存的真实名单。长线 120、250 日仅供跟踪，单次范围不足以判断领先或落后。':'用收盘时的资料检验短线和波段。长线依赖当时的财报，不做历史回放。'))+
       (!report(s)&&a.demo?note('示例数据 · 只用于练习，未接入真实市场。'):'')+options+
       (a.notice?warn(a.notice):'')+(a.note&&!a.running&&a.mode===p.mode?note(a.note):''),'','w50')}${results(s)}</div>`;
@@ -154,12 +156,15 @@
     s.panel64=null;
     s.compare64=s.test64.reports.replay?'replay':s.test64.reports.published?'published':'replay';
   }
-  async function action(s,a,v){
+  async function action(s,a,v,locate){
     const p=s.panel64;
+    const focusChoice=(action,value)=>locate(s,root=>root.querySelector(
+      `[data-do="${action}"][data-value="${CSS.escape(String(value))}"]`),'nearest');
     if(a==='open64'){
       IdeaTape50.detach();
       s.panel64=panel(s,v,category(s,v));
       document.getElementById('main').scrollTop=0;
+      locate(s,'auditHeading64','nearest');
       return;
     }
     if(a==='return64'){
@@ -167,13 +172,15 @@
       s.panel64=null;
       IdeaTape50.select(s);
       document.getElementById('main').scrollTop=0;
+      focusChoice('open64',p.origin);
       return;
     }
     if(a==='source64'){
-      s.panel64=panel(s,v==='replay'&&p.h>30?'short':kindOf(p.h),v);
+      s.panel64=panel(s,v==='replay'&&p.h>30?'short':kindOf(p.h),v,p.origin);
+      focusChoice('source64',v);
       return;
     }
-    if(a==='term64'){p.h=Number(v);p.detail=null;return;}
+    if(a==='term64'){p.h=Number(v);p.detail=null;focusChoice('term64',v);return;}
     if(a==='days64'){
       if(Number(v)<0){p.detail=null;return;}
       const x={mode:p.mode,id:report(s).id,h:p.h,page:Number(v)};

@@ -269,11 +269,12 @@
   function locate(s,id,position='start'){
     const root=document.getElementById('ideas50View'),seq=s.seq;
     requestAnimationFrame(()=>{
-      const el=document.getElementById(id);
       // A user may already have tabbed into the new card or opened another
       // panel before this paint. Only place focus on an untouched result.
-      if(!el||!root?.isConnected||!root.contains(el)||s.seq!==seq||
+      if(!root?.isConnected||s.seq!==seq||
         document.activeElement!==document.body||document.querySelector('#overlay > *'))return;
+      const el=typeof id==='function'?id(root):document.getElementById(id);
+      if(!el||!root.contains(el))return;
       el.focus({preventScroll:true});
       el.scrollIntoView({block:position,inline:'nearest'});
     });
@@ -431,7 +432,7 @@
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v,el){
-        if(isIdeas&&a.endsWith('64'))return Assessment64.action(s,a,v);
+        if(isIdeas&&a.endsWith('64'))return Assessment64.action(s,a,v,locate);
         if(!isIdeas&&a==='detail59')return Study59.read(s,v);
         if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return Evidence58.action(s,a,v);
         if(a==='new58'){s.audit58=null;s.selected65='';return fetchReport(s);}
