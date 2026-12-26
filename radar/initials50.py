@@ -65,16 +65,29 @@ def _load():
     return {}, 0
 
 
-def letters(name):
-    """Preserve case, non-Han characters and exchange prefixes exactly as before."""
-    if not name or name.isascii():
-        return name
+def _ensure():
     global _data
     if _data is None:
         with _lock:
             if _data is None:
                 _data = _load()
-    table, width = _data
+    return _data
+
+
+def warm():
+    """Best effort on opening an old library. Only static dictionary data crosses threads."""
+    if _data is None and not _lock.locked():
+        try:
+            threading.Thread(target=_ensure, name="initials50", daemon=True).start()
+        except (RuntimeError, OSError):
+            pass  # letters() can still load the dictionary on demand.
+
+
+def letters(name):
+    """Preserve case, non-Han characters and exchange prefixes exactly as before."""
+    if not name or name.isascii():
+        return name
+    table, width = _ensure()
     if not width:
         from pypinyin import Style, lazy_pinyin
 

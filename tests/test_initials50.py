@@ -4,6 +4,7 @@ import gc
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -51,6 +52,40 @@ class Initials(unittest.TestCase):
             reference = "".join(lazy_pinyin(name, style=Style.FIRST_LETTER))
             self.assertEqual(initials50.letters(name), reference, name)
         self.assertEqual(market50.initials("平安银行"), "PAYH")
+
+    def test_warm_never_waits_for_a_first_load_or_reads_a_second_copy(self):
+        started = threading.Event()
+        release = threading.Event()
+        loaded = threading.Event()
+        load = initials50._load
+
+        def hold():
+            started.set()
+            self.assertTrue(release.wait(8))
+            result = load()
+            loaded.set()
+            return result
+
+        with patch.object(initials50, "_load", side_effect=hold) as trigger:
+            try:
+                initials50.warm()
+                self.assertTrue(started.wait(4))
+                initials50.warm()
+                self.assertFalse(loaded.is_set())
+            finally:
+                release.set()
+                with initials50._lock:
+                    pass
+            self.assertTrue(loaded.is_set())
+            self.assertEqual(initials50.letters("重庆银行"), "cqyh")
+            initials50.warm()
+            trigger.assert_called_once_with()
+
+    def test_no_background_thread_still_resolves_pinyin_on_demand(self):
+        with patch.object(threading.Thread, "start", side_effect=RuntimeError("busy")):
+            initials50.warm()
+            self.assertIsNone(initials50._data)
+            self.assertEqual(initials50.letters("重庆钢铁"), "cqgt")
 
     def test_concurrent_first_use_reads_flat_table_once(self):
         with (

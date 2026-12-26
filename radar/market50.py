@@ -526,7 +526,11 @@ def entry(name, q, initial=None, *, profile=None):
         label = "\n".join((label, alias, normal(profile.get("full"))))
     # Unit checks depend only on this snapshot. Run them in the indexing worker, not on every keystroke.
     wrong_unit = change is not None and volume50.unit_conflict(q)
-    return (name, label, initial or initials(name).replace(" ", ""), q, change, wrong_unit)
+    # Directory workers build complete indexes. An explicit empty local hint defers
+    # pronunciation until a search can actually use it.
+    if initial is None:
+        initial = initials(name).replace(" ", "")
+    return (name, label, initial, q, change, wrong_unit)
 
 
 def page(indexed, x, t, *, latest, demo=False):
@@ -560,9 +564,21 @@ def page(indexed, x, t, *, latest, demo=False):
     # Sort existing code strings. Thousands of short-lived row tuples on each keypress
     # could trigger a full cyclic collection on the UI thread after loading a large directory.
     ranks = {}
-    for code, (_, label, initial, q, change, wrong_unit) in indexed.items():
-        if term and not (term in code or term in label or term in initial):
-            continue
+    digits = term.isascii() and term.isdecimal()
+    han = bool(term) and all("\u4e00" <= c <= "\u9fff" for c in term)
+    for code, (name, label, initial, q, change, wrong_unit) in indexed.items():
+        if term and term not in code and term not in label:
+            if not initial:
+                # Pinyin emits letters, never digits or new Han characters. Preserve
+                # the old match for e.g. '12' in a mixed name containing '1 2'.
+                if digits:
+                    initial = name.replace(" ", "")
+                elif han and term not in name.replace(" ", ""):
+                    continue
+                else:
+                    initial = initials(name).replace(" ", "")
+            if term not in initial:
+                continue
         has = change is not None
         if (
             side == "unknown"

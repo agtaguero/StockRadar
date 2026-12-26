@@ -30,6 +30,86 @@ class Visible(unittest.TestCase):
         self.d.request("watchQuotes50", dict(codes=codes, detail=full))
         self.d.poll(self.now)
 
+    def test_local_rows_open_sort_and_filter_without_loading_the_dictionary(self):
+        self.core.q = {
+            S: quote(S, name="贵州茅台"),
+            P: quote(P, name="平安银行"),
+            "600010": quote("600010", name="测试1 2"),
+            "600012": quote("600012", name="预存缩写", initials="別名799"),
+        }
+
+        def codes(**params):
+            return [r["code"] for r in self.d.request("market50", params)["rows"]]
+
+        with patch.object(market50, "initials", side_effect=AssertionError("cold pinyin on UI")):
+            self.assertEqual(codes(by="code"), sorted(self.core.q))
+            self.assertEqual(codes(by="pct", order="asc", page=2), sorted(self.core.q))
+            self.assertEqual(codes(term="０００００１"), [P])
+            self.assertEqual(codes(term="799"), ["600012"])
+            self.assertEqual(codes(term="12", by="code"), ["600010", "600012"])
+            self.assertEqual(codes(term="贵州"), [S])
+            self.assertEqual(codes(term="银行"), [P])
+
+    def test_opening_legacy_quotes_requests_only_the_dictionary_once(self):
+        self.core.q = {P: quote(P, name="平安银行", initials="PAYH")}
+        with patch.object(market50.initials50, "warm") as warm:
+            self.d.detach()
+            self.d.attach()
+            warm.assert_not_called()
+            self.core.q[S] = quote(S, name="贵州茅台")
+            self.d.detach()
+            self.d.attach()
+            self.d.attach()
+            self.d.request("market50", dict(term="60"))
+            self.d.request("market50", dict(term="601"))
+            warm.assert_called_once_with()
+
+    def test_local_search_matches_eager_index_with_hints_and_replaced_quotes(self):
+        self.core.q = {
+            S: quote(S, name="重庆钢铁"),
+            P: quote(P, name="平安银行"),
+            "600010": quote("600010", name="*ST示例 B"),
+            "600012": quote("600012", name="预存缩写", initials="  Mixed6 "),
+            "600014": quote("600014", name="Ａ12中 国"),
+        }
+
+        def check_terms():
+            eager = {
+                c: market50.entry(q["name"], q, market50.normal(q.get("initials")) or None)
+                for c, q in self.core.q.items()
+            }
+            for term in (
+                "",
+                "cqgt",
+                "PAYH",
+                "平安",
+                "银行",
+                "6000",
+                "12",
+                "６",
+                "stslb",
+                "中国",
+                "Ａ12中",
+                "mixed6",
+                "YCSX",
+                "ZZ",
+                "重庆",
+                "*ST",
+                "贵州",
+                "gzmt",
+            ):
+                with self.subTest(term=term):
+                    query = dict(term=term, by="code")
+                    expected = market50.page(eager, query, self.now, latest=self.core.q.get)
+                    got = self.d.request("market50", query)
+                    self.assertEqual(
+                        [r["code"] for r in got["rows"]], [r["code"] for r in expected["rows"]]
+                    )
+
+        check_terms()
+        self.core.q[S] = quote(S, name="贵州茅台")
+        check_terms()
+
     def test_snapshot_ranks_and_personal_scope(self):
         self.start()
         self.now += timedelta(seconds=5)

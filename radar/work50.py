@@ -15,6 +15,7 @@ from . import (
     finance28,
     funds28,
     ideas50,
+    initials50,
     liveflow50,
     market50,
     personal50,
@@ -248,6 +249,8 @@ class Desk:
         ).fetchone():
             path = self.path
             self._run(CACHE, "正在打开上次行情", lambda token, post: _cached(path, token, post))
+        elif any(q.get("name") and not q.get("initials") for q in self.b.core.q.values()):
+            initials50.warm()
 
     def detach(self):
         self.pool_check = None
