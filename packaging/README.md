@@ -212,6 +212,13 @@ python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/6.6.0/StockRadar-6.6
 
 从 6.0.6 起，工作流同时在 Windows 上用 `tests/windows_suite45.py --source` 运行共享的离线测试，源码来自当前提交，依赖取自 `packaging/windows/lock.json`，不代替发行包的安装检查。
 
+6.6.0 交付时补入两项持续检查。Linux 的 `desktop` 任务使用 Qt 离屏窗口，GitHub 托管的全量 Windows 源码套件通过后另外打开原生窗口。两端在新进程中各运行以下两个脚本，窗口为 1366×768，使用临时资料库。
+
+- `tests/daily_performance65.py` 设置 `SR_DAILY_ROUNDS=20`。三次预热后连续测 20 轮，记录打开推荐、复盘、行情和切换量价、估值列的布局时间和下一帧回调时间。
+- `tests/window_scale64.py --quick --trace` 在 320 只、64 日的检验过程中录入，检查焦点、行选择、勾选、取消和结果持久化。用 `--short` 代替 `--quick` 可检查 5,000 只、64 日。两者都去掉则测 5,000 只、250 日。
+
+断言只检查行为和结果，执行超时会报错。不同运行器的速度不能直接横比。Windows 指定单测和安装包内的测试不附加这两项源码检查。手动运行需使用开发环境，并让源码根目录在 Python 导入路径中。
+
 工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。离线回归可以在完整克隆中执行，需保留 v4.1.0、v5.0.3、v6.0.0、v6.0.2、v6.0.5、v6.0.6、v6.1.0、v6.2.0 和 v6.3.0 标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
 
 ```sh

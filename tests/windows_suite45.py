@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,26 @@ def full_temporary_path():
     folder = str(Path(tempfile.gettempdir()).resolve())
     os.environ.update(TEMP=folder, TMP=folder)
     tempfile.tempdir = folder
+
+
+def desktop_samples(base):
+    """Use separate native windows after the hosted source suite, never in an installed app."""
+    env = dict(os.environ, SR_TEST_WIDTH="1366", SR_TEST_HEIGHT="768", SR_DAILY_ROUNDS="20")
+    # The unit tests use offscreen Qt. Measure the hosted Windows desktop separately.
+    env["QT_QPA_PLATFORM"] = "windows"
+    env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)
+    for script, flags in (
+        ("daily_performance65.py", ()),
+        ("window_scale64.py", ("--quick", "--trace")),
+    ):
+        print("Windows desktop", script, *flags, flush=True)
+        subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", base / script, *flags],
+            env=env,
+            cwd=base.parent,
+            timeout=210,
+            check=True,
+        )
 
 
 def run():
@@ -72,7 +93,16 @@ def run():
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         if not Path(radar.__file__).resolve().is_relative_to(app):
             raise RuntimeError("加载的不是发行包中的 radar")
-        return int(not result.wasSuccessful())
+        if not result.wasSuccessful():
+            return 1
+        if (
+            source
+            and not args.tests
+            and os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+        ):
+            desktop_samples(base)
+        return 0
 
 
 if __name__ == "__main__":
