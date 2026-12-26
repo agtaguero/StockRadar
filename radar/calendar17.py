@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tempfile
+import time
 from datetime import date
 from html.parser import HTMLParser
 from http.client import HTTPException
@@ -287,7 +288,7 @@ def apply_draft(home, proposal):
     if withdrawing and (not manual or year != max(manual)):
         raise ValueError("请先撤回最后一个手动年度")
     try:
-        _save(target, value)
+        _save(target, value, expected)
     except OSError:
         raise ValueError("无法保存日历，请检查本地存储") from None
     if withdrawing:
@@ -351,7 +352,28 @@ class Watcher:
         return True
 
 
-def _save(target, value):
+class _CalendarChanged(ValueError):
+    """The file is newer than the preview or the pending SSE request."""
+
+
+def _publish(staging, target, expected, background):
+    # A Windows reader can deny delete sharing while the data center refreshes.
+    # Retry only the atomic replace, only on the SSE worker. Never unlink the old file.
+    delays = (0, 0.01, 0.02, 0.04, 0.08, 0.10) if background else (0,)
+    for attempt, delay in enumerate(delays, 1):
+        if delay:
+            time.sleep(delay)
+        if _stamp(target) != expected:
+            raise _CalendarChanged("日历已变化，请重新校验日期")
+        try:
+            os.replace(staging, target)
+            return
+        except OSError as exc:
+            if attempt == len(delays) or getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+
+
+def _save(target, value, expected, *, background=False):
     blob = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
     _require(len(blob) <= 2 * _MAX_BYTES)
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
@@ -361,7 +383,7 @@ def _save(target, value):
             temp.flush()
             os.fsync(temp.fileno())
             temp.close()
-            os.replace(staging, target)
+            _publish(staging, target, expected, background)
         finally:
             staging.unlink(missing_ok=True)
 
@@ -377,6 +399,11 @@ def update(home) -> str:
     )
     if year > timing.now().year + 1:
         return f"已核验至 {year - 1} 年，{year} 年暂按周一至周五推算。"
+    target = _cache(home, year)
+    try:
+        expected = _stamp(target)
+    except (OSError, ValueError):
+        return "无法读取年度日历，请检查本地存储。" + unchanged
     try:
         path = _find(year, _fetch(_INDEX))
         if not path:
@@ -397,7 +424,9 @@ def update(home) -> str:
             )
             changes = holidays66.changes(old, periods)
             note = "已替换手动日历。" + ("。".join(changes) if changes else "休市区间一致。")
-        _save(_cache(home, year), entry)
+        _save(target, entry, expected, background=True)
+    except _CalendarChanged:
+        return f"{year} 年日历已变化，保留本地改动。请重新核验。"
     except (OSError, ValueError):
         return "无法保存年度休市公告，请检查本地存储。" + unchanged
     return f"已核验并保存上交所 {year} 年度休市安排，共 {len(periods)} 段。" + note

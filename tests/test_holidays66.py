@@ -1,6 +1,7 @@
 """Exercise provisional schedules with real published SSE periods and no live requests."""
 
 import json
+import os
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -164,6 +165,110 @@ class Manual(unittest.TestCase):
         self.assertTrue(watcher.refresh())
         self.assertFalse(trading.verified(date(2026, 2, 23)))
         self.assertFalse(sentinel34.interval(datetime(2026, 2, 23, 10), 5, 0))
+
+    def test_official_notice_can_replace_calendar_open_for_reading(self):
+        self.confirm(self.preview(workers=True))
+        real_replace = os.replace
+        original = self.path.read_bytes()
+        directory = set(self.home.iterdir())
+        attempts = []
+
+        def replace(stage, target):
+            attempts.append(stage)
+            try:
+                return real_replace(stage, target)
+            finally:
+                # CPython's Windows file descriptor does not share delete access.
+                # Hold it through exactly one real atomic replace, no timing guesses.
+                reader.close()
+
+        with (
+            self.path.open("rb") as reader,
+            patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
+            patch.object(calendar17.os, "replace", side_effect=replace),
+        ):
+            self.assertEqual(reader.read(), original)
+            self.assertIn("已替换", calendar17.update(self.home))
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(len(set(attempts)), 1)
+        self.assertEqual(set(self.home.iterdir()), directory)
+        self.assertTrue(calendar17._entry(self.home, 2026)["replacedManual"]["workers"])
+        self.assertEqual(self.detail()["choices"][0]["year"], 2027)
+
+    @staticmethod
+    def _windows_error(code):
+        error = PermissionError("calendar busy")
+        error.winerror = code
+        return error
+
+    def test_only_transient_windows_errors_retry_in_background_and_stop(self):
+        self.confirm(self.preview(workers=True))
+        original = self.path.read_bytes()
+        directory = set(self.home.iterdir())
+        for code in (5, 32, 33, 112, None):
+            with (
+                self.subTest(code=code),
+                patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
+                patch.object(calendar17.os, "replace", side_effect=self._windows_error(code)) as replace,
+                patch("time.sleep") as pause,
+            ):
+                text = calendar17.update(self.home)
+                self.assertIn("无法保存", text)
+                self.assertIn("手动", text)
+                self.assertEqual(fetch.call_count, 2)
+                if code in (5, 32, 33):
+                    self.assertGreater(pause.call_count, 0)
+                    self.assertLessEqual(sum(c.args[0] for c in pause.call_args_list), 0.25)
+                else:
+                    pause.assert_not_called()
+                self.assertEqual(replace.call_count, 1 + pause.call_count)
+                self.assertEqual(self.path.read_bytes(), original)
+                self.assertEqual(set(self.home.iterdir()), directory)
+        for withdraw in (False, True):
+            draft = self.preview(withdraw=withdraw)
+            with (
+                patch.object(calendar17.os, "replace", side_effect=self._windows_error(5)) as replace,
+                patch("time.sleep") as pause,
+                self.assertRaisesRegex(ValueError, "无法保存"),
+            ):
+                self.confirm(draft)
+            pause.assert_not_called()
+            self.assertEqual(replace.call_count, 1)
+            self.assertEqual(self.path.read_bytes(), original)
+
+    def test_changed_calendar_during_wait_is_preserved(self):
+        self.confirm(self.preview(workers=True))
+        directory = set(self.home.iterdir())
+        manual = json.loads(self.path.read_bytes())
+        self.assertTrue(manual["workers"])
+        newer = json.dumps(dict(manual, workers=False)).encode()
+        with (
+            patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]),
+            patch.object(calendar17.os, "replace", side_effect=self._windows_error(32)) as replace,
+            patch("time.sleep", side_effect=lambda _: self.path.write_bytes(newer)),
+        ):
+            self.assertIn("已变化", calendar17.update(self.home))
+        self.assertEqual(replace.call_count, 1)
+        self.assertEqual(self.path.read_bytes(), newer)
+        self.assertEqual(set(self.home.iterdir()), directory)
+        self.assertFalse(self.detail()["choices"][0]["workers"])
+
+    def test_calendar_changes_while_downloading_do_not_overwrite_revised_dates(self):
+        self.confirm(self.preview())
+        manual = json.loads(self.path.read_bytes())
+        self.assertEqual(manual["periods"][1]["end"], "02-23")
+        manual["periods"][1]["end"] = "02-22"
+        revision = json.dumps(manual).encode()
+
+        def fetch(path):
+            if path == calendar17._INDEX:
+                return INDEX
+            self.path.write_bytes(revision)
+            return ARTICLE
+
+        with patch.object(calendar17, "_fetch", side_effect=fetch):
+            self.assertIn("已变化", calendar17.update(self.home))
+        self.assertEqual(self.path.read_bytes(), revision)
 
     def test_corrupt_input_invalidates_following_years_and_rechecks_official_first(self):
         self.confirm(self.preview())
