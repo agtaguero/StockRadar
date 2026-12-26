@@ -29,6 +29,7 @@ from radar import (
     factors15,
     facts41,
     feeds,
+    filepicker66,
     frames50,
     host45,
     lab16,
@@ -844,20 +845,16 @@ class Bridge(QObject):
                 key = x.get("id")
                 report = report50.report(owner.db, key) if cloud else owner.report(key, True)
                 prefix = f"云端模拟-第{key}轮" if cloud else "模拟复盘"
-                path, _ = QFileDialog.getSaveFileName(
-                    self.window,
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
                     "导出虚拟账户与策略复盘",
-                    f"StockRadar-{prefix}-{report['day']}.md",
                     "Markdown (*.md)",
+                    suggest=f"StockRadar-{prefix}-{report['day']}.md",
+                    append=".md",
+                    current=lambda: self.plus.desks[desk] is owner,
+                    changed=filepicker66.LOCKED,
                 )
-                if not path:
-                    return encode(dict(cancelled=True))
-                if not Path(path).suffix:
-                    path += ".md"
-                    if Path(path).exists():
-                        raise ValueError("同名文件已存在，请另选名称")
-                if self.plus.desks[desk] is not owner or getattr(guard, "locked", False) is True:
-                    raise ValueError("当前行情库或锁定状态已变化")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="已导出本轮复盘与逐笔记录"))
             if op == "exportResearch29":
@@ -865,49 +862,50 @@ class Bridge(QObject):
                 report = owner.report
                 if not report:
                     raise ValueError("请先生成报告")
-                path, _ = QFileDialog.getSaveFileName(
-                    self.window,
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
                     "导出投研报告",
-                    f"StockRadar-投研-{now():%Y%m%d-%H%M%S}.md",
                     "Markdown (*.md)",
+                    suggest=f"StockRadar-投研-{now():%Y%m%d-%H%M%S}.md",
+                    append=".md",
+                    current=lambda: self.plus.desks[assistant29] is owner and report is owner.report,
+                    changed="报告已变化，请重新选择",
                 )
-                if not path:
-                    return encode(dict(cancelled=True))
-                if not Path(path).suffix:
-                    path += ".md"
-                    if Path(path).exists():
-                        raise ValueError("同名文件已存在，请另选名称")
-                if self.plus.desks[assistant29] is not owner or report is not owner.report:
-                    raise ValueError("报告已变化，请重新选择")
                 assistant29.write_file(core.home, path, report)
                 return encode(dict(message="报告与依据已导出"))
             if op == "fileFacts41":
                 desk = self.plus.desks[facts41]
-                path, _ = QFileDialog.getOpenFileName(
-                    self.window, "预览证券沿革文件", "", "证券沿革 (*.csv)"
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
+                    "预览证券沿革文件",
+                    "证券沿革 (*.csv)",
+                    current=lambda: self.plus.desks[facts41] is desk,
+                    changed=filepicker66.DESK_CHANGED,
                 )
-                if not path:
-                    return encode(dict(cancelled=True))
-                if self.plus.desks[facts41] is not desk:
-                    raise ValueError("已切换行情，请重新选择")
                 return encode(desk.stage_csv(path))
             if op == "file39":
                 desk = self.plus.desks[lab39]
-                path, _ = QFileDialog.getOpenFileName(self.window, "预览分钟数据", "", "分钟线 (*.csv)")
-                if not path:
-                    return encode(dict(cancelled=True))
-                if self.plus.desks[lab39] is not desk:
-                    raise ValueError("已切换行情，请重新选择")
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
+                    "预览分钟数据",
+                    "分钟线 (*.csv)",
+                    current=lambda: self.plus.desks[lab39] is desk,
+                    changed=filepicker66.DESK_CHANGED,
+                )
                 return encode(desk.stage_csv(path))
             if op == "file38":
                 desk = self.plus.desks[calendar38]
-                path, _ = QFileDialog.getOpenFileName(
-                    self.window, "预览事件日历", "", "事件记录 (*.csv)"
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
+                    "预览事件日历",
+                    "事件记录 (*.csv)",
+                    current=lambda: self.plus.desks[calendar38] is desk,
+                    changed=filepicker66.DESK_CHANGED,
                 )
-                if not path:
-                    return encode(dict(cancelled=True))
-                if self.plus.desks[calendar38] is not desk:
-                    raise ValueError("已切换行情，请重新选择")
                 return encode(desk.prepare(path))
             if op == "pressMaterial50":
                 from radar import press50
@@ -936,71 +934,55 @@ class Bridge(QObject):
                 return encode(dict(opened=True))
             if op in ("file37", "template37"):
                 desk = self.plus.desks[account37]
-                if op == "file37":
-                    path, _ = QFileDialog.getOpenFileName(
-                        self.window, "预览交割单", "", "本地交割单 (*.csv *.txt *.xls *.xlsx)"
-                    )
-                else:
-                    path, _ = QFileDialog.getSaveFileName(
-                        self.window, "导出合成交割单样例", "观潮-演示交割单.csv", "CSV (*.csv)"
-                    )
-                if not path:
-                    return encode(dict(cancelled=True))
-                if self.plus.desks[account37] is not desk:
-                    raise ValueError("已切换行情，请重新选择")
+                saving = op == "template37"
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
+                    "导出合成交割单样例" if saving else "预览交割单",
+                    "CSV (*.csv)" if saving else "本地交割单 (*.csv *.txt *.xls *.xlsx)",
+                    suggest="观潮-演示交割单.csv" if saving else "",
+                    current=lambda: self.plus.desks[account37] is desk,
+                    changed=filepicker66.DESK_CHANGED,
+                )
                 if op == "file37":
                     return encode(desk.read(path))
                 return encode(account37.template(core.home, path))
             if op in service27.OPERATIONS:
                 return encode(self.plus.request(op, x))
             if op in ("importFormula26", "exportFormula26", "importStrategy54", "exportStrategy54"):
-                owner = core.db
-                if op in ("importFormula26", "importStrategy54"):
-                    path, _ = QFileDialog.getOpenFileName(
-                        self.window, "导入策略模板", "", "JSON (*.json)"
-                    )
-                else:
-                    path, _ = QFileDialog.getSaveFileName(
-                        self.window,
-                        "导出策略模板",
-                        f"StockRadar-策略-{now():%Y%m%d-%H%M%S}.json",
-                        "JSON (*.json)",
-                    )
-                    if path and not Path(path).suffix:
-                        path += ".json"
-                        if Path(path).exists():
-                            raise ValueError("同名文件已存在，请另选名称")
-                if not path:
-                    return encode(dict(cancelled=True))
-                if owner is not core.db:
-                    raise ValueError("已切换行情库，请重新选择")
+                saving = op in ("exportFormula26", "exportStrategy54")
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
+                    "导出策略模板" if saving else "导入策略模板",
+                    "JSON (*.json)",
+                    suggest=f"StockRadar-策略-{now():%Y%m%d-%H%M%S}.json" if saving else "",
+                    append=".json" if saving else "",
+                )
                 return encode(service27.transfer(core, op, x, path))
             if op in service24.OPERATIONS:
                 return encode(self.workshop.request(op, x))
             if op in service20.OPERATIONS:
                 return encode(self.desk20.request(op, x))
             if op in service20.EXPORTS or op == service24.EXPORT:
-                owner = core.db
                 label, stem, ext, kind = {
                     service24.EXPORT: ("导出历史检验", "历史信号", "csv", "CSV"),
                     "exportDiary20": ("导出交易日志", "交易日志", "csv", "CSV"),
                     "exportReview20": ("导出复盘和笔记", "复盘", "md", "Markdown"),
                     "exportValidation20": ("导出验证报告", "样本外验证", "csv", "CSV"),
                 }[op]
-                path, _ = QFileDialog.getSaveFileName(
-                    self.window,
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
                     label,
-                    f"StockRadar-{stem}-{core.mode}-{now():%Y%m%d-%H%M%S}.{ext}",
                     f"{kind} (*.{ext})",
+                    suggest=f"StockRadar-{stem}-{core.mode}-{now():%Y%m%d-%H%M%S}.{ext}",
+                    append="." + ext,
+                    cancel="已取消导出",
+                    changed="行情库已切换，请重新选择内容",
+                    collision="已有同名文件，请选择另一个文件名",
+                    scope_first=True,
                 )
-                if not path:
-                    return encode(dict(message="已取消导出"))
-                if owner is not core.db:
-                    raise ValueError("行情库已切换，请重新选择内容")
-                if not Path(path).suffix:
-                    path += "." + ext
-                    if Path(path).exists():
-                        raise ValueError("已有同名文件，请选择另一个文件名")
                 if op == service24.EXPORT:
                     return encode(self.workshop.export(x, path))
                 return encode(self.desk20.export(op, x, path))
@@ -1023,16 +1005,15 @@ class Bridge(QObject):
                 return encode(result)
             if op == "export16":
                 owner = core.db
-                path, _ = QFileDialog.getSaveFileName(
-                    self.window,
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
                     "导出策略回测",
-                    f"StockRadar-{core.mode}-{now():%Y%m%d-%H%M%S}.zip",
                     "ZIP (*.zip)",
+                    suggest=f"StockRadar-{core.mode}-{now():%Y%m%d-%H%M%S}.zip",
+                    cancel="已取消",
+                    changed="行情库已切换，请重新选择报告",
                 )
-                if not path:
-                    return encode(dict(message="已取消"))
-                if owner is not core.db:
-                    raise ValueError("行情库已切换，请重新选择报告")
                 lab16.export_zip(owner.connection, x["ids"], path)
                 return encode(dict(message="回测报告已导出，包含 CSV 明细和原始 JSON"))
             if op in workbench15.OPERATIONS:
@@ -1042,9 +1023,9 @@ class Bridge(QObject):
                     raise ValueError("请先切换到联网行情")
                 if {"sweep", "quality", "rank15", "auction15"}.intersection(self.jobs):
                     raise ValueError("请在扫描或计算结束后导入竞价")
-                path, _ = QFileDialog.getOpenFileName(self.window, "导入集合竞价记录", "", "CSV (*.csv)")
-                if not path:
-                    return encode(dict(message="已取消"))
+                path = filepicker66.choose(
+                    self, QFileDialog, "导入集合竞价记录", "CSV (*.csv)", cancel="已取消"
+                )
                 count = factors15.import_auctions(core.db.connection, path)
                 core.revision15 += 1
                 return encode(dict(message=f"已写入 {count} 条竞价记录", imported=True))
@@ -1086,24 +1067,26 @@ class Bridge(QObject):
                     "replay32",
                 }.intersection(self.jobs):
                     raise ValueError("请先结束扫描或检查，再导入日线")
-                path, _ = QFileDialog.getOpenFileName(self.window, "导入不复权日线", "", "CSV (*.csv)")
-                if path:
-                    core.status = core.import_daily(path)
+                path = filepicker66.choose(
+                    self, QFileDialog, "导入不复权日线", "CSV (*.csv)", cancel=self.snapshot
+                )
+                core.status = core.import_daily(path)
                 return encode(self.snapshot())
             if op == "backup":
                 if sql41.active():
                     return encode(native41.request(self, "portable41", {}))
-                path, _ = QFileDialog.getSaveFileName(
-                    self.window,
+                path = filepicker66.choose(
+                    self,
+                    QFileDialog,
                     "导出本地备份",
-                    f"stockradar-{core.mode}-{now():%Y%m%d}.sqlite3",
                     "SQLite (*.sqlite3)",
+                    suggest=f"stockradar-{core.mode}-{now():%Y%m%d}.sqlite3",
+                    cancel="已取消",
                 )
-                if path:
-                    if Path(path).resolve().parent == core.home.resolve():
-                        raise ValueError("请选择应用数据目录以外的备份位置")
-                    maintenance.export_backup(core.home, core.mode, path)
-                return encode(dict(message="备份已保存" if path else "已取消"))
+                if Path(path).resolve().parent == core.home.resolve():
+                    raise ValueError("请选择应用数据目录以外的备份位置")
+                maintenance.export_backup(core.home, core.mode, path)
+                return encode(dict(message="备份已保存"))
             if op in ("settings", "watch") and {"sweep", "rank15"}.intersection(self.jobs):
                 if op == "settings" and any(
                     k in x and type(core.config[k])(x[k]) != core.config[k]
@@ -1134,6 +1117,8 @@ class Bridge(QObject):
             if op not in ("detail", "study"):
                 result.update(self.context())
             return encode(result)
+        except filepicker66.Cancelled as exc:
+            return encode(exc.response)
         except ValueError as exc:
             return encode(dict(error=str(exc) or "请检查输入"))
         except Exception as exc:
