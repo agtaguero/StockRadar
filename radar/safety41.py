@@ -27,6 +27,7 @@ from . import (
     sql41,
     timing,
     trading,
+    waits66,
 )
 
 VERSION = "6.5.0"
@@ -180,6 +181,7 @@ def summary(b):
         copies=maintenance.list_backups(c.home, c.mode),
         external=portable41.info(c.home),
         checks=health(c.home),
+        writeWait=waits66.snapshot(c.db.connection),
         active=sentinel34.running(c.home) or collector41.running(c.home),
         jobs=len(b.jobs),
     )
@@ -201,6 +203,7 @@ def reduced(b):
         issues=dict(counts),
         clock=clockcheck.offset(),
         errors=errorlog.recent(c.home),
+        writeWait=waits66.snapshot(c.db.connection),
         sources=[
             dict(
                 provider=i + 1,

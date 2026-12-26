@@ -114,6 +114,7 @@ class LocalHealth(unittest.TestCase):
             self.assertNotIn(v, raw)
         self.assertEqual(json.loads(raw)["issues"], {"网络与证书": 1})
         self.assertEqual(json.loads(raw)["errors"], [])
+        self.assertGreater(json.loads(raw)["writeWait"]["calls"], 0)
         assert_private(self, target)
         with self.assertRaises(ValueError):
             s.export(target, self.home, r)

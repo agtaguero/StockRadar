@@ -6,7 +6,7 @@ from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
-from . import bars32, rights42, volume50
+from . import bars32, rights42, volume50, waits66
 from . import sql41 as sqlite3
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
@@ -278,7 +278,7 @@ class StagedWrites:
 class Store:
     def __init__(self, path, *, demo=False, initialize=None):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path)
+        self._db = sqlite3.connect(path, factory=waits66.factory(sqlite3.Connection))
         self._db.row_factory = sqlite3.Row
         # Styles on the same stock/day share one bounded price window. Quotes,
         # alerts and other symbols' scans cannot change these historical prices.

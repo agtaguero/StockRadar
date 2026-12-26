@@ -1,0 +1,102 @@
+"""Bounded diagnostics for synchronous Store writes on both database drivers."""
+
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from radar import sql41, waits66
+from radar.store import Store
+
+
+class ConnectionMetrics(unittest.TestCase):
+    def test_busy_timeout_on_real_store_and_recovery(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "not-for-export.sqlite3"
+            s = Store(path)
+            try:
+                db = s.connection
+                self.assertEqual(db.execute("PRAGMA busy_timeout").fetchone()[0], 5000)
+                db.execute("PRAGMA busy_timeout=50")
+                before = waits66.snapshot(db)
+                other = sqlite3.connect(path)
+                try:
+                    other.execute("BEGIN IMMEDIATE")
+                    with self.assertRaises(sqlite3.OperationalError) as exc:
+                        s.watch("600036", "自选", "private-note")
+                    self.assertEqual(exc.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+                finally:
+                    other.close()
+                blocked = waits66.snapshot(db)
+                self.assertEqual(blocked["busyErrors"], before["busyErrors"] + 1)
+                self.assertGreater(blocked["over16"], before["over16"])
+                self.assertGreaterEqual(blocked["maxMs"], 35)
+                self.assertTrue(any(r["site"].startswith("store.py:") for r in blocked["slow"]))
+                self.assertFalse(db.in_transaction)
+                self.assertFalse(db.execute("SELECT * FROM watch").fetchall())
+                s.watch("600036", "自选", "private-note")
+                self.assertEqual(db.execute("SELECT note FROM watch").fetchone()[0], "private-note")
+                report = json.dumps(waits66.snapshot(db), ensure_ascii=False)
+                for forbidden in (
+                    str(root),
+                    "not-for-export",
+                    "600036",
+                    "自选",
+                    "private",
+                    "INSERT",
+                    "locked",
+                ):
+                    self.assertNotIn(forbidden, report)
+                self.assertGreater(waits66.snapshot(db)["calls"], blocked["calls"])
+            finally:
+                s.close()
+
+    def test_accounting_and_rollback_both_drivers(self):
+        for driver in (sql41.plain, sql41.cipher()):
+            with self.subTest(driver=driver.__name__):
+                db = driver.connect(":memory:", factory=waits66.factory(driver.Connection))
+                self.addCleanup(db.close)
+                db.execute("CREATE TABLE t(a UNIQUE)")
+                before = waits66.snapshot(db)["calls"]
+                with db:
+                    db.execute("  select 1").fetchone()
+                    db.execute("PRAGMA user_version")
+                self.assertEqual(waits66.snapshot(db)["calls"], before)
+                with patch.object(
+                    waits66, "_now", side_effect=[0, 201_000_000, 300_000_000, 316_000_000]
+                ):
+                    with db:
+                        db.executemany("insert into t values(?)", [(1,), (2,)])
+                r = waits66.snapshot(db)
+                self.assertEqual(r["calls"], before + 2)
+                self.assertEqual((r["over16"], r["over200"], r["maxMs"]), (1, 1, 201))
+                with self.assertRaises(driver.IntegrityError):
+                    with db:
+                        db.execute("INSERT INTO t VALUES(3)")
+                        db.execute("INSERT INTO t VALUES(2)")
+                self.assertEqual(db.execute("SELECT * FROM t").fetchall(), [(1,), (2,)])
+                self.assertFalse(db.in_transaction)
+                self.assertEqual(waits66.snapshot(db)["busyErrors"], 0)
+                db.executescript("BEGIN IMMEDIATE; DELETE FROM t;")
+                db.commit()
+                self.assertFalse(db.execute("SELECT * FROM t").fetchall())
+
+    def test_bounded_numeric_counters_are_independent(self):
+        metrics = waits66.Writes()
+        for i in range(5000):
+            metrics.add(16_000_000, False, lambda: self.fail("slow path on short write"))
+        for i in range(100):
+            metrics.add((101 + i) * 1_000_000, i == 0, lambda: f"store.py:{i}")
+        metrics.add(200_000_001, False, lambda: "store.py:999")
+        stats = metrics.read()
+        self.assertLessEqual(len(stats["slow"]), 12)
+        self.assertEqual(
+            (stats["calls"], stats["over16"], stats["over200"], stats["busyErrors"]), (5101, 101, 1, 1)
+        )
+        self.assertEqual(stats["slow"][0]["site"], "store.py:999")
+        stats["slow"][0]["site"] = "test mutation"
+        self.assertNotIn("mutation", json.dumps(metrics.read()))
+        self.assertEqual(waits66.Writes().read()["calls"], 0)
