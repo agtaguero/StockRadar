@@ -12,7 +12,7 @@
 
 ## 下载与安装
 
-[6.0.6 至 6.3 开发与交付顺序](docs/plan-6.3.md#relay) · [升级与数据保护](docs/UPGRADING.md)
+[6.0.6 至 6.3 开发与交付顺序](docs/plan-6.3.md#relay) · [数据与设置方案](docs/plan-6.3.md#v63) · [升级与数据保护](docs/UPGRADING.md)
 
 **Linux 安装版可在观潮内完成更新。** 从 6.0.5 起，点左下角版本号，选择「下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需终端或重启电脑。[图形安装说明](packaging/LINUX.md#update)
 
