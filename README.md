@@ -113,6 +113,7 @@
 <details>
 <summary>查看历次方案与性能实测</summary>
 
+- [6.3.1 至 6.6 改进任务书（建议，待确认）](docs/plan-6.6.md)
 - [6.0.6 至 6.3 简化计划](docs/plan-6.3.md) · [接续开发与交付](docs/plan-6.3.md#relay) · [选股、回测与模拟](docs/plan-6.3.md#v62) · [设置与数据](docs/plan-6.3.md#v63)
 - [5.1 至 6.0 界面方案](docs/plan-6.0.md) · [流畅性实测](docs/performance-6.0.md) · [Windows 个股切换与高分屏 K 线](docs/performance-6.0.md#perf601) · [分时图优化](docs/performance-6.0.md#perf602)
 - [五日模拟与收盘复盘](docs/plan-5.0.md) · [中文输入与股票选择](docs/plan-4.7.1.md) · [本地自动模拟交易](docs/plan-4.7.md) · [盘前行情](docs/plan-4.6.1.md)
