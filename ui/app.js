@@ -458,7 +458,7 @@
   }
 
   function navigate(k,params={},mark=null) {
-    if(changingMode)return;
+    if(!D||changingMode)return;
     if(k==='collector41'&&params?.tab==='settings')k='schedule31';
     if(k==='tools51')return window.openFinder35();
     const back=DeskReturn50.visit(page,k,D.mode,mark);
@@ -1196,6 +1196,7 @@
 
   let queryDelay;
   function search() {
+    if(!D)return;
     clearTimeout(queryDelay);
     const v = $('query').value.normalize('NFKC').trim().toUpperCase();
     const refs = !D.opening||!v ? [] : StockInput.find(D.opening.rows,v,
@@ -1639,7 +1640,7 @@
     }
   });
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented) return;
+    if (!D || e.defaultPrevented) return;
     if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!e.isComposing&&e.key.toLowerCase()==='b'&&
        !e.target.closest?.('input,textarea,select,[contenteditable]')&&!$('overlay').firstChild&&!document.querySelector('dialog[open]')){
       e.preventDefault();if(page!=='runtime60')navigate('runtime60');return;
@@ -1726,7 +1727,7 @@
     };
     for(const name of ['pointerdown','pointermove','keydown','wheel','touchstart'])document.addEventListener(name,touch,{capture:true,passive:true});
     $('search').innerHTML = icon('search', 17) +
-      '<input id="query" autocomplete="off" placeholder="搜索名称、代码或首字母" maxlength="48" aria-label="搜索股票"><kbd>/</kbd>';
+      '<input id="query" disabled autocomplete="off" placeholder="搜索名称、代码或首字母" maxlength="48" aria-label="搜索股票"><kbd>/</kbd>';
     $('query').oninput = search;
     $('query').onfocus = search;
     api.changed.connect(raw => {
@@ -1804,6 +1805,7 @@
     });
     try {
       setData(await call('init',{frames50:true}));
+      $('query').disabled=false;
       if(D.preferences35?.home==='cockpit35')navigate('cockpit35');else render();
       window.updates46.receive(await call('updates46',{action:'status'}));
     } catch (err) {
