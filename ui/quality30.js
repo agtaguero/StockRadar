@@ -49,7 +49,7 @@
     const d=s.data,c=d.counts,n=d.repairCount,available=d.total*5-c.suspended;
     const title=n?'有 '+n+' 项需要处理':!available?'暂无可核对项目':d.verified?'正常':'交易日历待核验';
     const off=d.demo||s.loading||s.busy||s.pending;
-    const detail=n?'其中 '+d.issues+' 只需要补资料。只修复有问题的项目。':'已核对报价、日线、资金、估值和财报。';
+    const detail=n?'其中 '+d.issues+' 只需要补资料。点击时核对这批股票，只补当时有问题的项目。':'已核对报价、日线、资金、估值和财报。';
     return `<section class="panel summary63">
       <div class="q30-row"><div class="grow">
         <h2 role="status" class="${n||!available||!d.verified?'gold':'good'}">${title}</h2>

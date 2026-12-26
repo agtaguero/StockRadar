@@ -1,7 +1,7 @@
 """Watchlist and position refresh. Only the owner thread writes to SQLite."""
 
-import hashlib
 import re
+import secrets
 from threading import Event
 
 from . import (
@@ -172,8 +172,8 @@ def _repair_plan(check):
         for item in row["items"]
         if item["status"] in ("missing", "stale", "partial")
     ]
-    plan = check["scope"], check["target"], check["reportTarget"], tasks
-    return tasks, hashlib.sha256(repr(plan).encode()).hexdigest()
+    codes = frozenset(row["code"] for row in check["rows"])
+    return tasks, (check["scope"], check["target"], check["reportTarget"], codes)
 
 
 def _member(db, scope, code):
@@ -384,6 +384,26 @@ class Desk:
         self.progress = ""
         self.automatic = self.tracked = False
         self.poll_error = None
+        self._approvals = {}
+
+    def _remember(self, plan):
+        # The compact summary and the detail view can share an approval. Keep
+        # recently viewed scopes alive even if the user alternates between them.
+        entry = (self.b.core.db, plan)
+        for key, value in self._approvals.items():
+            if value == entry:
+                break
+        else:
+            key = secrets.token_hex(32)
+        self._approvals.pop(key, None)
+        self._approvals[key] = entry
+        if len(self._approvals) > 8:
+            del self._approvals[next(iter(self._approvals))]
+        return key
+
+    def _approved(self, key, plan):
+        owner, saved = self._approvals.get(key, (None, None))
+        return owner is self.b.core.db and saved[:3] == plan[:3] and plan[3] <= saved[3]
 
     def _close(self, state, reason):
         try:
@@ -400,6 +420,7 @@ class Desk:
 
     def detach(self):
         """Bridge.stop() calls this before closing the current store."""
+        self._approvals.clear()
         if self.owner is not None and JOB in self.b.jobs:
             self.b.jobs[JOB].set()
         self._close("stopped", "退出或切库，更新已停止")
@@ -479,8 +500,8 @@ class Desk:
                 result = dict(scope=scope, demo=core.mode == "demo")
             else:
                 result = quality30.snapshot(core, scope)
-                tasks, reference = _repair_plan(result)
-                result.update(repairCount=len(tasks), repairPlan=reference)
+                tasks, plan = _repair_plan(result)
+                result.update(repairCount=len(tasks), repairPlan=self._remember(plan))
                 if part == "status":
                     del result["rows"]
             if part in ("log", "all"):
@@ -533,8 +554,8 @@ class Desk:
         if repair is None:
             scope, tasks = _plan(core, scope, retry)
         else:
-            tasks, reference = _repair_plan(quality30.snapshot(core, scope, clock=clock))
-            if reference != repair:
+            tasks, plan = _repair_plan(quality30.snapshot(core, scope, clock=clock))
+            if not self._approved(repair, plan):
                 raise ValueError("待修复的项目已变化，请重新检查后再修复")
             if not tasks:
                 raise _EmptyPlan("当前范围内没有需要修复的项目")

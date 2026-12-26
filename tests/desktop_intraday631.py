@@ -1,0 +1,58 @@
+"""The quote expires between the rendered check and the repair click."""
+
+from datetime import datetime, timedelta
+from unittest.mock import Mock, patch
+
+from desktop_kit import run
+from test_refresh30 import CODE, quote
+
+from radar import feeds, quality30, refresh30, timing
+from radar.core import Core
+
+start = datetime(2026, 12, 25, 10)
+clock = Mock(return_value=start)
+scan = quality30.snapshot
+
+
+def prepare(folder):
+    c = Core(folder)
+    try:
+        c.switch("live")
+        c.db.configure(dict(auto=False, dailyBackup=False))
+        c.db.watch(CODE, "自选")
+        c.accept([quote(time=str(start - timedelta(seconds=115)))], evaluate=False)
+    finally:
+        c.db.close()
+
+
+def inspect(*args, **kwargs):
+    result = scan(*args, **kwargs)
+    clock.return_value = start + timedelta(seconds=10)
+    return result
+
+
+with (
+    patch.object(timing, "now", clock),
+    patch("radar.core.now", clock),
+    patch("main.now", clock),
+    patch.object(quality30, "snapshot", side_effect=inspect),
+    patch.object(refresh30, "INTERVAL", 0),
+    patch.object(refresh30, "_fetch", return_value=[]) as provider,
+    patch.object(feeds, "urlopen", side_effect=AssertionError("unexpected network")) as network,
+):
+    run(
+        "intraday631",
+        r"""
+const summary=()=>q('#quality30View:not([aria-busy]) .summary63 h2')?.innerText;
+RadarUI.navigate('quality30');
+await until(()=>summary()==='有 4 项需要处理','rendered before expiry');
+await click('[data-q30=repair]');
+await until(()=>summary()==='有 5 项需要处理'||q('#quality30View [role=alert]'),'repair result');
+check(!visible().includes('待修复的项目已变化'),'expiry alone cannot invalidate the scope');
+check(summary()==='有 5 项需要处理','stale quote added to the four gaps');
+await shot('expired');
+""",
+        prepare=prepare,
+    )
+    network.assert_not_called()
+    assert [item.args[1] for item in provider.call_args_list] == ["quote", "bars", "stock", "value", "report"]

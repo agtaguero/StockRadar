@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from queue import Queue
 from threading import Event, get_ident
@@ -210,10 +210,8 @@ class Refresh30(TestCase):
         self.assertEqual(first["missing"], 1)
         view = self.page()
         self.assertEqual(view["repairCount"], 1)
-        with self.assertRaisesRegex(ValueError, "项目已变化"):
-            self.desk.request("repair63", request)
         fetch = Mock(side_effect=sample)
-        second = self.collect(fetch, op="repair63", confirm=True, plan=view["repairPlan"])
+        second = self.collect(fetch, op="repair63", **request)
         fetch.assert_called_once_with(CODE, "stock", DAY, self.token)
         self.assertEqual((len(second["items"]), second["ok"]), (1, 1))
         view = self.page()
@@ -223,6 +221,66 @@ class Refresh30(TestCase):
         self.core.switch("demo")
         with self.assertRaisesRegex(ValueError, "联网行情库"):
             self.desk.request("repair63", request)
+
+    def test_intraday_repair_checks_the_actual_age_for_every_second_after_loading(self):
+        start = datetime(2026, 12, 25, 10)
+        self.clock.return_value = start
+        codes = [f"60{i:04d}" for i in range(20)]
+        for code in codes:
+            self.core.db.watch(code, "自选")
+        self.core.accept(
+            [quote(k, time=str(start - timedelta(seconds=5 + 7 * i))) for i, k in enumerate(codes)],
+            evaluate=False,
+        )
+        first = self.page(part="status")
+        self.assertEqual(first["repairCount"], 83)
+        request = dict(confirm=True, plan=first["repairPlan"])
+        for wait in range(61):
+            self.clock.return_value = start + timedelta(seconds=wait)
+            state = self.desk.request("repair63", request)
+            items = self.db.execute("SELECT code,kind FROM refresh30_items WHERE run=?", (state["id"],))
+            expected = {(code, kind) for code in codes for kind in ("bars", "stock", "value", "report")}
+            expected.update((k, "quote") for i, k in enumerate(codes) if 5 + 7 * i + wait > 120)
+            self.assertEqual({tuple(x) for x in items}, expected)
+            with self.assertRaisesRegex(ValueError, "等待"):
+                self.desk.request("repair63", request)
+            self.token.set()
+            self.send("done", None)
+        self.assertEqual(len(expected), 92)
+
+    def test_repair_approval_is_scoped_bounded_and_cleared_before_switch(self):
+        for code in (CODE, "000001", "000002"):
+            self.core.db.watch(code, "自选")
+        first = self.page()["repairPlan"]
+        request = dict(confirm=True, plan=first)
+        self.core.db.watch("000001", "")
+        self.core.db.watch("000002", "黑名单")
+        fetch = Mock(side_effect=sample)
+        self.collect(fetch, op="repair63", **request)
+        self.assertEqual([c.args[0] for c in fetch.call_args_list], [CODE] * 5)
+        self.bridge.hub.run.reset_mock()
+        for field in ("target", "reportTarget"):
+            changed = self.page() | {field: "2027-03-31"}
+            with patch("radar.quality30.snapshot", return_value=changed), self.assertRaisesRegex(ValueError, "项目已变化"):
+                self.desk.request("repair63", request)
+        for i in range(12):
+            self.core.db.watch(f"6001{i:02}", "自选")
+            self.page(part="status")
+        for i in range(12):
+            self.core.db.watch(f"6001{i:02}", "")
+        with self.assertRaisesRegex(ValueError, "项目已变化"):
+            self.desk.request("repair63", request)
+        request["plan"] = self.page()["repairPlan"]
+        self.desk.detach()
+        with self.assertRaisesRegex(ValueError, "项目已变化"):
+            self.desk.request("repair63", request)
+        current = self.page()["repairPlan"]
+        self.assertNotEqual(current, request["plan"])
+        self.core.switch("demo")
+        self.core.switch("live")
+        with self.assertRaisesRegex(ValueError, "项目已变化"):
+            self.desk.request("repair63", dict(confirm=True, plan=current))
+        self.bridge.hub.run.assert_not_called()
 
     def test_repair_excludes_suspensions_but_counts_partial_and_stale_separately(self):
         items = zip(("quote", "bars", "stock", "report"), ("stale", "suspended", "ok", "partial"))
