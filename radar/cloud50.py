@@ -72,6 +72,11 @@ def _elapsed(t, stamp):
     return (t - datetime.fromisoformat(stamp)).total_seconds() if stamp else float("inf")
 
 
+def _ceil_second(t):
+    """Whole-second deadlines must never shorten a mandatory wait."""
+    return t + timedelta(microseconds=1_000_000 - t.microsecond) if t.microsecond else t
+
+
 def _model(snapshot):
     return {k: snapshot[k] for k in ("provider", "providerName", "model", "endpoint")}
 
@@ -237,7 +242,7 @@ def _caption(s, t, throttle=0):
             return caption + f" · 本机每分钟请求已满，约 {throttle} 秒后再检查"
         if _elapsed(t, s["lastCall"]) < pilot50.gap(s["config"]):
             ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=pilot50.gap(s["config"]))
-            caption += " · 下一批最早 " + ready.strftime("%H:%M:%S")
+            caption += " · 下一批最早 " + _ceil_second(ready).strftime("%H:%M:%S")
         return caption
     if levels50.requested(s, t):
         return "观察价位已触及，等待下一笔行情确认"
@@ -751,7 +756,9 @@ class Desk:
             kind, levels=packet.get("priceReview") is True, rebalance=packet.get("rebalance") is True
         )
         # Persist a reservation BEFORE any socket may be opened. Never replay an ambiguous request.
-        s["lastCall"] = stamp(t)
+        # Keep fractional seconds for the configured gap. Both old and new
+        # reservation timestamps are parsed with datetime.fromisoformat.
+        s["lastCall"] = t.isoformat(" ")
         s["serial"] += 1
         n = s["serial"]
         today = s["today"]
@@ -1116,14 +1123,16 @@ class Desk:
         if is_call:
             s["errors"] += 1
         delay = 300 if name in (LIST, MARKET) else 90 if is_call else 45
-        if is_call and status in (429, 503):
+        busy = is_call and status in (429, 503)
+        if busy:
             delay = max(delay, retry_after)
-            when = t + timedelta(seconds=delay)
+        when = (_ceil_second(t) if is_call else t) + timedelta(seconds=delay)
+        if busy:
             s["serviceWait"] = stamp(when)
             if when.date() > t.date() or when.time() >= session47.CUTOFF:
                 s["today"]["modelStop"] = "服务等待时间超过今天的交易时段，今天只跟踪估值"
         if name != TICK or meta.get("decision"):
-            s["retry"] = stamp(t + timedelta(seconds=delay))
+            s["retry"] = stamp(when)
         if is_call:
             reason = f"#{meta.get('number', s['serial'])} · {reason}"
             s["today"]["lastFailure"] = dict(

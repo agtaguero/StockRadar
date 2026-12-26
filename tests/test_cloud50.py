@@ -805,6 +805,23 @@ class Integration(unittest.TestCase):
             self.d.preview(dict(id=1, config=dict(requestGap=11)), self.now)
         self.assertEqual(self.d.preview(dict(id=1), self.now)["config"]["requestGap"], 60)
 
+    def test_fractional_batch_start_keeps_the_full_user_interval(self):
+        self.now = self.now.replace(microsecond=750000)
+        self.start({"config": {"requestGap": 60}})
+        self.b.drain()
+        for _ in range(5):
+            self.turn(5)
+            if self.b.requests:
+                break
+        first = self.now
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertEqual(self.d.page()["session"]["lastCall"], stamp(first))
+        self.turn(59.999999)
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertIn((first + timedelta(seconds=61)).strftime("%H:%M:%S"), self.d.page()["caption"])
+        self.turn(0.000001)
+        self.assertEqual(len(self.b.requests), 2)
+
     def test_do_not_pay_for_a_new_scan_that_cannot_fit_before_lunch(self):
         self.now = at(hms="11:27:40")
         self.start({"config": {"requestGap": 60}})
@@ -1269,6 +1286,64 @@ class Integration(unittest.TestCase):
         self.turn(15)
         self.assertGreater(len(self.b.requests), 1)
         self.assertNotIn("formatReminder", self.b.requests[1])
+
+    def test_fractional_429_cannot_retry_in_the_previous_second(self):
+        self.now = self.now.replace(microsecond=800000)
+        self.fail_first(429, 180)
+        failed_at = self.now
+        self.turn(179.2)
+        self.assertEqual(len(self.b.requests), 1)
+        state = audit50.read(self.db)
+        self.assertEqual(state["retry"], state["serviceWait"])
+        self.assertEqual(state["serviceWait"], stamp(failed_at + timedelta(seconds=181)))
+        self.assertEqual(state["today"]["calls"], 1)
+        self.assertIn(state["serviceWait"][11:], self.d.page()["caption"])
+        self.turn(1)
+        self.assertEqual(len(self.b.requests), 2)
+        self.assertEqual(self.b.requests[0]["rows"], self.b.requests[1]["rows"])
+
+    def test_fractional_503_keeps_minimum_wait_after_resume(self):
+        self.now = self.now.replace(microsecond=1)
+        state = self.fail_first(503, 15)
+        self.assertEqual(state["serviceWait"], stamp(self.now + timedelta(seconds=91)))
+        self.control("pause")
+        self.start({"id": 1})
+        self.b.drain()
+        self.turn(89.999999)
+        self.assertEqual(len(self.b.requests), 1)
+        self.assertIn(state["serviceWait"][11:], self.d.page()["caption"])
+        self.turn(1)
+        self.turn(15)
+        self.assertGreater(len(self.b.requests), 1)
+
+    def test_fractional_invalid_reply_waits_before_spending_another_request(self):
+        self.malformed = True
+        self.now = self.now.replace(microsecond=999999)
+        self.start()
+        self.b.drain()
+        for _ in range(5):
+            self.turn()
+            if self.b.requests:
+                break
+        self.assertEqual(len(self.b.requests), 1)
+        self.malformed = False
+        self.turn(89.000001)
+        self.assertEqual(len(self.b.requests), 1)
+        self.turn(1)
+        self.assertEqual(len(self.b.requests), 2)
+        self.assertEqual(audit50.read(self.db)["today"]["errors"], 1)
+
+    def test_fractional_service_wait_to_auction_spends_no_more_attempts(self):
+        self.now = self.now.replace(microsecond=900000)
+        # fail_first takes two 15s turns. The exact deadline is 14:56:59.9.
+        seconds = int((at(hms="14:57:00") - self.now).total_seconds()) - 30
+        s = self.fail_first(429, seconds)
+        self.assertEqual(s["serviceWait"], stamp(at(hms="14:57:00")))
+        self.assertIn("只跟踪估值", s["today"]["modelStop"])
+        self.now = at(hms="14:56:59")
+        self.turn(0)
+        self.turn(1)
+        self.assertEqual(len(self.b.requests), 1)
 
     def test_busy_service_does_not_override_missing_usage_stop(self):
         s = self.fail_first(503, 15, {"tokenLimit": 100000})

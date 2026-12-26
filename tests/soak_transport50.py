@@ -146,6 +146,7 @@ class Wired(Trial):
             assert stage == "scout" and data["part"] == 1 and "formatReminder" not in data
             assert record.pop("batch") == data["rows"]
             record["retried"] = (self.now() - record["busy"]).total_seconds()
+            print("measured service retry", day, record["retried"], flush=True)
             assert record["retried"] >= 180
         if stage == "decide" and "invalid" not in record:
             assert "formatReminder" not in data
@@ -166,6 +167,7 @@ class Wired(Trial):
             )
         if stage == "decide" and "corrected" not in record:
             record["corrected"] = (self.now() - record["invalid"]).total_seconds()
+            print("measured decision retry", day, record["corrected"], flush=True)
             assert record["corrected"] >= 90 and data["rows"][0]["at"] > record["old"]
             assert data["formatReminder"] == pilot50.REMINDERS["proof"]
         else:

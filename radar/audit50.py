@@ -224,7 +224,6 @@ def view(s, *, curve=False):
         "message",
         "since",
         "lastMark",
-        "lastCall",
         "lastDecision",
         "decisionDue",
         "weekly",
@@ -239,6 +238,7 @@ def view(s, *, curve=False):
     )
     return dict(
         **{k: s[k] for k in fields},
+        lastCall=s["lastCall"][:19],  # Keep the existing whole-second display contract.
         result=paper50.summary(s),
         impact=impact50.summarize(s["daily"]),
         watchLevels=s.get("watchLevels"),
