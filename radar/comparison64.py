@@ -129,7 +129,15 @@ def _row(book, i, frozen, kind, h, basket, chosen):
         peer=peers,
         index=index,
         peerGross=basket.number(basket.gross),
-        excess=net - peers if state == "ok" else None,
+        # Subtract in integer fen before division. Equal portfolios must
+        # produce exactly zero even when one basket is many times larger.
+        excess=(
+            (picks.net * basket.orders - basket.net * picks.orders)
+            * _SCALE
+            / (picks.orders * basket.orders)
+            if state == "ok"
+            else None
+        ),
     )
 
 
