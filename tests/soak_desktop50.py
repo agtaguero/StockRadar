@@ -5,6 +5,7 @@ The default uses real time from 09:10 until 15:10 (six elapsed hours).
 Use --speed 24 for a roughly fifteen-minute engineering check. Accelerated runs
 keep the real Qt thread, worker pool and widget but scale polling and feed delays.
 Add --days 5 to cover Monday to Friday. Non-trading nights are skipped.
+Use --new-year instead of --days to run the five sessions across New Year 2027.
 Add --lists to exercise the watchlist, holdings and personal close alongside the model.
 Add --encrypted to simulate regular user activity in a temporary encrypted profile
 and verify the account and archived reports after closing and unlocking it again.
@@ -55,7 +56,8 @@ from radar import (
 )
 
 START = at(hms="09:10:00")
-END = at(hms="15:10:00")
+# Keep these independent of the calendar under test, including the Jan 1 closure.
+NEW_YEAR = ("2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04")
 NOTE = "SR-LIST-CHECK-PERSONAL-ONLY"
 
 
@@ -150,15 +152,19 @@ class Trial:
     expected_errors = 0
     missing_bills = 0
 
-    def __init__(self, speed, days=1):
-        self.days = days
+    def __init__(self, speed, days=1, *, new_year=False):
+        if new_year:
+            self.starts = [at(day, "09:10:00") for day in NEW_YEAR]
+        else:
+            self.starts = [START + timedelta(days=i) for i in range(days)]
+        self.days = len(self.starts)
         self.plan = dict(strictCoverage=1)
         # A 60x fast-forward leaves only five real seconds between the scheduled
         # review and the end. Network delays scale, but SQLite, parsing and Qt do
         # not. Keep at least 18 seconds for the full review before skipping night.
         extra = max(0, 18 * speed - 300)
         self.period = 21600 + extra
-        self.end = END + timedelta(days=days - 1, seconds=extra)
+        self.end = self.starts[-1] + timedelta(seconds=self.period)
         self.speed = speed
         self.start = None
         self.model = Week()
@@ -182,7 +188,7 @@ class Trial:
     def now(self):
         elapsed = self.elapsed()
         index = min(int(elapsed // self.period), self.days - 1)
-        return START + timedelta(days=index, seconds=elapsed - index * self.period)
+        return self.starts[index] + timedelta(seconds=elapsed - index * self.period)
 
     def delay(self, seconds):
         time.sleep(seconds / self.speed)
@@ -216,7 +222,7 @@ class Trial:
             day = trading.previous_session(day)
         for bar in reversed(rows):
             bar["date"] = str(day)
-            if day >= START.date():
+            if day >= self.starts[0].date():
                 bar.update(open=10, close=10, high=10.35, low=9.75)
             day = trading.previous_session(day)
         return rows
@@ -299,6 +305,9 @@ class Trial:
         )
         ticket = self.desk.request("previewCloud50", dict(config=self.plan))
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
+        dates = audit50.read(self.desk.db)["dates"][: self.days]
+        assert dates == [str(t.date()) for t in self.starts], dates
+        print("verified planned dates", dates, flush=True)
         b.timer.start(round(5000 / self.speed))
         print("start", self.now(), "x", self.speed, flush=True)
 
@@ -557,11 +566,13 @@ class Trial:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speed", type=int, default=1, choices=range(1, 61))
-    parser.add_argument("--days", type=int, default=1, choices=(1, 2, 5))
+    period = parser.add_mutually_exclusive_group()
+    period.add_argument("--days", type=int, default=1, choices=(1, 2, 5))
+    period.add_argument("--new-year", action="store_true", help="Dec 28, 2026 to Jan 4, 2027")
     parser.add_argument("--encrypted", action="store_true")
     parser.add_argument("--lists", action="store_true")
     args = parser.parse_args()
-    trial = Trial(args.speed, args.days)
+    trial = Trial(args.speed, args.days, new_year=args.new_year)
     trial.lists = args.lists
     with tempfile.TemporaryDirectory() as tmp:
         trial.run(Path(tmp), encrypted=args.encrypted)

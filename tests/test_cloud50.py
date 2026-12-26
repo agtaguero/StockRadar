@@ -886,6 +886,24 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.d.page()["fullDates"], self.d.page()["dates"])
         self.assertFalse(self.d.page()["partial"])
 
+    def test_new_year_preview_skips_the_closure_and_starts_again_on_january_fourth(self):
+        year_end = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04"]
+        first_week = [f"2027-01-{day:02d}" for day in range(4, 9)]
+        self.now = at("2026-12-28", "09:10:00")
+        self.assertEqual(self.d.page()["dates"], year_end)
+        self.now = at("2026-12-31", "09:30:00")
+        self.assertEqual(self.d.page()["dates"], [year_end[3], *first_week[:4]])
+        self.assertEqual(self.d.page()["fullDates"], first_week)
+        for day in ("2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"):
+            with self.subTest(day=day):
+                self.now = at(day, "09:20:00")
+                plan = self.d.page()
+                self.assertEqual(plan["dates"], first_week)
+                self.assertEqual(plan["fullDates"], first_week)
+                self.assertFalse(plan["partial"])
+        self.assertFalse(self.b.jobs or self.b.requests)
+        self.assertIsNone(audit50.read(self.db))
+
     def test_open_plan_poll_is_sparse_and_never_reads_accounts_or_sends_an_order(self):
         self.now = at(hms="09:29:35")
         self.d.page()

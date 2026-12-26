@@ -16,6 +16,7 @@ import os
 import socket
 import tempfile
 import threading
+import traceback
 from collections import Counter, defaultdict
 from datetime import timedelta
 from http.server import HTTPServer
@@ -78,9 +79,13 @@ class Stub(Reply):
                 # A client that stopped waiting can already have closed this TLS socket.
                 self.close_connection = True
                 return
+            # A later count mismatch must not hide an assertion inside the test server.
+            where = traceback.extract_tb(exc.__traceback__, limit=-1)[0]
             trial.problem = (
-                f"local TLS fixture failed at request {sum(trial.counts.values())}: {type(exc).__name__}"
+                f"local TLS fixture failed at request {sum(trial.counts.values())}: "
+                f"{type(exc).__name__} in {where.name} line {where.lineno}"
             )
+            print(trial.problem, flush=True)
             self.close_connection = True
             self.send_error(500)
 
@@ -131,7 +136,9 @@ class Wired(Trial):
         """Fail one batch and the first decision, then verify the next eligible request."""
         if day not in self.faults:
             assert stage == "scout" and data["part"] == 1 and "formatReminder" not in data
-            self.faults[day] = dict(busy=self.now(), batch=data["rows"])
+            self.faults[day] = dict(
+                busy=self.now(), batch=data["rows"], number=sum(self.counts.values())
+            )
             self.model.calls += 1
             return True, None
         record = self.faults[day]
@@ -288,7 +295,37 @@ class Wired(Trial):
         stack.callback(worker.join, 5)
         stack.callback(server.shutdown)
 
+    def verify_usage(self, session, day):
+        """Each accepted usage receipt must map to a single reserved request."""
+        date = day["day"]
+        rows = self.desk.db.execute(
+            "SELECT kind,number FROM evidence50 WHERE owner=? AND substr(time,1,10)=? "
+            "AND kind IN ('request','usage','error') ORDER BY id",
+            (session["id"], date),
+        )
+        ids = defaultdict(list)
+        for kind, number in rows:
+            ids[kind].append(number)
+        missing = set(ids["request"]) - set(ids["usage"])
+        expected = {self.faults[date]["number"]} if self.missing_bills else set()
+        counts = dict(
+            day=date,
+            received=self.counts[date],
+            reserved=day["calls"],
+            reported=day["reports"],
+            errors=ids["error"],
+            missing=sorted(missing),
+        )
+        print("usage by request", counts, flush=True)
+        assert self.counts[date] == day["calls"] == day["reports"] + self.missing_bills, counts
+        assert len(ids["request"]) == len(set(ids["request"])) == day["calls"], counts
+        assert len(ids["usage"]) == len(set(ids["usage"])) == day["reports"], counts
+        assert set(ids["usage"]) <= set(ids["request"]) and missing == expected, counts
+        assert day["inputTokens"] == 30000 * day["reports"]
+        assert day["outputTokens"] == 500 * day["reports"]
+
     def check(self):
+        assert not self.problem, self.problem
         if self.now() >= self.end:
             session = audit50.read(self.desk.db)
             assert len(self.counts) == self.days and len(self.responses_by_kind) == 2
@@ -297,9 +334,7 @@ class Wired(Trial):
             print("cross-checked purchase evidence", dict(self.checked), flush=True)
             for day in session["daily"]:
                 assert self.codes[day["day"]] == set(SYMBOLS)
-                assert self.counts[day["day"]] == day["calls"] == day["reports"] + self.missing_bills
-                assert day["inputTokens"] == 30000 * day["reports"]
-                assert day["outputTokens"] == 500 * day["reports"]
+                self.verify_usage(session, day)
                 if self.slow:
                     late = self.faults[day["day"]]
                     assert late["sent"] < late["retried"]

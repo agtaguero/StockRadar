@@ -147,6 +147,16 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 
 第四条仅用内存数据库，按整数分、十进制费率和独立的买入批次队列核算合成账本。针对普通周及跨休市的五个交易日，轮流启用分批调仓。核对成交、拒单总数、回撤、费用、每日归因、周报和匿名练习的原始依据。出现差异时按输出中的 `--start` 和 `--count 1` 重现。不要使用 Python 的 `-O` 参数。
 
+要重现跨年与请求失败的场景，在上述环境中运行以下三条命令。
+
+```sh
+.venv/bin/python -B -u tests/soak_desktop50.py --new-year --lists --encrypted --speed 48
+.venv/bin/python -B -u tests/soak_transport50.py --days 2 --rebalance --encrypted --outages --speed 36
+.venv/bin/python -B -u tests/soak_transport50.py --days 2 --rebalance --encrypted --slow --speed 36
+```
+
+跨年测试用固定日期独立核对计划。12 月 28 至 31 日之后，第五个交易日应为 2027 年 1 月 4 日。它会跳过夜间和休市日，约需 39 分钟。`--new-year` 和 `--days` 只能选一个。后两次各约 21 分钟，分别注入限流和不合规的下单依据、延迟和请求超时，检查恢复后的报价与成交。三次都在临时目录创建加密库，结束后重新解锁，核对记录摘要和数据库完整性。
+
 ## 4.7.1 中文输入与股票选择验证
 
 运行 `python -B tests/desktop_input471.py`。在隔离资料库中向 Qt 发送预编辑及汉字提交事件，验证顶栏、选股、监测、持仓、自选、提醒、手册和功能查找。包含约 6 千只股票、报价异步更新、未匹配与标的失效场景。Linux 构建还要检查 IBus 插件及动态库依赖。卡片还要覆盖按提醒内容分页、局部持仓汇总、原值回填、冲突写入、取消和切换行情库。通过桌面输入法实测的步骤见 [Linux 说明](LINUX.md#ime) 和 [Windows 说明](../docs/WINDOWS.md)。
