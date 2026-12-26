@@ -8,7 +8,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
+
+from desktop_kit import start_when_ready
 
 from main import QApplication, QTimer, Window
 from radar import archive25, feeds, finance28, refresh30, timing
@@ -54,13 +56,18 @@ SCRIPT = r"""
   await click('[data-a=qualityFrom30][data-v=watch]');
   await until(()=>q('.q30-matrix'));
   check(q('[data-q30=scope].on').dataset.val==='watch','watch scope');
+  check(q('#checks63').hidden&&!q('#checks63').clientHeight,'details initially hidden');
+  await act('details');
+  await act('calendar');
+  await until(()=>q('#calendar31View:not([aria-busy]) [data-c31=scope].on')?.dataset.val==='watch');
   await nav('wallet');
   await click('[data-a=qualityFrom30][data-v=positions]');
   await until(()=>q('.q30-matrix'));
   check(q('[data-q30=scope].on').dataset.val==='positions','positions scope');
+  await act('details');
   await act('scope','all');
   await until(()=>q('.q30-matrix'));
-  check(q('#checks63').hidden&&!q('#checks63').clientHeight,'details initially hidden');
+  check(q('#checks63').hidden&&!q('#checks63').clientHeight,'details stay collapsed');
   check(!q('[data-q30=repair]')||q('[data-q30=repair]').disabled,'demo repair disabled');
   await act('details');
   check(q('[data-q30=start]').disabled&&body().includes('示例数据'),'demo lock');
@@ -261,8 +268,7 @@ if __name__ == "__main__":
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(40000, win.quit)
         app.exec()
         assert results == ["OK"], results

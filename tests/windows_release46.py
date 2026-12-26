@@ -269,6 +269,11 @@ def windows_test(folder, version, proof):
         "desktop_quant47",
         "desktop_input471",
         *recent_suites(tests, "desktop"),
+        *(
+            ["desktop_quality30", "desktop_schedule31", "desktop_collector41", "desktop_replay32"]
+            if (tests / "desktop_options63.py").is_file()
+            else []
+        ),
         "desktop_replay23",
         "desktop_language29",
         # These replays use only synthetic records. Keep native frame and input

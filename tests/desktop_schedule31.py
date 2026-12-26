@@ -9,7 +9,9 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
+
+from desktop_kit import start_when_ready
 
 from main import QApplication, QTimer, Window
 from radar import feeds, refresh30, timing
@@ -44,7 +46,7 @@ SCRIPT = r"""
   };
   const calls=[],request=RadarUI.call;
   RadarUI.call=(op,args={})=>{
-    if(['saveSchedule31','retrySchedule31','dismissSchedule31','stopRefresh30','refresh30'].includes(op))
+    if(['saveSchedule31','saveUpdates63','retrySchedule31','dismissSchedule31','stopRefresh30','refresh30'].includes(op))
       calls.push([op,args]);
     return request(op,args);
   };
@@ -114,10 +116,16 @@ SCRIPT = r"""
   await click('#s31Enabled');
   check(!q('#s31Retry').checked&&q('#s31Retry').disabled,'opt-out');
   await act('save');await until(()=>ready()&&text().includes('未启用'));
-  check(JSON.stringify(calls)===JSON.stringify([
-    ['saveSchedule31',{enabled:true,scope:'watch',time:'16:31',autoRetry:true}],
+  const writes=calls.map(([op,x])=>{
+    if(op!=='saveUpdates63')return [op,x];
+    check(!x.consent&&x.revision&&!x.selection.background&&!x.selection.ledger&&!x.selection.minutes,'window only');
+    const {enabled,scope,time,autoRetry}=x.selection;
+    return [op,{enabled,scope,time,autoRetry}];
+  });
+  check(JSON.stringify(writes)===JSON.stringify([
+    ['saveUpdates63',{enabled:true,scope:'watch',time:'16:31',autoRetry:true}],
     ['retrySchedule31',{id:2}],['stopRefresh30',{id:3}],['dismissSchedule31',{id:3}],
-    ['saveSchedule31',{enabled:false,scope:'watch',time:'16:31',autoRetry:false}]
+    ['saveUpdates63',{enabled:false,scope:'watch',time:'16:31',autoRetry:false}]
   ]),'unexpected writes '+JSON.stringify(calls));
   window.outcome='OK';
 })().catch(e=>{window.capture='schedule31-error';window.outcome=String(e)+' '+e.stack+' '+
@@ -208,8 +216,7 @@ if __name__ == "__main__":
                 result,
             )
 
-        QTimer.singleShot(650, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(800, poll)
+        start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(40000, win.quit)
         app.exec()
         gate.set()

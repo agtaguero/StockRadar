@@ -102,7 +102,8 @@ for(const [k,name] of Object.entries(legacy)){
 await find('找工具');key(q('#find35'),'Enter');
 check(!q('#find35').value&&all('#results35 [data-find35]').length===pages.length,'finder moved to directory');
 RadarUI.closeModal();
-for(const [phrase,goal] of [['股价到 18 元提醒我','radar'],['交割单账本','account37'],['盲盘训练','replay23'],['多因子选股','factor53']]){
+for(const [phrase,goal] of [['股价到 18 元提醒我','radar'],['交割单账本','account37'],['盲盘训练','replay23'],['多因子选股','factor53'],
+    ['一键修复','quality30'],['退出后继续','schedule31'],['日常设置','settings'],['备份与恢复','tools'],['后台记录','collector41']]){
   await find(phrase);check(q('#results35 [data-find35]').dataset.find35===goal,'phrase '+phrase);RadarUI.closeModal();
 }
 await find('盲盘训练');check(q('#results35').innerText.includes('模拟与回测'),'location');

@@ -26,12 +26,21 @@ with patch("radar.sentinel34.start"):
         r"""
 await open('collector41');check(visible().includes('已暂停'),'disabled by default');await shot('journal');
 await act('filter','issues');check(visible().includes('测试缺项'),'issues');
-await act('tab','settings');enter('minutes',true);enter('enabled',true);enter('scope','watch');await shot('settings');
-await submit('save');check(visible().includes('确认允许'),'consent');
-enter('consent',true);await submit('save');check(visible().includes('补最近收盘'),'enable');await shot('enabled');
+check(!q('[data-submit=save]')&&!q('input[name=enabled]'),'one editor');
+await click('[data-do=go][data-value*="schedule31"]');
+await until(()=>q('#schedule31View:not([aria-busy]) #s31Editor'));
+await click('#s31Enabled');await click('#s31Background');await click('[data-s31=scope][data-id=watch]');
+await click('#s31Options');await click('#s31Minutes');await shot('settings');
+check(q('[data-s31=save]').disabled&&visible().includes('确认联网'),'consent');
+await click('#s31Consent');await click('[data-s31=save]');
+await until(()=>q('#s31Note')?.innerText==='设置已保存');
+await click('[data-s31=collector]');await ready('collector41');
+check(visible().includes('补最近收盘'),'enable');await shot('enabled');
 await act('retryday');await act('filter','pending');check(visible().includes('待获取'),'retry');
 await act('pause');check(visible().includes('已暂停'),'stop');
-await open('schedule31');await click('[data-s31=collector]');await ready('collector41');
+RadarUI.navigate('schedule31');await until(()=>q('#schedule31View:not([aria-busy]) #s31Editor'));
+check(!q('#s31Enabled').checked,'pause reflected in shared editor');
+await click('[data-s31=collector]');await ready('collector41');
 """,
         prepare=prepare,
     )

@@ -34,7 +34,7 @@
         line(btn('directory41',x.folder?'更换目录或密码':'选择备份目录')+(x.folder?btn('forget41','停用额外目录'):'')+
         btn('backupLocal','立即备份','btn','',api().state().jobs?.includes('backupLocal')))+
         note('本机备份始终保留。设置目录时指定独立密码，此后每次创建本机备份都会额外生成 .srb。修改密码只影响新文件。外部副本不自动删除，须自行管理空间。'),
-        go('settings','每日备份开关'))+
+        go('tools','每日备份开关','link',{tab:'backups'}))+
       block('当前库的本机恢复点',pageTable(s,'copies',['类型','创建时间','存储方式','大小'],d.copies,r=>[e(types[r.kind]),e(r.time),status(r.encrypted?'已加密':'普通 SQLite',r.encrypted?'good':''),size(r.size)],'暂无本机恢复点，可点击立即备份。'),go('tools','数据管理与恢复','btn'))+space(d);
   }
   function layout(){
@@ -44,7 +44,8 @@
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
       line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','驾驶舱优先显示风险与待办',p.prioritize))+
       note('星标页面会显示在左侧「我的常用」。输入文字时页面快捷键不跳转。')+
-      '<h2>快速打开页面</h2><div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>'+
+      Forms62.fold('keys63','设置 Alt + 1 至 6 快捷键',
+        '<div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>')+
       line(submit('保存偏好')+btn('reset','恢复默认')),'stack'),btn('pins','管理星标','link'),'sr-tint');
   }
   function verification(r){
@@ -62,7 +63,7 @@
   function checks(s){
     const r=s.version;
     return block('本机自检',table(['检查项','状态','说明'],(s.checks||s.data.checks).map(v=>[e(v.name),status(v.ok?'正常':'待核对',v.ok?'good':'wait'),e(v.item)]))+
-      line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','详细工具'))+
+      line(btn('inspect41','检查数据库与备份','primary')+btn('logs41','导出脱敏诊断'),go('tools','日历与检查','link',{tab:'health'}))+
       note('打开程序和此页时进行基本自检。完整检查会读取当前库并核对最新本机备份。导出的 JSON 只包含版本、日期、模式、自检状态和错误分类计数，不含证券代码、持仓、路径、报错原文、密钥或接口地址。'))+
       block('版本检查 · 当前 '+s.data.version,line(btn('updates46','软件更新','primary')+btn('update41',s.data.windows?'选择 EXE、ZIP 或版本清单':'选择 DEB 或版本清单'))+
         note(s.data.windows?'将原名 EXE 或 ZIP 和对应的 StockRadar-版本-windows-x64.json 放在同一目录，选择 EXE 或 ZIP 核验 Ed25519 签名。只选清单无法检查已下载的文件。':'把 DEB 与同名 .deb.sig 或对应的 StockRadar-版本.json 放在同一目录，选择 DEB 核验 Ed25519 签名。仅打开清单不能验证本机安装包。')+

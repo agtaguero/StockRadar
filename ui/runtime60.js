@@ -55,8 +55,8 @@
       '重点监测'+(d.independent.monitor?'正在运行':'未运行')+'，后台积累'+(d.independent.collector?'正在运行':'未运行')+'。独立进程按各自设置运行，退出窗口不等于停止全部进程。',
       go('focus34','重点监测')+go('collector41','后台积累'))+
       setting('每日备份',d.backup?'已开启':'已关闭',(d.lastBackup?'本次会话已检查 '+d.lastBackup+'。':'')+(d.protected?'本机已开启数据库加密。':'可在安全与偏好中启用本机加密。'),
-       go('vault41','检查备份','link',{tab:'backup'}));
-    return block('后台与关窗',rows,go('schedule31','自动维护'),'rt60-settings');
+       go('tools','检查备份','link',{tab:'backups'}));
+    return block('后台与关窗',rows,go('schedule31','收盘后自动更新'),'rt60-settings');
   }
   function transfer(s){
     const d=s.data,labels=d.labels,chosen=s.export,preview=s.preview;

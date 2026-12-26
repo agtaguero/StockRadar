@@ -42,7 +42,7 @@ SCRIPT = r"""
     await until('#chart canvas');
     check(el('.modal').innerText.includes('行业与概念'),'no concepts');
     await action('close');
-    await nav('tools');await until('[data-a=runQuality]');
+    await nav('tools');await until('[data-v=health]');await click('[data-v=health]');await until('[data-a=runQuality]');
     await action('runQuality');await until('[data-a=confirmRepair]');
     check(main().includes('600519'),'no missing item');
     await shot('quality');

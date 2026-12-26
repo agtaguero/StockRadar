@@ -7,7 +7,9 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(len(sys.path) if os.name == "nt" else 0, str(Path(__file__).resolve().parents[1]))
+
+from desktop_kit import start_when_ready
 
 from main import QApplication, QTimer, Window
 from radar import pool32, replay32
@@ -223,8 +225,7 @@ if __name__ == "__main__":
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(60000, win.quit)
         app.exec()
         assert results == ["OK"], results

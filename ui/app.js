@@ -356,7 +356,7 @@
     if(page==='cloud50'&&!live()) $('date').textContent='示例库 · 不调用云端模型';
     if(page==='paper16') $('date').textContent=lab.paperStamp();
     if(['replay23','challenge59'].includes(page)) $('date').textContent='独立训练账户 · 按训练进度显示行情';
-    const deskSettings=['home','settings','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
+    const deskSettings=['home','market50','profile50','star','wallet','review50','ideas50','cloud50'].includes(page)?btn('dailySettings50','日常设置','w50-settings','settings'):'';
     const customize=page==='home'?`<button data-w51="custom" class="s51-custom" title="定制工作台" aria-label="定制工作台">${icon('grid',15)}<span>定制工作台</span></button>`:'';
     const tools = customize+deskSettings+btn('mode', '<i class="dot"></i>' + (live() ? '联网行情' : '示例数据') + icon('down', 13),
         'mode ' + (live() ? 'real' : '')) +
@@ -459,6 +459,7 @@
 
   function navigate(k,params={},mark=null) {
     if(changingMode)return;
+    if(k==='collector41'&&params?.tab==='settings')k='schedule31';
     if(k==='tools51')return window.openFinder35();
     const back=DeskReturn50.visit(page,k,D.mode,mark);
     extensions[page]?.leave?.();
@@ -475,6 +476,7 @@
     offset = 0;
     if (k !== 'market') sectorFilter = '';
     extensions[k]?.willEnter?.(params);
+    if(k==='tools')desk.toolsTab(params?.tab);
     render();
     $('main').scrollTop = 0;
     $('nav').querySelector('[data-a=nav].on')?.scrollIntoView({block:'nearest'});
@@ -975,33 +977,34 @@
     `<label class="check"><input type="checkbox" name="${key}" ${D.config[key]?'checked':''}>${text}</label>`;
 
   function settings() {
-    return `<div class="split">
- <div class="stack" style="align-content:start">
- ${panel(top('行情与本地数据',more('tools','数据管理与恢复'),'database')+`<div class="pad stack"><div class="line"><h3>${live()?'联网行情':'示例数据'}</h3>${btn('switch',live()?'切换到演示':'切换到联网行情','btn','',live()?'demo':'live')}</div>
- <p class="help">联网库与示例库分别保存数据。查询公开行情、资金、财务和公告会向相应服务发送证券代码等查询参数。公开接口可能延迟或中断。</p>
- <div class="line"><h3>后台任务与多台电脑</h3>${btn('nav','运行与换机','btn','settings','runtime60')}</div>
- <div class="line"><h3>密码、备份与快捷键</h3>${btn('nav','安全与偏好','btn','vault41','vault41')}</div>
- ${(D.health41||[]).filter(r=>!r.ok).map(r=>warn(esc(r.name+' · '+r.item))).join('')}
- <div class="line"><h3>收盘后归档</h3>${btn('nav','自动维护','btn','schedule31','schedule31')}</div>
- <p class="help">默认关闭。开启后，运行中的联网库会在交易日收盘后更新所选范围。${btn('nav','查看覆盖日历','link','','calendar31')}</p>
- <div class="line"><h3>AI 投研助手</h3>${btn('nav','模型设置','btn','model29','model29')}</div><p class="help">云端默认关闭。调用模型前会显示请求内容和目标。持仓及日志摘要可能含个人财务数据，请核对后决定是否发送。</p>
- ${live()?`<div class="line"><h3>云端 AI 操盘</h3>${btn('cloudSettings50','操盘模型','btn','cloud50')}</div>
- <p class="help">独立配置，研究助手无法使用这里的会话密钥。保存设置不会发起模型请求。切换或关闭操盘模型会暂停当前实验。</p>`:''}
- <div class="line"><span>已载入股票</span><span>${stocks.length} 只</span></div>
- <div class="line"><span>参与评分</span><span>${new Set(D.signals.map(s=>s.code)).size} 只</span></div>
- <div class="help textselect">数据目录　${esc(D.path)}<br>${esc(D.status)}</div>
- <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
- <p class="help">CSV 使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。表头如下，后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code></div>`)}
- ${panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+'<div class="pad help">StockRadar 6.2.0　·　'+(D.platform==='Windows'?'Windows 64 位':'Linux')+' 桌面版<br>示例库使用虚构数据，联网库采用公开行情，报价可能延迟。每日推荐按规则计算。云端 AI 操盘须自行授权，模型调用可能计费。所有交易均为模拟，软件不连接券商。</div>')}
- </div>
- ${panel(top('筛选与监测设置','','settings')+`<form class="pad" data-form="settings">
- ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
- <div class="help">多策略入选至少 75 分，与经典选股和每日推荐共用板块范围。联网库默认沪深主板。云端操盘独立选择沪深全市场。</div>
- ${check('growth','纳入创业板')+check('tech','纳入科创板')}
- ${field('交易时段轮询间隔',`<select name="interval">${options([15,30,60,120].map(n=>[n,n+' 秒']),D.config.interval)}</select>`)}
- ${check('auto','联网模式自动刷新')+(live()?check('autoSweep','自动刷新时，15:30 后启动盘后全市场扫描')+'<small>首次扫描耗时较长，保持程序运行即可。已暂停的当日任务须手动继续。</small>':'')+check('desktop','桌面通知')+check('sound','触发时播放系统提示音')+check('tray','关闭窗口时最小化到托盘')}
- <small>${D.hasTray?'系统托盘可用。':'当前桌面未检测到系统托盘，关闭窗口将退出，桌面通知不可用。'} 设置分别保存在当前模式。</small>
- <button class="primary">保存设置</button></form>`)}</div>`;
+    const source=live()?'联网行情':'示例数据';
+    const daily=panel(top('日常设置',btn('switch',live()?'切到示例库':'切到联网库','link','',live()?'demo':'live'),'settings')+
+      DeskPrefs50.inline());
+    const system=panel(top('筛选与监测','<small>修改后点保存</small>','radar')+`<form class="pad" data-form="settings">
+      ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
+      <small>适用于经典选股。多策略选股至少 75 分，板块范围与每日推荐共用。</small>
+      ${field('交易时段轮询间隔',`<select name="interval">${options([15,30,60,120].map(n=>[n,n+' 秒']),D.config.interval)}</select>`)}
+      ${live()?check('autoSweep','自动刷新时，15:30 后扫描全市场')+'<small>首次扫描可能需要较长时间。暂停后需手动继续。</small>':''}
+      ${check('desktop','桌面通知')+check('sound','触发时播放系统提示音')}
+      ${D.hasTray?'':'<small>当前桌面不支持系统托盘和桌面通知。</small>'}
+      <button class="primary">保存设置</button></form>`);
+    const models=panel(top('模型与授权','','model29')+`<div class="pad stack">
+      <div class="line">AI 投研助手${btn('nav','模型设置','btn','','model29')}</div>
+      ${live()?`<div class="line">云端 AI 操盘${btn('cloudSettings50','操盘模型','btn')}</div>`:''}
+      <small>云端默认关闭。投研与操盘单独配置。请在发送前核对资料和费用。${live()?'切换或关闭操盘模型会暂停当前实验。':''}</small></div>`);
+    const files=panel(top('本机资料',more('tools','备份与恢复'),'database')+`<div class="pad stack">
+      ${(D.health41||[]).filter(r=>!r.ok).map(r=>warn(esc(r.name+' · '+r.item))).join('')}
+      <div>${source} · 已载入 ${stocks.length} 只 · 参与评分 ${new Set(D.signals.map(s=>s.code)).size} 只</div>
+      <small>联网库与示例库分别保存。联网查询时会向公开来源发送证券代码等查询参数，资料可能延迟。</small>
+      <div class="btns">${btn('nav','运行与换机','btn','','runtime60')+btn('nav','锁定与加密','btn','','vault41')}</div>
+      <details><summary>资料目录、导出与导入</summary>
+        <div class="help textselect">${esc(D.path)}<br>${esc(D.status)}</div>
+        <div class="btns">${btn('backup','导出数据库','btn','save')+(live()?btn('import','导入日线 CSV','btn','add'):'')}</div>
+        ${live()?'<p class="help">使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。最后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code>':''}
+      </details></div>`);
+    const about=panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+
+      `<div class="pad help">StockRadar 6.2.0　·　${D.platform==='Windows'?'Windows 64 位':'Linux'} 桌面版<br>每日推荐按规则计算。所有交易均为模拟，软件不连接券商。</div>`);
+    return `<div id="prefs63"><div class="stack">${daily}${models}</div><div class="stack">${system}${files}${about}</div></div>`;
   }
 
   let detailRevision = 0;
@@ -1317,11 +1320,11 @@
         closeModal();return update(await call('watch18',{code,strategy,remove:true}),'已移除');
       }
       case 'check17':
-        await desk.action('toolSection','health');
-        navigate('tools');
+        navigate('tools',{tab:'health'});
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
       case 'backList50':return DeskReturn50.go();
+      case 'transfer63':return v==='vault41'?navigate('vault41',{tab:'backup'}):navigate('runtime60',{tab:'sync'});
       case 'finder35':return window.openFinder35();
       case 'startMarket50':return window.DeskPrefs50.wide(false);
       case 'stopMarket50':return window.DeskPrefs50.wide(true);

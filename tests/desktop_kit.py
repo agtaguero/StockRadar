@@ -56,6 +56,24 @@ window.answer='OK';
 """
 
 
+def start_when_ready(page, script, poll):
+    """A cold WebEngine may still be on about:blank when a fixed delay expires."""
+    def check():
+        page.runJavaScript(
+            "document.readyState==='complete' && !!window.RadarUI?.state?.()",
+            launch,
+        )
+
+    def launch(ready):
+        if ready:
+            page.runJavaScript(script)
+            QTimer.singleShot(100, poll)
+        else:
+            QTimer.singleShot(100, check)
+
+    QTimer.singleShot(100, check)
+
+
 def offline_libraries(folder):
     """Keep a tour of the empty live library offline, including during real trading hours."""
     core = Core(folder)
@@ -112,10 +130,9 @@ def run(name, script, prepare=None, configure=None, timeout=65000, welcome=False
                 result,
             )
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(
-                f"window.keepWelcome={str(welcome).lower()};" + PRELUDE + script + ENDING
-            ))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(
+            page, f"window.keepWelcome={str(welcome).lower()};" + PRELUDE + script + ENDING, poll
+        )
         QTimer.singleShot(timeout, win.quit)
         app.exec()
         assert results == ["OK"], results

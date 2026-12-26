@@ -10,8 +10,13 @@
   const outcomes={ok:'成功',missing:'缺项',failed:'失败',skipped:'跳过'};
   const button=(key,label,css='btn',disabled=false,id='')=>
     `<button type="button" data-s31="${key}" data-id="${esc(id)}" class="${css}" ${disabled?'disabled':''}>${label}</button>`;
-  const settings=({enabled,scope,time,autoRetry})=>({enabled,scope,time,autoRetry});
-  const dirty=s=>Object.keys(s.draft).some(k=>s.draft[k]!==s.data[k]);
+  const settings=d=>d.updates.selection||{enabled:false,scope:d.scope,time:d.time,autoRetry:false,background:false,ledger:false,minutes:false};
+  const dirty=s=>s.draft&&Object.keys(s.draft).some(k=>s.draft[k]!==s.original[k]);
+  const resetDraft=(s,d)=>{
+    if(s.revision!==d.updates.revision)s.note='';
+    s.original=settings(d);s.draft={...s.original};s.revision=d.updates.revision;
+    s.consent=false;
+  };
   const live=d=>ui().live()&&d.mode==='live';
   const active=d=>d.busy&&d.id!=null&&d.id===d.last?.id&&d.last.state==='running';
   const issues=r=>r.failed+r.missing+r.skipped;
@@ -26,7 +31,7 @@
   }
   function editor(){
     return `<section class="panel s31-editor" id="s31Editor">
-      <div class="s31-row"><h2>${icon('clock')}收盘后更新</h2>${button('collector','后台积累','link')}<div class="grow"></div>
+      <div class="s31-row"><h2>${icon('clock')}收盘后自动更新</h2><div class="grow"></div>
         <label class="s31-switch">启用<input id="s31Enabled" type="checkbox" role="switch" aria-label="启用收盘后更新"></label>
       </div>
       <div>
@@ -41,34 +46,64 @@
         <select id="s31Minute" aria-label="运行分钟">${times(0,59)}</select>
       </div>
       <label class="s31-retry"><input type="checkbox" id="s31Retry">
-        <span>自动重试<small>有未成功项时，30 分钟后重试一次，仅限当天。</small></span></label>
+        <span>自动重试<small id="s31RetryRule"></small></span></label>
+      <label class="s31-retry"><input type="checkbox" id="s31Background">
+        <span><b id="s31Choice"></b><small id="s31Limit"></small></span></label>
+      <div id="s31Extra" hidden>
+        <details><summary id="s31Options"></summary>
+          <label class="s31-retry"><input type="checkbox" id="s31Ledger" name="ledger">另含交割单未清仓股票</label>
+          <label class="s31-retry"><input type="checkbox" id="s31Minutes">同时积累分钟线</label>
+        </details>
+        <label class="s31-retry" id="s31Approval"><input type="checkbox" id="s31Consent">
+          <span id="s31Permit"></span></label>
+      </div>
       <div class="s31-row s31-actions">${button('save','保存设置','primary')}${button('undo','撤销修改','link')}
         <div class="grow"></div><small id="s31Note" role="status"></small>
       </div>
     </section>`;
   }
   function syncEditor(s){
-    const d=s.data,f=s.draft,changed=dirty(s),locked=!live(d)||(!!s.pending&&s.pending!=='schedule31');
-    const count=d.counts[f.scope];
+    const d=s.data,f=s.draft,changed=dirty(s),u=d.updates;
+    const locked=!live(d)||!!u.error||(!!s.pending&&s.pending!=='schedule31');
+    const stale=s.revision!==u.revision, independent=f.enabled&&f.background;
+    if(stale)s.consent=false;
+    const count=(independent&&f.ledger?u.withLedger?.[f.scope]:null)??d.counts[f.scope];
+    const tooMany=independent&&count>u.limit;
     $('Enabled').checked=f.enabled;
     $('Retry').checked=f.autoRetry;
+    $('RetryRule').textContent=independent?'未成功项可在 15、45 分钟后各重试一次。':'有未成功项时，30 分钟后重试一次，仅限当天。';
+    $('Background').checked=independent;
+    $('Choice').textContent=u.protected?'解锁期间独立运行':'退出软件后继续更新';
+    $('Limit').textContent=u.protected?'资料已加密，锁定或退出时暂停。':independent?'使用独立进程。注销或关机后需重新打开观潮。':'未勾选时只在观潮运行期间更新，驻留托盘也可以。';
+    $('Extra').hidden=!independent;
+    $('Options').textContent='可选项目 · '+([f.ledger?'含交割单':'',f.minutes?'含分钟线':''].filter(Boolean).join('、')||'未添加');
+    $('Ledger').checked=f.ledger;$('Minutes').checked=f.minutes;
+    $('Approval').hidden=!changed;
+    $('Consent').checked=!!s.consent;
+    $('Permit').textContent='允许独立进程'+(u.protected?'在解锁期间':'在退出观潮后继续')+'联网查询上述范围的证券代码。';
     [$('Hour').value,$('Minute').value]=f.time.split(':');
     $('Editor').querySelectorAll('select,input,button').forEach(el=>el.disabled=locked);
     $('Retry').disabled=locked||!f.enabled;
+    $('Background').disabled=locked||!f.enabled;
+    $('Ledger').disabled=$('Minutes').disabled=locked||!independent;
+    $('Consent').disabled=locked||!independent||!changed||stale;
     $('Editor').querySelectorAll('[data-s31=scope]').forEach(el=>{
       const selected=el.dataset.id===f.scope;
       el.classList.toggle('on',selected);
       el.setAttribute('aria-pressed',String(selected));
     });
     $('Total').textContent=count+' 只';
-    if(count)$('Pool').textContent='沪深 A 股去重，排除黑名单。仅计数量大于零的手动持仓。';
+    if(tooMany)$('Pool').textContent='独立更新最多 '+u.limit+' 只，请缩小范围。';
+    else if(count)$('Pool').textContent='沪深 A 股去重，排除黑名单。'+(independent?'独立更新上限 '+u.limit+' 只。':'只计自选和未清仓的手工持仓。');
     else $('Pool').innerHTML='暂无可更新的沪深 A 股。'+
       (f.scope!=='positions'?button('watch','添加自选','link'):'')+
       (f.scope!=='watch'?button('positions','录入持仓','link'):'');
     for(const key of ['save','undo']){
-      $('Editor').querySelector('[data-s31='+key+']').disabled=locked||!changed;
+      $('Editor').querySelector('[data-s31='+key+']').disabled=locked||(!changed&&!stale)||
+        key==='save'&&(stale||tooMany||independent&&!s.consent);
     }
-    $('Note').textContent=!live(d)?'示例库只读':s.pending==='saveSchedule31'?'保存中…':changed?'尚未保存':s.note;
+    $('Note').textContent=!live(d)?'示例库只读':s.pending==='saveUpdates63'?'保存中…':
+      stale?'设置已变化，请撤销后核对':changed?independent&&!s.consent?'请先确认联网权限':'尚未保存':s.note;
     $('Note').classList.toggle('gold',changed);
   }
 
@@ -101,9 +136,22 @@
     </div>`;
   }
   function status(s){
-    const d=s.data;
+    const d=s.data,u=d.updates,applied=settings(d);
+    if(u.error)return `<div class="s31-status"><p>${esc(u.error)}</p>${button('collector','查看后台记录','btn')}${button('reload','重试','link')}</div>${latest(s)}`;
+    if(applied.enabled&&applied.background){
+      const count=(applied.ledger?u.withLedger[applied.scope]:null)??d.counts[applied.scope];
+      return `<div class="s31-status"><div class="s31-row"><h2>${icon('activity')}独立运行</h2>${tag('已启用','good')}
+        <div class="grow"></div>${button('reload',icon('refresh')+'刷新状态','link',!!s.pending)}</div>
+        <p role="status">${ui().state().calendar?.verified===false?'日历待核验，任务暂停':u.running?'独立进程运行中':'等待独立进程启动'}</p>
+        <div class="s31-row s31-applied"><span>交易日 ${esc(applied.time)}</span>
+          <span>${scopes[applied.scope]}${applied.ledger?' + 交割单':''} · ${count} 只</span>
+          <span>${applied.autoRetry?'可重试两次':'不自动重试'}</span></div></div>
+        <div class="s31-none"><h3>${applied.minutes?'包含分钟线':'日线及财务'}</h3>
+          <small>${u.protected?'锁定或退出后暂停。':'退出后继续，切换到示例库暂停。'}</small>
+          ${button('collector','查看后台积累记录','btn')}</div>`;
+    }
     return `<div class="s31-status">
-      <div class="s31-row"><h2>${icon('activity')}运行状态</h2>
+      <div class="s31-row"><h2>${icon('activity')}${d.enabled?'当前生效 · 窗口内':'运行状态'}</h2>
         ${tag(d.enabled?'已启用':'未启用',d.enabled?'good':'s31-off')}
         <div class="grow"></div><small>${esc(d.today)} 北京时间</small>
         ${button('reload',icon('refresh')+'刷新状态','link',!!s.pending)}</div>
@@ -133,16 +181,15 @@
   }
   function body(d){
     return `<div class="s31-row s31-tools">${live(d)?tag('联网库','good'):tag('示例数据','wait')}
-      <span>更新报价、收盘日线、个股资金、估值和财报。</span>
+      <span>更新报价、日线、资金、估值和财报。</span>
       <div class="grow"></div>${button('quality',icon('quality30')+'数据质量')}${button('calendar',icon('calendar31')+'覆盖日历')}
     </div>
     <div id="s31Error" role="alert"></div>
     <div class="s31-columns">${editor()}<section class="panel" id="s31Runtime"></section></div>
     <section class="panel" id="s31Alerts"></section>
     <div class="s31-foot">
-      <p>仅在应用运行时执行，休市日跳过，繁忙时等待。超过设定时间启动时，当天未执行的任务仍会运行。</p>
-      <p>退出或切库会停止当前任务，保留已写入的数据。关闭自动维护只影响后续任务。</p>
-      <p>资金、估值和财报按实际采集时间归档。仅发送证券查询参数，持仓数量与成本留在本机。</p>
+      <p>保存后按所选范围联网查询证券代码，持仓数量与成本留在本机。切换到示例库时暂停。</p>
+      <p>关闭开关会取消后续更新。正在进行的窗口内任务可点停止，已写入的资料保留。每日复盘和盘中刷新独立设置。</p>
     </div>`;
   }
   function draw(){
@@ -157,6 +204,9 @@
     $('Error').textContent=s.error;
     syncEditor(s);
     $('Runtime').innerHTML=status(s);
+    if(!$('Runtime').querySelector('[data-s31=collector]')){
+      $('Runtime').insertAdjacentHTML('beforeend',button('collector','查看后台积累记录','link'));
+    }
     $('Alerts').innerHTML=alerts(s);
   }
   async function request(op='schedule31',args={}){
@@ -178,15 +228,16 @@
         s.stopping=args.id;s.reload=true;
       }else{
         if(result.mode!==ui().state().mode)throw Error('行情库已切换，请刷新状态。');
-        if(!s.draft||!dirty(s)||op==='saveSchedule31')s.draft=settings(result);
+        if(!dirty(s)||op==='saveUpdates63')resetDraft(s,result);
         s.data=result;
         if(!active(result)||result.id!==s.stopping)s.stopping=false;
-        if(op==='saveSchedule31')s.note='设置已保存';
+        if(op==='saveUpdates63')s.note='设置已保存';
       }
     }catch(err){
       if(s!==state||serial!==s.serial)return;
       s.error=err.message;
       if(root()&&!reading)ui().toast(s.error);
+      if(op==='saveUpdates63')s.consent=false;
       if(op==='stopRefresh30')s.reload=true;
     }
     s.pending='';
@@ -199,7 +250,7 @@
     queueMicrotask(()=>{if(root()&&!$('Editor'))draw();});
     return '<div id="schedule31View" aria-busy="true"></div>';
   };
-  window.enterSchedule31=()=>{draw();request();};
+  window.enterSchedule31=()=>{state.consent=false;draw();request();};
   window.receiveSchedule31=msg=>{
     if(!root()||!ui().live())return;
     const d=state.data;
@@ -207,7 +258,7 @@
       d.progress=msg.refreshProgress30;
       if($('Progress'))$('Progress').textContent=d.progress;
     }
-    if(msg.scheduleChanged31||msg.refreshDone30||msg.refreshProgress30&&!d?.busy)request();
+    if(msg.scheduleChanged31||msg.collectorTick41||msg.refreshDone30||msg.refreshProgress30&&!d?.busy)request();
   };
   // Only read local state while this view is open, including across midnight.
   setInterval(()=>{if(root()&&ui().live()&&!state.pending)request();},60000);
@@ -215,11 +266,19 @@
   document.addEventListener('change',event=>{
     const s=state,el=event.target;
     if(!el.closest('#s31Editor')||el.disabled||!s.draft||!live(s.data))return;
+    s.consent=false;
     if(el===$('Enabled')){
       s.draft.enabled=el.checked;
-      if(!el.checked)s.draft.autoRetry=false;
+      if(!el.checked){s.draft.autoRetry=false;s.draft.background=false;}
     }else if(el===$('Retry'))s.draft.autoRetry=el.checked;
+    else if(el===$('Background'))s.draft.background=el.checked;
+    else if(el===$('Ledger'))s.draft.ledger=el.checked;
+    else if(el===$('Minutes'))s.draft.minutes=el.checked;
+    else if(el===$('Consent'))s.consent=el.checked;
     else s.draft.time=$('Hour').value+':'+$('Minute').value;
+    if(!s.draft.background){
+      s.draft.ledger=s.original.ledger;s.draft.minutes=s.original.minutes;
+    }
     s.note='';
     syncEditor(s);
   });
@@ -237,12 +296,14 @@
     if(key==='verify')return ui().navigate('center17');
     if(key==='watch'||key==='positions')return ui().navigate(key==='watch'?'star':'wallet');
     if(key==='scope'||key==='undo'){
-      if(key==='undo')s.draft=settings(d);
-      else s.draft.scope=id;
+      if(key==='undo')resetDraft(s,d);
+      else {s.draft.scope=id;s.consent=false;}
       s.note='';
       return syncEditor(s);
     }
-    if(key==='save'&&dirty(s))return request('saveSchedule31',{...s.draft});
+    if(key==='save'&&dirty(s))return request('saveUpdates63',{
+      selection:{...s.draft},revision:s.revision,consent:s.consent===true
+    });
     if(key==='stop'&&active(d)&&!s.stopping)return request('stopRefresh30',{id:d.id});
     const r=d.alerts.find(r=>r.id===Number(id));
     if(!r)return;

@@ -91,3 +91,19 @@
   .s31-columns {grid-template-columns:minmax(0,1fr)}
   .s31-alert .s31-counts {min-width:150px}
 }
+
+/* Independent work is optional. Keep the save and undo actions beside consent. */
+#s31Extra[hidden],#s31Approval[hidden] {display:none}
+#s31Extra {display:grid;gap:var(--s31-gap)}
+#s31Extra summary {cursor:pointer;color:#9fc8ff;font-size:13px}
+#s31Extra details>.s31-retry {margin-top:8px}
+#s31Approval {font-size:13px;color:#ffd38a;line-height:1.6}
+#s31Editor:has(#s31Background:checked) {gap:10px}
+#s31Editor:has(#s31Background:checked) .s31-actions {padding-top:10px}
+#s31Choice {font-weight:500}
+#s31Runtime>[data-s31=collector] {align-self:center;margin:5px 8px 14px}
+@media(max-height:790px) {
+  #s31Editor:has(#s31Background:checked) {gap:7px}
+  #s31Extra {gap:7px}
+  #s31Extra summary,#s31Approval {font-size:12px}
+}

@@ -7,7 +7,7 @@
     `<button data-a="dailyChange50" data-v="${key}.${k}" type="button" aria-pressed="${value===k}" class="${value===k?'on':''}">${e(title)}</button>`).join('')}</div>`;
   const link=(page,title)=>api().btn('nav',title,'link','',page);
   const on=value=>value?'yes':'no';
-  function body(d,confirm,saved){
+  function body(d,confirm,saved,embedded=false){
     const live=d.mode==='live',prefs=d.preferences35||{},cfg=d.workBadge50?.config||{},plan=d.workBadge50?.plan||{};
     const current=cfg.enabled?(cfg.network?'full':'local'):'off';
     const head=`<div class="w50-context">${status(live?'联网行情':'示例数据',live?'good':'wait')}${note('只应用于当前行情库。点选后立即保存。')}<span role="status">${e(saved)}</span></div>`;
@@ -38,8 +38,11 @@
       d.hasTray?choice('tray',on(d.config.tray),{yes:'驻留托盘',no:'退出应用'}):status('不支持托盘','wait'));
     const model=item('云端 AI 操盘',live?'独立的 10 万元虚拟账户，按五个交易日运行。模型请求可能计费，需要单独确认。':'示例库只展示流程。云端五日实验需在联网库配置模型并单独授权。',
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
-    return head+basic+rate+profile+ranking+review+more+consent+scope+tray+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    const choices=head+basic+rate+profile+ranking+review+more+consent+scope+tray;
+    if(embedded)return choices;
+    return choices+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
+  const inline=()=>`<div id="daily63" class="pad w50 w50-options">${body(api().state(),false,'',true)}</div>`;
   const show=(focus='')=>{
     api().modal('日常设置',`<div class="w50 w50-options">${body(api().state(),false,'')}</div>`,'w50-preferences');
     if(['scope','review','extra','rate','profile','ranking'].includes(focus)){
@@ -52,9 +55,12 @@
     if(!root||root.hasAttribute('aria-busy')||el.getAttribute('aria-pressed')==='true')return;
     const [k,v]=value.split('.');
     if(k==='review'&&(v==='full'||v==='cancel')||k==='extra'&&(v==='yes'||v==='cancel')){
-      root.innerHTML=body(d,v==='cancel'?false:k,'');
+      root.innerHTML=body(d,v==='cancel'?false:k,'',root.id==='daily63');
       const prompt=root.querySelector('.w50-accept');
-      if(prompt)prompt.scrollIntoView({block:'nearest'});
+      if(prompt){
+        prompt.scrollIntoView({block:'nearest'});
+        prompt.querySelector('[data-v$=".cancel"]')?.focus({preventScroll:true});
+      }else root.querySelector('[data-v^="'+k+'."][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
     root.setAttribute('aria-busy','true');
@@ -73,12 +79,12 @@
       if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
-      if(api().here()==='settings'||['star','wallet'].includes(api().here())&&['auto','rate'].includes(k))api().render();
+      if(['star','wallet'].includes(api().here())&&['auto','rate'].includes(k))api().render();
       if(['rate','auto','ranking','profile'].includes(k))Work50.paintRate();
       if(k==='profile')Work50.scheduleColumn();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
-        root.innerHTML=body(api().state(),false,'已保存');
+        root.innerHTML=body(api().state(),false,'已保存',root.id==='daily63');
         root.querySelector('[data-v="'+k+'.'+(v==='accept'?(k==='extra'?'yes':'full'):v)+'"]')?.focus({preventScroll:true});
       }
     }finally{root.removeAttribute('aria-busy');}
@@ -114,5 +120,5 @@
     Work50.apply(b);
     if(api().here()==='home')Work50.refreshHome(api().state());
   }
-  window.DeskPrefs50={show,change,empty,paint,wide};
+  window.DeskPrefs50={show,change,empty,paint,wide,inline};
 })();

@@ -107,6 +107,17 @@ class CombinedUpdates(TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM schedule31").fetchone()[0], 1)
         self.start.assert_called_once()
 
+    def test_encryption_change_invalidates_consent_before_launch(self):
+        original = self.request(enabled=True, background=True, consent=True)
+        self.assertFalse(self.view()["protected"])
+        with patch("radar.sql41.active", return_value=True):
+            self.assertTrue(self.view()["protected"])
+            with self.assertRaisesRegex(ValueError, "已变化"):
+                updates63.save(self.desk, original)
+            self.assertFalse(self.view()["selection"]["enabled"])
+        self.assertFalse(self.path.exists())
+        self.start.assert_not_called()
+
     def test_invalid_options_cannot_authorize_independent_network_access(self):
         for key, value in (
             ("enabled", 1),

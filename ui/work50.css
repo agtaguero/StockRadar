@@ -340,3 +340,22 @@
 .w50-market .sr-table th[aria-sort] button,.w50-market .sr-table th button:hover { color:#98c6ff }
 .w50-market .sr-table th[aria-sort] span { opacity:1 }
 #marketMeta50:empty { display:none }
+/* Immediate preferences and the separate saved form never share editable values. */
+#prefs63 {display:grid;grid-template-columns:minmax(0,1.27fr) minmax(328px,1fr);gap:var(--gap);align-items:start}
+#prefs63>.stack {min-width:0;align-content:start}
+#prefs63 small {font-size:12.5px;line-height:1.65;color:#a3b8d3}
+#prefs63 form {gap:13px}
+#prefs63 .pad {overflow-wrap:anywhere}
+#prefs63 details summary {cursor:pointer;color:#9ac7ff}
+#prefs63 details>div {margin:12px 0}
+#prefs63 code {white-space:normal}
+#prefs63 .seg {flex-wrap:wrap;max-width:100%;white-space:normal}
+#daily63>section:last-child {border-bottom:0;padding-bottom:0}
+#daily63>section {gap:9px;padding-block:12px}
+#daily63 .w50-context {gap:7px}
+@media (max-width:1160px) {
+  #prefs63 form {gap:9px}
+  #prefs63 .seg button {font-size:12px;padding:6px 8px}
+  #prefs63 small {font-size:12px}
+}
+@media (max-width:940px) {#prefs63 {grid-template-columns:minmax(0,1fr)}}

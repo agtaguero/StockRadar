@@ -32,14 +32,12 @@
       '检查只读本机资料。修复时向公开来源查询相关股票代码，失败保留缓存。';
     const scope=s.jobScope?`<b>${scopes[s.jobScope]}</b>`:'';
     return `<div class="q30-row">
-      ${tabs('view',{check:'本地检查',log:'更新记录'},s.view)}
+      ${tabs('view',{check:'检查结果',log:'更新记录'},s.view)}
       ${demo?tag('示例数据','wait'):tag('联网库','good')}<div class="grow"></div>
       ${s.view==='check'?tabs('scope',scopes,s.scope):'<small>所有范围 · 最近 30 批</small>'}
       ${action('reload',s.loading?'检查中…':'重新检查','btn','',s.loading)}${update}
     </div>
-    <div class="q30-row q30-caption"><small>${info}</small><div class="grow"></div>
-      ${action('calendar',ui().icon('calendar31',15)+'覆盖日历','link')}
-      ${action('schedule',ui().icon('schedule31',15)+'自动更新','link')}</div>
+    <div class="q30-row q30-caption"><small>${info}</small></div>
     ${s.error?`<div role="alert" class="q30-alert gold">${esc(s.error)}</div>`:''}
     ${s.busy?`<div class="q30-row q30-alert">${scope}<b id="q30Progress" role="status">${esc(s.progress||'正在准备更新…')}</b>
       <div class="grow"></div><small>${s.stopping?'等待当前请求结束，保留已写入的数据。':'任务在后台运行，可切换页面。'}</small></div>`:
@@ -212,7 +210,10 @@
     const {count,html,details}=checks(s);
     return top+summary(s)+`<section id="checks63" ${s.expanded?'':'hidden'}>
       <div class="q30-row"><small>完整更新会联网核对整个范围，包含正常项。明细筛选不改变更新和修复范围。</small>
-        <div class="grow"></div>${full}</div>
+        <div class="grow"></div>
+        ${action('calendar',ui().icon('calendar31',15)+'按当前范围看日历','link')}
+        ${action('schedule',ui().icon('schedule31',15)+'自动更新设置','link')}
+        ${full}</div>
       ${overview(d)}<div class="q30-grid">
       <section class="panel">${filterBar(s.check,false,count)}<div id="q30Rows">${html}</div></section>
       <section class="panel" id="q30Detail" ${details?'':'hidden'}>${details||''}</section></div></section>`;
@@ -314,9 +315,9 @@
         el.firstChild.nodeValue=s.expanded?'收起明细':'查看明细';
         return;
       case 'reload':return load(s);
+      case 'scope':return window.enterQuality30({scope:v});
       case 'calendar':return ui().navigate('calendar31',{scope:s.scope});
       case 'schedule':return ui().navigate('schedule31');
-      case 'scope':return window.enterQuality30({scope:v});
       case 'locate':return window.enterQuality30({code:v});
       case 'view':s.view=v;return draw();
       case 'latest':s.view='log';s.log=filters();s.id=null;return load(s);

@@ -8,7 +8,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   const clear=()=>{
     sample=tools=quality=check=archive=null;
     failure=flowError=flowProgress=snapshotProgress='';
-    section='health'; batch=0;
+    section='backups'; batch=0;
     mode=state().mode;
     sequence++;
   };
@@ -153,7 +153,10 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
        <div class="textselect srHint">${esc(state().path)}</div></div>`+
        (files.length?table(['备份时间','类型','大小','操作'],files.map(f=>row('',[esc(f.time),tag(({manual:'手动备份',daily:'每日备份',safety:'恢复前副本'})[f.kind]||'本地'),
        fixed(f.size/1048576)+' MiB',btn('askRestore','恢复','link','undo',f.name)]))):empty('尚未保存备份')))+
-       warn('如需在其他电脑留存副本，可从系统设置导出数据库。请妥善保管未加密的个人数据。');
+       panel(top('换一台电脑','','save')+`<div class="pad stack">
+         <div class="line">整个资料库，包含历史记录${btn('transfer63','加密备份与迁移','btn','','vault41')}</div>
+         <div class="line">只带走自选、持仓或策略${btn('transfer63','选择性同步','btn','','runtime60')}</div>
+         <small>完整恢复会替换当前库。选择性同步可逐项预览，不传递模型密钥。</small></div>`);
   }
   function sources() {
     const faults=state().faults||[], c=check;
@@ -170,7 +173,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   }
   function toolPage(){
     if (!tools) return panel(empty('正在读取本机状态…'));
-    return `<div class="toolbar"><div class="seg">${Object.entries({health:'日历与检查',sources:'数据源',backups:'备份与恢复'}).map(([k,v])=>btn('toolSection',v,section===k?'on':'','',k)).join('')}</div>
+    return `<div class="toolbar"><div class="seg">${Object.entries({backups:'备份与恢复',health:'日历与检查',sources:'数据源'}).map(([k,v])=>btn('toolSection',v,section===k?'on':'','',k)).join('')}</div>
         <div class="grow"></div>${tag(live()?'联网库':'示例库',live()?'':'wait')}</div>`+({health,sources,backups})[section]();
   }
   function view(k){
@@ -215,6 +218,10 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
       }
     }
   }
-  return {view,enter,receive,action,loadArchive,clear};
+  function toolsTab(tab){
+    if(mode!==state().mode)clear();
+    section=['health','sources'].includes(tab)?tab:'backups';
+  }
+  return {view,enter,receive,action,loadArchive,clear,toolsTab};
 };
 

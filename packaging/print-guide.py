@@ -189,8 +189,10 @@ class Book:
             (name, list(rows))
             for name, rows in groupby(enumerate(CHAPTERS, 1), lambda pair: pair[1]["group"])
         ]
+        group_header = 26
+
         def height(column):
-            return sum(32 + 15 * len(rows) for _, rows in column)
+            return sum(group_header + 4 + 15 * len(rows) for _, rows in column)
 
         cut = min(range(1, len(groups)), key=lambda i: max(height(groups[:i]), height(groups[i:])))
         for col, part in enumerate((groups[:cut], groups[cut:])):
@@ -199,7 +201,7 @@ class Book:
             for group, rows in part:
                 self.box(left, y, 3, 14, BLUE)
                 self.text(left + 10, y + 12, group, 12, BLUE, True)
-                y += 28
+                y += group_header
                 for index, c in rows:
                     title = c["title"]
                     size = min(10.3, 212 / self.width(title, 1))
