@@ -33,6 +33,8 @@
 
 [下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.1.0/StockRadar-6.1.0-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
+[6.2 选股、回测和模拟的简化范围](docs/plan-6.3.md#v62)
+
 ## 第一次打开
 
 第一次打开会问从哪里开始。选「看真实行情」联网查看沪深公开行情，选「先看示例」用虚构数据熟悉功能。两种数据分开保存，右上角随时切换。左侧八个入口按用途排列，同组页面在标题下方切换。
