@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QObject, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QIcon
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -30,13 +30,16 @@ from radar import (
     frames50,
     host45,
     native41,
+    notice50,
     opening461,
     paper16,
     plan19,
     pool32,
+    press50,
     quality30,
     quant47,
     ratings50,
+    routes66,
     runtime60,
     safety41,
     scanner,
@@ -765,181 +768,9 @@ class Bridge(QObject):
     def request(self, raw):
         try:
             op, x = json.loads(raw)
-            core = self.core
-            guard = getattr(self.window, "guard", None)
-            if self.sensitive is True and getattr(self.window, "quitting", False) is True:
-                return encode(dict(error="程序正在退出，已停止接收请求"))
-            if self.sensitive is True or getattr(guard, "locked", False) is True:
-                raise ValueError("正在维护或窗口已锁定")
-            if op == "updates46":
-                return encode(self.window.updater.request(x))
-            if op in assessment64.OPERATIONS:
-                return encode(self.audit64.request(op, x))
-            if op == "companion51":
-                return encode(companion51.request(self.window, x))
-            if op in ("runtime60", "discard60", "exchangePage60"):
-                return encode(self.console60.request(op, x))
-            if {"compact17", "calendar17"}.intersection(self.jobs) and op not in (
-                "center17",
-                "detail",
-                "tools",
-            ):
-                raise ValueError("请等待数据库维护或交易日历核验结束")
-            if op in native41.OPS:
-                return encode(native41.request(self, op, x))
-            if op in runtime60.OPERATIONS:
-                return encode(self.console60.request(op, x))
-            if op == "restoreFrame50" and self.ready:
-                self.frames.reset()
-                self.send(state=self.snapshot())
-                return encode({})
-            if op == "init" or op == "mode":
-                if op == "init":
-                    self.frames.reset()
-                    self.frames.enabled = x.get("frames50") is True
-                if op == "mode":
-                    # Never queue a database switch on the worker. The interactive
-                    # client may wait for this one automatic demo snapshot, then
-                    # make a fresh request through every normal guard below.
-                    if (
-                        x.get("waitDemo50") is True
-                        and core.mode == "demo"
-                        and x.get("mode") == "live"
-                        and "backupLocal" in self.jobs
-                        and self.jobs["backupLocal"] is self.services.daily_backup
-                    ):
-                        return encode({"waitingForDemoBackup50": True})
-                    if "backupLocal" in self.jobs or self.services.has_writer():
-                        raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
-                    self.stop(switching=True)
-                    companion51.clear(self.window)
-                    try:
-                        core.switch(x["mode"])
-                    except Exception as exc:
-                        self.plus.attach()
-                        self.send(jobs=list(self.jobs))
-                        raise ValueError(
-                            "切换失败，已保留原行情库。请检查目标库的权限、磁盘空间和完整性。"
-                        ) from exc
-                    self.reset_schedule()
-                self.ready = True
-                self.plus.attach()
-                self.capture_pool(now(), notify=False)
-                if core.mode == "live" and core.config["auto"] and trading.automatic(now().date()):
-                    self.launch("refresh")
-                state = self.snapshot(record=core.mode == "demo")
-                self.services.daily(now())
-                state["jobs"] = list(self.jobs)
-                return encode(self.frames.initial(state) if x.get("frames50") is True else state)
-            if op in fileops66.ROUTES:
-                return encode(fileops66.request(self, op, x, QFileDialog, now))
-            if op == "pressMaterial50":
-                from radar import press50
-
-                return encode(press50.select(core, x.get("code"), x.get("ref"), material=True))
-            if op in ("sourceNotice50", "sourcePress50"):
-                from PySide6.QtGui import QDesktopServices
-
-                from radar import notice50, press50
-
-                code, ref = x.get("code"), x.get("ref")
-                url = (
-                    press50.select(core, code, ref)
-                    if op == "sourcePress50"
-                    else notice50.link(core, code, ref, x.get("doc"))
-                )
-                if not QDesktopServices.openUrl(QUrl(url)):
-                    raise ValueError("无法打开系统浏览器，请核对系统的默认浏览器")
-                return encode(dict(opened=True))
-            if op == "source38":
-                from PySide6.QtGui import QDesktopServices
-
-                url = calendar38.link(core.db.connection, x.get("id"))
-                if not QDesktopServices.openUrl(QUrl(url)):
-                    raise ValueError("未能打开系统浏览器，请从依据中复制原文链接")
-                return encode(dict(opened=True))
-            if op in service27.OPERATIONS:
-                return encode(self.plus.request(op, x))
-            if op in service24.OPERATIONS:
-                return encode(self.workshop.request(op, x))
-            if op in service20.OPERATIONS:
-                return encode(self.desk20.request(op, x))
-            if op in plan19.OPERATIONS:
-                result = plan19.request(core, op, x)
-                if op in ("saveRisk19", "savePlan19", "deletePlan19") and self.check_risk():
-                    result["notices"] = plan19.request(core, "plan19", {"account": result["account"]})[
-                        "notices"
-                    ]
-                    self.send(state=self.snapshot())
-                return encode(result)
-            if op in service18.OPERATIONS:
-                return encode(self.minutes.request(op, x))
-            if op in service17.OPERATIONS:
-                return encode(self.hub.request(op, x))
-            if op in service16.OPERATIONS:
-                result = self.services.lab.request(op, x)
-                if op == "stepPaper16" and self.check_risk():
-                    self.send(state=self.snapshot())
-                return encode(result)
-            if op in workbench15.OPERATIONS:
-                return encode(self.services.multi.request(op, x))
-            if op in OPERATIONS:
-                return encode(self.services.request(op, x))
-            if op == "refresh" and core.mode == "demo":
-                return encode(dict(message="示例数据固定在模拟收盘日，切换到联网行情可获取新数据"))
-            if op in ("refresh", "market", "scan", "load"):
-                self.launch("detail" if op == "load" else op, x.get("code"))
-                return encode(dict(jobs=list(self.jobs)))
-            if op == "sweep":
-                self.launch_sweep(bool(x.get("restart")))
-                return encode(self.context())
-            if op == "pauseSweep":
-                if "sweep" in self.jobs:
-                    self.jobs["sweep"].set()
-                    self.scan.update(stage="正在暂停", message="等待当前网络请求返回")
-                    self.send(scan=self.scan)
-                return encode(self.context())
-            if op == "stop":
-                self.bell.cancel()
-                # Footer "stop" cancels price downloads only. A backup, data repair,
-                # or signal snapshot owns its own completion and cancellation path.
-                for name in ("refresh", "tick", "scan", "market", "detail"):
-                    token = self.jobs.pop(name, None)
-                    if token:
-                        token.set()
-                if self.close_schedule.pending:
-                    self.close_schedule.finish(now())
-                return encode(self.snapshot())
-            if op in ("settings", "watch") and {"sweep", "rank15"}.intersection(self.jobs):
-                if op == "settings" and any(
-                    k in x and type(core.config[k])(x[k]) != core.config[k]
-                    for k in ("growth", "tech", "minScore")
-                ):
-                    raise ValueError("请先暂停扫描，再调整入选范围或评分门槛")
-                if op == "watch" and (
-                    x.get("group") == "黑名单"
-                    or any(
-                        w["code"] == x.get("code") and w["group"] == "黑名单"
-                        for w in core.db.snapshot()["watch"]
-                    )
-                ):
-                    raise ValueError("请先暂停扫描，再调整黑名单")
-            result = core.mutate(op, x, prepare=self.ratings.prepare)
-            if op in ("watch", "settings", "position"):
-                self.capture_pool(now())
-            if op == "position" and self.check_risk():
-                result = core.state(prepare=self.ratings.prepare)
-            if (
-                op == "subscribe"
-                and core.mode == "live"
-                and core.config["auto"]
-                and "quality" not in self.jobs
-                and trading.automatic(now().date())
-            ):
-                self.launch("detail", x["code"])
-            if op not in ("detail", "study"):
-                result.update(self.context())
-            return encode(result)
+            _guard_request(self, op)
+            handler = REQUESTS.get(op, Bridge._mutate)
+            return encode(handler(self, op, x))
         except filepicker66.Cancelled as exc:
             return encode(exc.response)
         except ValueError as exc:
@@ -948,6 +779,224 @@ class Bridge(QObject):
             traceback.print_exc()
             errorlog.record(exc)
             return encode(dict(error=str(exc) or "操作失败"))
+
+    def _restore_frame(self, op, x):
+        if not self.ready:
+            return Bridge._mutate(self, op, x)
+        self.frames.reset()
+        self.send(state=self.snapshot())
+        return {}
+
+    def _switch_library(self, x):
+        core = self.core
+        # Never queue a database switch on the worker. The interactive
+        # client may wait for this one automatic demo snapshot, then
+        # make a fresh request through every normal guard below.
+        if (
+            x.get("waitDemo50") is True
+            and core.mode == "demo"
+            and x.get("mode") == "live"
+            and "backupLocal" in self.jobs
+            and self.jobs["backupLocal"] is self.services.daily_backup
+        ):
+            return False
+        if "backupLocal" in self.jobs or self.services.has_writer():
+            raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
+        self.stop(switching=True)
+        companion51.clear(self.window)
+        try:
+            core.switch(x["mode"])
+        except Exception as exc:
+            self.plus.attach()
+            self.send(jobs=list(self.jobs))
+            raise ValueError("切换失败，已保留原行情库。请检查目标库的权限、磁盘空间和完整性。") from exc
+        self.reset_schedule()
+        return True
+
+    def _open(self, op, x):
+        core = self.core
+        if op == "init":
+            self.frames.reset()
+            self.frames.enabled = x.get("frames50") is True
+        elif not Bridge._switch_library(self, x):
+            return {"waitingForDemoBackup50": True}
+        self.ready = True
+        self.plus.attach()
+        self.capture_pool(now(), notify=False)
+        if core.mode == "live" and core.config["auto"] and trading.automatic(now().date()):
+            self.launch("refresh")
+        state = self.snapshot(record=core.mode == "demo")
+        self.services.daily(now())
+        state["jobs"] = list(self.jobs)
+        return self.frames.initial(state) if x.get("frames50") is True else state
+
+    def _source(self, op, x):
+        if op == "source38":
+            url = calendar38.link(self.core.db.connection, x.get("id"))
+            error = "未能打开系统浏览器，请从依据中复制原文链接"
+        else:
+            code, ref = x.get("code"), x.get("ref")
+            url = (
+                press50.select(self.core, code, ref)
+                if op == "sourcePress50"
+                else notice50.link(self.core, code, ref, x.get("doc"))
+            )
+            error = "无法打开系统浏览器，请核对系统的默认浏览器"
+        if not QDesktopServices.openUrl(QUrl(url)):
+            raise ValueError(error)
+        return dict(opened=True)
+
+    def _plan(self, op, x):
+        core = self.core
+        result = plan19.request(core, op, x)
+        if op in ("saveRisk19", "savePlan19", "deletePlan19") and self.check_risk():
+            result["notices"] = plan19.request(core, "plan19", {"account": result["account"]})["notices"]
+            self.send(state=self.snapshot())
+        return result
+
+    def _lab(self, op, x):
+        result = self.services.lab.request(op, x)
+        if op == "stepPaper16" and self.check_risk():
+            self.send(state=self.snapshot())
+        return result
+
+    def _launch_quote(self, op, x):
+        if op == "refresh" and self.core.mode == "demo":
+            return dict(message="示例数据固定在模拟收盘日，切换到联网行情可获取新数据")
+        self.launch("detail" if op == "load" else op, x.get("code"))
+        return dict(jobs=list(self.jobs))
+
+    def _sweep(self, op, x):
+        if op == "sweep":
+            self.launch_sweep(bool(x.get("restart")))
+        elif "sweep" in self.jobs:
+            self.jobs["sweep"].set()
+            self.scan.update(stage="正在暂停", message="等待当前网络请求返回")
+            self.send(scan=self.scan)
+        return self.context()
+
+    def _stop_quotes(self, op, x):
+        self.bell.cancel()
+        # Footer "stop" cancels price downloads only. A backup, data repair,
+        # or signal snapshot owns its own completion and cancellation path.
+        for name in ("refresh", "tick", "scan", "market", "detail"):
+            token = self.jobs.pop(name, None)
+            if token:
+                token.set()
+        if self.close_schedule.pending:
+            self.close_schedule.finish(now())
+        return self.snapshot()
+
+    def _mutate(self, op, x):
+        core = self.core
+        _guard_scan(self, op, x)
+        result = core.mutate(op, x, prepare=self.ratings.prepare)
+        if op in ("watch", "settings", "position"):
+            self.capture_pool(now())
+        if op == "position" and self.check_risk():
+            result = core.state(prepare=self.ratings.prepare)
+        if (
+            op == "subscribe"
+            and core.mode == "live"
+            and core.config["auto"]
+            and "quality" not in self.jobs
+            and trading.automatic(now().date())
+        ):
+            self.launch("detail", x["code"])
+        if op not in ("detail", "study"):
+            result.update(self.context())
+        return result
+
+
+_DURING_MAINTENANCE = frozenset(
+    (
+        "updates46",
+        *assessment64.OPERATIONS,
+        "companion51",
+        "runtime60",
+        "discard60",
+        "exchangePage60",
+        "center17",
+        "detail",
+        "tools",
+    )
+)
+
+
+def _guard_request(bridge, op):
+    guard = getattr(bridge.window, "guard", None)
+    if bridge.sensitive is True and getattr(bridge.window, "quitting", False) is True:
+        raise ValueError("程序正在退出，已停止接收请求")
+    if bridge.sensitive is True or getattr(guard, "locked", False) is True:
+        raise ValueError("正在维护或窗口已锁定")
+    if op not in _DURING_MAINTENANCE and {"compact17", "calendar17"}.intersection(bridge.jobs):
+        raise ValueError("请等待数据库维护或交易日历核验结束")
+
+
+def _guard_scan(bridge, op, x):
+    core = bridge.core
+    if op in ("settings", "watch") and {"sweep", "rank15"}.intersection(bridge.jobs):
+        if op == "settings" and any(
+            k in x and type(core.config[k])(x[k]) != core.config[k]
+            for k in ("growth", "tech", "minScore")
+        ):
+            raise ValueError("请先暂停扫描，再调整入选范围或评分门槛")
+        if op == "watch" and (
+            x.get("group") == "黑名单"
+            or any(
+                w["code"] == x.get("code") and w["group"] == "黑名单"
+                for w in core.db.snapshot()["watch"]
+            )
+        ):
+            raise ValueError("请先暂停扫描，再调整黑名单")
+
+
+# Keep the channel names explicit, including the operations owned by the core.
+# Handlers are unbound. A library switch may replace the service behind a name.
+REQUESTS = routes66.build(
+    (("updates46",), lambda b, op, x: b.window.updater.request(x)),
+    (assessment64.OPERATIONS, routes66.desk("audit64")),
+    (("companion51",), lambda b, op, x: companion51.request(b.window, x)),
+    (native41.OPS, lambda b, op, x: native41.request(b, op, x)),
+    (runtime60.OPERATIONS, routes66.desk("console60")),
+    (("restoreFrame50",), Bridge._restore_frame),
+    (("init", "mode"), Bridge._open),
+    (fileops66.ROUTES, lambda b, op, x: fileops66.request(b, op, x, QFileDialog, now)),
+    (
+        ("pressMaterial50",),
+        lambda b, op, x: press50.select(b.core, x.get("code"), x.get("ref"), material=True),
+    ),
+    (("sourceNotice50", "sourcePress50", "source38"), Bridge._source),
+    (service27.OPERATIONS, routes66.desk("plus")),
+    (service24.OPERATIONS, routes66.desk("workshop")),
+    (service20.OPERATIONS, routes66.desk("desk20")),
+    (plan19.OPERATIONS, Bridge._plan),
+    (service18.OPERATIONS, routes66.desk("minutes")),
+    (service17.OPERATIONS, routes66.desk("hub")),
+    (service16.OPERATIONS, Bridge._lab),
+    (workbench15.OPERATIONS, routes66.desk("services.multi")),
+    (OPERATIONS, routes66.desk("services")),
+    (("refresh", "market", "scan", "load"), Bridge._launch_quote),
+    (("sweep", "pauseSweep"), Bridge._sweep),
+    (("stop",), Bridge._stop_quotes),
+    (
+        (
+            "watch",
+            "settings",
+            "position",
+            "rule",
+            "subscribe",
+            "toggleStrategy",
+            "removeStrategy",
+            "toggle",
+            "delete",
+            "read",
+            "detail",
+            "study",
+        ),
+        Bridge._mutate,
+    ),
+)
 
 
 class LocalPage(QWebEnginePage):
