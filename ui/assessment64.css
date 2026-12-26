@@ -13,6 +13,7 @@
 .audit64 .sr-block{gap:12px;}
 .audit64 summary{cursor:pointer;font-weight:550;color:var(--blue);padding:6px 0;}
 .limits64 .sr-hint{color:var(--gold);line-height:1.7;}
+.reading64{font-size:14px;line-height:1.5;font-weight:550;}
 .options64[open] summary{margin-bottom:6px;}
 .controls64,.results64,.periods64{display:grid;gap:10px;}
 .parameters64 {align-items:end;column-gap:14px;}

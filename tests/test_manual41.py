@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class OfflineGuide(unittest.TestCase):
     def test_print_illustrations_refer_to_each_title_once(self):
         chapters = manual41.guide()["chapters"]
-        self.assertGreaterEqual(len(chapters), 66)
+        self.assertGreaterEqual(len(chapters), 68)
         titles = [c["title"] for c in chapters]
         steps = (ROOT / "tests/capture_guide41.py").read_text(encoding="utf-8")
         names = re.findall(r"await (?:screen|capture)\('([^']+)'", steps)

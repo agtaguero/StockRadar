@@ -1,7 +1,7 @@
 /* A separate, offline scorecard within Daily Ideas. Never reranks a published list. */
 (() => {
   'use strict';
-  const {api,e,n,delta,btn,line,block,stats,note,warn,empty,table,field,form,select,submit,tabs}=Studio;
+  const {api,e,n,btn,line,block,stats,note,warn,empty,table,field,form,select,submit,tabs}=Studio;
   const kinds={short:'短线',swing:'波段',long:'长线'};
   const terms={short:[1,3,5],swing:[10,20,30],long:[120,250]};
   const fees={commissionBps:'佣金 · 基点',minCommission:'最低佣金 · 元',stampBps:'印花税 · 基点',transferBps:'过户费 · 基点',slippageBps:'单边滑点 · 基点'};
@@ -13,8 +13,31 @@
   const notice=(text,count)=>count?text+' '+n(count,0):'';
   const size=v=>n(v,0);
   const qty=v=>v==null?'—':size(v);
-  const percent=v=>v==null?'—':n(v,2)+'%';
-  const points=v=>delta(v,' 点');
+  // A rounded zero can mask a small loss or change how a confidence limit reads.
+  function number(v,digits=2){
+    if(!Number.isFinite(v))return '—';
+    if(v===0)return n(0,digits);
+    const a=Math.abs(v);
+    if(a>=10**(-digits))return n(v,digits);
+    if(a<1e-6)return v.toExponential(1);
+    return n(v,Math.max(4,1-Math.floor(Math.log10(a)))).replace(/0+$/,'');
+  }
+  const percent=v=>v==null?'—':number(v)+'%';
+  function delta(v,unit='%'){
+    if(v==null)return '—';
+    return `<span class="${v>0?'up':v<0?'dn':'dim'}">${v>0?'+':''}${number(v)}${unit}</span>`;
+  }
+  const points=v=>delta(v,'');
+  function reading(t){
+    if(!t.n)return '';
+    if(!t.filled)return '可比日的推荐均未买入，资金留作现金。';
+    const amount=v=>Math.abs(v)<.0001?'不足 0.0001':' '+number(Math.abs(v));
+    const result=t.net===0?'盈亏持平':(t.net>0?'盈利':'亏损')+amount(t.net)+'%';
+    const direction=t.excess>0?'高':'低';
+    const diff=t.excess===0?'持平':Math.abs(t.excess)<.0001?
+      '略'+direction+'（差距不足 0.0001 个百分点）':direction+amount(t.excess)+' 个百分点';
+    return `扣费后，推荐组平均每期${result}，${t.excess===0?'与':'比'}同日全部合格股${diff}。`;
+  }
   const price=v=>v==null?'—':n(v,2);
   const tone=v=>v==='历史上落后'?'poor64':v==='证据不足'?'few64':v==='历史上领先'?'ahead64':'plain64';
   const pick=(s,mode,h)=>s.test64?.reports?.[mode]?.groups[kindOf(h)]?.find(r=>r.h===h);
@@ -29,7 +52,7 @@
     const spoken=rows?rows.map(t=>`持有 ${t.h} 日，${t.verdict}，${size(t.n)} 天`).join('。'):
       terms[k].join('、')+' 日，证据不足，0 天';
     return `<button type="button" data-do="open64" data-value="${k}" class="score64"
-      aria-label="${kinds[k]}${caption}。${e(spoken)}" title="天数为可比较的信号日，点开查看依据">
+      aria-label="${kinds[k]}${caption}。与同日合格组比较。${e(spoken)}" title="与同日合格组比较。天数为可比较的信号日，点开查看依据">
       <b>${caption} ${api().icon('right',13)}</b>${labels}</button>`;
   }
   function panel(s,k,mode,origin=k){
@@ -104,12 +127,12 @@
       const summary=`<span>${label}</span><span>${row.status==='ok'?delta(row.net):e(states[row.status])}</span>
         <span>${delta(row.peer)}</span><span>${delta(row.index)}</span><span>${points(row.excess)}</span>`;
       const items=row.orders.map(x=>[e(x.code),e(trades[x.state]),qty(x.qty),price(x.buy),price(x.sale),
-        e(x.exit||'—'),x.net==null?'—':delta(x.net/100,' 元'),e(x.reason||'—')]);
+        e(x.exit||'—'),x.net==null?'—':Studio.delta(x.net/100,' 元'),e(x.reason||'—')]);
       return `<details><summary>${summary}</summary>${note('计划买入 '+(row.buyDay||'待到期')+'，计划卖出 '+(row.due||'待到期')+'。合格组 '+size(row.peers.orders)+' 只，缺项 '+(row.peers.rights+row.peers.gap)+' 只。')}
         ${table(['代码','状态','股数','买入价','卖出价','退出或估值日','净盈亏','原因'],items,'尚未到期')}</details>`;
     }).join('');
     const pageBtn=(txt,index)=>btn('days64',txt,'btn',index,index<0||index>=pages.pages);
-    return `<div class="ledger64"><div><span>信号日</span><span>推荐净收益</span><span>合格组</span><span>沪深 300</span><span>净超额</span></div>${regs}
+    return `<div class="ledger64"><div><span>信号日</span><span>推荐净收益</span><span>合格组</span><span>沪深 300</span><span>净超额（百分点）</span></div>${regs}
       ${line(note('第 '+(page+1)+' / '+pages.pages+' 页'),pageBtn('上一页',page-1)+pageBtn('下一页',page+1))}</div>`;
   }
   function results(s){
@@ -119,15 +142,16 @@
     const groups=Object.entries(r.groups).map(([kind,items])=>`<div><b>${kinds[kind]}</b>${items.map(v=>
       `<button type="button" data-do="term64" data-value="${v.h}" aria-pressed="${v.h===p.h}" class="${tone(v.verdict)}">${v.h} 日 · ${e(v.verdict)} <small>${v.n} 天</small></button>`).join('')}</div>`).join('');
     const metrics=stats([['扣费后平均',delta(t.net),'扣费前 '+percent(t.gross)],
-      ['比合格组',points(t.excess),'合格组扣费后 '+percent(t.peer)],['比沪深 300',points(t.indexExcess),'指数 '+percent(t.index)],
+      ['比合格组（百分点）',points(t.excess),'合格组扣费后 '+percent(t.peer)],['比沪深 300（百分点）',points(t.indexExcess),'指数 '+percent(t.index)],
       ['买入成交率',percent(t.fillPct),t.filled+' / '+t.orders+' 笔 · 仅可比日']]);
-    const years=table(['信号年','有效日','扣费前','扣费后','合格组','净超额','沪深 300','回撤'],t.years.map(y=>[
+    const years=table(['信号年','有效日','扣费前','扣费后','合格组','净超额（百分点）','沪深 300','回撤'],t.years.map(y=>[
       e(y.year),size(y.n),delta(y.gross),delta(y.net),delta(y.peer),points(y.excess),delta(y.index),percent(y.drawdown)]),'暂无到期样本');
-    const caps=t.low==null?'区间样本不足':`相对合格组的 95% 区间 [${n(t.low,3)}, ${n(t.high,3)}] 个百分点`;
+    const caps=t.low==null?'区间样本不足':`相对合格组的 95% 区间 [${number(t.low,3)}, ${number(t.high,3)}] 个百分点`;
     const source=note(`${r.label} · ${r.first} 至 ${r.through} · ${size(r.stocks)} 只 · 规则 v${r.version} · 计算于 ${r.created}`);
     return block('',`<div class="results64">${line('<h2>'+kinds[kindOf(p.h)]+' · 持有 '+p.h+' 日</h2>',
-        '<b class="'+tone(t.verdict)+'">'+e(t.verdict)+'</b>')}${source}
+        '<b class="'+tone(t.verdict)+'">对比合格组 · '+e(t.verdict)+'</b>')}${source}
       ${warn(r.warning)}<div class="periods64">${groups}</div>
+      ${t.n?'<div class="reading64">'+e(reading(t))+'</div>':''}
       ${note('天数为资料齐备的信号日。同一天多只股票只计一个样本。所有历史表现都不代表未来。')}
       ${limits(t,r,s.test64.limits)}
       ${t.n?metrics:empty(whyEmpty(t,r),btn('go','数据状态','link',JSON.stringify(['quality30',{}])))}

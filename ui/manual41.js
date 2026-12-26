@@ -26,7 +26,8 @@
     const tab=k==='cloud50'&&document.querySelector('#cloud50View .c50-practice')?'review':
       document.querySelector('#'+k+'View [data-do="'+action+'"].on')?.dataset.value;
     const archive=k==='cloud50'&&document.querySelector('#c50-body .c50-study,#c50-body .c50-history');
-    const detail=archive?'同方案对照与复用参数':({cloud50:{universe:'初选范围、复查频率',journal:'核对模型理由',review:'如何评价五日盈亏'},
+    const scorecard=k==='ideas50'&&document.querySelector('#ideas50View .audit64');
+    const detail=scorecard?'怎样读推荐成绩单':archive?'同方案对照与复用参数':({cloud50:{universe:'初选范围、复查频率',journal:'核对模型理由',review:'如何评价五日盈亏'},
       focus34:{quality:'阅读 20 日质量报告',log:'单股断报',delivery:'单股断报'},
       vault41:{backup:'跨电脑迁移',check:'版本更新',layout:'快捷键'}})[k]?.[tab];
     if(detail){const id=chapters.findIndex(c=>c.title.includes(detail)&&c.pages.includes(name));if(id>=0)return id;}
