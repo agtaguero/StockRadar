@@ -8,7 +8,7 @@
 
 | 定稿日期 | 版本 | 方案 | 当前状态 |
 | --- | --- | --- | --- |
-| 2026-12-26 | V6.6.1 | [云端模拟的最短等待](plan-6.6.md#v661) | 开发中 |
+| 2026-12-26 | V6.6.1 | [云端模拟的最短等待](plan-6.6.md#v661) | [复现与修正](checks-6.6.md#qa661) · 验收中 |
 | 2026-12-26 | V6.6 | [写库等待、日历补录与入口整理](plan-6.6.md#v66) | [双端验收](checks-6.6.md#release66) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) |
 | 2026-12-26 | V6.5 | [精简每天看的页面](plan-6.6.md#v65) | [桌面实测](checks-6.6.md#qa65) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.5.0-rc.1) · 随 6.6.0 交付 |
 | 2026-12-26 | V6.4 | [检验每日推荐](plan-6.6.md#v64) | [公开样本与实测](checks-6.6.md#qa64) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.4.0-rc.1) · 随 6.6.0 交付 |
