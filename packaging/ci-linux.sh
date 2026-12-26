@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run with the pinned 4.1.0, 5.0.3, 6.0.0, 6.0.2 and 6.0.5 baseline tags and an isolated Python 3.12 installation.
+# Run with the pinned release tags in tests/upgrade29.py and an isolated Python 3.12 installation.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. QT_QPA_PLATFORM=offscreen
