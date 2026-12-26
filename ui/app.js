@@ -12,7 +12,7 @@
     cloud50: '云端 AI 操盘',
     replay23: '盲盘训练',
     cockpit35: '交易驾驶舱',
-    quality30: '数据质量',
+    quality30: '数据状态',
     ai29: 'AI 投研助手',
     review20: '复盘助手',
     market: '行情中心',
@@ -53,15 +53,15 @@
     study: '策略研究',
     archive: '信号档案',
     center17: '数据中心',
-    schedule31: '自动维护',
+    schedule31: '自动更新',
     collector41: '后台积累',
     calendar31: '覆盖日历',
     ledger32: '股票池与日线',
     data25: '行情增强',
     tools: '数据管理',
-    vault41: '安全与偏好',
+    vault41: '安全与备份',
     manual41: '用户手册',
-    settings: '系统设置'
+    settings: '偏好设置'
   };
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',
     coverage52:'历史数据体检',factor53:'多因子策略库',strategy54:'我的策略',lab55:'AI 历史操盘',arena56:'同场对照',
@@ -874,7 +874,7 @@
     const info=strategy?'只关注状态变化。确认时锁定失效参考，首次收到数据只建立基线。进入触发记录可还原当时的价格、成交量和依据。':live()?'普通价格规则仅检查交易时间内的有效报价，过期报价不会触发提醒。':'当前为静态示例数据。普通规则会用模拟收盘价检查一次。';
     const title=events?'触发记录':strategy?'策略跟踪':'我的监测';
     return `<div class="toolbar">${tab('radar',['监测规则','策略提醒','多策略提醒','触发记录'])}${btn('nav','自定义策略提醒','link','','alerts26')}<div class="grow"></div>${events?btn('read','全部已读','btn','check'):''}${strategy?btn('follow','添加策略提醒','primary','add'):btn('rule','添加监测','primary','add')}</div>`+
-      (events&&D.scheduleAlerts31?warn('有 '+D.scheduleAlerts31+' 条自动维护提醒待处理　'+btn('nav','查看并重试','link','schedule31','schedule31')):'')+
+      (events&&D.scheduleAlerts31?warn('有 '+D.scheduleAlerts31+' 条自动更新提醒待处理　'+btn('nav','查看并重试','link','schedule31','schedule31')):'')+
       warn(info)+panel(top(title,`<small>${events?'展示最近 200 条':'已启用 '+list.filter(r=>r.enabled).length+' 条'}</small>`)+
         (strategy?strategyTable():!list.length?empty(events?'尚无触发记录':'请添加第一条监测规则'):events?
          table(['股票名称','~提醒内容','触发时间','依据','状态'],list.map(a=>row(a.code,[named(Q[a.code]||{code:a.code,name:'待更新'}),'~'+esc(a.message.startsWith(Q[a.code]?.name+' · ')?a.message.slice(Q[a.code].name.length+3):a.message),a.time,a.evidence?btn('evidence','信号快照','link','eye',a.id):'—',a.read?'已读':tag('未读')],a.evidence?.style))):

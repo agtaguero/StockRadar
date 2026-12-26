@@ -33,7 +33,7 @@
       <label>回看日期<input type="date" id="h30Day" max="${esc(d?.today||'')}" value="${esc(s.day)}"></label>
       <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')} 查询</button>
       ${s.day&&s.day!==d?.latest?act('latest','最近收盘','','link'):''}
-      <div class="grow"></div>${act('quality',icon('quality30')+' 数据质量')}
+      <div class="grow"></div>${act('quality',icon('quality30')+' 数据状态')}
       ${f==='stock'?act('ledger',icon('ledger32')+' 日线版本')+act('joint',icon('joint30')+' 联合回测'):''}
     </form>`;
   }

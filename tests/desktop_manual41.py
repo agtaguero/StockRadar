@@ -29,8 +29,8 @@ check(Object.keys(RadarUI.pages()).every(k=>k==='manual41'||routes.has(k)),'all 
 await shot('faq');
 await click('#guideBody .guide-turn button');check(q('#guideBody h2').innerText.includes('版本更新'),'previous');
 await click('[data-guidego="settings"]');await until(()=>RadarUI.here()==='settings');
-for(const [key,title] of [['settings','日常与系统设置'],['quality30','数据质量和覆盖日历'],
-    ['schedule31','自动更新与后台记录'],['collector41','自动更新与后台记录'],['tools','本机备份和恢复']]){
+for(const [key,title] of [['settings','日常与偏好设置'],['quality30','数据状态和覆盖日历'],
+    ['schedule31','自动更新与后台记录'],['collector41','自动更新与后台记录'],['vault41','密码、锁定与加密'],['tools','本机备份和恢复']]){
   RadarUI.navigate(key);await delay(150);press('F1');await until(()=>q('.help41'));
   check(q('.help41 article h2').innerText.includes(title),'context help '+key);
   press('Escape');check(!q('.help41'),'return from help '+key);

@@ -13,7 +13,7 @@
         e(r.code),e(d.kinds[r.kind]),status(states[r.state],r.state==='ok'?'good':'wait'),r.tries,
         e(r.stamp||'—')+(r.due?note('计划重试 '+r.due):''),note(r.note||'等待队列')
       ],d.items.length?'没有符合条件的记录':'此日还没有积累记录。启用后可补最近收盘，按日保存已完成的项目。')+
-      note('显示最近 90 个有记录的日期。变更范围后，离开的证券和已关闭的分钟线项目会留在原记录中，后续跳过。重试仅在当天任务有效时执行。'),go('quality30','数据质量','link'));
+      note('显示最近 90 个有记录的日期。变更范围后，离开的证券和已关闭的分钟线项目会留在原记录中，后续跳过。重试仅在当天任务有效时执行。'),go('quality30','数据状态','link'));
   }
   async function refresh(s,day){
     const d=await api().call('collector41',day?{day}:{});

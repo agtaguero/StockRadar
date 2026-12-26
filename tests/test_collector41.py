@@ -138,7 +138,7 @@ class Collect(unittest.TestCase):
 
     def test_schedule_exclusive(self):
         schedule31.save(self.db, dict(schedule31.DEFAULT, enabled=True))
-        with self.assertRaisesRegex(ValueError, "自动维护"):
+        with self.assertRaisesRegex(ValueError, "自动更新"):
             self.desk.request("saveCollector41", dict(CFG, consent=True))
         schedule31.save(self.db, schedule31.DEFAULT)
         with patch.object(sentinel34, "start"):

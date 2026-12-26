@@ -44,7 +44,7 @@
        go('review50','复盘设置'))+
       setting('行情更新',d.online?'已开启':live?'手动':'演示',
        (d.online?'交易时段每 '+d.seconds+' 秒刷新关注报价。':'可在行情页手动刷新。')+(d.wake?'检测到运行间隔，'+d.wake+' 已恢复检查。':''),
-       go('settings','系统设置'))+
+       go('settings','偏好设置'))+
       setting('云端 AI 操盘',cloud.enabled?'本轮已授权':cloud.label||'未运行',
        cloud.enabled?'暂停会取消尚未成交的指令，交易日期照常推进。':'仅在联网库按明确授权调用，重启不自动授权。',
        (cloud.enabled?btn('account60','暂停本轮','btn','cloud'):'')+go('cloud50','查看模拟'));
@@ -54,7 +54,7 @@
     rows+=setting('独立进程',active?'运行中':'无',
       '重点监测'+(d.independent.monitor?'正在运行':'未运行')+'，后台积累'+(d.independent.collector?'正在运行':'未运行')+'。独立进程按各自设置运行，退出窗口不等于停止全部进程。',
       go('focus34','重点监测')+go('collector41','后台积累'))+
-      setting('每日备份',d.backup?'已开启':'已关闭',(d.lastBackup?'本次会话已检查 '+d.lastBackup+'。':'')+(d.protected?'本机已开启数据库加密。':'可在安全与偏好中启用本机加密。'),
+      setting('每日备份',d.backup?'已开启':'已关闭',(d.lastBackup?'本次会话已检查 '+d.lastBackup+'。':'')+(d.protected?'本机已开启数据库加密。':'可在安全与备份中启用本机加密。'),
        go('tools','检查备份','link',{tab:'backups'}));
     return block('后台与关窗',rows,go('schedule31','收盘后自动更新'),'rt60-settings');
   }

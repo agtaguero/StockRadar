@@ -172,7 +172,7 @@ class Desk:
             self.backoff = None
             self.attempts = 0
             self.cursor = 1
-            return dict(settings=self.settings, message="已保存自动维护范围")
+            return dict(settings=self.settings, message="已保存日线维护范围")
         if op != "startData25" or x.get("kind") not in ("daily", "actions", "check", "minutes", "all"):
             raise ValueError("请选择数据任务")
         mode = {x["kind"]} if x["kind"] != "all" else {"daily", "actions", "minutes", "check"}
@@ -194,7 +194,7 @@ class Desk:
         self.task = dict(
             day=days[-1],
             auto=auto,
-            kind="自动维护"
+            kind="日线维护"
             if auto
             else dict(
                 daily="日线补缺",

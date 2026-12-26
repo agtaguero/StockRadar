@@ -136,7 +136,7 @@ def member(db, cfg, code):
 def prepare(c, cfg, day, t):
     db = c.db.connection
     if schedule31.settings(db)["enabled"]:
-        raise ValueError("收盘自动维护已启用")
+        raise ValueError("收盘自动更新已启用")
     codes = pool(c, cfg)
     if len(codes) > LIMIT:
         raise ValueError("核查范围超过上限")
@@ -278,7 +278,7 @@ def serve(home):
                         else:
                             book["status"] = "已检查，等待新任务" if scope[0] else "等待添加证券"
                 except (OSError, sqlite3.Error, KeyError, ValueError, TypeError):
-                    book["status"] = "等待重试，请检查范围、自动维护和本地存储"
+                    book["status"] = "等待重试，请检查范围、自动更新和本地存储"
                     serial = None
                 if book["status"] != before or delay == 1 or time.monotonic() - last_beat >= 15:
                     book["beat"] = sentinel34.stamp(timing.now())
@@ -417,7 +417,7 @@ class Desk:
                 if x.get("consent") is not True:
                     raise ValueError("请确认允许独立进程联网并在退出后继续")
                 if schedule31.settings(db)["enabled"]:
-                    raise ValueError("请先关闭自动维护的收盘后更新，避免重复请求")
+                    raise ValueError("请先关闭「自动更新」中的收盘后更新，避免重复请求")
                 if len(pool(c, prefs)) > LIMIT:
                     raise ValueError("请选择较小的自选或持仓范围")
             ch.write(path, dict(prefs, serial=secrets.token_hex(8)))

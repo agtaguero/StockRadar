@@ -40,7 +40,7 @@
       link('cloud50',live?(d.cloudBadge50?.id?'查看本轮':'前往实验'):'了解流程'));
     const choices=head+basic+rate+profile+ranking+review+more+consent+scope+tray;
     if(embedded)return choices;
-    return choices+model+`<div class="w50-actions">${link('settings','系统设置')+link('vault41','安全与偏好')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
+    return choices+model+`<div class="w50-actions">${link('settings','偏好设置')+link('vault41','安全与备份')+link('manual41','用户手册')}<span class="grow"></span>${api().btn('close','完成','btn')}</div>`;
   }
   const inline=()=>`<div id="daily63" class="pad w50 w50-options">${body(api().state(),false,'',true)}</div>`;
   const show=(focus='')=>{

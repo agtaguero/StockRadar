@@ -116,7 +116,7 @@
   function latest(s){
     const d=s.data,r=d.last;
     if(!r)return `<div class="s31-none">
-      ${ui().icon('history30',28)}<h3>暂无自动维护记录</h3>
+      ${ui().icon('history30',28)}<h3>暂无自动更新记录</h3>
       <small>首次运行后，可在这里核对每批的更新结果。</small>
       ${button('quality','检查本地数据'+icon('right'),'link')}
     </div>`;
@@ -168,7 +168,7 @@
     const tips='只重试原范围内仍有效的未成功项。忽略提醒会取消该批自动重试，保留更新记录。';
     return `<div class="s31-row s31-heading"><h2>${icon('bell')}待处理提醒</h2>
       ${rows.length?tag(count+' 条','wait'):'<span class="s31-clear">暂无提醒</span>'}
-      <div class="grow"></div><small>${count>rows.length?'仅显示最近 30 条。':''}${rows.length?tips:'自动维护有失败、缺项或跳过时，可在这里查看原因并重试。'}</small></div>
+      <div class="grow"></div><small>${count>rows.length?'仅显示最近 30 条。':''}${rows.length?tips:'自动更新有失败、缺项或跳过时，可在这里查看原因并重试。'}</small></div>
       ${rows.map(r=>`<div class="s31-row s31-alert">
         <div class="s31-when"><b>${esc(r.day)} · #${esc(r.id)}</b>
           <small>${attempts[r.attempt]} · ${scopes[r.scope]} · ${r.state==='done'?'已结束':states[r.state]}</small></div>
@@ -182,7 +182,7 @@
   function body(d){
     return `<div class="s31-row s31-tools">${live(d)?tag('联网库','good'):tag('示例数据','wait')}
       <span>更新报价、日线、资金、估值和财报。</span>
-      <div class="grow"></div>${button('quality',icon('quality30')+'数据质量')}${button('calendar',icon('calendar31')+'覆盖日历')}
+      <div class="grow"></div>${button('quality',icon('quality30')+'数据状态')}${button('calendar',icon('calendar31')+'覆盖日历')}
     </div>
     <div id="s31Error" role="alert"></div>
     <div class="s31-columns">${editor()}<section class="panel" id="s31Runtime"></section></div>

@@ -90,7 +90,7 @@
       ['基础条件通过',fmt(c.eligible),'短线量价范围'],['连续 21 日日线',fmt(c.series),'波段可核对'],
       ['近期财报',fmt(c.reports),c.target+' 或更新'],['当日资金',fmt(c.flows),'仅补充说明']]);
     const p=s.data.badge.progress||{},busy=!!(p.close50||p.wide50||p.reports50||p.cache50||p.studyBars50||p.expand50);
-    const controls=(s.ideas?'':changeScope())+go('sweep','盘后全市场扫描')+go('quality30','数据质量')+
+    const controls=(s.ideas?'':changeScope())+go('sweep','盘后全市场扫描')+go('quality30','数据状态')+
        (api().live()?btn('bars','补充日线','btn','',busy)+btn('deep','财报与估值','btn','',busy):'');
     return block('数据范围',statsRow+
       note(boards(c)+` · 同秒价格冲突排除 ${c.conflicts} 只 · ${e(r.expanded?'每晚补资料后复盘':r.online?'联网补充':'本地复盘')}`)+

@@ -47,6 +47,9 @@ for(const s of entries){
     if(task!==k)await click('#subnav [data-mode62][data-v="'+k+'"]');
     await until(()=>RadarUI.here()===k&&q('#title').textContent===RadarUI.pages()[k],'open '+k);
     check(q('#subnav .on')?.dataset.v===task&&active()===s.id,'highlight '+k);
+    if(['quality30','schedule31','settings','vault41'].includes(k)){
+      check(q('#subnav .on').innerText.trim()===q('#title').innerText.trim(),'title agrees with tab '+k);
+    }
     if(q('[data-mode62]'))check(q('[data-mode62][aria-current]')?.dataset.v===k,'selected mode '+k);
     check(!q('#popup').innerHTML,'menu closed '+k);
     fits(k);
@@ -94,6 +97,10 @@ const legacy={
   challenge59:'实验对照练习',habits59:'交易行为复盘',runtime60:'运行与换机',
 };
 check(Object.keys(legacy).length===73,'frozen old names');
+for(const [k,label] of Object.entries({quality30:'数据状态',schedule31:'自动更新',settings:'偏好设置',vault41:'安全与备份',factor53:'多因子策略库'})){
+  check(RadarUI.pages()[k]===label,'page name '+label);
+  await find(label);check(q('#results35 [data-find35]')?.dataset.find35===k,'new name '+label);RadarUI.closeModal();
+}
 for(const [k,name] of Object.entries(legacy)){
   await find(name);
   check(q('#results35 [data-find35]')?.dataset.find35===k,'old name '+name);

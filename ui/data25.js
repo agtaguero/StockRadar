@@ -7,7 +7,7 @@
   const nav=(page,label)=>ui().btn('nav',label,'link','',page);
   const opt=(key,text,v)=>`<option value="${e(key)}" ${key===v?'selected':''}>${e(text)}</option>`;
   const years=v=>[1,3,5,10].map(n=>opt(n,'近 '+n+' 年',v)).join('');
-  const views={daily:'日线补缺',minutes:'分钟档案',health:'行情源检测',actions:'证券状态',auto:'自动维护'};
+  const views={daily:'日线补缺',minutes:'分钟档案',health:'行情源检测',actions:'证券状态',auto:'日线维护'};
   const pools={watch:'自选与持仓',positions:'持仓',local:'本地沪深股票',custom:'指定代码'};
   const table=(headers,rows)=>`<div class="d25-list"><table><thead><tr>${headers.map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const empty=text=>`<div class="empty">${e(text)}</div>`;
@@ -39,7 +39,7 @@
   }
   function daily(p,r){
     const sum=k=>p.rows.reduce((n,x)=>n+x[k],0), total=sum('expected'),present=sum('present');
-    return `<section class="d25-stats panel">${stat('目标收盘',e(p.last),e(p.first)+' 起')+stat('本页完整率',total?fmt(100*present/total,1)+'%':'—',present+' / '+total+' 条已确认')+stat('尚缺日线',sum('missing')+' 条',p.rows.filter(x=>x.missing).length+' 只待补')+stat('自动维护',p.settings.auto?'开启':'关闭',p.settings.auto?'收盘后 · 自选与持仓':'可在自动维护页开启')}</section>
+    return `<section class="d25-stats panel">${stat('目标收盘',e(p.last),e(p.first)+' 起')+stat('本页完整率',total?fmt(100*present/total,1)+'%':'—',present+' / '+total+' 条已确认')+stat('尚缺日线',sum('missing')+' 条',p.rows.filter(x=>x.missing).length+' 只待补')+stat('日线维护',p.settings.auto?'开启':'关闭',p.settings.auto?'收盘后 · 自选与持仓':'可在日线维护页开启')}</section>
     <div class="d25-grid"><section class="panel"><div class="d25-row d25-pad"><h2>日线覆盖</h2><div class="grow"></div><span class="dim">点选股票查看明细</span></div>
     ${table(['股票','最新收盘日','覆盖率','待补','状态'],p.rows.map(x=>`<tr data-d25="focus" data-v="${x.code}" class="${r.code===x.code?'d25-on':''}">
     <td>${btn('focus',e(x.name),'link',x.code)}<small>${x.code}</small></td><td>${e(x.latest||'—')}</td><td>${x.expected?fmt(100*x.present/x.expected,1)+'%':'—'}<div class="d25-meter"><i style="width:${x.expected?100*x.present/x.expected:0}%"></i></div></td>
@@ -94,7 +94,7 @@
     const a=p.settings;
     const check=(k,name,desc)=>`<label><input type="checkbox" name="${k}" ${a[k]?'checked':''}><div><strong>${name}</strong>${note(desc)}</div></label>`;
     return `<div class="d25-grid"><form class="panel d25-pad" id="d25Auto"><h2>收盘后维护自选和持仓</h2>
-    ${check('auto','启用自动维护','北京时间 16:00 后空闲时执行，休市日补上次收盘。排除黑名单。')}
+    ${check('auto','启用日线维护','北京时间 16:00 后空闲时执行，休市日补上次收盘。排除黑名单。')}
     <div class="d25-row">日线回溯区间 <select name="years">${years(a.years)}</select></div>
     ${check('actions','同步除权除息与上市资料','按来源更新分红送转与复权因子，失败时保留已有记录。')}
     ${check('minutes','保留近期分钟行情','随采集日期累积。启用后网络流量和本地占用会增加。')}

@@ -46,7 +46,7 @@ window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,
       <label>${icon('search',16)}<input type="search" aria-label="筛选${wallet?'持仓':'自选'}" id="termPersonal50" maxlength="60" placeholder="${hint}" autocomplete="off"></label>
       <select id="sortPersonal50" aria-label="排序方式">${Object.entries(sort).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
       <div class="grow"></div>${btn('nav','沪深行情','link','market50','market50')}
-      ${wallet?'':btn('qualityFrom30','数据质量','btn','quality30','watch')}${btn('bulkPersonal50','批量添加')}${action}</div>`;
+      ${wallet?'':btn('qualityFrom30','数据状态','btn','quality30','watch')}${btn('bulkPersonal50','批量添加')}${action}</div>`;
   }
   // A live quote can change without modifying a note or the search terms.
   // Check all four values, even when a watch entry survives a price refresh.
@@ -133,7 +133,7 @@ window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,
       ['累计浮盈亏'+suffix(gainCount,items.length),gainCount?shield(num(gain,false)):'—'],
       ['浮动盈亏率',basis>0?shield(num(gain/basis*100)):'—']
     ]);
-    const tools=btn('qualityFrom30','数据质量','link','quality30','positions')+btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0);
+    const tools=btn('qualityFrom30','数据状态','link','quality30','positions')+btn('riskFrom29','投研分析','link','ai29')+btn('stressFrom24','压力测试','link','stress24',0);
     const heading=top('持仓明细',tools,'wallet',count+btn('hide',hidden()?'显示金额':'隐藏金额','link',hidden()?'eyeoff':'eye'));
     const minor=html=>`<div class="stamp dim">${html}</div>`;
     const position=p=>{

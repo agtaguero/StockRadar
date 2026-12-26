@@ -11,12 +11,12 @@
   const keyOf=name=>Object.keys(api().pages()).find(k=>api().pages()[k]===name);
   const topics={
     quant47:'AI 自动交易',
-    home:'第一次打开',market:'行情中心和个股',settings:'日常与系统设置',
+    home:'第一次打开',market:'行情中心和个股',settings:'日常与偏好设置',
     star:'自选、监测',multiArchive:'推荐复盘与推荐跟踪',history15:'推荐复盘与推荐跟踪',
     report16:'策略回测、方案',compare16:'策略回测、方案',validation20:'策略回测、方案',
     vault41:'密码、锁定',collector41:'自动更新与后台记录',schedule31:'自动更新与后台记录',facts41:'证券沿革与历史',ledger32:'股票池与日线版本',
-    calendar38:'公告、新闻',calendar31:'数据质量和覆盖',profile40:'净值与交易',tools:'数据管理、本机',
-    data25:'数据中心和行情',quality30:'数据质量和覆盖',review20:'复盘助手和交易日志',
+    calendar38:'公告、新闻',calendar31:'数据状态和覆盖',profile40:'净值与交易',tools:'数据管理、本机',
+    data25:'数据中心和行情',quality30:'数据状态和覆盖',review20:'复盘助手和交易日志',
     language29:'条件选股',lab16:'策略回测、方案',manual41:'用户手册与快捷键'
   };
   function topic(k){

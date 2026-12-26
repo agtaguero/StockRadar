@@ -83,7 +83,7 @@ SCRIPT = r"""
   check(q('#local [data-section=setup] small')?.innerText==='1','sidebar alert');
   await shot('failed');
   await click('[data-a=inbox]');
-  check(q('main').innerText.includes('自动维护提醒'),'reminder center');
+  check(q('main').innerText.includes('自动更新提醒'),'reminder center');
   await click('main [data-a=nav][data-v=schedule31]');await until(()=>ready());
   await click('.s31-alert [data-s31=log]');
   await until(()=>q('#q30Run')?.value==='1');

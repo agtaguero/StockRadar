@@ -135,7 +135,7 @@
       ${Forms62.fold('extra30','买入还须满足 · 资金与基本面',`<div class="j30-factors">${extra.map((c,i)=>factor(s,c,i)).join('')}</div>`+
         row('<small>买入需满足以上全部条件</small>',act('add',icon('add',15)+'添加条件','btn','',extra.length>=10)),extraText(s))}
       ${row('<small>截至信号日 23:59:59，只用已公开且本机已见的记录。财报仅有披露日时，次日起可用。</small>',
-        act('quality',icon('quality30')+'数据质量')+act('archive',icon('history30')+'历史档案'))}
+        act('quality',icon('quality30')+'数据状态')+act('archive',icon('history30')+'历史档案'))}
     </section>`;
   }
   function costFields(s){
@@ -185,7 +185,7 @@
           <small>${best?(same?'已覆盖所选全部交易日。':'采用后只更改起止日，仍需手动启动回测。'):
             r.longestAny?'每天至少一只可判断的最长区间　'+spanText(r.longestAny):'请先在交易日收盘后积累档案，补采数据不能提前用于过去的信号。'}</small>
         </div>
-        ${best&&!same?act('useRange','采用此区间','btn'):!best?act('quality','检查数据质量','btn'):tag('当前区间','good')}
+        ${best&&!same?act('useRange','采用此区间','btn'):!best?act('quality','检查数据状态','btn'):tag('当前区间','good')}
       </div>
       <details id="j31Breakdown"><summary>${icon('down',15)}逐项覆盖与缺口　<small>${r.gaps.length?'有 '+r.gaps.length+' 段缺口':'无缺口'}</small></summary>
         <div class="j31-factors">${breakdown('技术买入',c.technical)}${c.factors.map(f=>breakdown(term(f),f.available)).join('')}</div>
@@ -213,7 +213,7 @@
   function setup(s){
     const empty=!s.data.last||s.data.first>=s.data.last;
     return `<form id="joint30Form">
-      ${empty?`<div class="notice j30-warn">${row('需要至少两个交易日的有效收盘日线。请先更新或导入历史行情。',act('quality','检查数据质量')+act('bars','日线更新'))}</div>`:''}
+      ${empty?`<div class="notice j30-warn">${row('需要至少两个交易日的有效收盘日线。请先更新或导入历史行情。',act('quality','检查数据状态')+act('bars','日线更新'))}</div>`:''}
       ${s.note?`<div class="notice">${esc(s.note)}</div>`:''}
       ${previewPanel(s)}
       <div class="j30-cols">${technical(s)}${range(s)}</div>
@@ -266,7 +266,7 @@
       '请核对信号日后是否还有交易日、每笔可用资金、开盘行情和涨跌停限制。';
     return `<section class="panel j30-card j30-empty">
       ${heading('eye',title)}<p>${reason}</p><small>本次未产生交易，收益率和回撤不作展示。</small>
-      <div class="j30-row">${!c.available?act('quality','检查数据质量','btn',code)+act('archive','查看历史档案','btn',code):
+      <div class="j30-row">${!c.available?act('quality','检查数据状态','btn',code)+act('archive','查看历史档案','btn',code):
         m.rejected?act('reject','查看拒单','btn'):act('panel','查看信号依据','btn','signal')}</div>
     </section>`;
   }
@@ -370,7 +370,7 @@
         <span>${matched?tag('有信号','good'):available?tag('未通过'):tag('缺数据','wait')}</span>${icon('down',14)}
       </summary>
       <div class="j30-proof">
-        ${row('<b>买入依据</b>'+(!available&&item.reason?`<small class="j30-warning">${esc(item.reason)}</small>`:''),act('quality','查数据质量','link',code))}
+        ${row('<b>买入依据</b>'+(!available&&item.reason?`<small class="j30-warning">${esc(item.reason)}</small>`:''),act('quality','查数据状态','link',code))}
         ${checks.map(c=>checkTerm(c,code,day)).join('')}
         ${sellChecks?.length?`${row('<b>技术卖出</b>'+outcome(item.sellTechnical),'<small>另按持仓价检查止盈止损</small>')}${sellChecks.map(c=>checkTerm(c,code,day)).join('')}`:''}
         ${exitSummary(r,item)}

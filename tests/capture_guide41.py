@@ -95,8 +95,8 @@ await page('rights33');await act('show',0);await capture('分红、送转和复�
 await page('lab39');enter('period','5');await submit('run');
 await until(()=>visible().includes('日末权益'));await capture('分钟回测');
 await screen('AI 报告与证据核查','ai29');await screen('本地与云端模型','model29');
-await screen('日常与系统设置','settings');
-await screen('数据中心和行情增强','center17');await screen('数据质量和覆盖日历','quality30');await screen('股票池与日线版本','ledger32');
+await screen('日常与偏好设置','settings');
+await screen('数据中心和行情增强','center17');await screen('数据状态和覆盖日历','quality30');await screen('股票池与日线版本','ledger32');
 await screen('自动更新与后台记录','schedule31');await screen('数据管理、本机备份和恢复','tools');
 await screen('运行与换机','runtime60');await act('tab60','sync');await capture('两台电脑间选择性同步');
 await screen('密码、锁定与加密','vault41');
