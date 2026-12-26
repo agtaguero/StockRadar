@@ -123,3 +123,9 @@
   .q21-line{margin-bottom:7px}
   .q21-line select,.q21-number,.q21-fixed{height:33px}
 }
+.q21-line .q62-name,.q21-line .q62-value {display:none}
+.quick62 .q21-line {grid-template-columns:16px minmax(0,1fr) minmax(90px,30%);gap:9px}
+.quick62 .q21-line .q62-name {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#d7e6fb}
+.quick62 .q21-line .q62-name b {color:#95bcfb}
+.quick62 .q21-line .q62-value {display:block;text-align:center;color:#adc4df;font-size:13px}
+.quick62 .q21-label,.quick62 .q21-line :is(select,button,.q21-fixed),.quick62 .q21-number:has([name=days]),.quick62 .q62-value~.q21-number,.quick62 .q21-add {display:none}

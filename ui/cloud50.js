@@ -278,8 +278,9 @@
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
     const controls=form('preview',`<div class="c50-form" id="schedule50" aria-live="polite">${schedule(s)}</div><div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
-      toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
-      toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1)+
+      Forms62.fold('model50','提前复查与分批调仓',
+        toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
+        toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1),permissions62(c))+
       detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+input('outputLimit')}</div>`+
         toggle('liveFlow','判断前核对候选和模拟持仓的盘中资金，额外查询东方财富',c.liveFlow===1)+
         note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
@@ -291,6 +292,7 @@
       btn('defaults','恢复默认参数','link')):'';
     return hero+connect+block('五日计划',copied+controls+simulation(),s.data.session?btn('round','返回实验','link',d.session.id):note('北京时间 · 模型可自主观望'),'w50')+history(s);
   }
+  const permissions62=c=>'提前复查'+(c.priceReview===1?'已选':'未选')+' · 分批调仓'+(c.rebalance===1?'已选':'未选');
   const expiredPlan=()=>warn('授权预览已过期或日期已变化，本次未授权。请返回并重新核对计划。');
   function expirePreview(root){
     const notice=root.querySelector('#expiredPlan50'),consent=root.querySelector('form[data-submit=consent]');
@@ -1016,6 +1018,7 @@
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
     if(['strictCoverage','priceReview','liveFlow','rebalance'].includes(el.name))s.draft[el.name]=el.checked?1:0;
+    if(['priceReview','rebalance'].includes(el.name))Forms62.describe('model50',permissions62({...s.data.defaults,...s.draft}));
     if(['requests','batch','strictCoverage'].includes(el.name))paintPool(s);
     if(el.name==='full'){
       s.draft.full=el.checked;

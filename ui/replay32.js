@@ -35,29 +35,37 @@
       s.view==='setup'?button('reset','恢复默认'):'';
     return row(tabs('view',views,s.view)+badge,edit+button('pool',icon('ledger32')+'股票池与日线','btn'));
   }
-  function parameters(d,p){
+  function parameters(d,p,editing=false){
     const {ruleSummary,term,fees}=joint();
     const conditions=p.extra.map(c=>term({...d.extraMetrics.find(m=>m.key===c.metric),...c})).join('　且　');
     const costs=Object.entries(fees).map(([k,label])=>`<span>${label} ${esc(p.costs[k])} ${k==='minCommission'?'元':'基点'}</span>`).join('');
     const st=p.strategy;
     return `<div class="r32-params">
       ${row(heading('formula26',st.name),tag(pools[p.pool]||'指定代码'))}
-      <b>${span(p)}</b>
+      ${editing?'':`<b>${span(p)}</b>`}
       ${ruleSummary(st,d.metrics)}
       <div class="r32-extra">${tag('附加','violet')}<span>${conditions}</span></div>
       <div>初始资金 ${fmt(p.capital)} 元　最多持仓 ${count(p.maxPositions)} 只<br>
         止盈 ${st.takeProfit?pct(st.takeProfit):'关闭'}　止损 ${st.stopLoss?pct(st.stopLoss):'关闭'}</div>
-      <small class="r32-costs">${costs}</small>
+      ${editing?Forms62.fold('fees32','高级 · 费用与滑点',`<small class="r32-costs">${costs}</small><small>沿用联合回测的参数，可在「修改条件与区间」中调整后带入。</small>`,Forms62.fees(p.costs)):`<small class="r32-costs">${costs}</small>`}
     </div>`;
   }
-  function setup(s){
+  function rangeWarning(s){
     const p=s.draft,d=s.data,a=d.pools[p.pool];
-    const noBars=!d.last||d.first>=d.last;
-    const warn=!a?'指定代码没有每日成员档案。请选择已归档的股票池。':
-      noBars?'回测需要至少两个交易日的已确认日线。请先在数据中心更新行情。':
+    return !a?'指定代码没有每日成员档案。请选择已归档的股票池。':
+      !d.last||d.first>=d.last?'回测需要至少两个交易日的已确认日线。请先在数据中心更新行情。':
+      !p.start||!p.end||p.start>=p.end?'请选择先后两个不同日期。':
       !a.days?'本池尚无成员档案，运行只能查看当前池对照。请在交易日收盘后留档。':
       p.end<a.first||p.start>a.last?'回测区间与已保存的成员档案没有交集，运行只能查看当前池对照。':
       p.start<a.first||p.end>a.last?'区间内部分日期超出档案范围。没有快照的交易日无法判断历史成员。':'';
+  }
+  function setup(s){
+    const p=s.draft,d=s.data,a=d.pools[p.pool];
+    const noBars=!d.last||d.first>=d.last,warn=rangeWarning(s);
+    const dates=['start','end'].map((k,i)=>`<label class="field">${i?'结束日期':'开始日期'}<input required type="date" name="${k}" value="${esc(p[k]||'')}" min="${esc(d.first||'')}" max="${esc(d.last||'')}"></label>`).join('');
+    const options=window.rightsDisplay.picker(p)+
+      row('<label>证券沿革　<select name="facts">'+Object.entries(factModes).map(([k,t])=>option(k,t,p.facts||'off')).join('')+'</select></label>',button('facts','核查沿革'))+
+      '<small>当时三项齐全要求上市、风险标记与交易状态均已知。信号日查至当晚，成交日查至 09:25。已知退市、ST、停牌时暂停撮合。</small>';
     const list=Object.entries(pools).map(([key,title])=>{
       const t=d.pools[key];
       return `<button data-r32="pick" data-val="${key}" aria-pressed="${p.pool===key}">
@@ -65,23 +73,22 @@
     }).join('');
     return `<div class="r32-pair">
       <section class="panel r32-card r32-tint">
-        ${parameters(d,p)}
-        ${window.rightsDisplay.picker(p)}
-        ${row('<label>证券沿革　<select name="facts">'+Object.entries(factModes).map(([k,t])=>option(k,t,p.facts||'off')).join('')+'</select></label>',button('facts','核查沿革'))}
-        <small>当时三项齐全要求上市、风险标记与交易状态均已知。信号日查至当晚，成交日查至 09:25。已知退市、ST、停牌时暂停撮合。</small>
-        ${row(button('edit','修改条件与区间 '+icon('right',14)),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
+        ${row(Forms62.heading(1),button('edit','修改条件与区间 '+icon('right',14)))}
+        ${parameters(d,p,true)}
+        ${Forms62.fold('facts32','公司行动与证券沿革',options,(window.rightsDisplay.modes[p.rights||'off']||'原始口径')+' · '+factModes[p.facts||'off'])}
       </section>
       <section class="panel r32-card">
-        ${row(heading('calendar31','股票池留档范围'),'<small>点击切换股票池</small>')}
+        ${row(Forms62.heading(2),'<small>点击切换股票池</small>')}
         <div class="r32-pools">${list}</div>
-        ${warn?`<div class="notice r32-warn">${esc(warn)}</div>`:''}
+        <div id="interval62" class="j30-pair">${dates}</div>
+        <div class="notice r32-warn" id="range62" ${warn?'':'hidden'} role="status">${esc(warn)}</div>
         <small>普通模式限 200 只、3 万个股票交易日。扩展模式限 600 只、12 万个股票交易日。分批模式按每批 48 只核对，最多 12,000 只、24 万个股票交易日。区间内可能缺档。</small>
         ${row(`<label>计算规模　<select name="scale">${option('normal','普通',p.scale||'normal')}${option('wide','扩展',p.scale)}${option('batch','大池分批',p.scale)}</select></label>`,ui().btn('nav','历史数据体检','link','','coverage52'))}
         ${row(button('pool','查成员档案 '+icon('right',14)),noBars?button('center','更新日线','btn'):button('refresh',icon('refresh',14)+'刷新范围'))}
       </section>
     </div>
     <section class="panel r32-card">
-      ${heading('clock','如何读三组买入信号')}
+      ${row(Forms62.heading(3),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
       <div class="r32-three">
         <div><b>历史池 · 当时日线</b><small>用当日合格成员和截至信号日已知的日线判断。只有这组信号参与次日开盘撮合。</small></div>
         <div><b>历史池 · 最新日线</b><small>保留当日成员，用本次计算时的最新日线重算，核对后续修订与迟到资料的影响。</small></div>
@@ -381,6 +388,8 @@
     if(msg.state&&root()&&!s.data&&!s.loading)window.enterReplay32();
   };
   async function run(s){
+    for(const el of document.querySelectorAll('#interval62 input'))if(!el.reportValidity())return;
+    if(s.draft.start>=s.draft.end){$('interval62').querySelector('[name=end]').focus();return;}
     s.running=true;s.stopping=false;s.progress='';draw(s,'top');
     try{await ui().call('runReplay32',structuredClone(s.draft));}
     catch(e){if(s===state&&s.running){s.running=false;fail(s,e);}}
@@ -402,6 +411,13 @@
     const n=Number(e.target.getAttribute('aria-valuenow'));
     const keys={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:state.report.run.curve.length-1};
     if(Object.hasOwn(keys,e.key)){e.preventDefault();cursor(keys[e.key]);}
+  });
+  document.addEventListener('input',e=>{
+    if(!e.target.matches('#interval62 input'))return;
+    state.draft[e.target.name]=e.target.value;
+    const note=$('range62');
+    note.textContent=rangeWarning(state);
+    note.hidden=!note.textContent;
   });
   document.addEventListener('change',e=>{
     if(e.target.matches('#replay32View select:is([name=rights],[name=facts],[name=scale])')){

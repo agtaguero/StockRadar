@@ -95,7 +95,7 @@
     const list={setup:s.busy?'运行中':'回测设置',history:'历史报告'};
     if(s.report)list.report='报告 #'+s.report.id;
     const tag=ui().tag(ui().live()?'联网库':'示例数据',ui().live()?'good':'wait');
-    const controls=s.view==='setup'&&!s.busy?button('reset','恢复默认')+submit(s):
+    const controls=s.view==='setup'&&!s.busy?button('reset','恢复默认'):
       s.view==='report'?button('repeat',icon('undo')+'沿用参数','btn')+button('apply','带入策略工坊 '+icon('right'),'btn'):'';
     return row(`<div class="line">${tabs('view',list,s.view)}${tag}</div>` ,`<div class="line">${controls}</div>`);
   }
@@ -109,14 +109,14 @@
     return `<form id="tester26Form">
       <div class="t26-cols">
         <section class="panel t26-card">
-          ${row(heading('rules21','交易策略'),button('edit','编辑买卖条件 '+icon('right')))}
+          ${row(Forms62.heading(1),button('edit','编辑买卖条件 '+icon('right')))}
           <select name="strategy" aria-label="策略">${menu.map((c,i)=>option(i,c.name+(c.id?' · 已保存':''),selected)).join('')}</select>
           ${describe(r,d.metrics)}
-          <div class="t26-fields">${input('takeProfit','止盈（%）',r.takeProfit,0,1000)}${input('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
-          <small>按买入成交价计算，填 0 关闭。仅收盘确认，次日开盘尝试卖出。未触发卖出的持仓按期末市值计入收益。</small>
+          ${Forms62.fold('exit26','调整止盈止损',`<div class="t26-fields">${input('takeProfit','止盈（%）',r.takeProfit,0,1000)}${input('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
+          <small>按买入成交价计算，填 0 关闭。仅收盘确认，次日开盘尝试卖出。未触发卖出的持仓按期末市值计入收益。</small>`,Forms62.exits(r))}
         </section>
         <section class="panel t26-card">
-          ${heading('wallet','组合与区间')}
+          ${Forms62.heading(2)}
           <div class="t26-fields">${date('start','开始日期')}${date('end','结束日期')}</div>
           <label>股票池<select name="pool">${Object.entries(poolNames).map(([key,t])=>option(key,t+(key==='custom'?'':' · '+d.poolCounts[key]+' 只'),x.pool)).join('')}</select></label>
           ${x.pool==='custom'?`<input name="codes" value="${esc(x.codes)}" required maxlength="1800" aria-label="指定代码" placeholder="六位代码，逗号或空格分隔">`:''}
@@ -125,9 +125,9 @@
         </section>
       </div>
       <section class="panel t26-card">
-        ${row(heading('settings','交易成本与检验方式'),tabs('mode',{single:'单次回测',grid:'参数优化'},s.gridMode?'grid':'single'))}
-        <div class="t26-costs">${Object.entries(costs).map(([k,t])=>input(k,t,x.costs[k],0,k==='minCommission'?1e6:10000)).join('')}</div>
-        <small>费率及滑点按基点填写，1 基点 = 0.01%。收盘产生信号，下个交易日开盘按 T+1 撮合，涨停不买、跌停不卖。未成交的卖单逐日重试。</small>
+        ${Forms62.fold('fees26','高级 · 费用与滑点',`<div class="t26-costs">${Object.entries(costs).map(([k,t])=>input(k,t,x.costs[k],0,k==='minCommission'?1e6:10000)).join('')}</div>
+        <small>费率及滑点按基点填写，1 基点 = 0.01%。收盘产生信号，下个交易日开盘按 T+1 撮合，涨停不买、跌停不卖。未成交的卖单逐日重试。</small>`,Forms62.fees(x.costs))}
+        ${row(Forms62.heading(3),tabs('mode',{single:'单次回测',grid:'参数优化'},s.gridMode?'grid':'single')+(s.gridMode?'':submit(s)))}
       </section>${s.gridMode?grid(s):''}</form>`;
   }
   function history(s){
@@ -301,8 +301,8 @@
       x.grid[Number(t.dataset.i)].text=v;
       $('t26GridCount').textContent=gridCount(x);
     }
-    else if(k in costs)x.costs[k]=v;
-    else if(k==='takeProfit'||k==='stopLoss')x.strategy[k]=v;
+    else if(k in costs){x.costs[k]=v;Forms62.describe('fees26',Forms62.fees(x.costs));}
+    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;Forms62.describe('exit26',Forms62.exits(x.strategy));}
     else x[k]=v;
   });
   document.addEventListener('change',e=>{

@@ -29,7 +29,8 @@
   }
   function tariff(s){
     const d=s.data,f=s.edit,r=d.profiles[s.slot]?.rates;
-    return `<div class="l55-grid">${num('calls','最多调用（次）',f.calls,1,2000)+num('tokens','令牌停止线',f.tokens,1000,50000000)+num('rateIn','输入价格（美元 / 百万）',f.rateIn??r?.input??'',0.000001,100000,'any')+num('rateOut','输出价格（美元 / 百万）',f.rateOut??r?.output??'',0.000001,100000,'any')}</div>`+
+    return `<div class="l55-grid">${num('calls','最多调用（次）',f.calls,1,2000)+num('tokens','令牌停止线',f.tokens,1000,50000000)}</div>`+
+      Forms62.fold('rates55','服务商单价 · 请在授权前核对',`<div class="l55-grid">${num('rateIn','输入价格（美元 / 百万）',f.rateIn??r?.input??'',0.000001,100000,'any')+num('rateOut','输出价格（美元 / 百万）',f.rateOut??r?.output??'',0.000001,100000,'any')}</div>`)+
       note((r?'预填价格示例日期 '+r.day+'，':'')+'请按服务商实际报价填写。达到已报告的令牌停止线后不再发起新请求，最后一次可能超出。若缺少用量回报则停止后续请求。');
   }
   const fees=t=>note('佣金 '+t.commissionBps+' 基点，最低 '+t.minCommission+' 元，印花税 '+t.stampBps+' 基点，过户费 '+t.transferBps+' 基点，滑点 '+t.slippageBps+' 基点。');

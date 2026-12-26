@@ -171,6 +171,12 @@
     ledger32:'查历史成员和修订',data25:'补充本机数据',schedule31:'安排采集时间',collector41:'在后台积累资料'
   };
   const aliases=[
+    [/^内置策略$|内置选股/,'factor53 multi'],
+    [/^按条件选$|条件表单|表单选股/,'rules21 language29'],
+    [/一句话|用文字选/,'language29'],
+    [/^ai模拟$|实时五日/,'cloud50 lab55 arena56'],
+    [/自己练习|手动模拟/,'paper16 replay23 challenge59'],
+    [/^回测$|内置策略回测/,'lab16 tester26 joint30 replay32 lab39'],
     [/对照|比较模型|多模型|擂台|竞赛|多轮/,'arena56'],
     [/环境自适应|机器学习|滚动验证|保留期|岭回归/,'learn57'],
     [/历史操盘|云端回测|AI.*(复盘|回测|历史)|历史模拟|逐日操盘/i,'lab55'],

@@ -72,3 +72,16 @@
 }
 @media(max-height:760px){nav button{height:27px;margin:1px 0}nav label{padding-top:5px}}
 
+#lab16Form {align-items:stretch;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr)}
+#lab16Form h2 {display:flex;align-items:center;gap:8px;font-size:15px}
+#lab16Form .scope62 .l16-heading {color:#a6bad6;font-size:13px}
+.finish62 {grid-column:1/-1;padding:14px 20px}
+.finish62 .editor62 {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.finish62 .l16-bar {border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#run16 {padding-inline:22px}
+@media(max-width:1100px),(max-height:780px){
+  #lab16Form h2 {font-size:14px}
+  #lab16Form .l16-panel {gap:10px;padding:13px}
+  .finish62 {padding:11px 14px}
+  .finish62 .l16-bar {margin-top:8px;padding-top:8px}
+}

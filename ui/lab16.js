@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   window.makeLab16 = ({state,here,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon}) => {
+    const {step,fold,describe}=Forms62;
     const pages={lab16:'策略回测',compare16:'策略对比',report16:'回测报告',paper16:'模拟交易'};
     const parent=k=>pages[k] && k!=='paper16' ? 'lab16' : k;
     const byId=id=>document.getElementById(id);
@@ -45,13 +46,17 @@
       }
       const pool=form.elements.pool;
       if(pool)draft.pool=pool.value;
+      describe('lab16',summary());
+    }
+    function summary(){
+      const d=draft,c=d.costs;
+      return `最多 ${d.maxPositions} 只 · 持有 ${d.holdingDays} 日 · 最低 ${d.minScore} 分 · 止损 ${d.stopLoss}% / 止盈 ${d.takeProfit}% · 佣金 ${c.commissionBps}、滑点 ${c.slippageBps} 基点`;
     }
     function bar(){
       return `<div class="l16-bar">
         ${choice('screen',[['config','新建回测'],['saved','历史报告']],screen)}
-        ${btn('nav','样本外验证','btn','validation20','validation20')}${btn('nav','自定义回测','btn','tester26','tester26')}${modeTag()}<div class="grow"></div>
-        ${screen==='config'&&!busy?btn('reset16','恢复默认','link','undo')+
-        '<button form="lab16Form" type="submit" class="primary" id="run16">'+icon('activity',17)+'开始回测</button>':''}
+        ${modeTag()}<div class="grow"></div>${btn('nav','样本外验证','link','validation20','validation20')}
+        ${screen==='config'&&!busy?btn('reset16','恢复默认','link','undo'):''}
         ${screen==='saved'?link('compareRuns16',selectedRuns.size?'对比已选（'+selectedRuns.size+'）':'对比已选','grid'):''}
       </div>`;
     }
@@ -60,9 +65,11 @@
       const pool=journal?[['archive','全部归档股票']]:[['local','本地股票 · '+data.poolCounts.local+' 只'],['watch','自选股票 · '+data.poolCounts.watch+' 只']];
       pool.push(['custom','指定股票']);
       const ranges=['start','end'].map((k,i)=>`<label class="l16-field">${i?'结束日期':'开始日期'}<input name="${k}" type="date" required min="${data.first}" max="${data.last}" value="${esc(draft[k])}"></label>`).join('');
-      return `<section class="panel l16-panel">
-        ${heading('database','信号来源',choice('source',[['history','历史重算'],['journal','档案回放']],draft.source))}
-        <div class="l16-row three"><label class="l16-field">股票池<select name="pool">${pool.map(([v,s])=>`<option value="${v}" ${draft.pool===v?'selected':''}>${s}</option>`).join('')}</select></label>${ranges}</div>
+      return `<section class="panel l16-panel scope62">
+        <h2>${step(2,'选股票和时间')}</h2>
+        <div class="l16-heading">信号来源${choice('source',[['history','历史重算'],['journal','档案回放']],draft.source)}</div>
+        <div class="l16-row two"><label class="l16-field">股票池<select name="pool">${pool.map(([v,s])=>`<option value="${v}" ${draft.pool===v?'selected':''}>${s}</option>`).join('')}</select></label>
+        ${number('capital','初始资金',100,100000000,0.01,'元')}${ranges}</div>
         ${custom?`<input name="codes" aria-label="六位股票代码" required autocomplete="off" placeholder="六位股票代码，用空格或逗号分隔" value="${esc(Array.isArray(draft.codes)?draft.codes.join(' '):draft.codes)}">`:''}
         ${journal?`<div class="l16-heading">${choice('pickedOnly',[[true,'仅原入选'],[false,'全部条件满足']],draft.pickedOnly)}
           ${a.count?hint('已有 '+a.count+' 个收盘日归档'):btn('nav','前往盘后扫描','link','activity','sweep')}</div>
@@ -80,22 +87,18 @@
           return `<button type="button" data-l16-strategy="${esc(s)}" aria-pressed="${yes}">${esc(s)}${yes?icon('check',14):''}</button>`;
         }).join('')}</div></div>`;
       return `<section class="panel l16-panel">
-        ${heading('grid','策略组合',`<div class="btns"><small>已选 ${draft.strategies.length} / 12</small>
-        <button class="link" type="button" data-l16-group="all">${draft.strategies.length===12?'清空':'全选'}</button></div>`)}
+        <div class="l16-heading"><h2>${step(1,'选策略')}</h2><div class="btns"><small>已选 ${draft.strategies.length} / 12</small>
+        <button class="link" type="button" data-l16-group="all">${draft.strategies.length===12?'清空':'全选'}</button></div></div>
         ${group('短线',0)}${group('波段',6)}
         <div class="l16-heading l16-split">${choice('split',[[true,'独立对比'],[false,'合并组合']],draft.split)}
         ${hint(draft.split?'各策略分别使用同一笔初始资金':'共享资金和仓位，同股信号取最高分')}</div>
         ${draft.source==='history'?hint('按当前五维权重 '+Object.values(data.weights).join(' / ')+' 重算。行业与情绪仅代表所选股票池，当前成分和分类可能造成偏差。'):hint('沿用各收盘日的归档权重、规则和股票范围，不用现有配置改写信号。')}
       </section>`;
     }
-    function config(){
-      return `<form id="lab16Form">
-        <div class="l16-column">${scope()}${strategyGrid()}</div>
-        <div class="l16-column">
-        <section class="panel l16-panel">
-          ${heading('wallet','资金与退出规则')}
+    function advanced(){
+      return fold('lab16','高级 · 持仓、退出、费用与滑点',`<section class="l16-column">
+          ${heading('wallet','持仓与退出规则')}
           <div class="l16-row two">
-          ${number('capital','初始资金',100,100000000,0.01,'元')}
           ${number('maxPositions','最多持仓',1,50,1,'只')}
           ${number('holdingDays','持有期限',1,650,1,'交易日')}
           ${number('minScore','信号最低分',75,100,1,'分')}
@@ -104,11 +107,22 @@
           </div>
           ${hint('收盘判断，下一交易日开盘撮合。等额分仓，先卖后买，遵守 T+1。止盈或止损填 0 可关闭该项。')}
         </section>
-        <section class="panel l16-panel">
+        <section class="l16-column">
           ${heading('settings','交易成本',hint('1 基点 = 0.01%'))}
           <div class="l16-row two">${Object.entries(costLabels).map(([k,v])=>number(k,v,0,k==='minCommission'?1000000:10000,0.01,'',true)).join('')}</div>
-        </section></div>
-      </form>`;
+        </section>`,summary());
+    }
+    const resultsTitle=()=>`<span class="result62">${step(3,'看结果')}</span>`;
+    function config(){
+      return `<form id="lab16Form">
+        ${strategyGrid()}${scope()}
+        <section class="panel finish62">
+          ${advanced()}
+          <div class="l16-bar">${resultsTitle()}${hint('使用本地数据，运行后自动保存报告。')}
+          <div class="grow"></div>
+          <button type="submit" class="primary" id="run16"${!data.last?' disabled':''}>${icon('activity',17)}开始回测</button>
+          </div>
+        </section></form>`;
     }
     function loading(){
       return `<section class="panel empty l16-loading"><h2>${icon('activity',21)} 回测运行中</h2>
@@ -161,7 +175,7 @@
     }
     function compare(){
       const grouped=batch.groups.length>1;
-      return `<div class="l16-bar">${link('new16','回测设置','undo')}${link('saved16','历史报告','archive')}${modeTag()}
+      return `<div class="l16-bar">${resultsTitle()}${link('new16','回测设置','undo')}${link('saved16','历史报告','archive')}${modeTag()}
         <div class="grow"></div>${link('export16','导出对比','save')}</div>
         <section class="panel l16-summary">${batch.groups.map(b=>{
           const p=b.params;
@@ -175,7 +189,7 @@
       if(k==='paper16')return paperError?danger(paperError)+link('reloadPaper16','重新读取','refresh'):paper?window.paper16Page(paper):empty('正在读取模拟账户…');
       if(k==='compare16'&&batch)return compare();
       if(k==='report16'&&report)return `<div class="l16-bar">
-        ${batch?.items.length>1?link('compare16','策略对比','undo'):link('saved16','历史报告','archive')}
+        ${resultsTitle()}${batch?.items.length>1?link('compare16','策略对比','undo'):link('saved16','历史报告','archive')}
         <strong>${esc(report.title)}</strong>${modeTag()}<span class="l16-range">${esc(report.params.start)} 至 ${esc(report.params.end)}</span>
         <div class="grow"></div>${link('reuse16','沿用参数','settings',report.run)}${link('export16','导出报告','save')}</div>`+window.report16Page(report);
       if(!data)return error?danger(error)+link('new16','重试','refresh'):empty('正在读取回测范围…');
@@ -344,6 +358,7 @@
     document.addEventListener('submit',async e=>{
       if(e.target.id!=='lab16Form')return;
       e.preventDefault();
+      if(e.submitter&&e.submitter.id!=='run16')return;
       if(pending||busy)return;
       const gen=generation;
       read();error='';pending=true;

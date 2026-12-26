@@ -109,7 +109,7 @@
         <div class="grow"></div>${action('help',icon('study')+'指标说明')}
       </div>
       <div class="f26-content">
-        ${active()?group(active()):`<div class="empty">尚未设置卖出条件。可以单独使用止盈或止损。
+        ${active()?Forms62.fold('formula26','编辑'+sides[s.side]+'条件',group(active()),describe(active())):`<div class="empty">尚未设置卖出条件。可以单独使用止盈或止损。
           ${action('sell',icon('add')+(s.offSell?'恢复卖出条件':'添加卖出条件'),'btn')}</div>`}
         ${active()?`<div class="f26-row f26-note"><small>参数与连续次数按所选周期计算，周线、月线只用已结束周期。</small>
           ${s.side==='sell'?action('sell','停用卖出条件','f26-delete'):''}</div>`:''}
@@ -244,6 +244,7 @@
   function changed(dirty=true){
     if(dirty){
       state.dirty=true;$('f26Status').textContent='未保存';$('f26Status').className='tag wait';
+      Forms62.describe('formula26',describe(active()));
       if($('f26Preview'))$('f26Preview').innerHTML=preview();
     }
     state.error='';$('f26Error').hidden=true;$('f26Stale').hidden=!stale();

@@ -1,0 +1,12 @@
+/* Presentation shared by the strategy editor, simulations and advanced backtest fields. */
+body .fold62 {min-width:0}
+body .fold62>summary {font-size:13px;line-height:1.6;cursor:pointer;color:#9fc8ff;overflow-wrap:anywhere}
+body .fold62>summary:focus-visible {outline:2px solid var(--blue);outline-offset:3px;border-radius:3px}
+#joint30View .fold62>summary,#replay32View .fold62>summary {display:list-item;list-style:disclosure-closed inside}
+#joint30View .fold62[open]>summary,#replay32View .fold62[open]>summary {list-style-type:disclosure-open}
+body .fold62>summary small {display:block;line-height:1.6;margin:5px 0 0;font-size:12px;color:#a5b8d2;font-weight:400;white-space:normal}
+body .fold62>summary small:empty,body .fold62[open]>summary small,body .fold62:not([open])>.editor62 {display:none}
+body .fold62[open]>summary {margin-bottom:12px}
+.editor62 {display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.step62 {display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;flex:0 0 auto;border-radius:7px;color:#9acaff;background:#203b60;font:600 13px/1 system-ui}
+main .result62 {display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}

@@ -22,3 +22,8 @@
 #strategy54View :is(input,select,textarea,button){scroll-margin-block:18px 88px}
 @container(max-width:890px){.s54-split{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:490px){.s54-field,.s54-field.weights{display:flex;flex-wrap:wrap}.s54-field .sr-field{max-width:155px}.s54-save{position:static}}
+@container(min-width:660px){
+  .s54-split:not(:has(.fold62[open])) {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:stretch}
+  .s54-split:not(:has(.fold62[open])) .sr-block {align-content:start}
+}
+#strategy54View .s54-split .fold62>summary small {line-height:1.8}

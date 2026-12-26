@@ -4,7 +4,7 @@
   const views={setup:'回测设置',history:'历史报告',report:'回测结果'};
   const detail={curve:'权益曲线',signals:'信号依据',orders:'委托与成交',trades:'已平仓',coverage:'分钟质量',params:'参数与限制'};
   const fees={commissionBps:'佣金（基点）',minCommission:'最低佣金（元）',stampBps:'印花税（基点）',transferBps:'过户费（基点）',slippageBps:'单边滑点（基点）'};
-  const fields={capital:'本金（元）',allocation:'单次预算（%）',participation:'量能上限（%）',stop:'止损（%）',take:'止盈（%）',trail:'回撤退出（%）',hold:'持有期（交易日）'};
+  const fields={allocation:'单次预算（%）',participation:'量能上限（%）',stop:'止损（%）',take:'止盈（%）',trail:'回撤退出（%）',hold:'持有期（交易日）'};
   const textTime=t=>t?e(t.slice(0,10))+note(t.slice(11,16)):'—';
   const direction=o=>status(o.side==='sell'?'卖出':'买入',o.side==='sell'?'good':'wait');
   const ruleNames=d=>Object.fromEntries(Object.entries(d.rules).map(([k,a])=>[k,a[0]]));
@@ -24,13 +24,14 @@
   }
   function setup(s){
     const d=s.data,p=s.params,dates=d.dates;
-    return block('证券与区间',line(mode(d)+note(dates.length?'可用 '+dates[0]+' 至 '+dates.at(-1)+' · '+dates.length+' 个交易日':'该代码未存分钟线，请先归档或导入'),go('data25','分钟归档')+(d.demo?'':btn('file','导入分钟 CSV')))+
+    return block('',line(mode(d)+note(dates.length?'可用 '+dates[0]+' 至 '+dates.at(-1)+' · '+dates.length+' 个交易日':'该代码未存分钟线，请先归档或导入'),go('data25','分钟归档')+(d.demo?'':btn('file','导入分钟 CSV')))+
       (s.preview?line(warn('待导入 '+s.preview.count+' 条，跳过已有 '+s.preview.ignored+' 条，不覆盖原档案。'),btn('cancel','取消')+btn('apply','确认导入','primary','',!s.preview.count)):'')+
-      form('run',line(field('code','股票代码',p.code,'text','required pattern="[0-9]{6}"')+btn('lookup','检查区间')+
+      form('run',Forms62.heading(1)+
+        line(select('rule','入场策略',ruleNames(d),p.rule)+field('capital','本金（元）',p.capital,'number','required step="any" min="0"')+'<div id="rule39">'+note(d.rules[p.rule][1])+'</div>')+
+        Forms62.heading(2)+line(field('code','股票代码',p.code,'text','required pattern="[0-9]{6}"')+btn('lookup','检查区间')+
         field('start','开始',p.start,'date','required')+field('end','结束',p.end,'date','required')+select('period','K 线周期',{1:'1 分钟',5:'5 分钟',15:'15 分钟'},p.period))+
-        line(select('rule','入场策略',ruleNames(d),p.rule)+'<div id="rule39">'+note(d.rules[p.rule][1])+'</div>')+
-        inputs(fields,p)+'<details><summary>费用与滑点</summary>'+inputs(fees,p)+'</details>'+
-        line(submit('运行回测',s.pending)+btn('inspect','先检查数据','btn','',s.pending),note('单次 1 至 120 个交易日，量能上限 0.1% 至 30%')),'stack')+
+        Forms62.fold('params39','高级 · 仓位、退出、费用与滑点',inputs(fields,p)+inputs(fees,p))+
+        line(Forms62.heading(3)+note('单次 1 至 120 个交易日，量能上限 0.1% 至 30%'),btn('inspect','先检查数据','btn','',s.pending)+submit('运行回测',s.pending)),'stack')+
         (d.demo?note('演示路径由样例日线合成，供检验功能。切换至联网库后只使用本地实际归档的分钟。'):
           note('CSV 首行　代码,时间,开盘,最高,最低,收盘,成交量,成交额。时间按北京时间 YYYY-MM-DD HH:mm，量为股，额为元，已有记录跳过。'))+
         '<details><summary>成交边界与退出顺序</summary>'+limitations()+'</details>','','sr-tint')+(s.check?coverage(s,s.check):'');
@@ -59,7 +60,7 @@
     ],'无可执行委托。若期末仍受 T+1 限制，退出将保留为待办。'),s.filter?btn('clear','全部委托','link'):'');
     if(s.reportTab==='trades')body=block('已平仓轮次',pageTable(s,'trades',['买入分钟','全部卖出','净盈亏','退出触发'],r.trades,x=>[textTime(x.entry),textTime(x.exit),delta(x.pnl,' 元'),e(x.reason)]));
     if(s.reportTab==='coverage')body=coverage(s,r)+r.warnings.map(note).join('');
-    if(s.reportTab==='params')body=block('计算参数与输入依据',note(s.data.rules[p.rule][1])+table(['参数','设置'],Object.entries({...fields,...fees}).map(([key,label])=>[label,e(p[key]??p.costs[key])]))+
+    if(s.reportTab==='params')body=block('计算参数与输入依据',note(s.data.rules[p.rule][1])+table(['参数','设置'],Object.entries({capital:'本金（元）',...fields,...fees}).map(([key,label])=>[label,e(p[key]??p.costs[key])]))+
       note('数据摘要 SHA-256　'+r.digest)+limitations());
     return head+tabs('section',detail,s.reportTab)+body;
   }

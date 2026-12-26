@@ -387,8 +387,8 @@
         <p>${live ? '联网行情只可从今天开始，收盘后或休市日预约下一交易日开盘。' :
           '从所选交易日收盘后开始。日期只能向前推进，可新开账户重新演练。'}</p>
       </div>
-      <div class="line pm-caption"><h3>交易费用与滑点</h3><small>费率和滑点按基点填写，1 基点 = 0.01%</small></div>
-      <div class="pm-costs">${fields}</div>
+      ${Forms62.fold('paper16','高级 · 交易费用与滑点',
+        '<small>费率和滑点按基点填写，1 基点 = 0.01%</small><div class="pm-costs">'+fields+'</div>',Forms62.fees(data.defaultCosts))}
       <small>每笔佣金不低于设定下限。开户后费率固定，资金与交易记录仅保存在本机。</small>
       <div class="pm-dialog-actions"><button type="button" class="btn" data-paper-close>取消</button>
         <button class="primary" type="submit">${icon('add', 16)}创建模拟账户</button></div>
@@ -552,6 +552,10 @@
   const lookup = '#paper16Order [name=code]';
   document.addEventListener('input', e => {
     const el = e.target;
+    if(el.closest('#paper16Open .pm-costs')){
+      Forms62.describe('paper16',Forms62.fees(Object.fromEntries(new FormData(el.form))));
+      return;
+    }
     if (el.matches('[data-paper-curve]')) return inspectPoint(el, el.valueAsNumber);
     if (!el.matches('#paper16Order input')) return;
     if (el.name === 'code') {

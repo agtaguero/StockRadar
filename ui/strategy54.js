@@ -54,25 +54,38 @@
         <div>止盈 ${p.takeProfit}%　止损 ${p.stopLoss}%</div>
         ${note('应用将替换原入选、退出、行业和止盈止损设置。权重及最低分仍然生效。')}${btn('apply54','核对后应用','primary')}</div>`):''));
   }
+  function weights62(s){
+    const d=s.draft;
+    return describe(s,'factors',d.factors)+'。最低 '+d.minScore+' 分 · 有效权重 ≥ '+d.minCoverage+'% · 最多 '+d.limit+' 只';
+  }
+  function rules62(s){
+    const d=s.draft;
+    const conditions=(k,how)=>d[k].length?d[k].map(i=>F.summary(names(s),i)).join(how==='all'?' 且 ':' 或 '):'无额外条件';
+    return (d.industryName?d.industryName+' · ':'')+'入选 '+conditions('filters',d.entryLogic)+
+      '。退出 '+conditions('exits',d.exitLogic)+'。止损 '+(d.stopLoss?d.stopLoss+'%':'关闭')+
+      ' · 止盈 '+(d.takeProfit?d.takeProfit+'%':'关闭')+' · 最多持仓 '+d.maxPositions+' 只';
+  }
   function editView(s){
     const d=s.draft,l=s.library;
     const choices=Object.fromEntries(Object.entries(l.presets).map(([k,v])=>[k,v.name]));
-    const general=line(field('name','策略名称',d.name,'text','maxlength="36"')+select('horizon','周期',{短线:'短线',波段:'波段',长线:'长线'},d.horizon),
+    const general=line(field('name','策略名称',d.name,'text','maxlength="36"')+select('horizon','周期',{短线:'短线',波段:'波段',长线:'长线'},d.horizon)+select('pool','股票范围',l.pools,d.pool),
       select('template54','内置方案',choices,s.template)+btn('copy54','载入副本'));
     const gate=(k,a,t)=>line(`<h3>${titles[k]}</h3>`,select(a,'',logic,d[a]))+pin(s,k,t);
     return block('我的策略',general+textBox(s)+`<div class="s54-unapplied">${s.textPending?warn('文字尚未应用。请转换并核对，或放弃文字草稿。'):''}</div>`,
       line(btn('import54','导入')+btn('export54','导出','btn','',!selected(s))))+
       `<div class="s54-split">${block('哪些条件更重要？',
+        Forms62.fold('weights54','编辑因子、权重和最低分',
         note('分数按同日排名和权重合计。勾选「必需」后，缺少这项的股票不能入选。')+
-        pin(s,'factors','添加因子')+formulas(s)+controls(s,'minScore minCoverage limit'),
+        pin(s,'factors','添加因子')+formulas(s)+controls(s,'minScore minCoverage limit'),weights62(s)),
         `<span id="weight54">${weight(s)}</span>`)}
       ${block('什么时候买卖？',
-        `<div class="s54-grid">${select('pool','股票范围',l.pools,d.pool)+field('industryName','行业全名（留空不限）',d.industryName,'text','maxlength="32"')}</div>`+
+        Forms62.fold('rules54','编辑买卖条件、风控和费用',
+        field('industryName','行业全名（留空不限）',d.industryName,'text','maxlength="32"')+
         gate('filters','entryLogic','入选条件')+gate('exits','exitLogic','退出条件')+
         controls(s,'stopLoss takeProfit')+note('填 0 关闭。收盘触发后，下一交易日开盘尝试成交。跳空、跌停等可能导致更大损失。')+
         more(s,'risk','持仓、调仓与数据范围',controls(s,'capital maxPositions maxWeight industryCap rebalance hold')+
           toggle('rotate','调仓时卖出不再入选的持仓',d.rotate)+note('持有上限填 0 关闭。单股和行业按下单前最近净值限制新买入金额，涨价不会强制减持。行业未知时合并计算。')+line(R.advanced(d)))+
-        more(s,'costs','手续费与滑点',`<div class="s54-grid">${Object.entries(fees).map(([k,t])=>num('costs.'+k,t,d.costs[k])).join('')}</div>`+note('一个基点为 0.01%。最低佣金按单笔计算。')))}</div>`+
+        more(s,'costs','手续费与滑点',`<div class="s54-grid">${Object.entries(fees).map(([k,t])=>num('costs.'+k,t,d.costs[k])).join('')}</div>`+note('一个基点为 0.01%。最低佣金按单笔计算。')),rules62(s)))}</div>`+
       `<div class="s54-save panel">${line(`<span id="dirty54">${mark(s)}</span>`+btn('check54','检查规则'),
         btn('save54',s.current?'保存为新版本':'保存策略','primary')+btn('tab54','选股与验证','btn','run',!selected(s)))}</div>`;
   }
@@ -167,6 +180,8 @@
       for(const k of parts){if(!Object.hasOwn(p,k))return;p=p[k];}
       if(!Object.hasOwn(p,last)||p[last]===x)return;
       p[last]=x;s.dirty=true;
+      Forms62.describe('weights54',weights62(s));
+      Forms62.describe('rules54',rules62(s));
       const badge=document.getElementById('weight54');if(badge)badge.innerHTML=weight(s);
       const dirty=document.getElementById('dirty54');if(dirty)dirty.innerHTML=mark(s);
     }

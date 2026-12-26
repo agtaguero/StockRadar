@@ -33,6 +33,7 @@
       }else rule=key.startsWith('t')?data.templates[Number(key.slice(1))]:data.rules.find(r=>'r'+r.id===key);
     }
     s.rule=copy(rule);s.source=key;s.edited=!!incoming&&key==='draft';
+    s.full=key==='draft';
     s.stale=!!s.result;s.error='';
   }
   function picker(){
@@ -52,6 +53,8 @@
       <small>${esc(unit)}</small></label>`;
     return `<div class="q21-line" data-line="${i}">
       <small>${index}</small>
+      <span class="q62-name">${esc(m.label)}${m.days?' · '+esc(c.days)+' 日':''} <b>${operator(c.op)}</b></span>
+      ${i>=3?`<span class="q62-value">${esc(c.value)}${esc(m.unit)}</span>`:''}
       <select name="metric" aria-label="条件 ${index} 指标" title="${esc(m.description)}">
         ${state.data.metrics.map(k=>option(k.key,k.label,c.metric)).join('')}</select>
       ${m.days?number('days','周期',c.days,'日',`min="${esc(m.minDays)}" max="${esc(m.maxDays)}" step="1"`):'<small class="q21-fixed">当日</small>'}
@@ -63,12 +66,13 @@
   function editor(){
     const s=state,{rule:r,data:d}=s, saved=!!r.id;
     const options=Object.entries(pools).map(([key,label])=>option(key,label+(key==='custom'?'':' · '+d.poolCounts[key]),s.pool));
-    return `<div class="q21-editor">
+    return `<div class="q21-editor ${s.full?'':'quick62'}">
       <section class="panel">
         <div class="panelTop"><h2>${icon('settings',18)}选股规则</h2>
           <span id="q21Status" class="tag ${s.edited?'wait':''}">${s.edited?'未保存':saved?'已保存':s.source==='draft'?'草稿':'内置模板'}</span></div>
         ${picker()}
-        <div class="q21-band"><b>组合条件 <small>${r.conditions.length} / 10</small></b>
+        <div class="q21-band">${action('expand',s.full?'收起编辑':'编辑全部条件','link','',`aria-expanded="${!!s.full}"`)}
+          ${s.full?`<small>${r.conditions.length} / 10</small>`:''}
           ${segment('logic',[['all','全部满足'],['any','任一满足']],r.logic)}</div>
         <div class="q21-line q21-label"><span></span><span>指标</span><span>周期</span><span>比较</span><span>阈值</span></div>
         ${r.conditions.map(line).join('')}
@@ -372,6 +376,9 @@
     const {r21:k,val:v}=b.dataset;
     switch(k){
       case 'retry':return window.enterRules21();
+      case 'expand':
+        if(s.full&&!valid())return;
+        s.full=!s.full;draw();root().querySelector('[data-r21=expand]').focus({preventScroll:true});return;
       case 'cancel':return $('q21Dialog').close();
       case 'new':return s.edited?dialog('switch','draft'):switchTo('draft');
       case 'logic':if(v!==s.rule.logic){s.rule.logic=v;changed();draw();}return;

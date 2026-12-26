@@ -292,7 +292,7 @@
     if(switched||D?.watch!==state.watch)watches=new Map(state.watch.map(x=>[x.code,x]));
     D = state;
     if(D.platform && document.body.dataset.platform!==D.platform)document.body.dataset.platform=D.platform;
-    if(switched){hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
+    if(switched){Forms62.reset();hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
@@ -330,10 +330,11 @@
     }
     const strip=Menu61.strip(spot);
     if(subMarkup!==strip){
-      const keep=$('subnav').contains(document.activeElement)&&document.activeElement.dataset.v;
+      const focused=document.activeElement;
+      const keep=$('subnav').contains(focused)&&focused.dataset.v;
       $('subnav').innerHTML=subMarkup=strip;
       $('subnav').hidden=!strip;
-      if(keep)$('subnav').querySelector(`[data-v="${keep}"]`)?.focus({preventScroll:true});
+      if(keep)$('subnav').querySelector(`${focused.hasAttribute('data-mode62')?'[data-mode62]':''}[data-v="${keep}"]`)?.focus({preventScroll:true});
     }
     const local = entry(Menu61.list.find(s=>s.bottom))+'<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41') +
       '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v6.1.0</span></button>';

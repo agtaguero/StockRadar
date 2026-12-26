@@ -7,23 +7,29 @@
   const date=(d,k,t,v)=>field(k,t,v,'date',`max="${d.last}" required`);
   const grid=html=>`<div class="l55-grid">${html}</div>`;
   const fees={commissionBps:'佣金（基点）',minCommission:'最低佣金（元）',stampBps:'印花税（基点）',transferBps:'过户费（基点）',slippageBps:'滑点（基点）'};
+  const extra56=(f,labels)=>(f.third?'策略三 · '+labels[f.third]+'　':'')+(f.sample?'已加入离线演练':'未加入离线演练');
+  const participants56=f=>{
+    const slots=Object.keys(f).filter(k=>k.startsWith('choose')&&f[k]).map(k=>k.slice(6));
+    return (slots.length?'已选择 '+slots.join('、')+'，':'未选择云端模型，')+'预览时可核对参与者和费用。确认前不请求模型。';
+  };
   function configure(s){
     const d=s.data,f=s.edit,labels=Object.fromEntries(Object.entries(d.fixed).filter(([k])=>!k.startsWith('rule-')));
     const optional={'':'不加入',...labels};
     const slots=Object.entries(d.profiles);
-    const players=grid(select('base','固定对照',labels,f.base)+select('next','策略二',optional,f.next)+select('third','策略三',optional,f.third))+
+    const players=grid(select('base','固定对照',labels,f.base)+select('next','策略二',optional,f.next))+
       note('每轮重新以相同本金开始。使用相同的每日可见版本、候选范围和成本，最多持有 5 只，单股上限 20%、行业上限 40%。入场、退出及调仓频率属于策略本身。')+
-      line(toggle('sample','加入离线协议演练（与云端分开）',f.sample),btn('p56','配置历史模型','btn','models'));
+      line(Forms62.fold('third56','添加第三种策略或离线演练',select('third','策略三',optional,f.third)+
+        toggle('sample','加入离线协议演练（与云端分开）',f.sample),extra56(f,labels)),btn('p56','配置历史模型','btn','models'));
     const model=slots.length?slots.map(([slot,v])=>line(toggle('choose'+slot,slot+' · '+v.name+' · '+v.model,!!f['choose'+slot]),
         line(field('in'+slot,'输入价格 / 百万',f['in'+slot]??v.rates?.input??'','number','step="any"')+field('out'+slot,'输出价格 / 百万',f['out'+slot]??v.rates?.output??'','number','step="any"')))).join('')+
       grid(num('calls','每个模型总调用上限',f.calls,1,2000)+num('tokens','每个模型令牌停止线',f.tokens,1000,50000000))+
       note('价格为美元，预填值仅供参考。每个模型在各轮共享自己的总预算，最后一次可能超过令牌停止线。'):'';
-    return form('prepare56',block('谁来参加？',players+model,go('strategy54','编辑固定策略'))+
+    return form('prepare56',block('谁来参加？',players+(model?Forms62.fold('models56','选择历史模型和用量上限',model,participants56(f)):''),go('strategy54','编辑固定策略'))+
       block('设置共同区间',
         grid(date(d,'start','最近一轮开始',f.start)+date(d,'end','最近一轮结算',f.end)+select('rounds','向前取互不交叉的区间',{1:'只看这轮',2:'共 2 轮',3:'共 3 轮',4:'共 4 轮',5:'共 5 轮'},f.rounds))+
-        grid(select('selection','沪深全市场留档',d.selections,f.selection)+num('capital','每轮虚拟资金（元）',f.capital,1000,100000000))+
+        grid(num('capital','每轮虚拟资金（元）',f.capital,1000,100000000))+
         note('公开预筛先确定共同的 40 个候选。持仓继续单独复核。评分的同组基准仍取当日可用成员。区间不够时请减少轮数。')+
-        L.more('调整共同交易费用与滑点',grid(Object.keys(fees).map(k=>num(k,fees[k],f[k]??d.costs[k],0,10000)).join(''))+
+        L.more('高级 · 留档范围、共同费用与滑点',select('selection','沪深全市场留档',d.selections,f.selection)+grid(Object.keys(fees).map(k=>num(k,fees[k],f[k]??d.costs[k],0,10000)).join(''))+
           note('所有账户按相同参数撮合。我的策略需与这里的资金和成本一致。'))+
         line(go('coverage52','先查数据'),submit('预览各轮与费用'))),'stack');
   }
@@ -146,6 +152,12 @@
   });
   document.addEventListener('change',ev=>{
     const t=ev.target;
+    if(t.closest('#arena56View [data-submit=prepare56]')){
+      const f=values(t.form);
+      Forms62.describe('third56',extra56(f,page.state().data.fixed));
+      Forms62.describe('models56',participants56(f));
+      return;
+    }
     if(!t.closest('#arena56View [data-submit=profile55]')||!['provider','auth'].includes(t.name))return;
     const s=page.state();s[t.name]=t.value;s.model=t.name==='auth'?page.root().querySelector('[name=model]').value:null;page.draw();
   });

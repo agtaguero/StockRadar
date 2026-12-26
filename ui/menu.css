@@ -36,3 +36,12 @@
 .m61-choice:focus-visible {outline:2px solid #8cbeff;outline-offset:2px}
 @media(max-height:760px){#subnav{height:37px}#nav button[data-section]{height:36px;font-size:14px}.brand{height:62px}}
 @media(max-width:1090px){#subnav button{padding:0 9px;font-size:13px}}
+/* Secondary modes share the existing header, including on a 1024px screen. */
+#subnav .mode62 {height:28px;align-self:center;padding:0 10px;font-size:12.5px;border:1px solid transparent;border-radius:6px;white-space:nowrap}
+#subnav .first62 {margin-left:auto}
+#subnav .mode62[aria-current] {color:#b6d8ff;border-color:#335888;background:#192e4a}
+#subnav .mode62:hover {color:#e0edff;background:#213751}
+@media (max-width:1130px) {
+  #subnav:has(.mode62) button {padding-inline:8px}
+  #subnav .mode62 {padding-inline:7px}
+}

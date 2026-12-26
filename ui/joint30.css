@@ -116,6 +116,8 @@
 }
 @media(max-height:780px){
   #joint30View{--jp:12px;--jg:10px;--jr:7px}
+  #joint30Form,.j30-body:has(#joint30Form){gap:9px}
+  #joint30Form .j30-card{gap:8px}
   .j30-technical .j30-rules{min-height:60px;gap:5px}
   #joint30View .field{gap:5px}
   #joint30View :is(.btn,.primary){padding:6px 11px}

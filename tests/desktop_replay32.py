@@ -132,6 +132,8 @@ SCRIPT = r"""
   change('[name=commissionBps]','3','input');
   await click('[data-j30=replay]');await ready();
   check(q('.r32-params').innerText.includes('87,654.00')&&q('.r32-params').innerText.includes('佣金 3 基点'),'copied costs');
+  await click('[data-fold62=fees32] summary');
+  check(q('.r32-costs').innerText.includes('佣金 3 基点')&&all('.r32-costs span').length===5,'expanded details');
   check(q('.r32-pools [aria-pressed=true]').dataset.val==='positions'&&!q('#r32Detail'),'no auto run');
   await launch();
   check(!q('#r32Chart')&&q('.r32-empty')&&q('.r32-warn').innerText.includes('缺档 1 日'),'missing snapshot without false return');

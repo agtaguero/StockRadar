@@ -6,6 +6,7 @@ run(
     "strategy54",
     r"""
 await open('strategy54');await shot('start');
+await click('[data-fold62=weights54] summary');
 enter('name','稳健与强势');enter('factors.0.weight',19);
 await act('check54');check(visible().includes('之和'),'weight check');await act('dismiss');
 enter('factors.0.weight',20);

@@ -23,7 +23,7 @@
   let state;
   window.resetJoint30=()=>{
     state={data:null,draft:null,report:null,view:'setup',panel:'signal',loading:false,running:false,stopping:false,
-      pending:null,progress:'',request:0,error:'',note:'',sample:null,query:null,deal:'fills',page:1,feesOpen:innerHeight>=860,
+      pending:null,progress:'',request:0,error:'',note:'',sample:null,query:null,deal:'fills',page:1,feesOpen:false,
       checking:false,preview:null};
     root()?.replaceChildren();
   };
@@ -73,8 +73,7 @@
     if(s.report)choices.report='报告 #'+s.report.id;
     const badge=ui().live()?tag('联网库 · 本地计算','good'):tag('示例库 · 虚构数据','wait');
     const actions=s.view==='setup'?act('reset','恢复默认')+
-      act('checkRange',icon('calendar31')+'检查可用区间','btn','',!s.data.last||s.data.first>=s.data.last)+
-      `<button class="primary" type="submit" form="joint30Form" ${s.data.last&&s.data.first<s.data.last?'':'disabled'}>${icon('joint30')}开始联合回测</button>`:
+      act('checkRange',icon('calendar31')+'检查可用区间','btn','',!s.data.last||s.data.first>=s.data.last):
       s.view==='report'?act('repeat',icon('undo')+'沿用参数','btn'):'';
     return row(tabs('view',choices,s.view)+badge,actions);
   }
@@ -91,24 +90,24 @@
     s.menu=list;
     const active=list.findIndex(it=>JSON.stringify(it)===JSON.stringify(r));
     return `<section class="panel j30-card j30-technical">
-      ${row(heading('formula26','技术策略'),act('edit','去工坊编辑 '+icon('right',14)))}
+      ${row(Forms62.heading(1),act('edit','编辑技术规则 '+icon('right',14)))}
       <select name="strategy" aria-label="技术策略">${list.map((it,i)=>option(i,it.name+(it===r?' · 当前设置':it.id?' · 已保存':''),active)).join('')}</select>
       ${ruleSummary(r,s.data.metrics)}
-      <div class="j30-pair">${num('takeProfit','止盈（%）',r.takeProfit,0,1000)}${num('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
-      <small>止盈止损填 0 关闭。卖出按技术条件和止盈止损独立判断。</small>
+      ${Forms62.fold('exit30','调整止盈止损',`<div class="j30-pair">${num('takeProfit','止盈（%）',r.takeProfit,0,1000)}${num('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
+      <small>止盈止损填 0 关闭。卖出按技术条件和止盈止损独立判断。</small>`,Forms62.exits(r))}
     </section>`;
   }
   function range(s){
     const x=s.draft,d=s.data;
     const date=(k,t)=>`<label class="field">${t}<input type="date" required name="${k}" value="${esc(x[k])}" min="${esc(d.first)}" max="${esc(d.last)}"></label>`;
     return `<section class="panel j30-card">
-      ${row(heading('wallet','股票池与区间'),d.last?act('dates','恢复默认区间'):'')}
+      ${row(Forms62.heading(2),d.last?act('dates','恢复默认区间'):'')}
       <select name="pool" aria-label="股票池">${Object.entries(pools).map(([k,t])=>option(k,t+(k==='custom'?'':' · '+count(d.poolCounts[k])+' 只'),x.pool)).join('')}</select>
       ${x.pool==='custom'?`<textarea rows="2" name="codes" required aria-label="指定股票代码" maxlength="1800" placeholder="填入六位股票代码，多个代码用逗号或空格分隔">${esc(x.codes)}</textarea>`:''}
       <div class="j30-pair">${date('start','开始日期')}${date('end','结束日期')}</div>
       <div class="j30-pair">${num('capital','初始资金（元）',x.capital,1,1e9,'.01')}${num('maxPositions','最多持仓（只）',x.maxPositions,1,50,1)}</div>
       <small>${d.last?'本地日线 '+esc(d.first)+' 至 '+esc(d.last)+'。':''}最多 200 只、650 个交易日。</small>
-      ${row(`<small>${x.pool==='custom'?'指定代码不含历史成员，请选择本地、自选或手动持仓。':'要核对当日成员与当时日线，可带入当前设置。'}</small>`,
+      ${row(`<small>${x.pool==='custom'?'指定代码没有历史成员。':'核对当时成分和日线'}</small>`,
         act('replay',icon('replay32')+'按历史池回测','btn','',x.pool==='custom'||!d.last||d.first>=d.last))}
     </section>`;
   }
@@ -124,18 +123,24 @@
       ${act('remove','移除','link',i,s.draft.extra.length===1)}
     </div>`;
   }
+  function extraText(s){
+    return s.draft.extra.map(c=>{
+      const m=s.data.extraMetrics.find(item=>item.key===c.metric);
+      return `${m.label} ${ops[c.op]} ${c.value}${m.unit||''}`;
+    }).join(' 且 ');
+  }
   function conditions(s){
     const extra=s.draft.extra;
     return `<section class="panel j30-card">
-      ${row(heading('funds28','资金与基本面')+'<small>买入还需满足以下全部条件</small>',act('add',icon('add',15)+'添加条件','btn','',extra.length>=10))}
-      <div class="j30-factors">${extra.map((c,i)=>factor(s,c,i)).join('')}</div>
+      ${Forms62.fold('extra30','买入还须满足 · 资金与基本面',`<div class="j30-factors">${extra.map((c,i)=>factor(s,c,i)).join('')}</div>`+
+        row('<small>买入需满足以上全部条件</small>',act('add',icon('add',15)+'添加条件','btn','',extra.length>=10)),extraText(s))}
       ${row('<small>截至信号日 23:59:59，只用已公开且本机已见的记录。财报仅有披露日时，次日起可用。</small>',
         act('quality',icon('quality30')+'数据质量')+act('archive',icon('history30')+'历史档案'))}
     </section>`;
   }
   function costFields(s){
     return `<details id="j30Fees" class="panel" ${s.feesOpen?'open':''}>
-      <summary>${heading('settings','交易成本')}<small>收盘后判断，次日开盘按 T+1 撮合。滑点计入成交价。</small><div class="grow"></div>${icon('down')}</summary>
+      <summary>${heading('settings','高级 · 费用与滑点')}<small>收盘后判断，次日开盘按 T+1 撮合。滑点计入成交价。</small><div class="grow"></div>${icon('down')}</summary>
       <div class="j30-fees">${Object.entries(fees).map(([k,t])=>num(k,t+(k==='minCommission'?'（元）':'（基点）'),s.draft.costs[k],0,k==='minCommission'?1e6:10000)).join('')}</div>
       <small>1 基点 = 0.01%。按持仓上限等额分配，同日按代码升序尝试买入。开盘涨停不买，跌停不卖。未成交卖单逐日重试。</small>
     </details>`;
@@ -213,6 +218,7 @@
       ${previewPanel(s)}
       <div class="j30-cols">${technical(s)}${range(s)}</div>
       ${conditions(s)}${costFields(s)}
+      ${row(Forms62.heading(3),`<button class="primary" type="submit" form="joint30Form" ${empty?'disabled':''}>${icon('joint30')}开始联合回测</button>`)}
     </form>`;
   }
   function history(s){
@@ -576,9 +582,9 @@
     if(!t.closest('#joint30Form')||s.running||s.loading||t.tagName==='SELECT')return;
     invalidate(s);
     const x=s.draft,k=t.name,v=t.type==='number'&&t.value!==''?t.valueAsNumber:t.value;
-    if(k==='value')x.extra[Number(t.closest('[data-index]').dataset.index)].value=v;
+    if(k==='value'){x.extra[Number(t.closest('[data-index]').dataset.index)].value=v;Forms62.describe('extra30',extraText(s));}
     else if(Object.hasOwn(fees,k))x.costs[k]=v;
-    else if(k==='takeProfit'||k==='stopLoss')x.strategy[k]=v;
+    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;Forms62.describe('exit30',Forms62.exits(x.strategy));}
     else x[k]=v;
   });
   document.addEventListener('change',e=>{
@@ -595,7 +601,7 @@
     }else if(t.name==='pool')x.pool=t.value;
     else{
       const i=Number(t.closest('[data-index]').dataset.index);
-      if(t.name==='op'){x.extra[i].op=t.value;return;}
+      if(t.name==='op'){x.extra[i].op=t.value;Forms62.describe('extra30',extraText(s));return;}
       x.extra[i]=newFactor(t.value);
     }
     draw(s);
@@ -682,7 +688,7 @@
         return ui().navigate('formula26',{strategy:structuredClone(x.strategy),pool:x.pool,codes:x.codes,end:x.end});
       }
       case 'reset':
-        s.draft=draft(s.data.defaults);s.note='';s.feesOpen=innerHeight>=860;return draw(s,'top');
+        s.draft=draft(s.data.defaults);s.note='';s.feesOpen=false;return draw(s,'top');
       case 'dates':
         x.start=s.data.defaults.start;x.end=s.data.defaults.end;return draw(s);
       case 'remove':

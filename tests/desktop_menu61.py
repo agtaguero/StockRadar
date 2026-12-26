@@ -39,12 +39,15 @@ for(const s of entries){
   for(const k of Menu61.keys(s)){
     await click('aside [data-section='+s.id+']');
     check(RadarUI.here()===s.tabs[0]&&active()===s.id,'entry '+s.id);
-    if(k!==s.tabs[0]){
-      if(!s.tabs.includes(k))await click('#subnav [data-a=sectionMore]');
-      await click((s.tabs.includes(k)?'#subnav':'#popup')+' [data-v="'+k+'"]');
+    const task=Menu61.task(k);
+    if(task!==s.tabs[0]){
+      if(!s.tabs.includes(task))await click('#subnav [data-a=sectionMore]');
+      await click((s.tabs.includes(task)?'#subnav':'#popup')+' [data-v="'+task+'"]');
     }
+    if(task!==k)await click('#subnav [data-mode62][data-v="'+k+'"]');
     await until(()=>RadarUI.here()===k&&q('#title').textContent===RadarUI.pages()[k],'open '+k);
-    check(q('#subnav .on')?.dataset.v===k&&active()===s.id,'highlight '+k);
+    check(q('#subnav .on')?.dataset.v===task&&active()===s.id,'highlight '+k);
+    if(q('[data-mode62]'))check(q('[data-mode62][aria-current]')?.dataset.v===k,'selected mode '+k);
     check(!q('#popup').innerHTML,'menu closed '+k);
     fits(k);
   }
