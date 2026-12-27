@@ -279,8 +279,10 @@ class Desk:
     def state(self):
         return dict(task=self.task, settings=self.models.snapshot(), mode=self.b.core.mode)
 
-    def _emit(self):
-        self.b.send(agentChanged662=self.task or {}, jobs=list(self.b.jobs))
+    def _emit(self, *, final=False):
+        if self.task:
+            self.task["revision"] = self.task.get("revision", 0) + 1
+        self.b.send(agentChanged662=self.task or {}, **({"jobs": list(self.b.jobs)} if final else {}))
 
     def _preview(self, x):
         self.pending = None
@@ -431,7 +433,9 @@ class Desk:
                 self.task["items"].append(arg["evidence"])
             else:
                 self.task.update(arg)
-            self._emit()
+            # One small patch. Sending jobs on every price batch would repaint the entire main window.
+            self.task["revision"] += 1
+            self.b.send(agentProgress662=dict(id=self.task["id"], revision=self.task["revision"], **arg))
             return
         del self.b.jobs[name]
         config, self.config = self.config, None
@@ -449,7 +453,7 @@ class Desk:
                 arg, status="done", stage="演练完成" if self.task["exercise"] else "研究完成"
             )
         self.task.update(ended=market_stamp())
-        self._emit()
+        self._emit(final=True)
 
 
 def market_stamp():

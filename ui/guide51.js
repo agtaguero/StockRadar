@@ -17,7 +17,7 @@
     [/滑点|费用/,'成交价和预计价格的差别叫滑点。算收益时还要计入佣金、过户费和卖出印花税。频繁换股尤其敏感。','lab16'],
     [/超额|沪深\s*300/,'把同段时间的组合收益率减去基准收益率，就能看到相对表现。基准为负时，跑赢基准仍可能亏钱。','review50']
   ];
-  let root,launch,pinned=null,messages=[],float=false,standalone='',prior='',drag,version=0;
+  let root,launch,modes,pinned=null,messages=[],float=false,standalone='',prior='',drag,version=0;
   const isolated=()=>['replay23','paper16','challenge59'].includes(api().here());
   const title=()=>api().pages()[api().here()]||'研究工具';
   function context(){
@@ -162,6 +162,7 @@
       <div class="line"><small>本机问答 · 外发需单次确认</small><button class="primary" data-g51="ask">提问 ↑</button></div></div>
       <div class="s51-resize" title="调整大小"></div>`;
     document.body.append(launch,root);
+    modes=window.Research662(root,launch,{minimize,isolated,context});
     root.addEventListener('pointerdown',ev=>{
       if(ev.target.closest('button')||ev.button!==0)return;
       const resize=!!ev.target.closest('.s51-resize');
@@ -207,7 +208,7 @@
   }
   function open(text){
     if(!$('shell')||$('shell').inert||$('overlay').childElementCount||document.querySelector('dialog[open]'))return;
-    dock();mount();float=true;sync();initial();$('s51ask').focus({preventScroll:true});
+    dock();mount();float=true;sync();initial();modes.opened(!!text);
     if(text)ask(text);
   }
   let lastIsolated=false,lastCode='';
@@ -220,6 +221,7 @@
     }
     root.hidden=!float;
     launch.hidden=float||!prefs().assistant||!!standalone;
+    modes.sync(float);
     if(!float&&!standalone)return;
     $('s51scope').textContent=describe();
     const pin=root.querySelector('[data-g51=pin]');
@@ -234,10 +236,12 @@
   function reset(){
     version++;messages=[];pinned=null;drag=null;float=false;
     dock();
+    modes?.dispose();modes=null;
     root?.remove();launch?.remove();root=launch=null;
   }
   function receive(msg){
     if(msg.modelReset50){reset();if(api()?.state())sync();return;}
+    modes?.receive(msg);
     if(!standalone||standalone!==msg.companion51?.session)return;
     if(msg.companion51.question)return ask(msg.companion51.question);
     standalone='';

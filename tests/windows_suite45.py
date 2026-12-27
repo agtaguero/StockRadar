@@ -43,6 +43,7 @@ def desktop_samples(base):
     env.pop("QTWEBENGINE_DISABLE_SANDBOX", None)
     for script, flags in (
         ("desktop_plan662.py", ()),
+        ("desktop_agent662.py", ()),
         ("daily_performance65.py", ()),
         ("window_scale64.py", ("--quick", "--trace")),
     ):

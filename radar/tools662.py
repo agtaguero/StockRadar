@@ -107,7 +107,7 @@ class Seed:
 
     @property
     def holding_codes(self):
-        return tuple(self.weights)
+        return tuple(self.weights)[:12]
 
     def allowed(self):
         if self.exercise:
@@ -126,7 +126,8 @@ class Seed:
             exercise=self.exercise,
             fresh=self.fresh,
             watch=list(self.watch or ()),
-            holdings=self.weights,
+            holdings={k: self.weights[k] for k in self.holding_codes},
+            holdingCount=len(self.weights),
             paper=self.paper,
             tools=[protocol662.TOOLS[k] for k in self.allowed()],
         )
@@ -164,7 +165,9 @@ def capture(core, x):
             raise ValueError("请选择包含 1 至 200 只有效沪深股票的自选范围")
     weights = _weights(db) if x.get("holdings") else {}
     paper = _paper(db) if x.get("paper") else []
-    codes = set(watch or ()) | set(weights) | set(re.findall(r"(?<!\d)[0-9]{6}(?!\d)", question))
+    codes = (
+        set(watch or ()) | set(tuple(weights)[:12]) | set(re.findall(r"(?<!\d)[0-9]{6}(?!\d)", question))
+    )
     quotes = {}
     if mode == "live":
         quotes = {c: core.q[c].copy() for c in codes if market50.stock(c) and c in core.q}

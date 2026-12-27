@@ -1,0 +1,94 @@
+/* Floating research workspace. All scroll and size constraints are local to the assistant. */
+#s51guide {container-type:inline-size}
+#s51guide.r662-active>:is(.s51-scope,#s51chat,.s51-actions,#s51optional,.s51-input){display:none}
+#s51launch.r662-live{border-color:#64ceca;background:#145575}
+body:has(#s51launch.r662-live:not([hidden])) #footer{padding-right:137px}
+#r662tabs{flex-shrink:0;display:flex;gap:3px;margin:11px 15px 3px;border-radius:9px;padding:3px;border:1px solid #233a57;background:#0c1626}
+.r662-tab{flex:1;min-width:0;height:32px;position:relative;border-radius:6px;color:#9db5d2;font-size:13px;white-space:nowrap}
+.r662-tab:hover{background:#182d48;color:#e2ebff}
+.r662-tab[aria-pressed=true]{background:#20416c;color:#e9f4ff;font-weight:600}
+.r662-dot::after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;background:#55dfca;border-radius:50%}
+#r662body,.r662-stack{display:flex;flex-direction:column;min-height:0;flex:1;min-width:0}
+#r662body{font-size:13px;line-height:1.65;color:#cfddf2}
+#r662body b{color:var(--txt);font-weight:600;overflow-wrap:anywhere}
+#r662body h3{margin:0;font-size:15px;color:var(--txt)}
+#r662body p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+#r662body small{display:block;font-size:12px;color:#9ab1d0;line-height:1.65;overflow-wrap:anywhere}
+#r662body .link{font-size:12px;color:#8cbfff}
+#r662body button{white-space:nowrap}
+#r662body button:disabled{opacity:.55}
+#r662body button:is(.btn,.primary){font-size:13px;padding:7px 12px;min-height:34px}
+.r662-scroll{display:flex;flex-flow:column;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 17px;gap:12px;user-select:text;scroll-padding-block:10px}
+.r662-scroll>*{flex-shrink:0;min-width:0;max-width:100%}
+.r662-line,.r662-foot,.r662-presets{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0}
+.r662-line>*{min-width:0}
+.r662-line button{flex-shrink:0}
+.r662-model,.r662-quote,.r662-overview{background:#152943;border:1px solid #274364;border-radius:9px;display:grid;gap:5px;padding:11px 12px}
+.r662-quote{white-space:pre-wrap;overflow-wrap:anywhere}
+.r662-model .r662-line b,.r662-progress small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#r662question{width:100%;resize:none;min-height:82px;font-size:14px;line-height:1.55;color:#edf5ff}
+.r662-presets{justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.r662-presets button,.r662-state,.r662-cite{color:#adcef5;font-size:12px;border:1px solid #30517a;background:#162d48;padding:4px 9px;border-radius:20px}
+.r662-presets button:hover,.r662-cite:hover{background:#224574;color:#fff}
+#r662steps{width:125px;max-width:52%;padding:5px 6px;font-size:12px}
+#r662scope{margin-top:-5px}
+.r662-check{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.r662-check input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--blue);flex-shrink:0}
+#r662body details{min-width:0;overflow-wrap:anywhere}
+#r662body summary{color:#c4dbf7;cursor:pointer;user-select:none}
+#r662body summary:hover{color:white}
+#r662body details[open]>summary{margin-bottom:8px}
+#r662body details:not(.r662-evidence)>:not(summary){margin-top:8px}
+#r662personal{border-top:1px solid #263853;padding-top:10px}
+#r662count{color:#8da3c4;margin-left:5px;font-size:12px}
+.r662-foot{flex-shrink:0;padding:11px 17px 13px;background:#101e33;border-top:1px solid #293b54}
+.r662-foot .primary{margin-left:auto}
+.r662-tools{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:#a9c6e5}
+.r662-error,.r662-stopnote{max-height:74px;overflow:auto;padding:8px 14px;font-size:12px;background:#442c24;color:#ffcca6;overflow-wrap:anywhere}
+.r662-error{margin-top:6px}
+.r662-progress{flex:none;display:grid;gap:6px;padding:10px 17px;border-bottom:1px solid #233956}
+.r662-progress b{flex-shrink:0}
+.r662-progress progress{width:100%;height:5px;accent-color:#50baa9}
+.r662-progress progress::-webkit-progress-bar{background:#243953;border-radius:4px}
+.r662-progress progress::-webkit-progress-value{background:#4cc6b5;border-radius:4px}
+#r662stage{font-size:12px;color:#9fceff;overflow-wrap:anywhere;max-height:64px;overflow:auto}
+#r662body .r662-caution,#r662body .r662-gap{color:#f7c27b}
+#r662body .r662-gap{font-size:12px}
+#r662summary:empty,#r662save:empty,#r662items:empty{display:none}
+.r662-report{display:grid;gap:8px}
+.r662-report p{font-size:14px;line-height:1.75}
+.r662-report>p+b{margin-top:5px}
+.r662-cite{font-size:11px;padding:1px 6px;margin-left:4px;border-radius:5px;color:#9bcaff;vertical-align:1px}
+.r662-evidence{border-radius:8px;border:1px solid #263e5d;margin-bottom:7px;background:#122239}
+.r662-evidence:last-child{margin-bottom:0}
+.r662-evidence summary{padding:10px;display:flex;gap:9px;align-items:center}
+.r662-evidence summary span{font-size:12px;color:#9bbff5}
+.r662-evidence summary b{flex:1}
+.r662-evidence summary i{font-size:11px;color:#9fb8d8;font-style:normal}
+.r662-evidence summary::after{content:"›";font-size:17px;line-height:1}
+.r662-evidence[open] summary::after{transform:rotate(90deg)}
+.r662-facts{display:grid;gap:8px;padding:0 11px 11px}
+.r662-values{margin:0;padding:8px 11px;background:#0e1a2a;border-radius:7px;display:grid;gap:5px;font-size:12.5px}
+.r662-values div{display:flex;gap:9px;justify-content:space-between}
+.r662-values dt{color:#9eb8d7;flex:0 0 auto;max-width:53%}
+.r662-values dd{margin:0;text-align:right;color:#e4efff;overflow-wrap:anywhere}
+.r662-private .r662-values+.r662-values{margin-top:8px}
+.r662-save input{display:block;width:100%;margin-top:6px}
+.r662-state{color:#60dcca;border-color:#22615c;background:#153636}
+.r662-overview{padding:16px;gap:9px;background:linear-gradient(105deg,#19365b,#132b3c)}
+.r662-overview strong{font-size:26px;line-height:1.2;color:white}
+.r662-days{display:flex;gap:6px;margin-top:4px}
+.r662-days i{height:5px;flex:1;background:#355572;border-radius:4px}
+.r662-days .filled{background:#4ad4bc}
+@container(max-width:384px){
+  #r662tabs{margin:8px 10px 2px}
+  .r662-tab{height:29px;font-size:12px}
+  .r662-scroll{padding:11px 12px;gap:10px}
+  .r662-presets button{padding:3px 7px}
+  .r662-foot{padding:9px 13px 12px}
+  .r662-progress{padding:7px 12px;gap:3px}
+  .r662-evidence summary{padding:8px;gap:6px}
+  #s51guide .s51-actions{padding:5px 11px;gap:5px}
+  .s51-input{margin:5px 11px 11px}
+  .s51-input small{font-size:11px}
+}
