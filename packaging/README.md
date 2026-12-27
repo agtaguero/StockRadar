@@ -1,6 +1,6 @@
 # 构建和验证 StockRadar 7.0.0 · Linux x86-64 与 Windows x64
 
-两套程序共用应用源码。个人试用请直接参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。以下命令面向维护者。
+以下命令面向维护者，以 7.0.0 为构建目标。Windows 和 Linux 共用应用源码。个人试用请从 [GitHub 正式版](https://github.com/agtaguero/StockRadar/releases/latest) 选择程序包，参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。
 
 ## Windows x64 交叉构建
 
@@ -15,7 +15,7 @@ out=../releases/7.0.0-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
-在隔离 Windows 桌面上用测试目录中的解释器制作 1024 × 720 插图。下面的 PowerShell 在源码根目录运行，应用本身从发行目录加载。仅使用测试资料，不选用已有的个人资料目录。
+在隔离 Windows 桌面上用待测应用包自带的解释器制作 1024 × 720 插图。下面的 PowerShell 在源码根目录运行，应用本身从发行目录加载。仅使用测试资料，不选用已有的个人资料目录。
 
 ```powershell
 $python = "..\windows-stage\StockRadar\runtime\python.exe"
@@ -86,7 +86,7 @@ PYTHON=.venv/bin/python bash packaging/build-linux.sh
 
 ## 开发检查
 
-在仓库根目录使用装好构建和测试依赖的解释器。用 `python -B -m unittest discover -s tests/unit -t . -q` 单独跑单测。完整流程还要准备发布标签，检查 6.6.2 用例没有遗漏，运行离线集成和多代旧库测试。桌面测试会创建独立的临时资料，不需要提供自己的账户。
+在仓库根目录使用装好构建和测试依赖的解释器。用 `python -B -m unittest discover -s tests/unit -t . -q` 单独跑单测。在含有 `v6.6.2` 标签及对应提交的 Git 仓库中，用 `python -B -m tests.release.check_suite` 对照 6.6.2 的测试清单，检查遗漏和重复。完整流程还要准备发布标签，运行离线集成和多代旧库测试。桌面测试会创建独立的临时资料，不需要提供自己的账户。
 
 ```sh
 export PYTHON=.venv/bin/python RUFF=.venv/bin/ruff
@@ -96,7 +96,7 @@ bash packaging/ci-linux.sh desktop-wide
 bash packaging/ci-linux.sh build
 ```
 
-`tests/` 按运行方式组织，`tools/` 单独放性能、容量与连续运行工具。带 `--baseline` 的验证需要完整仓库，单测和指定旧包的升级检查也可在已解压的源码包运行。实际分发文件见 `packaging/layout.py`。新增业务目录时，请同步更新构建清单和[工程结构](../docs/ARCHITECTURE.md)。
+`tests/` 按运行方式组织，`tools/` 单独放性能、容量与连续运行工具。带 `--baseline` 的资料升级验证需要完整仓库，单测和指定旧包的升级检查也可在已解压的源码包运行。实际分发文件见 `packaging/layout.py`。新增业务目录时，请同步更新构建清单和[工程结构](../docs/ARCHITECTURE.md)。
 
 ## 验证
 
@@ -119,17 +119,17 @@ bash packaging/ci-linux.sh build
 只有 DEB 提供 `/usr/libexec/stockradar/install-update` 和绑定该路径的 PolicyKit 操作。安装器用系统 Python 的隔离模式运行，复用与客户端完全相同的签名校验源码。按当前桌面的单次授权执行，没有后台服务或免密规则。不要将修改过的程序放在已安装路径试验。
 
 1. 运行 `PYTHONPATH=. python3 -B -m unittest tests.unit.test_update46 tests.unit.test_deb603`。使用临时生成的签名、最小 DEB、独立 dpkg 数据库和不接入软件源的 APT 模拟。测试进程不会调用真实的提权程序。
-2. 在隔离环境执行 `QT_QPA_PLATFORM=offscreen python3 -B -m tests.desktop.desktop_deb603`。核对恢复已下载文件、复盘写入期间阻止安装、备份结束后再次点击、等待资料关闭、安装、释放锁、重新打开窗口的顺序。另运行 `tests/desktop/desktop_update46.py` 检查下载、取消、备用入口和重试。
+2. 在隔离环境执行 `QT_QPA_PLATFORM=offscreen python3 -B -m tests.desktop.desktop_deb603`。核对恢复已下载文件、复盘写入期间阻止安装、备份结束后再次点击、等待资料关闭、安装、释放锁、重新打开窗口的顺序。另运行 `QT_QPA_PLATFORM=offscreen python3 -B -m tests.desktop.desktop_update46` 检查下载、取消、备用入口和重试。
 3. 上线前用可丢弃的 Debian 桌面实测系统弹窗。先取消再重试，验证授权前后安装版本、签名与本地包摘要。预检只允许 APT 计划更新 `stockradar` 一项。安装只在客户端确认关闭后用 dpkg 对授权端的私有副本执行，完成后再读系统软件包状态。记录哪些步骤使用了替身和降版本号的测试构建。
 4. 在备选安装器中单独验证 GDebi。它会在用户点击「安装」时才启动 pkexec，部分会话中调用进程已退出会使授权被拒。用普通用户窗口发起安装并关闭应用窗口，核对数据库已关闭、资料锁已释放。调用进程等待 GDebi 结束，不据此推断安装成功，也不自动重开。取消、完成和错误退出分别核验。其他软件中心可能持久运行，不等待它们退出。
 
 ### 旧资料迁移
 
-在可信的历次发行文件齐全时，执行 `.venv/bin/python -B -m tests.upgrade.upgrade29 --source` 可用当前源码测试升级。省略 `--source` 则从 7.0.0 的 DEB 启动测试。两种方式都在临时目录生成模拟资料。默认在项目旁的 releases 目录查找 [源代码清单 SOURCES](https://github.com/agtaguero/StockRadar/blob/main/tests/upgrade/upgrade29.py)指定的源码包与各版校验清单。7.0.0 的升级验证包含从 1.6.0 至 6.6.2 的 28 个版本。可用 `--releases` 指定目录，或用 `--deb-dir` 指定另一个待测安装包目录。
+备齐可信的历次发行文件后，执行 `.venv/bin/python -B -m tests.upgrade.upgrade29 --source`，用当前源码测试升级。省略 `--source` 则测试待验的 DEB。两种方式都在临时目录生成模拟资料。`tests/upgrade/upgrade29.py` 的 `SOURCES` 列出 1.6.0 至 6.6.2 的 28 个来源版本。默认在项目旁的 `releases/` 查找这些源码包与各版校验清单，可用 `--releases` 指定目录。用 `--deb-dir` 指定待测 DEB 和配套 `SHA256SUMS` 所在目录。
 
-本地没有旧包时，可在保留完整 Git 历史和发布标签的仓库中运行 `.venv/bin/python -B -m tests.upgrade.upgrade29 --source --baseline`。这条命令核对 BASELINES 中的 12 个固定提交，不需要旧安装包。Linux 持续集成也运行这条命令。
+本地没有旧包时，可在保留完整 Git 历史和发布标签的仓库中运行 `.venv/bin/python -B -m tests.upgrade.upgrade29 --source --baseline`。这条命令核对 `BASELINES` 中的 12 个固定提交，不需要旧安装包。Linux 持续集成也运行这条命令。
 
-用当前源码验证 6.6.0、6.6.1 和 6.6.2 升级时，还会分别运行 [16 组云端模拟重启检查](https://github.com/agtaguero/StockRadar/blob/main/tests/upgrade/upgrade_cloud66.py)。每组用两个进程和一个新建的临时库，核对退出或直接关闭数据库之后的授权状态、限流截止时刻、请求次数和交易记录。测试使用合成回答，禁止联网。
+用当前源码验证 6.6.0、6.6.1 和 6.6.2 升级时，还会分别运行 `tests/upgrade/upgrade_cloud66.py` 中的 16 组云端模拟重启检查。每组用两个进程和一个新建的临时库，核对退出或直接关闭数据库之后的授权状态、限流截止时刻、请求次数和交易记录。测试使用合成回答，禁止联网。
 
 新版本定稿时请按项目根目录的 AGENTS.md 维护 docs/ROADMAP.md、对应方案和 README.md。所有 docs 目录下的 Markdown 文件会随安装包提供。
 
@@ -147,7 +147,7 @@ python -m tools.soak_subscription662 --speed 24 --days 5 --encrypted --lists
 python -m tools.soak_subscription662 --speed 30 --days 2 --outages
 ```
 
-`assistant_performance662.py` 在约 5,900 条行情中让演练任务持续推送进度，切换到问答并模拟中文组合输入。检查焦点、选区、草稿、任务结果及无关状态栏写入，耗时仅供比较。Linux 和 Windows 的源码持续集成都执行此项。
+`tools/assistant_performance662.py` 在约 5,900 条行情中让演练任务持续推送进度，切换到问答并模拟中文组合输入。检查焦点、选区、草稿、任务结果及无关状态栏写入，耗时仅供比较。Linux 和 Windows 的源码持续集成都执行此项。
 
 最后两次为独立长测。使用临时 TLS 证书与环回地址，保持桌面事件循环，检查五个交易日、授权续期、回执统计、限流和无效证据。合成时钟会加速交易时段。另见[首次连接](../docs/checks-6.6.2.md)及[当前验收记录](../docs/checks-7.0.md)。
 
@@ -197,13 +197,17 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 
 运行 `python -B -m tests.desktop.desktop_input471`。在隔离资料库中向 Qt 发送预编辑及汉字提交事件，验证顶栏、选股、监测、持仓、自选、提醒、手册和功能查找。包含约 6 千只股票、报价异步更新、未匹配与标的失效场景。Linux 构建还要检查 IBus 插件及动态库依赖。卡片还要覆盖按提醒内容分页、局部持仓汇总、原值回填、冲突写入、取消和切换行情库。通过桌面输入法实测的步骤见 [Linux 说明](LINUX.md#ime) 和 [Windows 说明](../docs/WINDOWS.md)。
 
-运行 `python -B -m tools.input_performance471` 记录卡片与弹窗的输入、布局和帧回调时间。同机对照时请保持窗口大小、缩放和渲染环境一致。将同一脚本复制到旧版测试目录即可采集可比项。Linux 桌面检查也在 1024 × 720 的窗口中执行此回放。切换工作台卡片时，先等选中状态实际生效，再核对按钮是否可见。保存偏好的等待时间不计入输入样本，未完成切换会超时失败。
+运行 `python -B -m tools.input_performance471` 记录卡片与弹窗的输入、布局和帧回调时间。同机对照时请保持窗口大小、缩放和渲染环境一致。例如，复测 6.6.2 时，在该标签的源码根目录运行 `PYTHONPATH=. python -B tests/input_performance471.py`，使用[该版脚本](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/input_performance471.py)及同目录的辅助模块。Linux 桌面检查也在 1024 × 720 的窗口中执行此回放。切换工作台卡片时，先等选中状态实际生效，再核对按钮是否可见。保存偏好的等待时间不计入输入样本，未完成切换会超时失败。
 
 ## 图表交互验证
 
 用 `SR_TEST_SCALE=1.5 python -B -m tools.chart_performance451 --profile` 验证个股资料入口的高分屏绘制、按钮排列和返回状态。去掉 `--profile` 可复测原行情入口。两条路径随后都检查分时绘制和退出。可分别设置 1、1.25、1.5、1.75、2。运行器用默认 100% 系统倍率，Qt 在此基础上乘以指定倍率。6.0.2 起专项回放固定 1160 × 760 逻辑像素，核对 Qt、WebEngine 和实际页面缩放。若桌面本身已经缩放，请先核实系统倍率。普通桌面脚本仍使用可调整窗口来验证窄屏适配。
 
-在隔离的模拟资料上运行 `python -B -m tests.desktop.desktop_chart451`，覆盖十字光标、滚轮、按钮、键盘、拖动、复权和分时午休。性能重放使用 `python -B -m tools.chart_performance451`。Windows 可在解压目录用 `runtime\python.exe -I -B -X utf8` 运行该性能脚本。复制到 4.5.0 的测试目录对照时传入 `--baseline`。用 `SR_TEST_SCALE` 指定 1、1.25 或 1.5，核对结果中的 scale，`SR_FRAMES` 指定每组测量帧数。保持窗口在前台，一次运行一份。输出的脚本用时与帧间隔分别统计，仅对重绘次数及正确性设断言。详见 docs/plan-4.5.1.md。
+在隔离的模拟资料上运行 `python -B -m tests.desktop.desktop_chart451`，覆盖十字光标、滚轮、按钮、键盘、拖动、复权和分时午休。性能重放使用 `python -B -m tools.chart_performance451`。测 Windows 程序包时，在对应源码根目录用上文的包内解释器执行 `& $python -I -B -X utf8 tools\chart_performance451.py`，脚本会优先加载包里的应用。
+
+用 `SR_TEST_SCALE` 指定 1、1.25 或 1.5，核对结果中的 `scale`。用 `SR_FRAMES` 指定每组测量帧数。保持窗口在前台，一次运行一份。脚本用时与帧间隔分别统计，仅对重绘次数及正确性设断言。
+
+复查 [4.5.1 的历史对照方案](https://github.com/agtaguero/StockRadar/blob/v4.5.1/docs/plan-4.5.1.md)时，把[当时的图表测量脚本](https://github.com/agtaguero/StockRadar/blob/v4.5.1/tests/chart_performance451.py)复制到 4.5.0 源码副本的 `tests/`，配合同目录的 `desktop_kit.py` 和 `--baseline` 运行。
 
 ## 个人工作流
 
@@ -224,7 +228,7 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 
 ### 跨系统资料往返
 
-两端各自的单元测试包含三次独立打开资料库的加密往返。核对两个实际包时，可在同一个空白测试目录先在 Linux 运行 `python -B -m tests.unit.test_portability60 start 目录`，在 Windows 用包内解释器运行 `relay 目录`，最后回 Linux 运行 `finish 目录`。交换顺序再测一轮，换用另一空目录。Windows 从应用目录执行时用 `launch.prepare()`，将与标签对应的仓库根目录追加到模块搜索路径末尾，再用 `runpy.run_module("tests.unit.test_portability60", run_name="__main__")` 执行。具体调用方式见 `tests/release/windows_release46.py` 的桌面检查。
+两端各自的单元测试包含三次独立打开资料库的加密往返。核对 Linux 源码和 Windows 实际包时，可在同一个空白测试目录先在 Linux 运行 `python -B -m tests.unit.test_portability60 start 目录`，在 Windows 用包内解释器运行 `relay 目录`，最后回 Linux 运行 `finish 目录`。交换顺序再测一轮，换用另一空目录。Windows 从应用目录执行时用 `launch.prepare()`，将与标签对应的仓库根目录追加到模块搜索路径末尾，再用 `runpy.run_module("tests.unit.test_portability60", run_name="__main__")` 执行。具体调用方式见 `tests/release/windows_selection.py` 的 `installed_script`。
 
 这个脚本只用于生成的教学样本。测试口令是公开常量，目录中只能放脚本生成的两个文件。检查中文备注、已有股票、冲突选择、持仓数量、策略指纹、备份以及本机的遮挡设置，禁止使用自己的资料或口令。
 
@@ -246,16 +250,16 @@ python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/7.0.0/StockRadar-7.0
 
 ## GitHub 与本机自动测试
 
-从 6.0.6 起，工作流同时在 Windows 上用 `tests/release/windows_suite45.py --source` 运行共享的离线测试，源码来自当前提交，依赖取自 `packaging/windows/lock.json`，不代替发行包的安装检查。
+从 6.0.6 起，工作流也在 Windows 上运行共享的离线测试。当前源码入口为 `python -B -X utf8 tests/release/windows_suite45.py --source`，依赖取自 `packaging/windows/lock.json`。发行包另做安装检查。复验旧标签时，`tests/release/windows_selection.py` 会按该标签的目录结构选择测试入口。
 
-6.6.1 交付时补入两项持续检查。Linux 的 `desktop` 任务使用 Qt 离屏窗口，GitHub 托管的全量 Windows 源码套件通过后另外打开原生窗口。两端在新进程中各运行以下两个脚本，使用临时资料库。Linux 使用 1366×768，Windows 采用托管显示器能完整容纳的 1024×720。
+6.6.1 交付时补入两项持续检查。Linux 的 `desktop-wide` 任务使用 Qt 离屏窗口，GitHub 托管的全量 Windows 源码套件通过后另外打开原生窗口。两端在新进程中各运行以下两个脚本，使用临时资料库。Linux 使用 1366×768，Windows 采用托管显示器能完整容纳的 1024×720。
 
 - `python -B -m tools.daily_performance65` 设置 `SR_DAILY_ROUNDS=20`。三次预热后连续测 20 轮，记录打开推荐、复盘、行情和切换量价、估值列的布局时间和下一帧回调时间。
 - `python -B -m tools.window_scale64 --quick --trace` 在 320 只、64 日的检验过程中录入，检查焦点、行选择、勾选、取消和结果持久化。用 `--short` 代替 `--quick` 可检查 5,000 只、64 日。两者都去掉则测 5,000 只、250 日。
 
 断言只检查行为和结果，执行超时会报错。不同运行器的速度不能直接横比。Windows 指定单测和安装包内的测试不附加这两项源码检查。手动运行需使用开发环境，并让源码根目录在 Python 导入路径中。
 
-工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。离线回归可以在完整克隆中执行，需保留 v4.1.0、v5.0.3、v6.0.0、v6.0.2、v6.0.5、v6.0.6、v6.1.0、v6.2.0 和 v6.3.0 标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
+工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。本地离线回归需要完整 Git 历史与 `tests/upgrade/upgrade29.py` 的 `BASELINES` 对应标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
 
 ```sh
 export PYTHON="$PWD/.venv/bin/python"
@@ -265,13 +269,13 @@ bash packaging/ci-linux.sh desktop
 bash packaging/ci-linux.sh build
 ```
 
-test 核查 Python、JS、单元测试和固定提交的 4.1.0、5.0.3、6.0.0、6.0.2、6.0.5、6.0.6、6.1.0、6.2.0、6.3.0 数据升级。desktop 用两种窗口尺寸检查页面、F1、监测、积累、签名和加密交互。build 在临时目录重新构建并实际启动两个版本，运行 DEB 用户流程、独立进程及升级回归。所有测试只使用临时资料和一次性测试密钥。
+`test` 检查 Python 和 JavaScript，核对测试清单，执行单元测试、离线集成和 12 个固定提交的资料升级。`desktop` 在 1024 × 720 和 1440 × 960 窗口检查页面、F1、监测、积累、签名和加密交互。GitHub Actions 将它分为 `desktop-small` 和 `desktop-wide`。`build` 在临时目录构建并启动 Linux 便携包与解出的 DEB，运行用户流程、独立进程及升级回归。所有测试只使用临时资料和一次性测试密钥。
 
 额外压力测试可运行 `PYTHONPATH=. "$PYTHON" -B -m tools.scale44`。从合成源逐分钟回放跨国庆的 20 个交易日及 30 只股票，关闭外网连接，检查备用源、断报期间重启、恢复、投递和每日收盘快照。此项不代替真实交易日观察。
 
 ## 本机发布与验签
 
-1. 检查 Git 工作区干净、完整历史与签名公钥。正式签名使用与 `radar/signature45.py` 及 `packaging/StockRadar-release.pem` 匹配的 Ed25519 私钥。保存在源码及交付目录外、限本人访问的 0700 目录、0600 文件，使用受保护存储及离线备份。禁止提交或上传到构建系统。
+1. 检查 Git 工作区干净、完整历史与签名公钥。正式签名使用与 `radar/base/release_signature.py` 及 `packaging/StockRadar-release.pem` 匹配的 Ed25519 私钥。保存在源码及交付目录外、限本人访问的 0700 目录、0600 文件，使用受保护存储及离线备份。禁止提交或上传到构建系统。
 2. 从所选提交构建三个包并生成同版本图文 PDF。先执行上面的离线、升级、冒烟测试，再执行下面的命令。指定的密钥路径由发布者在本机设置。
 3. 脚本逐个文件核对源码包与提交，核对前三个构建摘要、DEB 元数据和公钥，签署 DEB 原文、含 PDF 的 SHA256SUMS 与版本清单。清单签名覆盖去掉 signature 字段后按键排序、无空白、ASCII 转义的 JSON。清单记录提交、架构、文件名、字节数、摘要与公钥指纹。
 4. 同一目录重复签名会停止。已公开版本不得覆盖。请在空目录重建新版本，再按[正式发布流程](../docs/RELEASING.md)完成标签、附件和公开回读。

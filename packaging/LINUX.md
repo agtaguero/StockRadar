@@ -1,5 +1,7 @@
 # 观潮 StockRadar 7.0.0 · Linux x86-64
 
+文中以 7.0.0 为文件名示例。安装和验签时，请把命令中的版本号换成你下载的正式版本号。
+
 适用于带图形桌面的 64 位 Intel 或 AMD 电脑。目标系统为 Debian 12 及以上或 Ubuntu 22.04 及以上版本。两个程序包都包含 Python、PySide6、Qt WebEngine、拼音词典和本地界面。已有桌面依赖时，解压、启动、使用演示数据均可离线进行。更新行情需要网络。
 
 <a id="update"></a>
@@ -17,9 +19,9 @@
 旧版只需通过系统软件安装器升级一次。请先备份资料，暂停监测、后台积累和云端模拟，无需预先卸载。
 
 - **已关联软件安装器**　如果 6.0.2 下载后显示校验通过，点「退出并安装」。旧版会退出，将 DEB 交给默认程序。这条路径已在 Debian 12 关联 QApt 的环境中验证。
-- **不清楚默认程序**　点「打开文件夹」，完全退出旧版（包括托盘）。右键 `stockradar_7.0.0_amd64.deb`，选择「打开方式 → 软件安装」。安装器也可能叫「应用中心」、Discover 或 QApt。也可以直接[下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v7.0.0/stockradar_7.0.0_amd64.deb)。
+- **不清楚默认程序**　点「打开文件夹」，完全退出旧版（包括托盘）。右键 `stockradar_7.0.0_amd64.deb`，选择「打开方式 → 软件安装」。安装器也可能叫「应用中心」、Discover 或 QApt。也可以在[最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)的附件中下载 DEB。
 
-核对包名 `stockradar` 和版本号 7.0.0，选择安装或升级，按系统提示授权。完成后从应用菜单打开观潮。若看到压缩包内容，请换用软件安装器，切勿解压后覆盖程序文件。若旧版点击「退出并安装」后没有弹出授权窗口，或 GDebi 打开后自动关闭，请用系统软件中心打开同一个 DEB。
+核对包名 `stockradar` 和下载页列出的版本号，选择安装或升级，按系统提示授权。完成后从应用菜单打开观潮。若看到压缩包内容，请换用软件安装器，切勿解压后覆盖程序文件。若旧版点击「退出并安装」后没有弹出授权窗口，或 GDebi 打开后自动关闭，请用系统软件中心打开同一个 DEB。
 
 ### 通过 6.0.5 及以后的安装版更新
 
@@ -42,7 +44,7 @@
 
 ## 离线验证发布者和文件
 
-在同一条 [GitHub 发布记录](https://github.com/agtaguero/StockRadar/releases/latest) 下载 DEB 与 `StockRadar-7.0.0-checks.zip`。将校验包解压到 DEB 旁边，保留同名 .deb.sig 和 StockRadar-release.pem。请通过独立可信渠道核实以下公钥指纹，不能单凭与安装包放在一起的公钥建立信任。
+在同一条 [GitHub 发布记录](https://github.com/agtaguero/StockRadar/releases/latest) 下载 DEB 与配套校验包（如 `StockRadar-7.0.0-checks.zip`）。将校验包解压到 DEB 旁边，保留同名 .deb.sig 和 StockRadar-release.pem。请通过独立可信渠道核实以下公钥指纹，不能单凭与安装包放在一起的公钥建立信任。
 
 本版 Ed25519 公钥的 SHA-256 指纹（DER SubjectPublicKeyInfo）为 `e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c`。
 

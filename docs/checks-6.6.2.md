@@ -11,7 +11,7 @@
 - 仅采纳完整结束的回答。覆盖拒答、截断、重定向、无依据数值、伪造引用、错误代码、授权过期和用量耗尽。不把部分流式内容当作结论，不触发备用计费。暂停发生在建立连接之后、发送之前时，验证没有发出问题且恢复后只执行原轮次。
 - 研究测试包含 5,210 只合成股票、缺报、冲突报价、估值、时效、行业不足、日周月线、技术指标、风险、公告与资讯统计。默认不发私人资料。核对可选自选、持仓和虚拟账户字段的上限，测试策略校验、回测、保存确认和越权工具拒绝。
 - 在本机离线回放五个交易日，核对 50 次推理请求及回报、2 笔虚拟成交、资金账和周报。另查获准的投研、问答、自然语言策略、历史操盘和模型对照路径。此处数字属于固定测试场景。
-- 相关用例见 [登录与流式协议](https://github.com/agtaguero/StockRadar/blob/main/tests/test_subscription662.py)、[工具数据口径](https://github.com/agtaguero/StockRadar/blob/main/tests/test_tools662.py)、[研究任务](https://github.com/agtaguero/StockRadar/blob/main/tests/test_agent662.py)、[既有业务入口](https://github.com/agtaguero/StockRadar/blob/main/tests/test_pipeline662.py)、[桌面登录](https://github.com/agtaguero/StockRadar/blob/main/tests/desktop_plan662.py)和[助手](https://github.com/agtaguero/StockRadar/blob/main/tests/desktop_agent662.py)。
+- 相关用例见 [登录与流式协议](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/test_subscription662.py)、[工具数据口径](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/test_tools662.py)、[研究任务](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/test_agent662.py)、[既有业务入口](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/test_pipeline662.py)、[桌面登录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/desktop_plan662.py)和[助手](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/desktop_agent662.py)。
 
 ## 公开行情与桌面响应
 
@@ -21,7 +21,7 @@
 - 首次测试发现周末查询不到周五对应的行业。按最近有效报价日关联交易所名录后重测，5,027 只样本均匹配到行业，按金融业筛选有返回。新库没有完整资金明细，行业结果列出资金日与覆盖数，不把缺失当成零流入。
 - 单只样本核对报价、320 条日线、指标、风险、财务、公告及资讯统计、主力与大单流向和 60 日模拟。只能说明当次能取到的字段，不代表每只股票都有完整历史。
 - Linux 离屏桌面，1,024 × 720，工作台有 5,948 条合成行情。演练期间经实际工作线程额外推送 64 个阶段提示，再计入正常进度共收到 78 条独立进度消息。改动前触发 78 次无关的状态栏写入，改动后为 0 次。相同测试中，研究页与问答页处理进度至强制布局的中位耗时由 15.4 和 13 毫秒降至 1.2 和 0.1 毫秒。1,440 × 960 复测分别为 0.8 和 0.1 毫秒。测量不包括屏幕合成和模型等待。
-- [中文输入测试](https://github.com/agtaguero/StockRadar/blob/main/tests/assistant_performance662.py)对组合输入、回车、选区和焦点做事件回放，检查研究完成后问答草稿仍在。此测试不替代具体系统、输入法和显卡的实机体验。验收以交互正确和不写入无关区域为准，耗时作观察记录。
+- [中文输入测试](https://github.com/agtaguero/StockRadar/blob/v6.6.2/tests/assistant_performance662.py)对组合输入、回车、选区和焦点做事件回放，检查研究完成后问答草稿仍在。此测试不替代具体系统、输入法和显卡的实机体验。验收以交互正确和不写入无关区域为准，耗时作观察记录。
 
 ## 额外的模型与错误处理验证
 
