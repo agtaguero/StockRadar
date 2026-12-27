@@ -1,0 +1,758 @@
+{
+  "book54": {
+    "curve": [
+      {"cash": 10000000, "day": "2025-04-08", "equity": 10000000, "positions": [], "receivable": 0},
+      { "cash": 6195162, "day": "2025-04-09", "equity": 9995162,
+        "positions": [
+          {"available": 0, "code": "600519", "dividends": 0, "frozen": 0, "pnl": -2419, "price": 1000, "qty": 1900, "value": 1900000},
+          {"available": 0, "code": "600000", "dividends": 0, "frozen": 0, "pnl": -2419, "price": 1000, "qty": 1900, "value": 1900000}
+        ],
+        "receivable": 0 },
+      { "cash": 6718895, "day": "2025-04-10", "equity": 10183895,
+        "positions": [
+          {"available": 1400, "code": "600519", "dividends": 0, "frozen": 0, "pnl": 68218, "price": 1050, "qty": 1400, "value": 1470000},
+          {"available": 1900, "code": "600000", "dividends": 0, "frozen": 0, "pnl": 92581, "price": 1050, "qty": 1900, "value": 1995000}
+        ],
+        "receivable": 0 },
+      {"cash": 10243788, "day": "2025-04-11", "equity": 10243788, "positions": [], "receivable": 0}
+    ],
+    "metrics": {"capital": 10000000, "ending": 10243788, "fees": 4612, "pnl": 243788, "slippage": 7600},
+    "orders": [
+      { "amount": 1901900, "available": 0, "cash": 8097581, "cashFlow": -1902419, "code": "600519", "commission": 500, "cost": 1902419,
+        "day": "2025-04-09", "fees": 519, "frozen": 0, "held": 1900, "ok": true, "open": 1000, "price": 1001, "qty": 1900, "requested": 1900,
+        "side": "buy", "signal": "2025-04-08", "slippage": 1900, "stamp": 0, "transfer": 19 },
+      { "amount": 1901900, "available": 0, "cash": 6195162, "cashFlow": -1902419, "code": "600000", "commission": 500, "cost": 1902419,
+        "day": "2025-04-09", "fees": 519, "frozen": 0, "held": 1900, "ok": true, "open": 1000, "price": 1001, "qty": 1900, "requested": 1900,
+        "side": "buy", "signal": "2025-04-08", "slippage": 1900, "stamp": 0, "transfer": 19 },
+      { "amount": 0, "available": 0, "cash": 6195162, "cashFlow": 0, "code": "000001", "commission": 0, "cost": 0, "day": "2025-04-09", "fees": 0,
+        "frozen": 0, "held": 0, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "买入预算不足以支付指定股数和费用", "requested": 1900, "side": "buy",
+        "signal": "2025-04-08", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 524500, "available": 1400, "cash": 6718895, "cashFlow": 523733, "code": "600519", "commission": 500, "cost": 1401782,
+        "day": "2025-04-10", "fees": 767, "frozen": 0, "held": 1400, "ok": true, "open": 1050, "price": 1049, "qty": 500, "requested": 500,
+        "side": "sell", "signal": "2025-04-09", "slippage": 500, "stamp": 262, "transfer": 5 },
+      { "amount": 1496600, "available": 0, "cash": 8214232, "cashFlow": 1495337, "code": "600519", "commission": 500, "cost": 0, "day": "2025-04-11",
+        "fees": 1263, "frozen": 0, "held": 0, "ok": true, "open": 1070, "price": 1069, "qty": 1400, "requested": null, "side": "sell",
+        "signal": "2025-04-10", "slippage": 1400, "stamp": 748, "transfer": 15 },
+      { "amount": 2031100, "available": 0, "cash": 10243788, "cashFlow": 2029556, "code": "600000", "commission": 508, "cost": 0,
+        "day": "2025-04-11", "fees": 1544, "frozen": 0, "held": 0, "ok": true, "open": 1070, "price": 1069, "qty": 1900, "requested": null,
+        "side": "sell", "signal": "2025-04-10", "slippage": 1900, "stamp": 1016, "transfer": 20 }
+    ],
+    "trades": [
+      {"code": "600519", "entry": "2025-04-09", "exit": "2025-04-10", "partial": true, "pnl": 23096, "qty": 500},
+      {"code": "600519", "entry": "2025-04-09", "exit": "2025-04-11", "partial": false, "pnl": 93555, "qty": 1400},
+      {"code": "600000", "entry": "2025-04-09", "exit": "2025-04-11", "partial": false, "pnl": 127137, "qty": 1900}
+    ]
+  },
+  "book54_rights": {
+    "curve": [
+      {"cash": 10000000, "day": "2025-04-08", "equity": 10000000, "positions": [], "receivable": 0},
+      { "cash": 8000000, "day": "2025-04-09", "equity": 10000000,
+        "positions": [
+          {"available": 0, "code": "600519", "dividends": 0, "frozen": 0, "pnl": 0, "price": 1000, "qty": 2000, "value": 2000000}
+        ],
+        "receivable": 0 },
+      { "cash": 8000000, "day": "2025-04-10", "equity": 10000000,
+        "positions": [
+          {"available": 2000, "code": "600519", "dividends": 20000, "frozen": 400, "pnl": 0, "price": 825, "qty": 2400, "value": 1980000}
+        ],
+        "receivable": 20000 },
+      { "cash": 8020000, "day": "2025-04-11", "equity": 10000000,
+        "positions": [
+          {"available": 2000, "code": "600519", "dividends": 20000, "frozen": 400, "pnl": 0, "price": 825, "qty": 2400, "value": 1980000}
+        ],
+        "receivable": 0 },
+      {"cash": 10000000, "day": "2025-04-14", "equity": 10000000, "positions": [], "receivable": 0}
+    ],
+    "metrics": {"capital": 10000000, "ending": 10000000, "fees": 0, "pnl": 0, "slippage": 0},
+    "orders": [
+      { "amount": 2000000, "available": 0, "cash": 8000000, "cashFlow": -2000000, "code": "600519", "commission": 0, "cost": 2000000,
+        "day": "2025-04-09", "fees": 0, "frozen": 0, "held": 2000, "ok": true, "open": 1000, "price": 1000, "qty": 2000, "requested": null,
+        "side": "buy", "signal": "2025-04-08", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 0, "available": 2000, "cash": 8000000, "cashFlow": 0, "code": "600519", "commission": 0, "cost": 2000000, "day": "2025-04-10",
+        "fees": 0, "frozen": 400, "held": 2400, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "送转股份尚未可卖", "requested": null,
+        "side": "sell", "signal": "2025-04-09", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 1980000, "available": 0, "cash": 10000000, "cashFlow": 1980000, "code": "600519", "commission": 0, "cost": 0, "day": "2025-04-14",
+        "fees": 0, "frozen": 0, "held": 0, "ok": true, "open": 825, "price": 825, "qty": 2400, "requested": null, "side": "sell",
+        "signal": "2025-04-11", "slippage": 0, "stamp": 0, "transfer": 0 }
+    ],
+    "trades": [
+      {"code": "600519", "entry": "2025-04-09", "exit": "2025-04-14", "partial": false, "pnl": 0, "qty": 2400}
+    ]
+  },
+  "engine39": {
+    "closings": [
+      {"available": 0, "cash": 5049914, "day": "2026-12-07", "frozen": 0, "held": 4800, "pending": "sell"},
+      {"available": 0, "cash": 9610592, "day": "2026-12-08", "frozen": 0, "held": 0, "pending": null}
+    ],
+    "orders": [
+      { "amount": 4948800, "available": 0, "capacity": 5000, "cash": 5049914, "cashFlow": -4950086, "commission": 1237,
+        "created": "2026-12-07 09:46:00", "fees": 1286, "held": 4800, "ok": true, "open": 1030, "partial": false, "price": 1031, "qty": 4800,
+        "side": "buy", "slippage": 4800, "stamp": 0, "time": "2026-12-07 09:47:00", "transfer": 49, "wanted": 4800 },
+      { "amount": 0, "available": 4800, "capacity": null, "cash": 5049914, "cashFlow": 0, "commission": 0, "created": "2026-12-07 09:48:00",
+        "fees": 0, "held": 4800, "ok": false, "open": 0, "partial": false, "price": 0, "qty": 0, "reason": "分钟开盘跌停（含一字跌停），不卖出", "side": "sell",
+        "slippage": 0, "stamp": 0, "time": "2026-12-08 09:31:00", "transfer": 0, "wanted": 4800 },
+      { "amount": 190000, "available": 4600, "capacity": 250, "cash": 5239317, "cashFlow": 189403, "commission": 500,
+        "created": "2026-12-07 09:48:00", "fees": 597, "held": 4600, "ok": true, "open": 950, "partial": true, "price": 950, "qty": 200,
+        "side": "sell", "slippage": 0, "stamp": 95, "time": "2026-12-08 09:32:00", "transfer": 2, "wanted": 4800 },
+      { "amount": 4374600, "available": 0, "capacity": 5000, "cash": 9610592, "cashFlow": 4371275, "commission": 1094,
+        "created": "2026-12-07 09:48:00", "fees": 3325, "held": 0, "ok": true, "open": 951, "partial": false, "price": 951, "qty": 4600,
+        "side": "sell", "slippage": 0, "stamp": 2187, "time": "2026-12-08 09:33:00", "transfer": 44, "wanted": 4600 }
+    ],
+    "signals": [
+      {"created": "2026-12-07 09:46:00", "deferred": false, "side": "buy"},
+      {"created": "2026-12-07 09:48:00", "deferred": true, "side": "sell"}
+    ],
+    "totals": {"cash": 9610592, "equity": 9610592, "fees": 5208, "slippage": 4800}
+  },
+  "execution16": {
+    "defaults": {"commissionBps": 2.5, "minCommission": 5, "slippageBps": 5, "stampBps": 5, "transferBps": 0.1},
+    "orders": [
+      { "amount": 100100, "cashFlow": -100601, "commission": 500, "fees": 501, "ok": true, "open": 1000, "price": 1001, "qty": 100, "side": "buy",
+        "slippage": 100, "stamp": 0, "transfer": 1 },
+      { "amount": 99900, "cashFlow": 99349, "commission": 500, "fees": 551, "ok": true, "open": 1000, "price": 999, "qty": 100, "side": "sell",
+        "slippage": 100, "stamp": 50, "transfer": 1 },
+      { "amount": 10010000, "cashFlow": -10012603, "commission": 2503, "fees": 2603, "ok": true, "open": 1000, "price": 1001, "qty": 10000,
+        "side": "buy", "slippage": 10000, "stamp": 0, "transfer": 100 },
+      { "amount": 100100, "cashFlow": -100601, "commission": 500, "fees": 501, "ok": true, "open": 1000, "price": 1001, "qty": 100, "side": "buy",
+        "slippage": 100, "stamp": 0, "transfer": 1 },
+      { "amount": 200200, "cashFlow": -200702, "commission": 500, "fees": 502, "ok": true, "open": 1000, "price": 1001, "qty": 200, "side": "buy",
+        "slippage": 200, "stamp": 0, "transfer": 2 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "买入预算不足以支付指定股数和费用",
+        "side": "buy", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "T+1 可卖股数不足或无效",
+        "side": "sell", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 56943, "cashFlow": 56414, "commission": 500, "fees": 529, "ok": true, "open": 1000, "price": 999, "qty": 57, "side": "sell",
+        "slippage": 57, "stamp": 28, "transfer": 1 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0,
+        "reason": "申报须至少 100 股，按 100 股递增，零股可一次卖清", "side": "sell", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "开盘涨停（含一字涨停），不买入",
+        "side": "buy", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0, "reason": "开盘跌停（含一字跌停），不卖出",
+        "side": "sell", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 201201, "cashFlow": -201703, "commission": 500, "fees": 502, "ok": true, "open": 1000, "price": 1001, "qty": 201, "side": "buy",
+        "slippage": 201, "stamp": 0, "transfer": 2 },
+      { "amount": 0, "cashFlow": 0, "commission": 0, "fees": 0, "ok": false, "open": 0, "price": 0, "qty": 0,
+        "reason": "申报须至少 200 股，按 1 股递增，零股可一次卖清", "side": "buy", "slippage": 0, "stamp": 0, "transfer": 0 },
+      { "amount": 100000, "cashFlow": 99997, "commission": 1, "fees": 3, "ok": true, "open": 1000, "price": 1000, "qty": 100, "side": "sell",
+        "slippage": 0, "stamp": 1, "transfer": 1 }
+    ]
+  },
+  "factors53": [
+    { "code": "600001", "coverage": 100, "eligible": true, "missing": false,
+      "parts": [
+        {"contribution": 100.0, "direction": "low", "key": "pe", "n": 4, "ratio": 100.0, "required": true, "value": 3, "weight": 100}
+      ],
+      "picked": true, "rank": 1, "reason": "", "score": 100.0 },
+    { "code": "600002", "coverage": 100, "eligible": true, "missing": false,
+      "parts": [
+        {"contribution": 50.0, "direction": "low", "key": "pe", "n": 4, "ratio": 50.0, "required": true, "value": 10, "weight": 100}
+      ],
+      "picked": true, "rank": 2, "reason": "", "score": 50.0 },
+    { "code": "600003", "coverage": 100, "eligible": true, "missing": false,
+      "parts": [
+        {"contribution": 50.0, "direction": "low", "key": "pe", "n": 4, "ratio": 50.0, "required": true, "value": 10, "weight": 100}
+      ],
+      "picked": false, "rank": 3, "reason": "符合条件，超出入选名额", "score": 50.0 },
+    { "code": "600004", "coverage": 100, "eligible": true, "missing": false,
+      "parts": [
+        {"contribution": 0.0, "direction": "low", "key": "pe", "n": 4, "ratio": 0.0, "required": true, "value": 40, "weight": 100}
+      ],
+      "picked": false, "rank": 4, "reason": "符合条件，超出入选名额", "score": 0.0 },
+    { "code": "600005", "coverage": 0, "eligible": false, "missing": true,
+      "parts": [
+        {"contribution": null, "direction": "low", "key": "pe", "n": 4, "ratio": null, "required": true, "value": null, "weight": 100}
+      ],
+      "picked": false, "rank": null, "reason": "缺少市盈率 PE", "score": null },
+    { "code": "600006", "coverage": 0, "eligible": false, "missing": true,
+      "parts": [
+        {"contribution": null, "direction": "low", "key": "pe", "n": 4, "ratio": null, "required": true, "value": 0.1, "weight": 100}
+      ],
+      "picked": false, "rank": null, "reason": "已停牌", "score": null }
+  ],
+  "ledger37": {
+    "curve": [
+      {"cash": 789000, "day": "2026-12-07", "equity": 1009000, "fees": 1000, "flow": 1000000, "pnl": 9000},
+      {"cash": 908400, "day": "2026-12-08", "equity": 1028400, "fees": 600, "flow": 0, "pnl": 28400},
+      {"cash": 1007800, "day": "2026-12-09", "equity": 1007800, "fees": 600, "flow": 0, "pnl": 7800}
+    ],
+    "entries": [
+      { "after": 0, "before": 0, "cash": 1000000, "change": 1000000, "code": "", "date": "2026-12-07", "fee": 0, "fees": 0, "gross": 1000000,
+        "holdings": {}, "pnl": 0, "qty": 0, "realized": 0, "side": "deposit", "time": "00:00:00" },
+      { "after": 100, "before": 0, "cash": 899500, "change": -100500, "code": "600036", "date": "2026-12-07", "fee": 500, "fees": 500,
+        "gross": 100000, "holdings": {"600036": {"available": 0, "basis": 100500, "qty": 100}}, "pnl": 0, "qty": 100, "realized": 0, "side": "buy",
+        "time": "00:00:00" },
+      { "after": 200, "before": 100, "cash": 789000, "change": -110500, "code": "600036", "date": "2026-12-07", "fee": 500, "fees": 1000,
+        "gross": 110000, "holdings": {"600036": {"available": 0, "basis": 211000, "qty": 200}}, "pnl": 0, "qty": 100, "realized": 0, "side": "buy",
+        "time": "00:00:00" },
+      { "after": 100, "before": 200, "cash": 908400, "change": 119400, "code": "600036", "date": "2026-12-08", "fee": 600, "fees": 1600,
+        "gross": 120000, "holdings": {"600036": {"available": 100, "basis": 105500, "qty": 100}}, "pnl": 13900, "qty": 100, "realized": 13900,
+        "side": "sell", "time": "00:00:00" },
+      { "after": 0, "before": 100, "cash": 1007800, "change": 99400, "code": "600036", "date": "2026-12-09", "fee": 600, "fees": 2200,
+        "gross": 100000, "holdings": {}, "pnl": -6100, "qty": 100, "realized": 7800, "side": "sell", "time": "00:00:00" }
+    ],
+    "invalid": "原账本 # · 2026-12-07 卖出 · 600036 违反 T+1，可卖 0 股",
+    "summary": {"cash": 1007800, "equity": 1007800, "fees": 2200, "flow": 1000000, "pnl": 7800, "realized": 7800}
+  },
+  "ledger37_rights": {
+    "curve": [
+      {"cash": 500000, "day": "2026-12-07", "equity": 700000, "fees": 0, "flow": 700000, "pnl": 0},
+      {"cash": 459200, "day": "2026-12-08", "equity": 659200, "fees": 0, "flow": -50000, "pnl": 9200},
+      {"cash": 658200, "day": "2026-12-09", "equity": 658200, "fees": 1000, "flow": 0, "pnl": 8200}
+    ],
+    "entries": [
+      { "after": 0, "before": 0, "cash": 500000, "change": 500000, "code": "", "date": "2026-12-07", "fee": 0, "fees": 0, "gross": 500000,
+        "holdings": {}, "pnl": 0, "qty": 0, "realized": 0, "side": "deposit", "time": "00:00:00" },
+      { "after": 200, "before": 0, "cash": 500000, "change": 0, "code": "600036", "date": "2026-12-07", "fee": 0, "fees": 0, "gross": 200000,
+        "holdings": {"600036": {"available": 200, "basis": 200000, "qty": 200}}, "pnl": 0, "qty": 200, "realized": 0, "side": "opening",
+        "time": "00:00:00" },
+      { "after": 400, "before": 200, "cash": 500000, "change": 0, "code": "600036", "date": "2026-12-08", "fee": 0, "fees": 0, "gross": 0,
+        "holdings": {"600036": {"available": 400, "basis": 200000, "qty": 400}}, "pnl": 0, "qty": 200, "realized": 0, "side": "bonus",
+        "time": "00:00:00" },
+      { "after": 400, "before": 400, "cash": 510000, "change": 10000, "code": "600036", "date": "2026-12-08", "fee": 0, "fees": 0, "gross": 10000,
+        "holdings": {"600036": {"available": 400, "basis": 200000, "qty": 400}}, "pnl": 10000, "qty": 0, "realized": 10000, "side": "dividend",
+        "time": "00:00:00" },
+      { "after": 400, "before": 400, "cash": 509200, "change": -800, "code": "600036", "date": "2026-12-08", "fee": 0, "fees": 0, "gross": 800,
+        "holdings": {"600036": {"available": 400, "basis": 200000, "qty": 400}}, "pnl": -800, "qty": 0, "realized": 9200, "side": "tax",
+        "time": "00:00:00" },
+      { "after": 0, "before": 0, "cash": 459200, "change": -50000, "code": "", "date": "2026-12-08", "fee": 0, "fees": 0, "gross": 50000,
+        "holdings": {"600036": {"available": 400, "basis": 200000, "qty": 400}}, "pnl": 0, "qty": 0, "realized": 9200, "side": "withdraw",
+        "time": "00:00:00" },
+      { "after": 0, "before": 400, "cash": 658200, "change": 199000, "code": "600036", "date": "2026-12-09", "fee": 1000, "fees": 1000,
+        "gross": 200000, "holdings": {}, "pnl": -1000, "qty": 400, "realized": 8200, "side": "sell", "time": "00:00:00" }
+    ],
+    "invalid": "", "summary": {"cash": 658200, "equity": 658200, "fees": 1000, "flow": 650000, "pnl": 8200, "realized": 8200}
+  },
+  "ledger47": {
+    "ai": {
+      "ticks": [
+        { "at": "2026-12-14 09:31:00", "blocked": [], "cash": 87524, "count": 1, "equity": 9987524, "exits": 0, "fees": 2576, "floating": -12476,
+          "holdings": {"600030": {"cost": 9912476, "entry": 1, "mark": 1000, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 0}},
+          "market": 9900000, "pnl": -12476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-14 10:00:00",
+          "blocked": [
+            {"code": "600030", "reason": "T+1 待卖 · 止损 -6.09% · 触发于 2026-12-14 10:00:00", "time": "2026-12-14 10:00:00"}
+          ],
+          "cash": 87524, "count": 1, "equity": 9393524, "exits": 0, "fees": 2576, "floating": -606476,
+          "holdings": {"600030": {"cost": 9912476, "entry": 1, "mark": 940, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 0}},
+          "market": 9306000, "pnl": -606476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-15 09:31:00",
+          "blocked": [
+            {"code": "600030", "reason": "盘中跌停（含一字跌停），不卖出 · 止损 -6.09% · 触发于 2026-12-14 10:00:00", "time": "2026-12-15 09:31:00"}
+          ],
+          "cash": 87524, "count": 1, "equity": 8997524, "exits": 0, "fees": 2576, "floating": -1002476,
+          "holdings": {"600030": {"cost": 9912476, "entry": 1, "mark": 900, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 9900}},
+          "market": 8910000, "pnl": -1002476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-15 09:32:00", "blocked": [], "cash": 261682, "count": 3, "equity": 10155682, "exits": 1, "fees": 12818, "floating": -12275,
+          "holdings": {"600547": {"cost": 9906275, "entry": 2, "mark": 1020, "opened": "2026-12-15 09:32:00", "qty": 9700, "sellableByDate": 0}},
+          "market": 9894000, "pnl": 155682, "realized": 167957, "slippage": 29500 },
+        { "at": "2026-12-15 10:02:00", "blocked": [], "cash": 261682, "count": 3, "equity": 10252682, "exits": 1, "fees": 12818, "floating": 84725,
+          "holdings": {"600547": {"cost": 9906275, "entry": 2, "mark": 1030, "opened": "2026-12-15 09:32:00", "qty": 9700, "sellableByDate": 0}},
+          "market": 9991000, "pnl": 252682, "realized": 167957, "slippage": 29500 }
+      ],
+      "trades": [
+        { "amount": 9909900, "cash": 87524, "cashFlow": -9912476, "code": "600030", "commission": 2477, "fees": 2576, "held": 9900, "ok": true,
+          "pnl": null, "price": 1001, "qty": 9900, "quote": 1000, "reason": "第 1 名 · 90.00 分 · 五日 · 预算 100000.00 元", "side": "buy",
+          "signal": {"day": "2026-12-14", "rank": 1, "score": 90}, "slippage": 9900, "stamp": 0, "time": "2026-12-14 09:31:00", "transfer": 99 },
+        { "amount": 10088100, "cash": 10167957, "cashFlow": 10080433, "code": "600030", "commission": 2522, "fees": 7667, "held": 0, "ok": true,
+          "pnl": 167957, "price": 1019, "qty": 9900, "quote": 1020, "reason": "止损 -6.09% · 触发于 2026-12-14 10:00:00", "side": "sell", "signal": null,
+          "slippage": 9900, "stamp": 5044, "time": "2026-12-15 09:32:00", "transfer": 101 },
+        { "amount": 9903700, "cash": 261682, "cashFlow": -9906275, "code": "600547", "commission": 2476, "fees": 2575, "held": 9700, "ok": true,
+          "pnl": null, "price": 1021, "qty": 9700, "quote": 1020, "reason": "第 3 名 · 88.00 分 · 五日 · 预算 100000.00 元", "side": "buy",
+          "signal": {"day": "2026-12-15", "rank": 3, "score": 88}, "slippage": 9700, "stamp": 0, "time": "2026-12-15 09:32:00", "transfer": 99 }
+      ]
+    },
+    "factor": {
+      "ticks": [
+        { "at": "2026-12-14 09:31:00", "blocked": [], "cash": 87524, "count": 1, "equity": 9987524, "exits": 0, "fees": 2576, "floating": -12476,
+          "holdings": {"600547": {"cost": 9912476, "entry": 1, "mark": 1000, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 0}},
+          "market": 9900000, "pnl": -12476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-14 10:00:00",
+          "blocked": [
+            {"code": "600547", "reason": "T+1 待卖 · 止损 -6.09% · 触发于 2026-12-14 10:00:00", "time": "2026-12-14 10:00:00"}
+          ],
+          "cash": 87524, "count": 1, "equity": 9393524, "exits": 0, "fees": 2576, "floating": -606476,
+          "holdings": {"600547": {"cost": 9912476, "entry": 1, "mark": 940, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 0}},
+          "market": 9306000, "pnl": -606476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-15 09:31:00",
+          "blocked": [
+            {"code": "600547", "reason": "盘中跌停（含一字跌停），不卖出 · 止损 -6.09% · 触发于 2026-12-14 10:00:00", "time": "2026-12-15 09:31:00"}
+          ],
+          "cash": 87524, "count": 1, "equity": 8997524, "exits": 0, "fees": 2576, "floating": -1002476,
+          "holdings": {"600547": {"cost": 9912476, "entry": 1, "mark": 900, "opened": "2026-12-14 09:31:00", "qty": 9900, "sellableByDate": 9900}},
+          "market": 8910000, "pnl": -1002476, "realized": 0, "slippage": 9900 },
+        { "at": "2026-12-15 09:32:00", "blocked": [], "cash": 261682, "count": 3, "equity": 10155682, "exits": 1, "fees": 12818, "floating": -12275,
+          "holdings": {"600030": {"cost": 9906275, "entry": 2, "mark": 1020, "opened": "2026-12-15 09:32:00", "qty": 9700, "sellableByDate": 0}},
+          "market": 9894000, "pnl": 155682, "realized": 167957, "slippage": 29500 },
+        { "at": "2026-12-15 10:02:00", "blocked": [], "cash": 261682, "count": 3, "equity": 10252682, "exits": 1, "fees": 12818, "floating": 84725,
+          "holdings": {"600030": {"cost": 9906275, "entry": 2, "mark": 1030, "opened": "2026-12-15 09:32:00", "qty": 9700, "sellableByDate": 0}},
+          "market": 9991000, "pnl": 252682, "realized": 167957, "slippage": 29500 }
+      ],
+      "trades": [
+        { "amount": 9909900, "cash": 87524, "cashFlow": -9912476, "code": "600547", "commission": 2477, "fees": 2576, "held": 9900, "ok": true,
+          "pnl": null, "price": 1001, "qty": 9900, "quote": 1000, "reason": "第 1 名 · 72.00 分 · 趋势 · 预算 100000.00 元", "side": "buy",
+          "signal": {"day": "2026-12-14", "rank": 1, "score": 72}, "slippage": 9900, "stamp": 0, "time": "2026-12-14 09:31:00", "transfer": 99 },
+        { "amount": 10088100, "cash": 10167957, "cashFlow": 10080433, "code": "600547", "commission": 2522, "fees": 7667, "held": 0, "ok": true,
+          "pnl": 167957, "price": 1019, "qty": 9900, "quote": 1020, "reason": "止损 -6.09% · 触发于 2026-12-14 10:00:00", "side": "sell", "signal": null,
+          "slippage": 9900, "stamp": 5044, "time": "2026-12-15 09:32:00", "transfer": 101 },
+        { "amount": 9903700, "cash": 261682, "cashFlow": -9906275, "code": "600030", "commission": 2476, "fees": 2575, "held": 9700, "ok": true,
+          "pnl": null, "price": 1021, "qty": 9700, "quote": 1020, "reason": "第 3 名 · 70.00 分 · 趋势 · 预算 100000.00 元", "side": "buy",
+          "signal": {"day": "2026-12-15", "rank": 3, "score": 70}, "slippage": 9700, "stamp": 0, "time": "2026-12-15 09:32:00", "transfer": 99 }
+      ]
+    }
+  },
+  "paper16": {
+    "fills": [
+      { "amount": 300300, "basis": 300803, "cash": 699197, "cashFlow": -300803, "code": "000001", "commission": 500, "day": "2025-12-12",
+        "fees": 503, "held": 300, "id": 2, "ok": true, "open": 1000, "price": 1001, "qty": 300, "realized": 0, "sameDay": 300, "side": "buy",
+        "slippage": 300, "stamp": 0, "transfer": 3 },
+      { "amount": 99900, "basis": 200535, "cash": 798546, "cashFlow": 99349, "code": "000001", "commission": 500, "day": "2025-12-15", "fees": 551,
+        "held": 200, "id": 4, "ok": true, "open": 1000, "price": 999, "qty": 100, "realized": -919, "sameDay": 0, "side": "sell", "slippage": 100,
+        "stamp": 50, "transfer": 1 },
+      { "amount": 100100, "basis": 301136, "cash": 697945, "cashFlow": -100601, "code": "000001", "commission": 500, "day": "2025-12-15",
+        "fees": 501, "held": 300, "id": 3, "ok": true, "open": 1000, "price": 1001, "qty": 100, "realized": -919, "sameDay": 100, "side": "buy",
+        "slippage": 100, "stamp": 0, "transfer": 1 },
+      { "amount": 299700, "basis": 0, "cash": 996992, "cashFlow": 299047, "code": "000001", "commission": 500, "day": "2025-12-16", "fees": 653,
+        "held": 0, "id": 5, "ok": true, "open": 1000, "price": 999, "qty": 300, "realized": -3008, "sameDay": 0, "side": "sell", "slippage": 300,
+        "stamp": 150, "transfer": 3 }
+    ],
+    "orders": [
+      {"code": "000001", "day": "2025-12-11", "id": 1, "qty": 100, "reserved": 100601, "side": "buy", "status": "cancelled", "target": "2025-12-12"},
+      {"code": "000001", "day": "2025-12-11", "id": 2, "qty": 300, "reserved": 300803, "side": "buy", "status": "filled", "target": "2025-12-12"},
+      {"code": "000001", "day": "2025-12-12", "id": 3, "qty": 100, "reserved": 100601, "side": "buy", "status": "filled", "target": "2025-12-15"},
+      {"code": "000001", "day": "2025-12-12", "id": 4, "qty": 100, "reserved": 0, "side": "sell", "status": "filled", "target": "2025-12-15"},
+      {"code": "000001", "day": "2025-12-15", "id": 5, "qty": 300, "reserved": 0, "side": "sell", "status": "filled", "target": "2025-12-16"}
+    ],
+    "states": [
+      { "action": "openPaper16", "available": 1000000, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "", "fees": 0, "frozen": 0,
+        "marketValue": 0, "pending": 0, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "orderPaper16", "available": 899399, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "", "fees": 0,
+        "frozen": 100601, "marketValue": 0, "pending": 1, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "orderPaper16", "available": 899399, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "T+1 可预约卖出 0 股，不能卖空或重复占用",
+        "fees": 0, "frozen": 100601, "marketValue": 0, "pending": 1, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "reopen", "available": 899399, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "", "fees": 0, "frozen": 100601,
+        "marketValue": 0, "pending": 1, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "cancelPaper16", "available": 1000000, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "", "fees": 0,
+        "frozen": 0, "marketValue": 0, "pending": 0, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "orderPaper16", "available": 699197, "cash": 1000000, "day": "2025-12-11", "equity": 1000000, "error": "", "fees": 0,
+        "frozen": 300803, "marketValue": 0, "pending": 1, "pnl": 0, "positions": [], "realized": 0, "slippage": 0, "unrealized": 0 },
+      { "action": "stepPaper16", "available": 699197, "cash": 699197, "day": "2025-12-12", "equity": 999197, "error": "", "fees": 503, "frozen": 0,
+        "marketValue": 300000, "pending": 0, "pnl": -803,
+        "positions": [
+          { "available": 300, "code": "000001", "frozen": 0, "marketValue": 300000, "pnl": -803, "price": 1000, "qty": 300, "todayQty": 300,
+            "unitCostYuan": 10.0268 }
+        ],
+        "realized": 0, "slippage": 300, "unrealized": -803 },
+      { "action": "orderPaper16", "available": 598596, "cash": 699197, "day": "2025-12-12", "equity": 999197, "error": "", "fees": 503,
+        "frozen": 100601, "marketValue": 300000, "pending": 1, "pnl": -803,
+        "positions": [
+          { "available": 300, "code": "000001", "frozen": 0, "marketValue": 300000, "pnl": -803, "price": 1000, "qty": 300, "todayQty": 300,
+            "unitCostYuan": 10.0268 }
+        ],
+        "realized": 0, "slippage": 300, "unrealized": -803 },
+      { "action": "orderPaper16", "available": 598596, "cash": 699197, "day": "2025-12-12", "equity": 999197, "error": "", "fees": 503,
+        "frozen": 100601, "marketValue": 300000, "pending": 2, "pnl": -803,
+        "positions": [
+          { "available": 200, "code": "000001", "frozen": 100, "marketValue": 300000, "pnl": -803, "price": 1000, "qty": 300, "todayQty": 300,
+            "unitCostYuan": 10.0268 }
+        ],
+        "realized": 0, "slippage": 300, "unrealized": -803 },
+      { "action": "orderPaper16", "available": 598596, "cash": 699197, "day": "2025-12-12", "equity": 999197, "error": "T+1 可预约卖出 200 股，不能卖空或重复占用",
+        "fees": 503, "frozen": 100601, "marketValue": 300000, "pending": 2, "pnl": -803,
+        "positions": [
+          { "available": 200, "code": "000001", "frozen": 100, "marketValue": 300000, "pnl": -803, "price": 1000, "qty": 300, "todayQty": 300,
+            "unitCostYuan": 10.0268 }
+        ],
+        "realized": 0, "slippage": 300, "unrealized": -803 },
+      { "action": "stepPaper16", "available": 697945, "cash": 697945, "day": "2025-12-15", "equity": 997945, "error": "", "fees": 1555, "frozen": 0,
+        "marketValue": 300000, "pending": 0, "pnl": -2055,
+        "positions": [
+          { "available": 300, "code": "000001", "frozen": 0, "marketValue": 300000, "pnl": -1136, "price": 1000, "qty": 300, "todayQty": 100,
+            "unitCostYuan": 10.0379 }
+        ],
+        "realized": -919, "slippage": 500, "unrealized": -1136 },
+      { "action": "orderPaper16", "available": 697945, "cash": 697945, "day": "2025-12-15", "equity": 997945, "error": "", "fees": 1555, "frozen": 0,
+        "marketValue": 300000, "pending": 1, "pnl": -2055,
+        "positions": [
+          { "available": 0, "code": "000001", "frozen": 300, "marketValue": 300000, "pnl": -1136, "price": 1000, "qty": 300, "todayQty": 100,
+            "unitCostYuan": 10.0379 }
+        ],
+        "realized": -919, "slippage": 500, "unrealized": -1136 },
+      { "action": "stepPaper16", "available": 996992, "cash": 996992, "day": "2025-12-16", "equity": 996992, "error": "", "fees": 2208, "frozen": 0,
+        "marketValue": 0, "pending": 0, "pnl": -3008, "positions": [], "realized": -3008, "slippage": 800, "unrealized": 0 },
+      { "action": "reopen", "available": 996992, "cash": 996992, "day": "2025-12-16", "equity": 996992, "error": "", "fees": 2208, "frozen": 0,
+        "marketValue": 0, "pending": 0, "pnl": -3008, "positions": [], "realized": -3008, "slippage": 800, "unrealized": 0 }
+    ]
+  },
+  "paper50": {
+    "daily": [
+      { "buys": 2, "cash": 8397384, "change": -2616, "costs": 1016, "day": "2026-12-14", "equity": 9997384, "fees": 1016, "held": 1, "pnl": -2616,
+        "rejected": 1, "sells": 0 },
+      { "buys": 1, "cash": 9568326, "change": 89942, "costs": 2858, "day": "2026-12-15", "equity": 10087326, "fees": 3874, "held": 1, "pnl": 87326,
+        "rejected": 3, "sells": 3 },
+      { "buys": 0, "cash": 10074567, "change": -12759, "costs": 759, "day": "2026-12-16", "equity": 10074567, "fees": 4633, "held": 0, "pnl": 74567,
+        "rejected": 0, "sells": 1 },
+      { "buys": 1, "cash": 9665663, "change": 3096, "costs": 504, "day": "2026-12-17", "equity": 10077663, "fees": 5137, "held": 1, "pnl": 77663,
+        "rejected": 0, "sells": 0 },
+      { "buys": 0, "cash": 9866860, "change": -8403, "costs": 603, "day": "2026-12-18", "equity": 10069260, "fees": 5740, "held": 1, "pnl": 69260,
+        "rejected": 0, "sells": 1 }
+    ],
+    "rejected": [
+      {"number": 3, "qty": 100, "reason": "当日买入，T+1 尚不可卖", "time": "2026-12-14 10:18:04"},
+      {"number": 5, "qty": 1700, "reason": "T+1 可卖股数不足", "time": "2026-12-15 10:00:04"},
+      {"number": 6, "qty": 101, "reason": "卖出数量不符合最小股数或递增单位", "time": "2026-12-15 10:12:04"},
+      {"number": 10, "qty": 100, "reason": "当日买入，T+1 尚不可卖", "time": "2026-12-15 13:10:04"}
+    ],
+    "states": [
+      { "at": "2026-12-14 09:35:12", "cash": 8998490, "count": 1, "equity": 9998490, "exits": 0, "fees": 510, "floating": -1510,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 1001510,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000}
+            ],
+            "mark": 1000, "qty": 1000
+          }
+        },
+        "kind": "decision", "market": 1000000, "pnl": -1510, "realized": 0, "slippage": 1000 },
+      { "at": "2026-12-14 10:00:12", "cash": 8397384, "count": 2, "equity": 9997384, "exits": 0, "fees": 1016, "floating": -2616,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 1602616,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600}
+            ],
+            "mark": 1000, "qty": 1600
+          }
+        },
+        "kind": "decision", "market": 1600000, "pnl": -2616, "realized": 0, "slippage": 1600 },
+      { "at": "2026-12-14 10:18:12", "cash": 8397384, "count": 2, "equity": 9997384, "exits": 0, "fees": 1016, "floating": -2616,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 1602616,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600}
+            ],
+            "mark": 1000, "qty": 1600
+          }
+        },
+        "kind": "decision", "market": 1600000, "pnl": -2616, "realized": 0, "slippage": 1600 },
+      { "at": "2026-12-14 15:00:45", "cash": 8397384, "count": 2, "equity": 9997384, "exits": 0, "fees": 1016, "floating": -2616,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 1602616,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600}
+            ],
+            "mark": 1000, "qty": 1600
+          }
+        },
+        "kind": "close", "market": 1600000, "pnl": -2616, "realized": 0, "slippage": 1600 },
+      { "at": "2026-12-15 09:40:12", "cash": 7896379, "count": 3, "equity": 9996379, "exits": 0, "fees": 1521, "floating": -3621,
+        "holdings": {
+          "000001": {
+            "available": 1600, "cost": 2103621,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600},
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1000, "qty": 2100
+          }
+        },
+        "kind": "decision", "market": 2100000, "pnl": -3621, "realized": 0, "slippage": 2100 },
+      { "at": "2026-12-15 10:00:12", "cash": 7896379, "count": 3, "equity": 9996379, "exits": 0, "fees": 1521, "floating": -3621,
+        "holdings": {
+          "000001": {
+            "available": 1600, "cost": 2103621,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600},
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1000, "qty": 2100
+          }
+        },
+        "kind": "decision", "market": 2100000, "pnl": -3621, "realized": 0, "slippage": 2100 },
+      { "at": "2026-12-15 10:12:12", "cash": 7896379, "count": 3, "equity": 9996379, "exits": 0, "fees": 1521, "floating": -3621,
+        "holdings": {
+          "000001": {
+            "available": 1600, "cost": 2103621,
+            "lots": [
+              {"cost": 1001510, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 1000},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600},
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1000, "qty": 2100
+          }
+        },
+        "kind": "decision", "market": 2100000, "pnl": -3621, "realized": 0, "slippage": 2100 },
+      { "at": "2026-12-15 10:20:12", "cash": 8211018, "count": 4, "equity": 10104618, "exits": 1, "fees": 2182, "floating": 90432,
+        "holdings": {
+          "000001": {
+            "available": 1300, "cost": 1803168,
+            "lots": [
+              {"cost": 701057, "decision": 1, "opened": "2026-12-14 09:35:12", "qty": 700},
+              {"cost": 601106, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 600},
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1052, "qty": 1800
+          }
+        },
+        "kind": "decision", "market": 1893600, "pnl": 104618, "realized": 14186, "slippage": 2400 },
+      { "at": "2026-12-15 10:30:12", "cash": 9158635, "count": 5, "equity": 10108135, "exits": 2, "fees": 3165, "floating": 47758,
+        "holdings": {
+          "000001": {
+            "available": 400, "cost": 901742,
+            "lots": [
+              {"cost": 400737, "decision": 2, "opened": "2026-12-14 10:00:12", "qty": 400},
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1055, "qty": 900
+          }
+        },
+        "kind": "decision", "market": 949500, "pnl": 108135, "realized": 60377, "slippage": 3300 },
+      { "at": "2026-12-15 11:02:12", "cash": 9568326, "count": 6, "equity": 10081826, "exits": 3, "fees": 3874, "floating": 12495,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 501005,
+            "lots": [
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1027, "qty": 500
+          }
+        },
+        "kind": "decision", "market": 513500, "pnl": 81826, "realized": 69331, "slippage": 3700 },
+      { "at": "2026-12-15 13:10:12", "cash": 9568326, "count": 6, "equity": 10068326, "exits": 3, "fees": 3874, "floating": -1005,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 501005,
+            "lots": [
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1000, "qty": 500
+          }
+        },
+        "kind": "decision", "market": 500000, "pnl": 68326, "realized": 69331, "slippage": 3700 },
+      { "at": "2026-12-15 15:00:45", "cash": 9568326, "count": 6, "equity": 10087326, "exits": 3, "fees": 3874, "floating": 17995,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 501005,
+            "lots": [
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1038, "qty": 500
+          }
+        },
+        "kind": "close", "market": 519000, "pnl": 87326, "realized": 69331, "slippage": 3700 },
+      { "at": "2026-12-16 09:34:00", "cash": 9568326, "count": 6, "equity": 10087326, "exits": 3, "fees": 3874, "floating": 17995,
+        "holdings": {
+          "000001": {
+            "available": 500, "cost": 501005,
+            "lots": [
+              {"cost": 501005, "decision": 4, "opened": "2026-12-15 09:40:12", "qty": 500}
+            ],
+            "mark": 1038, "qty": 500
+          }
+        },
+        "kind": "reload", "market": 519000, "pnl": 87326, "realized": 69331, "slippage": 3700 },
+      { "at": "2026-12-16 09:50:12", "cash": 10074567, "count": 7, "equity": 10074567, "exits": 4, "fees": 4633, "floating": 0, "holdings": {},
+        "kind": "decision", "market": 0, "pnl": 74567, "realized": 74567, "slippage": 4200 },
+      { "at": "2026-12-16 15:00:45", "cash": 10074567, "count": 7, "equity": 10074567, "exits": 4, "fees": 4633, "floating": 0, "holdings": {},
+        "kind": "close", "market": 0, "pnl": 74567, "realized": 74567, "slippage": 4200 },
+      { "at": "2026-12-17 09:50:12", "cash": 9665663, "count": 8, "equity": 10073663, "exits": 4, "fees": 5137, "floating": -904,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 408904,
+            "lots": [
+              {"cost": 408904, "decision": 12, "opened": "2026-12-17 09:50:12", "qty": 400}
+            ],
+            "mark": 1020, "qty": 400
+          }
+        },
+        "kind": "decision", "market": 408000, "pnl": 73663, "realized": 74567, "slippage": 4600 },
+      { "at": "2026-12-17 15:00:45", "cash": 9665663, "count": 8, "equity": 10077663, "exits": 4, "fees": 5137, "floating": 3096,
+        "holdings": {
+          "000001": {
+            "available": 0, "cost": 408904,
+            "lots": [
+              {"cost": 408904, "decision": 12, "opened": "2026-12-17 09:50:12", "qty": 400}
+            ],
+            "mark": 1030, "qty": 400
+          }
+        },
+        "kind": "close", "market": 412000, "pnl": 77663, "realized": 74567, "slippage": 4600 },
+      { "at": "2026-12-18 09:50:12", "cash": 9866860, "count": 9, "equity": 10068860, "exits": 5, "fees": 5740, "floating": -2452,
+        "holdings": {
+          "000001": {
+            "available": 200, "cost": 204452,
+            "lots": [
+              {"cost": 204452, "decision": 12, "opened": "2026-12-17 09:50:12", "qty": 200}
+            ],
+            "mark": 1010, "qty": 200
+          }
+        },
+        "kind": "decision", "market": 202000, "pnl": 68860, "realized": 71312, "slippage": 4800 },
+      { "at": "2026-12-18 15:00:45", "cash": 9866860, "count": 9, "equity": 10069260, "exits": 5, "fees": 5740, "floating": -2052,
+        "holdings": {
+          "000001": {
+            "available": 200, "cost": 204452,
+            "lots": [
+              {"cost": 204452, "decision": 12, "opened": "2026-12-17 09:50:12", "qty": 200}
+            ],
+            "mark": 1012, "qty": 200
+          }
+        },
+        "kind": "close", "market": 202400, "pnl": 69260, "realized": 71312, "slippage": 4800 }
+    ],
+    "trades": [
+      { "afterQty": 1000, "amount": 1001000, "beforeQty": 0, "cash": 8998490, "cashFlow": -1001510, "code": "000001", "commission": 500,
+        "decided": "2026-12-14 09:35:04", "decision": 1, "fees": 510, "ok": true, "pnl": null, "price": 1001, "proposalFen": 1000, "qty": 1000,
+        "quote": 1000, "sample": "2026-12-14 09:35:00", "sellableAfter": 0, "side": "buy", "slippage": 1000, "stamp": 0,
+        "time": "2026-12-14 09:35:12", "transfer": 10 },
+      { "afterQty": 1600, "amount": 600600, "beforeQty": 1000, "cash": 8397384, "cashFlow": -601106, "code": "000001", "commission": 500,
+        "decided": "2026-12-14 10:00:04", "decision": 2, "fees": 506, "ok": true, "pnl": null, "price": 1001, "proposalFen": 1000, "qty": 600,
+        "quote": 1000, "sample": "2026-12-14 10:00:00", "sellableAfter": 0, "side": "buy", "slippage": 600, "stamp": 0,
+        "time": "2026-12-14 10:00:12", "transfer": 6 },
+      { "afterQty": 2100, "amount": 500500, "beforeQty": 1600, "cash": 7896379, "cashFlow": -501005, "code": "000001", "commission": 500,
+        "decided": "2026-12-15 09:40:04", "decision": 4, "fees": 505, "ok": true, "pnl": null, "price": 1001, "proposalFen": 1000, "qty": 500,
+        "quote": 1000, "sample": "2026-12-15 09:40:00", "sellableAfter": 1600, "side": "buy", "slippage": 500, "stamp": 0,
+        "time": "2026-12-15 09:40:12", "transfer": 5 },
+      { "afterQty": 1800,
+        "allocations": [
+          {"cost": 300453, "decision": 1, "fees": 661, "opened": "2026-12-14 09:35:12", "pnl": 14186, "qty": 300, "split": true}
+        ],
+        "amount": 315300, "beforeQty": 2100, "cash": 8211018, "cashFlow": 314639, "code": "000001", "commission": 500,
+        "decided": "2026-12-15 10:20:04", "decision": 7, "fees": 661, "invested": 300453, "ok": true, "pnl": 14186, "price": 1051,
+        "proposalFen": 1050, "qty": 300, "quote": 1052, "sample": "2026-12-15 10:20:00", "sellableAfter": 1300, "side": "sell", "slippage": 300,
+        "stamp": 158, "time": "2026-12-15 10:20:12", "transfer": 3 },
+      { "afterQty": 900,
+        "allocations": [
+          {"cost": 701057, "decision": 1, "fees": 765, "opened": "2026-12-14 09:35:12", "pnl": 35978, "qty": 700, "split": true},
+          {"cost": 200369, "decision": 2, "fees": 218, "opened": "2026-12-14 10:00:12", "pnl": 10213, "qty": 200, "split": true}
+        ],
+        "amount": 948600, "beforeQty": 1800, "cash": 9158635, "cashFlow": 947617, "code": "000001", "commission": 500,
+        "decided": "2026-12-15 10:30:04", "decision": 8, "fees": 983, "invested": 901426, "ok": true, "pnl": 46191, "price": 1054,
+        "proposalFen": 1060, "qty": 900, "quote": 1055, "sample": "2026-12-15 10:30:00", "sellableAfter": 400, "side": "sell", "slippage": 900,
+        "stamp": 474, "time": "2026-12-15 10:30:12", "transfer": 9 },
+      { "afterQty": 500,
+        "allocations": [
+          {"cost": 400737, "decision": 2, "fees": 709, "opened": "2026-12-14 10:00:12", "pnl": 8954, "qty": 400, "split": true}
+        ],
+        "amount": 410400, "beforeQty": 900, "cash": 9568326, "cashFlow": 409691, "code": "000001", "commission": 500,
+        "decided": "2026-12-15 11:02:04", "decision": 9, "fees": 709, "invested": 400737, "ok": true, "pnl": 8954, "price": 1026,
+        "proposalFen": 1028, "qty": 400, "quote": 1027, "sample": "2026-12-15 11:02:00", "sellableAfter": 0, "side": "sell", "slippage": 400,
+        "stamp": 205, "time": "2026-12-15 11:02:12", "transfer": 4 },
+      { "afterQty": 0,
+        "allocations": [
+          {"cost": 501005, "decision": 4, "fees": 759, "opened": "2026-12-15 09:40:12", "pnl": 5236, "qty": 500, "split": false}
+        ],
+        "amount": 507000, "beforeQty": 500, "cash": 10074567, "cashFlow": 506241, "code": "000001", "commission": 500,
+        "decided": "2026-12-16 09:50:04", "decision": 11, "fees": 759, "invested": 501005, "ok": true, "pnl": 5236, "price": 1014,
+        "proposalFen": 1015, "qty": 500, "quote": 1015, "sample": "2026-12-16 09:50:00", "sellableAfter": 0, "side": "sell", "slippage": 500,
+        "stamp": 254, "time": "2026-12-16 09:50:12", "transfer": 5 },
+      { "afterQty": 400, "amount": 408400, "beforeQty": 0, "cash": 9665663, "cashFlow": -408904, "code": "000001", "commission": 500,
+        "decided": "2026-12-17 09:50:04", "decision": 12, "fees": 504, "ok": true, "pnl": null, "price": 1021, "proposalFen": 1022, "qty": 400,
+        "quote": 1020, "sample": "2026-12-17 09:50:00", "sellableAfter": 0, "side": "buy", "slippage": 400, "stamp": 0,
+        "time": "2026-12-17 09:50:12", "transfer": 4 },
+      { "afterQty": 200,
+        "allocations": [
+          {"cost": 204452, "decision": 12, "fees": 603, "opened": "2026-12-17 09:50:12", "pnl": -3255, "qty": 200, "split": true}
+        ],
+        "amount": 201800, "beforeQty": 400, "cash": 9866860, "cashFlow": 201197, "code": "000001", "commission": 500,
+        "decided": "2026-12-18 09:50:04", "decision": 13, "fees": 603, "invested": 204452, "ok": true, "pnl": -3255, "price": 1009,
+        "proposalFen": 1010, "qty": 200, "quote": 1010, "sample": "2026-12-18 09:50:00", "sellableAfter": 200, "side": "sell", "slippage": 200,
+        "stamp": 101, "time": "2026-12-18 09:50:12", "transfer": 2 }
+    ],
+    "week": {"cash": 9866860, "equity": 10069260, "exits": 5, "fees": 5740, "floating": -2052, "pnl": 69260, "realized": 71312}
+  },
+  "portfolio16": {
+    "curve": [
+      {"cash": 1010000, "day": "2025-01-24", "equity": 1010000, "positions": {}},
+      {"cash": 8490, "day": "2025-01-27", "equity": 1028490, "positions": {"600000": 1000}},
+      {"cash": 52945, "day": "2025-02-05", "equity": 1044945, "positions": {"000001": 1000}},
+      {"cash": 1032944, "day": "2025-02-06", "equity": 1032944, "positions": {}}
+    ],
+    "metrics": {"fees": 3056, "final": 1032944, "initial": 1010000, "realizedPnl": 22944, "slippage": 3000, "unrealizedPnl": 0},
+    "orders": [
+      { "amount": 0, "cash": 1010000, "cashFlow": 0, "code": "000001", "commission": 0, "date": "2025-01-27", "fees": 0, "held": 0, "ok": false,
+        "open": 0, "price": 0, "qty": 0, "reason": "开盘涨停（含一字涨停），不买入", "score": 99, "side": "buy", "signalDate": "2025-01-24", "slippage": 0,
+        "stamp": 0, "transfer": 0, "trigger": "入场信号" },
+      { "amount": 1001000, "cash": 8490, "cashFlow": -1001510, "code": "600000", "commission": 500, "date": "2025-01-27", "fees": 510, "held": 1000,
+        "ok": true, "open": 1000, "price": 1001, "qty": 1000, "score": 90, "side": "buy", "signalDate": "2025-01-24", "slippage": 1000, "stamp": 0,
+        "transfer": 10, "trigger": "入场信号" },
+      { "amount": 1049000, "cash": 1056455, "cashFlow": 1047965, "code": "600000", "commission": 500, "date": "2025-02-05", "fees": 1035, "held": 0,
+        "ok": true, "open": 1050, "price": 1049, "qty": 1000, "score": 90, "side": "sell", "signalDate": "2025-01-27", "slippage": 1000,
+        "stamp": 525, "transfer": 10, "trigger": "持有期满" },
+      { "amount": 1003000, "cash": 52945, "cashFlow": -1003510, "code": "000001", "commission": 500, "date": "2025-02-05", "fees": 510, "held": 1000,
+        "ok": true, "open": 1002, "price": 1003, "qty": 1000, "score": 80, "side": "buy", "signalDate": "2025-01-27", "slippage": 1000, "stamp": 0,
+        "transfer": 10, "trigger": "入场信号" },
+      { "amount": 981000, "cash": 1032944, "cashFlow": 979999, "code": "000001", "commission": 500, "date": "2025-02-06", "fees": 1001, "held": 0,
+        "ok": true, "open": 981, "price": 981, "qty": 1000, "score": 80, "side": "sell", "signalDate": "2025-02-05", "slippage": 0, "stamp": 491,
+        "transfer": 10, "trigger": "持有期满" }
+    ],
+    "skipped": {"同开盘已卖出": 1, "重复信号": 1},
+    "trades": [
+      { "code": "600000", "cost": 1001510, "entryDate": "2025-01-27", "entryPrice": 1001, "exitDate": "2025-02-05", "exitPrice": 1049, "fees": 1545,
+        "holdingDays": 1, "pnl": 46455, "qty": 1000, "slippage": 2000 },
+      { "code": "000001", "cost": 1003510, "entryDate": "2025-02-05", "entryPrice": 1003, "exitDate": "2025-02-06", "exitPrice": 981, "fees": 1511,
+        "holdingDays": 1, "pnl": -23511, "qty": 1000, "slippage": 1000 }
+    ]
+  },
+  "recommend50": {
+    "counts": {"已关闭的板块": 2, "已知停牌或退市": 1, "成交额低于一亿": 1, "触及涨跌停": 1, "风险警示或退市": 1, "黑名单": 1},
+    "declined": {
+      "000001": "黑名单", "300750": "已关闭的板块", "600001": "风险警示或退市", "600002": "成交额低于一亿", "600003": "已知停牌或退市", "600004": "触及涨跌停", "688888": "已关闭的板块"
+    },
+    "eligible": ["600519", "600005"],
+    "groups": {
+      "long": {
+        "picks": [
+          { "breakdown": [
+              {"basis": "16.30% ÷（16.30% ＋ 4.5%）", "earned": 23.5, "label": "加权 ROE", "weight": 30},
+              {"basis": "20.10% ÷（20.10% ＋ 15%）", "earned": 11.4, "label": "归母利润同比", "weight": 20},
+              {"basis": "7.50% ÷（7.50% ＋ 10%）", "earned": 4.3, "label": "营业收入同比", "weight": 10},
+              {"basis": "1 − 16.80 ÷ 60", "earned": 18.0, "label": "PE", "weight": 25},
+              {"basis": "1 − 1.60 ÷ 12", "earned": 13.0, "label": "PB", "weight": 15}
+            ],
+            "change": 3.0, "code": "600519", "flowDay": "2026-12-14", "flowWan": 600.0, "grade": 70.2, "notice": "2026-10-21", "priceFen": 1030,
+            "reportDay": "2026-09-30", "time": "2026-12-14 15:05:00" }
+        ],
+        "total": 1
+      },
+      "short": {
+        "picks": [
+          { "breakdown": [
+              {"basis": "87.00% · 在当日最低与最高之间的位置", "earned": 30.4, "label": "收盘位置", "weight": 35},
+              {"basis": "+3.00% · 达到 5% 得满分", "earned": 15.0, "label": "收盘涨幅", "weight": 25},
+              {"basis": "8.000 亿元 · 以 10 为底取金额加 1 的对数，再除以 1.45", "earned": 16.5, "label": "成交额", "weight": 25},
+              {"basis": "4.60% · 2% 以内满分，至 12% 降为零", "earned": 11.1, "label": "振幅", "weight": 15}
+            ],
+            "change": 3.0, "code": "600519", "flowDay": "2026-12-14", "flowWan": 600.0, "grade": 73.0, "priceFen": 1030,
+            "time": "2026-12-14 15:05:00" }
+        ],
+        "total": 1
+      },
+      "swing": {
+        "picks": [
+          { "breakdown": [
+              {"basis": "+13.81% · 达到 15% 得满分", "earned": 27.6, "label": "20 日涨幅", "weight": 30},
+              {"basis": "+7.43% · 高于均线 1% 满分，两侧每偏离 1 个百分点扣该项的 1/11", "earned": 12.5, "label": "与 20 日线距离", "weight": 30},
+              {"basis": "+5.10% · 上涨 1% 满分，两侧每偏离 1 个百分点扣该项的 1/15", "earned": 14.5, "label": "5 日涨幅", "weight": 20},
+              {"basis": "8.000 亿元 · 以 10 为底取金额加 1 的对数，再除以 1.45", "earned": 13.2, "label": "成交额", "weight": 20}
+            ],
+            "change": 3.0, "code": "600519", "depth": 61, "flowDay": "2026-12-14", "flowWan": 600.0, "grade": 67.8, "priceFen": 1030,
+            "seriesDay": "2026-12-14", "time": "2026-12-14 15:05:00" }
+        ],
+        "total": 1
+      }
+    },
+    "trace": {
+      "long": {"600005": ["missing", "缺少 2026-09-30 或更新的有效财报", null, null], "600519": ["picked", "达到入选条件", 70.2, 1]},
+      "short": {"600005": ["rule", "当日涨幅 -4.50%，需要 0.5% 至 7.5%", null, null], "600519": ["picked", "达到入选条件", 73.0, 1]},
+      "swing": {"600005": ["missing", "缺少与收盘价一致的 21 根连续有效日线", null, null], "600519": ["picked", "达到入选条件", 67.8, 1]}
+    }
+  }
+}

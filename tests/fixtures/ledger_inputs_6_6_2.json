@@ -1,0 +1,724 @@
+{
+  "book54": {
+    "days": [
+      { "day": "2025-04-08",
+        "orders": [
+          {"code": "600519", "qty": 1900, "side": "buy", "why": "合成信号"},
+          {"code": "600000", "qty": 1900, "side": "buy", "why": "合成信号"},
+          {"code": "000001", "qty": 1900, "side": "buy", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600519", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600000", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "000001", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-09",
+        "orders": [
+          {"code": "600519", "qty": 500, "side": "sell", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600519", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600000", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "000001", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-10",
+        "orders": [
+          {"code": "600519", "side": "sell", "why": "合成信号"},
+          {"code": "600000", "side": "sell", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 10.5, "date": "2025-04-10", "high": 10.5, "low": 10.5, "open": 10.5, "volume": 2000}, "code": "600519", "day": "2025-04-10", "features": {"price": 10.5}, "industry": "测试",
+            "member": true, "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10.5, "date": "2025-04-10", "high": 10.5, "low": 10.5, "open": 10.5, "volume": 2000}, "code": "600000", "day": "2025-04-10", "features": {"price": 10.5}, "industry": "测试",
+            "member": true, "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10.5, "date": "2025-04-10", "high": 10.5, "low": 10.5, "open": 10.5, "volume": 2000}, "code": "000001", "day": "2025-04-10", "features": {"price": 10.5}, "industry": "测试",
+            "member": true, "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-11", "orders": [],
+        "rows": [
+          { "bar": {"close": 10.7, "date": "2025-04-11", "high": 10.7, "low": 10.7, "open": 10.7, "volume": 2000}, "code": "600519", "day": "2025-04-11", "features": {"price": 10.7}, "industry": "测试",
+            "member": true, "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10.7, "date": "2025-04-11", "high": 10.7, "low": 10.7, "open": 10.7, "volume": 2000}, "code": "600000", "day": "2025-04-11", "features": {"price": 10.7}, "industry": "测试",
+            "member": true, "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10.7, "date": "2025-04-11", "high": 10.7, "low": 10.7, "open": 10.7, "volume": 2000}, "code": "000001", "day": "2025-04-11", "features": {"price": 10.7}, "industry": "测试",
+            "member": true, "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] }
+    ],
+    "events": {},
+    "spec": {
+      "capital": 100000, "costs": {"commissionBps": 2.5, "minCommission": 5, "slippageBps": 5, "stampBps": 5, "transferBps": 0.1}, "custom": [], "cutoff": "23:59", "entryLogic": "all", "exitLogic": "any",
+      "exits": [],
+      "factors": [
+        {"direction": "high", "key": "price", "required": true, "weight": 100}
+      ],
+      "filters": [], "hold": 20, "horizon": "波段", "industryCap": 40, "industryName": "", "limit": 3, "maxPositions": 5, "maxWeight": 20, "minCoverage": 65, "minScore": 0, "name": "多因子均衡", "pool": "local",
+      "rebalance": 1, "rotate": true, "status": "known", "stopLoss": 6, "takeProfit": 0, "version": "5.4.0"
+    }
+  },
+  "book54_rights": {
+    "days": [
+      { "day": "2025-04-08",
+        "orders": [
+          {"code": "600519", "side": "buy", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600519", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600000", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-08", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "000001", "day": "2025-04-08", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-09",
+        "orders": [
+          {"code": "600519", "side": "sell", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600519", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "600000", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 10, "date": "2025-04-09", "high": 10, "low": 10, "open": 10, "volume": 2000}, "code": "000001", "day": "2025-04-09", "features": {"price": 10}, "industry": "测试", "member": true,
+            "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-10", "orders": [],
+        "rows": [
+          { "bar": {"close": 8.25, "date": "2025-04-10", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600519", "day": "2025-04-10", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-10", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600000", "day": "2025-04-10", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-10", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "000001", "day": "2025-04-10", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-11",
+        "orders": [
+          {"code": "600519", "side": "sell", "why": "合成信号"}
+        ],
+        "rows": [
+          { "bar": {"close": 8.25, "date": "2025-04-11", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600519", "day": "2025-04-11", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-11", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600000", "day": "2025-04-11", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-11", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "000001", "day": "2025-04-11", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] },
+      { "day": "2025-04-14", "orders": [],
+        "rows": [
+          { "bar": {"close": 8.25, "date": "2025-04-14", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600519", "day": "2025-04-14", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600519", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-14", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "600000", "day": "2025-04-14", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "600000", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" },
+          { "bar": {"close": 8.25, "date": "2025-04-14", "high": 8.25, "low": 8.25, "open": 8.25, "volume": 2000}, "code": "000001", "day": "2025-04-14", "features": {"price": 8.25}, "industry": "测试",
+            "member": true, "name": "000001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "" }
+        ] }
+    ],
+    "events": {"600519": {"2025-04-10": {"bonus": 2, "cash": 1, "code": "600519", "ex": "2025-04-10", "listed": "2025-04-14", "paid": "2025-04-11", "register": "2025-04-09", "transfer": 0}}},
+    "spec": {
+      "capital": 100000, "costs": {"commissionBps": 0, "minCommission": 0, "slippageBps": 0, "stampBps": 0, "transferBps": 0}, "custom": [], "cutoff": "23:59", "entryLogic": "all", "exitLogic": "any",
+      "exits": [],
+      "factors": [
+        {"direction": "high", "key": "price", "required": true, "weight": 100}
+      ],
+      "filters": [], "hold": 20, "horizon": "波段", "industryCap": 40, "industryName": "", "limit": 3, "maxPositions": 5, "maxWeight": 20, "minCoverage": 65, "minScore": 0, "name": "多因子均衡", "pool": "local",
+      "rebalance": 1, "rotate": true, "status": "known", "stopLoss": 6, "takeProfit": 0, "version": "5.4.0"
+    }
+  },
+  "engine39": {
+    "days": [
+      [
+        "2026-12-07",
+        [
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:31:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:32:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:33:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:34:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:35:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:36:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:37:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:38:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:39:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:40:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:41:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:42:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:43:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:44:00", "volume": 100000},
+          {"amount": 1000000.0, "close": 10.0, "high": 10.0, "low": 10.0, "open": 10.0, "time": "2026-12-07 09:45:00", "volume": 100000},
+          {"amount": 1019999.9999999999, "close": 10.2, "high": 10.2, "low": 10.2, "open": 10.2, "time": "2026-12-07 09:46:00", "volume": 100000},
+          {"amount": 1030000.0000000001, "close": 10.3, "high": 10.3, "low": 10.3, "open": 10.3, "time": "2026-12-07 09:47:00", "volume": 100000},
+          {"amount": 950000.0, "close": 9.5, "high": 9.5, "low": 9.5, "open": 9.5, "time": "2026-12-07 09:48:00", "volume": 100000},
+          {"amount": 950000.0, "close": 9.5, "high": 9.5, "low": 9.5, "open": 9.5, "time": "2026-12-07 15:00:00", "volume": 100000}
+        ],
+        10
+      ],
+      [
+        "2026-12-08",
+        [
+          {"amount": 855000.0000000001, "close": 8.55, "high": 8.55, "low": 8.55, "open": 8.55, "time": "2026-12-08 09:31:00", "volume": 100000},
+          {"amount": 47500.0, "close": 9.5, "high": 9.5, "low": 9.5, "open": 9.5, "time": "2026-12-08 09:32:00", "volume": 5000},
+          {"amount": 951000.0, "close": 9.51, "high": 9.51, "low": 9.51, "open": 9.51, "time": "2026-12-08 09:33:00", "volume": 100000}
+        ],
+        9.5
+      ]
+    ],
+    "params": {
+      "allocation": 50, "capital": 100000, "code": "600036", "costs": {"commissionBps": 2.5, "minCommission": 5, "slippageBps": 5, "stampBps": 5, "transferBps": 0.1}, "hold": 2, "mode": "live",
+      "participation": 5, "period": 1, "rule": "opening", "stop": 3, "take": 6, "trail": 2
+    }
+  },
+  "execution16": [
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "sell" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 10000, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "budget": 2007.01, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": null, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "budget": 2007.02, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": null, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "budget": 2007.01, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 200, "side": "buy" },
+    { "available": 0, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "sell" },
+    { "available": 57, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 57, "side": "sell" },
+    { "available": 157, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 57, "side": "sell" },
+    { "available": 100, "bar": {"close": 11, "date": "2025-12-17", "high": 11, "low": 11, "open": 11, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "buy" },
+    { "available": 100, "bar": {"close": 9, "date": "2025-12-17", "high": 9, "low": 9, "open": 9, "volume": 200000}, "code": "600000", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "sell" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "688001", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 201, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "688001", "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 199, "side": "buy" },
+    { "available": 100, "bar": {"close": 10, "date": "2025-12-17", "high": 10, "low": 10, "open": 10, "volume": 200000}, "code": "600000",
+      "costs": {"commissionBps": 0.05, "minCommission": 0, "slippageBps": 0, "stampBps": 0.05, "transferBps": 0.05}, "day": "2025-12-17",
+      "previous": {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 200000}, "qty": 100, "side": "sell" }
+  ],
+  "factors53": {
+    "rows": [
+      {"bar": {}, "code": "600003", "day": "2025-04-08", "features": {"pe": 10}, "industry": "制造", "member": true, "name": "600003", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "正常"},
+      {"bar": {}, "code": "600001", "day": "2025-04-08", "features": {"pe": 3}, "industry": "制造", "member": true, "name": "600001", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "正常"},
+      {"bar": {}, "code": "600002", "day": "2025-04-08", "features": {"pe": 10}, "industry": "制造", "member": true, "name": "600002", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "正常"},
+      {"bar": {}, "code": "600004", "day": "2025-04-08", "features": {"pe": 40}, "industry": "制造", "member": true, "name": "600004", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "正常"},
+      {"bar": {}, "code": "600005", "day": "2025-04-08", "features": {}, "industry": "制造", "member": true, "name": "600005", "opening": "", "previous": {}, "proof": null, "reason": "", "status": "正常"},
+      { "bar": {}, "code": "600006", "day": "2025-04-08", "features": {"pe": 0.1}, "industry": "制造", "member": true, "name": "600006", "opening": "", "previous": {}, "proof": null, "reason": "已停牌",
+        "status": "正常" }
+    ],
+    "spec": {
+      "description": "关注持续盈利能力、财务负担和同行估值折价。",
+      "factors": [
+        {"direction": "low", "key": "pe", "required": true, "weight": 100}
+      ],
+      "filters": [], "horizon": "长线", "key": "value", "limit": 2, "minCoverage": 70, "minScore": 0, "name": "高质量低估值", "risk": "低估值可能反映经营风险。跨行业负债率口径有差异。", "version": "5.3.0"
+    }
+  },
+  "ledger37": {
+    "invalid": {
+      "code": "600036", "date": "2026-12-07", "fee": 600, "gross": 100000, "hasTime": false, "name": "", "parts": {}, "price": 10.0, "qty": 100, "ref": "", "side": "sell", "strategy": "", "time": "00:00:00",
+      "unknown": false
+    },
+    "prices": {"600036": {"2026-12-07": 11, "2026-12-08": 12}},
+    "rows": [
+      { "code": "", "date": "2026-12-07", "fee": 0, "gross": 1000000, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 0, "ref": "", "side": "deposit", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-07", "fee": 500, "gross": 100000, "hasTime": false, "name": "", "parts": {}, "price": 10.0, "qty": 100, "ref": "", "side": "buy", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-07", "fee": 500, "gross": 110000, "hasTime": false, "name": "", "parts": {}, "price": 11.0, "qty": 100, "ref": "", "side": "buy", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-08", "fee": 600, "gross": 120000, "hasTime": false, "name": "", "parts": {}, "price": 12.0, "qty": 100, "ref": "", "side": "sell", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-09", "fee": 600, "gross": 100000, "hasTime": false, "name": "", "parts": {}, "price": 10.0, "qty": 100, "ref": "", "side": "sell", "strategy": "", "time": "00:00:00",
+        "unknown": false }
+    ],
+    "until": "2026-12-09"
+  },
+  "ledger37_rights": {
+    "prices": {"600036": {"2026-12-07": 10, "2026-12-08": 5}},
+    "rows": [
+      { "code": "", "date": "2026-12-07", "fee": 0, "gross": 500000, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 0, "ref": "", "side": "deposit", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-07", "fee": 0, "gross": 200000, "hasTime": false, "name": "", "parts": {}, "price": 10.0, "qty": 200, "ref": "", "side": "opening", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-08", "fee": 0, "gross": 0, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 200, "ref": "", "side": "bonus", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-08", "fee": 0, "gross": 10000, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 0, "ref": "", "side": "dividend", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-08", "fee": 0, "gross": 800, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 0, "ref": "", "side": "tax", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "", "date": "2026-12-08", "fee": 0, "gross": 50000, "hasTime": false, "name": "", "parts": {}, "price": 0.0, "qty": 0, "ref": "", "side": "withdraw", "strategy": "", "time": "00:00:00",
+        "unknown": false },
+      { "code": "600036", "date": "2026-12-09", "fee": 1000, "gross": 200000, "hasTime": false, "name": "", "parts": {}, "price": 5.0, "qty": 400, "ref": "", "side": "sell", "strategy": "", "time": "00:00:00",
+        "unknown": false }
+    ],
+    "until": "2026-12-09"
+  },
+  "ledger47": {
+    "codes": ["600030", "601899", "600547"],
+    "models": {
+      "2026-12-14": {
+        "cutoff": "2026-12-11", "day": "2026-12-14",
+        "signals": {
+          "600030": {"factor": 70, "factorWhy": "趋势", "prev": 10.0, "score": 90, "why": "五日"}, "600547": {"factor": 72, "factorWhy": "趋势", "prev": 10.0, "score": 88, "why": "五日"},
+          "601899": {"factor": 71, "factorWhy": "趋势", "prev": 10.0, "score": 89, "why": "五日"}
+        }
+      },
+      "2026-12-15": {
+        "cutoff": "2026-12-14", "day": "2026-12-15",
+        "signals": {
+          "600030": {"factor": 70, "factorWhy": "趋势", "prev": 10.0, "score": 90, "why": "五日"}, "600547": {"factor": 72, "factorWhy": "趋势", "prev": 10.0, "score": 88, "why": "五日"},
+          "601899": {"factor": 71, "factorWhy": "趋势", "prev": 10.0, "score": 89, "why": "五日"}
+        }
+      }
+    },
+    "observations": [
+      [
+        "2026-12-14 09:31:00",
+        [
+          {"amount": 10000000, "code": "600030", "high": 10, "low": 10, "name": "虚拟甲", "open": 10, "prev": 10.0, "price": 10, "source": "腾讯证券", "time": "2026-12-14 09:31:00", "volume": 1000000},
+          {"amount": 10000000, "code": "601899", "high": 10, "low": 10, "name": "虚拟甲", "open": 10, "prev": 10.0, "price": 10, "source": "腾讯证券", "time": "2026-12-14 09:31:00", "volume": 1000000},
+          {"amount": 10000000, "code": "600547", "high": 10, "low": 10, "name": "虚拟甲", "open": 10, "prev": 10.0, "price": 10, "source": "腾讯证券", "time": "2026-12-14 09:31:00", "volume": 1000000}
+        ]
+      ],
+      [
+        "2026-12-14 10:00:00",
+        [
+          {"amount": 10000000, "code": "600030", "high": 9.4, "low": 9.4, "name": "虚拟甲", "open": 9.4, "prev": 10.0, "price": 9.4, "source": "腾讯证券", "time": "2026-12-14 10:00:00", "volume": 1000000},
+          {"amount": 10000000, "code": "601899", "high": 9.4, "low": 9.4, "name": "虚拟甲", "open": 9.4, "prev": 10.0, "price": 9.4, "source": "腾讯证券", "time": "2026-12-14 10:00:00", "volume": 1000000},
+          {"amount": 10000000, "code": "600547", "high": 9.4, "low": 9.4, "name": "虚拟甲", "open": 9.4, "prev": 10.0, "price": 9.4, "source": "腾讯证券", "time": "2026-12-14 10:00:00", "volume": 1000000}
+        ]
+      ],
+      [
+        "2026-12-15 09:31:00",
+        [
+          {"amount": 10000000, "code": "600030", "high": 9, "low": 9, "name": "虚拟甲", "open": 9, "prev": 10.0, "price": 9, "source": "腾讯证券", "time": "2026-12-15 09:31:00", "volume": 1000000},
+          {"amount": 10000000, "code": "600547", "high": 9, "low": 9, "name": "虚拟甲", "open": 9, "prev": 10.0, "price": 9, "source": "腾讯证券", "time": "2026-12-15 09:31:00", "volume": 1000000}
+        ]
+      ],
+      [
+        "2026-12-15 09:32:00",
+        [
+          {"amount": 10000000, "code": "600030", "high": 10.2, "low": 10.2, "name": "虚拟甲", "open": 10.2, "prev": 10.0, "price": 10.2, "source": "腾讯证券", "time": "2026-12-15 09:32:00", "volume": 1000000},
+          {"amount": 10000000, "code": "600547", "high": 10.2, "low": 10.2, "name": "虚拟甲", "open": 10.2, "prev": 10.0, "price": 10.2, "source": "腾讯证券", "time": "2026-12-15 09:32:00", "volume": 1000000}
+        ]
+      ],
+      [
+        "2026-12-15 10:02:00",
+        [
+          {"amount": 10000000, "code": "600030", "high": 10.3, "low": 10.3, "name": "虚拟甲", "open": 10.3, "prev": 10.0, "price": 10.3, "source": "腾讯证券", "time": "2026-12-15 10:02:00", "volume": 1000000},
+          {"amount": 10000000, "code": "600547", "high": 10.3, "low": 10.3, "name": "虚拟甲", "open": 10.3, "prev": 10.0, "price": 10.3, "source": "腾讯证券", "time": "2026-12-15 10:02:00", "volume": 1000000}
+        ]
+      ]
+    ],
+    "options": {"slots": 1}, "start": "2026-12-14 09:11:00"
+  },
+  "paper16": {
+    "actions": [
+      ["openPaper16", {"capital": 10000, "name": "合成账户", "start": "2025-12-11"}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 100, "side": "buy"}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 100, "side": "sell"}],
+      ["reopen", {}],
+      ["cancelPaper16", {"account": 1, "id": 1}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 300, "side": "buy"}],
+      ["stepPaper16", {"account": 1, "days": 1}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 100, "side": "buy"}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 100, "side": "sell"}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 300, "side": "sell"}],
+      ["stepPaper16", {"account": 1, "days": 1}],
+      ["orderPaper16", {"account": 1, "code": "000001", "qty": 300, "side": "sell"}],
+      ["stepPaper16", {"account": 1, "days": 1}],
+      ["reopen", {}]
+    ],
+    "bars": {
+      "000001": [
+        {"close": 10, "date": "2025-12-11", "high": 10, "low": 10, "open": 10, "volume": 10000000},
+        {"close": 10, "date": "2025-12-12", "high": 10, "low": 10, "open": 10, "volume": 10000000},
+        {"close": 10, "date": "2025-12-15", "high": 10, "low": 10, "open": 10, "volume": 10000000},
+        {"close": 10, "date": "2025-12-16", "high": 10, "low": 10, "open": 10, "volume": 10000000}
+      ]
+    },
+    "mode": "demo", "rejected_indexes": [2, 9], "today": "2025-12-11"
+  },
+  "paper50": {
+    "actions": [
+      { "accepted": "2026-12-14 09:35:04", "at": "2026-12-14 09:35:00", "at_mark": "2026-12-14 09:35:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-14 09:35:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 09:35:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 09:35:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {
+          "next": 15,
+          "orders": [
+            {"amount": 10100, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 0, "side": "buy", "why": "日内量价可核实"}
+          ],
+          "risk": "成交可能不足", "view": "评估成交量与振幅"
+        } },
+      { "accepted": "2026-12-14 10:00:04", "at": "2026-12-14 10:00:00", "at_mark": "2026-12-14 10:00:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-14 10:00:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 10:00:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 10:00:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 6100, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 0, "side": "buy", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-14 10:18:04", "at": "2026-12-14 10:18:00", "at_mark": "2026-12-14 10:18:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-14 10:18:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 10:18:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 10:18:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 100, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "at": "2026-12-14 15:00:45", "kind": "close",
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 15:00:45", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-14 15:00:45", "turnoverPct": 0.98, "volume": 1500000 }
+        ] },
+      { "accepted": "2026-12-15 09:40:04", "at": "2026-12-15 09:40:00", "at_mark": "2026-12-15 09:40:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-15 09:40:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 09:40:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 09:40:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 5100, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 0, "side": "buy", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-15 10:00:04", "at": "2026-12-15 10:00:00", "at_mark": "2026-12-15 10:00:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-15 10:00:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:00:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:00:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {
+          "next": 15,
+          "orders": [
+            {"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 1700, "side": "sell", "why": "日内量价可核实"}
+          ],
+          "risk": "成交可能不足", "view": "评估成交量与振幅"
+        } },
+      { "accepted": "2026-12-15 10:12:04", "at": "2026-12-15 10:12:00", "at_mark": "2026-12-15 10:12:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-15 10:12:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:12:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:12:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 101, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-15 10:20:04", "at": "2026-12-15 10:20:00", "at_mark": "2026-12-15 10:20:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.5, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.5, "source": "腾讯证券",
+          "time": "2026-12-15 10:20:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.52, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.52, "source": "腾讯证券",
+            "time": "2026-12-15 10:20:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:20:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 300, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-15 10:30:04", "at": "2026-12-15 10:30:00", "at_mark": "2026-12-15 10:30:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.6, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.6, "source": "腾讯证券",
+          "time": "2026-12-15 10:30:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.55, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.55, "source": "腾讯证券",
+            "time": "2026-12-15 10:30:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 10:30:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 900, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-15 11:02:04", "at": "2026-12-15 11:02:00", "at_mark": "2026-12-15 11:02:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.28, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.28, "source": "腾讯证券",
+          "time": "2026-12-15 11:02:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.27, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.27, "source": "腾讯证券",
+            "time": "2026-12-15 11:02:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 11:02:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 400, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "accepted": "2026-12-15 13:10:04", "at": "2026-12-15 13:10:00", "at_mark": "2026-12-15 13:10:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+          "time": "2026-12-15 13:10:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 13:10:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 13:10:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 100, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "at": "2026-12-15 15:00:45", "kind": "close",
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-15 15:00:45", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.38, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10.38, "source": "腾讯证券",
+            "time": "2026-12-15 15:00:45", "turnoverPct": 0.98, "volume": 1500000 }
+        ] },
+      {"at": "2026-12-16 09:33:00", "kind": "reload", "resume": "2026-12-16 09:34:00"},
+      { "accepted": "2026-12-16 09:50:04", "at": "2026-12-16 09:50:00", "at_mark": "2026-12-16 09:50:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.38, "low": 10.15, "name": "模拟甲", "open": 10.38, "pbHint": 1.06, "peHint": 21.6, "prev": 10.38, "price": 10.15, "source": "腾讯证券",
+          "time": "2026-12-16 09:50:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.38, "low": 10.15, "name": "模拟甲", "open": 10.38, "pbHint": 1.06, "peHint": 21.6, "prev": 10.38, "price": 10.15, "source": "腾讯证券",
+            "time": "2026-12-16 09:50:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-16 09:50:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 500, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "at": "2026-12-16 15:00:45", "kind": "close",
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-16 15:00:45", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.38, "low": 10.26, "name": "模拟甲", "open": 10.38, "pbHint": 1.06, "peHint": 21.6, "prev": 10.38, "price": 10.26, "source": "腾讯证券",
+            "time": "2026-12-16 15:00:45", "turnoverPct": 0.98, "volume": 1500000 }
+        ] },
+      { "accepted": "2026-12-17 09:50:04", "at": "2026-12-17 09:50:00", "at_mark": "2026-12-17 09:50:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.26, "low": 10.22, "name": "模拟甲", "open": 10.26, "pbHint": 1.06, "peHint": 21.6, "prev": 10.26, "price": 10.22, "source": "腾讯证券",
+          "time": "2026-12-17 09:50:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.26, "low": 10.2, "name": "模拟甲", "open": 10.26, "pbHint": 1.06, "peHint": 21.6, "prev": 10.26, "price": 10.2, "source": "腾讯证券",
+            "time": "2026-12-17 09:50:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-17 09:50:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 5100, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 0, "side": "buy", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "at": "2026-12-17 15:00:45", "kind": "close",
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-17 15:00:45", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.3, "low": 10.26, "name": "模拟甲", "open": 10.26, "pbHint": 1.06, "peHint": 21.6, "prev": 10.26, "price": 10.3, "source": "腾讯证券",
+            "time": "2026-12-17 15:00:45", "turnoverPct": 0.98, "volume": 1500000 }
+        ] },
+      { "accepted": "2026-12-18 09:50:04", "at": "2026-12-18 09:50:00", "at_mark": "2026-12-18 09:50:12", "code": "000001", "kind": "decision",
+        "proposal": {
+          "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.3, "low": 10.1, "name": "模拟甲", "open": 10.3, "pbHint": 1.06, "peHint": 21.6, "prev": 10.3, "price": 10.1, "source": "腾讯证券",
+          "time": "2026-12-18 09:50:00", "turnoverPct": 0.98, "volume": 1500000
+        },
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.3, "low": 10.1, "name": "模拟甲", "open": 10.3, "pbHint": 1.06, "peHint": 21.6, "prev": 10.3, "price": 10.1, "source": "腾讯证券",
+            "time": "2026-12-18 09:50:12", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-18 09:50:12", "turnoverPct": 0.98, "volume": 1500000 }
+        ],
+        "response": {"next": 15, "orders": [{"amount": 0, "basis": ["price", "pct"], "code": "000001", "risk": "留意盘中回落", "sellQty": 200, "side": "sell", "why": "日内量价可核实"}], "risk": "成交可能不足", "view": "评估成交量与振幅"} },
+      { "at": "2026-12-18 15:00:45", "kind": "close",
+        "quotes": [
+          { "amount": 16000000, "capYi": 240, "code": "sh000300", "high": 10, "low": 10, "name": "模拟甲", "open": 10, "pbHint": 1.06, "peHint": 21.6, "prev": 10, "price": 10, "source": "腾讯证券",
+            "time": "2026-12-18 15:00:45", "turnoverPct": 0.98, "volume": 1500000 },
+          { "amount": 16000000, "capYi": 240, "code": "000001", "high": 10.3, "low": 10.12, "name": "模拟甲", "open": 10.3, "pbHint": 1.06, "peHint": 21.6, "prev": 10.3, "price": 10.12, "source": "腾讯证券",
+            "time": "2026-12-18 15:00:45", "turnoverPct": 0.98, "volume": 1500000 }
+        ] }
+    ],
+    "config": {"rebalance": 1, "slots": 1}, "start": "2026-12-14 09:31:10"
+  },
+  "portfolio16": {
+    "data": {
+      "bars": {
+        "000001": {
+          "2025-01-24": {"close": 10, "date": "2025-01-24", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-01-27": {"close": 10, "date": "2025-01-27", "finalized": true, "high": 11, "low": 10, "open": 11, "volume": 1000000},
+          "2025-02-05": {"close": 9.92, "date": "2025-02-05", "finalized": true, "high": 10.02, "low": 9.92, "open": 10.02, "volume": 1000000},
+          "2025-02-06": {"close": 9.89, "date": "2025-02-06", "finalized": true, "high": 9.89, "low": 9.81, "open": 9.81, "volume": 1000000}
+        },
+        "300001": {
+          "2025-01-24": {"close": 10, "date": "2025-01-24", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-01-27": {"close": 10, "date": "2025-01-27", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-02-05": {"close": 10, "date": "2025-02-05", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-02-06": {"close": 10, "date": "2025-02-06", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000}
+        },
+        "600000": {
+          "2025-01-24": {"close": 10, "date": "2025-01-24", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-01-27": {"close": 10.2, "date": "2025-01-27", "finalized": true, "high": 10.2, "low": 10, "open": 10, "volume": 1000000},
+          "2025-02-05": {"close": 10.5, "date": "2025-02-05", "finalized": true, "high": 10.5, "low": 10.5, "open": 10.5, "volume": 1000000},
+          "2025-02-06": {"close": 10, "date": "2025-02-06", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000}
+        },
+        "600001": {
+          "2025-01-24": {"close": 10, "date": "2025-01-24", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-01-27": {"close": 10, "date": "2025-01-27", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-02-05": {"close": 10, "date": "2025-02-05", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000},
+          "2025-02-06": {"close": 10, "date": "2025-02-06", "finalized": true, "high": 10, "low": 10, "open": 10, "volume": 1000000}
+        },
+        "sh000300": {
+          "2024-12-26": {"close": 100, "date": "2024-12-26", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2024-12-27": {"close": 100, "date": "2024-12-27", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2024-12-30": {"close": 100, "date": "2024-12-30", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2024-12-31": {"close": 100, "date": "2024-12-31", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-02": {"close": 100, "date": "2025-01-02", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-03": {"close": 100, "date": "2025-01-03", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-06": {"close": 100, "date": "2025-01-06", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-07": {"close": 100, "date": "2025-01-07", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-08": {"close": 100, "date": "2025-01-08", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-09": {"close": 100, "date": "2025-01-09", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-10": {"close": 100, "date": "2025-01-10", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-13": {"close": 100, "date": "2025-01-13", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-14": {"close": 100, "date": "2025-01-14", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-15": {"close": 100, "date": "2025-01-15", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-16": {"close": 100, "date": "2025-01-16", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-17": {"close": 100, "date": "2025-01-17", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-20": {"close": 100, "date": "2025-01-20", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-21": {"close": 100, "date": "2025-01-21", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-22": {"close": 100, "date": "2025-01-22", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-23": {"close": 100, "date": "2025-01-23", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-24": {"close": 100, "date": "2025-01-24", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-01-27": {"close": 100, "date": "2025-01-27", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-02-05": {"close": 100, "date": "2025-02-05", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000},
+          "2025-02-06": {"close": 100, "date": "2025-02-06", "finalized": true, "high": 100, "low": 100, "open": 100, "volume": 1000000}
+        }
+      },
+      "days": ["2025-01-24", "2025-01-27", "2025-02-05", "2025-02-06"], "names": {"000001": "乙", "300001": "丙", "600000": "甲", "600001": "丁"}
+    },
+    "params": {"capital": 10100, "costs": null, "holdingDays": 1, "maxPositions": 1, "stopLoss": 0, "takeProfit": 0},
+    "signals": {
+      "2025-01-24": [
+        {"code": "000001", "score": 99, "strategy": "放量突破"},
+        {"code": "600000", "score": 90, "strategy": "放量突破"},
+        {"code": "600000", "score": 89, "strategy": "放量突破"}
+      ],
+      "2025-01-27": [
+        {"code": "600000", "score": 98, "strategy": "放量突破"},
+        {"code": "000001", "score": 80, "strategy": "放量突破"}
+      ]
+    }
+  },
+  "recommend50": {
+    "blocked": ["000001"], "cfg": {"growth": false, "tech": false}, "day": "2026-12-14",
+    "finance": {
+      "600519": {
+        "report": {
+          "cashflow": 800000000.0, "code": "600519", "debt": 30.3, "kind": "report", "margin": 50, "name": "示例股票", "notice": "2026-10-21", "noticeAt": null, "observed": "2026-12-14 11:22:33",
+          "period": "2026-09-30", "profitGrowth": 20.1, "revenueGrowth": 7.5, "roe": 16.3, "source": "东方财富"
+        }
+      }
+    },
+    "flows": {"600519": {"big": -1000000, "code": "600519", "day": "2026-12-14", "kind": "stock", "main": 6000000, "name": "示例股票", "reason": "", "source": "东方财富", "super": 7000000}}, "halted": {"600003": "停牌"},
+    "quotes": [
+      { "amount": 800000000, "code": "600519", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "000001", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "600001", "high": 10.36, "low": 9.9, "name": "*ST示例", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "300750", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "688888", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 233, "code": "600002", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "600003", "high": 10.36, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 10.3, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "600004", "high": 11.0, "low": 9.9, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 11.0, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 },
+      { "amount": 800000000, "code": "600005", "high": 10.36, "low": 9.55, "name": "示例股票", "open": 10, "pbHint": 1.6, "peHint": 16.8, "prev": 10, "price": 9.55, "source": "腾讯证券", "time": "2026-12-14 15:05:00",
+        "turnoverPct": 4.2, "volume": 80000000 }
+    ],
+    "series": {
+      "600519": [
+        {"close": 8, "date": "2026-09-11", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-14", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-15", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-16", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-17", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-18", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-21", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-22", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-23", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-24", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-28", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-29", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-09-30", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-08", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-09", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-12", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-13", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-14", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-15", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8, "date": "2026-10-16", "finalized": true, "high": 8.2, "low": 7.8, "open": 8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.05, "date": "2026-10-19", "finalized": true, "high": 8.25, "low": 7.8500000000000005, "open": 8.05, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.1, "date": "2026-10-20", "finalized": true, "high": 8.3, "low": 7.900000000000001, "open": 8.100000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.15, "date": "2026-10-21", "finalized": true, "high": 8.35, "low": 7.95, "open": 8.15, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.2, "date": "2026-10-22", "finalized": true, "high": 8.4, "low": 8.000000000000002, "open": 8.200000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.25, "date": "2026-10-23", "finalized": true, "high": 8.45, "low": 8.05, "open": 8.25, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.3, "date": "2026-10-26", "finalized": true, "high": 8.5, "low": 8.100000000000001, "open": 8.3, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.35, "date": "2026-10-27", "finalized": true, "high": 8.55, "low": 8.150000000000002, "open": 8.350000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.4, "date": "2026-10-28", "finalized": true, "high": 8.6, "low": 8.200000000000001, "open": 8.4, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.45, "date": "2026-10-29", "finalized": true, "high": 8.65, "low": 8.250000000000002, "open": 8.450000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.5, "date": "2026-10-30", "finalized": true, "high": 8.7, "low": 8.3, "open": 8.5, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.55, "date": "2026-11-02", "finalized": true, "high": 8.75, "low": 8.350000000000001, "open": 8.55, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.6, "date": "2026-11-03", "finalized": true, "high": 8.8, "low": 8.400000000000002, "open": 8.600000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.65, "date": "2026-11-04", "finalized": true, "high": 8.85, "low": 8.450000000000001, "open": 8.65, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.7, "date": "2026-11-05", "finalized": true, "high": 8.9, "low": 8.500000000000002, "open": 8.700000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.75, "date": "2026-11-06", "finalized": true, "high": 8.95, "low": 8.55, "open": 8.75, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.8, "date": "2026-11-09", "finalized": true, "high": 9.0, "low": 8.600000000000001, "open": 8.8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.85, "date": "2026-11-10", "finalized": true, "high": 9.05, "low": 8.650000000000002, "open": 8.850000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.9, "date": "2026-11-11", "finalized": true, "high": 9.1, "low": 8.700000000000001, "open": 8.9, "source": "腾讯证券", "volume": 90000000},
+        {"close": 8.95, "date": "2026-11-12", "finalized": true, "high": 9.15, "low": 8.750000000000002, "open": 8.950000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.0, "date": "2026-11-13", "finalized": true, "high": 9.2, "low": 8.8, "open": 9.0, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.05, "date": "2026-11-16", "finalized": true, "high": 9.25, "low": 8.850000000000001, "open": 9.05, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.1, "date": "2026-11-17", "finalized": true, "high": 9.3, "low": 8.900000000000002, "open": 9.100000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.15, "date": "2026-11-18", "finalized": true, "high": 9.35, "low": 8.950000000000001, "open": 9.15, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.2, "date": "2026-11-19", "finalized": true, "high": 9.4, "low": 9.000000000000002, "open": 9.200000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.25, "date": "2026-11-20", "finalized": true, "high": 9.45, "low": 9.05, "open": 9.25, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.3, "date": "2026-11-23", "finalized": true, "high": 9.5, "low": 9.100000000000001, "open": 9.3, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.35, "date": "2026-11-24", "finalized": true, "high": 9.55, "low": 9.150000000000002, "open": 9.350000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.4, "date": "2026-11-25", "finalized": true, "high": 9.6, "low": 9.200000000000001, "open": 9.4, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.45, "date": "2026-11-26", "finalized": true, "high": 9.65, "low": 9.250000000000002, "open": 9.450000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.5, "date": "2026-11-27", "finalized": true, "high": 9.7, "low": 9.3, "open": 9.5, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.55, "date": "2026-11-30", "finalized": true, "high": 9.75, "low": 9.350000000000001, "open": 9.55, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.6, "date": "2026-12-01", "finalized": true, "high": 9.8, "low": 9.400000000000002, "open": 9.600000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.65, "date": "2026-12-02", "finalized": true, "high": 9.85, "low": 9.450000000000001, "open": 9.65, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.7, "date": "2026-12-03", "finalized": true, "high": 9.9, "low": 9.500000000000002, "open": 9.700000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.75, "date": "2026-12-04", "finalized": true, "high": 9.95, "low": 9.55, "open": 9.75, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.8, "date": "2026-12-07", "finalized": true, "high": 10.0, "low": 9.600000000000001, "open": 9.8, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.85, "date": "2026-12-08", "finalized": true, "high": 10.05, "low": 9.650000000000002, "open": 9.850000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.9, "date": "2026-12-09", "finalized": true, "high": 10.1, "low": 9.700000000000001, "open": 9.9, "source": "腾讯证券", "volume": 90000000},
+        {"close": 9.95, "date": "2026-12-10", "finalized": true, "high": 10.15, "low": 9.750000000000002, "open": 9.950000000000001, "source": "腾讯证券", "volume": 90000000},
+        {"close": 10.0, "date": "2026-12-11", "finalized": true, "high": 10.2, "low": 9.8, "open": 10.0, "source": "腾讯证券", "volume": 90000000},
+        {"close": 10.3, "date": "2026-12-14", "finalized": true, "high": 10.5, "low": 10.100000000000001, "open": 10.3, "source": "腾讯证券", "volume": 90000000}
+      ]
+    }
+  }
+}

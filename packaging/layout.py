@@ -50,6 +50,7 @@ FILES = {
         launcher.c legacy.txt lock.json ownership.py runtime.py setup.nsi system.txt wincheck.py
     """,
     "ui": "index.html icon.svg",
+    "tests/fixtures": "ledger_inputs_6_6_2.json ledger_expected_6_6_2.json",
 }
 CODE = {
     "radar": ("py",),

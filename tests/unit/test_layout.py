@@ -40,6 +40,8 @@ class DistributionLayout(unittest.TestCase):
             "tests/integration/calendar_workers.py",
             "tests/release/verify.py",
             "tests/support/fixtures.py",
+            "tests/fixtures/ledger_inputs_6_6_2.json",
+            "tests/fixtures/ledger_expected_6_6_2.json",
             "tests/upgrade/migrate.py",
             "tools/measure.py",
         )
@@ -53,6 +55,7 @@ class DistributionLayout(unittest.TestCase):
             "radar/app/__pycache__/local.py",
             "radar/app/credentials.json",
             "tests/unit/recordings/session.py",
+            "tests/fixtures/user.json",
             "tests/private/holdings.csv",
             "tools/local/bench.py",
         )
@@ -76,7 +79,7 @@ class DistributionLayout(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "重复"):
             layout.source_files(self.tree)
         link.unlink()
-        (self.tree / "tests").symlink_to(self.tree / "radar", target_is_directory=True)
+        (self.tree / "tests/unit").symlink_to(self.tree / "radar", target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "链接"):
             layout.source_files(self.tree)
 

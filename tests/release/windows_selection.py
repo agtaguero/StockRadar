@@ -14,6 +14,7 @@ NEW_SHARED = (
     "test_financial_contracts",
     "test_job_routes",
     "test_layout",
+    "test_ledger_parity",
     "test_position_writes",
     "test_schema",
 )
