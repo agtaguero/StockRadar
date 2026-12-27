@@ -29,7 +29,6 @@ from . import (
     transport29,
     trial50,
     usage50,
-    work50,
 )
 from .market50 import INDEX, dump, stamp
 
@@ -267,6 +266,7 @@ class Desk:
     def __init__(self, b):
         self.b = b
         self.trial = trial50.Trial(b)
+        self.review_mode = None
         self.refresh_on_attach = False
         self.attached = False
         self.active = None
@@ -330,17 +330,12 @@ class Desk:
         )
         guard = getattr(win, "guard", None)
         secure = sql41.active()
-        config = getattr(self.b.plus.desks.get(work50), "cfg", {})
         return dict(
             tray=tray,
             hide=bool(tray and self.b.core.config["tray"]),
             secure=secure,
             idle=getattr(guard, "timeout", 0) if secure else 0,
-            review="full"
-            if config.get("enabled") and config.get("network")
-            else "local"
-            if config.get("enabled")
-            else "off",
+            review=self.review_mode() if self.review_mode is not None else "off",
         )
 
     def _disarm(self):

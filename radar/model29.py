@@ -52,9 +52,7 @@ _PROVIDERS = {
 }
 _TEST_SYSTEM = "这是一次连接测试，请用简体中文简短回答。"
 _TEST_USER = "请只回复“连接正常”。"
-_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+-]*(?:/[A-Za-z0-9][A-Za-z0-9._:+-]*)*")
 _KEY = re.compile(r"[!-~]{1,1024}")
-_KEY_LIKE = re.compile(r"(?:^|/)sk-[a-z0-9_-]{6,}", re.I)
 
 
 def setup(db):
@@ -71,12 +69,7 @@ def setup(db):
 def _settings(provider, model, address, auth):
     if not isinstance(provider, str) or provider not in _PROVIDERS:
         raise ValueError("请选择支持的模型服务")
-    if (
-        not isinstance(model, str)
-        or len(model) > 128
-        or not _MODEL.fullmatch(model)
-        or _KEY_LIKE.search(model)
-    ):
+    if not modelprofile50.valid_name(model):
         raise ValueError("请填写正确的模型名称，勿在名称中输入密钥或地址")
     local = provider == "ollama"
     if provider == "compatible":
@@ -230,10 +223,7 @@ def _compatible(
         resolved = data.get("model")
         if (
             getattr(usage, "record_model", False)
-            and isinstance(resolved, str)
-            and len(resolved) <= 128
-            and _MODEL.fullmatch(resolved)
-            and not _KEY_LIKE.search(resolved)
+            and modelprofile50.valid_name(resolved)
             and not (config.session.secret and config.session.secret in resolved)
         ):
             usage["model"] = resolved
@@ -578,23 +568,15 @@ class Desk(_Profile):
         super().__init__(b, limits)
         self.paper = _Profile(b, limits, trading=True)
         self.access = self.paper.access = access662.Control(b, self)
+        self.on_plan_disconnected = None
 
     def disconnect_plan(self):
-        from . import cloud50, experiment55
-
         for profile in (self, self.paper):
             if profile.fields[0] == "chatgpt":
                 profile._revoke()
                 profile.enabled = False
-        if hasattr(self.b, "plus"):
-            desks = self.b.plus.desks
-            if experiment55 in desks:
-                lab = desks[experiment55]
-                for slot, credential in list(lab.profiles.items()):
-                    if credential.config.provider == "chatgpt":
-                        lab.profiles.pop(slot).revoke()
-            if cloud50 in desks and self.paper.fields[0] == "chatgpt":
-                desks[cloud50].invalidated()
+        if self.on_plan_disconnected is not None:
+            self.on_plan_disconnected(paper=self.paper.fields[0] == "chatgpt")
 
     def request(self, op, x):
         if op == access662.OP and isinstance(x, dict):

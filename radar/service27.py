@@ -134,8 +134,15 @@ class Desk:
     def __init__(self, b):
         self.b = b
         self.desks = {m: m.Desk(b) for m in DESKS}
+        self.desks[model29].on_plan_disconnected = self._plan_disconnected
+        self.desks[cloud50].review_mode = self.desks[work50].review_mode
         self.task = None
         self.reset_models = False
+
+    def _plan_disconnected(self, *, paper):
+        self.desks[experiment55].disconnect_plan()
+        if paper:
+            self.desks[cloud50].invalidated()
 
     def attach(self):
         self.desks[work50].attach()

@@ -229,6 +229,11 @@ class Desk:
     def simulated(self):
         return self.b.core.mode == "demo"
 
+    def review_mode(self):
+        if not self.cfg.get("enabled"):
+            return "off"
+        return "full" if self.cfg.get("network") else "local"
+
     def attach(self):
         if self.attached:
             return

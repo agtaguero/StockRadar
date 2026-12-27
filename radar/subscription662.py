@@ -8,8 +8,8 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
+from . import modelprofile50, transport29, usage50
 from . import responses662 as wire
-from . import transport29, usage50
 
 _PERMISSION = {"chatgpt.tokens.use.direct", "resource.invoke"}
 _TOKEN = re.compile(r"[!-~]{1,65536}")
@@ -83,8 +83,6 @@ def _grant(data, old=None):
 
 
 def _catalog(data, grant):
-    from .model29 import _KEY_LIKE, _MODEL
-
     items = data.get("models")
     if not isinstance(items, list):
         raise ValueError("没有收到 ChatGPT 模型目录，请稍后刷新")
@@ -94,10 +92,7 @@ def _catalog(data, grant):
             continue
         slug, label = item.get("slug"), item.get("display_name")
         if (
-            not isinstance(slug, str)
-            or not 1 <= len(slug) <= 128
-            or not _MODEL.fullmatch(slug)
-            or _KEY_LIKE.search(slug)
+            not modelprofile50.valid_name(slug)
             or slug in seen
             or grant.access in slug
             or grant.refresh in slug
@@ -336,14 +331,9 @@ class Session:
         if grant.access in answer["content"] or grant.refresh in answer["content"]:
             raise RuntimeError("已拦截可能包含认证信息的回答")
         if usage is not None and getattr(usage, "record_model", False):
-            from .model29 import _KEY_LIKE, _MODEL
-
             name = data.get("model")
             if (
-                isinstance(name, str)
-                and len(name) <= 128
-                and _MODEL.fullmatch(name)
-                and not _KEY_LIKE.search(name)
+                modelprofile50.valid_name(name)
                 and grant.access not in name
                 and grant.refresh not in name
             ):

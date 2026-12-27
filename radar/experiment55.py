@@ -266,6 +266,11 @@ class Desk:
         self.recent_report = None
         self.paused.clear()
 
+    def disconnect_plan(self):
+        for slot, credential in list(self.profiles.items()):
+            if credential.config.provider == "chatgpt":
+                self.profiles.pop(slot).revoke()
+
     def detach(self):
         for job in JOBS:
             if job in self.b.jobs:

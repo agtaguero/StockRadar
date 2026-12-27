@@ -35,6 +35,19 @@ _LEGACY = re.compile(
 )
 
 
+_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+-]*(?:/[A-Za-z0-9][A-Za-z0-9._:+-]*)*")
+_KEY_LIKE = re.compile(r"(?:^|/)sk-[a-z0-9_-]{6,}", re.I)
+
+
+def valid_name(value):
+    return (
+        isinstance(value, str)
+        and 1 <= len(value) <= 128
+        and bool(_MODEL.fullmatch(value))
+        and not _KEY_LIKE.search(value)
+    )
+
+
 def structured(model):
     return isinstance(model, str) and (
         model in _MODERN

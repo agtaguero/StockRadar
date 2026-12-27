@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar import assistant29 as ai
-from radar import core, model29, service27
+from radar import cloud50, core, experiment55, model29, service27, work50
 
 
 class Assistant(unittest.TestCase):
@@ -27,6 +27,33 @@ class Assistant(unittest.TestCase):
         self.config = dict(provider="ollama", enabled=True, model="qwen3:8b")
         self.query = dict(purpose="report", question="请解释数据。")
         self.build()
+
+    def test_review_mode_tracks_replaced_settings(self):
+        desks = self.b.plus.desks
+        for enabled, network, mode in ((False, True, "off"), (True, False, "local"), (True, True, "full")):
+            desks[work50].cfg = dict(enabled=enabled, network=network)
+            self.assertEqual(desks[cloud50].runtime()["review"], mode)
+
+    def test_disconnect_releases_only_subscription_profiles(self):
+        desks = self.b.plus.desks
+        models = desks[model29]
+        expired = Mock(config=SimpleNamespace(provider="chatgpt"))
+        separate = Mock(config=SimpleNamespace(provider="openai"))
+        lab = desks[experiment55]
+        lab.profiles = {"first": expired, "second": separate}
+        with patch.object(desks[cloud50], "invalidated") as invalidated:
+            models.disconnect_plan()
+            self.assertEqual(lab.profiles, {"second": separate})
+            expired.revoke.assert_called_once_with()
+            invalidated.assert_not_called()
+            models.paper.fields = ("chatgpt", *models.paper.fields[1:])
+            models.paper.enabled = True
+            session = models.paper._session
+            models.disconnect_plan()
+            self.assertFalse(models.paper.enabled)
+            self.assertTrue(session.revoked.is_set())
+            invalidated.assert_called_once_with()
+            separate.revoke.assert_not_called()
 
     def capture(self, name, func):
         self.work = func
