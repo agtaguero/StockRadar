@@ -192,7 +192,8 @@ def rule(args):
     )
 
 
-def parse(raw, allowed):
+def parse(raw, allowed, *, previous=None):
+    """Validate a single step. Return None only to skip a repeated local lookup."""
     try:
         value = transport29.strict_json(raw)
         if not isinstance(value, dict) or set(value) != {"step"}:
@@ -208,9 +209,7 @@ def parse(raw, allowed):
             raise ValueError
         codes = args.get("codes", [args["code"]] if "code" in args else None)
         if codes is not None and (
-            not 1 <= len(codes) <= 6
-            or len(set(codes)) != len(codes)
-            or not all(symbols.STOCK.fullmatch(c) for c in codes)
+            not 1 <= len(codes) <= 6 or not all(symbols.STOCK.fullmatch(c) for c in codes)
         ):
             raise ValueError
         if tool == "screen" and (
@@ -227,6 +226,19 @@ def parse(raw, allowed):
             rule(args)
         if tool == "backtest" and not 10 <= args["sessions"] <= 250:
             raise ValueError
+        same_tool = previous is not None and previous["tool"] == tool
+        if codes and len(set(codes)) != len(codes):
+            # A small model may echo the same code several times. Compare only.
+            # Never execute a modified request, even when all codes are known.
+            if (
+                same_tool
+                and previous["rows"]
+                and previous["args"] == {**args, "codes": list(dict.fromkeys(codes))}
+            ):
+                return None
+            raise ValueError
+        if same_tool and args == previous["args"]:
+            return None
         return step
     except (KeyError, ValueError, TypeError, IndexError, OverflowError, RecursionError):
         raise ValueError(INVALID) from None

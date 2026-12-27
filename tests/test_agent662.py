@@ -231,6 +231,24 @@ class Research(DeskCase):
         )
         self.assertNotIn("同样的查询换个目的", str(third))
 
+    def test_a_small_model_repeating_one_symbol_cannot_duplicate_the_lookup(self):
+        self.connect()
+        self.begin(steps=5, question="核对 002463 的估值和盈利。")
+        self.queue(
+            raw("fundamentals", dict(codes=["002463"])),
+            raw("fundamentals", dict(codes=["002463"] * 5)),
+            raw("finish", conclusion("请查看估值和财报。", "E1")),
+        )
+        task = self.perform()
+        self.assertEqual(task["status"], "done", task)
+        self.assertEqual([row["args"] for row in task["items"]], [{"codes": ["002463"]}])
+        self.assertEqual(task["usage"]["reports"], 3)
+        summary = self.routes.packet(2)[2]
+        self.assertEqual(
+            summary["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+        )
+        self.assertEqual(len(json.loads(summary["input"][0]["content"])["研究记录"]), 1)
+
     def test_missing_data_cannot_substantiate_a_report(self):
         self.connect()
         self.begin(steps=3)

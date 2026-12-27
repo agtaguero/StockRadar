@@ -272,7 +272,11 @@ def _outcome(seed, config, control, post):
                     usage50.record(counts, usage)
                     post("progress", dict(usage=dict(counts)))
         control.checkpoint()
-        step = protocol662.parse(raw, options)
+        step = protocol662.parse(raw, options, previous=items[-1] if items else None)
+        if step is None:
+            correction = "这项查询已有记录。请根据已有依据总结，写明没有取得的资料。"
+            progress("已跳过重复查询，正在核对现有资料")
+            continue
         if step["tool"] == "finish":
             if not any(item["rows"] for item in items):
                 return dict(
@@ -291,12 +295,6 @@ def _outcome(seed, config, control, post):
             if missing:
                 result["missing"] = missing
             return dict(summary=result, draft=tools.draft, draftId=tools.draft_id)
-        # No fresh data can have arrived between consecutive identical calls.
-        # A later screen after a fundamentals lookup remains useful.
-        if items and all(step[key] == items[-1][key] for key in ("tool", "args")):
-            correction = "这项查询已有记录。请根据已有依据总结，写明没有取得的资料。"
-            progress("已跳过重复查询，正在核对现有资料")
-            continue
         progress(protocol662.TOOLS[step["tool"]])
         item = tools.run(step, len(items) + 1)
         items.append(item)

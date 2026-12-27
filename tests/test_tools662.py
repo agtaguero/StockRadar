@@ -99,6 +99,27 @@ class Protocol(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, protocol662.INVALID):
                 protocol662.parse(raw(tool, params), (tool,))
 
+    def test_repeated_codes_can_only_skip_the_same_completed_query(self):
+        previous = dict(tool="technical", args=dict(codes=SYMBOLS, period="D"), rows=[{"信号": "演示"}])
+
+        def parse(codes, period="D", last=previous):
+            return protocol662.parse(
+                raw("technical", dict(codes=codes, period=period)), ("technical",), previous=last
+            )
+
+        repeat = ["600519", "600519", "002463", "600519"]
+        self.assertIsNone(parse(repeat))
+        self.assertEqual(previous["args"]["codes"], ["600519", "002463"])
+        for wrong in (None, dict(previous, rows=[]), dict(previous, tool="quote")):
+            with self.assertRaises(ValueError):
+                parse(repeat, last=wrong)
+        with self.assertRaises(ValueError):
+            parse(repeat, "W")
+        for invalid in (["002463", "600519", "600519"], ["600519"] * 2, [*repeat, "600000"], repeat * 2):
+            with self.assertRaises(ValueError):
+                parse(invalid)
+        self.assertEqual(parse(SYMBOLS, "W")["args"]["period"], "W")
+
     def test_exact_schema_zero_ambient_authority(self):
         for tool, args in (
             ("quote", dict(codes=["600519"], sql="SELECT 1")),
