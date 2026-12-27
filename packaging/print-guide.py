@@ -158,7 +158,7 @@ class Book:
         self.text(M + 53, 72, BIND, 19, DARK, True)
         self.text(W - M, 70, self.platform + "   /   " + VERSION, 12, BLUE, True, right=True)
         self.text(M, 155, "用户手册", 39, DARK, True)
-        self.text(M, 189, "沪深行情、每日复盘与云端 AI 模拟操盘", 17, BLUE)
+        self.text(M, 189, "沪深行情、每日复盘、自主研究与 AI 模拟操盘", 17, BLUE)
         self.screen(1, 225, SPAN)
         self.text(M, 625, "从这里开始", 16, DARK, True)
         numbers = {c["title"]: i for i, c in enumerate(CHAPTERS, 1)}
@@ -166,15 +166,16 @@ class Book:
             [
                 ("第一次打开，切换联网行情", numbers["第一次打开"]),
                 ("设置自动复盘，查看每日推荐", numbers["收盘复盘与自动更新"]),
+                ("连接 ChatGPT 订阅，试用自主研究", numbers["连接 ChatGPT 订阅"]),
                 ("让云端模型管理 10 万元虚拟资金", numbers["云端 AI 操盘与五日报告"]),
                 ("用历史行情练习交易", numbers["模拟交易与盲盘训练"]),
             ]
         ):
-            y = 650 + i * 26
+            y = 646 + i * 21.5
             self.text(M, y, f"0{i + 1}", 11, BLUE, True)
             self.text(M + 29, y, caption, 11.5)
             self.text(W - M, y, "第 " + str(self.start[target] + 1) + " 页", 10, BLUE, right=True)
-            self.link(M, y - 15, SPAN, 24, self.start[target])
+            self.link(M, y - 15, SPAN, 21, self.start[target])
         self.box(M, 747, SPAN, 0.8, FAINT)
         self.text(M, 770, "本册界面使用演示或隔离测试资料。软件不连接券商下单。", 9.7, SOFT)
         self.text(M, 799, "打开全部章节目录", 11, BLUE, True)
@@ -198,6 +199,11 @@ class Book:
         for col, part in enumerate((groups[:cut], groups[cut:])):
             left = M + col * 269
             y = 113
+            # Keep related chapters together, with enough space above the footer.
+            available = 800 - y - (group_header + 4) * len(part)
+            leading = min(16, available / sum(len(rows) for _, rows in part))
+            if leading < 13.5:
+                raise ValueError("目录超出页面，请分页或重新分组")
             for group, rows in part:
                 self.box(left, y, 3, 14, BLUE)
                 self.text(left + 10, y + 12, group, 12, BLUE, True)
@@ -207,10 +213,10 @@ class Book:
                     size = min(10.3, 212 / self.width(title, 1))
                     self.text(left, y, title, size)
                     self.text(left + 242, y, f"{self.start[index] + 1:02}", 9, SOFT, right=True)
-                    self.link(left, y - 12, 246, 15, self.start[index])
-                    y += 15
+                    self.link(left, y - 11, 246, leading, self.start[index])
+                    y += leading
                 y += 4
-            if y > 813:
+            if y > 801:
                 raise ValueError("目录超出页面")
 
     @lru_cache(maxsize=8192)
