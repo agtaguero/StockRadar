@@ -1,5 +1,26 @@
 """合成数据和跨版本结果共用的逐字段核对。"""
 
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+def isolated_result(script, home, source, step, environment, payload=None):
+    """Use the same interpreter for each tree, with a clean import path and repeatable hashes."""
+    env = {k: v for k, v in environment(home).items() if not k.startswith("PYTHON")}
+    env.update(PYTHONHASHSEED="662", TMPDIR=str(home))
+    # -I would ignore PYTHONHASHSEED. Disable user packages and script paths separately.
+    return json.loads(
+        subprocess.check_output(
+            [sys.executable, "-s", "-P", "-B", Path(script).resolve(), step, source.resolve()],
+            cwd=home,
+            env=env,
+            input=payload,
+            timeout=90,
+        )
+    )
+
 
 def compare(expected, actual, path):
     """定位第一个差异。整数分、浮点数和布尔值即便数值相同也不能互换。"""

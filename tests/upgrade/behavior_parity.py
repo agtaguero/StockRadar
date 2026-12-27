@@ -6,7 +6,6 @@
 import json
 import os
 import random
-import subprocess
 import sys
 import tempfile
 import zlib
@@ -36,20 +35,12 @@ def check_behavior(folder, previous, current, environment):
 
 
 def _run(folder, source, version, environment):
+    from tests.support.parity import isolated_result
+
     with tempfile.TemporaryDirectory(prefix="sr-behavior-", dir=folder) as tmp:
         home = Path(tmp).resolve()
         (home / "runtime").mkdir(mode=0o700)
-        # -I 会忽略 PYTHONHASHSEED。单独禁用用户包、脚本目录和外部 Python 设置。
-        env = {k: v for k, v in environment(home).items() if not k.startswith("PYTHON")}
-        env.update(PYTHONHASHSEED="662", TMPDIR=str(home))
-        return json.loads(
-            subprocess.check_output(
-                [sys.executable, "-s", "-P", "-B", Path(__file__).resolve(), version, source.resolve()],
-                cwd=home,
-                env=env,
-                timeout=90,
-            )
-        )
+        return isolated_result(__file__, home, source, version, environment)
 
 
 def _backtests(daily, app, path):
