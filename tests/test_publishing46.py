@@ -33,6 +33,24 @@ audit = script("check_tree")
 
 
 class Publication(unittest.TestCase):
+    def test_windows_release_includes_plan_and_assistant_suites_only_when_available(self):
+        from windows_release46 import recent_suites
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tests = Path(tmp)
+            for name in ("desktop_chart451", "desktop_ideas50", "test_update46", "test_market66"):
+                (tests / (name + ".py")).touch()
+            self.assertEqual(recent_suites(tests, "desktop"), ["desktop_ideas50"])
+            self.assertEqual(recent_suites(tests, "test"), ["test_market66"])
+            for name in ("desktop_plan662", "desktop_agent662", "test_subscription662", "test_tools662"):
+                (tests / (name + ".py")).touch()
+            self.assertEqual(
+                recent_suites(tests, "desktop"), ["desktop_agent662", "desktop_ideas50", "desktop_plan662"]
+            )
+            self.assertEqual(
+                recent_suites(tests, "test"), ["test_market66", "test_subscription662", "test_tools662"]
+            )
+
     def test_portable_comparison_is_separate_from_all_release_runs(self):
         from windows_release46 import comparison_requested
 

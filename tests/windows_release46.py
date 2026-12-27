@@ -119,7 +119,7 @@ def recent_suites(tests, kind):
     return [
         module.stem
         for module in sorted(tests.glob(kind + "_*.py"))
-        if re.search(r"(?<!\d)(5[0-9]|6[0-6]|631)$", module.stem)
+        if re.search(r"(?<!\d)(5[0-9]|6[0-6]|631|662)$", module.stem)
     ]
 
 
@@ -359,6 +359,7 @@ def windows_test(folder, version, proof, *, compare=False):
         # These replays use only synthetic records. Keep native frame and input
         # measurements in the runner log. Hardware differs across runners.
         *(["chart_performance451", "input_performance471"] if (tests / "desktop_runtime60.py").is_file() else []),
+        "assistant_performance662",
         "windows_payload45",
     ):
         if not (tests / (test + ".py")).is_file():

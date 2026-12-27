@@ -168,7 +168,10 @@ await click('#rpAdvance50');await click('[data-rp23=finish]');await click('[data
 await until(()=>q('[data-rp23=origin]'));
 await shot('revealed');
 await click('[data-rp23=origin]');
+// The cached list may already show the link while its parent is still inert.
+await ready('ideas50');
 await until(()=>latest().includes('用本组练习'),'full circle');
+check(!q('#ideaTape50 [data-do=go]').closest('[inert]'),'current edition is interactive');
 check(q('[name=day50]').value==='2025-12-10'&&q('[name=version50]').value==='1','correct original');
 await click('#ideaTape50 [data-do=go]');await until(()=>q('#rpSetup .rp-origin50'));
 await click('[data-rp23=detachCue]');

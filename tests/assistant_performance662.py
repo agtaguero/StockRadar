@@ -5,6 +5,7 @@ Durations are descriptive. Correctness depends on focus, drafts and DOM writes.
 """
 
 import json
+import math
 import threading
 from statistics import median
 from unittest.mock import patch
@@ -27,13 +28,17 @@ Guide51.receive=msg=>{
   const observer=new MutationObserver(()=>{});
   observer.observe(q('#footer'),{subtree:true,childList:true,characterData:true});
   const start=performance.now();
+  let handled;
   queueMicrotask(()=>{
     if(observer.takeRecords().length)results.footerChanges++;
     observer.disconnect();
+    const layout=performance.now();
     void document.body.offsetHeight;
-    results.times[section].push(performance.now()-start);
+    const end=performance.now();
+    results.times[section].push({total:end-start,handler:handled-start,wait:layout-handled,layout:end-layout});
   });
   receive(msg);
+  handled=performance.now();
 };
 Guide51.research();
 await until(()=>q('#r662question')?.offsetHeight,'research');
@@ -63,6 +68,15 @@ await action('chat');
 check(q('#s51ask').value===text,'lost draft');
 console.info('perf662 '+JSON.stringify(results));
 """
+
+
+def summary(samples):
+    values = sorted(samples)
+    return {
+        "median": round(median(values), 2),
+        "p95": round(values[math.ceil(len(values) * 0.95) - 1], 2),
+        "max": round(values[-1], 2),
+    }
 
 
 def main():
@@ -101,8 +115,12 @@ def main():
     assert len(results) == 1
     report = results[0]
     report["milliseconds"] = {
-        key: {"n": len(vals), "median": round(median(vals), 2), "max": round(max(vals), 2)}
-        for key, vals in report.pop("times").items()
+        key: {
+            "n": len(rows),
+            **summary(row["total"] for row in rows),
+            **{name: summary(row[name] for row in rows) for name in ("handler", "wait", "layout")},
+        }
+        for key, rows in report.pop("times").items()
     }
     print(json.dumps(report))
     assert report["footerChanges"] == 0, "research-only notifications touched the page footer"

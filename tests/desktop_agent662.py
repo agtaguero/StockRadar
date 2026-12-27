@@ -74,6 +74,8 @@ check(state.task.status==='done'&&state.task.items.length===3,'bad research stat
 check(state.task.usage.reports===4,'unknown usage');
 check(q('#r662summary [role=note]')?.innerText.includes('没有覆盖 300750'),'missing comparison warning');
 check(q('#r662bar').position===1&&pane().includes('共 4 轮'),'early completion');
+await until(()=>q('#runtime60View')&&!q('#runtime60View [data-do=agent662]'),'finished research still marked active');
+check(q('#r662summary .r662-cite')&&pane().includes('共 4 轮'),'task refresh replaced the report');
 sec();await shot('report');
 await action('cite');
 check(q('#r662evE3').open&&pane().includes('108508.77'),'backtest detail');
