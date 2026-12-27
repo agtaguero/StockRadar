@@ -8,8 +8,10 @@ import time
 from pathlib import Path
 from threading import Event
 
-from radar import core, learning57, market50, point52, research52
+from radar import core, learning57, research52
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import snapshots as market50
 
 
 def seed(home, size=5200):

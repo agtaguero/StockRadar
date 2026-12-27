@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import feeds
 from radar.core import Core
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -63,8 +63,8 @@ SCRIPT = r"""
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch("radar.statements28._read", side_effect=feeds.FeedError("HTTP 429")) as limited,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as http,
+        patch("radar.market.statements._read", side_effect=feeds.FeedError("HTTP 429")) as limited,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as http,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

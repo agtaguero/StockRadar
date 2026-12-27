@@ -5,8 +5,13 @@ from functools import partial
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
+from radar.market import demo
+from radar.market import feed_policy as sources17
+from radar.market import intraday as minute18
+from radar.market import minute_bars as metric18
+from radar.market import snapshots as market50
 
-from . import demo, dossier50, market50, metric18, minute18, sources17
+from . import dossier50
 
 JOB = "timeline50"
 CACHE = 8

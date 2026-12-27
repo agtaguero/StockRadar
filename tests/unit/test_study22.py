@@ -9,7 +9,8 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, demo, rules21, study22
+from radar import core, rules21, study22
+from radar.market import demo
 
 CODES = ["000001", "000063", "600036", "600519", "601899"]
 INDEX = "sh000300"

@@ -15,8 +15,7 @@ from radar.base import database as sql
 from radar.base import host as host45
 from radar.base.host import write_private as write
 from radar.base.key_envelope import BOX_SIZE, ERR, unwrap, wrap
-
-from . import maintenance as m
+from radar.market import maintenance as m
 
 TX = ".swap41"
 MANIFEST = "files.json"

@@ -3,8 +3,7 @@
 from datetime import datetime, timedelta
 
 from radar.base import channels as ch
-
-from . import gaps43
+from radar.market import quote_gaps as gaps43
 
 LABELS = dict(
     queued="等待发送",

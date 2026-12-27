@@ -7,8 +7,12 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import facts41, finance28, market50, point52, replay32, research52, sim32
+from radar import replay32, research52, sim32
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import fundamentals as finance28
+from radar.market import security_status as facts41
+from radar.market import snapshots as market50
 from tests.unit.test_history30 import report
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 from tools.scale52 import seed

@@ -16,16 +16,16 @@ from radar import (
     analysis662,
     audit50,
     core,
-    demo,
     formula26,
-    listings50,
-    market50,
     material662,
     paper50,
     protocol662,
     tools662,
 )
 from radar.base import timing
+from radar.market import demo
+from radar.market import listings as listings50
+from radar.market import snapshots as market50
 from tests.unit import test_cloud50 as market
 
 SYMBOLS = ["600519", "002463"]
@@ -303,7 +303,7 @@ class Example(unittest.TestCase):
         self.app.mode = "live"
         seed = tools662.capture(self.app, dict(exercise=True))
         with (
-            patch("radar.research50.read", side_effect=AssertionError),
+            patch("radar.market.inputs.read", side_effect=AssertionError),
             patch("radar.model29.generate", side_effect=AssertionError),
             patch("radar.material662.supplement", side_effect=AssertionError),
         ):

@@ -12,8 +12,8 @@ from unittest.mock import patch
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog
 
-from radar import maintenance
 from radar.desktop_window import Window
+from radar.market import maintenance
 
 
 def check(home):

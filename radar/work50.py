@@ -6,29 +6,29 @@ from datetime import datetime, timedelta
 from radar.base import name_initials as initials50
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import data_center as center17
+from radar.market import foreground_refresh as viewport50
+from radar.market import industry_groups as sector50
+from radar.market import inputs as research50
+from radar.market import quotes as feeds
+from radar.market import rankings as board50
+from radar.market import snapshots as market50
+from radar.market.snapshots import stock
 
 from . import (
-    board50,
-    center17,
     closeplan50,
     daily50,
     dossier50,
     entries50,
     expand50,
-    feeds,
     liveflow50,
-    market50,
     personal50,
-    research50,
-    sector50,
     session47,
     timeline50,
-    viewport50,
     workspace_jobs,
     workspace_requests,
     workspace_results,
 )
-from .market50 import stock
 from .workspace_jobs import BULK, CACHE, CLOSE, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}

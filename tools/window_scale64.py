@@ -16,8 +16,10 @@ import time
 from contextlib import ExitStack, closing
 from unittest.mock import patch
 
-from radar import assessment64, center17, feeds, transport29
+from radar import assessment64, transport29
 from radar.desktop_window import LocalPage
+from radar.market import data_center as center17
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.unit.test_daily50 import quote
 from tools.scale64 import seed

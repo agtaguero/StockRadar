@@ -3,7 +3,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import date, timedelta
 
-from radar import demo
+from radar.market import demo
 from radar.strategy import analyze, study
 
 

@@ -6,7 +6,8 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from radar import assessment64, core, feeds, history64, runtime60, transport29
+from radar import assessment64, core, history64, runtime60, transport29
+from radar.market import quotes as feeds
 from tests.unit.test_comparison64 import one_day
 
 

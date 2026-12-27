@@ -7,7 +7,7 @@ from threading import Event
 from unittest.mock import patch
 
 from radar import decision_protocol, model29, paper50, pilot50, report50, scout50
-from radar.market50 import dump, stamp
+from radar.market.snapshots import dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 
 

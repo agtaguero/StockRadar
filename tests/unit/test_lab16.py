@@ -9,7 +9,8 @@ import zipfile
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, demo, lab16, maintenance, paper16, screen15, service16
+from radar import core, lab16, paper16, screen15, service16
+from radar.market import demo, maintenance
 
 
 class Lab(unittest.TestCase):

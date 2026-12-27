@@ -3,7 +3,9 @@
 from datetime import datetime
 from math import sin
 
-from . import demo, learning47, session47
+from radar.market import demo
+
+from . import learning47, session47
 
 
 def _row(code, name, rows, i, clock):

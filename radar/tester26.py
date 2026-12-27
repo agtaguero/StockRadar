@@ -8,9 +8,10 @@ from datetime import date
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.timing import now
+from radar.market import execution as execution16
+from radar.market.bar_inputs import calendar
 
-from . import execution16, formula26, lab16, rules21, sim26
-from .bar_inputs import calendar
+from . import formula26, lab16, rules21, sim26
 
 JOB = "tester26"
 JOBS = {JOB}

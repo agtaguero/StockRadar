@@ -7,7 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import events29, news29
+from radar.market import cninfo as news29
+from radar.market import event_review as events29
 
 
 class Analysis(unittest.TestCase):

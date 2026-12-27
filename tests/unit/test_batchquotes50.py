@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import store
 from radar.base import database as sql41
+from radar.market import store
 from tests.unit.test_store import tick
 
 

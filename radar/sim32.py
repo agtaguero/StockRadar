@@ -8,20 +8,14 @@ from pathlib import Path
 
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
+from radar.market import bar_versions as bars32
+from radar.market import corporate_actions as rights33
+from radar.market import demo
+from radar.market import disclosures as history30
+from radar.market import security_status as facts41
+from radar.market import universe_versions as pool32
 
-from . import (
-    bars32,
-    demo,
-    facts41,
-    formula26,
-    history30,
-    indicators26,
-    pool32,
-    portfolio16,
-    rights33,
-    signals16,
-    sim30,
-)
+from . import formula26, indicators26, portfolio16, signals16, sim30
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000

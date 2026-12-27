@@ -9,10 +9,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import bar_inputs, bars32, demo, formula26, history30, joint30, maintenance
+from radar import formula26, joint30
 from radar.base import timing
 from radar.core import Core
-from radar.store import Store
+from radar.market import bar_inputs, demo, maintenance
+from radar.market import bar_versions as bars32
+from radar.market import disclosures as history30
+from radar.market.store import Store
 
 CODE = "600519"
 INDEX = "sh000300"
@@ -51,7 +54,7 @@ class Versions(unittest.TestCase):
         self.home = Path(tmp.name)
         self.path = self.home / "live.sqlite3"
         (self.home / "mode").write_text("live")
-        blocked = patch("radar.feeds.urlopen", side_effect=AssertionError("测试不应联网"))
+        blocked = patch("radar.market.quotes.urlopen", side_effect=AssertionError("测试不应联网"))
         self.network = blocked.start()
         self.addCleanup(blocked.stop)
         mocked = patch.object(timing, "now", return_value=CLOCK)

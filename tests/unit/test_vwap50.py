@@ -3,16 +3,10 @@
 import unittest
 from datetime import timedelta
 
-from radar import (
-    decision_protocol,
-    market50,
-    paper50,
-    pilot50,
-    proof50,
-    quote_decoders,
-    session47,
-    volume50,
-)
+from radar import decision_protocol, paper50, pilot50, proof50, session47
+from radar.market import quote_decoders
+from radar.market import snapshots as market50
+from radar.market import volume_units as volume50
 from tests.unit.test_cloud50 import FIRST, accept, at, decision, quote
 from tests.unit.test_tradeunits50 import tencent
 

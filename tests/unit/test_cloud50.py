@@ -18,19 +18,19 @@ from radar import (
     cloud_results,
     core,
     decision_protocol,
-    feeds,
-    market50,
     model29,
     paper50,
     pilot50,
-    research50,
     scout50,
     screen_inputs,
     transport29,
 )
 from radar.base import timing
 from radar.base import usage as usage50
-from radar.market50 import INDEX, dump, stamp
+from radar.market import inputs as research50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
+from radar.market.snapshots import INDEX, dump, stamp
 
 SYMBOLS = [f"{n:06d}" for n in range(1, 4000)] + [str(n) for n in range(600000, 601211)]
 FIRST, LAST = SYMBOLS[0], SYMBOLS[-1]
@@ -703,7 +703,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.b.errors, [])
 
     def test_public_funds_are_dated_and_exclude_hand_entries(self):
-        from radar import funds28
+        from radar.market import capital_flows as funds28
         from tests.unit.test_daily50 import flow
 
         day = "2026-12-11"

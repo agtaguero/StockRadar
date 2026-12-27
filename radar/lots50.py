@@ -2,7 +2,7 @@
 
 from collections import deque
 
-from . import execution16
+from radar.market import execution as execution16
 
 EXCEEDS = "追加预算超过单股剩余额度"
 UNAVAILABLE = "T+1 可卖股数不足"

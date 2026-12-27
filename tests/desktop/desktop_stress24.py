@@ -100,8 +100,8 @@ SCRIPT = r"""
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
     ):
         os.environ.update(XDG_CONFIG_HOME=folder, XDG_CACHE_HOME=folder, XDG_DATA_HOME=folder)
         app = QApplication([])

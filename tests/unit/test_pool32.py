@@ -10,9 +10,11 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import demo, joint30, pool32, rules21
+from radar import joint30, rules21
 from radar.base import timing
 from radar.core import Core
+from radar.market import demo
+from radar.market import universe_versions as pool32
 
 DAY = "2025-12-15"
 CLOSE = datetime.fromisoformat(DAY + " 15:00:00")
@@ -26,7 +28,7 @@ class Membership(TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
         (self.home / "mode").write_text("live")
-        blocked = patch("radar.feeds.urlopen", side_effect=AssertionError("应只读本地"))
+        blocked = patch("radar.market.quotes.urlopen", side_effect=AssertionError("应只读本地"))
         self.addCleanup(blocked.stop)
         self.network = blocked.start()
         clock = patch.object(timing, "now", return_value=CLOSE)

@@ -32,13 +32,8 @@ from radar import (
     cloud50,
     core,
     daily50,
-    feeds,
-    flow50,
-    listings50,
-    market50,
     model29,
     picklesson50,
-    research50,
     scout50,
     transport29,
     vault41,
@@ -49,6 +44,11 @@ from radar import (
 from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import flow_evidence as flow50
+from radar.market import inputs as research50
+from radar.market import listings as listings50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
 from tests.support.opening_samples461 import wire
 from tests.unit.test_cloud50 import SECRET, SYMBOLS, at, frame

@@ -6,9 +6,11 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import center17, core, desktop_window, feeds, web_bridge, work50
+from radar import core, desktop_window, web_bridge, work50
 from radar.base import timing
-from radar.market50 import dump
+from radar.market import data_center as center17
+from radar.market import quotes as feeds
+from radar.market.snapshots import dump
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import D, quote, snapshot

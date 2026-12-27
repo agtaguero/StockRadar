@@ -8,10 +8,11 @@ from statistics import stdev
 
 from radar.base import price_rules
 from radar.base import sessions as trading
+from radar.market import execution as execution16
+from radar.market.bar_inputs import valid_bar
+from radar.market.execution import amount_fen as _fen
 
-from . import execution16, multi15
-from .bar_inputs import valid_bar
-from .execution16 import amount_fen as _fen
+from . import multi15
 
 _INDEX = "sh000300"
 _YEAR = 250

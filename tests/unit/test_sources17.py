@@ -9,8 +9,10 @@ from datetime import datetime
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from radar import crosscheck, feeds, sources17
 from radar.base import timing
+from radar.market import crosscheck
+from radar.market import feed_policy as sources17
+from radar.market import quotes as feeds
 
 CLOCK = datetime(2026, 12, 12, 9)
 STAMP = int(datetime(2026, 12, 11, 15, 1, tzinfo=timing.CST).timestamp())
@@ -174,7 +176,7 @@ class ThirdSource(unittest.TestCase):
     def test_cert_error_and_rate_limit(self, opening):
         error = HTTPError("https://example.com", 429, "限流", {"Retry-After": "120"}, None)
         opening.side_effect = [URLError(ssl.SSLCertVerificationError("无效")), io.BytesIO(b""), error]
-        with patch("radar.sources17.time.monotonic", return_value=100) as ticks:
+        with patch("radar.market.feed_policy.time.monotonic", return_value=100) as ticks:
             report = crosscheck.diagnose()
             self.assertIn("HTTPS 证书验证失败", report)
             self.assertIn("无法判断一致性", report)

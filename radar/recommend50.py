@@ -5,9 +5,10 @@ from collections import Counter
 from datetime import date
 
 from radar.base import price_rules
+from radar.market import snapshots as market50
+from radar.market import watchlist_quality as quality30
+from radar.market.inputs import number
 
-from . import market50, quality30
-from .research50 import number
 from .screen_inputs import features
 
 VERSION = 2

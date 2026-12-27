@@ -6,8 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import book54, core, learning47, point52, research52
+from radar import book54, core, learning47, research52
 from radar import learning57 as ml
+from radar.market import dataset as point52
 
 
 def toy(day, j, *, change=1, medium=2):

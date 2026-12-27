@@ -10,7 +10,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar import calendar31 as cal
-from radar import core, demo, flowfeeds28, history_versions, service27, statements28
+from radar import core, service27
+from radar.market import demo, history_versions
+from radar.market import flow_reports as flowfeeds28
+from radar.market import statements as statements28
 
 A, B, C = "000001", "000002", "300308"
 DAYS = ["2025-10-09", "2025-10-10", "2025-10-13", "2025-10-14", "2025-10-15"]

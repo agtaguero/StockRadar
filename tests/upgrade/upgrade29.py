@@ -326,7 +326,9 @@ def use_core(version, prepare):
         if prepare:
             maintenance.create_backup(home, "demo")
         else:
-            from radar import bars32, pool32, schedule31
+            from radar.market import bar_versions as bars32
+            from radar.market import refresh_schedule as schedule31
+            from radar.market import universe_versions as pool32
 
             db = core.db.connection
             pool = pool32.request(core, "pool32", dict(day="2025-12-15", pool="watch"))
@@ -367,14 +369,17 @@ def use_core(version, prepare):
 
                 study22.report(db, 1)
             if version >= (2, 7):
-                from radar import alerts26, archive25, tester26
+                from radar import alerts26, tester26
+                from radar.market import minute_archive as archive25
 
                 panel = alerts26.panel(core)
                 check(panel["rows"] and panel["rules"], "无法读取策略或提醒")
                 check(archive25.minutes(core, dict(code="600519"))["count"] == 240, "无法读取分钟归档")
                 tester26.report(db, 1)
             if version >= (3, 0):
-                from radar import center17, joint30, refresh30
+                from radar import joint30
+                from radar.market import data_center as center17
+                from radar.market import watchlist_refresh as refresh30
 
                 check(center17.read(db, "auto17") is True, "旧版日线维护开关有变")
                 _, run = refresh30._history(db, 1)

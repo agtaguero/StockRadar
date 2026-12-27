@@ -4,7 +4,7 @@ import unittest
 from datetime import timedelta
 
 from radar import book54, engine39, ledger37, lots50, paper16, paper50, session47
-from radar.store import Store
+from radar.market.store import Store
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_lab39 as minutes
 from tests.unit import test_quant47 as local

@@ -4,7 +4,10 @@ import json
 import math
 import re
 
-from . import finance28, formula26, funds28, rules21, signals16
+from radar.market import capital_flows as funds28
+from radar.market import fundamentals as finance28
+
+from . import formula26, rules21, signals16
 from .parse29 import EXTRA, FUNDS, parse
 
 OPERATIONS = {"language29", "parseLanguage29", "modelLanguage29", "pageLanguage29"}

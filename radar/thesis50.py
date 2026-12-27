@@ -3,10 +3,10 @@
 from datetime import datetime
 
 from radar.base import price_rules
+from radar.market.snapshots import asof, stamp, stock
 
 from . import proof50
 from .liveflow50 import SKEW
-from .market50 import asof, stamp, stock
 
 UNITS = {
     "heldPeak": "持仓采样高点（元）",

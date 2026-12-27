@@ -10,8 +10,8 @@ from math import floor, fsum
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK as _STOCK
 from radar.base.timing import STALE, UNDATED
-
-from . import mood, sectors
+from radar.market import breadth as mood
+from radar.market import sector_rotation as sectors
 
 _CST = timezone(timedelta(hours=8))
 _BENCHMARK = "sh000300"

@@ -3,6 +3,8 @@
 from datetime import timedelta
 
 from radar.base import usage as usage50
+from radar.market import snapshots as market50
+from radar.market.snapshots import INDEX, dump, stamp
 
 from . import (
     cloud_policy,
@@ -10,14 +12,12 @@ from . import (
     decision_protocol,
     levels50,
     liveflow50,
-    market50,
     modelprofile50,
     paper50,
     pilot50,
     scout50,
     session47,
 )
-from .market50 import INDEX, dump, stamp
 
 LIST, MARKET, INPUTS, SERIES, TICK, CALL = (
     "cloudList50",

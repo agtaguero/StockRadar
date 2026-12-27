@@ -8,9 +8,11 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from radar import calendar17, collector41, core, quality, sentinel34, service17
+from radar import collector41, core, sentinel34, service17
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
+from radar.market import bar_quality as quality
+from radar.market import calendar_updates as calendar17
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 

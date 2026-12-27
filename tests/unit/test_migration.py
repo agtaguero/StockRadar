@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from radar.base import database as sql41
-from radar.store import Store
+from radar.market.store import Store
 
 LEGACY_SCHEMA = """
 CREATE TABLE bars (

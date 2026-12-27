@@ -9,9 +9,9 @@ from array import array
 from collections import Counter
 
 from radar.base import price_rules
-
-from . import market50, rights42
-from .bar_inputs import valid_bar
+from radar.market import reference_adjustments as rights42
+from radar.market import snapshots as market50
+from radar.market.bar_inputs import valid_bar
 
 # The base sample predates every reconstructed signal allowed to use this
 # estimate. Only these aggregate statistics ship. See docs/checks-6.6.md.

@@ -9,8 +9,14 @@ from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import STOCK
+from radar.market import bar_quality as quality
+from radar.market import calendar_updates as calendar17
+from radar.market import chart_adjustments as adjust17
+from radar.market import crosscheck
+from radar.market import data_center as center17
+from radar.market import feed_policy as sources17
 
-from . import adjust17, calendar17, center17, crosscheck, quality, routes66, safety41, sources17
+from . import routes66, safety41
 
 # Not an operation. Only the poll below may start this quiet lookup.
 AUTO_CALENDAR = "calendarAuto"

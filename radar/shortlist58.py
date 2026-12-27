@@ -5,7 +5,10 @@ import json
 import zlib
 from collections import Counter
 
-from . import market50, recommend50, research50
+from radar.market import inputs as research50
+from radar.market import snapshots as market50
+
+from . import recommend50
 
 PAGE = 15
 MAX_BYTES = 16 * 1024 * 1024

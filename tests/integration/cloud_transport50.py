@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from radar import decision_protocol, model29, paper50, pilot50, scout50, transport29
-from radar.market50 import dump
+from radar.market.snapshots import dump
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 
 HOST = "127.0.0.1"

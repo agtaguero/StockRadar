@@ -8,10 +8,16 @@ from radar.base import database as sql41
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
+from radar.market import close_series as observations50
+from radar.market import execution as execution16
+from radar.market import feed_policy as sources17
+from radar.market import inputs as research50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
+from radar.market.bar_inputs import valid_bar
+from radar.market.snapshots import check, stamp, stock
 
-from . import basket50, execution16, feeds, market50, observations50, replay23, research50, sources17
-from .bar_inputs import valid_bar
-from .market50 import check, stamp, stock
+from . import basket50, replay23
 from .replay23 import NoWindow
 
 JOB = "practice50"

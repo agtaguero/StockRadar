@@ -3,9 +3,9 @@
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import calendar17
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import calendar_updates as calendar17
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
@@ -21,7 +21,7 @@ with (
         "_fetch",
         side_effect=[INDEX, ARTICLE.replace("上证公告", "变更编号"), INDEX, ARTICLE],
     ) as fetch,
-    patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as net,
+    patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as net,
 ):
     run(
         "holidays66",

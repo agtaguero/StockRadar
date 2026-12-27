@@ -7,8 +7,10 @@ import threading
 
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
+from radar.market import dataset as point52
+from radar.market import execution as execution16
 
-from . import blind55, execution16, log54, model29, modelprofile50, point52, strategy54, trial55
+from . import blind55, log54, model29, modelprofile50, strategy54, trial55
 
 PREVIEW = "historyPreview55"
 JOB = "historyRun55"

@@ -5,8 +5,9 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import core, demo, forward_records
+from radar import core, forward_records
 from radar import forward36 as f
+from radar.market import demo
 
 C = "600036"
 T = datetime(2026, 11, 2, 15, 5)

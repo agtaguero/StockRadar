@@ -6,8 +6,9 @@ import time
 from datetime import datetime
 from functools import partial
 
+from radar.market.snapshots import dump, stamp
+
 from . import batchtrial50, decision_protocol, modelprofile50, paper50, pilot50, scout50
-from .market50 import dump, stamp
 
 JOB = "trialCloud50"
 PREVIEW = "previewTrial50"

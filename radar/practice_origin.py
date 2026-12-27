@@ -4,8 +4,9 @@ from datetime import date, datetime
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-
-from . import market50, observations50, research50
+from radar.market import close_series as observations50
+from radar.market import inputs as research50
+from radar.market import snapshots as market50
 
 HORIZONS = ("short", "swing", "long")
 KEYS = {"day", "revision", "kind"}

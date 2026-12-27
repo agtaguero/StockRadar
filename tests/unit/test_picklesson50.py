@@ -6,7 +6,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import audit50, example50, feeds, model29, picklesson50, transport29
+from radar import audit50, example50, model29, picklesson50, transport29
+from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import PRIVATE, Controlled
 
 

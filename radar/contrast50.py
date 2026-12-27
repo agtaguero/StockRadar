@@ -10,10 +10,11 @@ from datetime import datetime
 from math import fsum
 
 from radar.base import price_rules, timing
+from radar.market import snapshots as market50
+from radar.market.inputs import obj
+from radar.market.snapshots import check, dump
 
-from . import market50, screen_inputs, session47
-from .market50 import check, dump
-from .research50 import obj
+from . import screen_inputs, session47
 
 RULE = (
     "每天只取首次完整的全市场初选，按各股输入报价至当日收盘的涨跌幅等权计算。"

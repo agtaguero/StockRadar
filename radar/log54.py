@@ -10,8 +10,9 @@ from datetime import date, timedelta
 
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import alert_records
 
-from . import alert_records, book54, strategy54
+from . import book54, strategy54
 
 OPERATIONS = {"runs54", "inspectRun54", "follow54", "stopFollow54"}
 LIMIT = 24 * 1024 * 1024

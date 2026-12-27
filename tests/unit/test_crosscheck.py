@@ -6,7 +6,8 @@ from datetime import datetime
 from unittest.mock import call, patch
 from urllib.error import HTTPError
 
-from radar import crosscheck, feeds
+from radar.market import crosscheck
+from radar.market import quotes as feeds
 
 
 def tencent(symbol="sh600519", stamp="2026-12-11 15:00:00", price="10", volume="25"):
@@ -105,7 +106,7 @@ class ManualCheck(OfflineFeeds):
             self.assertEqual(crosscheck.check(["600519"])["rows"][0]["status"], expected)
 
     @patch.object(feeds, "PAGE_SIZE", 1)
-    @patch("radar.feeds.time.sleep")
+    @patch("radar.market.quotes.time.sleep")
     def test_partial_failure_keeps_rows_and_does_not_cancel_next_batch(self, sleep):
         self.get.side_effect = [feeds.FeedError("离线"), sina(), tencent("sz000001"), sina("sz000001")]
         result = crosscheck.check(["600519", "000001"])
@@ -163,7 +164,7 @@ class AutomaticFailover(OfflineFeeds):
         self.assertEqual(feeds.fetch_quotes(["600519"])[0]["time"], "2026-12-14 09:26:00")
         self.get.assert_called_once()
 
-    @patch("radar.feeds.time.monotonic", return_value=500)
+    @patch("radar.market.quotes.time.monotonic", return_value=500)
     def test_short_lived_priority_change_does_not_affect_manual_check(self, monotonic):
         self.get.side_effect = [feeds.FeedError("超时"), sina(), sina(), tencent(), sina(), tencent()]
         self.assertEqual(feeds.fetch_quotes(["600519"])[0]["source"], "新浪财经")
@@ -217,7 +218,7 @@ class AutomaticFailover(OfflineFeeds):
 
 class MarketPages(unittest.TestCase):
     @patch.object(feeds, "PAGE_SIZE", 1)
-    @patch("radar.feeds.time.sleep")
+    @patch("radar.market.quotes.time.sleep")
     @patch.object(feeds, "get_text")
     def test_transient_error_resumes_on_the_same_page_once(self, get, sleep):
         def page(code):
@@ -242,7 +243,7 @@ class MarketPages(unittest.TestCase):
         self.assertIn("page=2", get.call_args_list[2].args[0])
         self.assertEqual(sleep.call_args_list, [call(0.5), call(1.5), call(0.5)])
 
-    @patch("radar.feeds.time.sleep")
+    @patch("radar.market.quotes.time.sleep")
     @patch.object(feeds, "urlopen")
     def test_error_limit_does_not_retry_rate_limits_or_denied_access(self, opening, sleep):
         for status, attempts in ((403, 1), (429, 1), (408, 2), (503, 2)):

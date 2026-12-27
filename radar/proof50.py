@@ -11,7 +11,9 @@ import unicodedata
 from decimal import Decimal
 from statistics import median
 
-from . import depth50, research50
+from radar.market import inputs as research50
+
+from . import depth50
 
 # The original unit of each field remains authoritative even when a label is abbreviated.
 DATES = {

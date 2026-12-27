@@ -12,7 +12,10 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from . import indicators26, point52, rights33
+from radar.market import corporate_actions as rights33
+from radar.market import dataset as point52
+
+from . import indicators26
 
 VERSION = "5.3.0"
 # title, unit, group, minimum uninterrupted bar count, explanation

@@ -4,14 +4,15 @@ import threading
 import time
 from datetime import datetime
 
-from radar import alerts26, feeds, opening461, paper16, plan19, watch18
+from radar import alerts26, paper16, plan19, watch18
 from radar.base import error_log as errorlog
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES, STOCK, UNIVERSE
 from radar.base.timing import CLOSED, phase
-
-from . import trading_events
+from radar.market import opening as opening461
+from radar.market import quotes as feeds
+from radar.market import trading_events
 
 
 def active_codes(listing, tracked, config, excluded):

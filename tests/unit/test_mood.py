@@ -3,8 +3,8 @@ import unittest
 from copy import deepcopy
 from unittest.mock import Mock
 
-from radar import demo
-from radar.mood import summarize
+from radar.market import demo
+from radar.market.breadth import summarize
 
 
 def quote(code="600000", price=10, prev=10, **overrides):

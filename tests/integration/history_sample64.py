@@ -12,8 +12,11 @@ from datetime import date
 from pathlib import Path
 from threading import Event
 
-from radar import evidence64, execution16, market50, rights33, tape64
+from radar import evidence64, tape64
 from radar.base import sessions as trading
+from radar.market import corporate_actions as rights33
+from radar.market import execution as execution16
+from radar.market import snapshots as market50
 
 DIGESTS = {
     "daily": "2cb5bdafc18f7c690e1fdb1bcfcf4d342a6dbc73d5c42df64dd21e2ad5f4a363",

@@ -9,18 +9,13 @@ from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES
 from radar.base.timing import now
+from radar.market import bar_quality as quality
+from radar.market import feed_health as health25
+from radar.market import maintenance
+from radar.market import overview as panorama
+from radar.market import sector_rotation as sectors
 
-from . import (
-    archive,
-    collector41,
-    health25,
-    maintenance,
-    panorama,
-    quality,
-    sectors,
-    sentinel34,
-    workspace_jobs,
-)
+from . import archive, collector41, sentinel34, workspace_jobs
 from .service16 import Service
 from .workbench15 import Workbench
 

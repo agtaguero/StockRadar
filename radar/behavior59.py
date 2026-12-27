@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 from radar.base import database as sql41
 from radar.base import sessions as trading
+from radar.market import dataset as point52
+from radar.market import inputs as research50
 
 from . import (
     attribution20,
@@ -16,10 +18,8 @@ from . import (
     ledger47,
     log54,
     paper16,
-    point52,
     profile40,
     quant47,
-    research50,
 )
 
 SOURCES = {

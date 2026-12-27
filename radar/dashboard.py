@@ -3,9 +3,9 @@
 from radar.base.quote_fields import tick_bar
 from radar.base.symbols import INDICES
 from radar.base.timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, phase, quality
+from radar.market.sector_rotation import classify
 
 from . import archive, cockpit35, forward_records, multi15, strategy, watch18
-from .sectors import classify
 
 
 def quote_labels(quotes, clock, mode):

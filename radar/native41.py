@@ -20,9 +20,9 @@ from PySide6.QtWidgets import (
 from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import timing
+from radar.market import backup_media
 
 from . import (
-    backup_media,
     cockpit35,
     collector41,
     companion51,

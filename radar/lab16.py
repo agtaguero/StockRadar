@@ -17,8 +17,9 @@ from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
 from radar.base.timing import now
+from radar.market import execution as execution16
 
-from . import execution16, multi15, portfolio16, signals16
+from . import multi15, portfolio16, signals16
 from .strategy import _excluded
 
 VERSION = "sr-1.6"

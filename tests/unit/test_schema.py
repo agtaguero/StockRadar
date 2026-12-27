@@ -14,11 +14,12 @@ from threading import Barrier
 from unittest.mock import patch
 
 import radar
-from radar import backup_media, collector41, core, demo, maintenance, portable41, sentinel34, vault41
+from radar import collector41, core, portable41, sentinel34, vault41
 from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import schema
-from radar.store import Store
+from radar.market import backup_media, demo, maintenance
+from radar.market.store import Store
 
 
 def _crash_before_commit(home, proof):

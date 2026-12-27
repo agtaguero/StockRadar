@@ -14,7 +14,7 @@ from radar import (
     pilot50,
     report50,
 )
-from radar.market50 import dump, stamp
+from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, packet, quote
 

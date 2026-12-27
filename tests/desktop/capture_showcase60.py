@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import feeds, transport29
+from radar import transport29
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import offline_libraries, run
 
 STEPS = r"""

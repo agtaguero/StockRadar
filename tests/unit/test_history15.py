@@ -3,8 +3,9 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from radar import demo, multi15
+from radar import multi15
 from radar.history15 import research
+from radar.market import demo
 
 
 class SameStrategyHistory(unittest.TestCase):

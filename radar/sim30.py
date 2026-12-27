@@ -9,8 +9,10 @@ from pathlib import Path
 
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
+from radar.market import demo
+from radar.market import disclosures as history30
 
-from . import demo, formula26, history30, lab16, portfolio16, range31, rules21, signals16
+from . import formula26, lab16, portfolio16, range31, rules21, signals16
 from .metric_catalog import BACKTEST_METRICS as METRICS
 
 BLOCK_SIZE = 32

@@ -6,9 +6,11 @@ from collections import defaultdict
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.timing import now
+from radar.market import demo
+from radar.market import feed_policy as sources17
+from radar.market.store import _dump, _time
 
-from . import demo, factors15, lifecycle, multi15, sources17
-from .store import _dump, _time
+from . import factors15, lifecycle, multi15
 
 _MATCH = "条件满足"
 _RISK = "风险升高"

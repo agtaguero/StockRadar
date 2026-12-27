@@ -5,7 +5,7 @@ import unittest
 from datetime import timedelta
 
 from radar import feedback50, paper50, pilot50
-from radar.market50 import INDEX, dump, stamp
+from radar.market.snapshots import INDEX, dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SYMBOLS, accept, at, decision, packet, quote
 
 

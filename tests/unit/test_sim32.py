@@ -7,20 +7,15 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import (
-    bars32,
-    core,
-    demo,
-    execution16,
-    finance28,
-    flowfeeds28,
-    formula26,
-    funds28,
-    pool32,
-    replay32,
-    sim32,
-    statements28,
-)
+from radar import core, formula26, replay32, sim32
+from radar.market import bar_versions as bars32
+from radar.market import capital_flows as funds28
+from radar.market import demo
+from radar.market import execution as execution16
+from radar.market import flow_reports as flowfeeds28
+from radar.market import fundamentals as finance28
+from radar.market import statements as statements28
+from radar.market import universe_versions as pool32
 
 A, B = "000001", "000063"
 INDEX = "sh000300"

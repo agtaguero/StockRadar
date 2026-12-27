@@ -6,8 +6,10 @@ from threading import Event, Lock
 from unittest.mock import patch
 from urllib.error import URLError
 
-from radar import feeds, market50, sources17
 from radar.base import timing
+from radar.market import feed_policy as sources17
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
 from tests.unit.test_cloud50 import SYMBOLS, at, directory, quote
 
 

@@ -14,26 +14,19 @@ from radar import (
     calendar38,
     cloud50,
     companion51,
-    feeds,
     fileops66,
     filepicker66,
     frames50,
     job_results,
     library_actions,
     native41,
-    notice50,
-    opening461,
     plan19,
-    pool32,
-    press50,
     quant47,
     quote_jobs,
     ratings50,
     routes66,
     runtime60,
     safety41,
-    scanner,
-    schedule31,
     service16,
     service17,
     service18,
@@ -53,6 +46,13 @@ from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES, UNIVERSE
 from radar.base.timing import CLOSED, LIVE, CloseSchedule, confirmed, now, phase
 from radar.core import Core
+from radar.market import announcements as notice50
+from radar.market import articles as press50
+from radar.market import market_scan as scanner
+from radar.market import opening as opening461
+from radar.market import quotes as feeds
+from radar.market import refresh_schedule as schedule31
+from radar.market import universe_versions as pool32
 from radar.services import OPERATIONS, DesktopServices
 
 

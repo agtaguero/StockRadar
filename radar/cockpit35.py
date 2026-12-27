@@ -6,9 +6,9 @@ import re
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
+from radar.market.breadth import breadth as market
 
 from . import attribution20, calendar38, plan19, risk19
-from .mood import breadth as market
 
 OPERATIONS = {"cockpit35", "pref35", "note35"}
 PINS = ["star", "focus34", "plan19", "review20"]

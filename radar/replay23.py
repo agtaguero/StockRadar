@@ -7,8 +7,10 @@ from random import SystemRandom
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
+from radar.market import demo
+from radar.market import execution as execution16
 
-from . import basket50, demo, execution16, lessons50, paper16, practice_origin, risk19
+from . import basket50, lessons50, paper16, practice_origin, risk19
 
 _WARMUP = 60
 _PAGE = 30

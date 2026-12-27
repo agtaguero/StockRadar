@@ -8,8 +8,13 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import demo, finance28, flowfeeds28, funds28, history30, history_versions, statements28
 from radar.base import timing
+from radar.market import capital_flows as funds28
+from radar.market import demo, history_versions
+from radar.market import disclosures as history30
+from radar.market import flow_reports as flowfeeds28
+from radar.market import fundamentals as finance28
+from radar.market import statements as statements28
 
 CODE = "600519"
 OTHER = "000001"
@@ -43,7 +48,7 @@ class Archive(unittest.TestCase):
         clock = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 18))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
-        offline = patch("radar.feeds.urlopen", side_effect=AssertionError("network"))
+        offline = patch("radar.market.quotes.urlopen", side_effect=AssertionError("network"))
         offline.start()
         self.addCleanup(offline.stop)
 

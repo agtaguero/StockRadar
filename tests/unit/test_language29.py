@@ -5,8 +5,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from radar import finance28, formula26, funds28, language29, rules21
+from radar import formula26, language29, rules21
 from radar.core import Core
+from radar.market import capital_flows as funds28
+from radar.market import fundamentals as finance28
 from radar.parse29 import parse
 
 

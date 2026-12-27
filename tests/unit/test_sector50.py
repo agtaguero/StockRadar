@@ -5,7 +5,10 @@ import statistics
 import unittest
 from datetime import timedelta
 
-from radar import listings50, market50, sector50, workspace_jobs
+from radar import workspace_jobs
+from radar.market import industry_groups as sector50
+from radar.market import listings as listings50
+from radar.market import snapshots as market50
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, quote, snapshot
 

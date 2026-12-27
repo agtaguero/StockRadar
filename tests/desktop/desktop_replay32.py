@@ -6,8 +6,9 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import pool32, replay32
+from radar import replay32
 from radar.core import Core
+from radar.market import universe_versions as pool32
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -180,12 +181,12 @@ def snapshots_with_gap(db, mode, pool, days, *args, **kwargs):
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch("radar.pool32.snapshots_db", snapshots_with_gap),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector,
-        patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
-        patch("radar.flowfeeds28.urlopen", side_effect=AssertionError("network")) as flow,
-        patch("radar.statements28._read", side_effect=AssertionError("network")) as finance,
+        patch("radar.market.universe_versions.snapshots_db", snapshots_with_gap),
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
+        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch("radar.market.flow_reports.urlopen", side_effect=AssertionError("network")) as flow,
+        patch("radar.market.statements._read", side_effect=AssertionError("network")) as finance,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

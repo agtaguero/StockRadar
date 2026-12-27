@@ -2,8 +2,10 @@
 
 from statistics import median
 
-from . import pilot50, sector50
-from .market50 import dump
+from radar.market import industry_groups as sector50
+from radar.market.snapshots import dump
+
+from . import pilot50
 
 SIZE = 5300
 DAY = "2026-12-14"

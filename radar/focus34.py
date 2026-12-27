@@ -9,8 +9,11 @@ from radar.base import database as sql41
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
+from radar.market import feed_policy as sources17
+from radar.market import quote_gaps as gaps43
+from radar.market import store
 
-from . import delivery43, gaps43, quality44, sources17, store, watch18
+from . import delivery43, quality44, watch18
 from . import sentinel34 as worker
 
 JOB = "tryChannel34"

@@ -5,17 +5,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import (
-    analysis662,
-    audit50,
-    formula26,
-    market50,
-    material662,
-    paper50,
-    protocol662,
-    research50,
-    rules21,
-)
+from radar.market import inputs as research50
+from radar.market import snapshots as market50
+
+from . import analysis662, audit50, formula26, material662, paper50, protocol662, rules21
 
 _STEPS = (3, 5, 8)
 _FINANCE = {

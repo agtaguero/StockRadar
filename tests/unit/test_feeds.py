@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import feeds
+from radar.market import quotes as feeds
 
 
 def tencent(symbol="sh600519", price="10", amount="10/18/18012"):
@@ -34,7 +34,7 @@ class FeedTests(unittest.TestCase):
         self.addCleanup(clock.stop)
         clock.start()
 
-    @patch("radar.feeds.urlopen")
+    @patch("radar.market.quotes.urlopen")
     def test_gbk_quotes_and_units(self, opening):
         text = tencent() + tencent("bj920000", amount="") + tencent("sz000001")
         opening.return_value = io.BytesIO(text.encode("gb18030"))
@@ -48,7 +48,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(opening.call_args.args[0].full_url,
                          "https://qt.gtimg.cn/q=sz000001,sh600519,bj920000")
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_fallback_only_for_missing_and_invalid(self, get):
         get.side_effect = [tencent("sz000001") + tencent("sh000001", price="NaN"),
                            sina("sh000001") + sina("sz399006") + sina("sh600519")]
@@ -58,14 +58,14 @@ class FeedTests(unittest.TestCase):
         self.assertEqual([q["volume"] for q in rows], [1800, 1800, 18])
         self.assertEqual(rows[-1]["source"], "新浪财经")
 
-    @patch("radar.feeds.urlopen", side_effect=FileNotFoundError(2, "No such file or directory"))
+    @patch("radar.market.quotes.urlopen", side_effect=FileNotFoundError(2, "No such file or directory"))
     def test_missing_https_file_reports_local_problem(self, opening):
         with self.assertRaisesRegex(feeds.FeedError, "程序安装和证书配置") as caught:
             feeds.fetch_quotes(["600519"])
         self.assertNotIn("停牌", str(caught.exception))
         self.assertEqual(opening.call_count, 2)
 
-    @patch("radar.feeds.urlopen", side_effect=TimeoutError("超时"))
+    @patch("radar.market.quotes.urlopen", side_effect=TimeoutError("超时"))
     def test_network_error_is_explicit(self, opening):
         self.assertEqual(feeds.fetch_quotes([]), [])
         for bad in ("600519&x=2", "sh000002", "bad", "001"):
@@ -76,7 +76,7 @@ class FeedTests(unittest.TestCase):
             feeds.fetch_quotes(["600519"])
         self.assertEqual(opening.call_count, 2)
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_unusable_records_are_not_synthesized(self, get):
         get.side_effect = [tencent().replace("20260327", "20260230"), sina("sh600519").replace("180.3", "1e200")]
         with self.assertRaises(feeds.FeedError):
@@ -85,7 +85,7 @@ class FeedTests(unittest.TestCase):
             feeds.fetch_history("600519", True)
         self.assertEqual(get.call_count, 2)
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_raw_daily_bars_in_order(self, get):
         rows = [["2026-03-27", "9.9", "10", "11", "9", "18.000"],
                 ["2026-03-26", "9", "9.8", "10", "8", "21"]]
@@ -98,7 +98,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(bars[1], dict(date="2026-03-27", open=9.9, close=10,
                                        high=11, low=9, volume=1800))
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_no_adjusted_substitution(self, get):
         rows = [["2026-03-27", "9", "9", "9", "9", "18"]]
         adjusted = json.dumps({"data": {"sh600519": {"qfqday": rows}}})
@@ -110,7 +110,7 @@ class FeedTests(unittest.TestCase):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_history("600519")
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_intraday_cumulative_volume(self, get):
         ticks = ["0930 9.9 2 1980", "0931 10 6 5980", "0931 10.1 7 7000"]
         get.return_value = json.dumps({"data": {"sh600519": {"data": {"data": ticks}}}})
@@ -126,9 +126,9 @@ class FeedTests(unittest.TestCase):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_intraday("600519")
 
-    @patch("radar.feeds.PAGE_SIZE", 2)
-    @patch("radar.feeds.time.sleep")
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.PAGE_SIZE", 2)
+    @patch("radar.market.quotes.time.sleep")
+    @patch("radar.market.quotes.get_text")
     def test_market_stream_keeps_dates_unknown(self, get, sleep):
         get.side_effect = [json.dumps([market("600001"), market("600002")]),
                            json.dumps([market("600002"), market("600003")]), "[]"]
@@ -142,9 +142,9 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(list(pages), [])
         sleep.assert_called()
 
-    @patch("radar.feeds.PAGE_SIZE", 1)
-    @patch("radar.feeds.time.sleep")
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.PAGE_SIZE", 1)
+    @patch("radar.market.quotes.time.sleep")
+    @patch("radar.market.quotes.get_text")
     def test_repeated_page_fails_instead_of_looping(self, get, sleep):
         get.return_value = json.dumps([market("600519")])
         pages = feeds.iter_market()

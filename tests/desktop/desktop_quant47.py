@@ -6,8 +6,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import core, demo, feeds, replay47, web_bridge
+from radar import core, replay47, web_bridge
 from radar.base import timing
+from radar.market import demo
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 
 clock = datetime(2025, 12, 11, 9, 31)

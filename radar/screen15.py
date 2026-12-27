@@ -9,8 +9,10 @@ from pathlib import Path
 from radar.base import database as sqlite3
 from radar.base import timing
 from radar.base.timing import STALE, UNDATED, quality
+from radar.market import market_scan as scanner
+from radar.market import overview as panorama
 
-from . import factors15, forward_records, journal15, multi15, panorama, scanner
+from . import factors15, forward_records, journal15, multi15
 
 _STATUS = ("条件满足", "等待确认", "持续观察", "风险升高", "数据不足")
 _PAGE = 24

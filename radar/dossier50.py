@@ -8,29 +8,23 @@ from queue import SimpleQueue
 from urllib.parse import urlencode
 
 from radar.base import price_rules, timing
+from radar.market import announcements as notice50
+from radar.market import articles as press50
+from radar.market import capital_flows as funds28
+from radar.market import demo, trading_events
+from radar.market import feed_policy as sources17
+from radar.market import flow_reports as flowfeeds28
+from radar.market import fundamentals as finance28
+from radar.market import inputs as research50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
+from radar.market import statements as statements28
+from radar.market import volume_units as volume50
+from radar.market import watchlist_quality as quality30
+from radar.market.bar_inputs import valid_bar
+from radar.market.snapshots import check, stamp
 
-from . import (
-    demo,
-    depth50,
-    evidence58,
-    feeds,
-    finance28,
-    flowfeeds28,
-    funds28,
-    liveflow50,
-    market50,
-    notice50,
-    press50,
-    quality30,
-    research50,
-    sources17,
-    statements28,
-    supplement50,
-    trading_events,
-    volume50,
-)
-from .bar_inputs import valid_bar
-from .market50 import check, stamp
+from . import depth50, evidence58, liveflow50, supplement50
 
 SECTIONS = {
     "quote": "行情与盘口",

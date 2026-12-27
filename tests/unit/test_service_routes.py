@@ -4,19 +4,10 @@ import unittest
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import (
-    adjust17,
-    center17,
-    diary20,
-    fileops66,
-    replay23,
-    rules21,
-    service17,
-    service20,
-    service24,
-    sources17,
-    stress24,
-)
+from radar import diary20, fileops66, replay23, rules21, service17, service20, service24, stress24
+from radar.market import chart_adjustments as adjust17
+from radar.market import data_center as center17
+from radar.market import feed_policy as sources17
 
 
 class ServiceRoutes(unittest.TestCase):

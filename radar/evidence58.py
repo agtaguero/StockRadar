@@ -7,8 +7,13 @@ read-only explanations never become an input to ranking or a cloud prompt.
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import market50, notice50, quality30, recommend50, value50
-from .research50 import number
+from radar.market import announcements as notice50
+from radar.market import peer_valuation as value50
+from radar.market import snapshots as market50
+from radar.market import watchlist_quality as quality30
+from radar.market.inputs import number
+
+from . import recommend50
 
 
 def _num(value, suffix="", scale=1, sign=False):

@@ -7,10 +7,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import feeds
-from radar import flowfeeds28 as source
-from radar import funds28 as funds
 from radar.core import Core
+from radar.market import capital_flows as funds
+from radar.market import flow_reports as source
+from radar.market import quotes as feeds
 
 
 class Funds(unittest.TestCase):

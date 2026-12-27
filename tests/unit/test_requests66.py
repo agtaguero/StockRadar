@@ -9,9 +9,11 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtGui import QDesktopServices
 
-from radar import notice50, press50, web_bridge
+from radar import web_bridge
 from radar.base import host as host45
 from radar.base import schema
+from radar.market import announcements as notice50
+from radar.market import articles as press50
 
 # Freeze the names and target families independently of future registry edits.
 GROUPS = {

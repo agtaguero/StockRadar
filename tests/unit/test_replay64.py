@@ -5,8 +5,10 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import execution16, market50, recommend50, replay64, tape64
+from radar import recommend50, replay64, tape64
 from radar.base import sessions as trading
+from radar.market import execution as execution16
+from radar.market import snapshots as market50
 
 CODE = "600000"
 COSTS = dict(execution16.DEFAULT_COSTS)

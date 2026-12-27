@@ -105,7 +105,7 @@ def main():
     with (
         patch.object(LocalPage, "javaScriptConsoleMessage", receive),
         patch("radar.agent662.run", side_effect=delayed),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("public network")) as public,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("public network")) as public,
         patch("radar.transport29.request", side_effect=AssertionError("model network")) as model,
     ):
         run("assistant-performance", SCRIPT, offline_libraries, configure, timeout=120000)

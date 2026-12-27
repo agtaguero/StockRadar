@@ -3,8 +3,11 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
-from radar import center17, maintenance, service17, sources17
+from radar import service17
 from radar.core import Core
+from radar.market import data_center as center17
+from radar.market import feed_policy as sources17
+from radar.market import maintenance
 
 DAY = "2026-12-11"
 SAT = datetime(2026, 12, 12, 10)
@@ -36,8 +39,8 @@ class Center(unittest.TestCase):
             return center17.commit(self.core, arg) if op == "store" else None
 
         with (
-            patch("radar.feeds.fetch_history", return_value=rows) as history,
-            patch("radar.feeds.fetch_quotes", return_value=quotes),
+            patch("radar.market.quotes.fetch_history", return_value=rows) as history,
+            patch("radar.market.quotes.fetch_quotes", return_value=quotes),
         ):
             result = center17.download(
                 [CODE], set(), "watch", 150, self.core.db.history_info(), clock, token, post
@@ -85,8 +88,8 @@ class Center(unittest.TestCase):
         self.core.db.watch(CODE, "黑名单")
         self.assertEqual(center17.pool(self.core, "watch", [CODE, "000001"])[0], ["000001"])
         with (
-            patch("radar.feeds.iter_market", return_value=[[quote()]]),
-            patch("radar.feeds.fetch_history") as call,
+            patch("radar.market.quotes.iter_market", return_value=[[quote()]]),
+            patch("radar.market.quotes.fetch_history") as call,
         ):
             result = center17.download([], set(), "all", 320, {}, SAT, Mock(is_set=lambda: True), Mock())
             self.assertIn("暂停", result)

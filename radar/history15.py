@@ -5,9 +5,9 @@ from datetime import date
 from math import fsum
 
 from radar.base import sessions as trading
+from radar.market.bar_inputs import valid_bar
 
 from . import factors15, multi15
-from .bar_inputs import valid_bar
 
 _WINDOW = 60
 _PERIODS = (1, 3, 5, 10, 20)

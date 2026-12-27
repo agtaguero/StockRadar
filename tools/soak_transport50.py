@@ -23,7 +23,8 @@ from http.server import HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import audit50, decision_protocol, market50, modelprofile50, pilot50, transport29
+from radar import audit50, decision_protocol, modelprofile50, pilot50, transport29
+from radar.market import snapshots as market50
 from tests.integration.cloud_transport50 import HOST, PATH, Reply, temporary_server_cert
 from tests.unit.test_cloud50 import PRIVATE, SECRET, SYMBOLS, decision
 from tools.soak_desktop50 import Trial

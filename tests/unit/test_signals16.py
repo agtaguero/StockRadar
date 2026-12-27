@@ -7,8 +7,9 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from radar import demo, factors15, journal15, multi15, screen15, signals16
-from radar.store import Store
+from radar import factors15, journal15, multi15, screen15, signals16
+from radar.market import demo
+from radar.market.store import Store
 
 STOCK = "300308"
 INDEX = "sh000300"

@@ -9,8 +9,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import archive25, center17, data25, feeds
 from radar.core import Core
+from radar.market import data_center as center17
+from radar.market import gap_repair as data25
+from radar.market import minute_archive as archive25
+from radar.market import quotes as feeds
 
 CODE = "600519"
 DAY = "2026-03-27"
@@ -42,7 +45,7 @@ class Data25(unittest.TestCase):
         now = patch("radar.base.timing.now", return_value=NOW)
         self.clock = now.start()
         self.addCleanup(now.stop)
-        no_network = patch("radar.feeds.urlopen", side_effect=AssertionError("offline"))
+        no_network = patch("radar.market.quotes.urlopen", side_effect=AssertionError("offline"))
         self.http = no_network.start()
         self.addCleanup(no_network.stop)
         services = Mock()
@@ -129,7 +132,7 @@ class Data25(unittest.TestCase):
         self.assertEqual(missing, ["2026-03-26", DAY])
         self.assertEqual(detail["events"][0]["kind"], "复牌")
 
-    @patch("radar.feeds.fetch_history_range")
+    @patch("radar.market.quotes.fetch_history_range")
     def test_history_requests_only_missing_and_confirms_close(self, fetch):
         first = "2026-03-23"
         fetch.return_value = [
@@ -232,7 +235,7 @@ class Data25(unittest.TestCase):
         with self.assertRaises(ValueError):
             archive25.minutes(self.c, dict(code=CODE, period=True))
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_multiday_minutes_filter_and_fallback(self, get):
         items = [minute(), minute("12:35"), minute(day="2026-03-26"), minute(day="2026-03-28")]
         for r in items:
@@ -242,7 +245,7 @@ class Data25(unittest.TestCase):
         self.assertEqual([p["rows"][0]["time"][:10] for p in packets], ["2026-03-26", DAY])
         self.assertTrue(all(len(p["rows"]) == 1 for p in packets))
         get.side_effect = feeds.FeedError("暂不可用")
-        with patch("radar.minute18.fetch", return_value=packet(minute())) as single:
+        with patch("radar.market.intraday.fetch", return_value=packet(minute())) as single:
             self.assertEqual(archive25.fetch_minutes(CODE), [packet(minute())])
             single.assert_called_once_with(CODE, {}, [], "live")
 
@@ -289,8 +292,8 @@ class Data25(unittest.TestCase):
         self.desk.poll(NOW + timedelta(hours=1))
         self.assertFalse(self.b.jobs)
 
-    @patch("radar.feeds.fetch_quotes", side_effect=feeds.FeedError("断网"))
-    @patch("radar.archive25.verified_history", return_value=[candle("2026-03-26")])
+    @patch("radar.market.quotes.fetch_quotes", side_effect=feeds.FeedError("断网"))
+    @patch("radar.market.minute_archive.verified_history", return_value=[candle("2026-03-26")])
     def test_partial_history_keeps_valid_rows_for_retry(self, fetch, quotes):
         post = Mock()
         errors = data25.fill({CODE: ["2026-03-26", DAY]}, DAY, {"daily"}, Event(), post)

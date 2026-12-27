@@ -6,8 +6,10 @@ import json
 import re
 
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import execution as execution16
 
-from . import execution16, expr54, formula26, parse29, point52
+from . import expr54, formula26, parse29
 from . import factors53 as factors
 
 VERSION = "5.4.0"

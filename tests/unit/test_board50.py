@@ -7,9 +7,12 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import board50, center17, market50, workspace_jobs
+from radar import workspace_jobs
 from radar.base import timing
-from radar.board50 import JOB
+from radar.market import data_center as center17
+from radar.market import rankings as board50
+from radar.market import snapshots as market50
+from radar.market.rankings import JOB
 from tests.unit import test_daily50 as f
 from tests.unit.test_cloud50 import SYMBOLS, directory, frame
 

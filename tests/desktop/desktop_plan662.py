@@ -134,7 +134,7 @@ if __name__ == "__main__":
         routes.stub(),
         patch.object(route662, "getproxies", return_value={}),
         patch.object(access662, "_open", side_effect=browser),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")),
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")),
         patch("radar.transport29.chat", side_effect=AssertionError("API call")) as api,
     ):
         run("plan662", SCRIPT, prepare)

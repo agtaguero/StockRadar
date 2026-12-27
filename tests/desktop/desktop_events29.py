@@ -73,7 +73,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as folder,
         patch.dict("radar.base.preferences.DEFAULTS", auto=False),
         patch(
-            "radar.news29.lookup",
+            "radar.market.cninfo.lookup",
             return_value=dict(
                 code="600519",
                 time="2025-12-17 09:00",
@@ -89,9 +89,9 @@ if __name__ == "__main__":
                 ],
             ),
         ) as lookup,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector,
-        patch("radar.news29.build_opener", side_effect=AssertionError("network")) as news,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
+        patch("radar.market.cninfo.build_opener", side_effect=AssertionError("network")) as news,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

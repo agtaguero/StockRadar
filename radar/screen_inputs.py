@@ -1,6 +1,6 @@
 """Columns and sampling limits shared by live screens and historical comparisons."""
 
-from . import market50
+from radar.market import snapshots as market50
 
 BATCH_SIZE = (200, 800)
 BASE = ("price", "pct", "openPct", "rangePct", "location", "amountYi", "turnoverPct", "peHint", "pbHint")

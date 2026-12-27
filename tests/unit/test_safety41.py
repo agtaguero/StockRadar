@@ -8,8 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import cockpit35, core, maintenance
+from radar import cockpit35, core
 from radar import safety41 as s
+from radar.market import maintenance
 from tests.support.file_permissions45 import assert_private
 
 

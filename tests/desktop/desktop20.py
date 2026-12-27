@@ -91,9 +91,9 @@ if __name__ == "__main__":
         ),
         patch("radar.local20.models", return_value=["demo"]) as lookup,
         patch("radar.local20.explain", return_value="<b>本机解读示例</b>") as ask,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector,
-        patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
+        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

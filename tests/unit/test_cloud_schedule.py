@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from radar import audit50, cloud_schedule, paper50
-from radar.market50 import stamp
+from radar.market.snapshots import stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import at
 

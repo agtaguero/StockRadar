@@ -70,7 +70,7 @@ SCRIPT = r"""
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as quotes,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as quotes,
         patch("radar.local20._request", side_effect=AssertionError("ollama")) as local,
         patch(
             "radar.transport29.chat",

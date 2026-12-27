@@ -6,9 +6,10 @@ from math import fsum
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-
-from . import archive25, metric18, sectors
-from .bar_inputs import paper_bar
+from radar.market import minute_archive as archive25
+from radar.market import minute_bars as metric18
+from radar.market import sector_rotation as sectors
+from radar.market.bar_inputs import paper_bar
 
 
 def mean(xs):

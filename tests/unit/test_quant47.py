@@ -10,20 +10,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    assistant29,
-    core,
-    demo,
-    execution16,
-    feeds,
-    learning47,
-    ledger47,
-    quant47,
-    replay47,
-    review47,
-    session47,
-)
+from radar import assistant29, core, learning47, ledger47, quant47, replay47, review47, session47
 from radar.base import quote_fields, timing
+from radar.market import demo
+from radar.market import execution as execution16
+from radar.market import quotes as feeds
 
 CODES = ["600030", "601899", "600547"]
 INDEX = session47.INDEX

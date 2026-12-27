@@ -9,7 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, finance28, flowfeeds28, funds28, joint30, service27, sim30, statements28
+from radar import core, joint30, service27, sim30
+from radar.market import capital_flows as funds28
+from radar.market import flow_reports as flowfeeds28
+from radar.market import fundamentals as finance28
+from radar.market import statements as statements28
 
 A, B = "000001", "000063"
 DAYS = [f"2025-04-{d}" for d in (25, 28, 29, 30)] + [f"2025-05-{d:02d}" for d in (6, 7, 8, 9, 12, 13)]

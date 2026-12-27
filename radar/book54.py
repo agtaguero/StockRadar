@@ -10,8 +10,12 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from . import execution16, expr54, factors53, point52, rights33, strategy54
-from .execution16 import amount_fen as fen
+from radar.market import corporate_actions as rights33
+from radar.market import dataset as point52
+from radar.market import execution as execution16
+from radar.market.execution import amount_fen as fen
+
+from . import expr54, factors53, strategy54
 
 
 def percent(gain, base):

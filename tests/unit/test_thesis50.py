@@ -6,7 +6,7 @@ from copy import deepcopy
 from datetime import timedelta
 
 from radar import assistant29, audit50, decision_protocol, paper50, pilot50, proof50, report50, thesis50
-from radar.market50 import dump, stamp
+from radar.market.snapshots import dump, stamp
 from tests.unit import test_lots50
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SYMBOLS, accept, at, decision, packet, quote
 

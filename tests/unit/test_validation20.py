@@ -8,7 +8,8 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, execution16, journal15, lab16, multi15, portfolio16, signals16, validation20
+from radar import core, journal15, lab16, multi15, portfolio16, signals16, validation20
+from radar.market import execution as execution16
 
 A, B, C = "放量突破", "多头排列", "竞价异动"
 CODES = ("000001", "600519")

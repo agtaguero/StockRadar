@@ -3,8 +3,11 @@
 import json
 
 from radar.base.transactions import atomic as _atomic
+from radar.market import alert_records
+from radar.market import execution as execution16
+from radar.market import overview as panorama
 
-from . import alert_records, execution16, factors15, multi15, panorama, paper16, risk19, screen15
+from . import factors15, multi15, paper16, risk19, screen15
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
 _STATES = ("观察中", "已确认", "持有中", "已结束")

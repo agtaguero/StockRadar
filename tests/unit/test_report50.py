@@ -7,7 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from radar import assistant29, audit50, paper50, pilot50, report50, score50
-from radar.market50 import INDEX
+from radar.market.snapshots import INDEX
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, quote
 
 

@@ -15,21 +15,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    account37,
-    center17,
-    collection_settings,
-    collector41,
-    schedule31,
-    sentinel34,
-    updates63,
-    vault41,
-)
+from radar import account37, collector41, sentinel34, updates63, vault41
 from radar.base import channels as channels34
 from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import monitor_state, timing
 from radar.core import Core
+from radar.market import collection_settings
+from radar.market import data_center as center17
+from radar.market import refresh_schedule as schedule31
 from tests.release.verify_release import DEBIAN, DEFAULT, check
 
 

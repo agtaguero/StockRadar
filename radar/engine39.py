@@ -3,9 +3,9 @@
 from collections import Counter, defaultdict
 
 from radar.base import price_rules
-
-from . import execution16 as market
-from . import metric18, rights33
+from radar.market import corporate_actions as rights33
+from radar.market import execution as market
+from radar.market import minute_bars as metric18
 
 RULES = {
     "opening": ("早盘突破", "09:45 后至 10:45，收盘首次向上突破当日首 15 分钟高点。"),

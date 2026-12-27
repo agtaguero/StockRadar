@@ -7,9 +7,11 @@ import unittest
 from datetime import date, datetime
 from threading import Event
 
-from radar import daily50, observations50, research50, track50
+from radar import daily50, track50
 from radar.base import sessions as trading
-from radar.market50 import INDEX
+from radar.market import close_series as observations50
+from radar.market import inputs as research50
+from radar.market.snapshots import INDEX
 from tests.unit.test_daily50 import P, S, quote
 
 START = date(2024, 12, 31)

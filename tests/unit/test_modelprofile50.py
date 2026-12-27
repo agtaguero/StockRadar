@@ -15,7 +15,7 @@ from radar import (
     transport29,
     trial50,
 )
-from radar.market50 import dump
+from radar.market.snapshots import dump
 from tests.unit import test_cloud50 as fixtures
 from tests.unit.test_cloud50 import PRIVATE, SECRET, decision
 

@@ -4,7 +4,8 @@ import copy
 import json
 from unittest.mock import patch
 
-from radar import feeds, practice50, replay23
+from radar import practice50, replay23
+from radar.market import quotes as feeds
 from tests.unit.test_practice50 import DAYS, NOW, ExerciseCase, raw
 
 CODES = ["600000", "000001", "600519", "300166", "688111"]

@@ -14,9 +14,10 @@ from weakref import ref
 from radar.base import database as sqlite3
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
+from radar.market import demo
+from radar.market.bar_inputs import valid_bar
 
-from . import demo, signals16, strategy
-from .bar_inputs import valid_bar
+from . import signals16, strategy
 
 OPERATIONS = {"rules21", "saveRule21", "deleteRule21", "screen21"}
 _COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "=": operator.eq}

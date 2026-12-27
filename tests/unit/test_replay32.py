@@ -7,8 +7,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from radar import core, demo, sim32
+from radar import core, sim32
 from radar import replay32 as replay
+from radar.market import demo
 
 
 class Replay(unittest.TestCase):

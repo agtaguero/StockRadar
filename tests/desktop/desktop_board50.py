@@ -4,8 +4,11 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import center17, core, desktop_window, feeds, market50, web_bridge, work50
+from radar import core, desktop_window, web_bridge, work50
 from radar.base import timing
+from radar.market import data_center as center17
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import at, directory, frame, quote
 

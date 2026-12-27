@@ -5,23 +5,17 @@ from datetime import date, datetime
 
 from radar.base import historical_closures as history25
 from radar.base import sessions as trading
+from radar.market import bar_versions as bars32
+from radar.market import corporate_actions as rights33
+from radar.market import dataset as point52
+from radar.market import demo
+from radar.market import disclosures as history30
+from radar.market import inputs as research50
+from radar.market import security_status as facts41
+from radar.market import snapshots as market50
+from radar.market import universe_versions as pool32
 
-from . import (
-    bars32,
-    demo,
-    facts41,
-    history30,
-    market50,
-    point52,
-    pool32,
-    recommend50,
-    replay64,
-    research50,
-    rights33,
-    shortlist58,
-    tape64,
-    track50,
-)
+from . import recommend50, replay64, shortlist58, tape64, track50
 
 BASIS = dict(
     auto="优先当时股票池",

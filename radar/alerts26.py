@@ -5,8 +5,9 @@ import json
 from radar.base import timing
 from radar.base.symbols import STOCK
 from radar.base.transactions import atomic
+from radar.market import alert_records
 
-from . import alert_records, formula26, watch18
+from . import formula26, watch18
 
 OPERATIONS = {"alerts26", "addAlert26", "toggleAlert26", "removeAlert26"}
 SIDES = {"buy": "买入条件", "sell": "卖出条件"}

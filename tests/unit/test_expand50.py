@@ -5,17 +5,11 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import (
-    daily50,
-    expand50,
-    feeds,
-    market50,
-    research50,
-    supplement50,
-    value50,
-    work50,
-    workspace_jobs,
-)
+from radar import daily50, expand50, supplement50, work50, workspace_jobs
+from radar.market import inputs as research50
+from radar.market import peer_valuation as value50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
 from radar.work50 import CLOSE, EXTRA
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series, snapshot

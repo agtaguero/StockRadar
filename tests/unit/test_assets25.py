@@ -9,10 +9,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import assets25 as a
-from radar import demo, feeds
 from radar.base import timing
-from radar.store import Store
+from radar.market import demo
+from radar.market import etfs_and_bse as a
+from radar.market import quotes as feeds
+from radar.market.store import Store
 
 CLOSE = "2026-03-27 15:30:02"
 
@@ -53,10 +54,10 @@ class Assets(unittest.TestCase):
         clock = patch("radar.base.timing.now", return_value=datetime(2026, 3, 28, 10))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
-        provider_clock = patch("radar.feeds.now", return_value=self.clock())
+        provider_clock = patch("radar.market.quotes.now", return_value=self.clock())
         provider_clock.start()
         self.addCleanup(provider_clock.stop)
-        opening = patch("radar.feeds.urlopen", side_effect=AssertionError("offline"))
+        opening = patch("radar.market.quotes.urlopen", side_effect=AssertionError("offline"))
         self.opening = opening.start()
         self.addCleanup(opening.stop)
 
@@ -175,7 +176,7 @@ class Assets(unittest.TestCase):
         self.clock.return_value = datetime(2026, 3, 30, 10)
         self.assertEqual(self.view()["rows"][0]["quote"]["quality"], timing.STALE)
 
-    @patch("radar.feeds.get_text")
+    @patch("radar.market.quotes.get_text")
     def test_raw_quote_fallback_date_and_amount(self, get):
         fields = [""] * 38
         fields[1:7] = ["行情", "510300", "4.067", "4.04", "4.060", "18"]
@@ -204,7 +205,7 @@ class Assets(unittest.TestCase):
         self.assertAlmostEqual(self.view()["rows"][0]["quote"]["pct"], 100 * (4.067 / 4.04 - 1))
         self.a_only_empty()
 
-    @patch("radar.feeds.quote_page")
+    @patch("radar.market.quotes.quote_page")
     def test_failure_cancel_and_late_result(self, page):
         page.return_value = {"sh510300": quote(stamp="2026-03-27 11:30:00")}
         with self.assertRaises(feeds.FeedError):
@@ -219,7 +220,7 @@ class Assets(unittest.TestCase):
         self.assertIsNone(self.view()["rows"][0]["quote"])
         self.assertIn("停止", self.b.send.call_args.kwargs["assetNote25"])
 
-    @patch("radar.feeds.market_page")
+    @patch("radar.market.quotes.market_page")
     def test_catalog_ignores_undated_quotes_and_wrong_exchange(self, page):
         page.return_value = [
             dict(symbol="sz159997", code="159997", name="样本ETF", ticktime="15:00:00", trade=13),

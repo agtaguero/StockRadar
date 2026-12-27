@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 from radar.core import Core
-from radar.store import Store
+from radar.market.store import Store
 from tests.support.desktop_kit import run
 
 

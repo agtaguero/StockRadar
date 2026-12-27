@@ -8,8 +8,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import collector41 as w
-from radar import core, flowfeeds28, refresh30, schedule31, sentinel34
+from radar import core, sentinel34
 from radar.base import channels as ch
+from radar.market import flow_reports as flowfeeds28
+from radar.market import refresh_schedule as schedule31
+from radar.market import watchlist_refresh as refresh30
 
 T = datetime(2026, 12, 11, 17)
 D = str(T.date())

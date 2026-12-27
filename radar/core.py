@@ -10,22 +10,13 @@ from radar.base import sessions as trading
 from radar.base.preferences import DEFAULTS
 from radar.base.symbols import INDICES
 from radar.base.timing import confirmed, fresh, now
+from radar.market import calendar_updates as calendar17
+from radar.market import daily_csv, demo
+from radar.market.quote_cache import QuoteCache
+from radar.market.store import Store
 
-from . import (
-    archive,
-    calendar17,
-    close_screen,
-    daily_csv,
-    dashboard,
-    demo,
-    library_actions,
-    library_setup,
-    multi15,
-    strategy,
-)
+from . import archive, close_screen, dashboard, library_actions, library_setup, multi15, strategy
 from .lifecycle import Lifecycle
-from .quote_cache import QuoteCache
-from .store import Store
 
 
 class Core(QuoteCache):

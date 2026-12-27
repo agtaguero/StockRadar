@@ -5,9 +5,11 @@ from datetime import date
 from statistics import fmean, median
 
 from radar.base import sessions as trading
+from radar.market import close_series as observations50
+from radar.market import inputs as research50
+from radar.market.snapshots import INDEX, check
 
-from . import observations50, recommend50, research50
-from .market50 import INDEX, check
+from . import recommend50
 
 WINDOW = 60
 

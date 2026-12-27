@@ -9,12 +9,12 @@ from itertools import groupby
 
 from radar.base import sessions as trading
 from radar.base import symbols
+from radar.market.bar_inputs import INDEX as _INDEX
+from radar.market.bar_inputs import WINDOW as _WINDOW
+from radar.market.bar_inputs import calendar as _calendar
+from radar.market.bar_inputs import signal_bar as _bar
 
 from . import factors15, history15, journal15, multi15
-from .bar_inputs import INDEX as _INDEX
-from .bar_inputs import WINDOW as _WINDOW
-from .bar_inputs import calendar as _calendar
-from .bar_inputs import signal_bar as _bar
 
 _MAX_BARS = 400_000
 _MAX_SIGNALS = 100_000

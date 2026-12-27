@@ -37,7 +37,7 @@ class ChangeMode(unittest.TestCase):
         self.assertEqual(self.other.read_bytes(), blob)
 
     def test_failed_migration_after_open_and_retry(self):
-        with patch("radar.facts41.setup", side_effect=OSError("storage")), self.assertRaises(OSError):
+        with patch("radar.market.security_status.setup", side_effect=OSError("storage")), self.assertRaises(OSError):
             self.c.switch("live")
         self.intact()
         self.c.switch("live")

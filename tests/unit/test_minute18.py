@@ -5,8 +5,12 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import demo, feeds, metric18, minute18, sources17
 from radar.base import timing
+from radar.market import demo
+from radar.market import feed_policy as sources17
+from radar.market import intraday as minute18
+from radar.market import minute_bars as metric18
+from radar.market import quotes as feeds
 
 DAY = "2026-12-11"
 OPEN = datetime.fromisoformat(DAY + " 09:30:00")

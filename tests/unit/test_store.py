@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar.store import Store
+from radar.market.store import Store
 
 CODE = "000001"
 START = datetime(2025, 3, 7, 10)

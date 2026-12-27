@@ -9,9 +9,12 @@ from pathlib import Path
 
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
+from radar.market import disclosures as history30
+from radar.market import flow_reports as flowfeeds28
+from radar.market import statements as statements28
+from radar.market import watchlist_quality as quality30
+from radar.market.bar_inputs import signal_bar
 
-from . import flowfeeds28, history30, quality30, statements28
-from .bar_inputs import signal_bar
 from .metric_catalog import BACKTEST_METRICS
 
 JOB = "calendar31"

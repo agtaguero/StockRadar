@@ -8,9 +8,10 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import cockpit35, core, demo, sentinel34
+from radar import cockpit35, core, sentinel34
 from radar.base import database as sql41
-from radar.store import Store
+from radar.market import demo
+from radar.market.store import Store
 
 
 class Startup(unittest.TestCase):

@@ -12,8 +12,9 @@ from types import SimpleNamespace
 
 from radar.base import database as sqlite3
 from radar.base import timing
+from radar.market import event_review as events29
 
-from . import events29, language29, local20, model29, reports29, signals16
+from . import language29, local20, model29, reports29, signals16
 
 OPERATIONS = {
     "ai29",

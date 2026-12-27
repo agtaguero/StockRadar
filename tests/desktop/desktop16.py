@@ -125,8 +125,8 @@ if __name__ == "__main__":
             "radar.web_bridge.QFileDialog.getSaveFileName",
             return_value=(str(Path(folder) / "export.zip"), "ZIP (*.zip)"),
         ),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sector_feed,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector_feed,
     ):
         os.environ["XDG_CONFIG_HOME"] = folder
         app = QApplication([])

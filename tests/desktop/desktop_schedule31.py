@@ -8,9 +8,10 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar import feeds, refresh30
 from radar.base import timing
 from radar.core import Core
+from radar.market import quotes as feeds
+from radar.market import watchlist_refresh as refresh30
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -161,7 +162,7 @@ if __name__ == "__main__":
         patch.object(timing, "now", return_value=datetime(2026, 12, 11, 16, 29)) as clock,
         patch("radar.web_bridge.now", clock),
         patch("radar.core.now", clock),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as network,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as network,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

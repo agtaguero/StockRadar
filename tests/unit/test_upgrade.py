@@ -5,7 +5,6 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
-from radar import demo
 from radar.base.preferences import DEFAULTS
 from radar.base.timing import (
     CLOSED,
@@ -18,6 +17,7 @@ from radar.base.timing import (
     quality,
 )
 from radar.core import Core
+from radar.market import demo
 from radar.quote_jobs import active_codes
 from radar.web_bridge import Bridge
 

@@ -9,10 +9,11 @@ from pathlib import Path
 
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import demo
+from radar.market.bar_inputs import signal_bar
 
 from . import broker37 as fmt
-from . import coverage43, demo, ledger37, risk19
-from .bar_inputs import signal_bar
+from . import coverage43, ledger37, risk19
 
 OPERATIONS = {
     "account37",

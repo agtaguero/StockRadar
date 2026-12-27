@@ -6,8 +6,12 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import annual50, daily50, feeds, finance28, recommend50, research50
-from radar.market50 import stamp
+from radar import daily50, recommend50
+from radar.market import fundamentals as finance28
+from radar.market import inputs as research50
+from radar.market import quarter_comparison as annual50
+from radar.market import quotes as feeds
+from radar.market.snapshots import stamp
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series
 

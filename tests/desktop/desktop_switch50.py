@@ -5,7 +5,10 @@ import threading
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar import center17, desktop_window, feeds, maintenance, transport29
+from radar import desktop_window, transport29
+from radar.market import data_center as center17
+from radar.market import maintenance
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 
 gates = [threading.Event() for _ in range(4)]

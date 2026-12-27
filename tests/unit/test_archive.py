@@ -7,8 +7,9 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from radar import archive, demo, strategy
+from radar import archive, strategy
 from radar.core import Core
+from radar.market import demo
 from radar.strategy import candidates
 
 DAY = demo.AS_OF[:10]

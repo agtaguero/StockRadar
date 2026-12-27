@@ -2,34 +2,38 @@
 
 from radar.base.preferences import POOLS
 from radar.base.symbols import INDICES
+from radar.market import capital_flows as funds28
+from radar.market import chart_adjustments as adjust17
+from radar.market import corporate_actions as rights33
+from radar.market import data_center as center17
+from radar.market import dataset as point52
+from radar.market import demo, history_versions
+from radar.market import etfs_and_bse as assets25
+from radar.market import event_review as events29
+from radar.market import fundamentals as finance28
+from radar.market import minute_archive as archive25
+from radar.market import security_status as facts41
+from radar.market import snapshots as market50
+from radar.market import universe_versions as pool32
+from radar.market import watchlist_refresh as refresh30
 
 from . import (
     account37,
-    adjust17,
     alerts26,
     archive,
-    archive25,
-    assets25,
     assistant29,
     audit50,
     calendar38,
-    center17,
     cockpit35,
     collector41,
     contest56,
     daily50,
-    demo,
     diary20,
     drill59,
-    events29,
     experiment55,
     factors15,
-    facts41,
-    finance28,
     formula26,
     forward_records,
-    funds28,
-    history_versions,
     joint30,
     journal15,
     lab16,
@@ -37,18 +41,13 @@ from . import (
     language29,
     learning57,
     log54,
-    market50,
     model29,
     paper16,
     plan19,
-    point52,
-    pool32,
     quant47,
-    refresh30,
     replay23,
     replay32,
     review20,
-    rights33,
     rules21,
     sentinel34,
     service18,

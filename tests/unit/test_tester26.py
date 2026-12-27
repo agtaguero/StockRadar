@@ -7,7 +7,9 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, demo, execution16, formula26, sim26, tester26
+from radar import core, formula26, sim26, tester26
+from radar.market import demo
+from radar.market import execution as execution16
 
 CODES = ["000001", "000063"]
 DAYS = [b["date"] for b in demo.history(CODES[0])][-40:]

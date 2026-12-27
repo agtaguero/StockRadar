@@ -9,9 +9,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import blind55 as blind
-from radar import core, formula26, market50, model29, point52, strategy54, trial55
+from radar import core, formula26, model29, strategy54, trial55
 from radar import experiment55 as lab
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import snapshots as market50
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 
 SECRET = "fixture-credential55"

@@ -5,7 +5,9 @@ import math
 import secrets
 from datetime import datetime, time
 
-from . import audit50, decision_protocol, example50, market50, screen_inputs, session47
+from radar.market import snapshots as market50
+
+from . import audit50, decision_protocol, example50, screen_inputs, session47
 
 OP = "pickLesson50"
 LIMIT = decision_protocol.MAX_ORDERS

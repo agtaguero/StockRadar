@@ -6,9 +6,11 @@ from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 
-from radar import core, execution16, metric18
+from radar import core
 from radar import engine39 as eng
 from radar import lab39 as lab
+from radar.market import execution as execution16
+from radar.market import minute_bars as metric18
 
 A = "2026-12-07"
 B = "2026-12-08"

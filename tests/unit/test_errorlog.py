@@ -12,9 +12,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import feeds
 from radar.base import error_log as errorlog
 from radar.base import quote_fields
+from radar.market import quotes as feeds
 
 ROOT = Path(radar.__file__).resolve().parents[1]
 SECRET = "600519 /home/user/private sk-secret 12345.67"

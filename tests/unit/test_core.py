@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from radar.base.timing import fresh
 from radar.core import Core
-from radar.daily_csv import read_csv
+from radar.market.daily_csv import read_csv
 from radar.strategy import candidates
 
 

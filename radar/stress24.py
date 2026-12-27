@@ -6,8 +6,9 @@ from statistics import StatisticsError, correlation
 
 from radar.base import price_rules
 from radar.base import sessions as trading
+from radar.market import sector_rotation as sectors
 
-from . import paper16, risk19, sectors
+from . import paper16, risk19
 from .risk19 import _amount, _pct
 
 OPERATIONS = {"stress24"}

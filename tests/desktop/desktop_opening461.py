@@ -3,8 +3,9 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar import core, feeds, web_bridge
+from radar import core, web_bridge
 from radar.base import timing
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.support.opening_samples461 import at, bar, wire
 

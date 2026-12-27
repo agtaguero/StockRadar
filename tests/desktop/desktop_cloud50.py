@@ -13,10 +13,6 @@ from radar import (
     cloud50,
     core,
     decision_protocol,
-    feeds,
-    listings50,
-    market50,
-    research50,
     scout50,
     transport29,
     web_bridge,
@@ -24,6 +20,10 @@ from radar import (
     workspace_jobs,
 )
 from radar.base import timing
+from radar.market import inputs as research50
+from radar.market import listings as listings50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 from tests.unit.test_cloud50 import LAST, SECRET, SYMBOLS, at, decision, directory, frame, quote
 from tests.unit.test_daily50 import flow

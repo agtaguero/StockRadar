@@ -2,9 +2,8 @@
 
 from radar.base import channels
 from radar.base import monitor_state as focus
-
-from . import collection_settings as daily
-from .worker_scope import blocked, pool, resolve, selected
+from radar.market import collection_settings as daily
+from radar.market.worker_scope import blocked, pool, resolve, selected
 
 
 def update(db, codes):

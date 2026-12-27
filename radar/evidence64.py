@@ -5,7 +5,9 @@ import random
 from collections import Counter, defaultdict
 from statistics import fmean
 
-from . import comparison64, execution16, history64, recommend50, replay64, tape64
+from radar.market import execution as execution16
+
+from . import comparison64, history64, recommend50, replay64, tape64
 
 MIN_DAYS = 60
 MIN_DISJOINT = 20

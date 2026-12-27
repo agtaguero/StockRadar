@@ -4,7 +4,9 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, demo, execution16, replay23
+from radar import core, replay23
+from radar.market import demo
+from radar.market import execution as execution16
 
 CODE = "600000"
 DAYS = [b["date"] for b in demo.history(CODE)[-65:]]

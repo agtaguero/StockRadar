@@ -7,8 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import demo, multi15, watch18
+from radar import multi15, watch18
 from radar.core import Core
+from radar.market import demo
 
 CODE = "600276"
 RULE = "放量突破"

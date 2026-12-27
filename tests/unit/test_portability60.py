@@ -11,7 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from radar import cockpit35, exchange60, maintenance, merge60, strategy54
+from radar import cockpit35, exchange60, merge60, strategy54
+from radar.market import maintenance
 from tests.unit import test_exchange60 as fixtures
 from tests.unit.test_exchange60 import C, D, F
 

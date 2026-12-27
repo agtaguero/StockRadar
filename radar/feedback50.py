@@ -1,7 +1,8 @@
 """A small, numeric feedback loop. Never replay model prose, broker data or diagnostics."""
 
+from radar.market.snapshots import INDEX, stamp, stock
+
 from . import ledger47, lots50
-from .market50 import INDEX, stamp, stock
 
 # Local explanations may contain private filters, a note, or an upstream error.
 # Only publish predetermined outcomes for the immediately preceding decision.

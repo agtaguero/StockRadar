@@ -304,7 +304,7 @@ class Diary(unittest.TestCase):
             diary20.summary(self.core, 1)
 
     def test_local_backup_restores_manual_snapshot_and_paper_annotations(self):
-        from radar import maintenance
+        from radar.market import maintenance
 
         self.create()
         self.order("buy")

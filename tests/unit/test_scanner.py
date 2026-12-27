@@ -9,8 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
-from radar import demo, feeds, scanner
 from radar.base import sessions as trading
+from radar.market import demo
+from radar.market import market_scan as scanner
+from radar.market import quotes as feeds
 from tests.support.file_permissions45 import assert_private
 
 DAY = "2026-12-11"

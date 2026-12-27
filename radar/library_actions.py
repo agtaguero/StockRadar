@@ -4,9 +4,9 @@ from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import INDICES, STOCK
 from radar.base.timing import fresh
 from radar.base.transactions import atomic
+from radar.market.store import write_watch
 
 from . import alerts26, cockpit35, routes66, strategy
-from .store import write_watch
 
 
 def _validate(core, op, data):

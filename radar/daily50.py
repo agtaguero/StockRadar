@@ -9,34 +9,24 @@ from statistics import median
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
+from radar.market import close_series as observations50
+from radar.market import demo, trading_events
+from radar.market import feed_policy as sources17
+from radar.market import flow_evidence as flow50
+from radar.market import fundamentals as finance28
+from radar.market import inputs as research50
+from radar.market import peer_valuation as value50
+from radar.market import quarter_comparison as annual50
+from radar.market import quotes as feeds
+from radar.market import snapshots as market50
+from radar.market import watchlist_quality as quality30
+from radar.market.inputs import chart_data, history, number
+from radar.market.inputs import close_quote as _close
+from radar.market.inputs import closing_quotes as _eod
+from radar.market.inputs import score_order as _score_order
+from radar.market.snapshots import BENCHMARKS, check, dump, pct, stamp, stock
 
-from . import (
-    annual50,
-    contrast50,
-    day59,
-    demo,
-    evidence58,
-    feeds,
-    finance28,
-    flow50,
-    market50,
-    observations50,
-    personal50,
-    quality30,
-    recap50,
-    recommend50,
-    research50,
-    shortlist58,
-    sources17,
-    supplement50,
-    trading_events,
-    value50,
-)
-from .market50 import BENCHMARKS, check, dump, pct, stamp, stock
-from .research50 import chart_data, history, number
-from .research50 import close_quote as _close
-from .research50 import closing_quotes as _eod
-from .research50 import score_order as _score_order
+from . import contrast50, day59, evidence58, personal50, recap50, recommend50, shortlist58, supplement50
 
 CLOSE = time(15, 5)
 COLD_BARS = 18

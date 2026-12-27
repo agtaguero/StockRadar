@@ -8,8 +8,10 @@ from hashlib import sha256
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.quote_fields import SECTORS
+from radar.market import demo, trading_events
+from radar.market import quotes as feeds
 
-from . import assistant29, demo, feeds, learning47, replay47, review47, session47, trading_events
+from . import assistant29, learning47, replay47, review47, session47
 
 TRAIN, QUOTES, PLAY = "learn47", "quotes47", "demo47"
 JOBS = {TRAIN, QUOTES, PLAY}

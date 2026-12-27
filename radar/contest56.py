@@ -9,8 +9,10 @@ from dataclasses import replace
 from radar.base import timing
 from radar.base import usage as usage50
 from radar.base.job_policy import BLOCKING
+from radar.market import dataset as point52
+from radar.market import execution as execution16
 
-from . import blind55, book54, execution16, expr54, factors53, point52, trial55
+from . import blind55, book54, expr54, factors53, trial55
 from . import experiment55 as lab
 from . import strategy54 as strategy
 

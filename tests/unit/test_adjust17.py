@@ -6,8 +6,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import adjust17 as adj
-from radar import feeds
+from radar.market import chart_adjustments as adj
+from radar.market import quotes as feeds
 
 CODE = "600519"
 CSV = "kind,date,cash,bonus,transfer,resume,source\n"

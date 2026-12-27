@@ -10,8 +10,9 @@ from pathlib import Path
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.transactions import atomic
+from radar.market import execution as execution16
 
-from . import attribution20, execution16, multi15, paper16, risk19
+from . import attribution20, multi15, paper16, risk19
 
 _FIELDS = {"diary20": set(), "saveDiary20": {"entry"}, "deleteDiary20": {"id"}}
 OPERATIONS = set(_FIELDS)

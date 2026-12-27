@@ -19,7 +19,6 @@ from radar import (
     book54,
     decision_protocol,
     engine39,
-    execution16,
     factors53,
     ledger37,
     ledger47,
@@ -29,10 +28,11 @@ from radar import (
     pilot50,
     portfolio16,
     recommend50,
-    research50,
     session47,
 )
-from radar.store import Store
+from radar.market import execution as execution16
+from radar.market import inputs as research50
+from radar.market.store import Store
 
 
 def require(ok, message):

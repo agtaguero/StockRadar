@@ -4,9 +4,11 @@ from datetime import datetime, time, timedelta
 
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import data_center as center17
+from radar.market import snapshots as market50
+from radar.market.snapshots import stamp
 
-from . import center17, daily50, market50
-from .market50 import stamp
+from . import daily50
 
 DELAYS = (5, 20)
 KEY = "autoClose50"

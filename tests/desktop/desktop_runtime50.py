@@ -17,7 +17,6 @@ from radar import (
     cloud_jobs,
     core,
     desktop_window,
-    feeds,
     native41,
     paper50,
     transport29,
@@ -27,6 +26,7 @@ from radar import (
 )
 from radar.base import database as sql41
 from radar.base import timing
+from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import SECRET, at
 
 if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():

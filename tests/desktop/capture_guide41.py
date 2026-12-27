@@ -4,8 +4,10 @@ import json
 import os
 from unittest.mock import patch
 
-from radar import audit50, center17, feeds, manual41, transport29
+from radar import audit50, manual41, transport29
 from radar.core import Core
+from radar.market import data_center as center17
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import run
 from tests.support.sample44 import END, prepare
 from tests.unit.test_repeat50 import simulate

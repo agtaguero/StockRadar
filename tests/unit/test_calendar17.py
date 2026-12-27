@@ -7,11 +7,11 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
-from radar import calendar17 as calendar
 from radar import service17
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.core import Core
+from radar.market import calendar_updates as calendar
 from radar.services import BLOCKING
 
 PATH = "/disclosure/announcement/general/c/c_20251222_10802507.shtml"

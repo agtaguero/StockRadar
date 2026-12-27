@@ -12,9 +12,16 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 from urllib.parse import unquote_plus
 
-from radar import archive25, feeds, flowfeeds28, funds28, refresh30, service17, sources17, statements28
+from radar import service17
 from radar.base import timing
 from radar.core import Core
+from radar.market import capital_flows as funds28
+from radar.market import feed_policy as sources17
+from radar.market import flow_reports as flowfeeds28
+from radar.market import minute_archive as archive25
+from radar.market import quotes as feeds
+from radar.market import statements as statements28
+from radar.market import watchlist_refresh as refresh30
 
 CODE = "600519"
 DAYS = [f"2026-03-{i}" for i in range(23, 28)]
@@ -81,10 +88,10 @@ class Refresh30(TestCase):
         home = Path(folder.name)
         (home / "mode").write_text("live")
         self.clock = Mock(return_value=NOW)
-        for name in ("radar.base.timing.now", "radar.core.now", "radar.feeds.now"):
+        for name in ("radar.base.timing.now", "radar.core.now", "radar.market.quotes.now"):
             self.replace(name, self.clock)
-        self.network = self.replace("radar.feeds.urlopen", Mock(side_effect=AssertionError("offline")))
-        self.replace("radar.refresh30.INTERVAL", 0)
+        self.network = self.replace("radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline")))
+        self.replace("radar.market.watchlist_refresh.INTERVAL", 0)
         self.core = Core(home)
         self.addCleanup(lambda: self.core.db.close())
         self.db = self.core.db.connection
@@ -146,7 +153,7 @@ class Refresh30(TestCase):
 
     def test_summary_details_and_journal_only_load_the_requested_part(self):
         self.core.db.watch(CODE, "自选")
-        with patch("radar.refresh30._history", side_effect=AssertionError("unneeded history")):
+        with patch("radar.market.watchlist_refresh._history", side_effect=AssertionError("unneeded history")):
             summary = self.page(part="status")
             items = self.page(part="items")
         self.assertTrue({"rows", "runs", "run"}.isdisjoint(summary))
@@ -157,7 +164,7 @@ class Refresh30(TestCase):
         self.assertEqual(complete["repairPlan"], summary["repairPlan"])
         self.collect(op="repair63", confirm=True, plan=summary["repairPlan"])
         result = self.page()
-        with patch("radar.quality30.snapshot", side_effect=AssertionError("unneeded scan")):
+        with patch("radar.market.watchlist_quality.snapshot", side_effect=AssertionError("unneeded scan")):
             log = self.page(part="log", id=result["run"]["id"])
         self.assertEqual(log["run"], result["run"])
         self.assertEqual(log["runs"], result["runs"])
@@ -252,7 +259,7 @@ class Refresh30(TestCase):
         self.bridge.hub.run.reset_mock()
         for field in ("target", "reportTarget"):
             changed = self.page() | {field: "2027-03-31"}
-            with patch("radar.quality30.snapshot", return_value=changed), self.assertRaisesRegex(ValueError, "项目已变化"):
+            with patch("radar.market.watchlist_quality.snapshot", return_value=changed), self.assertRaisesRegex(ValueError, "项目已变化"):
                 self.desk.request("repair63", request)
         for i in range(12):
             self.core.db.watch(f"6001{i:02}", "自选")

@@ -12,8 +12,10 @@ import secrets
 from types import SimpleNamespace
 
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import inputs as research50
 
-from . import blind55, book54, experiment55, log54, point52, research50, strategy54, trial55
+from . import blind55, book54, experiment55, log54, strategy54, trial55
 
 PAGE = 16
 SORT = tuple(blind55.LABELS)

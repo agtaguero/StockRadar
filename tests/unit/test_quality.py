@@ -8,9 +8,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from radar import demo, feeds, quality
 from radar.base import sessions as trading
-from radar.store import Store
+from radar.market import bar_quality as quality
+from radar.market import demo
+from radar.market import quotes as feeds
+from radar.market.store import Store
 
 DAY = "2026-12-11"
 CODE = "600001"

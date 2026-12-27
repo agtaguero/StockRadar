@@ -15,9 +15,14 @@ from radar.base import quote_fields, schema, timing
 from radar.base import sessions as trading
 from radar.base.monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
 from radar.base.quote_fields import SECTORS
+from radar.market import calendar_updates as calendar17
+from radar.market import feed_policy as sources17
+from radar.market import quote_gaps as gaps43
+from radar.market import quotes as feeds
+from radar.market import store
+from radar.market.worker_scope import resolve
 
-from . import calendar17, delivery43, feeds, gaps43, quality44, sources17, store
-from .worker_scope import resolve
+from . import delivery43, quality44
 
 NAMES = (*sources17.NAMES, "授权接口")
 

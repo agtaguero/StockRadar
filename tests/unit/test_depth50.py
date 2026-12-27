@@ -7,9 +7,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import decision_protocol, depth50, feeds, paper50, pilot50, quote_decoders, scout50, work50
+from radar import decision_protocol, depth50, paper50, pilot50, scout50, work50
 from radar.base import quote_fields
-from radar.market50 import dump
+from radar.market import quote_decoders
+from radar.market import quotes as feeds
+from radar.market.snapshots import dump
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, accept, at, decision, packet, quote
 
 

@@ -1,6 +1,8 @@
 """Blind multi-stock practice with one cash balance. No network or model requests."""
 
-from . import execution16, lessons50
+from radar.market import execution as execution16
+
+from . import lessons50
 
 fen = lessons50.cents
 LIMIT = 5

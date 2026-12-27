@@ -27,8 +27,8 @@ def setup(win):
 with (
     patch.object(clockcheck, "offset", lambda: ERROR[0]),
     patch("radar.web_bridge.now", return_value=datetime(2026, 12, 19, 10)),
-    patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as net,
-    patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
+    patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as net,
+    patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
 ):
     run(
         "clock606",

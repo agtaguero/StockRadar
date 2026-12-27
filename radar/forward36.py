@@ -13,9 +13,13 @@ from statistics import fmean
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import bar_versions as bars32
+from radar.market import corporate_actions as rights33
+from radar.market import demo
+from radar.market import execution as market
+from radar.market import reference_adjustments as rights42
 
-from . import bars32, demo, journal15, rights33, rights42
-from . import execution16 as market
+from . import journal15
 from .forward_records import ORIGINS
 from .forward_records import payload as _payload
 

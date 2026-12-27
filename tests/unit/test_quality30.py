@@ -7,8 +7,15 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import adjust17, archive25, demo, finance28, flowfeeds28, funds28, quality30, statements28
 from radar.core import Core
+from radar.market import capital_flows as funds28
+from radar.market import chart_adjustments as adjust17
+from radar.market import demo
+from radar.market import flow_reports as flowfeeds28
+from radar.market import fundamentals as finance28
+from radar.market import minute_archive as archive25
+from radar.market import statements as statements28
+from radar.market import watchlist_quality as quality30
 
 CODE = "600519"
 DAYS = [f"2026-12-{d:02}" for d in range(7, 12)]
@@ -65,7 +72,7 @@ class Checklist(unittest.TestCase):
         now = patch("radar.base.timing.now", return_value=NOW)
         self.clock = now.start()
         self.addCleanup(now.stop)
-        offline = patch("radar.feeds.urlopen", side_effect=AssertionError("network"))
+        offline = patch("radar.market.quotes.urlopen", side_effect=AssertionError("network"))
         self.network = offline.start()
         self.addCleanup(offline.stop)
 

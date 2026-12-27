@@ -8,9 +8,10 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from radar import demo, sectors
 from radar.base.quote_fields import SECTORS
-from radar.feeds import FeedError
+from radar.market import demo
+from radar.market import sector_rotation as sectors
+from radar.market.quotes import FeedError
 
 DAY = "2025-12-17"
 
@@ -170,7 +171,7 @@ def response(*items):
 
 
 class FlowTests(unittest.TestCase):
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_dated_net_amount_ratio_and_topics(self, opening):
         opening.return_value = response(
             flow(f184="-2.15"),
@@ -201,7 +202,7 @@ class FlowTests(unittest.TestCase):
         self.assertNotIn("key=x", request.full_url)
         json.dumps(result, allow_nan=False)
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_request_bound_and_partial_result(self, opening):
         opening.return_value = response(flow("600000", "-", f100="银行Ⅱ"))
         result = sectors.fetch_flows(DAY, [str(600000 + i) for i in range(120)])
@@ -212,7 +213,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("600000", result["classifications"])
         self.assertNotIn("1.600080", opening.call_args.args[0].full_url)
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_bad_day_or_payload_is_not_zero_flow(self, opening):
         for day in ("", "2025-10-01", "2025-12-13", "9999-12-31"):
             with self.assertRaises(FeedError):
@@ -243,7 +244,7 @@ class BatchFlowTests(unittest.TestCase):
         self.progress = Mock()
         self.codes = [str(600000 + i) for i in range(500)]
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_disjoint_batches_keep_good_pages_and_report_coverage(self, opening):
         opening.side_effect = [
             response(flow(), flow("600000", 1200, f100="银行Ⅱ")),
@@ -267,7 +268,7 @@ class BatchFlowTests(unittest.TestCase):
         self.assertIn("失败 1 批", self.progress.call_args.args[0])
         self.assertEqual(self.progress.call_count, 3)
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_rate_limit_stops_immediately(self, opening):
         for code in (403, 429):
             with self.subTest(code=code):
@@ -283,14 +284,14 @@ class BatchFlowTests(unittest.TestCase):
                 self.assertIn(str(code), result["stopReason"])
                 self.assertIn("600000", result["stockFlows"])
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_repeated_failures_are_bounded(self, opening):
         opening.side_effect = TimeoutError("test")
         with self.assertRaisesRegex(FeedError, "失败 3 批"):
             sectors.fetch_all(DAY, self.codes, self.cancel, self.progress)
         self.assertEqual(opening.call_count, 3)
 
-    @patch("radar.sectors.urlopen")
+    @patch("radar.market.sector_rotation.urlopen")
     def test_cancel_before_or_between_requests(self, opening):
         event = Event()
         event.set()

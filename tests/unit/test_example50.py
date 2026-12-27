@@ -5,7 +5,9 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import audit50, cloud50, demo, example50, feeds, paper50, transport29
+from radar import audit50, cloud50, example50, paper50, transport29
+from radar.market import demo
+from radar.market import quotes as feeds
 
 
 class Example(unittest.TestCase):

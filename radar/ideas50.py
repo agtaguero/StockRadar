@@ -4,8 +4,12 @@ from datetime import date
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
+from radar.market import close_series as observations50
+from radar.market import demo
+from radar.market import inputs as research50
+from radar.market import snapshots as market50
 
-from . import demo, dossier50, market50, observations50, research50
+from . import dossier50
 from .practice_origin import _contested, _publication, edition
 
 

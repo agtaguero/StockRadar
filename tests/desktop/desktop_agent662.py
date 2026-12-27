@@ -175,7 +175,7 @@ if __name__ == "__main__":
     routes.hook = response
     with (
         routes.stub(),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("public network")),
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("public network")),
         patch("radar.transport29.chat", side_effect=AssertionError("API fallback")) as fallback,
     ):
         run("agent662", SCRIPT, offline_libraries, configure)

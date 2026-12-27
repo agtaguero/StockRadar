@@ -12,10 +12,15 @@ from random import Random
 from radar.base import database as sqlite3
 from radar.base import import_files, timing
 from radar.base import sessions as trading
+from radar.market import corporate_actions as rights33
+from radar.market import demo
+from radar.market import execution as market
+from radar.market import intraday as minute18
+from radar.market import minute_archive as archive25
+from radar.market import minute_bars as metric18
+from radar.market.bar_inputs import signal_bar
 
-from . import archive25, demo, engine39, metric18, minute18, rights33
-from . import execution16 as market
-from .bar_inputs import signal_bar
+from . import engine39
 
 JOB = "run39"
 OPERATIONS = {JOB, "lab39", "inspect39", "stop39", "report39", "applyMinutes39"}

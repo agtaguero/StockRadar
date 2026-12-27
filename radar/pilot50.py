@@ -7,22 +7,14 @@ import unicodedata
 from datetime import datetime
 
 from radar.base import price_rules, timing
+from radar.market import execution as execution16
+from radar.market import industry_groups as sector50
+from radar.market import inputs as research50
+from radar.market import snapshots as market
+from radar.market import volume_units as volume50
+from radar.market.snapshots import dump
 
-from . import (
-    decision_protocol,
-    depth50,
-    execution16,
-    feedback50,
-    lots50,
-    modelprofile50,
-    research50,
-    sector50,
-    session47,
-    thesis50,
-    volume50,
-)
-from . import market50 as market
-from .market50 import dump
+from . import decision_protocol, depth50, feedback50, lots50, modelprofile50, session47, thesis50
 from .screen_inputs import (
     BATCH_SIZE,
     COLUMNS,

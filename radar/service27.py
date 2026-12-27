@@ -5,14 +5,24 @@ import tempfile
 from pathlib import Path
 
 from radar.base.job_policy import BLOCKING
+from radar.market import bar_versions as bars32
+from radar.market import capital_flows as funds28
+from radar.market import corporate_actions as rights33
+from radar.market import disclosures as history30
+from radar.market import etfs_and_bse as assets25
+from radar.market import event_review as events29
+from radar.market import fundamentals as finance28
+from radar.market import gap_repair as data25
+from radar.market import refresh_schedule as schedule31
+from radar.market import security_status as facts41
+from radar.market import universe_versions as pool32
+from radar.market import watchlist_refresh as refresh30
 
 from . import (
     account37,
     agent662,
     alerts26,
-    assets25,
     assistant29,
-    bars32,
     calendar31,
     calendar38,
     cloud50,
@@ -20,31 +30,21 @@ from . import (
     collector41,
     contest56,
     cycle27,
-    data25,
-    events29,
     experiment55,
-    facts41,
-    finance28,
     focus34,
     formula26,
     forward36,
-    funds28,
-    history30,
     joint30,
     lab39,
     language29,
     manual41,
     model29,
-    pool32,
     practice50,
     profile40,
     quant47,
-    refresh30,
     replay32,
     research52,
-    rights33,
     routes66,
-    schedule31,
     strategy54,
     study59,
     tester26,

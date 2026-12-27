@@ -10,8 +10,11 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from radar.base import price_rules
+from radar.market import corporate_actions as rights33
+from radar.market import execution as execution16
+from radar.market import inputs as research50
 
-from . import execution16, recommend50, research50, rights33, tape64
+from . import recommend50, tape64
 from .tape64 import HALTED, PRICE
 
 BUDGET = 20_000

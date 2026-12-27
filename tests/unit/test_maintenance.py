@@ -14,9 +14,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import maintenance as m
 from radar.core import Core
-from radar.store import Store
+from radar.market import maintenance as m
+from radar.market.store import Store
 from tests.support.file_permissions45 import assert_private, symbolic
 
 DAY = datetime(2026, 2, 6, 12, 0)
@@ -72,7 +72,7 @@ class LoginTests(PrivateDirectory):
                 m.set_autostart(True, home=self.root)
         entry = path.read_text()
         self.assertIn(f'"{exe}"', entry)
-        self.assertIn(f'"{Path(m.__file__).resolve().parents[1] / "main.py"}"', entry)
+        self.assertIn(f'"{Path(m.__file__).resolve().parents[2] / "main.py"}"', entry)
         self.assertIn(f'"STOCKRADAR_HOME={str(self.home).replace("%", "%%")}"', entry)
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertFalse(m.set_autostart(False))

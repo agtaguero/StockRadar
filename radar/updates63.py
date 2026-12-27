@@ -3,8 +3,11 @@
 import secrets
 
 from radar.base import channels as channels34
+from radar.market import collection_settings
+from radar.market import refresh_schedule as schedule31
+from radar.market import watchlist_refresh as refresh30
 
-from . import collection_settings, collector41, refresh30, schedule31
+from . import collector41
 
 _FIELDS = {"enabled", "scope", "time", "autoRetry", "background", "ledger", "minutes"}
 

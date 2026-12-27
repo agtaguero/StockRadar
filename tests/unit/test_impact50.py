@@ -17,7 +17,7 @@ from radar import (
     report50,
     score50,
 )
-from radar.market50 import INDEX, dump
+from radar.market.snapshots import INDEX, dump
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote
 
 

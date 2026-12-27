@@ -6,9 +6,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import calendar17, collector41, sentinel34
+from radar import collector41, sentinel34
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.market import calendar_updates as calendar17
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 

@@ -9,9 +9,12 @@ from statistics import StatisticsError, correlation
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
+from radar.market import execution as execution16
+from radar.market import reference_adjustments as rights42
+from radar.market import sector_rotation as sectors
+from radar.market.bar_inputs import valid_bar
 
-from . import execution16, paper16, rights42, sectors
-from .bar_inputs import valid_bar
+from . import paper16
 
 DEFAULTS = dict(
     equity=None,

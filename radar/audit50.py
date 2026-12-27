@@ -2,6 +2,8 @@
 
 import json
 
+from radar.market.snapshots import dump
+
 from . import (
     contrast50,
     decision_protocol,
@@ -13,7 +15,6 @@ from . import (
     thesis50,
     trace50,
 )
-from .market50 import dump
 
 
 def setup(db):

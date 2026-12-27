@@ -6,8 +6,10 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import demo, execution16, paper16
-from radar.store import Store
+from radar import paper16
+from radar.market import demo
+from radar.market import execution as execution16
+from radar.market.store import Store
 
 D0, D1, D2, D3, D4, D5 = (f"2025-12-{d}" for d in (11, 12, 15, 16, 17, 18))
 A, B = "000001", "600000"

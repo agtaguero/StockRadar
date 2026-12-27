@@ -7,8 +7,10 @@ from contextlib import closing
 
 from radar.base import database as sql41
 from radar.base import timing
+from radar.market import dataset as point52
+from radar.market import maintenance, store
 
-from . import alerts26, cockpit35, exchange60, factors53, maintenance, point52, store, strategy54
+from . import alerts26, cockpit35, exchange60, factors53, strategy54
 
 TTL = 600
 PAGE = 14

@@ -8,8 +8,10 @@ from pathlib import Path
 from radar.base import database as sqlite3
 from radar.base import price_rules, symbols
 from radar.base import sessions as trading
+from radar.market import breadth as mood
+from radar.market import demo
 
-from . import demo, ladder27, mood, rules21
+from . import ladder27, rules21
 from .ladder27 import mean, ratio
 
 OPERATIONS = {"cycle27"}

@@ -6,7 +6,9 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, execution16, portfolio16, replay32, rights33, sim32
+from radar import core, portfolio16, replay32, sim32
+from radar.market import corporate_actions as rights33
+from radar.market import execution as execution16
 
 CODE = "600036"
 DAYS = ["2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02"]

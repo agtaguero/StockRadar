@@ -11,8 +11,9 @@ from radar.base import channels as channels34
 from radar.base import database as sqlite3
 from radar.base import import_files, timing
 from radar.base.symbols import STOCK
+from radar.market import cninfo as news29
 
-from . import account37, news29
+from . import account37
 
 JOB = "notices38"
 JOBS = {JOB}

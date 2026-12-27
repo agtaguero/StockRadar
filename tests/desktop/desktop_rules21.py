@@ -170,9 +170,9 @@ SCRIPT = r"""
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sectors,
-        patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
+        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sectors,
+        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
     ):
         os.environ.update(XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder, XDG_CACHE_HOME=folder)
         shots = os.getenv("SR_SHOTS")

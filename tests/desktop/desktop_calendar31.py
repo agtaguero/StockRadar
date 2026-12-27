@@ -128,7 +128,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as folder,
         patch.object(calendar31, "compute", side_effect=timed_compute),
         patch.object(timing, "now", return_value=datetime(2026, 12, 13, 12)),
-        patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as network,
+        patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as network,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
             os.environ[key] = folder

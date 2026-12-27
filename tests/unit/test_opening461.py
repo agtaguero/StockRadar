@@ -10,11 +10,14 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from radar import crosscheck, factors15, feeds, health25, sources17
-from radar import opening461 as opening
+from radar import factors15
 from radar.base import timing
 from radar.base.preferences import DEFAULTS
 from radar.core import Core
+from radar.market import crosscheck, opening
+from radar.market import feed_health as health25
+from radar.market import feed_policy as sources17
+from radar.market import quotes as feeds
 from radar.web_bridge import Bridge
 from tests.support.opening_samples461 import at, bar, wire
 
@@ -243,7 +246,7 @@ class Fallback(unittest.TestCase):
             patch.object(feeds, "now", return_value=clock),
             patch.dict(sources17._health, clear=True),
             patch.dict(sources17._paused, clear=True),
-            patch("radar.sources17.time.sleep") as wait,
+            patch("radar.market.feed_policy.time.sleep") as wait,
         ):
             get.side_effect = [
                 HTTPError("https://example.org", 502, "gateway", {}, None),

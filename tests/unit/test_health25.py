@@ -9,8 +9,11 @@ from datetime import date, datetime
 from unittest.mock import Mock, call, patch
 from urllib.error import HTTPError, URLError
 
-from radar import crosscheck, feeds, health25, sources17
 from radar.base import timing
+from radar.market import crosscheck
+from radar.market import feed_health as health25
+from radar.market import feed_policy as sources17
+from radar.market import quotes as feeds
 
 CLOCK = datetime(2026, 12, 11, 10, 0)
 FRESH = "2026-12-11 09:59:58"

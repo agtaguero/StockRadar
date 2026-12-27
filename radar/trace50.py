@@ -1,6 +1,6 @@
 """Account marks for the five-session report. This is a local, read-only chart boundary."""
 
-from .market50 import INDEX
+from radar.market.snapshots import INDEX
 
 
 def capture(s, quotes, point, previous, count):

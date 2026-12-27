@@ -4,10 +4,11 @@ from collections import defaultdict
 from statistics import median
 
 from radar.base import price_rules
-
-from . import listings50, market50, research50
-from .market50 import classify, pct, stock
-from .sector50 import industry
+from radar.market import inputs as research50
+from radar.market import listings as listings50
+from radar.market import snapshots as market50
+from radar.market.industry_groups import industry
+from radar.market.snapshots import classify, pct, stock
 
 MAX_CODES = 50
 

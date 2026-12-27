@@ -8,11 +8,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from radar import archive, demo, feeds, panorama
+from radar import archive
 from radar.base.preferences import DEFAULTS
 from radar.base.timing import LIVE, PREVIOUS, CloseSchedule
 from radar.core import Core
-from radar.daily_csv import read_csv
+from radar.market import demo
+from radar.market import overview as panorama
+from radar.market import quotes as feeds
+from radar.market.daily_csv import read_csv
 from radar.services import DesktopServices
 from radar.web_bridge import Bridge
 

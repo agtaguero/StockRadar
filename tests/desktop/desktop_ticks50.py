@@ -4,8 +4,12 @@ from contextlib import ExitStack
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import center17, core, desktop_window, feeds, flow50, minute18, web_bridge, work50
+from radar import core, desktop_window, web_bridge, work50
 from radar.base import timing
+from radar.market import data_center as center17
+from radar.market import flow_evidence as flow50
+from radar.market import intraday as minute18
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import DATE, quote, series
 from tests.unit.test_flow50 import wire

@@ -5,8 +5,9 @@ from itertools import chain
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-
-from . import demo, market50, sources17
+from radar.market import demo
+from radar.market import feed_policy as sources17
+from radar.market import snapshots as market50
 
 _CENT = Decimal("0.01")
 _TIMELY = {timing.LIVE, timing.NOON, timing.PREVIOUS, timing.CLOSED, timing.DEMO}

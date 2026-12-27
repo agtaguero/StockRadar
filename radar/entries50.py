@@ -11,8 +11,9 @@ from collections import Counter
 from radar.base import timing
 from radar.base.preferences import POOLS
 from radar.base.symbols import STOCK
+from radar.market import store
 
-from . import cockpit35, store
+from . import cockpit35
 
 COLUMNS = {
     "code": {"股票代码", "证券代码", "代码", "股票编号", "证券编号", "code", "symbol"},

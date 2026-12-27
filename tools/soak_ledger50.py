@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from radar import audit50, decision_protocol, paper50, picklesson50, pilot50
-from radar.market50 import INDEX, dump
+from radar.market.snapshots import INDEX, dump
 from tests.unit.test_cloud50 import decision, quote
 
 # Independently specified sessions include the Spring Festival and three other closures.

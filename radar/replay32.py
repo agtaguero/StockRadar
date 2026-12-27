@@ -10,10 +10,14 @@ from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
+from radar.market import bar_versions as bars32
+from radar.market import corporate_actions as rights33
+from radar.market import security_status as facts41
+from radar.market import universe_versions as pool32
+from radar.market.bar_inputs import calendar
+from radar.market.statements import STOCK
 
-from . import bars32, facts41, joint30, lab16, pool32, rights33, sim32
-from .bar_inputs import calendar
-from .statements28 import STOCK
+from . import joint30, lab16, sim32
 
 JOB = "replay32"
 JOBS = {JOB}

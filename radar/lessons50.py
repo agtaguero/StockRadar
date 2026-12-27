@@ -1,6 +1,6 @@
 """Post-settlement attribution for a blind replay. This module only sees revealed bars."""
 
-from . import execution16
+from radar.market import execution as execution16
 
 
 def cents(value):

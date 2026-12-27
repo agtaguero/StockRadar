@@ -3,9 +3,10 @@
 import unittest
 from datetime import datetime, timedelta
 
-from radar import center17, work50
 from radar import closeplan50 as plan
-from radar.market50 import stamp
+from radar import work50
+from radar.market import data_center as center17
+from radar.market.snapshots import stamp
 from radar.work50 import CLOSE, WIDE
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote

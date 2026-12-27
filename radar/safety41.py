@@ -22,8 +22,10 @@ from radar.base import release_signature as signature45
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base import write_metrics as waits66
+from radar.market import backup_media, maintenance
+from radar.market import feed_policy as sources17
 
-from . import backup_media, collector41, maintenance, sentinel34, sources17
+from . import collector41, sentinel34
 
 VERSION = "7.0.0"
 OPTIONS = ".safe41.json"

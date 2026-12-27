@@ -2,7 +2,7 @@
 
 from math import fsum
 
-from .market50 import INDEX
+from radar.market.snapshots import INDEX
 
 
 def benchmark_issue(s, day):

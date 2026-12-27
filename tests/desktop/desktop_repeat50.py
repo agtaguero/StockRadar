@@ -4,8 +4,10 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import audit50, center17, core, feeds, transport29, web_bridge
+from radar import audit50, core, transport29, web_bridge
 from radar.base import timing
+from radar.market import data_center as center17
+from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_repeat50 import simulate
 

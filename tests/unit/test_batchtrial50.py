@@ -3,8 +3,9 @@
 import json
 import unittest
 
-from radar import audit50, batchtrial50, decision_protocol, market50, screen_inputs, trial50
-from radar.market50 import dump
+from radar import audit50, batchtrial50, decision_protocol, screen_inputs, trial50
+from radar.market import snapshots as market50
+from radar.market.snapshots import dump
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import PRIVATE, SECRET
 
