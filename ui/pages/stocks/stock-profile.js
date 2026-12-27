@@ -111,12 +111,12 @@
     if(!profile.root()||s!==profile.state())return;
     if(s.data.items){follow(s.data.items.map(r=>r.code),false,'profile50');return;}
     if(!s.data.code){leave();return;}
-    const code=s.data.code, trace=!!tracing(s);
+    const code=s.data.code, trace=!!tracing(s),seq=s.seq;
     await follow([code],true,'profile50',trace,s.kind==='funds',s.kind);
-    if(!trace||s!==profile.state()||!profile.root()||tracing(s)!==code||document.hidden)return;
+    if(!trace||!current(s,seq)||tracing(s)!==code||document.hidden)return;
     const revision=++s.lineSeq;
     const snapshot=await api().call('timeline50',{code,action});
-    if(s===profile.state()&&tracing(s)===code&&revision===s.lineSeq)s.line=snapshot;
+    if(current(s,seq)&&tracing(s)===code&&revision===s.lineSeq)s.line=snapshot;
   }
   async function refreshLine(s){
     const code=tracing(s);
@@ -275,11 +275,13 @@
     return mast(d)+line(tabs50,reload+go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
   }
   const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};
+  // Studio reuses the page state. A new lookup can supersede an action between awaits.
+  const current=(s,seq)=>s===profile.state()&&seq===s.seq&&profile.root();
   async function load(s,params){
     const state=api().state(),seq=s.seq,from=state.watch.find(w=>RadarUI.StockInput.marketCode(w.code));
     if(!params.code&&!params.codes)params={code:s.data?.code||s.lastCode||from?.code||state.quotes.find(q=>RadarUI.StockInput.marketCode(q.code))?.code};
     const d=await request(params);
-    if(s!==profile.state()||seq!==s.seq)return;
+    if(!current(s,seq))return;
     if(s.query?.code!==params.code)s.directNews=false;
     s.query=params;
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
@@ -336,12 +338,14 @@
     load,
     view:s=>lookup(s)+`<div class="w50-inner stack">${content(s)}</div>`,
     async action(s,a,v){
+      const seq=s.seq;
       if(a==='lookup'){
         const text=v.term.normalize('NFKC').trim();
         let code=text;
         if(!RadarUI.StockInput.marketCode(code)){
           if(!text)throw Error('请填写名称、代码或拼音首字母');
           const found=await api().call('market50',{term:text});
+          if(!current(s,seq))return false;
           if(found.total!==1){api().navigate('market50',{term:text});return false;}
           code=found.rows[0].code;
         }
@@ -351,7 +355,7 @@
       if(a==='pressSource'||a==='pressMaterial'){
         const code=s.data.code;
         const material=await api().call(a==='pressSource'?'sourcePress50':'pressMaterial50',{code,ref:v});
-        if(a==='pressMaterial'&&s===profile.state()&&profile.root()&&s.data?.code===code)
+        if(a==='pressMaterial'&&current(s,seq)&&s.data?.code===code)
           api().navigate('events29',{code,material});
         return false;
       }
@@ -367,8 +371,18 @@
         await followChart(s,a==='stopLine'?'stop':'refresh');return;
       }
       if(a==='stop50')await stop(v);
-      else {if(a==='section'&&v==='news'&&s.kind!=='news'){s.kind='news';await followChart(s,'view');}apply(await api().call('updateProfile50',{code:s.data.code,group:a==='section'?v:a==='quick'?'quick':'all'}));}
-      s.data=await request(s.query);
+      else {
+        const code=s.data.code,group=a==='section'?v:a==='quick'?'quick':'all';
+        if(group==='news'&&s.kind!=='news'){
+          s.kind='news';await followChart(s,'view');
+          if(s!==profile.state())return false;
+        }
+        const badge=await api().call('updateProfile50',{code,group});
+        if(s===profile.state())apply(badge);
+      }
+      if(!current(s,seq))return false;
+      const data=await request(s.query);
+      if(current(s,seq))s.data=data;
     },
     receive(s,msg,draw,work,root){
       if(!root()||!(s.data?.code||s.data?.items))return;
@@ -399,6 +413,7 @@
               paint(prices,s.data,root);
               return;
             }
+            if(document.hidden){s.full=true;s.visibleTick=tick;return;}
           }
           const d=await request(s.query);
           if(overtaken())return;

@@ -145,16 +145,18 @@ for(let pass=0;pass<2;pass++){
   check(JSON.stringify(probe.counts())===JSON.stringify(initial),'chart listener leak');
 }
 
-// Exercise the real live-library bridge offline. Simulate a delayed read and a failed lookup.
+// Exercise the live-library bridge offline. Keep updates local and delay selected replies.
 await click('[data-a=mode]');
 await click('[data-a=switch][data-v=live]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
 const baseline=probe.timers(), original=RadarUI.call;
 const watches=[], reads=[], requests=[];
-let releaseRead, releaseProfile, fail=false, hold=false;
+let releaseRead, release, pending, fail=false;
+const hold=op=>{pending=op;release=null;};
 RadarUI.call=(op,args={})=>{
   requests.push(op);
   if(op==='watchQuotes50')watches.push(args.codes.join());
+  if(op==='updateProfile50')return Promise.resolve(RadarUI.state().workBadge50);
   if(op==='readVisible50'){
     reads.push(args.code);
     if(reads.length===1)return new Promise(done=>{releaseRead=done;});
@@ -162,9 +164,9 @@ RadarUI.call=(op,args={})=>{
   }
   if(op==='profile50'&&fail&&args.code===second)return Promise.reject(Error('个股暂时不可用'));
   const value=original(op,args);
-  if(op==='profile50'&&hold&&args.code===first){
-    hold=false;
-    return value.then(data=>new Promise(done=>{releaseProfile=()=>done(data);}));
+  if(op===pending){
+    pending=null;
+    return value.then(data=>new Promise(done=>{release=extra=>done({...data,...extra});}));
   }
   return value;
 };
@@ -198,6 +200,17 @@ await until(()=>reads.length>=2,'restored column read');
 await delay(900);
 check(reads.length===2,'stale read scheduled an extra retry');
 
+hold('profileTicks50');
+entries.profile50.receive({viewportChanged50:true});
+await until(()=>release,'delayed quote');
+const profiles=count('profile50');
+hide(true);
+release({day:'1900-01-02'});
+await delay(100);
+check(count('profile50')===profiles,'stale quote triggered a hidden reload');
+hide(false);
+await until(()=>count('profile50')===profiles+1,'deferred profile reload');
+
 fail=true;
 RadarUI.navigate('profile50',{code:second});
 await until(()=>q('#profile50View .sr-alert')?.innerText.includes('暂时不可用'));
@@ -205,19 +218,34 @@ check(!watches.at(-1)&&probe.timers()===baseline,'previous stock still subscribe
 fail=false;
 await act('retry');
 check(watches.at(-1)===second,'retry did not follow second stock');
-hold=true;
+async function switchBeforeReply(label,extra){
+  await until(()=>release,'delayed '+label);
+  RadarUI.navigate('home');
+  await open('profile50',{code:second});
+  const accepted=watches.length, n=count('profile50');
+  release(extra);
+  await delay(100);
+  check(watches.length===accepted&&watches.at(-1)===second&&count('profile50')===n,
+        'late '+label+' changed subscription');
+  check(visible().includes(second),'late '+label+' replaced the title');
+  // The next user action must operate on the stock in the title, even without a cached quote.
+  await act('kind',q('[data-do=kind][data-value=report].on')?'trend':'report');
+  check(visible().includes(second)&&watches.at(-1)===second,
+        'late '+label+' changed the stock behind the displayed title');
+}
+hold('profile50');
 RadarUI.navigate('profile50',{code:first});
-await until(()=>releaseProfile,'delayed first stock');
-RadarUI.navigate('home');
-await open('profile50',{code:second});
-const accepted=watches.length;
-releaseProfile();
-await delay(100);
-check(watches.length===accepted&&watches.at(-1)===second&&visible().includes(second),
-      'late reply replaced current stock');
+await switchBeforeReply('profile');
+hold('market50');
+enter('term','合成名称');
+q('main [data-submit=lookup] button[type=submit]').click();
+await switchBeforeReply('name search',{total:1,rows:[{code:first}]});
 enter('term',first);
 await submit('lookup');
 check(watches.at(-1)===first&&visible().includes(first),'same-page stock lookup');
+hold('profile50');
+q('#profile50View [data-do=quick]').click();
+await switchBeforeReply('manual refresh');
 
 await open('market50');
 const marketWatches=watches.length;
