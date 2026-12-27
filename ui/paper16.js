@@ -477,7 +477,7 @@
       await window.RadarUI.loadPaper(op, params);
       dialog?.close();
     } catch (err) {
-      active = previous;
+      if (op === 'orderPaper16' && active === 'orders') active = previous;
       if (dialog?.open) {
         $('paper16Error').textContent = err.message;
         $('paper16Error').scrollIntoView({ block: 'nearest' });
@@ -514,8 +514,16 @@
 
   document.addEventListener('click', e => {
     const el = e.target.closest('#paper16View button');
-    if (!el || busy) return;
+    if (!el) return;
     const ds = el.dataset;
+    // Changing the visible ledger is local, even while a day is settling.
+    if (ds.paperTab) {
+      active = ds.paperTab;
+      $('paper16Ledger').innerHTML = ledger();
+      $('paper16Ledger').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      return;
+    }
+    if (busy) return;
     if ('paperOpen' in ds) return data.starts.length ? openAccount() : window.RadarUI.toast('暂无可选开户日，请先补齐模拟日线。');
     if ('paperRules' in ds) return rules();
     if ('paperRefresh' in ds) return request('paper16', data?.account ? { account: data.account.id } : {});
@@ -525,11 +533,6 @@
     if (ds.paperCancel) return request('cancelPaper16', { ...accountDay(), id: Number(ds.paperCancel) });
     if (ds.paperStep === 'latest') return confirmStep(false);
     if (ds.paperStep) return request('stepPaper16', { ...accountDay(), days: Number(ds.paperStep) });
-    if (ds.paperTab) {
-      active = ds.paperTab;
-      $('paper16Ledger').innerHTML = ledger();
-      $('paper16Ledger').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
-    }
     if (ds.paperSymbol) return pick(ds.paperSymbol);
     if (ds.paperSide) {
       draft.side = ds.paperSide;

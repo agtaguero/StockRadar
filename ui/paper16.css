@@ -9,6 +9,7 @@
   min-height: 540px;
 }
 #paper16View[aria-busy], #paper16Dialog[aria-busy] { pointer-events: none; opacity: .78 }
+#paper16View[aria-busy] .pm-tabs button { pointer-events: auto }
 #paper16View :focus-visible { outline-offset: -1px }
 #paper16View select, #paper16Dialog select { cursor: pointer }
 #paper16View .btn, #paper16View .primary { padding-block: 6px }

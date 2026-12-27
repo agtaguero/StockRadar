@@ -153,8 +153,14 @@ SCRIPT = r"""
     await click('[data-paper-symbol="000001"]');
     await click('#paper16Order [type=submit]');
     await until('[data-paper-cancel]');
-    await click('[data-paper-step="1"]');
-    await click('[data-paper-tab=positions]');
+    // Press both without yielding to the host. The tab must not be lost during settlement.
+    el('[data-paper-step="1"]').click();
+    check(el('#paper16View[aria-busy]'), 'settlement is in progress');
+    const positions = el('[data-paper-tab=positions]');
+    check(getComputedStyle(positions).pointerEvents === 'auto', 'ledger navigation remains interactive');
+    positions.click();
+    check(el('[data-paper-tab=positions][aria-pressed=true]'), 'switched during settlement');
+    await until(() => !el('#paper16View[aria-busy]'));
     await click('[data-paper-stock="000001"][data-paper-side=sell]');
     await click('#paper16Order [type=submit]');
     await until('[data-paper-cancel]');
