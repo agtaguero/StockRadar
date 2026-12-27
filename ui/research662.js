@@ -422,7 +422,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
   });
   modes.hidden=blind;
   pages();
-  return {receive,sync,opened(forceChat){
+  return {receive,sync,research:()=>select('research',true),opened(forceChat){
     if(forceChat||blind)select('chat',true);
     else if(unread)select('research');
     else if(tab==='chat')root.querySelector('#s51ask').focus({preventScroll:true});

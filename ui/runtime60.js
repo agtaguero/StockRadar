@@ -12,7 +12,7 @@
   function current(s){
     const d=s.data;
     const info=d.active.length?table(['任务','开始','已用时','状态','操作'],d.active.map(t=>[
-      t.page?go(t.page,t.title):e(t.title),e(t.started.slice(11)),elapsed(t.seconds),status(t.stopping?'正在停止':t.paused?'已暂停':'运行中',t.stopping||t.paused?'wait':'good'),
+      t.name==='researchTask662'?btn('agent662',t.title,'link'):t.page?go(t.page,t.title):e(t.title),e(t.started.slice(11)),elapsed(t.seconds),status(t.stopping?'正在停止':t.paused?'已暂停':'运行中',t.stopping||t.paused?'wait':'good'),
       (t.canPause?btn('pause60',t.paused?'继续':'暂停','link',t.id):'')+(t.canStop?btn('ask60',t.name==='sweep'?'暂停扫描':'停止','link',t.id):'')||'等待完成'
     ])):empty('现在没有运行中的任务。');
     const recent=d.history.slice(0,s.full?35:4);
@@ -187,6 +187,7 @@
         if(v===s.tab)return false;
         reset(s);s.tab=v;s.done=null;s.export={watch:true};await load(s);start();return;
       }
+      if(a==='agent662'){window.Guide51.research();return false;}
       if(a==='reload60')return load(s);
       if(a==='more60'){s.full=!s.full;return;}
       if(a==='cancel60'){s.ask=null;return load(s);}

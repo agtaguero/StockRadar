@@ -64,14 +64,14 @@ class Credential:
             raise ValueError("请单独启用本次会话的历史模型")
         source = params.get("provider")
         if not isinstance(source, str) or source not in providers():
-            raise ValueError("历史操盘仅支持需密钥的 HTTPS 云服务")
+            raise ValueError("历史操盘需要 ChatGPT 订阅授权或云端 HTTPS 服务")
         preset = model29._PROVIDERS[source]
         fields = model29._settings(
             source, params.get("model"), params.get("endpoint", preset[2]), params.get("auth", "memory")
         )
         _, name, address, auth = fields
         if not model29._cloud_address(address) or auth not in ("memory", "env"):
-            raise ValueError("历史实验需要云端 HTTPS 地址及密钥")
+            raise ValueError("历史实验需要 ChatGPT 订阅授权或云端 HTTPS 地址及密钥")
         key, plan = "", None
         if source == "chatgpt":
             if not access:

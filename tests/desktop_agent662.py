@@ -64,7 +64,7 @@ await action('pause');await until(()=>q('[data-r662=resume]'));
 check((await status()).task.status==='paused','pause');
 await click('[data-g51=min]');
 check(q('#s51launch').innerText.includes('暂停'),'hidden progress');
-await click('#s51launch');
+await open('runtime60');await act('agent662');
 check(q('#r662items').childElementCount===0,'premature tool execution');
 await action('resume');
 await until(()=>q('#r662summary .r662-cite'),'final citations');

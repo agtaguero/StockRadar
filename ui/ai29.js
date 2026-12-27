@@ -72,7 +72,7 @@
   const none=t=>`<div class="panel empty">${esc(t)}</div>`;
   function head(){
     return `<div class="a29-row"><div class="seg a29-tabs">${Object.entries(kinds).map(([k,t])=>act('tab',t,s.tab===k?'on':'',k,s.building)).join('')}</div>
-      <div class="grow"></div>${act('tab',icon('clock')+' 历史报告',s.tab==='history'?'primary':'btn','history',s.building)}</div>`;
+      <div class="grow"></div>${act('research',icon('spark')+' 自主研究','link')}${act('tab',icon('clock')+' 历史报告',s.tab==='history'?'primary':'btn','history',s.building)}</div>`;
   }
   function tools(){
     const quotes=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code));
@@ -231,6 +231,7 @@
     const target=ev.target.closest('#ai29View [data-ai29]');if(!target)return;
     const {ai29:k,value:v}=target.dataset,mem=s;
     try{
+      if(k==='research')return window.Guide51.research();
       if(k==='tab'){
         if(s.building)return;
         s.tab=v;s.error='';s.question='';paint();

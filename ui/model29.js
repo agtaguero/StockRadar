@@ -96,6 +96,7 @@
         ${s.busy?button('stop','停止测试','btn'):button('preview',icon('eye')+'预览连接测试','btn',!d.ready||s.dirty||s.saving)}`}
       <div role="status" id="m29-status" class="${s.error?'gold':'blue'}">${esc(s.error||s.note)}</div>
       ${s.fromCloud&&d.ready&&d.cloud&&!s.busy&&!test?button('back','返回操盘页核对方案','primary'):''}
+      ${!s.fromCloud&&!s.fromLab&&d.ready&&!s.busy&&!test&&!s.dirty?button('research','打开自主研究','link'):''}
     </section>`;
   }
   function markup(){
@@ -181,6 +182,7 @@
     const btn=e.target.closest('#m29-root [data-m29]');
     if(!btn)return;
     const s=state,k=btn.dataset.m29;
+    if(k==='research')return window.Guide51.research();
     if(k==='back')return ui().navigate(s.fromLab||(s.fromCloud?'cloud50':'ai29'),s.fromLab?{kind:'cloud',plan:true}:{});
     if(s.saving||(k==='provider'&&btn.dataset.id===s.form.provider))return;
     s.error=s.note='';

@@ -353,7 +353,7 @@ class _Profile:
         if self.trading and (
             fields[0] == "ollama" or fields[3] == "none" or not _cloud_address(fields[2])
         ):
-            raise ValueError("操盘仅支持需要密钥的云端模型，请选择云服务及 HTTPS 地址")
+            raise ValueError("操盘需要已授权的云端模型，请使用 ChatGPT 订阅或 HTTPS 云端 API")
         return fields
 
     def _revoke(self):

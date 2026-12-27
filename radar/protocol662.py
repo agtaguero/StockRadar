@@ -279,13 +279,14 @@ def system(allowed):
             + "。"
             "比较符为 " + " ".join(rules21._COMPARE) + "。筛选日行情、财报和资金可能有不同时间口径。",
             "strategy 生成技术规则，参数 buy 买入条件数组全部满足、sell 卖出数组任一满足，各一至五项，"
-            "每项为 {metric,days,period,op,value}，value 数字。另传 stopLoss 和 takeProfit 两个百分数，0 表示关闭。"
+            "每项为 {metric,days,period,op,value}，value 数字。另传 stopLoss（0 至 100）和 takeProfit（0 至 1000）两个百分数，0 表示关闭。"
             "metric 和 days 范围为 "
             + " ".join(
-                f"{m}({indicators26.BY_KEY[m]['minDays']}-{indicators26.BY_KEY[m]['maxDays']})"
+                f"{m} {indicators26.BY_KEY[m]['label']}{indicators26.BY_KEY[m]['unit']}({indicators26.BY_KEY[m]['minDays']}-{indicators26.BY_KEY[m]['maxDays']})"
                 for m in METRICS
             )
-            + "。bias 是收盘价较均线的偏离百分比，不能解释成刚穿越。",
+            + "。bias 是收盘价较均线的偏离百分比。priceCross 上穿为 1，跌破为 -1，其余为 0。"
+            "macdGold、macdDeath、maBull 的 days 固定为 0，成立用 = 1，否则 = 0。",
             "backtest 传 codes、sessions（10 至 250 个交易日）、rule 选 breakout 放量突破、trend 多周期趋势、"
             "dip 震荡回落或 draft 已生成的草案。当前样本回看有选择偏差，不能用作样本外证明。",
         ]

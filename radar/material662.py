@@ -46,6 +46,8 @@ def _quote(raw, code, t, example):
         or raw.get("code") != code
         or not market50.valid(raw)
         or raw.get("adjusted")
+        or raw.get("priceConflict")
+        or raw.get("conflict")
         or (not example and raw.get("source") not in sources17.NAMES)
     ):
         return {}
@@ -150,6 +152,7 @@ class Materials:
                 code not in self.quotes or q["time"] > self.quotes[code]["time"]
             ):
                 self.quotes[code] = q
+                self.sectors[code] = sector50.industry(profiles.get(code), self.day)
         self.named = sorted(c for c in found if market50.stock(c))[:8]
         self.allowed = set(self.quotes) | {c for c in names if market50.stock(c)}
         if not self.example:
@@ -349,6 +352,8 @@ class Materials:
         }
         if press.get("rows"):
             checked = datetime.fromisoformat(press["time"])
+            if self.anchor - checked > timedelta(hours=4):
+                return facts
             cutoff = market50.stamp(checked - timedelta(days=7))
             titles = [
                 r["title"] for r in press["rows"] if r["at"] >= cutoff and r["at"] <= press["time"]

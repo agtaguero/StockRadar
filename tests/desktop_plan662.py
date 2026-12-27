@@ -39,6 +39,9 @@ await m('preview');check(visible().includes('v1/responses'),'wrong connection ta
 await m('confirm');
 await until(()=>q('#m29-status')?.innerText.includes('收到文本回答'),'connection reply');
 secure();await shot('enabled');
+await m('research');await until(()=>q('#r662question')?.offsetHeight&&q('#r662model').innerText.includes('ChatGPT'));
+check(!(await RadarUI.call('agent662')).task,'model activation started research');
+await click('[data-g51=min]');
 await click('[data-plan-usage]');
 await open('lab55',{kind:'cloud'});
 enter('provider','chatgpt');

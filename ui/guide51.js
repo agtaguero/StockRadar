@@ -206,10 +206,11 @@
   function minimize(){
     float=false;sync();
   }
-  function open(text){
+  function open(text,research=false){
     if(!$('shell')||$('shell').inert||$('overlay').childElementCount||document.querySelector('dialog[open]'))return;
     dock();mount();float=true;sync();initial();modes.opened(!!text);
-    if(text)ask(text);
+    if(research&&!isolated())modes.research();
+    else if(text)ask(text);
   }
   let lastIsolated=false,lastCode='';
   function sync(){
@@ -258,5 +259,5 @@
       ev.preventDefault();if(float)minimize();else open();
     }
   });
-  window.Guide51={sync,open,reset,receive,apply};
+  window.Guide51={sync,open,reset,receive,apply,research:()=>open('',true)};
 })();

@@ -335,12 +335,14 @@ class LocalDatabase(unittest.TestCase):
         snapshot["quotes"]["000003"]["name"] = "https://invalid.test"
         snapshot["quotes"]["000004"]["time"] = "2029-01-01 15:00:00"
         snapshot["quotes"]["000005"]["name"] = "*ST测试"
+        snapshot["quotes"]["000007"]["priceConflict"] = True
+        snapshot["quotes"]["000008"]["conflict"] = True
         with (
             patch.object(market50, "for_quotes", return_value=directory),
             patch.object(market50, "fetch", return_value=snapshot),
         ):
             t = self.tools(fresh=True)
-        self.assertEqual(len(t.data.pool), len(market.SYMBOLS) - 5)
+        self.assertEqual(len(t.data.pool), len(market.SYMBOLS) - 7)
         result = step(t, "screen", dict(SCREEN, by="amount", filters=[]))
         self.assertEqual(result["rows"][0]["代码"], "000006")
         self.assertNotIn("invalid", str(result))
@@ -373,6 +375,22 @@ class LocalDatabase(unittest.TestCase):
             for symbol in market.SYMBOLS[:30]:
                 t.data.fetch(symbol, "stock")
             self.assertEqual(len(t.data._extra_codes), 7)
+
+    def test_stale_headlines_are_left_unknown_instead_of_counting_a_silent_week(self):
+        data = self.tools().data
+        cached = dict(
+            time=market.stamp(self.t - timedelta(hours=5)),
+            rows=[
+                dict(at=market.stamp(self.t - timedelta(days=1))[:16], title="诉讼相关" + market.PRIVATE)
+            ],
+        )
+        with patch.object(material662.press50, "load", return_value=cached):
+            self.assertNotIn("近七日资讯样本", data.events("600519"))
+            cached["time"] = market.stamp(self.t)
+            facts = data.events("600519")
+            self.assertEqual(facts["近七日资讯样本"], 1)
+            self.assertEqual(facts["监管或诉讼相关"], 1)
+            self.assertNotIn(market.PRIVATE, str(facts))
 
     def test_fresh_failure_and_cancel_never_fall_back_to_stub(self):
         with (
