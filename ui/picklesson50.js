@@ -2,7 +2,7 @@
    Notes and choices live solely in this page until leave, reset or lock. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,btn,line,block,stats,table}=Studio;
+  const {api,e,n,delta,status,note,btn,line,block,stats,table}=RadarUI.Studio;
   const op='pickLesson50',id=i=>String(i+1).padStart(2,'0');
   const peer=p=>p.q.example?'示例':'模型';
   const fields={
@@ -85,7 +85,7 @@
       id(i),e(r.name)+(r.code?note(r.code):''),
       r.chosen||r.buy?status(r.chosen&&r.buy?'共同选中':r.chosen?'我':who,r.chosen?'good':''):'—',
       n(r.given.price)+note(r.given.time),r.close==null?'—':n(r.close),delta(r.rate),
-      r.closeTime?e(r.closeTime.slice(11))+note(window.RadarUI.sourceLabel(r.source)):'缺收盘'
+      r.closeTime?e(r.closeTime.slice(11))+note(RadarUI.sourceLabel(r.source)):'缺收盘'
     ]));
     const rows=a.scores.map((r,i)=>[e(r.day),scored(r.mine),scored(r.model),r.common+' 只',diff(r.delta),
       p.notes[i]?`<details><summary>查看</summary><div>${e(p.notes[i])}</div></details>`:'—']);
@@ -106,7 +106,7 @@
     const info=mode+'。不调用模型，离开后清除个人答案。';
     const extra=q.skipped?note('另有 '+q.skipped+' 个结算日无可核对的首轮候选，已跳过。'):'';
     const step='第 '+q.step+' / '+q.total+' 题';
-    const bar=Work50.head('cloud50','自己选一次',info,status(step,'good')+btn('lessonDone','退出练习'));
+    const bar=RadarUI.Work50.head('cloud50','自己选一次',info,status(step,'good')+btn('lessonDone','退出练习'));
     return `<div class="stack w50 c50-practice"><div class="p50-banner" tabindex="-1">${bar}${extra}</div>${p.answer?takeaway(p):question(p)}</div>`;
   }
   const release=ticket=>ticket&&api().call(op,{ticket,close:true}).catch(()=>{});
@@ -227,5 +227,5 @@
       }
     });
   }
-  window.PickLesson50={render,action,clear,connect};
+  RadarUI.PickLesson50={render,action,clear,connect};
 })();

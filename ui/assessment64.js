@@ -1,7 +1,7 @@
 /* A separate, offline scorecard within Daily Ideas. Never reranks a published list. */
 (() => {
   'use strict';
-  const {api,e,n,btn,line,block,stats,note,warn,empty,table,field,form,select,submit,tabs}=Studio;
+  const {api,e,n,btn,line,block,stats,note,warn,empty,table,field,form,select,submit,tabs}=RadarUI.Studio;
   const kinds={short:'短线',swing:'波段',long:'长线'};
   const terms={short:[1,3,5],swing:[10,20,30],long:[120,250]};
   const fees={commissionBps:'佣金 · 基点',minCommission:'最低佣金 · 元',stampBps:'印花税 · 基点',transferBps:'过户费 · 基点',slippageBps:'单边滑点 · 基点'};
@@ -127,7 +127,7 @@
       const summary=`<span>${label}</span><span>${row.status==='ok'?delta(row.net):e(states[row.status])}</span>
         <span>${delta(row.peer)}</span><span>${delta(row.index)}</span><span>${points(row.excess)}</span>`;
       const items=row.orders.map(x=>[e(x.code),e(trades[x.state]),qty(x.qty),price(x.buy),price(x.sale),
-        e(x.exit||'—'),x.net==null?'—':Studio.delta(x.net/100,' 元'),e(x.reason||'—')]);
+        e(x.exit||'—'),x.net==null?'—':RadarUI.Studio.delta(x.net/100,' 元'),e(x.reason||'—')]);
       return `<details><summary>${summary}</summary>${note('计划买入 '+(row.buyDay||'待到期')+'，计划卖出 '+(row.due||'待到期')+'。合格组 '+size(row.peers.orders)+' 只，缺项 '+(row.peers.rights+row.peers.gap)+' 只。')}
         ${table(['代码','状态','股数','买入价','卖出价','退出或估值日','净盈亏','原因'],items,'尚未到期')}</details>`;
     }).join('');
@@ -185,7 +185,7 @@
     const focusChoice=(action,value)=>locate(s,root=>root.querySelector(
       `[data-do="${action}"][data-value="${CSS.escape(String(value))}"]`),'nearest');
     if(a==='open64'){
-      IdeaTape50.detach();
+      RadarUI.IdeaTape50.detach();
       s.panel64=panel(s,v,category(s,v));
       document.getElementById('main').scrollTop=0;
       locate(s,'auditHeading64','nearest');
@@ -194,7 +194,7 @@
     if(a==='return64'){
       if(p.h<=30&&s.test64.reports[p.mode])s.compare64=p.mode;
       s.panel64=null;
-      IdeaTape50.select(s);
+      RadarUI.IdeaTape50.select(s);
       document.getElementById('main').scrollTop=0;
       focusChoice('open64',p.origin);
       return;
@@ -236,7 +236,7 @@
       if(s.busy)return;
       if(s.panel64){
         s.panel64.detail=null;
-        Work50.preserve(root,draw);
+        RadarUI.Work50.preserve(root,draw);
       }else{
         // A completed calculation must never recreate the live search field,
         // interrupt IME composition, or shift the selected stock.
@@ -248,5 +248,5 @@
       }
     }
   };
-  window.Assessment64={badge,view,load,action,receive};
+  RadarUI.Assessment64={badge,view,load,action,receive};
 })();

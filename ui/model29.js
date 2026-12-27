@@ -1,17 +1,17 @@
 /* Keep typed credentials only in the password control until the user saves. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById('m29-'+id), esc=x=>ui().esc(x);
+  const ui=()=>RadarUI, $=id=>document.getElementById('m29-'+id), esc=x=>ui().esc(x);
   const icon=k=>ui().icon(k,16), tag=(x,c)=>ui().tag(x,c);
   const button=(k,title,cls='btn',off=false)=>
     `<button type="button" data-m29="${k}" class="${cls}" ${off?'disabled':''}>${title}</button>`;
   const request=(s,op,x={})=>ui().call(op,s.fromCloud?{...x,purpose:'cloud50'}:x);
   let state;
-  window.resetModel29=()=>{
+  const resetPage=()=>{
     if($('key'))$('key').value='';
     state={data:null,form:null,busy:false,saving:false,dirty:false,note:'',error:'',preview:null};
   };
-  window.resetModel29();
+  resetPage();
 
   function sync(s,data){
     const {enabled,provider,model,endpoint,auth}=data;
@@ -48,7 +48,7 @@
         ${providers.map(item=>`<button type="button" data-m29="provider" data-id="${item.id}"
           aria-pressed="${p.id===item.id}" ${disabled?'disabled':''}>${esc(item.id==='openai'?'OpenAI API':item.name)}</button>`).join('')}
       </div>
-      ${plan?Plan662.panel(s):`<label>模型名称<input id="m29-model" maxlength="128" autocomplete="off" spellcheck="false" ${disabled?'disabled':''}
+      ${plan?RadarUI.Plan662.panel(s):`<label>模型名称<input id="m29-model" maxlength="128" autocomplete="off" spellcheck="false" ${disabled?'disabled':''}
         value="${esc(f.model)}" placeholder="请填服务提供的模型 ID"></label>
       ${p.id==='openai'?`<div class="m29-model-list" aria-label="常用模型">
         ${s.data.suggestions.map(id=>`<button type="button" data-suggest29="${esc(id)}" aria-pressed="${id===f.model}" ${disabled?'disabled':''}>${esc(id)}</button>`).join('')}
@@ -133,22 +133,22 @@
       if(s.preferPlan&&s.form.provider!=='chatgpt'){
         s.form=preset(d.providers.find(item=>item.id==='chatgpt'));s.dirty=true;
       }
-      if(s.form.provider==='chatgpt')Plan662.sync(s,await Plan662.read());
+      if(s.form.provider==='chatgpt')RadarUI.Plan662.sync(s,await RadarUI.Plan662.read());
     }catch(e){s.error=e.message;}
     if(s===state)draw();
   }
 
-  window.model29Page=()=>`<div id="m29-root">${markup()}</div>`;
-  window.enterModel29=(x={})=>{window.resetModel29();state.fromCloud=x.from==='cloud50';state.preferPlan=x.provider==='chatgpt';state.fromLab=['arena56','lab55'].includes(x.from)?x.from:'';draw();load(state);};
-  window.receiveModel29=msg=>{
+  const pageHtml=()=>`<div id="m29-root">${markup()}</div>`;
+  const openPage=(x={})=>{resetPage();state.fromCloud=x.from==='cloud50';state.preferPlan=x.provider==='chatgpt';state.fromLab=['arena56','lab55'].includes(x.from)?x.from:'';draw();load(state);};
+  const onMessage=msg=>{
     if(msg.modelReset50){
-      if($('root'))window.enterModel29({from:state.fromCloud?'cloud50':''});
-      else window.resetModel29();
+      if($('root'))openPage({from:state.fromCloud?'cloud50':''});
+      else resetPage();
       return;
     }
-    if(msg.planWelcome662)Plan662.welcome();
+    if(msg.planWelcome662)RadarUI.Plan662.welcome();
     if(msg.planChanged662&&state.form?.provider==='chatgpt'){
-      Plan662.sync(state,msg.planChanged662);draw();
+      RadarUI.Plan662.sync(state,msg.planChanged662);draw();
     }
     const r=state.fromCloud?msg.paperModelTestResult50:msg.modelTestResult29;
     if(!r)return;
@@ -188,7 +188,7 @@
     const btn=e.target.closest('#m29-root [data-m29]');
     if(!btn)return;
     const s=state,k=btn.dataset.m29;
-    if(k==='research')return window.Guide51.research();
+    if(k==='research')return RadarUI.Guide51.research();
     if(k==='back')return ui().navigate(s.fromLab||(s.fromCloud?'cloud50':'ai29'),s.fromLab?{kind:'cloud',plan:true}:{});
     if(s.saving||(k==='provider'&&btn.dataset.id===s.form.provider))return;
     s.error=s.note='';
@@ -199,17 +199,17 @@
       return;
     }
     try{
-      if(k==='reload')return window.enterModel29({from:s.fromLab||(s.fromCloud?'cloud50':'')});
+      if(k==='reload')return openPage({from:s.fromLab||(s.fromCloud?'cloud50':'')});
       if(k.startsWith('plan-')){
         s.saving=true;
-        return await Plan662.handle(s,k.slice(5));
+        return await RadarUI.Plan662.handle(s,k.slice(5));
       }
       if(k==='provider'){
         const p=s.data.providers.find(item=>item.id===btn.dataset.id);
         s.form=preset(p);
         s.planProxy=undefined;s.networkOpen=s.switching=false;s.networkError='';
         s.preview=null;s.dirty=true;
-        if(p.id==='chatgpt'){s.saving=true;s.plan=null;draw();Plan662.sync(s,await Plan662.read());}
+        if(p.id==='chatgpt'){s.saving=true;s.plan=null;draw();RadarUI.Plan662.sync(s,await RadarUI.Plan662.read());}
       }else if(k==='save'||k==='clear'){
         const f=s.form, key=$('key');
         const payload=k==='clear'?{}:{...f,model:f.model.trim(),endpoint:f.endpoint.trim(),
@@ -234,5 +234,9 @@
       }
     }catch(e){s.error=e.message;if(k==='confirm')s.busy=false;}
     finally{s.saving=false;if(s===state)draw();}
+  });
+
+  RadarUI.Studio.register('model29', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

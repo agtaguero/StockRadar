@@ -1,7 +1,7 @@
 /* Source materials and rule results stay local. Model responses are transient. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, root=()=>document.getElementById('events29View');
+  const ui=()=>RadarUI, root=()=>document.getElementById('events29View');
   const esc=v=>ui().esc(v), icon=k=>ui().icon(k,16), tag=(t,k)=>ui().tag(t,k);
   const button=(key,label,cls='btn',v='',disabled=false)=>
     `<button type="button" data-ev29="${key}" data-val="${esc(v)}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`;
@@ -12,11 +12,11 @@
     body:'公司收到仓储自动化项目的中标通知书，拟签订设备供货合同。双方尚需确认交付与验收安排。\n同日，持股股东披露减持计划，实际实施情况存在不确定性。'
   });
   let state;
-  window.resetEvents29=()=>{
+  const resetPage=()=>{
     state={tab:'edit',material:blank(),result:null,saved:null,analysis:'',pending:null,revision:0,initialized:false,
       history:null,remove:null,error:'',query:'',search:null,busy:false,stopping:false,searchError:'',loading:false,confirm:null};
   };
-  window.resetEvents29();
+  resetPage();
   const tabs={edit:'录入材料',search:'查公告',saved:'已保存'};
   function editor(s){
     const m=s.material;
@@ -150,8 +150,8 @@
     }
     return replace(s,key,v);
   }
-  window.events29Page=()=>`<div id="events29View">${markup()}</div>`;
-  window.enterEvents29=({code,material}={})=>{
+  const pageHtml=()=>`<div id="events29View">${markup()}</div>`;
+  const openPage=({code,material}={})=>{
     const s=state;
     if(code){
       s.query=code;
@@ -169,7 +169,7 @@
     }
     s.initialized=true;draw();
   };
-  window.receiveEvents29=msg=>{
+  const onMessage=msg=>{
     const d=msg.eventResult29;
     if(!d)return;
     const s=state;
@@ -242,7 +242,7 @@
           if(!r||s.pending)return;
           s.pending=r;draw();
           try{
-            const answer=await window.requestModel29({purpose:'event',text:modelText(r.material)});
+            const answer=await RadarUI.requestModel29({purpose:'event',text:modelText(r.material)});
             if(s===state&&s.result===r)s.analysis=answer;
           }catch(e){
             if(s===state&&s.result===r)s.error=e.message||'解读未完成，原材料已保留';
@@ -251,5 +251,9 @@
       }
     }catch(e){s.loading=false;s.stopping=false;s.error=e.message;}
     if(s===state)draw();
+  });
+
+  RadarUI.Studio.register('events29', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

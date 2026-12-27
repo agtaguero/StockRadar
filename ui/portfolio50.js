@@ -1,6 +1,6 @@
 /* Keep the active input mounted while live quotes, sorting or page contents change. */
 'use strict';
-window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,star,tag,tab,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc})=>{
+RadarUI.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,star,tag,tab,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc})=>{
   const size=30;
   const byId=id=>document.getElementById(id);
   const norm=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
@@ -10,7 +10,7 @@ window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,
   function leave(){
     clearTimeout(waiting);
     requested='';
-    if(following)window.Work50.leave();
+    if(following)RadarUI.Work50.leave();
     following=false;
   }
   function track(root,page,lines){
@@ -32,9 +32,9 @@ window.makePortfolio50=({state,quote,positions,hidden,starred,groups,clockLabel,
     requested=key;
     // Wait for a filter or page change to settle. Only codes cross the bridge.
     waiting=setTimeout(()=>{
-      if(requested!==key||!root.isConnected||window.RadarUI.here()!==page)return;
+      if(requested!==key||!root.isConnected||RadarUI.here()!==page)return;
       following=true;
-      window.Work50.follow(codes,false,page);
+      RadarUI.Work50.follow(codes,false,page);
     },500);
   }
   function filters(wallet){

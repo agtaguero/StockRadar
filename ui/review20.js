@@ -1,7 +1,7 @@
 /* In-memory view of immutable reports. Only the bridge computes and saves evidence. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id);
+  const ui=()=>RadarUI, $=id=>document.getElementById(id);
   const esc=t=>ui().esc(t), f=(v,d=2)=>ui().fmt(v,d), icon=(name,n=17)=>ui().icon(name,n);
   const nav=(key,name)=>ui().btn('nav',name+icon('right',14),'link','',key);
   const act=(key,text,style='link',value='',extra='')=>
@@ -24,8 +24,8 @@
       modelError:'',question:'请根据这份快照概括主要依据、风险和仍需核实的数据。',reply:'',saved:null,
       drafts:new Map(),changes:false,topic:'market',archive:false};
   }
-  window.resetReview20=()=>{state=fresh();$('r20Dialog')?.remove();};
-  window.resetReview20();
+  const resetPage=()=>{state=fresh();$('r20Dialog')?.remove();};
+  resetPage();
   function renderMarket(d) {
     const m=d.market, nums=[m.up,m.flat,m.down];
     const bars=nums.map((n,i)=>n?`<i style="flex:${n};background:var(--${['red','muted','green'][i]})"></i>`:'').join('');
@@ -242,13 +242,13 @@
       await ui().call(op,op==='explain20'?{ticket:s.response.ticket,model:s.model,question:s.question}:{});
     }catch(e){s.modelError=e.message;s.modelBusy=false;renderLocal();}
   }
-  window.review20Page=()=>`<div id="review20View">${markup()}</div>`;
-  window.enterReview20=({code}={})=>{
+  const pageHtml=()=>`<div id="review20View">${markup()}</div>`;
+  const openPage=({code}={})=>{
     if(code)fetchData(code);
     else if(state.tab==='history'){if(!state.response)showHistory().catch(e=>markError(e.message));}
     else if(state.tab==='daily'||state.response)fetchData(state.query);
   };
-  window.receiveReview20=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.localReady20){
       s.modelBusy=false;s.modelError=msg.message||'';
@@ -324,5 +324,8 @@
     }catch(err){ui().toast(err.message);}
     finally{button.disabled=false;}
   });
-})();
 
+  RadarUI.Studio.register('review20', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+  });
+})();

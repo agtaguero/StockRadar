@@ -1,7 +1,7 @@
 /* Daily CNY flows and disclosures. Data access is explicit and limited to the current tab. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('funds28View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('funds28View');
   const esc=x=>ui().esc(x), fmt=(v,n=2)=>ui().fmt(v,n);
   const tabs={stock:'个股资金',amount:'成交额异动',sector:'板块迁移',dragon:'龙虎榜',margin:'融资融券',etf:'ETF 交易',shares:'ETF 申赎'};
   const flow=['main','big','super','streak','net5'];
@@ -36,9 +36,9 @@
     return (v>0&&signed(k)?'+':'')+brief(v)+(['delta','shares'].includes(k)?'份':'元');
   }
   let state;
-  window.resetFunds28=()=>{state={kind:'stock',stock:'600519',etf:'510300',sector:'BK0420',day:'',data:null,
+  const resetPage=()=>{state={kind:'stock',stock:'600519',etf:'510300',sector:'BK0420',day:'',data:null,
       period:20,field:'',busy:false,note:'',error:'',seq:0,importing:false,text:''};};
-  window.resetFunds28();
+  resetPage();
   function params(s){return {kind:s.kind,code:s[group(s.kind)],day:s.day};}
   function tools(s,d){
     const keys=Object.keys(tabs),type=group(s.kind),label=type==='sector'?'板块代码':type==='etf'?'ETF 代码':'股票代码';
@@ -146,13 +146,13 @@
       draw();
     }catch(e){if(state===s&&version===s.seq){s.error=e.message;draw();}}
   }
-  window.funds28Page=()=>`<div id="funds28View">${markup()}</div>`;
-  window.enterFunds28=(p={})=>{
+  const pageHtml=()=>`<div id="funds28View">${markup()}</div>`;
+  const openPage=(p={})=>{
     const s=state;
     if(p.code){const k=Object.hasOwn(tabs,p.kind)?p.kind:/^(5|15)/.test(p.code)?'etf':'stock';Object.assign(s,{kind:k,[group(k)]:p.code,day:p.day||'',field:'',note:'',data:null,importing:false});}
     load(s);
   };
-  window.receiveFunds28=m=>{
+  const onMessage=m=>{
     if(m.fundsProgress28){state.note=m.fundsProgress28;if($('f28-status'))$('f28-status').textContent=state.note;}
     if(m.fundsNote28){Object.assign(state,{busy:false,note:m.fundsNote28});if(root())load(state);}
   };
@@ -190,5 +190,9 @@
         }
       }
     }catch(err){if(s===state){s.error=err.message;s.busy=false;draw();}}
+  });
+
+  RadarUI.Studio.register('funds28', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

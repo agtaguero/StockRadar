@@ -1,7 +1,7 @@
 /* A single portfolio ticket. Selecting another chart never submits an order or clears drafts. */
 (() => {
   'use strict';
-  const {e,n,delta,note,block,table}=Studio;
+  const {e,n,delta,note,block,table}=RadarUI.Studio;
   const label=i=>'ABCDE'[i], $=id=>document.getElementById(id);
   const button=(op,text,i,cls='link',attrs='')=>`<button type="button" class="${cls}" data-rp23="${op}" data-val="${i}" ${attrs}>${text}</button>`;
   const side=o=>o.action==='buy'?'买入':'卖出';
@@ -10,7 +10,7 @@
   const codes=p=>indices(p).map(i=>String(p['pick'+i]||'').normalize('NFKC').trim());
   function entry(p){
     return `<div class="rp-picks50">${indices(p).map(i=>`<input aria-label="股票 ${i+1} 代码" name="pick${i}" placeholder="股票 ${i+1}" pattern="[0-9]{6}"
-      ${StockInput.attrs('replay')} value="${e(p['pick'+i]||'')}" required>`).join('')}</div>`;
+      ${RadarUI.StockInput.attrs('replay')} value="${e(p['pick'+i]||'')}" required>`).join('')}</div>`;
   }
   function coverage(p,list,need){
     const requested=p.source==='stock'?new Set(codes(p)):null;
@@ -168,5 +168,5 @@
     return note(`首日每只分配 ${n(p.budget)} 元，按申报单位和费用买入，成功 ${p.count} / ${g.size} 只，不能成交的保留现金。`)+
       `<b>均分后持有对照　${delta(p.rate)}　${delta(p.pnl,' 元')}</b>`;
   }
-  window.Basket50={entry,coverage,codes,blank,focus,tabs,account,input,valid,change,orders,summary,feedback,log,parts,passive};
+  RadarUI.Basket50={entry,coverage,codes,blank,focus,tabs,account,input,valid,change,orders,summary,feedback,log,parts,passive};
 })();

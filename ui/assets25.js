@@ -1,7 +1,7 @@
 /* Dedicated ETF and Beijing Stock Exchange browser. Keep 0.001 fund ticks visible. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('assets25View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('assets25View');
   const esc=x=>ui().esc(x), ico=(k,n=16)=>ui().icon(k,n), num=(v,n=2)=>ui().fmt(v,n);
   const tone=x=>x>0?'up':x<0?'dn':'dim', digits=r=>r.market==='bj'?2:3;
   const exchange={sh:'沪',sz:'深',bj:'北'}, labels={etf:'沪深 ETF',bj:'北交所',watch:'独立自选'};
@@ -10,12 +10,12 @@
   const action=(key,title,value='',cls='btn',disabled=false)=>
     `<button type="button" data-as25="${key}" data-val="${esc(value)}" class="${cls}" ${disabled?'disabled':''}>${title}</button>`;
   let state;
-  window.resetAssets25=()=>{
+  const resetPage=()=>{
     clearTimeout(state?.timer);
     state={tab:'etf',code:'',page:0,query:'',data:null,period:60,busy:false,stopping:false,
       version:0,note:'',error:'',progress:'',timer:null};
   };
-  window.resetAssets25();
+  resetPage();
 
   function controls(s,d){
     const tabs=Object.entries(labels).map(([k,v])=>action('tab',v+' · '+d.counts[k],k,d.tab===k?'on':'')).join('');
@@ -33,7 +33,7 @@
     const list=d.rows.map(r=>{
       const q=r.quote;
       return `<button type="button" data-as25="select" data-val="${r.code}" class="a25-row" aria-pressed="${r.code===d.focus}"
-          title="${esc(r.name+' · '+(q?q.time+' '+window.RadarUI.sourceLabel(q.source)+' '+q.quality:'未加载报价'))}">
+          title="${esc(r.name+' · '+(q?q.time+' '+RadarUI.sourceLabel(q.source)+' '+q.quality:'未加载报价'))}">
         <span><b>${esc(r.name)}</b><small>${exchange[r.market]} ${r.code} ${r.watched?ico('star',12):''}
           ${q?.quality==='已过期'?'<em>历史</em>':''}</small></span>
         <strong class="${tone(q?.pct)}">${num(q?.price,digits(r))}</strong>
@@ -95,7 +95,7 @@
         ${candles}${ma(5,'#edbb65')}${ma(20,'#659fff')}${axis}
         <path id="a25-cursor" d="" stroke="#9aacc5" stroke-dasharray="3 3"/>
       </svg>
-      <small class="a25-caption">已收盘 ${n} 根 · ${esc([...new Set(bars.map(b=>window.RadarUI.sourceLabel(b.source)))].join(' / '))} · ${d.bars.length===1?'点击「刷新此项」加载历史日线':'移动鼠标查看每日数据'}</small>`;
+      <small class="a25-caption">已收盘 ${n} 根 · ${esc([...new Set(bars.map(b=>RadarUI.sourceLabel(b.source)))].join(' / '))} · ${d.bars.length===1?'点击「刷新此项」加载历史日线':'移动鼠标查看每日数据'}</small>`;
   }
   function values(b,r){
     return `<b>${esc(b.date)}</b> ${[['开',b.open],['高',b.high],['低',b.low],['收',b.close]].map(([k,v])=>
@@ -117,7 +117,7 @@
         <div class="a25-price ${tone(q?.pct)}"><strong>${num(q?.price,n)}</strong>
           <b>${q?sign(q.price-q.prev,n):'—'}</b><b>${ui().pct(q?.pct)}</b>
           ${ui().tag(tag||'待刷新',q&&q.quality!=='已过期'&&!d.demo?'good':'wait')}</div>
-        <small class="a25-source">${q?esc(window.RadarUI.sourceLabel(q.source))+' · '+esc(q.time)+' 北京时间'+(d.demo?' · 仅供演示':' · 本地缓存'):'尚无有效报价，请刷新行情。'}</small>
+        <small class="a25-source">${q?esc(RadarUI.sourceLabel(q.source))+' · '+esc(q.time)+' 北京时间'+(d.demo?' · 仅供演示':' · 本地缓存'):'尚无有效报价，请刷新行情。'}</small>
         <div class="a25-stats">${fields.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       </div>
       ${chart(s,d,r)}
@@ -163,13 +163,13 @@
       draw(reset);
     }catch(e){if(s===state&&version===s.version){s.error=e.message;draw();}}
   }
-  window.assets25Page=()=>`<div id="assets25View">${markup()}</div>`;
-  window.enterAssets25=(params={})=>{
+  const pageHtml=()=>`<div id="assets25View">${markup()}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     if(params.tab||params.code)Object.assign(s,{tab:params.tab||'etf',query:params.code||'',code:'',page:0,error:'',note:''});
     load(s,true);
   };
-  window.receiveAssets25=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.assetProgress25){s.progress=msg.assetProgress25;if($('a25-info'))$('a25-info').textContent=s.progress;}
     if(msg.assetDone25){
@@ -213,4 +213,8 @@
   });
   // Re-evaluate expiry at the exchange clock without initiating network traffic.
   setInterval(()=>{if(root()&&state.data&&!state.busy&&!state.data.demo&&document.activeElement!==$('a25-query'))load(state);},60000);
+
+  RadarUI.Studio.register('assets25', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+  });
 })();

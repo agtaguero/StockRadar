@@ -1,8 +1,8 @@
 /* Display-only prices on the edition being read. Never refresh or rerank the underlying report. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,go,line,block,table,status}=Studio;
-  const {name,speed}=Work50;
+  const {api,e,n,delta,note,go,line,block,table,status}=RadarUI.Studio;
+  const {name,speed}=RadarUI.Work50;
   const here=()=>api().here()==='ideas50';
   const host=()=>document.getElementById('ideaTape50');
   const ref=s=>({day:s.data.report.day,revision:s.data.report.revision,kind:s.horizon});
@@ -10,7 +10,7 @@
   let timer,owner,serial=0,subscribed='';
   function detach(){
     clearTimeout(timer);owner=null;++serial;
-    if(subscribed){subscribed='';Work50.leave();}
+    if(subscribed){subscribed='';RadarUI.Work50.leave();}
   }
   function markup(s){
     if(s.data?.report?.demo)return note('示例数据固定在 '+s.data.report.day+' 收盘。切换联网后，可跟踪入选股票的次日表现。');
@@ -21,7 +21,7 @@
     if(d.rows.length){
       const picks=s.data.report.groups[s.horizon].picks;
       const rows=d.rows.map((row,i)=>{
-        const time=row.time?`${e(row.time.slice(11))}<small>${e(window.RadarUI.sourceLabel(row.source))}</small>`:'—';
+        const time=row.time?`${e(row.time.slice(11))}<small>${e(RadarUI.sourceLabel(row.source))}</small>`:'—';
         const summary=row.issue?`<span class="gold">${e(row.issue)}</span>`:delta(row.change);
         return [name(picks[i]),n(row.selected),n(row.price),summary,delta(row.gap),time];
       });
@@ -63,16 +63,16 @@
       s.tape=d;
       const target=d.watch?d.codes.join(','):'';
       if(target!==subscribed){
-        if(subscribed)Work50.leave();
+        if(subscribed)RadarUI.Work50.leave();
         subscribed=target;
-        if(target)Work50.follow(d.codes,false,'ideas50');
+        if(target)RadarUI.Work50.follow(d.codes,false,'ideas50');
       }
       if(!preload)patchView(s);
       // Local rechecks expire a stale quote even when an HTTP request failed.
       if(api().live()&&d.days<5&&!d.issue)later(d.watch?10000:30000);
     }catch(err){
       if(id!==serial||owner!==s||!active(s))return;
-      if(subscribed)Work50.leave();
+      if(subscribed)RadarUI.Work50.leave();
       subscribed='';
       s.tape={issue:err.message||'当前对照未能读取'};
       if(!preload)patchView(s);
@@ -89,5 +89,5 @@
   }
   const update=s=>{if(s===owner&&active(s))later(75);};
   document.addEventListener('visibilitychange',()=>{if(owner&&!document.hidden)update(owner);});
-  window.IdeaTape50={select,update,detach,content:s=>`<div id="ideaTape50">${markup(s)}</div>`};
+  RadarUI.IdeaTape50={select,update,detach,content:s=>`<div id="ideaTape50">${markup(s)}</div>`};
 })();

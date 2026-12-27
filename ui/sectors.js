@@ -1,10 +1,10 @@
 (() => {
   'use strict';
 
-  const esc = v => window.RadarUI.esc(v);
-  const fmt = v => window.RadarUI.fmt(v);
-  const pct = v => window.RadarUI.pct(v);
-  const icon = (name, size = 18) => window.RadarUI.icon(name, size);
+  const esc = v => RadarUI.esc(v);
+  const fmt = v => RadarUI.fmt(v);
+  const pct = v => RadarUI.pct(v);
+  const icon = (name, size = 18) => RadarUI.icon(name, size);
   const color = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'dim';
   const delta = n => `<span class="num ${color(n)}">${pct(n)}</span>`;
   const size = 12;
@@ -235,7 +235,7 @@
     return ranking(groups) + `<div class="sc-lower">${members(row)}${funding()}</div>`;
   }
 
-  window.sectorPage = function sectorPage(next) {
+  RadarUI.sectorPage = function sectorPage(next) {
     const key = next.mode + '/' + next.day;
     if (scope !== key) {
       scope = key;

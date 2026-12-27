@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const root = () => $('minute18View');
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const esc = s => ui().esc(s);
   const icon = (name, size = 16) => ui().icon(name, size);
   const fixed = (n, d = 2) => Number.isFinite(n) ? ui().fmt(n, d) : '—';
@@ -61,7 +61,7 @@
     const canvas = $('minute18Chart');
     if (!canvas || !s.data?.rows.length) return;
     const rows = s.data.rows, n = rows.length, z = s.zoom;
-    const {surface, wheelZoom, anchoredStart, slotAt, textSlot} = window.StockRadarPlot;
+    const {surface, wheelZoom, anchoredStart, slotAt, textSlot} = RadarUI.StockRadarPlot;
     const layer = surface(canvas, draw, resize), wheel = wheelZoom();
     const minBars = Math.min(n, 12), times = new Map(rows.map((r,i) => [r.time,i]));
     z.size = clamp(z.size || Math.min(n, 90), minBars, n);
@@ -379,7 +379,7 @@
       ${metric('量比',fixed(q.ratio),q.ratio>=2?'gold':'')}</div></div>
       <div class="m18-source">
         <span class="${valid(q) ? 'm18-ok' : 'gold'}"><i class="dot"></i>${esc(q.quality || '仅复盘')}</span>
-        <span>${esc(q.time || '时间未知')}</span><span title="${esc(window.RadarUI.sourceLabel(q.source))}">${esc(window.RadarUI.sourceLabel(q.source))}</span>
+        <span>${esc(q.time || '时间未知')}</span><span title="${esc(RadarUI.sourceLabel(q.source))}">${esc(RadarUI.sourceLabel(q.source))}</span>
         <div class="grow"></div><small>${s.data.rows.length} 根 · ${s.period} 分钟</small>
       </div>`;
   }
@@ -428,7 +428,7 @@
         <td class="${tone(q.change)}">${fixed(q.price)}</td>
         ${[q.change,q.speed1,q.speed3,q.speed5].map(n=>`<td class="${tone(n)}">${pct(n)}</td>`).join('')}
         <td>${fixed(q.ratio)}</td><td>${multiple(q.volumeSpike)}</td><td>${multiple(q.amountSpike)}</td>
-        <td title="${esc(q.time)} · ${esc(window.RadarUI.sourceLabel(q.source))}">${esc(q.time?.slice(5,16) || '—')}<small class="${valid(q)?'m18-ok':''}">${esc(q.quality || '仅复盘')}</small></td>
+        <td title="${esc(q.time)} · ${esc(RadarUI.sourceLabel(q.source))}">${esc(q.time?.slice(5,16) || '—')}<small class="${valid(q)?'m18-ok':''}">${esc(q.quality || '仅复盘')}</small></td>
       </tr>`).join('')}</tbody></table></div>`;
   }
   function render(keepList = false) {
@@ -571,29 +571,29 @@
       render(true);
     }
   }
-  window.leaveMinute18 = () => {
+  const leavePage = () => {
     clearTimeout(ageTimer);
     dispose?.();
   };
-  window.resetMinute18 = () => {
+  const resetPage = () => {
     ticket++;
-    window.leaveMinute18();
+    leavePage();
     $('m18Settings')?.close();
     $('m18Guide')?.close();
     s = initial();
     if (active()) root().innerHTML = '<div class="empty">正在读取分钟线…</div>';
   };
-  window.minute18Page = () => {
+  const pageHtml = () => {
     const previous = ticket;
     queueMicrotask(() => { if (active() && previous === ticket) { if (s.data) render(); else read({enter:true}); } });
     return '<div id="minute18View"><div class="empty">正在读取分钟线…</div></div>';
   };
-  window.enterMinute18 = ({code=''}={}) => {
+  const openPage = ({code=''}={}) => {
     s.focus = code || '';
     if (code) { s.filter = 'all'; s.group = ''; s.zoom = resetView(); s.period = 1; }
     return read({enter:true, code:code || s.code});
   };
-  window.receiveMinute18 = msg => {
+  const onMessage = msg => {
     if (!active()) {
       dispose?.();
       clearTimeout(ageTimer);
@@ -668,5 +668,9 @@
       });
       mountChart();
     }
+  });
+
+  RadarUI.Studio.register('minute18', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage, leave: leavePage
   });
 })();

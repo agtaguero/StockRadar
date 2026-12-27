@@ -1,7 +1,7 @@
 /* Daily workflow, task search words and a preference editor. Keep inputs mounted on ticks. */
 (() => {
   'use strict';
-  const api=()=>window.RadarUI, state=()=>api().state(), $=id=>document.getElementById(id);
+  const api=()=>RadarUI, state=()=>api().state(), $=id=>document.getElementById(id);
   const e=v=>api().esc(v), icon=(...args)=>api().icon(...args);
   const groups=[
  {
@@ -414,7 +414,7 @@
     try{
       if(op==='favorite')return api().navigate(k);
       if(op==='custom')return customize();
-      if(op==='explain')return window.Guide51.open('为什么最近一条提醒会触发？');
+      if(op==='explain')return RadarUI.Guide51.open('为什么最近一条提醒会触发？');
       if(op==='tab'){
         const [slot,target]=k.split('.');
         await save({tabs:{[slot]:target}});
@@ -432,13 +432,13 @@
         btn.disabled=true;
         if(await save(draft,{pins})){
           if(btn.isConnected)api().closeModal();
-          window.Guide51.apply();
+          RadarUI.Guide51.apply();
           api().toast('工作台布局已保存');
         }
       }
     }catch(err){api().toast(err.message);}finally{if(op==='save')btn.disabled=false;}
   });
-  const reset=()=>{epoch++;draft=dragging=null;pins=[];window.Guide51?.reset();};
+  const reset=()=>{epoch++;draft=dragging=null;pins=[];RadarUI.Guide51?.reset();};
   window.addEventListener('resize',arrange);
   const describeLayout=p=>{
     const w={...preset(),...p.workspace51},pages=api().destinations();
@@ -454,6 +454,6 @@
       ['紧凑显示',p.compact?'开':'关'],['常用优先',p.prioritize?'是':'否']
     ];
   };
-  window.Workspace51={match,groups,context,preferences,save,describeLayout,
+  RadarUI.Workspace51={match,groups,context,preferences,save,describeLayout,
     homeShell,arrange,pulse,focus,reset,customize,update,hints,link};
 })();

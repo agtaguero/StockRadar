@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const allowed=new Set(['home','market50','star','wallet','ideas50','review50','cloud50']);
-  const $=id=>document.getElementById(id), api=()=>window.RadarUI;
+  const $=id=>document.getElementById(id), api=()=>RadarUI;
   // Only index structural redraws. A changed row order must not transfer an open proof
   // or a horizontal scroll position to a different security.
   function indexed(root){
@@ -97,5 +97,5 @@
     if(to&&p.draft!==undefined)to.value=p.draft;
     restore($('main'),p.view);
   }
-  window.DeskReturn50={clear,visit,button,go,finish,reading,restore,from:key=>point?.from===key};
+  RadarUI.DeskReturn50={clear,visit,button,go,finish,reading,restore,from:key=>point?.from===key};
 })();

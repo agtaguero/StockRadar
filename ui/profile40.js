@@ -1,7 +1,7 @@
 /* Execution review. Every flag can be opened down to the statement lines. */
 (()=>{
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,stats,table,pageTable,register}=Studio;
+  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,stats,table,pageTable,register}=RadarUI.Studio;
   const sections={review:'改进重点',group:'分组复盘',rounds:'逐轮核查',pairs:'计划对照'};
   const dimensions={strategy:'策略',length:'持有周期',industry:'行业',regime:'入场前市场'};
   const money=v=>delta(v,' 元');

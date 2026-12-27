@@ -1,7 +1,7 @@
 /* Read-only local history. Do not request market or model endpoints when opening this tab. */
 (()=>{
   'use strict';
-  const {api,e,n,note,warn,status,btn,go,tabs,line,block,field,form,submit,stats,table,pageTable}=Studio;
+  const {api,e,n,note,warn,status,btn,go,tabs,line,block,field,form,submit,stats,table,pageTable}=RadarUI.Studio;
   const rate=r=>r==null?'—':n(r,1)+'%';
   const count=r=>n(r||0,0);
   const parts={days:'按交易日',sources:'按行情源',codes:'按股票',alerts:'提醒与到期'};
@@ -65,5 +65,5 @@
     if(k==='measure44'){s.measuring=true;s.maturity=null;try{await api().call('outcomes44');}catch(err){s.measuring=false;throw err;}return;}
     if(k==='stop44')await api().call('stop44');
   }
-  window.Quality44={load,view,action};
+  RadarUI.Quality44={load,view,action};
 })();

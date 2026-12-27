@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,toggle,submit,form,stats,table,pageTable,register}=Studio;
+  const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,toggle,submit,form,stats,table,pageTable,register}=RadarUI.Studio;
   const choices={board:'监测状态',quality:'20 日质量',config:'范围与频率',phone:'手机推送',quote:'授权行情',delivery:'送达记录',log:'运行记录'};
   const providers={wechat:'企业微信群机器人',telegram:'Telegram 机器人'};
   function gap(q){
@@ -27,7 +27,7 @@
     ])+warn(d.manualNotice)+warn(d.fault)+(d.skipped?warn('超过 30 只，另有 '+d.skipped+' 只未监测。请调整范围。'):'')+
       table(['证券','价格','报价时间 · 北京','距今','状态','来源'],d.quotes.map(q=>[
         e(q.name)+note(q.code),n(q.price),e(q.stamp||'—'),q.age==null||q.age<0?'—':q.age>=3600?n(q.age/3600,1)+' 小时':n(q.age,0)+' 秒',
-        status(q.label,/过期|超出|未知/.test(q.label)?'wait':'good')+gap(q),e(window.RadarUI.sourceLabel(q.source))]),'尚无重点股票。先到「范围与频率」填写代码，或将自选分组改为「重点关注」。'),
+        status(q.label,/过期|超出|未知/.test(q.label)?'wait':'good')+gap(q),e(RadarUI.sourceLabel(q.source))]),'尚无重点股票。先到「范围与频率」填写代码，或将自选分组改为「重点关注」。'),
       go('radar','设置价格规则')+go('star','管理自选'),'sr-tint')+
     block('来源健康度',table(['来源','评分 / 100','延迟','有效 / 请求','上次检查','状态'],d.metrics.map(r=>[
       e(r.name),n(r.score,0),r.latency+' ms',r.coverage+' / '+r.expected,e(r.time),e(r.error||'正常')+note(r.retry?'重试 '+r.retry.slice(11):'')]),'启用后在交易时段采样。休市不反复访问行情接口。')+
@@ -67,19 +67,19 @@
   }
   register('focus34',{
     initial:()=>({tab:'board'}),
-    load:async(s,p)=>{s.tab=p.tab&&choices[p.tab]?p.tab:'board';s.data=await api().call('focus34');s.preview=false;if(s.tab==='quality')await Quality44.load(s);},
+    load:async(s,p)=>{s.tab=p.tab&&choices[p.tab]?p.tab:'board';s.data=await api().call('focus34');s.preview=false;if(s.tab==='quality')await RadarUI.Quality44.load(s);},
     view(s){
       const d=s.data;
       return line(tabs('tab',choices,s.tab),status(d.status,d.running?'good':'')+btn('refresh','刷新','btn','',false,'refresh')+
       (d.cfg.enabled?btn('pause','暂停监测'):s.tab!=='config'?btn('tab','设置监测','primary','config'):'') )+
         (d.demo?note('当前为示例数据。切换到联网行情后才可启用后台监测、授权行情及推送。'):'')+
-        (s.tab==='board'?viewBoard(d):s.tab==='quality'?Quality44.view(s):s.tab==='config'?config(d):s.tab==='delivery'?receipts(s):s.tab==='log'?block('最近 100 条运行记录',pageTable(s,'logs',['时间','类型','内容'],d.logs,r=>[e(r.time),e(r.kind),e(r.message)],'尚无连接变更或提醒。')):channel(s,s.tab==='phone'));
+        (s.tab==='board'?viewBoard(d):s.tab==='quality'?RadarUI.Quality44.view(s):s.tab==='config'?config(d):s.tab==='delivery'?receipts(s):s.tab==='log'?block('最近 100 条运行记录',pageTable(s,'logs',['时间','类型','内容'],d.logs,r=>[e(r.time),e(r.kind),e(r.message)],'尚无连接变更或提醒。')):channel(s,s.tab==='phone'));
     },
     async action(s,key,v){
       s.preview=false;s.result='';
-      if(key==='tab'){if(v==='quality')await Quality44.load(s);s.tab=v;return;}
-      if(key.endsWith('44'))return Quality44.action(s,key,v);
-      if(key==='refresh'&&s.tab==='quality')await Quality44.load(s,s.report?.selected);
+      if(key==='tab'){if(v==='quality')await RadarUI.Quality44.load(s);s.tab=v;return;}
+      if(key.endsWith('44'))return RadarUI.Quality44.action(s,key,v);
+      if(key==='refresh'&&s.tab==='quality')await RadarUI.Quality44.load(s,s.report?.selected);
       if(key==='preview'){s.preview=true;return;}
       if(key==='cancel')return;
       if(key==='send'){s.pending=true;s.result='平台正在处理…';try{await api().call('tryChannel34',{confirm:true});}catch(err){s.pending=false;throw err;}return;}

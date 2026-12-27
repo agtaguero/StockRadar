@@ -1,7 +1,7 @@
 /* Price and volume use the exchange's minute slots. Missing observations split the line. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,delta,line,btn,empty,status}=Studio;
+  const {api,e,n,note,warn,delta,line,btn,empty,status}=RadarUI.Studio;
   const W=720,Y=160,H=222;
   const f=v=>Math.round(v*100)/100;
   const amount=v=>v>=1e8?n(v/1e8)+' 亿股':v>=1e4?n(v/1e4)+' 万股':n(v,0)+' 股';
@@ -98,7 +98,7 @@
     const auto=api().state().config.auto&&!state.paused;
     const tools=d.demo?'':state.busy?btn('stopLine','停止','link'):
       (auto?btn('stopLine','暂停分时','link'):'')+btn('refreshLine',state.paused?'恢复分时':'刷新分时','link');
-    const title=state.busy?'正在取得完整分钟…':v?`${window.RadarUI.sourceLabel(v.source)} · ${v.time} · ${v.quality}`:'分时按需加载';
+    const title=state.busy?'正在取得完整分钟…':v?`${RadarUI.sourceLabel(v.source)} · ${v.time} · ${v.quality}`:'分时按需加载';
     const header=line(note(title),tools)+(state.issue?note(state.issue):'');
     if(!v)return header+(state.busy?'':empty('暂无可核对的完整分钟，请稍后刷新。'));
     const points=v.points.map(([slot,label,open,high,low,close,volume,avg])=>({slot,label,open,high,low,close,volume,avg}));
@@ -152,5 +152,5 @@
   }
   document.addEventListener('pointerleave',reset,true);
   document.addEventListener('focusout',reset,true);
-  window.Timeline50={graph,intraday};
+  RadarUI.Timeline50={graph,intraday};
 })();

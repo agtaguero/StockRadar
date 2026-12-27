@@ -1,7 +1,7 @@
 /* Shared desktop page helpers. Keep input and job state within the active market library. */
 (() => {
   'use strict';
-  const api=()=>window.RadarUI;
+  const api=()=>RadarUI;
   const e=value=>api().esc(value);
   const n=(value,digits=2)=>api().fmt(value,digits);
   const pct=value=>api().pct(value);
@@ -48,8 +48,7 @@
     form.querySelectorAll('[type=checkbox][name]').forEach(t=>out[t.name]=t.checked);
     return out;
   }
-  const pages={};
-  function register(key, spec){
+  function manage(key, spec){
     let s;
     const root=()=>document.getElementById(key+'View');
     const reset=()=>{s={pages:{},error:'',seq:0,busy:false,params:{},...spec.initial?.()};};
@@ -108,15 +107,17 @@
       if(!ev.target.closest('#'+key+'View')||!ev.target.dataset.submit)return;
       ev.preventDefault();handle(ev.target.dataset.submit,values(ev.target),ev.target);
     });
-    const receive=msg=>spec.receive?.(s,msg,draw,work,root);
-    const entry=pages[key]={};
-    // An incoming page can invalidate its previous selection before the first render.
-    if(spec.willEnter)entry.willEnter=params=>spec.willEnter(s,params);
-    if(spec.leave)entry.leave=()=>spec.leave(s);
-    for(const [k,f] of Object.entries({page,enter,receive,reset})){
-      entry[k]=key+'_'+k;window[entry[k]]=f;
-    }
-    return {enter,draw,work,root,state:()=>s};
+    return {
+      title:spec.title, inner:spec.inner,
+      page, enter, reset, draw, work, root, state:()=>s,
+      // An incoming page can invalidate its previous selection before the first render.
+      willEnter:spec.willEnter && (params=>spec.willEnter(s,params)),
+      leave:spec.leave && (next=>spec.leave(s,next)),
+      receive:spec.receive && (msg=>spec.receive(s,msg,draw,work,root))
+    };
   }
-  window.Studio={api,e,n,pct,status,money,delta,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,submit,form,stats,table,pageTable,chart,values,register,pages};
+  Object.assign(RadarUI.Studio, {
+    api,e,n,pct,status,money,delta,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,
+    submit,form,stats,table,pageTable,chart,values,manage
+  });
 })();

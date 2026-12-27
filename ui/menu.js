@@ -1,7 +1,7 @@
 /* One map from every page to one of eight entries. Pages keep their own code and names. */
 (() => {
   'use strict';
-  const api=()=>window.RadarUI, e=v=>api().esc(v);
+  const api=()=>RadarUI, e=v=>api().esc(v);
   // tabs are always visible. more holds [heading, pages] groups in one menu.
   const list=[
     {id:'today',title:'今日',icon:'home',tabs:['home'],within:['cockpit35']},
@@ -61,7 +61,7 @@
   function menu(id,page){
     const s=list.find(x=>x.id===id),here=parent(page);
     return (s?.more||[]).map(([head,ks])=>`<section><div class="m61-head">${e(head)}</div>`+ks.map(k=>
-      `<button type="button" data-a="nav" data-v="${k}" class="m61-item ${k===here?'on':''}"><b>${e(title(k))}</b><small>${e(window.Workspace51.hints[k]||'')}</small></button>`).join('')+'</section>').join('');
+      `<button type="button" data-a="nav" data-v="${k}" class="m61-item ${k===here?'on':''}"><b>${e(title(k))}</b><small>${e(RadarUI.Workspace51.hints[k]||'')}</small></button>`).join('')+'</section>').join('');
   }
-  window.Menu61={list,of,place,parent,task,keys,strip,menu};
+  RadarUI.Menu61={list,of,place,parent,task,keys,strip,menu};
 })();

@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const esc = value => ui().esc(value);
   const fmt = (value, digits = 2) => ui().fmt(value, digits);
   const percent = value => value == null ? '—' : fmt(value) + '%';
@@ -26,7 +26,7 @@
   const empty = text => `<div class="empty">${esc(text)}</div>`;
   let data, plan, pane, dirty, query, filter, search, trial, generation = 0, sizing = 0, refreshing = 0, timer, busy, onConfirm;
 
-  window.resetPlan19 = () => {
+  const resetPage = () => {
     generation++;
     sizing++;
     clearTimeout(timer);
@@ -37,7 +37,7 @@
     trial = {};
     filter = search = '';
   };
-  window.resetPlan19();
+  resetPage();
 
   function numeric(key, label, value, unit, attrs = '') {
     const integer = key === 'days' || key === 'maxLosses';
@@ -72,7 +72,7 @@
       <div class="line">${title('select', '生成交易计划')}${ui().btn('nav', '前往多策略选股' + symbol('right'), 'link', '', 'multi')}</div>
       <p>选择策略后生成可编辑的计划卡。选择「自定义」可自行填写价格、条件和风险。</p>
       <form id="p19Lookup" autocomplete="off">
-        <label class="p19-field">股票代码<input name="code" required ${StockInput.attrs('plan')} pattern="[0-9]{6}"
+        <label class="p19-field">股票代码<input name="code" required ${RadarUI.StockInput.attrs('plan')} pattern="[0-9]{6}"
           placeholder="代码或名称" value="${esc(query.code)}"></label>
         <label class="p19-field">策略<select name="strategy">${option('', '自动匹配策略', selected)}${choices.map(s => option(s, s, selected)).join('')}</select></label>
         <button type="submit" class="primary">${symbol('spark')}生成计划</button>
@@ -313,7 +313,7 @@
     query = {};
   }
 
-  StockInput.register('plan', () => data.account ? data.risk.positions : ui().state().quotes);
+  RadarUI.StockInput.register('plan', () => data.account ? data.risk.positions : ui().state().quotes);
 
   async function request(op, args, done, errorId) {
     if (busy) return;
@@ -370,14 +370,14 @@
     }
   }
 
-  window.plan19Page = () => {
+  const pageHtml = () => {
     // Global edits in the stock detail dialog can redraw the shell without a navigation event.
     queueMicrotask(() => {
-      if (!busy && document.querySelector('#plan19View > .empty')) window.enterPlan19();
+      if (!busy && document.querySelector('#plan19View > .empty')) openPage();
     });
     return '<div id="plan19View"><div class="empty">正在读取计划与账户风险…</div></div>';
   };
-  window.enterPlan19 = (prefill = {}) => {
+  const openPage = (prefill = {}) => {
     if (busy) {
       generation++;
       busy = false;
@@ -389,7 +389,7 @@
     } else return load(dest, prefill);
   };
 
-  window.refreshRisk19 = async () => {
+  const refreshRisk = async () => {
     const marker = $('p19SyncError'), version = generation;
     const active = () => marker?.isConnected && !busy && pane === 'risk' && version === generation && !$('p19Dialog')?.open;
     if (!active()) return;
@@ -532,5 +532,9 @@
       search = el.value;
       $('p19Rows').innerHTML = rows();
     }
+  });
+
+  RadarUI.Studio.register('plan19', {
+    page: pageHtml, enter: openPage, reset: resetPage, refresh: refreshRisk
   });
 })();

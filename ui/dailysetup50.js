@@ -1,7 +1,7 @@
 /* Each setting is committed separately, in the currently displayed library only. */
 (() => {
   'use strict';
-  const {api,note,status,e}=Studio;
+  const {api,note,status,e}=RadarUI.Studio;
   const item=(title,help,control)=>`<section><div><b>${e(title)}</b>${note(help)}</div>${control}</section>`;
   const choice=(key,value,options)=>`<div class="seg">${Object.entries(options).map(([k,title])=>
     `<button data-a="dailyChange50" data-v="${key}.${k}" type="button" aria-pressed="${value===k}" class="${value===k?'on':''}">${e(title)}</button>`).join('')}</div>`;
@@ -76,12 +76,12 @@
       else if(k==='tray'||k==='auto')result=await api().call('settings',{[k]:v==='yes'});
       else return;
       if(api().state().mode!==mode)return;
-      if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')Work50.apply(result);
+      if(k==='review'||k==='extra'||k==='rate'||k==='profile'||k==='ranking')RadarUI.Work50.apply(result);
       else if(result.mode===mode)setData(result);
       api().shell();
       if(['star','wallet'].includes(api().here())&&['auto','rate'].includes(k))api().render();
-      if(['rate','auto','ranking','profile'].includes(k))Work50.paintRate();
-      if(k==='profile')Work50.scheduleColumn();
+      if(['rate','auto','ranking','profile'].includes(k))RadarUI.Work50.paintRate();
+      if(k==='profile')RadarUI.Work50.scheduleColumn();
       if(['review50','ideas50'].includes(api().here()))window.dispatchEvent(new Event('reviewPreferences50'));
       if(root.isConnected){
         root.innerHTML=body(api().state(),false,'已保存',root.id==='daily63');
@@ -117,8 +117,8 @@
     const current=api().state().mode;
     const b=await (stop?api().call('stopWork50',{name:'wide50'}):api().call('updateMarket50',namesOnly?{namesOnly:true}:{review:true}));
     if(current!==api().state().mode)return;
-    Work50.apply(b);
-    if(api().here()==='home')Work50.refreshHome(api().state());
+    RadarUI.Work50.apply(b);
+    if(api().here()==='home')RadarUI.Work50.refreshHome(api().state());
   }
-  window.DeskPrefs50={show,change,empty,paint,wide,inline};
+  RadarUI.DeskPrefs50={show,change,empty,paint,wide,inline};
 })();

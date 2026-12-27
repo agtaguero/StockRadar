@@ -2,8 +2,8 @@
    No quote data, arbitrary user text or settings are forwarded as model messages. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,submit,form,stats,table,empty,delta,pageTable,register,values}=Studio;
-  const R=Research52,call=(op,x={})=>api().call(op,x);
+  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,submit,form,stats,table,empty,delta,pageTable,register,values}=RadarUI.Studio;
+  const R=RadarUI.Research52,call=(op,x={})=>api().call(op,x);
   const pre=v=>`<pre class="l55-pre">${e(typeof v==='string'?v:JSON.stringify(v,null,2))}</pre>`;
   const more=(title,body,open=false)=>`<details class="l55-more" ${open?'open':''}><summary>${e(title)}</summary>${body}</details>`;
   const num=(k,label,val,min,max,step=1)=>field(k,label,val,'number',`min="${min}" max="${max}" step="${step}" required`);
@@ -25,7 +25,7 @@
       (configured?line(status('已配置','good')+e(configured.name+' · '+configured.model)+note(configured.endpoint),btn('forget55','撤销并清除')):'')+
       (api().live()?form('profile55',`<div class="l55-grid">${fields}</div>`+
         (p==='compatible'?field('endpoint','兼容服务 HTTPS 地址','','text','required maxlength="320" autocomplete="off"'):note(details.endpoint))+
-        (plan?(ready?Plan662.badge():line(note(details.problem||'请先登录，在此单独启用历史模型。'),go('model29','连接 ChatGPT','btn',{from:api().here(),provider:'chatgpt'}))):s.auth==='env'?note('只在本机读取 '+details.env+'，应用重启后需要重新授权。'):field('key','本次会话密钥','','password','required autocomplete="new-password" maxlength="1024" spellcheck="false"'))+
+        (plan?(ready?RadarUI.Plan662.badge():line(note(details.problem||'请先登录，在此单独启用历史模型。'),go('model29','连接 ChatGPT','btn',{from:api().here(),provider:'chatgpt'}))):s.auth==='env'?note('只在本机读取 '+details.env+'，应用重启后需要重新授权。'):field('key','本次会话密钥','','password','required autocomplete="new-password" maxlength="1024" spellcheck="false"'))+
         line(toggle('consent','允许本次会话使用此历史模型，开始实验还要另行确认',false),submit('保存到会话',plan&&!ready)),'stack'):
         warn('示例库只支持本机回放和协议演练，无法填写或启用云端密钥。')),
       d.slots?.length>1?tabs('slot55',Object.fromEntries(d.slots.map(k=>[k,'模型 '+k])),slot):'');
@@ -33,8 +33,8 @@
   function tariff(s){
     const d=s.data,f=s.edit,r=d.profiles[s.slot]?.rates;
     return `<div class="l55-grid">${num('calls','最多调用（次）',f.calls,1,2000)+num('tokens','令牌停止线',f.tokens,1000,50000000)}</div>`+
-      (d.profiles[s.slot]?.provider==='chatgpt'?Plan662.badge()+note('按 ChatGPT 套餐或余额使用。达到令牌停止线或缺少用量回报时停止后续请求，最后一次可能超出。'):
-      Forms62.fold('rates55','服务商单价 · 请在授权前核对',`<div class="l55-grid">${num('rateIn','输入价格（美元 / 百万）',f.rateIn??r?.input??'',0.000001,100000,'any')+num('rateOut','输出价格（美元 / 百万）',f.rateOut??r?.output??'',0.000001,100000,'any')}</div>`)+
+      (d.profiles[s.slot]?.provider==='chatgpt'?RadarUI.Plan662.badge()+note('按 ChatGPT 套餐或余额使用。达到令牌停止线或缺少用量回报时停止后续请求，最后一次可能超出。'):
+      RadarUI.Forms62.fold('rates55','服务商单价 · 请在授权前核对',`<div class="l55-grid">${num('rateIn','输入价格（美元 / 百万）',f.rateIn??r?.input??'',0.000001,100000,'any')+num('rateOut','输出价格（美元 / 百万）',f.rateOut??r?.output??'',0.000001,100000,'any')}</div>`)+
       note((r?'预填价格示例日期 '+r.day+'，':'')+'请按服务商实际报价填写。达到已报告的令牌停止线后不再发起新请求，最后一次可能超出。若缺少用量回报则停止后续请求。'));
   }
   const fees=t=>note('佣金 '+t.commissionBps+' 基点，最低 '+t.minCommission+' 元，印花税 '+t.stampBps+' 基点，过户费 '+t.transferBps+' 基点，滑点 '+t.slippageBps+' 基点。');
@@ -78,7 +78,7 @@
         (p.legacy?note('策略工坊口径 · 最多使用连续 251 根不复权日线预热。同日按代码取前十，只按已保存的退出信号或止盈止损退出。'):'')+
         more('核对完整规则',pre(p.original||p.spec)):note(s.data.selections[p.selection]+' · 虚拟资金 '+n(p.capital,0)+' 元 · 最多 5 只 · 新买单股上限 20%，同行 40%。')+fees(p.costs)+boundary(p))+
       (cloud?line(status(v.name,'wait')+e(v.model)+note(v.endpoint))+
-        (v.provider==='chatgpt'?Plan662.badge()+stats([['预计最多请求',n(p.cap,0)+' 次','授权上限 '+n(p.calls,0)+' 次'],['令牌停止线',n(p.tokens,0),'服务端控制输出长度']])+note('用量与其他应用共享，每分钟合计最多 6 次。'):
+        (v.provider==='chatgpt'?RadarUI.Plan662.badge()+stats([['预计最多请求',n(p.cap,0)+' 次','授权上限 '+n(p.calls,0)+' 次'],['令牌停止线',n(p.tokens,0),'服务端控制输出长度']])+note('用量与其他应用共享，每分钟合计最多 6 次。'):
         stats([['预计最多请求',n(p.cap,0)+' 次','授权上限 '+n(p.calls,0)+' 次'],['每次输出上限',n(p.limit,0),'到停止线后不再请求'],['令牌停止线',n(p.tokens,0),'依赖服务商返回用量'],['粗略费用参考',money(p.estimate),'美元 · 非账单或硬上限']])+
         note('按每次输入约 1,000 加每股 42 个令牌、输出上限和填写的价格估算，推理、缓存与分词均会影响实际费用。每分钟共享最多 6 次请求。'))+
         warn('分档降低可识别性，无法保证匿名。服务商会处理请求，可能从历史特征识别股票。请确认服务端没有启用检索。'+(!p.allowed?'预计调用超过授权上限，请减少时段、切换范围或修改次数。':'')):
@@ -108,7 +108,7 @@
         v.requests?btn('audit55','逐次核对','btn',0):''):'')+
       (v.rejected.length?table(['日期','未采用的原因'],v.rejected.map(a=>[e(a.day),e(a.reason)])):'')+
       (v.state==='done'?line(go('challenge59','用这组行情练一次','btn',{source:v.id})+go('habits59','复盘交易行为','link',{source:'history',id:v.id})):'' )+
-      (m?Ledger54.metrics(v)+Ledger54.ledger(v.ledger):empty('没有足够的已完成交易日。'))+
+      (m?RadarUI.Ledger54.metrics(v)+RadarUI.Ledger54.ledger(v.ledger):empty('没有足够的已完成交易日。'))+
       more('费用参数、覆盖与本机记录',fees(v.settings.costs)+table(['交易日','成员','可用'],v.meta.counts.map(a=>[e(a.day),n(a.members,0),n(a.eligible,0)]))+
         (v.local?pre(v.local):pre(v.profile))),btn('new55','新实验'))+audit(s);
   }
@@ -220,5 +220,5 @@
       page.draw();
     }
   });
-  window.Lab55={pre,more,model,boundary,tariff,fees,stateBadge,money,report,audit,history,callLabel};
+  RadarUI.Lab55={pre,more,model,boundary,tariff,fees,stateBadge,money,report,audit,history,callLabel};
 })();

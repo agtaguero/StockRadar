@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,status,delta,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,register}=Studio;
+  const {api,e,n,status,delta,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,register}=RadarUI.Studio;
   const tracks={demo:'模拟演示',forward:'向前观察',archive:'历史归档'};
   const pct=x=>x==null?'—':n(x)+'%';
   const interval=r=>r.mature?n(r.interval[0],1)+'% – '+n(r.interval[1],1)+'%':'—';

@@ -1,7 +1,7 @@
 /* One small brief on the stock page. Recommendation evidence always comes from a frozen edition. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,status,go,line,form,field,select,submit,btn,block,table}=Studio;
+  const {api,e,n,delta,note,status,go,line,form,field,select,submit,btn,block,table}=RadarUI.Studio;
   const periods={short:[1,3,5],swing:[5,10,20],long:[60,120,250]};
   const labels={short:'短线',swing:'波段',long:'长线'};
   const stageNames={picked:'入选',reserve:'达标未入围',score:'分数不足',rule:'未达条件',missing:'缺资料',outside:'范围或交易限制',unpriced:'无收盘'};
@@ -12,7 +12,7 @@
     const records=a.items.map(i=>`<div class="e58-row">
       <div class="e58-key">${isProfile?btn('kind',i.label,'link',i.section):'<b>'+e(i.label)+'</b>'}
       ${status(i.status,i.status==='已核对'?'good':'wait')}</div>
-      <div>${e(i.fact||i.gap)}${i.fact&&i.gap?note(i.gap):''}${i.source?note(window.RadarUI.sourceLabel(i.source)):''}</div></div>`).join('');
+      <div>${e(i.fact||i.gap)}${i.fact&&i.gap?note(i.gap):''}${i.source?note(RadarUI.sourceLabel(i.source)):''}</div></div>`).join('');
     return summary+line(status('已核对 '+a.ready+' / '+a.items.length+' 项')+note('收盘基准日 '+a.day+' · 已核对只说明资料可用。'))+
       `<div class="e58-facts">${records}</div>`+
       note('净流入来自大额成交分类估算，同行分位只比较同日同源正市盈率。公告风险词是核对线索，需查看原文。');
@@ -38,7 +38,7 @@
     const points=periods[kind].map(n=>t.targets.find(r=>r.n===n)).filter(Boolean);
     const rows=points.map(c=>{
       const row=(p.windows||[]).find(r=>r.n===c.n);
-      const message=row?.issue||(row?.benchmarkIssue?'基准'+row.benchmarkIssue:window.RadarUI.sourceLabel(row?.source))||(!c.day?'待核交易日历':c.day>t.through?'等待收盘':'缺到期价格');
+      const message=row?.issue||(row?.benchmarkIssue?'基准'+row.benchmarkIssue:RadarUI.sourceLabel(row?.source))||(!c.day?'待核交易日历':c.day>t.through?'等待收盘':'缺到期价格');
       return [c.n+' 日',e(c.day||'—'),n(row?.price),delta(row?.change),delta(row?.excess,' 点'),e(message)];
     });
     return `<details class="w50-evidence" data-reading50="verify58-${e(p.code)}"><summary>验证这次推荐 · ${periods[kind].join(' / ')} 日</summary>
@@ -70,7 +70,7 @@
       btn('move58','上一页','btn',d.page-1,d.page===0)+btn('move58','下一页','btn',d.page+1,d.page+1>=d.pages));
     const items=d.items.map(a=>[
       go('profile50',a.name,'link',{code:a.code,kind:'brief'})+'<br>'+note(a.code),status(d.stages[a.stage],a.stage==='picked'?'good':''),
-      n(a.grade,1),a.rank??'—',`<span class="e58-why">${e(a.reason)}${note(window.RadarUI.sourceLabel(a.source)||'')}</span>`,
+      n(a.grade,1),a.rank??'—',`<span class="e58-why">${e(a.reason)}${note(RadarUI.sourceLabel(a.source)||'')}</span>`,
       a.stage==='picked'?btn('ideaJump','入选依据','link',a.code):go('profile50','最新资料','link',{code:a.code,kind:'brief'})
     ]);
     return block('为什么没入选 · '+labels[k],line(note(r.day+' 收盘 · 第 '+r.revision+' 版 · '+
@@ -98,5 +98,5 @@
     s.audit58=await api().call('shortlist58',query);
     requestAnimationFrame(()=>document.querySelector('#ideas50View .e58-audit')?.scrollIntoView({block:'start'}));
   }
-  window.Evidence58={profile,evidence,changes,market,auditView,action,follow,matches};
+  RadarUI.Evidence58={profile,evidence,changes,market,auditView,action,follow,matches};
 })();

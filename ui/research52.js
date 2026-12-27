@@ -1,7 +1,7 @@
 /* Shared async research controls. Only change progress text while a draft is open. */
 (() => {
   'use strict';
-  const {api,e,n,status,note,warn,btn,go,line,block,empty,field,select,submit,form,stats,table,pageTable,register,values}=Studio;
+  const {api,e,n,status,note,warn,btn,go,line,block,empty,field,select,submit,form,stats,table,pageTable,register,values}=RadarUI.Studio;
   const count=v=>n(v,0), strict=m=>m.basis==='strict';
   const periods=(d,f,full=true)=>select('pool','范围',d.pools,f.pool)+
     (full?select('basis','资料版本',d.bases,f.basis):'')+
@@ -55,7 +55,7 @@
       progress(s,'coverage'),go('center17','数据中心','link'))+
       (d.report?rows(s):empty('选择日期后开始检查，计算在后台进行。'))+
       block('检查与补充资料',note('完整沪深名单和当天收盘快照同时到达后自动留档。手动持仓、自选和本地股票另按本机留档统计。历史日线只能补已确认的公开记录，不能补造过去的股票池。')+
-        supplementary+`<div id="r52jobs" class="w50">${Work50.jobs()}</div>`+
+        supplementary+`<div id="r52jobs" class="w50">${RadarUI.Work50.jobs()}</div>`+
         (s.confirm?warn(s.confirm==='next'?'将联网逐股检查并补充下一批缺口，至多 200 只。只发送公开证券代码，可以停止。':'将按当前沪深清单联网补齐近期财报和估值。只发送公开证券代码，可能需要较长时间。')+
           line(btn('fill','确认联网补充','primary',s.confirm)+btn('supplement','取消')):'')+
         go('schedule31','安排更新')+go('ledger32','核对成员与日线')+go('facts41','证券状态'));
@@ -115,18 +115,18 @@
       if(k==='supplement'){s.confirm=v;return;}
       if(k==='fill'&&v===s.confirm){
         const op=v==='next'?'deepenBars50':'deepen50';
-        Work50.apply(await api().call(op,{scope:v,confirm:true}));s.confirm=null;return;
+        RadarUI.Work50.apply(await api().call(op,{scope:v,confirm:true}));s.confirm=null;return;
       }
-      if(k==='stop50')return Work50.stop(v);
+      if(k==='stop50')return RadarUI.Work50.stop(v);
       return action(s,'coverage',k,v);
     },
     receive(s,msg,draw,work,root){
       if(!root())return;
-      Work50.progress(root,msg);
-      if(msg.workBadge50)Workspace51.update(document.getElementById('r52jobs'),Work50.jobs());
+      RadarUI.Work50.progress(root,msg);
+      if(msg.workBadge50)RadarUI.Workspace51.update(document.getElementById('r52jobs'),RadarUI.Work50.jobs());
       if(msg.researchReady52)edit(s,root);
       receive(s,'coverage',msg,draw,work,root);
     }
   });
-  window.Research52={periods,advanced,banner,progress,pager,source,fetchTask,run,action,receive,count};
+  RadarUI.Research52={periods,advanced,banner,progress,pager,source,fetchTask,run,action,receive,count};
 })();

@@ -8,7 +8,7 @@
   const nav = '<div class="aj-tabs" role="group" aria-label="日线和周线复权方式">' +
     Object.entries(labels).map(([k,v]) => `<button type="button" data-adjust="${k}">${v}</button>`).join('') + '</div>';
 
-  window.receiveAdjust17 = function(msg) {
+  RadarUI.receiveAdjust17 = function(msg) {
     const jobs = msg.jobs || msg.state?.jobs;
     if (pending && (msg.adjust17 === pending || (jobs && !jobs.includes('syncAdjust17')))) {
       pending = '';
@@ -17,13 +17,13 @@
     if (current && msg.adjust17 === current.code) current.refresh();
   };
 
-  window.renderAdjust17 = function(container, data) {
+  RadarUI.renderAdjust17 = function(container, data) {
     const code = data.quote?.code;
-    const {esc, call, toast, live} = window.RadarUI;
+    const {esc, call, toast, live} = RadarUI;
     const key = code + '-' + live();
     const state = (saved?.key === key ? saved : null);
     if (!/^\d{6}$/.test(code)) {
-      const chart = window.renderChart(container, data, state?.view);
+      const chart = RadarUI.renderChart(container, data, state?.view);
       const dispose = () => {
         saved = {key, view:chart.view()};
         queueMicrotask(()=>{saved=null;});
@@ -68,7 +68,7 @@
     container.before(root);
     const get = selector => root.querySelector(selector);
     const form = get('form'), fields = form.elements;
-    let cleanup = window.renderChart(container, data, state?.view), dead = false, revision = 0;
+    let cleanup = RadarUI.renderChart(container, data, state?.view), dead = false, revision = 0;
     let mode = 'raw', requested = state?.mode || 'raw', events = [], minute = false, status = '';
     const note = get('.aj-note'), body = get('.aj-body'), sync = get('[data-aj=sync]');
 
@@ -135,7 +135,7 @@
       if (mode === 'raw' && next === 'raw') return;
       const view = cleanup.view();
       cleanup();
-      cleanup = window.renderChart(container, next==='raw' ? data : {...data,bars:info.bars,cost:null}, view);
+      cleanup = RadarUI.renderChart(container, next==='raw' ? data : {...data,bars:info.bars,cost:null}, view);
       mode = next;
     }
     async function refresh(next = requested) {

@@ -6,7 +6,7 @@
   let current;
 
   function select(key, label, values, all = '') {
-    const { esc } = window.RadarUI;
+    const { esc } = RadarUI;
     const selected = current.filters[key];
     const options = all ? [['', all], ...values] : values;
     if (selected && !options.some(([value]) => value === selected)) options.push([selected, selected]);
@@ -16,7 +16,7 @@
   }
 
   function rules(day) {
-    const { esc, fmt, icon } = window.RadarUI;
+    const { esc, fmt, icon } = RadarUI;
     const boards = ['沪深主板', day.growth && '创业板', day.tech && '科创板'].filter(Boolean);
     const scope = Object.entries(scopeLabels).map(([key, title]) =>
       `${title} ${fmt(day.scope[key] || 0, 0)} 只`
@@ -46,7 +46,7 @@
   }
 
   function overview(day) {
-    const { btn, icon, fmt, live } = window.RadarUI;
+    const { btn, icon, fmt, live } = RadarUI;
     const date = select('date', '收盘日期', current.dates.map(d => [d, d]));
     const metrics = [
       ['归档信号', day.signals], ['已评分', day.available],
@@ -65,13 +65,13 @@
   }
 
   function filters(day) {
-    const { esc, fmt, icon } = window.RadarUI;
+    const { esc, fmt, icon } = RadarUI;
     const states = day.statuses.map(s => [s, `${s} · ${fmt(day.states[s] || 0, 0)}`]);
     return `<div class="j15-filters" role="search" aria-label="筛选当日归档">
       ${select('strategy', '归档策略', day.strategies.map(s => [s, s]), '全部策略')}
       ${select('status', '状态与当日条数', states, '全部状态')}
       ${select('picked', '是否入选', [['1', '仅入选'], ['0', '未入选']], '全部信号')}
-      <input data-j15-filter="code" ${StockInput.attrs('prefix')} aria-label="股票名称、代码或前缀"
+      <input data-j15-filter="code" ${RadarUI.StockInput.attrs('prefix')} aria-label="股票名称、代码或前缀"
         placeholder="名称或代码前缀" value="${esc(current.filters.code)}">
       <button class="primary" data-j15-action="search">${icon('search', 15)} 查询</button>
       <button class="link" data-j15-action="reset">重置</button>
@@ -79,7 +79,7 @@
   }
 
   function row(item, index) {
-    const { esc, fmt, icon, tag } = window.RadarUI;
+    const { esc, fmt, icon, tag } = RadarUI;
     const name = esc(item.name), code = esc(item.code), strategy = esc(item.strategy);
     const risk = item.risk === '高' ? 'up' : item.risk === '中' ? 'gold' : 'dim';
     const coverage = item.coverage == null ? '—' : `${fmt(item.coverage, 0)}%`;
@@ -101,7 +101,7 @@
   }
 
   function emptyReason() {
-    const { esc } = window.RadarUI;
+    const { esc } = RadarUI;
     const { filters, member, day } = current;
     const code = esc(filters.code);
     if (member === null) return `${code} 不在当日扫描清单内。`;
@@ -123,7 +123,7 @@
   }
 
   function pager(data) {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     const { page } = data.filters, { pages } = data;
     return `<div class="j15-pager">
       <small role="status">共 ${fmt(data.total, 0)} 条</small>
@@ -136,8 +136,8 @@
     </div>`;
   }
 
-  window.journal15Page = data => {
-    const { btn, esc, icon } = window.RadarUI;
+  RadarUI.journal15Page = data => {
+    const { btn, esc, icon } = RadarUI;
     current = data;
     if (!data) return '<div class="panel empty" role="status">正在读取多策略档案…</div>';
     if (data.error) return `<div class="panel empty" role="alert">${esc(data.error)}<button class="link" data-j15-action="latest">重试</button></div>`;
@@ -164,16 +164,16 @@
     document.querySelectorAll('#journal15View [data-j15-filter]').forEach(el => {
       params[el.dataset.j15Filter] = el.value;
     });
-    if (!StockInput.prefix(params.code)) return;
-    window.RadarUI.loadJournal({ ...params, ...changes });
+    if (!RadarUI.StockInput.prefix(params.code)) return;
+    RadarUI.loadJournal({ ...params, ...changes });
   }
 
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-j15-action],[data-j15-evidence],[data-j15-code]');
     if (!el) return;
     const { j15Action, j15Evidence, j15Code } = el.dataset;
-    const { loadJournal } = window.RadarUI;
-    if (j15Evidence != null) return window.showPickEvidence(current.rows[Number(j15Evidence)], current.day.date);
+    const { loadJournal } = RadarUI;
+    if (j15Evidence != null) return RadarUI.showPickEvidence(current.rows[Number(j15Evidence)], current.day.date);
     if (j15Code) return loadJournal({ date: current.day.date, code: j15Code });
     switch (j15Action) {
       case 'latest': return loadJournal({});

@@ -109,5 +109,5 @@
     const label=r.matched?'开盘成交':r.indicative?'竞价参考':'昨收参考';
     return `${label} ${fmt(price(r)??r.prev)}<small>${esc(r.time)}</small>`;
   }
-  window.opening461={panel,detail,move,reset,comparison};
+  RadarUI.opening461={panel,detail,move,reset,comparison};
 })();

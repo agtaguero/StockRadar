@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const openKeys=new Set();
-  const esc=text=>window.RadarUI.esc(text);
+  const esc=text=>RadarUI.esc(text);
   const step=(n,title)=>`<span class="step62" aria-label="第 ${n} 步">${n}</span>${esc(title)}`;
   const heading=(n,label=['选策略','选股票和时间','看结果'][n-1])=>`<h2 class="result62">${step(n,label)}</h2>`;
   const exits=r=>`止盈 ${r.takeProfit?r.takeProfit+'%':'关闭'} · 止损 ${r.stopLoss?r.stopLoss+'%':'关闭'}`;
@@ -32,5 +32,5 @@
   document.addEventListener('invalid',e=>{
     if(e.target.closest('main details,dialog .fold62'))reveal(e.target);
   },true);
-  window.Forms62={fold,step,heading,exits,fees,describe,reveal,reset:()=>openKeys.clear()};
+  RadarUI.Forms62={fold,step,heading,exits,fees,describe,reveal,reset:()=>openKeys.clear()};
 })();

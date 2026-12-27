@@ -1,7 +1,7 @@
 /* Reusable daily ledger. Keep only one visible page in the renderer. */
 (() => {
   'use strict';
-  const {e,n,note,warn,status,line,block,stats,table,tabs,btn,delta,chart}=Studio;
+  const {e,n,note,warn,status,line,block,stats,table,tabs,btn,delta,chart}=RadarUI.Studio;
   const sections={orders:'委托与成交',decisions:'逐日决定',holdings:'期末持仓',trades:'卖出结果',curve:'每日净值',actions:'分红送转'};
   const side=k=>k==='sell'?'卖出':'买入';
   function grid(t){
@@ -46,8 +46,8 @@
   }
   function run(v){
     return block(v.spec.name+' · 版本 '+v.identity.revision+' · 账户记录 #'+v.runId,
-      Research52.banner(v.meta)+(v.meta.received?note('虚拟跟踪已锁定实际读取时点 · '+Object.entries(v.meta.received).map(([d,t])=>d+' '+t.slice(11,19)).join('，')):'')+
+      RadarUI.Research52.banner(v.meta)+(v.meta.received?note('虚拟跟踪已锁定实际读取时点 · '+Object.entries(v.meta.received).map(([d,t])=>d+' '+t.slice(11,19)).join('，')):'')+
       note('规则摘要 '+v.identity.fingerprint.slice(0,12)+' · '+v.ready+' / '+v.meta.days+' 天具备评分覆盖。信号在收盘产生，下一交易日开盘尝试成交。')+metrics(v)+ledger(v.ledger),'','s54-run');
   }
-  window.Ledger54={run,ledger,metrics};
+  RadarUI.Ledger54={run,ledger,metrics};
 })();

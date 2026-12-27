@@ -1,7 +1,7 @@
 /* Five-session experiment. Only the native service owns money, model state and the clock. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,register}=Studio;
+  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,register}=RadarUI.Studio;
   const labels={running:'运行中',paused:'已暂停',finished:'已完成',ended:'提前结束'};
   const strategies={blend:'机器学习 + 多因子',ridge:'仅机器学习 · 岭回归'};
   const pools={sample:'内置样本',watch:'自选股',manual:'指定代码'};

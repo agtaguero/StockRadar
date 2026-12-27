@@ -1,8 +1,8 @@
 /* Multi-round comparisons deliberately keep each unpaired or failed account visible. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,submit,form,table,delta,pageTable,register,values}=Studio;
-  const L=Lab55,call=(op,x={})=>api().call(op,x);
+  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,submit,form,table,delta,pageTable,register,values}=RadarUI.Studio;
+  const L=RadarUI.Lab55,call=(op,x={})=>api().call(op,x);
   const num=(k,label,v,lo,hi)=>field(k,label,v??'','number',`step="any" required min="${lo}" max="${hi}"`);
   const date=(d,k,t,v)=>field(k,t,v,'date',`max="${d.last}" required`);
   const grid=html=>`<div class="l55-grid">${html}</div>`;
@@ -18,13 +18,13 @@
     const slots=Object.entries(d.profiles);
     const players=grid(select('base','固定对照',labels,f.base)+select('next','策略二',optional,f.next))+
       note('每轮重新以相同本金开始。使用相同的每日可见版本、候选范围和成本，最多持有 5 只，单股上限 20%、行业上限 40%。入场、退出及调仓频率属于策略本身。')+
-      line(Forms62.fold('third56','添加第三种策略或离线演练',select('third','策略三',optional,f.third)+
+      line(RadarUI.Forms62.fold('third56','添加第三种策略或离线演练',select('third','策略三',optional,f.third)+
         toggle('sample','加入离线协议演练（与云端分开）',f.sample),extra56(f,labels)),btn('p56','配置历史模型','btn','models'));
     const model=slots.length?slots.map(([slot,v])=>line(toggle('choose'+slot,slot+' · '+v.name+' · '+v.model,!!f['choose'+slot]),
-        v.provider==='chatgpt'?Plan662.badge():line(field('in'+slot,'输入价格 / 百万',f['in'+slot]??v.rates?.input??'','number','step="any"')+field('out'+slot,'输出价格 / 百万',f['out'+slot]??v.rates?.output??'','number','step="any"')))).join('')+
+        v.provider==='chatgpt'?RadarUI.Plan662.badge():line(field('in'+slot,'输入价格 / 百万',f['in'+slot]??v.rates?.input??'','number','step="any"')+field('out'+slot,'输出价格 / 百万',f['out'+slot]??v.rates?.output??'','number','step="any"')))).join('')+
       grid(num('calls','每个模型总调用上限',f.calls,1,2000)+num('tokens','每个模型令牌停止线',f.tokens,1000,50000000))+
       note('API 价格为美元，预填值仅供参考。订阅按套餐或余额使用。每个模型在各轮共享自己的总预算，最后一次可能超过令牌停止线。'):'';
-    return form('prepare56',block('谁来参加？',players+(model?Forms62.fold('models56','选择历史模型和用量上限',model,participants56(f)):''),go('strategy54','编辑固定策略'))+
+    return form('prepare56',block('谁来参加？',players+(model?RadarUI.Forms62.fold('models56','选择历史模型和用量上限',model,participants56(f)):''),go('strategy54','编辑固定策略'))+
       block('设置共同区间',
         grid(date(d,'start','最近一轮开始',f.start)+date(d,'end','最近一轮结算',f.end)+select('rounds','向前取互不交叉的区间',{1:'只看这轮',2:'共 2 轮',3:'共 3 轮',4:'共 4 轮',5:'共 5 轮'},f.rounds))+
         grid(num('capital','每轮虚拟资金（元）',f.capital,1000,100000000))+
@@ -41,7 +41,7 @@
         e(a.start)+' — '+e(a.end),a.days,n(a.eligible,0),e(a.fingerprint.slice(0,12)),cloud?a.needed+' 次':'不联网']))+
       table(['账户','方法','版本 / 地址','预计调用','参考费用'],p.actors.map(a=>[
         e(a.name),e(L.callLabel[a.kind]),note(a.profile?.endpoint||a.hash?.slice(0,16)||'预设逻辑'),
-        a.profile?n(a.calls,0):'—',a.profile?.provider==='chatgpt'?Plan662.badge():a.profile?L.money(a.estimate):'—']))+
+        a.profile?n(a.calls,0):'—',a.profile?.provider==='chatgpt'?RadarUI.Plan662.badge():a.profile?L.money(a.estimate):'—']))+
       (cloud?warn('每个模型单独授权上限 '+n(p.base.calls,0)+' 次、令牌停止线 '+n(p.base.tokens,0)+'，各轮累计。订阅以 ChatGPT 设置为准，API 按估计输入和输出上限试算。'+(!p.allowed?'调用上限不足，请缩短区间或调整预算。':'')):'')+
       (p.system?L.boundary({kind:cloud?'cloud':'sample',system:p.system,first:p.rounds[0].first})+
         p.rounds.slice(1).map((a,i)=>L.more('第 '+(i+2)+' 轮首份消息',L.pre(a.first))).join(''):'')+
@@ -155,8 +155,8 @@
     const t=ev.target;
     if(t.closest('#arena56View [data-submit=prepare56]')){
       const f=values(t.form);
-      Forms62.describe('third56',extra56(f,page.state().data.fixed));
-      Forms62.describe('models56',participants56(f));
+      RadarUI.Forms62.describe('third56',extra56(f,page.state().data.fixed));
+      RadarUI.Forms62.describe('models56',participants56(f));
       return;
     }
     if(!t.closest('#arena56View [data-submit=profile55]')||!['provider','auth'].includes(t.name))return;

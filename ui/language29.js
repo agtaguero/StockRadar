@@ -1,7 +1,7 @@
 /* Local text never leaves the application unless the user invokes and approves the model dialog. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('language29View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('language29View');
   const esc=v=>ui().esc(v), icon=(k,n=16)=>ui().icon(k,n);
   const act=(k,t,cls='link',v='',off=false)=>`<button type="button" data-l29="${k}" data-val="${esc(v)}" class="${cls}" ${off?'disabled':''}>${t}</button>`;
   const examples=[
@@ -16,12 +16,12 @@
   const classes={matched:'入选',all:'全部',unmatched:'未入选',missing:'缺数据'};
   const period={D:'日',W:'周',M:'月'}, ops={'>=':'≥','<=':'≤'};
   let state;
-  window.resetLanguage29=()=>{
+  const resetPage=()=>{
     state={data:null,text:examples[0][1],pool:'local',draft:null,result:null,model:false,confirmed:false,
       busy:'',error:'',progress:'',filter:'matched',side:'buy',next:null};
     root()?.replaceChildren();
   };
-  window.resetLanguage29();
+  resetPage();
 
   function heading(key,text,right=''){
     return `<div class="l29-row"><h2>${icon(key,18)}${text}</h2><div class="grow"></div>${right}</div>`;
@@ -72,7 +72,7 @@
   function plan(s){
     const d=s.draft,r=d?.rule;
     if(!d)return `<section class="panel">${heading('formula26','执行条件')}<div class="empty">输入条件后，先用本地解析检查每条规则。</div></section>`;
-    const disabled=s.model&&!s.confirmed, joint=window.canJoint30?.(d);
+    const disabled=s.model&&!s.confirmed, joint=RadarUI.canJoint30?.(d);
     const actions=`<div class="l29-row l29-actions">${act('run',icon('select')+'确认筛选','primary','buy',disabled)}
       ${d.canTest&&r.sell?act('run','查卖出信号','btn','sell',disabled):''}
       ${d.canTest?act('edit','策略工坊','btn','',disabled)+act('test',icon('tester26')+'带入回测','btn','',disabled):''}
@@ -150,7 +150,7 @@
       s.busy='';draw(s);
       if(s===state&&root()){
         if(s.error)root().querySelector('[role=alert]')?.scrollIntoView({block:'nearest'});
-        if(s.next){const params=s.next;s.next=null;window.enterLanguage29(params);}
+        if(s.next){const params=s.next;s.next=null;openPage(params);}
       }
     }
   }
@@ -167,7 +167,7 @@
       local.notes.unshift('资金、行业和财务条件由本地解析，未发送给模型。');
       s.draft=local;
     }else if(model){
-      const raw=await window.requestModel29({purpose:'strategy',text});
+      const raw=await RadarUI.requestModel29({purpose:'strategy',text});
       if(s!==state)return;
       s.draft=await ui().call('modelLanguage29',{text,raw});
       s.model=true;
@@ -188,8 +188,8 @@
     });
     if(s===state&&!s.error)$('l29Results')?.scrollIntoView({block:'nearest'});
   }
-  window.language29Page=()=>`<div id="language29View" ${state.busy?'aria-busy="true"':''}>${markup(state)}</div>`;
-  window.enterLanguage29=(params={})=>{
+  const pageHtml=()=>`<div id="language29View" ${state.busy?'aria-busy="true"':''}>${markup(state)}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     if(s.busy){if(params.text)s.next=params;return;}
     const initial=!s.data;
@@ -200,13 +200,13 @@
       if((initial||params.text)&&s.text)await parse(s);
     });
   };
-  window.receiveLanguage29=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.screenProgress26&&s.busy==='screen'){
       s.progress=msg.screenProgress26;
       if($('l29Progress'))$('l29Progress').textContent=s.progress;
     }
-    if(msg.state&&root()&&!s.data&&!s.busy)window.enterLanguage29();
+    if(msg.state&&root()&&!s.data&&!s.busy)openPage();
   };
   document.addEventListener('input',e=>{
     if(e.target.id!=='l29Text'||state.busy)return;
@@ -232,7 +232,7 @@
     }
     if(s.busy)return;
     switch(k){
-      case 'retry':return window.enterLanguage29();
+      case 'retry':return openPage();
       case 'strategy54':return ui().navigate('strategy54',{text:$('l29Text').value,pool:$('l29Pool').value});
       case 'clear':resetDraft(s,'');draw(s);return $('l29Text').focus();
       case 'example':resetDraft(s,examples[Number(v)][1]);break;
@@ -241,7 +241,7 @@
       case 'filter':return screen(s,s.side,v,1);
       case 'page':return screen(s,s.side,s.filter,Number(v));
       case 'joint':
-        if(!ready(s)||!window.canJoint30?.(s.draft))return;
+        if(!ready(s)||!RadarUI.canJoint30?.(s.draft))return;
         return ui().navigate('joint30',{strategy:structuredClone(s.draft.rule),extra:structuredClone(s.draft.extra),pool:s.pool});
       case 'edit':case 'test':
         if(!ready(s)||!s.draft.canTest)return;
@@ -249,5 +249,9 @@
       default:return;
     }
     await job(s,k,k==='model'?'等待确认或模型返回…':'正在本地解析…',()=>parse(s,k==='model'));
+  });
+
+  RadarUI.Studio.register('language29', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

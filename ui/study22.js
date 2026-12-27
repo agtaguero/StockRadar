@@ -1,7 +1,7 @@
 /* A signal study measures close-to-close returns, never simulated fills. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, root=()=>document.getElementById('study22View');
+  const ui=()=>RadarUI, root=()=>document.getElementById('study22View');
   const esc=v=>ui().esc(v), icon=k=>ui().icon(k,17), num=(x,n=2)=>ui().fmt(x,n);
   const val=(x,suffix='%',n=2)=>x==null?'—':num(x,n)+suffix;
   const tone=x=>x>0?'up':x<0?'dn':'dim';
@@ -15,11 +15,11 @@
   const ruleKey=r=>JSON.stringify([r.name,r.logic,r.conditions.map(c=>[c.metric,c.days,c.op,c.value])]);
   const size=15;
   let state;
-  window.resetStudy22=()=>{
+  const resetPage=()=>{
     state={data:null,draft:null,report:null,view:'setup',busy:false,starting:false,stopping:false,
       progress:'',error:'',period:2,page:0,query:'',month:'',order:'new',version:0};
   };
-  window.resetStudy22();
+  resetPage();
   function criterion(c,metrics){
     const m=metrics.find(i=>i.key===c.metric)||{};
     return [esc((m.label||c.metric)+(c.days?' · '+c.days+' 日':'')),esc(({'>=':'≥','<=':'≤'})[c.op]||c.op)+' '+esc(c.value)+esc(m.unit||'')];
@@ -203,12 +203,12 @@
     if(params.id)return open(s,params.id);
     draw();
   }
-  window.study22Page=()=>`<div id="study22View">${markup()}</div>`;
-  window.enterStudy22=(params={})=>{
+  const pageHtml=()=>`<div id="study22View">${markup()}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     load(s,params).catch(e=>problem(s,e));
   };
-  window.receiveStudy22=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.studyProgress22){
       s.progress=msg.studyProgress22;
@@ -273,5 +273,9 @@
           return document.getElementById('s22-signals').scrollIntoView({block:'start'});
       }
     }catch(err){problem(s,err);}
+  });
+
+  RadarUI.Studio.register('study22', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

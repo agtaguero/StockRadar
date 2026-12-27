@@ -1,7 +1,7 @@
 /* Local reports and the shared, explicit send preview for every AI task. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI,root=()=>document.getElementById('ai29View');
+  const ui=()=>RadarUI,root=()=>document.getElementById('ai29View');
   const esc=x=>ui().esc(x??''), icon=(k,n=16)=>ui().icon(k,n);
   const act=(key,text,style='btn',v='',disabled=false)=>`<button type="button" class="${style}" data-ai29="${key}" data-value="${esc(v)}" ${disabled?'disabled':''}>${text}</button>`;
   const nav=(key,text,i='')=>ui().btn('nav',text,'link',i,key);
@@ -26,7 +26,7 @@
     if(ticket)ui().call('cancelAI29',{ticket}).catch(()=>{});
     settle('已取消本次请求');
   }
-  window.requestModel29=async function(input){
+  RadarUI.requestModel29=async function(input){
     if(pending)throw new Error('请先完成或停止当前模型请求');
     const dialog=document.createElement('dialog');
     dialog.id='ai29Preview';dialog.setAttribute('aria-label','模型请求预览');
@@ -39,7 +39,7 @@
       session.ticket=data.ticket;
       const title=m.cloud?'核对云端请求':'核对本机请求';
       dialog.innerHTML=`<div class="a29-row"><h2>${title}</h2><div class="grow"></div><span class="tag ${m.cloud?'wait':'good'}">${esc(m.providerName)} · ${esc(m.model)}</span></div>
-      <p class="a29-dest">${esc(m.endpoint)}</p>${m.provider==='chatgpt'?Plan662.badge():''}
+      <p class="a29-dest">${esc(m.endpoint)}</p>${m.provider==='chatgpt'?RadarUI.Plan662.badge():''}
       <p class="a29-warning">${m.cloud?'确认后，下列内容会发往所选服务商，可能含个人财务信息并产生费用。请勿发送敏感或无权提供的资料。':'确认后仅向本机 Ollama 发送以下内容。请确认运行的是可信的本地服务。'}</p>
       <div id="a29Payload"><b>系统要求</b><pre>${esc(data.system)}</pre><b>提交内容</b><pre>${esc(data.user)}</pre></div>
       <div class="a29-row"><span class="dim" id="a29ConfirmNote">仅授权本次请求 · 五分钟内有效</span><div class="grow"></div>
@@ -62,12 +62,12 @@
     }).catch(err=>{if(pending===session)settle(err.message);});
     return answer;
   };
-  window.resetAI29=()=>{
+  const resetPage=()=>{
     if(pending)settle('行情模式已切换');
     serial++;
     s={data:null,tab:'stock',code:'',codes:'',error:'',question:'',building:false};
   };
-  window.resetAI29();
+  resetPage();
   const warning=t=>`<div class="a29-warning">${esc(t)}</div>`;
   const none=t=>`<div class="panel empty">${esc(t)}</div>`;
   function head(){
@@ -78,7 +78,7 @@
     const quotes=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code));
     const which=s.tab;
     let field='';
-    if(which==='stock')field=`<label>股票</label><input aria-label="股票代码" id="a29Code" ${StockInput.attrs('stock')} placeholder="代码或名称" value="${esc(s.code)}">
+    if(which==='stock')field=`<label>股票</label><input aria-label="股票代码" id="a29Code" ${RadarUI.StockInput.attrs('stock')} placeholder="代码或名称" value="${esc(s.code)}">
     <span class="a29-dim" id="a29StockName">${esc(quotes.find(q=>q.code===s.code)?.name)}</span>`;
     else if(which==='compare')field=`<input aria-label="对比代码" id="a29Codes" placeholder="输入 2 至 5 只股票代码，以空格分开" value="${esc(s.codes)}" maxlength="100">`;
     else field=`<span class="a29-dim">${esc({before:'从上次有效收盘提取开盘观察项',after:'从本地已确认日线复盘当日样本',risk:'按手动持仓与当前可核验收盘估算',diary:'核对已平仓交易与记录的执行偏差'}[which])}</span>`;
@@ -120,7 +120,7 @@
     const m=settings;
     return `<div class="a29-side"><section class="panel a29-box a29-model"><div class="a29-row"><h2>${icon('ai29',18)} 模型解读</h2><div class="grow"></div>${nav('model29','设置','model29')}</div>
     <div class="a29-row"><span class="tag ${m.ready?m.cloud?'wait':'good':''}">${m.ready?(m.cloud?'云端已启用':'本机已启用'):'未启用'}</span><span>${esc(m.providerName)}</span></div>
-    <small>${esc(m.ready?m.model:m.reason)}。本地报告无需模型。</small>${m.provider==='chatgpt'?Plan662.badge():''}
+    <small>${esc(m.ready?m.model:m.reason)}。本地报告无需模型。</small>${m.provider==='chatgpt'?RadarUI.Plan662.badge():''}
     <textarea id="a29Question" aria-label="补充问题" rows="3" maxlength="320" placeholder="${esc(prompts[r.kind])}">${esc(s.question)}</textarea>
     ${m.ready?act('ask','预览并请求解读','primary','',!r.facts.length):ui().btn('nav','选择模型','btn','model29','model29')}
     <small>每次发送前均可核对内容。${m.cloud?'请注意个人财务数据和服务商费用。':'模型不会自动获取行情。'}</small></section>
@@ -179,8 +179,8 @@
     try{await ui().call('buildResearch29',args);if(mem===s)s.lastCode=args.code;}
     catch(err){if(mem===s){s.building=false;s.error=err.message;paint();}}
   }
-  window.ai29Page=()=>`<div id="ai29View">${body()}</div>`;
-  window.enterAI29=async(params={})=>{
+  const pageHtml=()=>`<div id="ai29View">${body()}</div>`;
+  const openPage=async(params={})=>{
     const mem=s;
     const items=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code)).map(q=>q.code);
     s.code=params?.code||s.code||(items.includes('600519')?'600519':items[0]||'');
@@ -193,7 +193,7 @@
     if(params?.kind||params?.code||!s.data.report)await build();
     else if(s.data.report.kind!==s.tab){s.tab=s.data.report.kind;paint();}
   };
-  window.receiveAI29=msg=>{
+  const onMessage=msg=>{
     if(msg.modelReset50){
       settle('模型授权已过期，请重新确认');
       if(root())load();
@@ -231,7 +231,7 @@
     const target=ev.target.closest('#ai29View [data-ai29]');if(!target)return;
     const {ai29:k,value:v}=target.dataset,mem=s;
     try{
-      if(k==='research')return window.Guide51.research();
+      if(k==='research')return RadarUI.Guide51.research();
       if(k==='tab'){
         if(s.building)return;
         s.tab=v;s.error='';s.question='';paint();
@@ -246,7 +246,7 @@
       if(k==='export')return await ui().call('exportResearch29');
       if(k==='ask'){
         s.error='';
-        await window.requestModel29({purpose:'report',question:s.question.trim()||prompts[s.tab]});
+        await RadarUI.requestModel29({purpose:'report',question:s.question.trim()||prompts[s.tab]});
         if(mem===s){await load();root()?.querySelector('.a29-analysis')?.scrollIntoView({block:'nearest'});}
       }
       if(k==='funds'||k==='finance'||k==='events')return ui().navigate(k==='events'?'events29':k+'28',{code:v});
@@ -259,5 +259,9 @@
         line.scrollIntoView({block:'center'});
       }
     }catch(err){if(s===mem){s.error=err.message;paint();ui().toast(err.message);}}
+  });
+
+  RadarUI.Studio.register('ai29', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

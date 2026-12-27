@@ -152,7 +152,7 @@
       if (text.data !== value) text.data = value;
     };
   }
-  window.StockRadarPlot = {surface, wheelZoom, anchoredStart, slotAt, textSlot};
+  RadarUI.StockRadarPlot = {surface, wheelZoom, anchoredStart, slotAt, textSlot};
 
   function weeks(bars) {
     const result = [];
@@ -264,7 +264,7 @@
     </div>
     <div class="sct-plot"><canvas tabindex="0" aria-label="行情图，滚轮缩放，左右拖动平移，双击复位"></canvas></div>`;
 
-  window.renderChart = function renderChart(container, { bars = [], intraday = [], prev, cost, markers = [] } = {}, saved) {
+  RadarUI.renderChart = function renderChart(container, { bars = [], intraday = [], prev, cost, markers = [] } = {}, saved) {
     const marks = new Set(markers);
     const day = (bars || []).filter(r => r && r.date && [r.open, r.close, r.high, r.low].every(n => +n > 0))
       .map(r => ({date: r.date, open: +r.open, high: +r.high, low: +r.low, close: +r.close,

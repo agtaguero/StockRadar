@@ -1,7 +1,7 @@
 /* 收盘快照。图表、梯队和行业明细始终取自同一次本地计算。 */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('cycle27View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('cycle27View');
   const esc=x=>ui().esc(x), val=x=>x??'—', fmt=(x,k=2)=>ui().fmt(x,k);
   const rate=x=>x==null?'—':fmt(x,1)+'%';
   const move=x=>`<span class="num ${x>0?'up':x<0?'dn':'dim'}">${ui().pct(x)}</span>`;
@@ -17,8 +17,8 @@
   const table=(head,rows,empty)=>`<div class="tablewrap"><table>${header(head)}<tbody>${rows}</tbody></table></div>${rows?'':`<div class="empty">${empty}</div>`}`;
   const tabs=[['cycle','周期研判'],['ladder','涨停梯队'],['sector','板块龙头'],['history','历史明细']];
   let state;
-  window.resetCycle27=()=>{state={data:null,tab:'cycle',busy:false,error:'',progress:'',pool:'pool',tier:'',query:'',page:0,hot:false};};
-  window.resetCycle27();
+  const resetPage=()=>{state={data:null,tab:'cycle',busy:false,error:'',progress:'',pool:'pool',tier:'',query:'',page:0,hot:false};};
+  resetPage();
   function toolbar(d){
     return `<div class="c27-line">${seg('tab',tabs,state.tab)}
       <div class="c27-items">
@@ -200,12 +200,12 @@
       s.error=e.message;s.busy=false;draw();
     }
   }
-  window.cycle27Page=()=>`<div id="cycle27View">${render()}</div>`;
-  window.enterCycle27=(params={})=>{
+  const pageHtml=()=>`<div id="cycle27View">${render()}</div>`;
+  const openPage=(params={})=>{
     state.tab=tabs.some(([k])=>k===params.tab)?params.tab:'cycle';
     load(params);
   };
-  window.receiveCycle27=msg=>{
+  const onMessage=msg=>{
     if(msg.cycleProgress27){
       state.progress=msg.cycleProgress27;
       if($('c27-progress'))$('c27-progress').textContent=state.progress;
@@ -250,5 +250,9 @@
       }
       case 'page':s.page+=Number(v);draw();return $('c27-pool').scrollIntoView({block:'start'});
     }
+  });
+
+  RadarUI.Studio.register('cycle27', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

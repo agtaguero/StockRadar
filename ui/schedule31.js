@@ -1,7 +1,7 @@
 /* Background notifications refresh the journal without overwriting unsaved settings. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById('s31'+id);
+  const ui=()=>RadarUI, $=id=>document.getElementById('s31'+id);
   const root=()=>document.getElementById('schedule31View');
   const esc=value=>ui().esc(value), icon=name=>ui().icon(name,16), tag=(text,css)=>ui().tag(text,css);
   const scopes={all:'自选与持仓',watch:'仅自选',positions:'仅持仓'};
@@ -21,10 +21,10 @@
   const active=d=>d.busy&&d.id!=null&&d.id===d.last?.id&&d.last.state==='running';
   const issues=r=>r.failed+r.missing+r.skipped;
   let state;
-  window.resetSchedule31=()=>{
+  const resetPage=()=>{
     state={data:null,draft:null,serial:0,pending:'',reload:false,stopping:false,error:'',note:''};
   };
-  window.resetSchedule31();
+  resetPage();
 
   function times(start,end){
     return Array.from({length:end-start+1},(_,i)=>`<option>${String(i+start).padStart(2,'0')}</option>`).join('');
@@ -246,12 +246,12 @@
     if(s.reload&&root()){s.reload=false;request();}
   }
 
-  window.schedule31Page=()=>{
+  const pageHtml=()=>{
     queueMicrotask(()=>{if(root()&&!$('Editor'))draw();});
     return '<div id="schedule31View" aria-busy="true"></div>';
   };
-  window.enterSchedule31=()=>{state.consent=false;draw();request();};
-  window.receiveSchedule31=msg=>{
+  const openPage=()=>{state.consent=false;draw();request();};
+  const onMessage=msg=>{
     if(!root()||!ui().live())return;
     const d=state.data;
     if(msg.refreshProgress30&&d?.busy&&!state.stopping){
@@ -309,5 +309,9 @@
     if(!r)return;
     if(key==='dismiss')return request('dismissSchedule31',{id:r.id});
     if(key==='retry'&&!d.busy&&issues(r))return request('retrySchedule31',{id:r.id});
+  });
+
+  RadarUI.Studio.register('schedule31', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

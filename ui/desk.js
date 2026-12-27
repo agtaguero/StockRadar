@@ -1,6 +1,6 @@
 'use strict';
 // Long-running tools use their own result state. A normal price tick must not reset a filter.
-window.makeDesk = function makeDesk({state, here, render, shell, call, update, modal, closeModal,
+RadarUI.makeDesk = function makeDesk({state, here, render, shell, call, update, modal, closeModal,
     navigate, toast, btn, panel, top, stats, warn, empty, row, table, tag, esc, fixed, live}) {
   let flowProgress, sample, tools, quality, check, archive, flowError, failure, snapshotProgress, section, batch, mode;
   let sequence=0;
@@ -105,8 +105,8 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
     if(live()) head+=`<div class="srHint">报价时间 ${esc(meta.first.slice(11))}–${esc(meta.last.slice(11))}　·　生成于 ${esc(meta.generated)}
        ${meta.wide?'　分批采集，可能有停牌或缺报。'+(meta.failed?meta.failed+' 批请求失败。':''):'　只统计已载入的同日有效个股。'}
        缺少历史日线会影响连板和轮动统计。${btn('nav','补充日线','link','','sweep')}</div>`;
-    return head+(k==='mood'?window.moodPage(sample.mood):
-       window.sectorPage({...sample.sector,mode:state().mode,flowBusy:busy('flows'),flowProgress,flowError}));
+    return head+(k==='mood'?RadarUI.moodPage(sample.mood):
+       RadarUI.sectorPage({...sample.sector,mode:state().mode,flowBusy:busy('flows'),flowProgress,flowError}));
   }
   function calendar(c){
     return panel(top('沪深交易日历',tag(c.label,c.session?'good':'wait'),'clock')+
@@ -166,7 +166,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
        c.error?warn(esc(c.error)):`<div class="pad stack">${stats([['报价一致',c.matched],['存在冲突',c.conflicts],['时间差或过期',c.delayed],['缺少数据',c.missing]])}
        <small>核对于 ${esc(c.checked)}　·　${c.total} 个标的。${c.preopen?esc(c.preopen)+' 项仅有盘前参考。':''}结果仅供核实，重要报价请向券商确认。</small>${(c.errors||[]).map(e=>warn(esc(e))).join('')}</div>`+
        table(['标的','腾讯证券','新浪财经','核验结果','~原因'],c.rows.map(r=>row('',[esc(r.name||r.code)+`<div class="stockcode">${esc(r.code)}</div>`,
-          window.opening461.comparison(r,'tencent')||quote(r.tencent),window.opening461.comparison(r,'sina')||quote(r.sina),tag(r.status,r.status==='一致'?'good':'wait'),'~<span class="srReason">'+esc(r.reason)+'</span>'])));
+          RadarUI.opening461.comparison(r,'tencent')||quote(r.tencent),RadarUI.opening461.comparison(r,'sina')||quote(r.sina),tag(r.status,r.status==='一致'?'good':'wait'),'~<span class="srReason">'+esc(r.reason)+'</span>'])));
     return panel(top('报价交叉核验',live()&&!busy('crosscheck')?btn('crosscheck','开始核验','primary','refresh'):'','market')+info)
         +panel(top('本次运行的异常记录',tag(faults.length+' 条'),'activity')+
         (faults.length?`<div class="pad stack">${faults.map(f=>`<div><small>${esc(f.time)}　</small>${esc(f.detail)}</div>`).join('')}</div>`:empty('暂无异常记录')));
@@ -178,7 +178,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
   }
   function view(k){
     if(k==='tools') return toolPage();
-    if(k==='archive') return archive?window.archivePage(archive):panel(empty('正在读取信号档案…'));
+    if(k==='archive') return archive?RadarUI.archivePage(archive):panel(empty('正在读取信号档案…'));
     return analysis(k);
   }
   async function action(a,v) {
@@ -213,7 +213,7 @@ window.makeDesk = function makeDesk({state, here, render, shell, call, update, m
       }
       case 'restoreBackup':{
         const res=await call('restoreBackup',{name:v,mode:state().mode});
-        closeModal();clear();window.RadarUI.resetLab();window.RadarUI.resetTools();section='backups';
+        closeModal();clear();RadarUI.resetLab();RadarUI.resetTools();section='backups';
         tools=await call('tools'); update(res,'已恢复，恢复前的副本可在下方查看');return;
       }
     }

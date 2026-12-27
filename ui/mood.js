@@ -9,8 +9,8 @@
     ['all', '全部'], ['limitUp', '涨停'], ['limitDown', '跌停'],
     ['broken', '炸板'], ['yesterday', '昨涨停'], ['exclude', '未估算']
   ];
-  const esc = value => window.RadarUI.esc(value);
-  const icon = key => window.RadarUI.icon(key, 18);
+  const esc = value => RadarUI.esc(value);
+  const icon = key => RadarUI.icon(key, 18);
   const digits = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const fmt = n => n == null ? '—' : digits.format(n);
   const pct = n => n == null ? '—' : (n > 0 ? '+' : '') + fmt(n) + '%';
@@ -181,13 +181,13 @@
       `<div class="empty">${noData ? '缺少可估算数据' : '当前样本没有符合条件的股票'}</div>`}`;
   }
 
-  window.moodPage = function(data) {
+  RadarUI.moodPage = function(data) {
     current = data;
     if (!data || !data.count) {
       scope = '';
       return '<section class="panel empty">暂无有效沪深个股样本，请先刷新带日期的报价。</section>';
     }
-    const key = data.date + '/' + window.RadarUI.live();
+    const key = data.date + '/' + RadarUI.live();
     if (scope !== key) {
       scope = key;
       filter = 'all';

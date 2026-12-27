@@ -1,8 +1,8 @@
 /* Context is projected from explicit records only. Never scrape text, forms or the clipboard. */
 (() => {
   'use strict';
-  const api=()=>window.RadarUI, $=id=>document.getElementById(id);
-  const e=t=>api().esc(t), icon=(k,n)=>api().icon(k,n), prefs=()=>Workspace51.preferences();
+  const api=()=>RadarUI, $=id=>document.getElementById(id);
+  const e=t=>api().esc(t), icon=(k,n)=>api().icon(k,n), prefs=()=>RadarUI.Workspace51.preferences();
   const glossary=[
     [/市盈率|\bpe\b/i,'市盈率把股价和每股盈利作比较。亏损时它很难解读。先核对利润的报告期，再与同行比较。','finance28'],
     [/市净率|\bpb\b/i,'市净率是股价除以每股净资产。资产减值或净资产为负会让这个指标失去参考价值。','finance28'],
@@ -24,7 +24,7 @@
     if(isolated())return {page:api().here(),title:title()+' · 仅概念与规则'};
     if(pinned)return pinned;
     const here=api().here(),s=api().state();
-    const q=here==='profile50'?window.guideStock51?.():null;
+    const q=here==='profile50'?RadarUI.guideStock51?.():null;
     const a=here==='home'?s.alerts[0]:null;
     return {page:here,title:title()+(q?.code?' · '+q.code+' '+(q.name||''):a?' · 最近提醒':''),
       quote:q?.code?{code:q.code,name:q.name,price:q.price,prev:q.prev,time:q.time,quality:q.quality}:null,
@@ -65,10 +65,10 @@
       return result(a?.status?`这轮虚拟账户${a.label}，已经结算 ${a.days} 个交易日。可在判断记录中区分模型提议和实际成交。`:
         '先切换联网库并检查数据、预算与发送范围。确认授权后，模型只管理独立的虚拟账户。',['cloud50'],'本机 · 模拟进度');
     }
-    const found=Workspace51.match(raw).slice(0,4);
-    if(found.length)return result('这些工具可能用得上。\n'+found.map(k=>api().pages()[k]+' · '+(Workspace51.hints[k]||'查看详情')).join('\n'),found,'本机 · 功能目录');
-    const about=Workspace51.context[ctx.page];
-    return result((about?.desc||Workspace51.hints[ctx.page]||'可以查找工具、解释术语或核对本地报价。')+
+    const found=RadarUI.Workspace51.match(raw).slice(0,4);
+    if(found.length)return result('这些工具可能用得上。\n'+found.map(k=>api().pages()[k]+' · '+(RadarUI.Workspace51.hints[k]||'查看详情')).join('\n'),found,'本机 · 功能目录');
+    const about=RadarUI.Workspace51.context[ctx.page];
+    return result((about?.desc||RadarUI.Workspace51.hints[ctx.page]||'可以查找工具、解释术语或核对本地报价。')+
       '\n本机未能进一步理解时，可改用更具体的说法，或自行预览模型请求。',about?.keys||['manual41']);
   }
   function syncNative(start=false){
@@ -113,7 +113,7 @@
     if(!input)return api().toast('先输入本次要提交的问题。历史对话不会随问题发送。');
     const v=version,ctx=context(),code=$('s51sendquote').checked?ctx.quote?.code:null;
     try{
-      const text=await window.requestModel29({purpose:'guide',question:input,code});
+      const text=await RadarUI.requestModel29({purpose:'guide',question:input,code});
       if(v!==version)return;
       add(input,{text,source:'所选模型 · E1 使用范围'+(code?' · E2 '+code+' 的预览行情':'')+' · 请核实解释'});
       $('s51ask').value='';
@@ -140,7 +140,7 @@
   function remember(){
     if(!root)return;
     const {x,y,width,height}=root.getBoundingClientRect();
-    Workspace51.save({box:[x,y,width,height].map(Math.round)}).catch(err=>api().toast(err.message));
+    RadarUI.Workspace51.save({box:[x,y,width,height].map(Math.round)}).catch(err=>api().toast(err.message));
   }
   function mount(){
     if(root)return;
@@ -162,7 +162,7 @@
       <div class="line"><small>本机问答 · 外发需单次确认</small><button class="primary" data-g51="ask">提问 ↑</button></div></div>
       <div class="s51-resize" title="调整大小"></div>`;
     document.body.append(launch,root);
-    modes=window.Research662(root,launch,{minimize,isolated,context});
+    modes=RadarUI.Research662(root,launch,{minimize,isolated,context});
     root.addEventListener('pointerdown',ev=>{
       if(ev.target.closest('button')||ev.button!==0)return;
       const resize=!!ev.target.closest('.s51-resize');
@@ -181,7 +181,7 @@
       const {g51:op,key,idx}=el.dataset,m=messages[idx]||{};
       switch(op){
         case 'min':return minimize();
-        case 'hide':minimize();Workspace51.save({assistant:false}).catch(err=>api().toast(err.message));return;
+        case 'hide':minimize();RadarUI.Workspace51.save({assistant:false}).catch(err=>api().toast(err.message));return;
         case 'pop':standalone='window-'+Date.now();syncNative(true);minimize();return;
         case 'pin':pinned=pinned?null:context();return sync();
         case 'hint':return ask(el.innerText);
@@ -259,5 +259,5 @@
       ev.preventDefault();if(float)minimize();else open();
     }
   });
-  window.Guide51={sync,open,reset,receive,apply,research:()=>open('',true)};
+  RadarUI.Guide51={sync,open,reset,receive,apply,research:()=>open('',true)};
 })();

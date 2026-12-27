@@ -1,6 +1,6 @@
 /* Spreadsheet input stays inside this dialog. A fresh server receipt is required for every save. */
 'use strict';
-window.makeEntries50=({state,modal,call,esc,tag,groups,closeModal,done})=>held=>{
+RadarUI.makeEntries50=({state,modal,call,esc,tag,groups,closeModal,done})=>held=>{
   const mode=state().mode,title=held?'持仓':'自选',cols=held?'证券代码\t每股成本\t股数':'证券代码\t证券名称\t备注';
   const hint=held?'600519\t1385.36\t100\n000001\t11.05\t500':'600519\n000001\n600036';
   const choices=groups().filter(g=>g!=='黑名单');

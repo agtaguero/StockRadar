@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const byId = id => document.getElementById(id);
   const active = () => ui().here() === 'validation20';
   const esc = s => ui().esc(s);
@@ -23,7 +23,7 @@
   const costUnit = key => key === 'minCommission' ? '元' : '基点';
   let data, draft, report, view, foldIndex, strategy, progress, busy, stopping, error;
   let revision = 0, run = 0;
-  window.resetValidation20 = () => {
+  const resetPage = () => {
     revision++;
     run++;
     data = draft = report = null;
@@ -32,7 +32,7 @@
     view = 'settings';
     busy = stopping = false;
   };
-  window.resetValidation20();
+  resetPage();
 
   function toolbar() {
     const tabs = [['settings', busy ? '验证中' : '验证设置'], ['history', '历史报告']];
@@ -322,7 +322,7 @@
       busy ? pending() : config());
   }
 
-  window.validation20Page = () => `<div id="validation20View" class="stack">${contents()}</div>`;
+  const pageHtml = () => `<div id="validation20View" class="stack">${contents()}</div>`;
 
   function draw(top = false) {
     const node = byId('validation20View');
@@ -364,13 +364,13 @@
     draw(!!id || !!error);
   }
 
-  window.enterValidation20 = ({id} = {}) => {
+  const openPage = ({id} = {}) => {
     if (ui().state()?.jobs?.includes('validation20')) busy = true;
     error = '';
     return load(id);
   };
 
-  window.receiveValidation20 = msg => {
+  const onMessage = msg => {
     if (msg.validationReady) {
       run++;
       busy = stopping = false;
@@ -551,5 +551,10 @@
   for (const event of ['pointerout', 'focusout']) document.addEventListener(event, e => {
     if (!e.target.matches('[data-chart20]')) return;
     e.target.querySelector('i').hidden = e.target.querySelector('output').hidden = true;
+  });
+
+  RadarUI.Studio.register('validation20', {
+    title: '样本外验证', inner: true,
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

@@ -429,8 +429,8 @@
     refresh('.r16-table');
   }
 
-  window.report16Page = data => {
-    ui = window.RadarUI;
+  RadarUI.report16Page = data => {
+    ui = RadarUI;
     if (!data) return '<div class="panel empty">暂无回测报告</div>';
     if (data !== report) {
       report = data;

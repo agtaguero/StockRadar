@@ -1,8 +1,8 @@
 /* Offline model validation. Keep validation statistics separate from the final paper account. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,status,line,block,form,field,select,submit,btn,go,stats,table,tabs,register,values,delta,pageTable}=Studio;
-  const R=Research52,L=Lab55,task='learn',num=Factors53.num;
+  const {api,e,n,note,warn,status,line,block,form,field,select,submit,btn,go,stats,table,tabs,register,values,delta,pageTable}=RadarUI.Studio;
+  const R=RadarUI.Research52,L=RadarUI.Lab55,task='learn',num=RadarUI.Factors53.num;
   const fees={commissionBps:'佣金（基点）',minCommission:'最低佣金（元）',stampBps:'印花税（基点）',transferBps:'过户费（基点）',slippageBps:'滑点（基点）'};
   const grid=html=>`<div class="l55-grid">${html}</div>`;
   const accounts={base:'简单基准',ridge:'机器学习排名',adaptive:'环境自适应组合'};
@@ -39,7 +39,7 @@
       table(['独立账户','收益率','期末资产','最大回撤','费用 / 滑点','成交 / 失败','未平仓'],Object.entries(accounts).map(([k,a])=>{
         const m=r.metrics[k];return [btn('book57',a,'link',k),delta(m.returnPct),num(m.ending),num(m.maxDrawdown,'%'),n(m.fees)+' / '+n(m.slippage),m.filled+' / '+m.failed,m.held];
       }))+note('各账户从 '+r.holdStart+' 以 '+n(m.capital,0)+' 元开始，收盘后决定，下一开盘尝试成交。点击账户名核对。')+
-      Ledger54.metrics({metrics:m,curve:r.curve})+L.fees(r.params.costs)+
+      RadarUI.Ledger54.metrics({metrics:m,curve:r.curve})+L.fees(r.params.costs)+
       note('简单规则按 20 日趋势、低波动和成交额以 60%、25%、15% 合成。新买入单股上限 20%，同行业 40%，最多五只。沪深 300 仅作市场参照。');
   }
   function timeline(s,r){
@@ -92,7 +92,7 @@
         note(r.pack+' · 训练窗口 '+r.params.lookback+' 日 · 预测与调仓每 '+r.params.horizon+' 日 · 只需本机数据')+
         tabs('tab57',content,s.tab)+(
           s.tab==='roll'?timeline(s,r):s.tab==='daily'?daily(r):s.tab==='ranks'?ranking(d,r):
-          s.tab==='books'?tabs('book57',accounts,s.account)+Ledger54.ledger(s.ledger):compare(s,r)
+          s.tab==='books'?tabs('book57',accounts,s.account)+RadarUI.Ledger54.ledger(s.ledger):compare(s,r)
         ),'','result57'):'')+history;
   }
   const capture=s=>{

@@ -1,7 +1,7 @@
 /* Passwords live exclusively in native dialogs. Never request them via JS. */
 (()=>{
   'use strict';
-  const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,form,toggle,submit,stats,pageTable,table,register}=Studio;
+  const {api,e,n,status,note,warn,btn,go,tabs,line,block,field,select,form,toggle,submit,stats,pageTable,table,register}=RadarUI.Studio;
   const sections={guard:'密码与锁定',backup:'备份与迁移',layout:'布局与快捷键',check:'诊断与更新'};
   const periods={0:'关闭',5:'5 分钟',10:'10 分钟',15:'15 分钟',30:'30 分钟',60:'60 分钟'};
   const types={daily:'每日备份',manual:'手动及导入',safety:'安全副本'};
@@ -44,7 +44,7 @@
       select('finder','查找功能',{k:'Ctrl + K',j:'Ctrl + J',g:'Ctrl + G',off:'关闭'},p.finder)+'</div>'+
       line(toggle('compact','紧凑列表',p.compact)+toggle('prioritize','今日待办优先显示风险',p.prioritize))+
       note('星标页面会显示在左侧「我的常用」。输入文字时页面快捷键不跳转。')+
-      Forms62.fold('keys63','设置 Alt + 1 至 6 快捷键',
+      RadarUI.Forms62.fold('keys63','设置 Alt + 1 至 6 快捷键',
         '<div class="sr-grid">'+p.quick.map((key,i)=>select('quick'+i,'Alt + '+(i+1),choices,key)).join('')+'</div>')+
       line(submit('保存偏好')+btn('reset','恢复默认')),'stack'),btn('pins','管理星标','link'),'sr-tint');
   }
@@ -89,8 +89,8 @@
     async action(s,key,v){
       const call=api().call;
       if(key==='tab'){s.tab=v;return;}
-      if(key==='updates46'){await window.updates46.open();return false;}
-      if(key==='pins'){window.openFinder35();return false;}
+      if(key==='updates46'){await RadarUI.updates46.open();return false;}
+      if(key==='pins'){RadarUI.openFinder35();return false;}
       if(key==='layout'||key==='reset'){
         const values=key==='reset'?{home:'home',finder:'k',quick:['cockpit35','star','radar','account37','calendar38','replay32'],compact:false,prioritize:false}:
           {...v,quick:Array.from({length:6},(_,i)=>v['quick'+i])};

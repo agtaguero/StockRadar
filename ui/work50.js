@@ -1,7 +1,7 @@
 /* Shared, paged market view. Never push the complete exchange list through WebChannel on a tick. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,register}=window.Studio;
+  const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,register}=RadarUI.Studio;
   const fmt=v=>v==null?'—':n(v,0);
   function reportValues(rows){
     const amounts=[['revenue','营业总收入 / 亿'],['parentProfit','归母净利润 / 亿'],['coreProfit','扣非归母净利润 / 亿']];
@@ -89,15 +89,15 @@
   function preserve(root,draw){
     const el=root();
     if(!el)return;
-    const view=DeskReturn50.reading(el);
+    const view=RadarUI.DeskReturn50.reading(el);
     draw();
-    DeskReturn50.restore(root(),view);
+    RadarUI.DeskReturn50.restore(root(),view);
   }
   function refreshHome(s){
-    window.Workspace51.pulse();
+    RadarUI.Workspace51.pulse();
     const el=document.getElementById('workbench50');
     if(!el)return;
-    window.DeskPrefs50.paint(s);
+    RadarUI.DeskPrefs50.paint(s);
     const {close:r,scope,progress:p,config}=s.workBadge50||{}, live=s.mode==='live';
     const cloud=s.cloudBadge50||{};
     const card=(k,title,text,style='')=>`<button class="w50-shortcut ${style}" type="button" data-a="nav" data-v="${k}">
@@ -150,7 +150,7 @@
     heartbeat=setInterval(refresh,35000);
     return enter();
   }
-  window.Work50={reportValues,profitContext,checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
+  RadarUI.Work50={reportValues,profitContext,checkup,head,direct,watch,name,fmt,icon,pager,jobs,stop,apply,progress,preserve,refreshHome,leave,follow,speed,paintRate,personal,profileRate,scheduleColumn};
   const sortNames={amount:'成交额',pct:'涨跌幅',price:'最新价',volume:'成交量',open:'今开',high:'最高',low:'最低',turnoverPct:'换手率',capYi:'总市值',peHint:'PE',pbHint:'PB',code:'证券代码'};
   const groups={tape:['open','high','low','volume'],value:['turnoverPct','peHint','pbHint','capYi']};
   const heads={...sortNames,code:'股票',amount:'成交额 / 亿',volume:'量 / 万股',capYi:'总市值 / 亿'};
@@ -179,11 +179,11 @@
   }
   const ticker=r=>{
     if(r.noTrade){
-      const t=r.noTrade,info=`${window.RadarUI.sourceLabel(t.source)} · ${t.time} 量额均为 0，原因以公司公告为准`;
+      const t=r.noTrade,info=`${RadarUI.sourceLabel(t.source)} · ${t.time} 量额均为 0，原因以公司公告为准`;
       return `<span class="w50-price" title="${e(info)}">${r.price?n(r.price):'—'}</span><small class="gold" title="${e(info)}">${r.price?'旧价 '+e(r.time.slice(5,10))+' · ':''}无成交</small>`;
     }
     const stale=['已过期','日期未知','无报价','报价冲突'].includes(r.quality);
-    const hint=r.time?[window.RadarUI.sourceLabel(r.source)||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
+    const hint=r.time?[RadarUI.sourceLabel(r.source)||'',r.time,r.quality,r.rankedAt&&r.rankedAt!==r.time?'排序报价 '+r.rankedAt:''].filter(Boolean).join(' · '):r.quality;
     const time=stale&&r.quality==='已过期'&&r.time?r.time.slice(5,10)+' 过期':stale?r.quality:(r.time||'').slice(11);
     return `<span class="w50-price ${stale?'dim':''}" title="${e(hint)}">${n(r.price)}</span>`+
       `<small title="${e(hint)}" class="${stale||r.preview?'gold':'dim'}">${r.preview?'核对中 · ':''}${e(time)}</small>`;
@@ -193,8 +193,8 @@
     const busy=!!(p.cache50||p.wide50||p.reports50||p.studyBars50||p.expand50||p.close50),cat=b.catalog||{};
     const pending=Math.max(0,q.listed-q.count-(q.zeroVolume||0));
     const source=s.data.demo?'离线合成样本 · 仅供练习':q.observed?
-      `${window.RadarUI.sourceLabel(q.source)} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
-      q.listed?`${window.RadarUI.sourceLabel(q.source)} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
+      `${RadarUI.sourceLabel(q.source)} · ${fmt(q.count)} / ${fmt(q.listed)} 只 · 快照 ${q.observed}`:
+      q.listed?`${RadarUI.sourceLabel(q.source)} · ${q.date} · 可查 ${fmt(q.listed)} 只资料，${p.wide50&&!b.namesOnly?'正在分批核对报价':'暂无全市场报价'}`:'先取名录即可按名称搜索，也可直接更新全市场。';
     const tools=go('star','我的自选','btn')+go('wallet','持仓管理','btn')+
       (s.data.demo?api().btn('switchDesk50','切换联网','primary','database'):btn('names','只取名录','btn','',busy)+btn('wide','更新全市场','primary','',busy,'refresh'));
     return head('market50','沪深 A 股',source,tools)+jobs(['wide50','boardCycle50','cache50','close50','reports50','studyBars50','expand50','viewport50'])+
@@ -316,7 +316,7 @@
     const content=d.rows.length?`<div class="tablewrap sr-table"><table aria-label="沪深行情，按快照排序"><thead><tr>${headings(s)}</tr></thead>
       <tbody>${d.rows.map(r=>marketRow(r,s)).join('')}</tbody></table></div>`:
       empty(s.scope==='all'?'没有匹配的股票。可清空搜索条件或先更新行情。':'当前范围内没有符合条件的股票。请核对自选、持仓或切换到全部股票。');
-    const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&s.scope==='all'&&StockInput.marketCode(code)?
+    const code=s.term.normalize('NFKC').trim(),shortcut=!d.total&&!d.demo&&s.scope==='all'&&RadarUI.StockInput.marketCode(code)?
       line(note('本地尚无此证券'),btn('profile','查看 '+code+' 的资料','primary',code)):'';
     return shortcut+content+(d.pages>1?pager('page',d.page,d.pages,d.total):'');
   }
@@ -403,6 +403,7 @@
     }catch(err){api().toast(err.message);}
   }
   const market=register('market50',{
+    leave(_s,next){if(next!=='market50')leave();},
     willEnter(s){clearTimeout(s.refresh);clearTimeout(s.debounce);s.data=null;s.serial++;},
     initial:()=>({term:'',at:1,scope:'all',sector:'',side:'all',by:'amount',order:'desc',fields:'tape',serial:0,selected:[],active65:''}),
     async load(s,params){

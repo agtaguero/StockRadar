@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,chart,values,register}=Studio;
+  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,field,select,submit,form,stats,table,pageTable,chart,values,register}=RadarUI.Studio;
   const views={setup:'回测设置',history:'历史报告',report:'回测结果'};
   const detail={curve:'权益曲线',signals:'信号依据',orders:'委托与成交',trades:'已平仓',coverage:'分钟质量',params:'参数与限制'};
   const fees={commissionBps:'佣金（基点）',minCommission:'最低佣金（元）',stampBps:'印花税（基点）',transferBps:'过户费（基点）',slippageBps:'单边滑点（基点）'};
@@ -26,12 +26,12 @@
     const d=s.data,p=s.params,dates=d.dates;
     return block('',line(mode(d)+note(dates.length?'可用 '+dates[0]+' 至 '+dates.at(-1)+' · '+dates.length+' 个交易日':'该代码未存分钟线，请先归档或导入'),go('data25','分钟归档')+(d.demo?'':btn('file','导入分钟 CSV')))+
       (s.preview?line(warn('待导入 '+s.preview.count+' 条，跳过已有 '+s.preview.ignored+' 条，不覆盖原档案。'),btn('cancel','取消')+btn('apply','确认导入','primary','',!s.preview.count)):'')+
-      form('run',Forms62.heading(1)+
+      form('run',RadarUI.Forms62.heading(1)+
         line(select('rule','入场策略',ruleNames(d),p.rule)+field('capital','本金（元）',p.capital,'number','required step="any" min="0"')+'<div id="rule39">'+note(d.rules[p.rule][1])+'</div>')+
-        Forms62.heading(2)+line(field('code','股票代码',p.code,'text','required pattern="[0-9]{6}"')+btn('lookup','检查区间')+
+        RadarUI.Forms62.heading(2)+line(field('code','股票代码',p.code,'text','required pattern="[0-9]{6}"')+btn('lookup','检查区间')+
         field('start','开始',p.start,'date','required')+field('end','结束',p.end,'date','required')+select('period','K 线周期',{1:'1 分钟',5:'5 分钟',15:'15 分钟'},p.period))+
-        Forms62.fold('params39','高级 · 仓位、退出、费用与滑点',inputs(fields,p)+inputs(fees,p))+
-        line(Forms62.heading(3)+note('单次 1 至 120 个交易日，量能上限 0.1% 至 30%'),btn('inspect','先检查数据','btn','',s.pending)+submit('运行回测',s.pending)),'stack')+
+        RadarUI.Forms62.fold('params39','高级 · 仓位、退出、费用与滑点',inputs(fields,p)+inputs(fees,p))+
+        line(RadarUI.Forms62.heading(3)+note('单次 1 至 120 个交易日，量能上限 0.1% 至 30%'),btn('inspect','先检查数据','btn','',s.pending)+submit('运行回测',s.pending)),'stack')+
         (d.demo?note('演示路径由样例日线合成，供检验功能。切换至联网库后只使用本地实际归档的分钟。'):
           note('CSV 首行　代码,时间,开盘,最高,最低,收盘,成交量,成交额。时间按北京时间 YYYY-MM-DD HH:mm，量为股，额为元，已有记录跳过。'))+
         '<details><summary>成交边界与退出顺序</summary>'+limitations()+'</details>','','sr-tint')+(s.check?coverage(s,s.check):'');

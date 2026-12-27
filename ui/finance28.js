@@ -1,7 +1,7 @@
 /* Disclosed fundamentals. Navigation and code changes read cache only. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('finance28View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('finance28View');
   const esc=v=>ui().esc(v), fmt=(v,n=2)=>ui().fmt(v,n);
   const show=(v,u='',n=2)=>v==null?'—':fmt(v,n)+u;
   const change=(v,u='%')=>v==null?'—':(v>0?'+':'')+show(v,u);
@@ -9,11 +9,11 @@
     `<button type="button" class="${cls}" data-f28="${k}" data-val="${esc(v)}" ${disabled?'disabled':''}>${t}</button>`;
   const labels={report:'财报指标',holders:'股东人数',institution:'机构持仓',forecast:'业绩预告'};
   let state;
-  window.resetFinance28=()=>{
+  const resetPage=()=>{
     state={code:'600519',d:null,stamp:0,busy:false,note:'',error:'',progress:'',stopping:false,
       tab:'report',importing:false,kind:'report',draft:{},saving:false};
   };
-  window.resetFinance28();
+  resetPage();
 
   function tools(s){
     const d=s.d;
@@ -145,13 +145,13 @@
       if(stamp===s.stamp&&s===state){s.error=e.message;draw();}
     }
   }
-  window.finance28Page=()=>`<div id="finance28View">${markup()}</div>`;
-  window.enterFinance28=(params={})=>{
+  const pageHtml=()=>`<div id="finance28View">${markup()}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     if(params.code&&params.code!==s.code)Object.assign(s,{d:null,code:params.code,error:'',note:''});
     load(s);
   };
-  window.receiveFinance28=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.financeProgress28){
       s.progress=msg.financeProgress28;
@@ -203,5 +203,9 @@
       if(k==='refresh')s.busy=false;
       s.stopping=s.saving=false;s.error=err.message;draw();
     }
+  });
+
+  RadarUI.Studio.register('finance28', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

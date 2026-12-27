@@ -1,7 +1,7 @@
 /* Local coverage only. Dates, trading sessions and archive eligibility come from the same query. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('calendar31View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('calendar31View');
   const esc=x=>ui().esc(x), icon=(key,size=15)=>ui().icon(key,size);
   const scopes={all:'自选与持仓',watch:'仅自选',positions:'仅持仓',single:'单只'};
   const items={bars:'日线',stock:'资金',value:'估值',report:'财报'};
@@ -20,11 +20,11 @@
     act(key,t,k,k===String(value)?'on':'')).join('')}</div>`;
   const closed=r=>r.session&&r.closed;
   let s;
-  window.resetCalendar31=()=>{
+  const resetPage=()=>{
     s={meta:null,query:null,data:null,busy:false,loading:false,stopping:false,progress:'',error:'',
       date:'',cursor:0,filter:'all',page:null,pageError:'',serial:0,reveal:false};
   };
-  window.resetCalendar31();
+  resetPage();
 
   function tools(){
     const x=s.query;
@@ -244,8 +244,8 @@
     if(params.window)x.window=Number(params.window);
     if(params.day)s.date=params.day;
   }
-  window.calendar31Page=()=>`<div id="calendar31View">${markup()}</div>`;
-  window.enterCalendar31=async(params={})=>{
+  const pageHtml=()=>`<div id="calendar31View">${markup()}</div>`;
+  const openPage=async(params={})=>{
     if(s.busy){applyParams(s.query,params);return draw();}
     const mem=s,serial=++s.serial;
     s.loading=true;s.error='';draw();
@@ -265,8 +265,8 @@
       s.loading=false;s.busy=false;s.error=e.message;draw();
     }
   };
-  window.receiveCalendar31=msg=>{
-    if(msg.state&&root()&&!s.meta&&!s.loading&&!s.error)return window.enterCalendar31();
+  const onMessage=msg=>{
+    if(msg.state&&root()&&!s.meta&&!s.loading&&!s.error)return openPage();
     if(!s.busy)return;
     if(msg.calendarProgress31){
       s.progress=msg.calendarProgress31;
@@ -311,7 +311,7 @@
     if(!button||button.disabled)return;
     const {c31:key,val:v}=button.dataset;
     switch(key){
-      case 'reset':window.resetCalendar31();return window.enterCalendar31();
+      case 'reset':resetPage();return openPage();
       case 'stop':return stop();
       case 'scope':return query({scope:v});
       case 'latest':return query({month:v});
@@ -333,5 +333,9 @@
       }
       case 'joint':return ui().navigate('joint30',{code:v});
     }
+  });
+
+  RadarUI.Studio.register('calendar31', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

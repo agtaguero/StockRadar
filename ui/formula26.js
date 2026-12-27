@@ -1,7 +1,7 @@
 /* Structured strategy editor. The engine owns indicator definitions and evaluation. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('formula26View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('formula26View');
   const esc=v=>ui().esc(v), icon=(k,n=16)=>ui().icon(k,n), fmt=(v,n=2)=>ui().fmt(v,n);
   const copy=x=>structuredClone(x);
   const option=(key,label,current)=>`<option value="${esc(key)}" ${key===current?'selected':''}>${esc(label)}</option>`;
@@ -21,12 +21,12 @@
     [node.metric,node.days,node.op,node.value,node.period,node.streak];
   const keyOf=r=>JSON.stringify([r.name,signature(r.buy),signature(r.sell),r.takeProfit,r.stopLoss]);
   let state;
-  window.resetFormula26=()=>{
+  const resetPage=()=>{
     state={data:null,rule:null,source:'',side:'buy',dirty:false,mode:'',error:'',progress:'',stopping:false,
       pool:'local',day:'',codes:'',result:null,request:null,offSell:null};
     root()?.replaceChildren();root()?.removeAttribute('aria-busy');
   };
-  window.resetFormula26();
+  resetPage();
 
   function leaf(m){
     return {metric:m.key,days:m.days,op:'>=',value:0,period:'D',streak:1};
@@ -109,7 +109,7 @@
         <div class="grow"></div>${action('help',icon('study')+'指标说明')}
       </div>
       <div class="f26-content">
-        ${active()?Forms62.fold('formula26','编辑'+sides[s.side]+'条件',group(active()),describe(active())):`<div class="empty">尚未设置卖出条件。可以单独使用止盈或止损。
+        ${active()?RadarUI.Forms62.fold('formula26','编辑'+sides[s.side]+'条件',group(active()),describe(active())):`<div class="empty">尚未设置卖出条件。可以单独使用止盈或止损。
           ${action('sell',icon('add')+(s.offSell?'恢复卖出条件':'添加卖出条件'),'btn')}</div>`}
         ${active()?`<div class="f26-row f26-note"><small>参数与连续次数按所选周期计算，周线、月线只用已结束周期。</small>
           ${s.side==='sell'?action('sell','停用卖出条件','f26-delete'):''}</div>`:''}
@@ -244,7 +244,7 @@
   function changed(dirty=true){
     if(dirty){
       state.dirty=true;$('f26Status').textContent='未保存';$('f26Status').className='tag wait';
-      Forms62.describe('formula26',describe(active()));
+      RadarUI.Forms62.describe('formula26',describe(active()));
       if($('f26Preview'))$('f26Preview').innerHTML=preview();
     }
     state.error='';$('f26Error').hidden=true;$('f26Stale').hidden=!stale();
@@ -407,10 +407,10 @@
   }
   function resume(s){
     if(!s.next||!root())return;
-    const params=s.next;delete s.next;window.enterFormula26(params);
+    const params=s.next;delete s.next;openPage(params);
   }
-  window.formula26Page=()=>`<div id="formula26View" ${state.mode?'aria-busy="true"':''}>${markup()}</div>`;
-  window.enterFormula26=async(params={})=>{
+  const pageHtml=()=>`<div id="formula26View" ${state.mode?'aria-busy="true"':''}>${markup()}</div>`;
+  const openPage=async(params={})=>{
     const s=state,incoming=params.strategy||params.rule;
     if(s.mode){if(incoming)s.next=params;return;}
     const initial=!s.rule;s.mode='load';draw();
@@ -437,13 +437,13 @@
       if(initial&&data.last)return screen();
     }catch(e){if(s===state){s.mode='';s.error=e.message;draw();}}
   };
-  window.receiveFormula26=msg=>{
+  const onMessage=msg=>{
     if(!root())return;
     if(msg.screenProgress26&&state.mode==='screen'){
       state.progress=msg.screenProgress26;
       const el=root().querySelector('.f26-progress [role=status]');if(el)el.textContent=state.progress;
     }
-    if(msg.state&&!state.mode&&!state.data)window.enterFormula26();
+    if(msg.state&&!state.mode&&!state.data)openPage();
   };
 
   document.addEventListener('input',e=>{
@@ -480,7 +480,7 @@
     const {f26:key,val:v}=b.dataset;
     if(s.mode){if(key==='stop'&&s.mode==='screen'&&!s.stopping)stop();return;}
     switch(key){
-      case 'retry':return window.enterFormula26();
+      case 'retry':return openPage();
       case 'cancel':return b.closest('dialog').close();
       case 'help':case 'delete':case 'rename':return dialog(key);
       case 'new':return switchTo('draft');
@@ -524,5 +524,9 @@
       default:return;
     }
     changed();draw();
+  });
+
+  RadarUI.Studio.register('formula26', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

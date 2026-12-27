@@ -9,12 +9,12 @@
   const tabs = { positions: '当前持仓', orders: '委托记录', trades: '成交记录', curve: '每日权益' };
   const $ = id => document.getElementById(id);
   const tone = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'dim';
-  const signed = n => (n > 0 ? '+' : '') + window.RadarUI.fmt(n);
+  const signed = n => (n > 0 ? '+' : '') + RadarUI.fmt(n);
   const direction = side => side === 'buy' ? '买入' : '卖出';
   let data, draft, symbols, byCode, curve, active, lastPrefill, busy = false;
 
   function welcome() {
-    const { icon, esc, tag } = window.RadarUI;
+    const { icon, esc, tag } = RadarUI;
     const live = data.mode === 'live';
     const steps = [
       ['wallet', '设置账户', live ? '按北京时间从今天开始，可自定本金和交易费率。' : '选择模拟起点，设置本金和交易费率。'],
@@ -36,7 +36,7 @@
   }
 
   function toolbar() {
-    const { icon, esc } = window.RadarUI;
+    const { icon, esc } = RadarUI;
     const { accounts, account, clock } = data;
     const options = accounts.map(a => `<option value="${a.id}" ${a.id === account.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
     const steps = ['1', '5', '20', 'latest'].map(day => {
@@ -58,7 +58,7 @@
   }
 
   function notices() {
-    const { esc, icon } = window.RadarUI;
+    const { esc, icon } = RadarUI;
     const b = data.blocked;
     const warning = data.clock.warning ? `<div class="notice pm-block" role="alert">${esc(data.clock.warning)}</div>` : '';
     if (!b) return warning;
@@ -67,7 +67,7 @@
   }
 
   function chart() {
-    const { fmt, esc, icon } = window.RadarUI;
+    const { fmt, esc, icon } = RadarUI;
     const last = curve.length - 1;
     const values = curve.map(p => p.equity);
     const low = Math.min(...values), high = Math.max(...values);
@@ -101,7 +101,7 @@
   }
 
   function inspectPoint(el, index) {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     const p = curve[index], low = Number(el.dataset.low), high = Number(el.dataset.high);
     const marker = $('paper16Curve').querySelector('i');
     marker.style.left = 100 * index / (curve.length - 1) + '%';
@@ -112,7 +112,7 @@
   }
 
   function balances() {
-    const { fmt, pct, icon } = window.RadarUI;
+    const { fmt, pct, icon } = RadarUI;
     const s = data.summary;
     return `<section class="panel pm-balances">
       <div class="pm-total">
@@ -147,7 +147,7 @@
   }
 
   function orderInfo(q) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     const sell = draft.side === 'sell';
     const holding = data.positions.find(p => p.code === q?.code);
     const available = holding?.available || 0;
@@ -167,7 +167,7 @@
   }
 
   function ticket() {
-    const { esc, icon } = window.RadarUI;
+    const { esc, icon } = RadarUI;
     const { clock } = data;
     const q = symbol();
     const info = orderInfo(q);
@@ -222,14 +222,14 @@
   }
 
   function choices(input, show = true) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     const box = $('paper16Choices');
     input.removeAttribute('aria-activedescendant');
     input.setAttribute('aria-expanded', show);
     box.hidden = !show;
     if (!show) return;
     const text = input.value.trim().toLowerCase();
-    const items = StockInput.find(symbols,text,null,8);
+    const items = RadarUI.StockInput.find(symbols,text,null,8);
     box.innerHTML = items.map((q, i) => `<button type="button" role="option" tabindex="-1" data-paper-symbol="${esc(q.code)}"
       id="paper16Opt${i}" aria-selected="false"><span class="num">${esc(q.code)}</span>${esc(q.name)}<b class="num">${fmt(q.price)}</b></button>`).join('') ||
       '<small>账户日没有匹配的收盘数据</small>';
@@ -243,22 +243,22 @@
   }
 
   function stock(row) {
-    const { esc } = window.RadarUI;
+    const { esc } = RadarUI;
     return `<td><div class="stockname">${esc(row.name)}</div><span class="stockcode">${esc(row.code)}</span></td>`;
   }
 
   function sideCell(row) {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     return `<td><span class="${row.side === 'buy' ? 'up' : 'dn'}">${direction(row.side)}</span><small>${fmt(row.qty, 0)} 股</small></td>`;
   }
 
   function strategyCell(row) {
-    const label = window.RadarUI.esc(row.strategy || '—');
+    const label = RadarUI.esc(row.strategy || '—');
     return `<td><span class="pm-strategy" title="${label}">${label}</span></td>`;
   }
 
   function positionRow(row) {
-    const { fmt, pct, esc } = window.RadarUI;
+    const { fmt, pct, esc } = RadarUI;
     const allowed = data.clock.canOrder && byCode.has(row.code);
     const actions = ['buy', 'sell'].map(side => `<button class="link" data-paper-stock="${esc(row.code)}" data-paper-side="${side}"
       ${!allowed || (side === 'sell' && !row.available) ? 'disabled' : ''}>${direction(side)}</button>`).join('');
@@ -272,7 +272,7 @@
   }
 
   function orderRow(row) {
-    const { fmt, esc, tag } = window.RadarUI;
+    const { fmt, esc, tag } = RadarUI;
     const frozen = row.side === 'buy' ? fmt(row.reserved) + ' 元' : fmt(row.qty, 0) + ' 股';
     return `<tr><td class="num">${esc(row.day)}<small>${esc(row.target)}</small></td>${stock(row)}${sideCell(row)}
       ${strategyCell(row)}<td>${tag(...states[row.status])}</td>
@@ -281,7 +281,7 @@
   }
 
   function tradeRow(row, i) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     return `<tr><td class="num">${esc(row.day)}</td>${stock(row)}${sideCell(row)}
       <td class="num">${fmt(row.price)}<small>${fmt(row.open)}</small></td>
       <td class="num">${fmt(row.amount)}<small>${fmt(row.fees)}</small></td>
@@ -290,14 +290,14 @@
   }
 
   function dayRow(row) {
-    const { fmt, pct, esc } = window.RadarUI;
+    const { fmt, pct, esc } = RadarUI;
     const missing = row.missing?.length ? `<small class="gold" title="${row.missing.map(esc).join('、')}">${row.missing.length} 只缺日线</small>` : '';
     return `<tr class="num"><td>${esc(row.day)}${missing}</td><td>${fmt(row.equity)}</td><td>${fmt(row.cash)}</td>
       <td>${fmt(row.marketValue)}</td><td class="${tone(row.pnl)}">${signed(row.pnl)}</td><td class="${tone(row.pnl)}">${pct(row.returnPct)}</td></tr>`;
   }
 
   function ledger() {
-    const { fmt, icon } = window.RadarUI;
+    const { fmt, icon } = RadarUI;
     const sets = {
       positions: [data.positions, ['股票 / 代码', '持仓 / 次日可卖', '今买 / 冻结', '成本 / 收盘', '市值 / 估值日', '浮盈 / 收益率', '预约买卖'], positionRow,
         data.summary.pending ? '尚无持仓，推进至委托开盘日后可查看撮合结果。' : '暂无持仓。预约买入并在次日开盘成交后，持仓会显示在这里。'],
@@ -314,8 +314,8 @@
         <tbody>${rows.map(render).join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`}`;
   }
 
-  window.paper16Page = next => {
-    const { esc, icon } = window.RadarUI;
+  RadarUI.paper16Page = next => {
+    const { esc, icon } = RadarUI;
     if (!next) return '<div id="paper16View" class="panel empty" role="status">正在读取模拟账户…</div>';
     if (next.error) return `<div id="paper16View" class="panel empty" role="alert">${esc(next.error)}
       <button class="link" data-paper-refresh>${icon('refresh', 15)} 重试</button></div>`;
@@ -348,7 +348,7 @@
   };
 
   function modal(title, body) {
-    const { icon } = window.RadarUI;
+    const { icon } = RadarUI;
     const dialog = document.createElement('dialog');
     dialog.id = 'paper16Dialog';
     dialog.className = 'modal';
@@ -371,7 +371,7 @@
   }
 
   function openAccount() {
-    const { esc, icon } = window.RadarUI;
+    const { esc, icon } = RadarUI;
     const live = data.mode === 'live';
     const start = data.starts.map(day => `<option ${day === data.defaultStart ? 'selected' : ''}>${esc(day)}</option>`).join('');
     const fields = costs.map(([key, label]) => `<label class="field">${label}
@@ -387,8 +387,8 @@
         <p>${live ? '联网行情只可从今天开始，收盘后或休市日预约下一交易日开盘。' :
           '从所选交易日收盘后开始。日期只能向前推进，可新开账户重新演练。'}</p>
       </div>
-      ${Forms62.fold('paper16','高级 · 交易费用与滑点',
-        '<small>费率和滑点按基点填写，1 基点 = 0.01%</small><div class="pm-costs">'+fields+'</div>',Forms62.fees(data.defaultCosts))}
+      ${RadarUI.Forms62.fold('paper16','高级 · 交易费用与滑点',
+        '<small>费率和滑点按基点填写，1 基点 = 0.01%</small><div class="pm-costs">'+fields+'</div>',RadarUI.Forms62.fees(data.defaultCosts))}
       <small>每笔佣金不低于设定下限。开户后费率固定，资金与交易记录仅保存在本机。</small>
       <div class="pm-dialog-actions"><button type="button" class="btn" data-paper-close>取消</button>
         <button class="primary" type="submit">${icon('add', 16)}创建模拟账户</button></div>
@@ -402,7 +402,7 @@
   }
 
   function rules() {
-    const { esc } = window.RadarUI;
+    const { esc } = RadarUI;
     const config = data.costs || data.defaultCosts;
     modal('交易规则与费率', `<div class="pm-guide textselect">
       <h3>${data.account ? esc(data.account.name) + ' · 当前费率' : '默认费率'}</h3>
@@ -420,7 +420,7 @@
   }
 
   function funds() {
-    const { fmt, esc, pct } = window.RadarUI;
+    const { fmt, esc, pct } = RadarUI;
     const { account: a, summary: s } = data;
     modal('资金明细', `<div class="pm-guide">
       <h3>${esc(a.name)}　<small>${esc(a.start)} 至 ${esc(a.day)}　·　金额单位为元</small></h3>
@@ -435,7 +435,7 @@
   }
 
   function trade(row) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     modal('成交明细', `<div class="pm-guide textselect">
       <h3>${esc(row.name)}　${esc(row.code)}　<small>${esc(row.day)} 开盘　·　金额单位为元</small></h3>
       ${breakdown([
@@ -450,7 +450,7 @@
   }
 
   function confirmStep(missing) {
-    const { esc, fmt } = window.RadarUI;
+    const { esc, fmt } = RadarUI;
     const b = data.blocked;
     const body = missing ? `<p>仅处理 ${esc(b.day)} 当天。以下股票缺少日线，相关委托会被拒单，持仓沿用最近估值。</p>
       <p class="gold">${b.codes.map(esc).join('、')}</p><p>完成结算后，补齐数据也不会重算当天。可取消并先补齐日线。</p>` :
@@ -474,14 +474,14 @@
     if (op === 'orderPaper16') active = 'orders';
     if (dialog) $('paper16Error').textContent = '';
     try {
-      await window.RadarUI.loadPaper(op, params);
+      await RadarUI.loadPaper(op, params);
       dialog?.close();
     } catch (err) {
       if (op === 'orderPaper16' && active === 'orders') active = previous;
       if (dialog?.open) {
         $('paper16Error').textContent = err.message;
         $('paper16Error').scrollIntoView({ block: 'nearest' });
-      } else window.RadarUI.toast(err.message);
+      } else RadarUI.toast(err.message);
       if (op === 'paper16' && owner.querySelector('[data-paper-account]')) {
         owner.querySelector('[data-paper-account]').value = data.account.id;
       }
@@ -524,7 +524,7 @@
       return;
     }
     if (busy) return;
-    if ('paperOpen' in ds) return data.starts.length ? openAccount() : window.RadarUI.toast('暂无可选开户日，请先补齐模拟日线。');
+    if ('paperOpen' in ds) return data.starts.length ? openAccount() : RadarUI.toast('暂无可选开户日，请先补齐模拟日线。');
     if ('paperRules' in ds) return rules();
     if ('paperRefresh' in ds) return request('paper16', data?.account ? { account: data.account.id } : {});
     if ('paperFunds' in ds) return funds();
@@ -556,7 +556,7 @@
   document.addEventListener('input', e => {
     const el = e.target;
     if(el.closest('#paper16Open .pm-costs')){
-      Forms62.describe('paper16',Forms62.fees(Object.fromEntries(new FormData(el.form))));
+      RadarUI.Forms62.describe('paper16',RadarUI.Forms62.fees(Object.fromEntries(new FormData(el.form))));
       return;
     }
     if (el.matches('[data-paper-curve]')) return inspectPoint(el, el.valueAsNumber);

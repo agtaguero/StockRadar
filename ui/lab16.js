@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  window.makeLab16 = ({state,here,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon}) => {
-    const {step,fold,describe}=Forms62;
+  RadarUI.makeLab16 = ({state,here,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon}) => {
+    const {step,fold,describe}=RadarUI.Forms62;
     const pages={lab16:'策略回测',compare16:'策略对比',report16:'回测报告',paper16:'模拟交易'};
     const parent=k=>pages[k] && k!=='paper16' ? 'lab16' : k;
     const byId=id=>document.getElementById(id);
@@ -186,12 +186,12 @@
         <section class="panel l16-list">${table16(batch.items,grouped)}</section>`;
     }
     function view(k){
-      if(k==='paper16')return paperError?danger(paperError)+link('reloadPaper16','重新读取','refresh'):paper?window.paper16Page(paper):empty('正在读取模拟账户…');
+      if(k==='paper16')return paperError?danger(paperError)+link('reloadPaper16','重新读取','refresh'):paper?RadarUI.paper16Page(paper):empty('正在读取模拟账户…');
       if(k==='compare16'&&batch)return compare();
       if(k==='report16'&&report)return `<div class="l16-bar">
         ${resultsTitle()}${batch?.items.length>1?link('compare16','策略对比','undo'):link('saved16','历史报告','archive')}
         <strong>${esc(report.title)}</strong>${modeTag()}<span class="l16-range">${esc(report.params.start)} 至 ${esc(report.params.end)}</span>
-        <div class="grow"></div>${link('reuse16','沿用参数','settings',report.run)}${link('export16','导出报告','save')}</div>`+window.report16Page(report);
+        <div class="grow"></div>${link('reuse16','沿用参数','settings',report.run)}${link('export16','导出报告','save')}</div>`+RadarUI.report16Page(report);
       if(!data)return error?danger(error)+link('new16','重试','refresh'):empty('正在读取回测范围…');
       return bar()+(error?danger(error):'')+(screen==='saved'?saved():busy?loading():config());
     }

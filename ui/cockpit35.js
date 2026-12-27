@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,submit,form,stats,table,pageTable,register}=Studio;
+  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,submit,form,stats,table,pageTable,register}=RadarUI.Studio;
   const periods={before:'盘前',during:'盘中',after:'盘后'};
   const keys={数据质量:'quality30',自动维护:'schedule31',系统设置:'settings',安全与偏好:'vault41',云端:'cloud50',操盘:'cloud50',模拟操盘:'cloud50',大模型:'cloud50',openai:'cloud50',模拟炒股:'cloud50',十万:'cloud50',一周:'cloud50',五日:'cloud50',实时行情:'market50',全市场:'market50',看盘:'market50',盲盘:'replay23',学习:'replay23',历史练习:'replay23',股票资料:'profile50',五档:'profile50',推荐:'ideas50',长线:'ideas50',短线:'ideas50',波段:'ideas50',盘终:'review50',每日复盘:'review50',入门:'manual41',帮助:'manual41',指南:'manual41',教程:'manual41',密码:'vault41',更新:'vault41',下载:'center17',导入:'account37',画像:'profile40',提醒:'radar',行情:'market',新闻:'events29',选股:'multi',股票:'star',资金:'funds28',回测:'lab16',日历:'calendar31',交割:'account37',账单:'account37',成交:'account37',备份:'vault41',快捷键:'vault41',推送:'focus34',手机:'focus34',盯盘:'focus34',分红:'rights33',复权:'rights33',常用:'cockpit35',首页:'cockpit35',收盘:'sweep',模拟:'paper16',量化:'quant47',虚拟:'quant47',机器学习:'quant47',自动交易:'quant47'};
   const context=()=>api().state().preferences35;
@@ -10,15 +10,15 @@
     const input=document.getElementById('find35');if(!input)return;
     const dest=document.getElementById('results35');
     const query=input.value.trim().toLowerCase(),pages=api().destinations(),pinned=pins();
-    const items=['找工具','全部功能','查找功能','tools51'].includes(query)?['tools51']:[...new Set([...window.Workspace51.match(query,pages),...[...pinned,...Object.keys(pages)].filter(k=>[pages[k],k,...Object.keys(keys).filter(x=>keys[x]===k)].join(' ').toLowerCase().includes(query))])];
+    const items=['找工具','全部功能','查找功能','tools51'].includes(query)?['tools51']:[...new Set([...RadarUI.Workspace51.match(query,pages),...[...pinned,...Object.keys(pages)].filter(k=>[pages[k],k,...Object.keys(keys).filter(x=>keys[x]===k)].join(' ').toLowerCase().includes(query))])];
     const star=k=>'<button class="pin35 '+(pinned.includes(k)?'chosen':'')+'" data-pin35="'+k+'" title="'+(pinned.includes(k)?'取消固定':'固定到左侧和今日待办')+'" aria-label="'+(pinned.includes(k)?'取消固定':'固定')+e(pages[k])+'">'+api().icon('star',16,pinned.includes(k)?'currentColor':'none')+'</button>';
-    const row=(k,where)=>'<div><button data-find35="'+k+'"><b>'+e(pages[k])+'</b><small>'+(where?e(Menu61.place(k))+' · ':'')+e(Workspace51.hints[k]||'')+'</small></button>'+star(k)+'</div>';
+    const row=(k,where)=>'<div><button data-find35="'+k+'"><b>'+e(pages[k])+'</b><small>'+(where?e(RadarUI.Menu61.place(k))+' · ':'')+e(RadarUI.Workspace51.hints[k]||'')+'</small></button>'+star(k)+'</div>';
     // Without a query this is the full map, in the same order as the sidebar and its tabs.
     dest.innerHTML=query?items.map(k=>row(k,k!=='tools51')).join('')||empty('没有匹配的功能。可以搜「提醒」「数据」或原来的页面名。'):
-      Menu61.list.map(s=>'<h3>'+e(s.title)+'</h3>'+Menu61.keys(s).map(k=>row(k)).join('')).join('');
+      RadarUI.Menu61.list.map(s=>'<h3>'+e(s.title)+'</h3>'+RadarUI.Menu61.keys(s).map(k=>row(k)).join('')).join('');
     dest.scrollTop=0;
   }
-  window.openFinder35=()=>{
+  RadarUI.openFinder35=()=>{
     api().modal('查找功能','<div class="stack"><input id="find35" aria-label="查找功能" placeholder="试试「股价到 18 元提醒我」或「多因子选股」，回车打开首项" autocomplete="off">'+note('星标可固定到左侧和今日待办，最多 8 项。按 Esc 返回。')+'<div id="results35"></div></div>','finder35');
     listFinder();document.getElementById('find35').focus();
   };
@@ -35,7 +35,7 @@
     if(ev.target.id==='tomorrow35')view.state().draft=ev.target.value;
   });
   document.addEventListener('keydown',ev=>{
-    if(!window.RadarUI?.state()||ev.isComposing||ev.defaultPrevented||document.querySelector('dialog[open]'))return;
+    if(!RadarUI?.state()||ev.isComposing||ev.defaultPrevented||document.querySelector('dialog[open]'))return;
     if(ev.target.id==='find35'&&ev.key==='Enter'){ev.preventDefault();document.querySelector('#results35 [data-find35]')?.click();return;}
     if(document.querySelector('#overlay>*')||ev.repeat)return;
     if(ev.altKey&&!ev.ctrlKey&&!ev.shiftKey&&!ev.metaKey&&/^Digit[1-6]$/.test(ev.code)&&!ev.target.matches('input,textarea,select,[contenteditable=true]')){
@@ -43,7 +43,7 @@
       if(key&&Object.hasOwn(api().destinations(),key)){ev.preventDefault();api().navigate(key);}
     }
     if(ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.shiftKey&&ev.key.toLowerCase()===(context().finder||'k')){
-      ev.preventDefault();window.openFinder35();
+      ev.preventDefault();RadarUI.openFinder35();
     }
   });
   const protectedValue=x=>api().hideBalance()?'••••':x;
@@ -115,7 +115,7 @@
         return;
       }
       if(key==='auto'){s.follow=true;s.tab=s.data.tab;return;}
-      if(key==='find'){window.openFinder35();return false;}
+      if(key==='find'){RadarUI.openFinder35();return false;}
       if(key==='home'){await save({home:context().home==='cockpit35'?'home':'cockpit35'});api().toast('已保存当前行情库的首页');return;}
       if(key==='memo'){await api().call('note35',{day:s.data.day,body:v.body});s.data.body=v.body;s.draft=null;api().toast('明日观察已保存');return;}
       s.data=await api().call('cockpit35');if(s.follow)s.tab=s.data.tab;
@@ -133,7 +133,7 @@
         if(d.day!==s.data.day&&s.draft!=null)return;
         s.data=d;
         if(s.follow)s.tab=d.tab;
-        Work50.preserve(root,draw);
+        RadarUI.Work50.preserve(root,draw);
       }).catch(err=>{
         if(root()===mounted&&s===view.state())api().toast(err.message);
       }).finally(()=>{s.fetching65=false;});
@@ -144,8 +144,8 @@
     if(!holder||holder.hidden)return;
     holder.hidden=true;
     holder.replaceChildren();
-    Workspace51.focus();
-    Workspace51.arrange();
+    RadarUI.Workspace51.focus();
+    RadarUI.Workspace51.arrange();
     if(focus){
       const button=document.querySelector('#s51today [data-v=cockpit35]');
       const target=button?.getClientRects().length?button:document.querySelector('[data-section=today]');
@@ -157,9 +157,9 @@
     const holder=document.getElementById('tasks65');
     if(!holder)return;
     holder.hidden=false;
-    if(!view.root())holder.innerHTML=window[Studio.pages.cockpit35.page]();
-    Workspace51.arrange();
-    Workspace51.focus();
+    if(!view.root())holder.innerHTML=view.page();
+    RadarUI.Workspace51.arrange();
+    RadarUI.Workspace51.focus();
     const tab=params.resume65?view.state().tab:params.tab;
     await view.enter({tab});
     if(!holder.isConnected||holder.hidden||params.resume65)return;
@@ -168,5 +168,5 @@
     document.getElementById('s51today')?.scrollIntoView({block:'start'});
     if(field)field.scrollIntoView({block:'nearest'});
   }
-  window.Today65={open,close};
+  RadarUI.Today65={open,close};
 })();

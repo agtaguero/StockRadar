@@ -1,7 +1,7 @@
 /* Saved historical pool simulations. Only the point-in-time column drives orders. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, joint=()=>window.joint30Display;
+  const ui=()=>RadarUI, joint=()=>RadarUI.joint30Display;
   const $=id=>document.getElementById(id), root=()=>$('replay32View');
   const esc=v=>ui().esc(v), icon=(k,n=16)=>ui().icon(k,n), tag=(t,c)=>ui().tag(t,c);
   const fmt=(v,d=2)=>ui().fmt(v,d), count=v=>fmt(v,0), pct=v=>v==null?'—':fmt(v)+'%';
@@ -19,13 +19,13 @@
   const filters={signalChanged:'信号变化',memberChanged:'成员变化',revised:'日线修订',late:'日线迟到',missing:'缺档或缺项',matched:'历史买入',all:'全部'};
   const panels={signals:'信号对比',days:'逐日覆盖',deals:'成交明细',params:'参数与口径'};
   let state;
-  window.resetReplay32=()=>{
+  const resetPage=()=>{
     state={data:null,draft:null,view:'setup',report:null,query:null,sample:null,panel:'signals',
       loading:false,running:false,stopping:false,pending:null,progress:'',error:'',request:0,
       deal:'fills',page:1,dayPage:1};
     root()?.replaceChildren();
   };
-  window.resetReplay32();
+  resetPage();
 
   function toolbar(s){
     const views={setup:'回测设置',history:'历史报告'};
@@ -47,7 +47,7 @@
       <div class="r32-extra">${tag('附加','violet')}<span>${conditions}</span></div>
       <div>初始资金 ${fmt(p.capital)} 元　最多持仓 ${count(p.maxPositions)} 只<br>
         止盈 ${st.takeProfit?pct(st.takeProfit):'关闭'}　止损 ${st.stopLoss?pct(st.stopLoss):'关闭'}</div>
-      ${editing?Forms62.fold('fees32','高级 · 费用与滑点',`<small class="r32-costs">${costs}</small><small>沿用联合回测的参数，可在「修改条件与区间」中调整后带入。</small>`,Forms62.fees(p.costs)):`<small class="r32-costs">${costs}</small>`}
+      ${editing?RadarUI.Forms62.fold('fees32','高级 · 费用与滑点',`<small class="r32-costs">${costs}</small><small>沿用联合回测的参数，可在「修改条件与区间」中调整后带入。</small>`,RadarUI.Forms62.fees(p.costs)):`<small class="r32-costs">${costs}</small>`}
     </div>`;
   }
   function rangeWarning(s){
@@ -63,7 +63,7 @@
     const p=s.draft,d=s.data,a=d.pools[p.pool];
     const noBars=!d.last||d.first>=d.last,warn=rangeWarning(s);
     const dates=['start','end'].map((k,i)=>`<label class="field">${i?'结束日期':'开始日期'}<input required type="date" name="${k}" value="${esc(p[k]||'')}" min="${esc(d.first||'')}" max="${esc(d.last||'')}"></label>`).join('');
-    const options=window.rightsDisplay.picker(p)+
+    const options=RadarUI.rightsDisplay.picker(p)+
       row('<label>证券沿革　<select name="facts">'+Object.entries(factModes).map(([k,t])=>option(k,t,p.facts||'off')).join('')+'</select></label>',button('facts','核查沿革'))+
       '<small>当时三项齐全要求上市、风险标记与交易状态均已知。信号日查至当晚，成交日查至 09:25。已知退市、ST、停牌时暂停撮合。</small>';
     const list=Object.entries(pools).map(([key,title])=>{
@@ -73,12 +73,12 @@
     }).join('');
     return `<div class="r32-pair">
       <section class="panel r32-card r32-tint">
-        ${row(Forms62.heading(1),button('edit','修改条件与区间 '+icon('right',14)))}
+        ${row(RadarUI.Forms62.heading(1),button('edit','修改条件与区间 '+icon('right',14)))}
         ${parameters(d,p,true)}
-        ${Forms62.fold('facts32','公司行动与证券沿革',options,(window.rightsDisplay.modes[p.rights||'off']||'原始口径')+' · '+factModes[p.facts||'off'])}
+        ${RadarUI.Forms62.fold('facts32','公司行动与证券沿革',options,(RadarUI.rightsDisplay.modes[p.rights||'off']||'原始口径')+' · '+factModes[p.facts||'off'])}
       </section>
       <section class="panel r32-card">
-        ${row(Forms62.heading(2),'<small>点击切换股票池</small>')}
+        ${row(RadarUI.Forms62.heading(2),'<small>点击切换股票池</small>')}
         <div class="r32-pools">${list}</div>
         <div id="interval62" class="j30-pair">${dates}</div>
         <div class="notice r32-warn" id="range62" ${warn?'':'hidden'} role="status">${esc(warn)}</div>
@@ -88,7 +88,7 @@
       </section>
     </div>
     <section class="panel r32-card">
-      ${row(Forms62.heading(3),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
+      ${row(RadarUI.Forms62.heading(3),button('run',icon('replay32')+'运行历史回测','primary','',!a||noBars))}
       <div class="r32-three">
         <div><b>历史池 · 当时日线</b><small>用当日合格成员和截至信号日已知的日线判断。只有这组信号参与次日开盘撮合。</small></div>
         <div><b>历史池 · 最新日线</b><small>保留当日成员，用本次计算时的最新日线重算，核对后续修订与迟到资料的影响。</small></div>
@@ -265,7 +265,7 @@
     return `<div class="r32-pad r32-notes">
       ${parameters(d,r.params)}
       <small>计算规模 · ${r.params.scale==='batch'?'大池分批':r.params.scale==='wide'?'扩展':'普通'}　证券沿革 · ${esc(factModes[r.params.facts]||'沿用原回测')}</small>
-      <small>公司行动 · ${esc(window.rightsDisplay.modes[r.params.rights]||'原始口径')}</small>
+      <small>公司行动 · ${esc(RadarUI.rightsDisplay.modes[r.params.rights]||'原始口径')}</small>
       <div>佣金 ${fmt(m.commission)} 元　印花税 ${fmt(m.stamp)} 元　过户费 ${fmt(m.transfer)} 元　滑点成本 ${fmt(m.slippage)} 元<br>
         已实现盈亏 ${fmt(m.realizedPnl)} 元　浮动盈亏 ${fmt(m.unrealizedPnl)} 元　成交 ${count(m.filled)} 笔</div>
       ${heading('clock','历史时点与对照范围')}
@@ -284,7 +284,7 @@
     const gaps=note?`<div class="notice r32-warn">${row(note,c.total?
       button('filter','查看缺口 '+icon('right',13),'link','missing'):button('panel','核对逐日覆盖','link','days'))}</div>`:'';
     const facts=c.facts?`<div class="notice">${esc(c.facts.mode)}　关键状态齐全 ${count(c.facts.complete)} / ${count(c.total)}　已知限制 ${count(c.facts.blocked)}　开盘限制 ${count(c.facts.openings)} 个股票交易日</div>`:'';
-    return summary(r)+gaps+facts+window.rightsDisplay.report(r)+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
+    return summary(r)+gaps+facts+RadarUI.rightsDisplay.report(r)+`<div class="r32-pair r32-result">${chart(r)}${comparison(c)}</div>
       <section class="panel" id="r32Detail">
         ${row(tabs('panel',panels,s.panel),`<small>报告 #${esc(r.id)}　·　${esc(r.created)}</small>`)}
         ${body}
@@ -350,8 +350,8 @@
       return ()=>Object.assign(s,{sample,query:q,panel:'signals'});
     },'detail');
   }
-  window.replay32Page=()=>`<div id="replay32View" class="stack" ${state.loading||state.running?'aria-busy="true"':''}>${markup(state)}</div>`;
-  window.enterReplay32=(params={})=>{
+  const pageHtml=()=>`<div id="replay32View" class="stack" ${state.loading||state.running?'aria-busy="true"':''}>${markup(state)}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     if(s.running){
       if(Object.keys(params).length)s.pending=params;
@@ -373,7 +373,7 @@
       };
     });
   };
-  window.receiveReplay32=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.replayProgress32&&s.running){
       s.progress=msg.replayProgress32;
@@ -383,9 +383,9 @@
       s.running=false;s.stopping=false;
       const params=s.pending||{id:msg.replayId32};
       s.pending=null;
-      return window.enterReplay32({...params,message:msg.replayError32||(!msg.replayId32&&msg.message)});
+      return openPage({...params,message:msg.replayError32||(!msg.replayId32&&msg.message)});
     }
-    if(msg.state&&root()&&!s.data&&!s.loading)window.enterReplay32();
+    if(msg.state&&root()&&!s.data&&!s.loading)openPage();
   };
   async function run(s){
     for(const el of document.querySelectorAll('#interval62 input'))if(!el.reportValidity())return;
@@ -451,7 +451,7 @@
     s.error='';
     const pool=s.view==='report'?s.report.params.pool:s.draft?.pool;
     switch(k){
-      case 'retry':case 'refresh':return window.enterReplay32();
+      case 'retry':case 'refresh':return openPage();
       case 'dismiss':return draw(s);
       case 'view':s.view=v;return draw(s,'top');
       case 'pick':s.draft.pool=v;return draw(s);
@@ -474,7 +474,7 @@
       case 'reset':s.draft=structuredClone(s.data.defaults);return draw(s,'top');
       case 'run':return run(s);
       case 'open':return read(s,()=>loadReport(s,Number(v)));
-      case 'reuse':return window.enterReplay32({draft:{...s.report.params,codes:[]}});
+      case 'reuse':return openPage({draft:{...s.report.params,codes:[]}});
       case 'filter':return query(s,{filter:v,code:'',day:''});
       case 'clear':return query(s,{filter:'all',code:'',day:''});
       case 'day':return query(s,{filter:'all',code:'',day:v});
@@ -490,5 +490,9 @@
       default:return;
     }
     draw(s,'detail');
+  });
+
+  RadarUI.Studio.register('replay32', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const esc = s => ui().esc(s);
   const icon = (key, size = 16) => ui().icon(key, size);
   const fmt = (n, d = 2) => ui().fmt(n, d);
@@ -17,7 +17,7 @@
   const perPage = 20;
   let data, filters, group, page, editing, busy, version = 0;
 
-  window.resetDiary20 = () => {
+  const resetPage = () => {
     ++version;
     data = editing = null;
     group = 'strategy';
@@ -25,7 +25,7 @@
     page = 0;
     busy = false;
   };
-  window.resetDiary20();
+  resetPage();
 
   function filter(key, title, values) {
     const current = filters[key] || '';
@@ -207,7 +207,7 @@
       input(key + 'Price', title + '价（元）', 'type="number" min="0.01" step="0.01" required') +
       input(key + 'Fees', title + '税费（元）', 'type="number" min="0" step="0.01" required');
     return `<div class="d20-fields">
-      ${input('code', '股票代码', StockInput.attrs('stock')+' required pattern="[0-9]{6}" placeholder="代码或名称"')}
+      ${input('code', '股票代码', RadarUI.StockInput.attrs('stock')+' required pattern="[0-9]{6}" placeholder="代码或名称"')}
       ${input('name', '股票名称', 'maxlength="32" placeholder="选填"')}
       ${input('qty', '成交股数', 'type="number" min="1" max="1000000000" required')}
       ${side('buy', '买入')}${side('sell', '卖出')}</div>
@@ -394,14 +394,14 @@
     return request('diary20', {account, filters:next}, prefill);
   }
 
-  window.diary20Page = () => {
+  const pageHtml = () => {
     queueMicrotask(() => {
-      if (document.querySelector('#diary20View > .empty') && !$('diary20View').hasAttribute('aria-busy')) window.enterDiary20();
+      if (document.querySelector('#diary20View > .empty') && !$('diary20View').hasAttribute('aria-busy')) openPage();
     });
     return '<div class="stack" id="diary20View"><div class="empty">正在读取交易日志…</div></div>';
   };
 
-  window.enterDiary20 = (params = {}) => {
+  const openPage = (params = {}) => {
     ++version;
     busy = false;
     const account = Number(params.account ?? (params.planId || params.code ? 0 : data?.account || 0));
@@ -411,9 +411,9 @@
     return load(account, next, params);
   };
 
-  window.receiveDiary20 = msg => {
+  const onMessage = msg => {
     // 行情推送不影响已保存的成交，避免打断正在编辑的复盘。
-    if (ui().here() === 'diary20' && msg.state && !data && !busy) window.enterDiary20();
+    if (ui().here() === 'diary20' && msg.state && !data && !busy) openPage();
   };
 
   function currentFilters() {
@@ -489,5 +489,9 @@
         } catch (err) { ui().toast(err.message); }
       }
     }
+  });
+
+  RadarUI.Studio.register('diary20', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

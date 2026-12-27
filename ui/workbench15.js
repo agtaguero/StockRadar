@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  window.makeWorkbench = ({state, here, render, navigate, call, toast, modal, closeModal, btn, live, esc, empty}) => {
+  RadarUI.makeWorkbench = ({state, here, render, navigate, call, toast, modal, closeModal, btn, live, esc, empty}) => {
     const pages = {multi:'多策略选股', multiArchive:'多策略档案', history15:'历史同类表现'};
     const busyJobs = ['sweep','rank15','refresh','market','scan','quality','panoramaWide'];
     let draft, picks, journal, study, researchKey, loading, error, progress, query, journalQuery, generation = 0, pageRequest = 0;
@@ -82,9 +82,9 @@
       const back=btn('nav','返回选股','btn','select','multi');
       if(k==='history15') {
         if (error) return empty(esc(error),back);
-        return study ? window.history15Page(study) : empty('正在逐日重算历史信号…',back);
+        return study ? RadarUI.history15Page(study) : empty('正在逐日重算历史信号…',back);
       }
-      if(k==='multiArchive') return `<div class="p15-tools">${back}<div class="grow"></div>${btn('nav','盘后扫描','btn','activity','sweep')}</div>`+window.journal15Page(journal);
+      if(k==='multiArchive') return `<div class="p15-tools">${back}<div class="grow"></div>${btn('nav','盘后扫描','btn','activity','sweep')}</div>`+RadarUI.journal15Page(journal);
       const threshold=Math.max(state().config.minScore,75);
       const tools=`<div class="p15-tools">
         <span class="srHint">入选须条件满足且 ≥ <b>${threshold}</b> 分　短线、波段各取前 5 只</span>
@@ -96,7 +96,7 @@
         ${live()?btn('scan','活跃股扫描','btn','select'):''}
         ${btn('recalc15','重算本地','primary','refresh')}
       </div>`;
-      return tools+(loading ? `<div class="panel empty"><span id="rank15-progress" role="status">${esc(progress)}…</span></div>` : window.picksPage(picks));
+      return tools+(loading ? `<div class="panel empty"><span id="rank15-progress" role="status">${esc(progress)}…</span></div>` : RadarUI.picksPage(picks));
     }
     function receive(msg) {
       if(msg.studyReady && researchKey===msg.studyReady.code+'|'+msg.studyReady.strategy) {

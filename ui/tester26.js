@@ -1,7 +1,7 @@
 /* Strategy simulations and held-out parameter comparisons use independent books. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('tester26View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('tester26View');
   const esc=v=>ui().esc(v), icon=n=>ui().icon(n,17), fmt=(v,n=2)=>ui().fmt(v,n);
   const pct=v=>v==null?'—':fmt(v)+'%';
   const delta=(v,suffix='%')=>v==null?'—':`<span class="${v>0?'up':v<0?'dn':'dim'}">${v>0?'+':''}${fmt(v)}${suffix}</span>`;
@@ -19,11 +19,11 @@
   const sides={buy:'买入',sell:'卖出'};
   const perPage=12;
   let state;
-  window.resetTester26=()=>{
+  const resetPage=()=>{
     state={data:null,draft:null,report:null,view:'setup',busy:false,stopping:false,progress:'',
       version:0,error:'',segment:'run',detail:'trades',page:0,axis:0,gridMode:false};
   };
-  window.resetTester26();
+  resetPage();
 
   function draft(p) {
     const x=structuredClone(p);
@@ -109,14 +109,14 @@
     return `<form id="tester26Form">
       <div class="t26-cols">
         <section class="panel t26-card">
-          ${row(Forms62.heading(1),button('edit','编辑买卖条件 '+icon('right')))}
+          ${row(RadarUI.Forms62.heading(1),button('edit','编辑买卖条件 '+icon('right')))}
           <select name="strategy" aria-label="策略">${menu.map((c,i)=>option(i,c.name+(c.id?' · 已保存':''),selected)).join('')}</select>
           ${describe(r,d.metrics)}
-          ${Forms62.fold('exit26','调整止盈止损',`<div class="t26-fields">${input('takeProfit','止盈（%）',r.takeProfit,0,1000)}${input('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
-          <small>按买入成交价计算，填 0 关闭。仅收盘确认，次日开盘尝试卖出。未触发卖出的持仓按期末市值计入收益。</small>`,Forms62.exits(r))}
+          ${RadarUI.Forms62.fold('exit26','调整止盈止损',`<div class="t26-fields">${input('takeProfit','止盈（%）',r.takeProfit,0,1000)}${input('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
+          <small>按买入成交价计算，填 0 关闭。仅收盘确认，次日开盘尝试卖出。未触发卖出的持仓按期末市值计入收益。</small>`,RadarUI.Forms62.exits(r))}
         </section>
         <section class="panel t26-card">
-          ${Forms62.heading(2)}
+          ${RadarUI.Forms62.heading(2)}
           <div class="t26-fields">${date('start','开始日期')}${date('end','结束日期')}</div>
           <label>股票池<select name="pool">${Object.entries(poolNames).map(([key,t])=>option(key,t+(key==='custom'?'':' · '+d.poolCounts[key]+' 只'),x.pool)).join('')}</select></label>
           ${x.pool==='custom'?`<input name="codes" value="${esc(x.codes)}" required maxlength="1800" aria-label="指定代码" placeholder="六位代码，逗号或空格分隔">`:''}
@@ -125,9 +125,9 @@
         </section>
       </div>
       <section class="panel t26-card">
-        ${Forms62.fold('fees26','高级 · 费用与滑点',`<div class="t26-costs">${Object.entries(costs).map(([k,t])=>input(k,t,x.costs[k],0,k==='minCommission'?1e6:10000)).join('')}</div>
-        <small>费率及滑点按基点填写，1 基点 = 0.01%。收盘产生信号，下个交易日开盘按 T+1 撮合，涨停不买、跌停不卖。未成交的卖单逐日重试。</small>`,Forms62.fees(x.costs))}
-        ${row(Forms62.heading(3),tabs('mode',{single:'单次回测',grid:'参数优化'},s.gridMode?'grid':'single')+(s.gridMode?'':submit(s)))}
+        ${RadarUI.Forms62.fold('fees26','高级 · 费用与滑点',`<div class="t26-costs">${Object.entries(costs).map(([k,t])=>input(k,t,x.costs[k],0,k==='minCommission'?1e6:10000)).join('')}</div>
+        <small>费率及滑点按基点填写，1 基点 = 0.01%。收盘产生信号，下个交易日开盘按 T+1 撮合，涨停不买、跌停不卖。未成交的卖单逐日重试。</small>`,RadarUI.Forms62.fees(x.costs))}
+        ${row(RadarUI.Forms62.heading(3),tabs('mode',{single:'单次回测',grid:'参数优化'},s.gridMode?'grid':'single')+(s.gridMode?'':submit(s)))}
       </section>${s.gridMode?grid(s):''}</form>`;
   }
   function history(s){
@@ -270,12 +270,12 @@
     if(params.id)return open(s,params.id);
     draw();
   }
-  window.tester26Page=()=>`<div id="tester26View">${markup()}</div>`;
-  window.enterTester26=(params={})=>{
+  const pageHtml=()=>`<div id="tester26View">${markup()}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     load(s,params).catch(e=>problem(s,e));
   };
-  window.receiveTester26=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.testerProgress26){
       s.progress=msg.testerProgress26;
@@ -301,8 +301,8 @@
       x.grid[Number(t.dataset.i)].text=v;
       $('t26GridCount').textContent=gridCount(x);
     }
-    else if(k in costs){x.costs[k]=v;Forms62.describe('fees26',Forms62.fees(x.costs));}
-    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;Forms62.describe('exit26',Forms62.exits(x.strategy));}
+    else if(k in costs){x.costs[k]=v;RadarUI.Forms62.describe('fees26',RadarUI.Forms62.fees(x.costs));}
+    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;RadarUI.Forms62.describe('exit26',RadarUI.Forms62.exits(x.strategy));}
     else x[k]=v;
   });
   document.addEventListener('change',e=>{
@@ -359,5 +359,9 @@
           return $('t26Details').scrollIntoView({block:'start'});
       }
     }catch(err){s.stopping=false;problem(s,err);}
+  });
+
+  RadarUI.Studio.register('tester26', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

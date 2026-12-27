@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,status,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,submit,form,stats,pageTable,register}=Studio;
+  const {api,e,n,status,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,submit,form,stats,pageTable,register}=RadarUI.Studio;
   const tabs38={agenda:'风险清单',month:'月历',add:'补录与导入',sync:'跟踪设置'};
   const filters={all:'全部有效',near:'7 日内',held:'我的持仓',risk:'风险类',unread:'未读',unknown:'事件日待查',void:'已撤回'};
   const labels=d=>Object.fromEntries(d.categories.map(k=>[k,k]));

@@ -1,8 +1,8 @@
 /* One close, one peer set. Do not attach a probability to a percentile rank. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,status,line,block,form,field,select,submit,btn,go,stats,table,register,values}=Studio;
-  const R=Research52, task='factors';
+  const {api,e,n,note,warn,status,line,block,form,field,select,submit,btn,go,stats,table,register,values}=RadarUI.Studio;
+  const R=RadarUI.Research52, task='factors';
   const num=(v,unit='',places=2)=>v==null?'—':n(v,places)+e(unit);
   const nameOf=(fields,k)=>fields[k]?.[0]||k;
   const summary=(fields,r)=>nameOf(fields,r.key)+' '+r.op+' '+r.value+(fields[r.key]?.[1]||'');
@@ -106,5 +106,5 @@
     }
     page.root().querySelector('details summary').textContent='资料口径 · '+s.data.bases[f.basis]+'　'+f.cutoff;
   });
-  window.Factors53={preview,detail,results,num,summary,nameOf};
+  RadarUI.Factors53={preview,detail,results,num,summary,nameOf};
 })();

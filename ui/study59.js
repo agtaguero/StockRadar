@@ -1,7 +1,7 @@
 /* Two private workspaces. Only anonymous rows reach an unfinished exercise. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,line,tabs,block,field,select,btn,go,empty,form,submit,stats,table,pageTable,register}=Studio;
+  const {api,e,n,delta,status,note,warn,line,tabs,block,field,select,btn,go,empty,form,submit,stats,table,pageTable,register}=RadarUI.Studio;
   const call=(op,x={})=>api().call(op,x);
   const busy=(d,job)=>d.active===job?line(`<span data-progress59 role="status">${e(d.progress)}</span>`,btn('stop59','停止','btn',job)):warn(d.errorText);
   const scroll=selector=>requestAnimationFrame(()=>document.querySelector(selector)?.scrollIntoView({block:'start'}));
@@ -42,7 +42,7 @@
     s.detail59=await call('archive59',{day,revision,tab,page:Number(index)});
     if(index!=='0'||v.includes('|'))scroll('.s59-personal');
   }
-  window.Study59={close,read};
+  RadarUI.Study59={close,read};
 
   function observe(page,s,msg,work,root,job,next){
     if(!root())return;
@@ -115,7 +115,7 @@
         pageTable(s,'turns',['决策 → 结算','我的指令与理由','原实验指令与理由','我的累计','原实验累计'],g.turns,v=>[
           e(v.day)+'<br>→ '+e(v.next),decision(v.mine,v.note),decision(v.other,v.otherNote),delta(v.pnl),delta(v.original)
         ],'没有决策',6)+note('交易过的编号　'+(Object.entries(g.names).map(([k,c])=>k+' · '+c).join('，')||'无')))+
-      block('本次练习账本',Ledger54.metrics(g)+Ledger54.ledger(g.ledger));
+      block('本次练习账本',RadarUI.Ledger54.metrics(g)+RadarUI.Ledger54.ledger(g.ledger));
   }
   function openGame(s,game){
     Object.assign(s,{game,picks:[],tag:'review',note:'',size:Math.min(10,game?.rules?.maxWeight||10),pages:{}});

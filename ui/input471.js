@@ -39,7 +39,7 @@
   const selector = 'input[data-stock-input]';
   const market = /^(?:00[0123]|30[012]|60[0135]|68[89])\d{3}$/;
   const isStock = /^\d{6}$/;
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const esc = s => ui().esc(s);
   const indexes = new WeakMap();
   const normalize = value => String(value ?? '').normalize('NFKC').trim().toUpperCase();
@@ -360,6 +360,6 @@
   document.addEventListener('scroll', ev => {
     if (menu && !menu.contains(ev.target) && ev.target !== active) close();
   }, true);
-  window.StockInput = {field, attrs, find, close, focus, prefix,
+  RadarUI.StockInput = {field, attrs, find, close, focus, prefix,
     marketCode:code=>market.test(code), register:(name, get)=>pools.set(name,get)};
 })();

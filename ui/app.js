@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const {icon}=RadarUI;
   const $ = id => document.getElementById(id);
   const pages = {
     home: '市场总览',
@@ -66,35 +67,8 @@
   const secondaryTitles={model29:'模型设置',tester26:'策略优化与回测',alerts26:'自定义策略提醒',
     coverage52:'历史数据体检',factor53:'多因子策略库',strategy54:'我的策略',lab55:'AI 历史操盘',arena56:'同场对照',
     learn57:'机器学习与组合',challenge59:'实验对照练习',habits59:'交易行为复盘',runtime60:'运行与换机'};
-  const extensions={
-    ...window.Studio.pages,
-    ledger32:{page:'ledger32Page',enter:'enterLedger32',receive:'receiveLedger32',reset:'resetLedger32'},
-    replay32:{page:'replay32Page',enter:'enterReplay32',receive:'receiveReplay32',reset:'resetReplay32'},
-    schedule31:{page:'schedule31Page',enter:'enterSchedule31',receive:'receiveSchedule31',reset:'resetSchedule31'},
-    calendar31:{page:'calendar31Page',enter:'enterCalendar31',receive:'receiveCalendar31',reset:'resetCalendar31'},
-    quality30:{page:'quality30Page',enter:'enterQuality30',receive:'receiveQuality30',reset:'resetQuality30'},
-    joint30:{page:'joint30Page',enter:'enterJoint30',receive:'receiveJoint30',reset:'resetJoint30'},
-    history30:{page:'history30Page',enter:'enterHistory30',receive:'receiveHistory30',reset:'resetHistory30'},
-    ai29:{page:'ai29Page',enter:'enterAI29',receive:'receiveAI29',reset:'resetAI29'},
-    model29:{page:'model29Page',enter:'enterModel29',receive:'receiveModel29',reset:'resetModel29'},
-    funds28:{page:'funds28Page',enter:'enterFunds28',receive:'receiveFunds28',reset:'resetFunds28'},
-    finance28:{page:'finance28Page',enter:'enterFinance28',receive:'receiveFinance28',reset:'resetFinance28'},
-    language29:{page:'language29Page',enter:'enterLanguage29',receive:'receiveLanguage29',reset:'resetLanguage29'},
-    events29:{page:'events29Page',enter:'enterEvents29',receive:'receiveEvents29',reset:'resetEvents29'},
-    data25: {page:'data25Page',enter:'enterData25',receive:'receiveData25',reset:'resetData25'},
-    assets25: {page:'assets25Page',enter:'enterAssets25',receive:'receiveAssets25',reset:'resetAssets25'},
-    formula26: {page:'formula26Page',enter:'enterFormula26',receive:'receiveFormula26',reset:'resetFormula26'},
-    tester26: {page:'tester26Page',enter:'enterTester26',receive:'receiveTester26',reset:'resetTester26'},
-    alerts26: {page:'alerts26Page',enter:'enterAlerts26',receive:'receiveAlerts26',reset:'resetAlerts26'},
-    cycle27: {page:'cycle27Page',enter:'enterCycle27',receive:'receiveCycle27',reset:'resetCycle27'},
-    rules21: {page:'rules21Page',enter:'enterRules21',receive:'receiveRules21',reset:'resetRules21'},
-    study22: {page:'study22Page',enter:'enterStudy22',receive:'receiveStudy22',reset:'resetStudy22'},
-    replay23: {page:'replay23Page',enter:'enterReplay23',receive:'receiveReplay23',reset:'resetReplay23'},
-    stress24: {page:'stress24Page',enter:'enterStress24',receive:'receiveStress24',reset:'resetStress24'},
-    review20: {page:'review20Page',enter:'enterReview20',receive:'receiveReview20',reset:'resetReview20'},
-    validation20:{page:'validation20Page',enter:'enterValidation20',receive:'receiveValidation20',reset:'resetValidation20'},
-    diary20:{page:'diary20Page',enter:'enterDiary20',receive:'receiveDiary20',reset:'resetDiary20'}
-  };
+  const extensions=RadarUI.Studio.pages;
+  const {register}=RadarUI.Studio;
   const types = {
     above: '股价达到或高于',
     below: '股价达到或低于',
@@ -165,21 +139,52 @@
   // The old identifier belongs to stored quotes and source checks only.
   const sourceLabel = value => typeof value==='string'?value.replaceAll('模拟行情','示例数据'):value;
   const live = () => D.mode === 'live';
-  const homeCards=window.makeHomeCards471({
+  const homeCards=RadarUI.makeHomeCards471({
     state:()=>D, stocks:()=>stocks, quote:code=>Q[code], icon, esc,
     alertList, balance, editor, toast, call, update
   });
-  const desk=window.makeDesk({state:()=>D,here:()=>page,render,shell,call,update,modal,closeModal,
+  const desk=RadarUI.makeDesk({state:()=>D,here:()=>page,render,shell,call,update,modal,closeModal,
     navigate,toast,btn,panel,top,stats,warn,empty,row,table,tag,esc,fixed,live});
-  const multi = window.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
+  const multi = RadarUI.makeWorkbench({state:()=>D,here:()=>page,render,navigate,call,toast,modal,
     closeModal,btn,live,esc,empty});
-  const lab = window.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
-  window.RadarUI={refreshLayout:()=>shell(),state:()=>D,here:()=>page,pages:()=>({...pages,...secondaryTitles}),shell,render,navigate,modal,closeModal,esc,sourceLabel,fmt:fixed,pct,btn,tag,icon,live,signalInfo,loadArchive:desk.loadArchive,
-    star,starred,call,toast,hideBalance:()=>hideBalance,security50,adopt50,loadPicks:multi.loadPicks,loadJournal:multi.loadJournal,loadPaper:lab.loadPaper,resetLab:lab.clear,resetTools:()=>{window.IdeaTape50.detach();window.resetCenter17();window.resetMinute18();window.resetPlan19();for(const ext of Object.values(extensions))window[ext.reset]?.();}};
-  const deskPages=['tools','mood','sector','archive'];
+  const lab = RadarUI.makeLab16({state:()=>D,here:()=>page,render,navigate,call,toast,btn,live,esc,empty,fixed,pct,icon});
+  register('home', {paint: home, refreshOnQuote: true});
+  for (const key of ['star', 'wallet']) {
+    register(key, {
+      paint: () => portfolio.paint(key),
+      leave(next) { if (next !== key) portfolio.leave(); },
+      refreshOnQuote: true
+    });
+  }
+  for (const [key, page] of Object.entries({market, select, sweep, radar, study, record, settings})) {
+    register(key, {page, refreshOnQuote: key !== 'settings'});
+  }
+  for (const key of ['tools', 'mood', 'sector', 'archive']) {
+    register(key, {
+      page: () => desk.view(key),
+      willEnter: key === 'tools' ? params => desk.toolsTab(params?.tab) : undefined,
+      enter: () => desk.enter(key)
+    });
+  }
+  for (const group of [multi, lab]) {
+    for (const [key, title] of Object.entries(group.pages)) {
+      register(key, {
+        title, inner: !Object.hasOwn(pages, key),
+        page: () => group.view(key), enter: () => group.enter(key)
+      });
+    }
+  }
+  const routes = RadarUI.Studio.prepare({...pages, ...secondaryTitles});
+  Object.assign(RadarUI, {
+    refreshLayout:shell, state:()=>D, here:()=>page, pages:routes.titles, shell, render, navigate,
+    modal, closeModal, esc, sourceLabel, fmt:fixed, pct, btn, tag, live, signalInfo, star, starred,
+    call, toast, hideBalance:()=>hideBalance, security50, adopt50, loadArchive:desk.loadArchive,
+    loadPicks:multi.loadPicks, loadJournal:multi.loadJournal, loadPaper:lab.loadPaper, resetLab:lab.clear,
+    resetTools() { RadarUI.IdeaTape50.detach(); routes.reset(); }
+  });
   // The old tools page became a dialog. It is still a valid pin and Alt shortcut.
-  window.RadarUI.destinations=()=>({...window.RadarUI.pages(),tools51:'查找功能'});
-  window.RadarUI.quote51=personalQuote;
+  RadarUI.destinations=()=>({...RadarUI.pages(),tools51:'查找功能'});
+  RadarUI.quote51=personalQuote;
 
   function toast(msg) {
     $('toast').textContent = msg;
@@ -277,7 +282,7 @@
       setData(res);
       shell();
       for(const item of document.querySelectorAll('main [data-a=direct50][data-op=star]')){
-        if(item.dataset.v===code)item.outerHTML=window.Work50.watch(code);
+        if(item.dataset.v===code)item.outerHTML=RadarUI.Work50.watch(code);
       }
       if(page==='home')home();
       toast('已加入自选');
@@ -290,15 +295,15 @@
 
   function setData(state) {
     const switched=D?.mode!==state.mode, newRows=D?.quotes!==state.quotes;
-    if(switched||D?.opening?.previous!==state.opening?.previous)window.opening461.reset();
+    if(switched||D?.opening?.previous!==state.opening?.previous)RadarUI.opening461.reset();
     if(switched||D?.watch!==state.watch)watches=new Map(state.watch.map(x=>[x.code,x]));
     D = state;
     if(D.platform && document.body.dataset.platform!==D.platform)document.body.dataset.platform=D.platform;
-    if(switched){Forms62.reset();hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
+    if(switched){RadarUI.Forms62.reset();hideBalance=D.preferences35?.hideBalance===true;delete tabs.homeIdeas;delete tabs.homeHeat;}
     if(switched&&pendingScreen){
       pendingScreen({error:'已切换行情库'});pendingScreen=null;screenProgress='';
     }
-    if(switched){Workspace51.reset();portfolio.leave();DeskReturn50.clear();StockInput.close();desk.clear();multi.clear();lab.clear();window.RadarUI.resetTools();}
+    if(switched){RadarUI.Workspace51.reset();portfolio.leave();RadarUI.DeskReturn50.clear();RadarUI.StockInput.close();desk.clear();multi.clear();lab.clear();RadarUI.resetTools();}
     if(switched||newRows){
       Q = Object.fromEntries(D.quotes.map(q => [q.code, q]));
       stocks = D.quotes.filter(q => /^\d{6}$/.test(q.code));
@@ -316,21 +321,21 @@
   function shell() {
     const unread = D.alerts.filter(a => !a.read).length + (D.scheduleAlerts31||0);
     const spot=modelOrigin==='cloud50'&&page==='model29'?'cloud50':page;
-    const current=Menu61.of(spot)?.id;
+    const current=RadarUI.Menu61.of(spot)?.id;
     const side=$('nav'), scroll=side.scrollTop;
     const pref=D.preferences35||{}, hotkey=(pref.finder||'k').toUpperCase();
     const entry=s=>`<button data-a="nav" data-v="${s.tabs[0]}" data-section="${s.id}" ${s.id===current?'class="on" aria-current="true"':''}>${icon(s.icon,19)}${esc(s.title)}${s.id==='watch'&&D.watch.length?`<small>${D.watch.length}</small>`:s.id==='setup'&&D.scheduleAlerts31?`<small>${D.scheduleAlerts31}</small>`:''}</button>`;
-    const destinations=window.RadarUI.destinations();
+    const destinations=RadarUI.destinations();
     const pinned=(pref.pins||[]).filter(k=>Object.hasOwn(destinations,k));
-    const favorites=Workspace51.preferences().showPins&&pinned.join()!==DEFAULT_PINS?pinned:[];
+    const favorites=RadarUI.Workspace51.preferences().showPins&&pinned.join()!==DEFAULT_PINS?pinned:[];
     const pins=favorites.length?`<section class="s51-favs"><div class="w50-nav-label">我的常用<button data-a="finder35" title="管理常用">＋</button></div>${favorites.map(k=>`<button data-w51="favorite" data-id="${k}" class="${page===k?'on':''}">${icon('star',16)}${esc(destinations[k])}</button>`).join('')}</section>`:'';
-    const markup=Menu61.list.filter(s=>!s.hidden&&!s.bottom).map(entry).join('')+pins;
+    const markup=RadarUI.Menu61.list.filter(s=>!s.hidden&&!s.bottom).map(entry).join('')+pins;
     if(navMarkup!==markup){
       navMarkup=markup;
       side.innerHTML=markup;
       side.scrollTop=scroll;
     }
-    const strip=Menu61.strip(spot);
+    const strip=RadarUI.Menu61.strip(spot);
     if(subMarkup!==strip){
       const focused=document.activeElement;
       const keep=$('subnav').contains(focused)&&focused.dataset.v;
@@ -338,16 +343,16 @@
       $('subnav').hidden=!strip;
       if(keep)$('subnav').querySelector(`${focused.hasAttribute('data-mode62')?'[data-mode62]':''}[data-v="${keep}"]`)?.focus({preventScroll:true});
     }
-    const local = entry(Menu61.list.find(s=>s.bottom))+'<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41') +
+    const local = entry(RadarUI.Menu61.list.find(s=>s.bottom))+'<button data-a="finder35" title="查找功能和固定常用入口">'+icon('search',18)+'查找功能'+(hotkey!=='OFF'?'<kbd>⌃'+esc(hotkey)+'</kbd>':'')+'</button>'+btn('nav',icon('manual41',18)+'用户手册<kbd>F1</kbd>',page==='manual41'?'on':'','','manual41') +
       '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v7.0.0</span></button>';
     if (local!==localMarkup) {
       $('local').innerHTML = localMarkup = local;
-      window.updates46.sidebar();
+      RadarUI.updates46.sidebar();
     }
     document.body.classList.toggle('compact35',!!D.preferences35?.compact);
-    const heading=modelOrigin==='cloud50'?'操盘模型设置':pages[page]||secondaryTitles[page]||multi.pages[page]||lab.pages[page]||'样本外验证';
-    Workspace51.update($('title'),esc(heading));
-    window.Guide51.sync();
+    const heading=modelOrigin==='cloud50'?'操盘模型设置':extensions[page].title;
+    RadarUI.Workspace51.update($('title'),esc(heading));
+    RadarUI.Guide51.sync();
     const isolated=page==='paper16'||['replay23','challenge59'].includes(page);
     $('shell').classList.toggle('paper16-shell',isolated);
     $('query').disabled=isolated;
@@ -453,48 +458,37 @@
   function render() {
     deferredPage = null;
     shell();
-    if (page==='home') return home();
-    if (page==='star'||page==='wallet')return portfolio.paint(page);
-    $('main').innerHTML =
-      `<div class="stack">${extensions[page]?window[extensions[page].page]():page==='plan19'?window.plan19Page():page==='minute18'?window.minute18Page(D):page==='center17'?window.center17Page():lab.pages[page]?lab.view(page):multi.pages[page]?multi.view(page):deskPages.includes(page)?desk.view(page):({market,select,sweep,radar,study,record,settings})[page]()}</div>`;
+    const entry = extensions[page], main = $('main');
+    if (main.dataset.page !== page) main.dataset.page = page;
+    if (entry.paint) return entry.paint();
+    main.innerHTML = `<div class="stack">${entry.page()}</div>`;
   }
 
   function navigate(k,params={},mark=null) {
     if(!D||changingMode)return;
     if(k==='collector41'&&params?.tab==='settings')k='schedule31';
-    if(k==='tools51')return window.openFinder35();
+    if(k==='tools51')return RadarUI.openFinder35();
     const tasks=k==='cockpit35';
     if(tasks)k='home';
-    const back=DeskReturn50.visit(page,k,D.mode,mark);
-    extensions[page]?.leave?.();
-    if (page === 'minute18') window.leaveMinute18();
-    if (['profile50','market50'].includes(page)&&page!==k) window.Work50.leave();
-    if (page === 'ideas50') window.IdeaTape50.detach();
-    if (page === 'replay23') window.leaveReplay23();
+    const back=RadarUI.DeskReturn50.visit(page,k,D.mode,mark);
+    extensions[page].leave?.(k);
     closeModal();
     clearTimeout(noticeTimer);
     $('toast').textContent='';
-    if((page==='star'||page==='wallet')&&page!==k)portfolio.leave();
     modelOrigin=k==='model29'&&params?.from==='cloud50'?'cloud50':null;
-    if(k==='home'&&!tasks&&page==='home')window.Today65.close(false);
+    if(k==='home'&&!tasks&&page==='home')RadarUI.Today65.close(false);
     page = k;
     offset = 0;
     if (k !== 'market') sectorFilter = '';
-    extensions[k]?.willEnter?.(params);
-    if(k==='tools')desk.toolsTab(params?.tab);
+    extensions[k].willEnter?.(params);
     render();
     $('main').scrollTop = 0;
     $('nav').querySelector('[data-a=nav].on')?.scrollIntoView({block:'nearest'});
     $('popup').replaceChildren();
-    desk.enter(k);
-    multi.enter(k);
-    lab.enter(k);
-    const enter=extensions[k]&&window[extensions[k].enter];
-    const entered=tasks||back?.tasks65?window.Today65.open(back?.tasks65?{resume65:true}:params):enter&&(back?enter(params,true):enter(params));
-    if(back)DeskReturn50.finish(back,entered,portfolio).catch(()=>toast('未能恢复列表位置'));
-    if(k==='plan19')window.enterPlan19(params);
-    if(k==='minute18')window.enterMinute18(params);
-    if(k==='center17')window.enterCenter17();
+    const entered = tasks || back?.tasks65
+      ? RadarUI.Today65.open(back?.tasks65 ? {resume65:true} : params)
+      : extensions[k].enter?.(params, !!back);
+    if(back)RadarUI.DeskReturn50.finish(back,entered,portfolio).catch(()=>toast('未能恢复列表位置'));
   }
 
   function spark(q) {
@@ -640,10 +634,10 @@
       const p=r.leaders[kind]?.[0];
       const open=btn('homeIdea50',tag(title,kind==='swing'?'violet':kind==='long'?'good':''),'w50-kind','',kind);
       if(!p)return `<div class="w50-idea">${open}<span class="dim">暂无达标候选</span><div class="grow"></div>${btn('homeIdea50','核对数据','link','',kind)}</div>`;
-      return `<div class="w50-idea">${open}${window.Work50.name(p)}
+      return `<div class="w50-idea">${open}${RadarUI.Work50.name(p)}
         <button data-a="homeIdea50" data-v="${kind}" class="w50-reason" title="${esc(p.risk)}">
           <b>${esc(p.points.slice(0,2).join(' · '))}</b><small>${esc(p.watch)}</small></button>
-        <div class="w50-close"><b>${fixed(p.price)}</b>${num(p.change)}</div>${window.Work50.watch(p.code)}</div>`;
+        <div class="w50-close"><b>${fixed(p.price)}</b>${num(p.change)}</div>${RadarUI.Work50.watch(p.code)}</div>`;
     }).join('');
     return top('每日推荐',btn('homeSwitch50','经典精选','more','','classic')+more('ideas50'),'ideas50',tag(r.day+' 收盘'))+
       `<div class="w50 w50-home-leads">${rows}<small>各周期展示 1 只。点选依据查看同组候选与风险，价格取当日收盘。</small></div>`;
@@ -662,9 +656,9 @@
     const info=liquid?tag('快照 · '+scope.last.slice(5,16)):tag(list.length+' 只');
     return top(liquid?title:'',tools,liquid?'market50':'',info)+(!data.length?empty(term?'没有匹配的自选股票。':'加入自选后，可在这里看价格与涨跌。',btn('nav','浏览沪深行情','link','','market50')):
       table(['名称','最新价','涨跌幅',liquid?'成交额':'报价时点',...(act?['操作']:[])],data.map(q=>row(Q[q.code]?q.code:'',[
-        window.Work50.name(q),fixed(q.price),q.price&&q.prev?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?
+        RadarUI.Work50.name(q),fixed(q.price),q.price&&q.prev?num(ratio(q)):'—',liquid?fixed(q.amount/1e8)+' 亿':q.time?
           `<div class="s51-spark" title="${esc(q.period||'历史样本')}">${q.line?.length>1?spark(q):''}${clockLabel(q)}</div>`:'—',
-        ...(!act?[]:[liquid?window.Work50.watch(q.code):q.price?'':btn('watch','编辑','link','',q.code)])
+        ...(!act?[]:[liquid?RadarUI.Work50.watch(q.code):q.price?'':btn('watch','编辑','link','',q.code)])
       ]))));
   }
 
@@ -676,7 +670,7 @@
       const card = (op,title,right,ico) => `<section class="panel home-card" data-home-card="${op}">
         ${top(title,btn(op,op==='rule'?'添加监测':'添加持仓','more home-add','add')+right,ico)}
         ${homeCards.field(op)}</section>`;
-      $('main').innerHTML=Workspace51.homeShell(D.mode,
+      $('main').innerHTML=RadarUI.Workspace51.homeShell(D.mode,
         card('rule','',btn('inbox','查看全部'+icon('right',14),'more'),'radar'),
         card('position','',more('wallet','持仓详情'),'wallet'));
       $('s51watch').oninput=ev=>{
@@ -691,13 +685,13 @@
     const recommendation=D.workBadge50?.close;
     const unloaded=live()&&!stocks.length&&!hasWide&&!recommendation?.n;
     const firstVisit=unloaded&&D.opening&&!D.opening.rows.some(r=>r.close||r.prev||r.halt||r.matched||r.indicative);
-    const opening=window.opening461.panel(firstVisit);
+    const opening=RadarUI.opening461.panel(firstVisit);
     $('home471').classList.toggle('home-unloaded',unloaded);
     if (unloaded) {
       const notice=D.calendar.session ? esc(D.phase)+' · 点击「获取行情」同步报价和日线。'
         : esc(D.calendar.label)+'　·　下个交易日 '+esc(D.calendar.next)+(D.calendar.nextManual?'（手动）':D.calendar.nextVerified?'':'（推算）')+'。休市期间可手动刷新，查看上次收盘数据。';
-      $('homeIntro471').innerHTML=opening ? opening+calendarHint+(firstVisit?window.DeskPrefs50.empty():'')
-        : calendarHint+warn(notice)+window.DeskPrefs50.empty();
+      $('homeIntro471').innerHTML=opening ? opening+calendarHint+(firstVisit?RadarUI.DeskPrefs50.empty():'')
+        : calendarHint+warn(notice)+RadarUI.DeskPrefs50.empty();
       $('s51indices').replaceChildren();
       $('homePicks471').innerHTML=empty('获取上次收盘数据后可生成每日推荐。',more('ideas50','打开每日推荐'));
       $('homeHeat471').innerHTML=homeFollow(null);
@@ -719,10 +713,10 @@
       $('homeHeat471').innerHTML=showWatch||!stocks.length?homeFollow(wide):
         top('板块热度',btn('homeSwitch50','我的自选','more','','watch')+more('sector'),'grid')+heat();
     }
-    window.Work50.refreshHome(D);
+    RadarUI.Work50.refreshHome(D);
     homeCards.refresh();
-    Workspace51.focus();
-    Workspace51.arrange();
+    RadarUI.Workspace51.focus();
+    RadarUI.Workspace51.arrange();
   }
 
   function noData() {
@@ -738,7 +732,7 @@
   }
 
   function market() {
-    const opening=window.opening461.panel();
+    const opening=RadarUI.opening461.panel();
     if (opening&&!stocks.length) return opening;
     const list = sectorFilter ? (sectors().find(s => s.name === sectorFilter)?.list || []) : [...stocks];
     const get = q => sort === 'change' ? ratio(q) : q[sort];
@@ -831,7 +825,7 @@
     const q=Q[code]||stocks[0];
     const sub=D.subscriptions.find(r=>r.code===q.code&&r.style===(style||'短线'));
     const stock=code?`<div class="line">${named(q)}${clockLabel(q)}</div><input type="hidden" name="code" value="${q.code}">`:
-        field('股票',StockInput.field(q.code));
+        field('股票',RadarUI.StockInput.field(q.code));
     modal('策略状态提醒',`<form data-form="subscribe">${stock}
       ${field('跟踪策略',`<select name="style">${options([['短线','短线 · 放量突破'],['波段','波段 · MA20 回踩']],style)}</select>`)}
       <label class="check"><input name="closeOnly" type="checkbox" ${sub?.closeOnly?'checked':''}>仅在收盘确认后提醒</label>
@@ -856,7 +850,7 @@
     const c=code||stocks[0].code,rule=strategy||D.strategyNames[0];
     const item=D.multiWatch.find(r=>r.code===c&&r.strategy===rule);
     modal('多策略提醒',`<form data-form="watch18">
-      ${field('监测股票',StockInput.field(c,'监测股票'))}
+      ${field('监测股票',RadarUI.StockInput.field(c,'监测股票'))}
       ${field('策略',`<select name="strategy">${options(D.strategyNames.map((k,i)=>[k,(i<6?'短线':'波段')+' · '+k]),rule)}</select>`)}
       <label class="check"><input type="checkbox" name="closeOnly" ${item?.closeOnly?'checked':''}>仅在收盘确认后提醒</label>
       ${warn('首次取得有效数据时记录状态。之后条件满足、风险升高或跌破锁定的失效参考时提醒。示例数据只供预览。')}
@@ -887,7 +881,7 @@
           `<div class="btns" style="justify-content:end">${btn('toggle',r.enabled?'暂停':'启用','link','',r.id)+btn('editRule','编辑','link','',r.id)+btn('remove','删除','link','',r.id)}</div>`])))));
   }
 
-  const batchEntries=window.makeEntries50({
+  const batchEntries=RadarUI.makeEntries50({
     state:()=>D,modal,call,esc,tag,groups:()=>groups,closeModal,
     done:(result,group)=>{
       if(group&&page==='star')tabs.watch=group;
@@ -897,7 +891,7 @@
       update(result);
     }
   });
-  const portfolio=window.makePortfolio50({
+  const portfolio=RadarUI.makePortfolio50({
     state:()=>D,quote:personalQuote,positions:()=>holdings(),hidden:()=>hideBalance,starred,
     groups:()=>tab('watch',['全部',...groups]),tab:()=>tabs.watch,
     clockLabel,star,tag,top,table,row,panel,named,empty,stats,warn,num,ratio,icon,btn,fixed,esc
@@ -970,7 +964,7 @@
   function study() {
     if (!stocks.length) return noData();
     return panel(top('单股历史信号研究', '', 'study') + `<form class="toolbar pad" data-form="study">
- ${StockInput.field(tabs.studyCode||D.picks[0]?.code||stocks[0].code,'研究股票')}
+ ${RadarUI.StockInput.field(tabs.studyCode||D.picks[0]?.code||stocks[0].code,'研究股票')}
  <select name="style" aria-label="策略风格">${options([['短线','短线 · 放量突破'],['波段','波段 · MA20 回踩']],tabs.studyStyle)}</select>
  最低评分 <input aria-label="最低评分" name="minScore" required type="number" min="1" max="100" value="${D.config.minScore}" style="width:84px">
  <button class="primary">运行研究</button></form>`) +
@@ -984,7 +978,7 @@
   function settings() {
     const source=live()?'联网行情':'示例数据';
     const daily=panel(top('日常设置',btn('switch',live()?'切到示例库':'切到联网库','link','',live()?'demo':'live'),'settings')+
-      DeskPrefs50.inline());
+      RadarUI.DeskPrefs50.inline());
     const system=panel(top('筛选与监测','<small>修改后点保存</small>','radar')+`<form class="pad" data-form="settings">
       ${field('精选最低评分（50–100）',`<input type="number" min="50" max="100" required name="minScore" value="${D.config.minScore}">`)}
       <small>适用于经典选股。多策略选股至少 75 分，板块范围与每日推荐共用。</small>
@@ -1014,7 +1008,7 @@
 
   let detailRevision = 0;
   function closeModal() {
-    StockInput.close();
+    RadarUI.StockInput.close();
     ++detailRevision;
     if (chartCleanup) chartCleanup();
     chartCleanup = null;
@@ -1046,7 +1040,7 @@
     const revision = ++detailRevision;
     if (!Q[code]) {
       if (D.opening?.rows.some(r=>r.code===code&&(r.time||r.close||r.halt||!refresh))) {
-        return window.opening461.detail(code);
+        return RadarUI.opening461.detail(code);
       }
       if (!need) return toast('未找到股票');
       modal('获取行情', empty('正在查询 ' + esc(code) + '…'));
@@ -1089,7 +1083,7 @@
  </div></div>`, 'xl');
     detailCode = code;
     currentDetail = data;
-    chartCleanup = window.renderAdjust17($('chart'), {
+    chartCleanup = RadarUI.renderAdjust17($('chart'), {
       ...data,
       prev: q.prev,
       cost: p?.cost,
@@ -1139,7 +1133,7 @@
   function editor(op, code, rule, inline = false) {
     const manual=live()&&['watch','position'].includes(op);
     if(!manual&&!stocks.length&&!D.workBadge50?.scope?.count)return toast('当前没有股票，请先在沪深行情更新全市场或在顶部输入代码查询');
-    const pending=manual&&!!code&&!Q[code]&&StockInput.marketCode(code);
+    const pending=manual&&!!code&&!Q[code]&&RadarUI.StockInput.marketCode(code);
     const q = Q[code]||(pending?(D.workBadge50?.unpriced?.[code]||{code,name:'待补行情'}):null);
     if (code && !q) return toast('当前未载入这只股票，请先刷新行情');
     const p = D.positions.find(p => p.code === code), w = starred(code);
@@ -1173,7 +1167,7 @@
       'watch' && w ? btn('clearWatch', '移除自选', 'danger', '', code) : '';
     const picker = code ?
       `<div class="line">${named(q)}<strong>${fixed(q.price)}</strong></div><input type="hidden" name="code" value="${q.code}">` :
-      field('股票', StockInput.field(''))+(manual&&!stocks.length?'<small>暂无报价也可以输入沪深六位代码，从候选中选定后记录。</small>':'');
+      field('股票', RadarUI.StockInput.field(''))+(manual&&!stocks.length?'<small>暂无报价也可以输入沪深六位代码，从候选中选定后记录。</small>':'');
     const caution=manual?`${pending?`<input type="hidden" name="manualCode50" value="${q.code}">`:''}<small class="gold" data-manual-warning50 ${pending?'':'hidden'}>请核对代码，刷新时将查询行情。${op==='position'?'暂不计入市值和盈亏。':'暂不显示价格。'}</small>`:'';
     if (inline&&!pending) return `<form data-form="${op}" data-inline-home>
       <div class="home-stock"><strong>${esc(q.name)}</strong><small>${q.code}</small><span>${title}</span></div>
@@ -1183,7 +1177,7 @@
     modal(title,
       `<form data-form="${op}">${rule?`<input type="hidden" name="id" value="${rule.id}">`:''}${picker}${caution}${body}<div class="btns">${removal}<div class="grow"></div><button type="button" data-a="close" class="btn">取消</button><button class="primary">保存</button></div></form>`
       );
-    StockInput.focus($('overlay').querySelector('[data-stock-input]'));
+    RadarUI.StockInput.focus($('overlay').querySelector('[data-stock-input]'));
     if(pending&&!D.workBadge50?.unpriced?.[code]&&D.workBadge50?.scope?.listed){
       const label=$('overlay').querySelector('.stockname');
       call('market50',{term:code}).then(result=>{
@@ -1204,10 +1198,10 @@
     if(!D)return;
     clearTimeout(queryDelay);
     const v = $('query').value.normalize('NFKC').trim().toUpperCase();
-    const refs = !D.opening||!v ? [] : StockInput.find(D.opening.rows,v,
+    const refs = !D.opening||!v ? [] : RadarUI.StockInput.find(D.opening.rows,v,
       r=>!Q[r.code]&&(r.time||r.close||r.halt),8);
-    const list = v ? StockInput.find(D.quotes,v,null,8) : D.watch.map(w => Q[w.code]).filter(Boolean).slice(0,8);
-    const load = live() && StockInput.marketCode(v) && !Q[v] && !refs.some(r=>r.code===v);
+    const list = v ? RadarUI.StockInput.find(D.quotes,v,null,8) : D.watch.map(w => Q[w.code]).filter(Boolean).slice(0,8);
+    const load = live() && RadarUI.StockInput.marketCode(v) && !Q[v] && !refs.some(r=>r.code===v);
     const b=D.workBadge50,p=b?.progress||{};
     const searchNames=live()&&v&&!load&&v.length<=48&&!refs.length&&!list.length&&!b?.scope?.listed;
     const shortcut=!searchNames?'':p.wide50&&!b.namesOnly?empty('正在更新全市场，请稍候'):p.wide50?`<button data-a="stopNames50">正在获取沪深名录 <span class="grow"></span><small>停止</small></button>`:
@@ -1246,8 +1240,8 @@
     switch (a) {
       case 'op461Filter':
       case 'op461Prev':
-      case 'op461Next': return window.opening461.move(a,v);
-      case 'op461Detail': return window.opening461.detail(v);
+      case 'op461Next': return RadarUI.opening461.move(a,v);
+      case 'op461Detail': return RadarUI.opening461.detail(v);
       case 'op461Chart': return detail(v,false);
       case 'op461Update':
         detailCode=v;
@@ -1255,7 +1249,7 @@
       case 'loadNames50':
       case 'stopNames50':
         if(document.activeElement===$('query'))search();else $('query').focus();
-        await window.DeskPrefs50.wide(a==='stopNames50',true);
+        await RadarUI.DeskPrefs50.wide(a==='stopNames50',true);
         if(document.activeElement===$('query')&&$('popup').firstElementChild)search();
         return;
       case 'cached50':
@@ -1329,15 +1323,15 @@
         navigate('tools',{tab:'health'});
         if(!D.jobs.includes('quality'))await desk.action('runQuality');
         return;
-      case 'backList50':return DeskReturn50.go();
+      case 'backList50':return RadarUI.DeskReturn50.go();
       case 'transfer63':return v==='vault41'?navigate('vault41',{tab:'backup'}):navigate('runtime60',{tab:'sync'});
-      case 'finder35':return window.openFinder35();
-      case 'startMarket50':return window.DeskPrefs50.wide(false);
-      case 'stopMarket50':return window.DeskPrefs50.wide(true);
-      case 'dailySettings50':return window.DeskPrefs50.show(v);
-      case 'dailyChange50':return window.DeskPrefs50.change(v,el,setData);
+      case 'finder35':return RadarUI.openFinder35();
+      case 'startMarket50':return RadarUI.DeskPrefs50.wide(false);
+      case 'stopMarket50':return RadarUI.DeskPrefs50.wide(true);
+      case 'dailySettings50':return RadarUI.DeskPrefs50.show(v);
+      case 'dailyChange50':return RadarUI.DeskPrefs50.change(v,el,setData);
       case 'sectionMore':{
-        {const body=Menu61.menu(v,page),wide=(body.match(/m61-item/g)||[]).length>6;
+        {const body=RadarUI.Menu61.menu(v,page),wide=(body.match(/m61-item/g)||[]).length>6;
           popup(el.getBoundingClientRect(),`<div class="m61-menu ${wide?'wide':''}">${body}</div>`,wide?560:300);}
         $('popup').querySelector('button')?.focus({preventScroll:true});
         return;
@@ -1653,7 +1647,7 @@
     if(page==='profile50'&&e.key==='ArrowLeft'&&e.altKey&&!e.isComposing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
         !e.target.closest?.('input,select,textarea,[contenteditable],[role=slider]')&&
         !$('overlay').firstChild&&!document.querySelector('dialog[open]')&&$('main').querySelector('.w50-back')){
-      e.preventDefault();DeskReturn50.go();return;
+      e.preventDefault();RadarUI.DeskReturn50.go();return;
     }
     if(!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
         e.target.closest?.('#subnav')&&['ArrowLeft','ArrowRight'].includes(e.key)){
@@ -1737,7 +1731,7 @@
     $('query').onfocus = search;
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
-      window.Guide51.receive(msg);
+      RadarUI.Guide51.receive(msg);
       // A standalone research delta has no page, footer or market state to refresh.
       if(msg.agentProgress662&&Object.keys(msg).length===1)return;
       if(msg.tool?.name==='backupLocal'&&msg.tool.mode==='demo')
@@ -1750,7 +1744,7 @@
         }
         return;
       }
-      if(msg.update46){window.updates46.receive(msg.update46);return;}
+      if(msg.update46){RadarUI.updates46.receive(msg.update46);return;}
       if ('progress' in msg) progress = msg.progress;
       if(msg.screenProgress21||msg.screenProgress26)screenProgress=msg.screenProgress21||msg.screenProgress26;
       if(msg.screenResult26&&pendingScreen)pendingScreen(msg.screenResult26);
@@ -1774,7 +1768,7 @@
       if(!msg.state&&['star','wallet'].includes(page)&&(personal||['listing','cache50','wide50'].includes(msg.workChanged50)))portfolio.paint(page);
       if(msg.workProgress50&&D.workBadge50)D.workBadge50.progress=msg.workProgress50;
       if((msg.cloudBadge50||msg.workBadge50||msg.workProgress50)&&page==='home'&&!msg.state){
-        window.Work50.refreshHome(D);
+        RadarUI.Work50.refreshHome(D);
         if(personal||['listing','cache50','wide50','close50'].includes(msg.workChanged50))home();
       }
       if(typeof msg.quantBadge47==='string'&&D.quantBadge47!==msg.quantBadge47){
@@ -1787,26 +1781,24 @@
       }
       if (msg.state) {
         setData(msg.state);
-        if (extensions[page]||['center17','minute18','plan19'].includes(page)||lab.pages[page]||multi.pages[page]||deskPages.includes(page)||page === 'settings' || (page === 'study' && $('studyResult'))) shell();
-        else refreshMarket();
+        if (extensions[page].refreshOnQuote && !(page === 'study' && $('studyResult'))) refreshMarket();
+        else shell();
       } else if (msg.jobs) {
         D.jobs = msg.jobs;
-        if(page==='home')window.DeskPrefs50.paint(D);
+        if(page==='home')RadarUI.DeskPrefs50.paint(D);
         shell()
       } else if(Number.isInteger(msg.scheduleAlerts31)){
         if(page==='radar'&&tabs.radar==='触发记录')refreshMarket();else shell();
       } else footer();
-      if(msg.state&&page==='plan19')window.refreshRisk19();
-      for(const ext of Object.values(extensions))window[ext.receive]?.(msg);
-      window.receiveMinute18(msg);
-      window.receiveCenter17(msg);
-      window.receiveAdjust17(msg);
+      if(msg.state)extensions[page].refresh?.();
+      routes.receive(msg);
+      RadarUI.receiveAdjust17(msg);
       desk.receive(msg);
       multi.receive(msg);
       lab.receive(msg);
       if(msg.state&&page==='archive'&&msg.state.scan?.status==='complete'&&msg.state.report?.date!==document.querySelector('[data-archive-filter=date]')?.value&&msg.message)desk.loadArchive();
       const preview=$('overlay').querySelector('[data-op461]')?.dataset.op461;
-      if (preview && msg.state && !window.opening461.detail(preview)) closeModal();
+      if (preview && msg.state && !RadarUI.opening461.detail(preview)) closeModal();
       if (!preview && msg.detail === detailCode && detailCode) detail(msg.detail, false).catch(e => toast(e.message));
       if (msg.message && detailCode && !Q[detailCode] && !D.jobs.includes('detail')) closeModal();
     });
@@ -1814,7 +1806,7 @@
       setData(await call('init',{frames50:true}));
       $('query').disabled=false;
       if(D.preferences35?.home==='cockpit35')navigate('cockpit35');else render();
-      window.updates46.receive(await call('updates46',{action:'status'}));
+      RadarUI.updates46.receive(await call('updates46',{action:'status'}));
     } catch (err) {
       toast(err.message)
     }

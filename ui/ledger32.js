@@ -1,7 +1,7 @@
 /* Daily membership and confirmed bars have separate selection and availability rules. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('ledger32View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('ledger32View');
   const esc=t=>ui().esc(t), icon=(k,n=15)=>ui().icon(k,n), count=x=>ui().fmt(x,0);
   const action=(k,label,v='',cls='link',off=false)=>
     `<button type="button" data-l32="${k}" data-val="${esc(v)}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
@@ -16,11 +16,11 @@
   const poolQuery=(pool='local')=>({pool,day:'',code:'',filter:'all',page:1});
   const barsQuery=()=>({code:'',day:'',revisedOnly:false,page:1});
   let s;
-  window.resetLedger32=()=>{
+  const resetPage=()=>{
     s={tab:'pool',pool:poolQuery(),bars:barsQuery(),data:null,picked:0,busy:false,dirty:false,error:'',serial:0};
     root()?.replaceChildren();
   };
-  window.resetLedger32();
+  resetPage();
 
   function toolbar(){
     const pool=s.tab==='pool',x=s[s.tab],d=s.data;
@@ -37,7 +37,7 @@
     </div>
     <form class="l32-line" id="l32Form">
       ${pool?`<select id="l32Pool" aria-label="股票池">${options}</select>`:''}
-      <label>${codeLabel}<input id="l32Code" ${StockInput.attrs(pool?'stock':'bars')}
+      <label>${codeLabel}<input id="l32Code" ${RadarUI.StockInput.attrs(pool?'stock':'bars')}
         placeholder="${pool?'选填':'代码或名称'}" value="${esc(x.code)}"></label>
       <label>${pool?'归档日期':'日线日期'}<input type="date" id="l32Day" value="${esc(day)}"></label>
       <button type="submit" class="primary">${icon('search')}查询</button>
@@ -223,8 +223,8 @@
       if(s===mem&&s.serial===serial){s.busy=false;draw();}
     }
   }
-  window.ledger32Page=()=>`<div id="ledger32View">${markup()}</div>`;
-  window.enterLedger32=(p={})=>{
+  const pageHtml=()=>`<div id="ledger32View">${markup()}</div>`;
+  const openPage=(p={})=>{
     if(Object.keys(p).length){
       s.tab=p.tab==='bars'?'bars':'pool';
       const pool=Object.hasOwn(pools,p.pool)?p.pool:s.pool.pool;
@@ -237,7 +237,7 @@
     }
     load();
   };
-  window.receiveLedger32=msg=>{
+  const onMessage=msg=>{
     if(!root()||s.dirty||s.busy||s.error)return;
     if((msg.state&&!s.data)||(msg.poolChanged32&&s.tab==='pool')||msg.refreshDone30)load();
   };
@@ -299,5 +299,9 @@
         root().querySelector('.l32-focus').outerHTML=comparison(d.rows[s.picked]);
         root().querySelector('.l32-focus').scrollIntoView({block:'nearest'});
     }
+  });
+
+  RadarUI.Studio.register('ledger32', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

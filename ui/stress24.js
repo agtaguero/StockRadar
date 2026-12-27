@@ -1,7 +1,7 @@
 /* A stress run is a local, read-only snapshot. Edited inputs invalidate its output. */
 (() => {
   'use strict';
-  const ui = () => window.RadarUI;
+  const ui = () => RadarUI;
   const byId = id => document.getElementById(id);
   const root = () => byId('stress24View');
   const esc = t => ui().esc(t);
@@ -18,8 +18,8 @@
   const blank = (account=0) => ({account,view:'market',window:60,market:'-5',rules:[],data:null,
     error:'',busy:false,dirty:false,changed:false,serial:0});
   let state;
-  window.resetStress24 = () => {state = blank();};
-  window.resetStress24();
+  const resetPage = () => {state = blank();};
+  resetPage();
 
   function targets(data, view) {
     const rows = data.positions;
@@ -158,7 +158,7 @@
       </details></div></div>`;
   }
 
-  window.stress24Page = () => `<div id="stress24View">${markup()}</div>`;
+  const pageHtml = () => `<div id="stress24View">${markup()}</div>`;
   function draw() {
     if(!root())return;
     root().innerHTML=markup();
@@ -205,8 +205,8 @@
     state=blank(account);
     return run();
   }
-  window.enterStress24 = ({account}={}) => reset(account??state.account);
-  window.receiveStress24 = msg => {
+  const openPage = ({account}={}) => reset(account??state.account);
+  const onMessage = msg => {
     if(!root()||!msg.state||!state.data||state.account||state.busy||state.dirty)return;
     const quotes=new Map(msg.state.quotes.map(q=>[q.code,q]));
     if(state.data.positions.some(p=>quotes.get(p.code)?.price!==p.price)) {
@@ -267,5 +267,9 @@
       case 'remove':readValues();s.rules.splice(Number(v),1);s.dirty=true;return draw();
       case 'window':s.window=Number(v);return run();
     }
+  });
+
+  RadarUI.Studio.register('stress24', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

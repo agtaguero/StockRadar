@@ -1,7 +1,7 @@
 /* Keep pool, focused security and chart selection local to the active database. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI,root=()=>document.getElementById('data25View');
+  const ui=()=>RadarUI,root=()=>document.getElementById('data25View');
   const e=x=>ui().esc(x??''),fmt=(x,p=2)=>x==null?'—':ui().fmt(x,p);
   const btn=(key,text,css='btn',value='',off=false)=>`<button type="button" data-d25="${key}" data-v="${e(value)}" class="${css}" ${off?'disabled':''}>${text}</button>`;
   const nav=(page,label)=>ui().btn('nav',label,'link','',page);
@@ -14,8 +14,8 @@
   const stat=(title,value,sub)=>`<div><span>${title}</span><strong>${value}</strong><small>${sub}</small></div>`;
   const note=text=>`<div class="d25-note">${text}</div>`;
   let s;
-  window.resetData25=()=>{s={view:'daily',panel:null,query:{pool:'watch',page:1,codes:'',code:''},serial:0,period:5,minute:null,day:'',error:'',busy:false};};
-  window.resetData25();
+  const resetPage=()=>{s={view:'daily',panel:null,query:{pool:'watch',page:1,codes:'',code:''},serial:0,period:5,minute:null,day:'',error:'',busy:false};};
+  resetPage();
   const focus=()=>s.panel?.rows.find(x=>x.code===s.query.code);
   const task=(kind,label,one=false,css='btn')=>btn(one?'one':'task',label,css,kind,!ui().live()||s.busy||!focus());
   function report(p) {
@@ -79,7 +79,7 @@
     ${table(['服务商','最近状态','平均耗时','成功 / 失败','重试','速度','稳定性','综合分'],h.rows.map(x=>`<tr><td>${e(x.source)}<small>${e(x.kind)}</small></td><td title="${e(x.error)}">${x.enabled?e(x.state):'未启用'}<small>${e(x.checked)}</small></td><td>${x.avg_ms==null?'—':fmt(x.avg_ms,0)+' ms'}</td><td>${x.successes} / ${x.failures}</td><td>${x.retries}</td><td>${fmt(x.speed,0)}</td><td>${fmt(x.stability,0)}</td><td><b>${fmt(x.score,0)}</b></td></tr>`).join(''))}
     ${h.rows.filter(x=>x.error).map(x=>note(e(x.source+' · '+x.error))).join('')}</section>
     <section class="panel"><div class="d25-pad"><h2>最近一次核价结果</h2>${note(c?`${e(c.checked)}　比较 ${c.total} 只 · 一致 ${c.matched} · 冲突 ${c.conflicts} · 缺失 ${c.missing} · 时间异常 ${c.delayed}${c.preopen?' · 盘前参考 '+e(c.preopen):''}`:'点击「双源核价」同时对照腾讯与新浪。')}</div>
-    ${c?table(['核价对象','腾讯证券','新浪财经','结论','依据'],c.rows.map(x=>`<tr><td>${e(x.name||x.code)}<small>${e(x.code)}</small></td><td>${window.opening461.comparison(x,'tencent')||quote(x.tencent)}</td><td>${window.opening461.comparison(x,'sina')||quote(x.sina)}</td><td class="${x.status==='一致'?'dn':'d25-gold'}">${e(x.status)}</td><td>${e(x.reason)}</td></tr>`).join('')):''}</section>`;
+    ${c?table(['核价对象','腾讯证券','新浪财经','结论','依据'],c.rows.map(x=>`<tr><td>${e(x.name||x.code)}<small>${e(x.code)}</small></td><td>${RadarUI.opening461.comparison(x,'tencent')||quote(x.tencent)}</td><td>${RadarUI.opening461.comparison(x,'sina')||quote(x.sina)}</td><td class="${x.status==='一致'?'dn':'d25-gold'}">${e(x.status)}</td><td>${e(x.reason)}</td></tr>`).join('')):''}</section>`;
   }
   function actions(p,r){
     return `<section class="panel d25-pad"><h2>${e(r.name)} · ${e(r.state)}</h2>${note('按事件生效日期登记，上市前、停牌至复牌前和退市后从补缺范围中排除。已有日线保留。请以交易所公告为准。')}
@@ -139,13 +139,13 @@
     }
     paint();
   }
-  window.data25Page=()=>`<div id="data25View">${body()}</div>`;
-  window.enterData25=(params={})=>{
+  const pageHtml=()=>`<div id="data25View">${body()}</div>`;
+  const openPage=(params={})=>{
     if(params?.code)Object.assign(s.query,{code:params.code,codes:params.code,pool:'custom',page:1});
     if(params?.view in views)s.view=params.view;
     load();
   };
-  window.receiveData25=msg=>{
+  const onMessage=msg=>{
     if(!root())return;
     if(msg.progress25){
       if(!s.busy&&s.panel){s.busy=true;s.panel.progress=msg.progress25;paint();}
@@ -195,5 +195,9 @@
     const x=new FormData(ev.target);
     if(id==='d25Auto')run('settings25',{settings:{auto:x.has('auto'),actions:x.has('actions'),minutes:x.has('minutes'),years:Number(x.get('years'))}});
     else run('state25',{code:s.query.code,...Object.fromEntries(x)});
+  });
+
+  RadarUI.Studio.register('data25', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

@@ -1,13 +1,13 @@
 /* Subscribers keep the exact rule used to create them, even when its template is edited. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI,root=()=>document.getElementById('alerts26View');
+  const ui=()=>RadarUI,root=()=>document.getElementById('alerts26View');
   const e=x=>ui().esc(x??''),side=x=>x==='sell'?'卖出条件':'买入条件';
   const btn=(key,text,id='',cls='link')=>`<button type="button" data-n26="${key}" data-id="${id}" class="${cls}">${text}</button>`;
   const option=(v,k,on)=>`<option value="${e(v)}" ${on?'selected':''}>${e(k)}</option>`;
   let s;
-  window.resetAlerts26=()=>{s={panel:null,code:'',draft:null,index:0,side:'buy',tab:'rules',busy:false,error:'',serial:0};};
-  window.resetAlerts26();
+  const resetPage=()=>{s={panel:null,code:'',draft:null,index:0,side:'buy',tab:'rules',busy:false,error:'',serial:0};};
+  resetPage();
   function choices(){
     const a=[];
     if(s.draft)a.push(['工坊草稿',s.draft]);
@@ -34,7 +34,7 @@
   function body(){
     const p=s.panel;
     if(!p)return `<div class="empty">${e(s.error||'读取订阅…')} ${btn('reload','刷新')}</div>`;
-    const first=ui().state().quotes.find(q=>StockInput.marketCode(q.code));
+    const first=ui().state().quotes.find(q=>RadarUI.StockInput.marketCode(q.code));
     if(s.code==null&&first)s.code=first.code;
     if(!rule().sell)s.side='buy';
     const enabled=p.rows.filter(x=>x.enabled&&!x.blocked).length;
@@ -43,7 +43,7 @@
     <section class="panel d25-pad"><div class="d25-row"><h2>收盘条件提醒</h2><span class="tag">${ui().live()?'联网行情':'演示 · 不发送通知'}</span></div>
     <form id="n26Form" class="d25-row">
       <label>策略快照<select id="n26Rule">${choices().map(([k,x],i)=>option(i,k+' · '+x.name,i===s.index)).join('')}</select></label>
-      <label>已载入股票${StockInput.field(s.code,'已载入股票','alerts')}</label>
+      <label>已载入股票${RadarUI.StockInput.field(s.code,'已载入股票','alerts')}</label>
       <label>提醒方向<select id="n26Side">${(rule().sell?['buy','sell']:['buy']).map(k=>option(k,side(k),k===s.side)).join('')}</select></label>
       <button class="primary" ${s.busy||!first||p.rows.length>=p.limit?'disabled':''}>添加提醒</button>
     </form>
@@ -71,13 +71,13 @@
     }catch(err){if(mem!==s||n!==s.serial)return;s.error=err.message;ui().toast(s.error);}
     s.busy=false;paint();
   }
-  window.alerts26Page=()=>`<div id="alerts26View">${body()}</div>`;
-  window.enterAlerts26=(params={})=>{
-    window.resetAlerts26();
+  const pageHtml=()=>`<div id="alerts26View">${body()}</div>`;
+  const openPage=(params={})=>{
+    resetPage();
     s.draft=params?.strategy||null;s.code=params?.code||null;s.side=params?.side==='sell'?'sell':'buy';
     load();
   };
-  window.receiveAlerts26=msg=>{if(root()&&!s.busy&&msg.state&&!root().contains(document.activeElement))load();};
+  const onMessage=msg=>{if(root()&&!s.busy&&msg.state&&!root().contains(document.activeElement))load();};
   document.addEventListener('input',ev=>{
     if(ev.target.id==='n26Code')s.code=ev.target.value;
   });
@@ -103,5 +103,9 @@
     if(k==='open'||k==='review')ui().navigate('formula26',{strategy:row.rule,side:row.side,code:row.code});
     if(k==='toggle')load('toggleAlert26',{id,enabled:!row.enabled});
     if(k==='remove'&&window.confirm('移除这条提醒？历史触发记录将保留。'))load('removeAlert26',{id});
+  });
+
+  RadarUI.Studio.register('alerts26', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

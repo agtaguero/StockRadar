@@ -1,7 +1,7 @@
 /* Keep the draft separate from the last screen. Comparisons are evaluated by the engine. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('rules21View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('rules21View');
   const esc=t=>ui().esc(t), fmt=(v,n=2)=>ui().fmt(v,n), icon=(k,n=16)=>ui().icon(k,n);
   const option=(value,label,current)=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(label)}</option>`;
   const action=(key,text,cls='link',value='',extra='')=>
@@ -16,12 +16,12 @@
   const operator=op=>esc(operators[op]||op);
   const metric=key=>state.data.metrics.find(m=>m.key===key);
   let state;
-  window.resetRules21=()=>{
+  const resetPage=()=>{
     if(root()){root().inert=false;root().removeAttribute('aria-busy');root().replaceChildren();}
     state={data:null,rule:null,source:'',edited:false,stale:false,pending:false,error:'',
       day:'',pool:'local',codes:'',result:null,request:null,filter:'matched',sort:'change',desc:true};
   };
-  window.resetRules21();
+  resetPage();
 
   function selectRule(key, incoming){
     const s=state, data=s.data;
@@ -245,7 +245,7 @@
         if(s.next&&root()){
           const params=s.next;
           delete s.next;
-          window.enterRules21(params);
+          openPage(params);
         }
       }
     }
@@ -312,8 +312,8 @@
     if(s===state&&mode==='delete'&&!s.result&&root())await screen();
   }
 
-  window.rules21Page=()=>`<div id="rules21View" ${state.pending?'inert aria-busy="true"':''}>${markup()}</div>`;
-  window.enterRules21=async({rule,pool,codes,end}={})=>{
+  const pageHtml=()=>`<div id="rules21View" ${state.pending?'inert aria-busy="true"':''}>${markup()}</div>`;
+  const openPage=async({rule,pool,codes,end}={})=>{
     const s=state;
     if(s.pending){if(rule)s.next={rule,pool,codes,end};return;}
     busy(true);
@@ -335,9 +335,9 @@
     finally{if(s===state)busy(false);}
     if(root()&&(rule||!s.result))await screen();
   };
-  window.receiveRules21=msg=>{
+  const onMessage=msg=>{
     if(!root()||!msg.state||state.pending)return;
-    if(!state.data)window.enterRules21();
+    if(!state.data)openPage();
   };
 
   document.addEventListener('input',e=>{
@@ -375,7 +375,7 @@
     if(!b||s.pending||b.disabled)return;
     const {r21:k,val:v}=b.dataset;
     switch(k){
-      case 'retry':return window.enterRules21();
+      case 'retry':return openPage();
       case 'expand':
         if(s.full&&!valid())return;
         s.full=!s.full;draw();root().querySelector('[data-r21=expand]').focus({preventScroll:true});return;
@@ -400,5 +400,9 @@
       case 'edit26':return ui().navigate('formula26',{rule:copy(s.result.rule)});
       case 'study':return ui().navigate('study22',{rule:copy(s.result.rule),pool:s.request.pool,codes:s.request.codes,end:s.result.day});
     }
+  });
+
+  RadarUI.Studio.register('rules21', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

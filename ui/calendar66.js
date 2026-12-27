@@ -1,7 +1,7 @@
 /* A provisional year is separate from official verification. Confirm only a server-checked draft. */
 (()=>{
   'use strict';
-  const api=()=>window.RadarUI;
+  const api=()=>RadarUI;
   const esc=x=>api().esc(x);
   const notice='手动录入，未经官网核验';
   const names=['元旦','春节','清明节','劳动节','端午节','中秋节','国庆节'];
@@ -112,7 +112,7 @@
         await api().call('confirmCalendar66',{token:pending});
         // Qt can deliver the new calendar before the centre's data has been
         // read. Do one read after confirmation and keep stale controls covered.
-        if(api().here()==='center17')await window.enterCenter17();
+        if(api().here()==='center17')await RadarUI.Studio.pages.center17.enter();
         if(form.isConnected)api().closeModal();
       }catch(ex){fail(ex);}finally{
         form.removeAttribute('aria-busy');
@@ -123,5 +123,5 @@
     form.querySelector('#remove66')?.addEventListener('click',()=>check(true));
     edit();
   }
-  window.Calendar66={summary,open};
+  RadarUI.Calendar66={summary,open};
 })();

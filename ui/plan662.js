@@ -1,7 +1,7 @@
 /* The page sees account aliases, model choices and an ephemeral UI revision only. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, esc=v=>ui().esc(v), call=x=>ui().call('account662',x);
+  const ui=()=>RadarUI, esc=v=>ui().esc(v), call=x=>ui().call('account662',x);
   const format=n=>Number(n||0).toLocaleString('zh-CN');
   const usage=(cls='link')=>`<button type="button" class="${cls}" data-plan-usage>管理用量</button>`;
   const badge=()=>`<span class="plan662-badge">使用 ChatGPT 套餐 ${usage()}</span>`;
@@ -118,5 +118,5 @@
       call({action:'usage'}).catch(err=>ui().toast(err.message));
     }
   });
-  window.Plan662={badge,usage,panel,sync,welcome,handle,read:()=>call({action:'state'})};
+  RadarUI.Plan662={badge,usage,panel,sync,welcome,handle,read:()=>call({action:'state'})};
 })();

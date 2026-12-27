@@ -1,8 +1,8 @@
 /* In-app assistant. Keep the editor mounted during quote ticks and background work.
    Only the explicit preview can set the task scope. No page text, clipboard or chat history. */
 'use strict';
-window.Research662=(root,launcher,{minimize,isolated,context})=>{
-  const ui=window.RadarUI, e=ui.esc;
+RadarUI.Research662=(root,launcher,{minimize,isolated,context})=>{
+  const ui=RadarUI, e=ui.esc;
   const $=id=>root.querySelector('#r662'+id);
   const op=(action,fields={})=>ui.call('agent662',{action,...fields});
   const btn=(k,label,cls='link',extra='')=>`<button type="button" data-r662="${k}" class="${cls}" ${extra}>${label}</button>`;
@@ -66,7 +66,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
   function model(){
     const ready=settings?.ready;
     const line=settings?`<div class="r662-line"><b>${e(settings.providerName)}${ready?' · '+e(settings.model):' · 未启用'}</b>${btn('models','模型设置')}</div>
-      ${ready?`<small>${settings.provider==='chatgpt'?Plan662.badge():settings.cloud?'确认范围后由云端模型选择工具。':'仅使用本机安装的 Ollama 模型。'}</small>`:
+      ${ready?`<small>${settings.provider==='chatgpt'?RadarUI.Plan662.badge():settings.cloud?'确认范围后由云端模型选择工具。':'仅使用本机安装的 Ollama 模型。'}</small>`:
         `<small>${e(settings.reason)}　${btn('connect','连接 ChatGPT')}</small>`}`:
       `<small>正在读取模型设置…</small>`;
     if(line!==modelStamp){$('model').innerHTML=line;modelStamp=line;}
@@ -105,7 +105,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
         `<b>${e(m.providerName)} · ${e(m.model)}</b>
         <small>${e(m.endpoint)}</small>
         <p>最多 ${p.steps} 轮，含汇总和一次可能的引用纠正。${m.cloud?'每轮向上方服务发送问题、覆盖情况、工具规则和已有结果摘要。':'只向已选本机模型发送问题、工具规则和结果摘要。'}</p>
-        ${m.provider==='chatgpt'?Plan662.badge():m.cloud?'<small>按该服务的 API 规则计费。</small>':''}
+        ${m.provider==='chatgpt'?RadarUI.Plan662.badge():m.cloud?'<small>按该服务的 API 规则计费。</small>':''}
         <p>${p.mode==='demo'?'合成示例，无法代表市场。':p.fresh?'更新沪深行情，可向行情服务查询至多七个代码、十八项补充资料。含选中的私人代码时，服务可能获知相应代码。':'仅使用本机已存的公开行情和资料，不向行情源发请求。'}</p>${personalData}`}
       <details><summary>可用工具 · ${p.tools.length} 项</summary><div class="r662-tools">${p.tools.map(t=>`<span>${e(t)}</span>`).join('')}</div></details>
       <small>只读研究。不会修改持仓、启动模拟或执行交易。授权仅本次有效，收起后可在后台继续，三十分钟后停止。</small>
@@ -180,7 +180,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
           <div id="r662items"></div>
           <div id="r662save">${saveView(t)}</div>
           <small id="r662usage"></small>
-          ${t.provider==='chatgpt'?Plan662.badge():''}
+          ${t.provider==='chatgpt'?RadarUI.Plan662.badge():''}
           <small>${running?'收起后继续。停止不能撤回已发送的请求。':'仅本次会话保留。请对照证据核实，模型可能误读资料。'}</small>
         </div>
         <div class="r662-foot">${running?(stopping?'<small>正在安全停止…</small>':
@@ -224,7 +224,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
       ${v?.decision?`<p>最近判断　${e(v.decision)}<br>${v.orders?e(v.orders)+' 笔提议，成交以记录为准。':'本次未提出委托。'}</p>`:''}
       <p>模型自主选股和决定买卖时点，观潮核对行情、资金、交易规则和风险。可查看每次判断依据与期末复盘。</p>
       ${live?`<div class="r662-model"><div class="r662-line"><b>${ready?e(trader.providerName+' · '+trader.model):'独立设置操盘模型'}</b>${btn('trader','模型设置')}</div>
-        ${trader?.provider==='chatgpt'&&ready?Plan662.badge():!ready?btn('useplan','使用 ChatGPT 订阅'):''}</div>`:
+        ${trader?.provider==='chatgpt'&&ready?RadarUI.Plan662.badge():!ready?btn('useplan','使用 ChatGPT 订阅'):''}</div>`:
         '<p class="r662-gap">演示库可查看示例。开展实验请先在主窗口切换到联网行情。</p>'}
       <small>仅模拟，不连接券商。请在专页核对范围后单独授权，运行期间保持观潮开启和联网。</small>
     </div>${confirmPaper?`<div class="r662-stopnote">暂停将取消未成交指令，恢复需重新授权。已发出的请求仍可能计费。</div>

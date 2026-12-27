@@ -1,8 +1,8 @@
 /* First publications are immutable. A refreshed version and its later observations stay distinct. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,warn,status,btn,go,line,tabs,block,empty,select,stats,table,pageTable,register}=Studio;
-  const {head,direct,watch,name,fmt,jobs,apply,stop,progress,preserve}=Work50;
+  const {api,e,n,delta,note,warn,status,btn,go,line,tabs,block,empty,select,stats,table,pageTable,register}=RadarUI.Studio;
+  const {head,direct,watch,name,fmt,jobs,apply,stop,progress,preserve}=RadarUI.Work50;
   const options={short:'短线',swing:'波段',long:'长线'};
   const money=v=>api().hideBalance()?'••••':n(v);
   const pnl=v=>api().hideBalance()?'••••':delta(v,' 元');
@@ -203,7 +203,7 @@
         block('我的组合',mine(),go('wallet','持仓管理')+go('account37','交割单账本'),'w50')+
         block('自选异动',rows(p.moves,'暂无自选收盘记录'),go('star','我的自选'),'w50'))+
       fold(s,'activity','当日操作与完整记录'+note(account?`交割单 ${fmt(a.trades)} 笔 · 持仓手工修改 ${fmt(a.edits.count)} 次`:'全部自选、持仓和交割单'),()=>
-        activity(s,r)+Study59.close(s,r))+
+        activity(s,r)+RadarUI.Study59.close(s,r))+
       fold(s,'market','市场表现与异动'+note(`${fmt(m.totalYi)} 亿成交 · 查看指数与涨跌榜`),()=>
         block(m.trend,body(),status(r.demo?'示例数据':r.coverage.complete?'沪深清单':'局部样本','wait'),'w50')+
         block('市场异动',rows(m[select],'暂无对应样本'),tabs('moves',{liquid:'成交额',leaders:'领涨',laggards:'领跌'},select),'w50'))+
@@ -225,15 +225,15 @@
       ['cashflow','经营现金流 / 亿'],['margin','毛利率'],['debt','资产负债率']];
     const pct=(k,v)=>v==null?'—':k==='cashflow'?n(v/1e8):n(v)+'%';
     const values=metrics.map(([k,label])=>[label,...d.rows.map(r=>pct(k,r[k]))]);
-    const extra=Work50.reportValues(d.rows);
-    values.push(...extra,['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(window.RadarUI.sourceLabel(r.source)||'—'))]);
+    const extra=RadarUI.Work50.reportValues(d.rows);
+    values.push(...extra,['披露日',...d.rows.map(r=>e(r.notice||'—'))],['来源',...d.rows.map(r=>e(RadarUI.sourceLabel(r.source)||'—'))]);
     const terms={roe:'加权 ROE',margin:'毛利率',debt:'资产负债率'};
     const diff=Object.entries(d.delta).map(([k,v])=>terms[k]+' '+(v>0?'+':'')+n(v)+' 个百分点').join('　');
     const label=(x,t)=>x.n?t+' '+x.positive+' / '+x.n+' 期':t+' · 缺资料';
     return `<details class="w50-evidence w50-annual" data-reading50="annual"><summary>三年同期财报　${d.n} / 3 期
       <small>${e(label(d.profit,'归母利润增长'))}　${e(label(d.cash,'经营现金流为正'))}</small></summary>
       <div class="w50-v">${table([extra.length?'报告期':'累计口径',...d.rows.map(r=>r.period)],values)}
-      ${extra.length?Work50.profitContext(d.rows[0])+note('金额为人民币。每股净资产取期末值。收入、利润、每股收益和现金流为年初起累计。悬停查看原数。'):''}
+      ${extra.length?RadarUI.Work50.profitContext(d.rows[0])+note('金额为人民币。每股净资产取期末值。收入、利润、每股收益和现金流为年初起累计。悬停查看原数。'):''}
       ${diff?note('较上年同期　'+diff):''}
       ${note('只比较相同报告期，不计入评分。增长次数按各期披露的同比统计，分母只计有值的期数。缺项用横线表示。')}</div></details>`;
   }
@@ -263,7 +263,7 @@
       </button>`;
     }).join('');
     return `<section class="panel basket65" data-kind="${k}" aria-label="${options[k]}名单">
-      ${head}${Assessment64.badge(s,k)}
+      ${head}${RadarUI.Assessment64.badge(s,k)}
       <div class="w50-picks">${list||empty('暂无符合条件的'+options[k]+'标的。'+emptyText[k])}</div></section>`;
   }
   function locate(s,id,position='start'){
@@ -287,9 +287,9 @@
   }
   function candidate(r,i,day,horizon,report){
     const c=e(r.code),f=r.follow;
-    const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${window.RadarUI.sourceLabel(r.valuationSource)}`:
+    const source=r.reportDay?`财报期 ${r.reportDay} · ${r.notice} 披露 · ${r.reportSource} · ${RadarUI.sourceLabel(r.valuationSource)}`:
       r.seriesDay?`日线截至 ${r.seriesDay} · 连续 ${r.depth} 根 · 未复权`:'按当日收盘快照计算';
-    const observed=f?line(note(f.day+(f.source?' · '+window.RadarUI.sourceLabel(f.source)+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
+    const observed=f?line(note(f.day+(f.source?' · '+RadarUI.sourceLabel(f.source)+' · 后续收盘 '+n(f.price):'')),f.issue?status(f.issue,'wait'):
       `<span>相对入选收盘 ${delta(f.change)}　相对沪深 300 ${delta(f.excess,' 个百分点')}</span>`):'';
     return `<section class="panel w50 w50-candidate" id="ideaCard-${c}" tabindex="-1" aria-label="${e(r.name)}入选依据" data-reading50="idea-${e(day)}-${e(horizon)}-${c}">
       <div class="w50-entry"><span class="w50-rank">${String(i+1).padStart(2,'0')}</span>${name(r)}
@@ -298,8 +298,8 @@
       <div class="w50-chips">${r.points.map(t=>status(t)).join('')}${r.flowWan!=null?status('主力净额 '+n(r.flowWan)+' 万元'):''}</div>
       <div class="w50-thesis"><div><small>下一步观察</small>${e(r.watch)}</div><div><small>主要风险</small>${e(r.risk)}</div></div>
       ${r.flowWan!=null?note([r.flowDay||r.time.slice(0,10),r.flowSource||'',r.bigWan!=null?'大单净额 '+n(r.bigWan)+' 万元':'',r.superWan!=null?'超大单净额 '+n(r.superWan)+' 万元':''].filter(Boolean).join(' · ')):note('当日主力净额待补充')}
-      ${note(source)}${scoring(r)}${Evidence58.evidence(r)}${yearly(r.annual)}${observed}${Evidence58.follow(r,report,horizon)}
-      ${line(note(r.time+' · '+window.RadarUI.sourceLabel(r.source)),btn('ideaBack','回到名单','link',c)+watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
+      ${note(source)}${scoring(r)}${RadarUI.Evidence58.evidence(r)}${yearly(r.annual)}${observed}${RadarUI.Evidence58.follow(r,report,horizon)}
+      ${line(note(r.time+' · '+RadarUI.sourceLabel(r.source)),btn('ideaBack','回到名单','link',c)+watch(c)+btn('ideaPrice','设提醒','link',c,false,'bell')+direct('detail',c,'K 线')+go('profile50','个股资料','btn',{code:c}))}
     </section>`;
   }
   function outcomes(s,g){
@@ -318,7 +318,7 @@
         if(hit.change!=null){complete++;total+=hit.change;if(hit.change>0)win++;}
         if(hit.excess!=null){above++;excess+=hit.excess;}
         return [name(p),n(p.price),n(hit.price),delta(hit.change),delta(hit.benchmark),
-          delta(hit.excess,' 点'),e(hit.issue||(hit.benchmarkIssue?'基准'+hit.benchmarkIssue:window.RadarUI.sourceLabel(hit.source))||'尚无记录')];
+          delta(hit.excess,' 点'),e(hit.issue||(hit.benchmarkIssue?'基准'+hit.benchmarkIssue:RadarUI.sourceLabel(hit.source))||'尚无记录')];
       });
       const all=g.picks.length;
       body=line(note(`${r.day} → ${range.day} · 按实际交易日核对`),status(`可比 ${complete} / ${all} 只`))+
@@ -335,13 +335,13 @@
       go('profile50','对比最新资料','btn',{codes:g.picks.map(p=>p.code)}):'';
     const title=`<h2>${options[k]} · 筛选与跟踪</h2>`+status('观察期 '+m.horizon);
     const criteria=block('',line(title,compare+btn('close65','收起','link'))+
-      Evidence58.market(s)+
+      RadarUI.Evidence58.market(s)+
       note(`${fmt(g.total)} 只达标，入选 ${g.picks.length} 只。评分版本 ${r.method||1} · 满 55 分后取前 5 只。分数用于排序，不代表获利概率。`)+
       currentScope(r)+`<details class="w50-evidence w50-rules" data-reading50="rules-${e(k)}" ${g.picks.length?'':'open'}>
         <summary>筛选条件 · ${e(m.idea)}</summary>${note(m.needs)}${note(m.logic)}</details>`,'','w50');
     return (i>=0?candidate(g.picks[i],i,r.day,k,r):'')+
-      `<div id="ideaGroup-${k}" class="stack" tabindex="-1">${criteria}${Evidence58.auditView(s)}
-      ${g.picks.length?IdeaTape50.content(s):go('market50','查看行情','btn')}
+      `<div id="ideaGroup-${k}" class="stack" tabindex="-1">${criteria}${RadarUI.Evidence58.auditView(s)}
+      ${g.picks.length?RadarUI.IdeaTape50.content(s):go('market50','查看行情','btn')}
       ${outcomes(s,g)}${note('参考变化采用入选收盘价和后续归档收盘价，未计费用、分红和实际成交限制。各次生成的结果均按当时资料保留，补算记录请核对生成日期。')}</div>`;
   }
   function ideas(s){
@@ -394,20 +394,21 @@
       const r=await api().call('review50',x);
       if(s.data?.report?.day!==r.report?.day||s.data?.report?.revision!==r.report?.revision)s.selected65='';
       s.data=r;
-      if(!Evidence58.matches(s))s.audit58=null;
+      if(!RadarUI.Evidence58.matches(s))s.audit58=null;
       s.newer58=false;
       apply(r.badge);
       s.pages={};
-      if(isIdeas)await IdeaTape50.select(s,preload);
+      if(isIdeas)await RadarUI.IdeaTape50.select(s,preload);
     };
     page=register(key,{
+      leave(){if(isIdeas)RadarUI.IdeaTape50.detach();},
       initial:()=>({ideas:isIdeas,open65:{},readers65:{},selected65:'',inspect65:false,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
       async load(s,x){
         s.inspect65=!!(x.horizon&&options[x.horizon]);
         if(s.inspect65)s.horizon=x.horizon;
         s.selected65='';s.recalc65=false;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
-        if(isIdeas)await Assessment64.load(s);
+        if(isIdeas)await RadarUI.Assessment64.load(s);
         else{
           const remembered=api().state().preferences35?.reviewSections65;
           if(Array.isArray(remembered))s.open65=Object.fromEntries(remembered.map(k=>[k,true]));
@@ -426,22 +427,22 @@
       },
       view(s){
         const r=s.data.report;
-        if(isIdeas&&s.panel64)return Assessment64.view(s);
+        if(isIdeas&&s.panel64)return RadarUI.Assessment64.view(s);
         if(s.study)return historical(s);
         return picker(s)+(!r||!r.market.n?block('收盘资料',empty('暂无对应交易日的有效收盘。可先同步行情，也可查看已有日期。',go('market50','查看沪深行情','btn')))+(!s.ideas?activity(s,r):''):
           s.ideas?ideas(s):summary(s));
       },
       async action(s,a,v,el){
-        if(isIdeas&&a.endsWith('64'))return Assessment64.action(s,a,v,locate);
-        if(!isIdeas&&a==='detail59')return Study59.read(s,v);
-        if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return Evidence58.action(s,a,v);
+        if(isIdeas&&a.endsWith('64'))return RadarUI.Assessment64.action(s,a,v,locate);
+        if(!isIdeas&&a==='detail59')return RadarUI.Study59.read(s,v);
+        if(isIdeas&&['audit58','move58','query58','hide58'].includes(a))return RadarUI.Evidence58.action(s,a,v);
         if(a==='new58'){s.audit58=null;s.selected65='';return fetchReport(s);}
         if(a==='ideaJump'||(a==='horizon'&&!s.study)){
           const k=a==='horizon'?v:el.closest('[data-kind]').dataset.kind;
           const same=k===s.horizon&&s.inspect65;
           if(!same){s.audit58=null;s.period='';s.pages.history=0;}
           s.horizon=k;s.inspect65=true;s.selected65=a==='ideaJump'?v:'';
-          if(!same)await IdeaTape50.select(s,true);
+          if(!same)await RadarUI.IdeaTape50.select(s,true);
           locate(s,s.selected65?'ideaCard-'+v:'ideaGroup-'+k);
           return;
         }
@@ -449,7 +450,7 @@
           s.selected65='';
           if(a==='close65'){
             s.inspect65=false;s.audit58=null;
-            IdeaTape50.detach();
+            RadarUI.IdeaTape50.detach();
             locate(s,'ideaHeading-'+s.horizon,'center');
           }else locate(s,`ideaJump-${s.horizon}-${v}`,'center');
           return;
@@ -461,23 +462,23 @@
           return false;
         }
         if(a==='history'||a==='duration'){
-          if(isIdeas)IdeaTape50.detach();
+          if(isIdeas)RadarUI.IdeaTape50.detach();
           const n=a==='duration'?Number(v):s.study?.n||({short:1,swing:20,long:120})[s.horizon];
           const study=s.study={n,result:null};s.pages.history=0;
           if(s.data.report?.demo)return;
           try{
             const reply=await api().call('track50',{n});
             if(!study.settled){study.result=reply.ready;apply(reply.badge);}
-          }catch(err){s.study=null;if(isIdeas)IdeaTape50.select(s);throw err;}
+          }catch(err){s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);throw err;}
           return;
         }
         if(a==='edition'){
           const [day,version]=v.split('|');
           await fetchReport(s,{day,revision:Number(version)});
-          s.study=null;if(isIdeas)IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;
+          s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;
         }
-        if(a==='today'){s.study=null;if(isIdeas)IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;}
-        if(a==='horizon'){s.horizon=v;s.pages.history=0;s.audit58=null;if(isIdeas)IdeaTape50.select(s);return;}
+        if(a==='today'){s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;}
+        if(a==='horizon'){s.horizon=v;s.pages.history=0;s.audit58=null;if(isIdeas)RadarUI.IdeaTape50.select(s);return;}
         if(a==='period'){s.period=v;return;}
         if(a==='moves'){s.mov=v;return;}
         if(a==='segment'){s.segment=v;return;}
@@ -504,10 +505,10 @@
       },
       receive(s,msg,draw,work,root){
         if(!root()||!s.data)return;
-        if(isIdeas&&(msg.progress64||msg.audit64)){Assessment64.receive(s,msg,root,draw);return;}
+        if(isIdeas&&(msg.progress64||msg.audit64)){RadarUI.Assessment64.receive(s,msg,root,draw);return;}
         if(s.panel64)return;
         progress(root,msg);
-        if(isIdeas&&(msg.viewportChanged50||msg.workChanged50==='viewport50'||msg.state))IdeaTape50.update(s);
+        if(isIdeas&&(msg.viewportChanged50||msg.workChanged50==='viewport50'||msg.state))RadarUI.IdeaTape50.update(s);
         if(msg.workChanged50==='track50'){
           if(s.study&&(!msg.past50||s.study.n===msg.past50.n)){
             s.study.result=msg.past50||null;s.study.settled=true;
@@ -520,7 +521,7 @@
         }
         if(!msg.workBadge50||!['wide50','cache50','close50','reports50','studyBars50','expand50',undefined].includes(msg.workChanged50))return;
         if(msg.reportNote50)s.supplementNote=msg.reportNote50;
-        if(isIdeas&&(Evidence58.matches(s)||s.selected65&&msg.workChanged50==='close50'&&!s.recalc65)){
+        if(isIdeas&&(RadarUI.Evidence58.matches(s)||s.selected65&&msg.workChanged50==='close50'&&!s.recalc65)){
           if(msg.workChanged50==='close50'){
             s.newer58=true;
             const host=root().querySelector('.e58-audit')||root().querySelector('.w50-candidate');
@@ -539,7 +540,7 @@
             if(s.seq!==seq||s.busy||!root()||s!==page.state())return;
             if(msg.workChanged50==='close50'){s.recalc65=false;s.newer58=false;}
             s.data=d;s.actionNote=msg.reviewNote50||s.actionNote;
-            if(isIdeas)IdeaTape50.select(s);
+            if(isIdeas)RadarUI.IdeaTape50.select(s);
             preserve(root,draw);
           }catch(err){api().toast(err.message);}
         };

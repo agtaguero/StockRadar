@@ -1,7 +1,7 @@
 /* Opening the page and changing filters only read the active database. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('quality30View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('quality30View');
   const esc=x=>ui().esc(x), tag=(t,c)=>ui().tag(t,c);
   const scopes={all:'自选与持仓',watch:'仅自选',positions:'仅持仓'};
   const kinds={quote:'实时报价',bars:'收盘日线',stock:'个股资金',value:'估值',report:'财报'};
@@ -19,11 +19,11 @@
   const marker=(k,labels=quality)=>`<span class="q30-mark q30-${esc(k)}">${esc(labels[k]||'未知')}</span>`;
   const filters=()=>({query:'',kind:'',status:'',focus:'',page:1});
   let state;
-  window.resetQuality30=()=>{
+  const resetPage=()=>{
     state={data:null,scope:'all',jobScope:'',view:'check',id:null,code:'',check:filters(),log:filters(),
       loading:false,serial:0,busy:false,pending:false,stopping:false,progress:'',note:'',error:'',expanded:false};
   };
-  window.resetQuality30();
+  resetPage();
 
   function controls(s){
     const d=s.data, demo=!ui().live()||d?.demo;
@@ -128,7 +128,7 @@
       const observed=x.observed?'采集 '+esc(x.observed):'';
       return `<div class="q30-item ${focus===x.kind?'q30-focus':''}" data-kind="${esc(x.kind)}">
         <div class="q30-row"><b>${esc(x.label)}</b>${marker(x.status)}<div class="grow"></div>${link}</div>
-        <div class="q30-source">${x.kind==='report'?'报告期 ':''}${esc(x.date||'日期未知')} · ${esc(window.RadarUI.sourceLabel(x.source)||'来源未知')}</div>
+        <div class="q30-source">${x.kind==='report'?'报告期 ':''}${esc(x.date||'日期未知')} · ${esc(RadarUI.sourceLabel(x.source)||'来源未知')}</div>
         ${x.reason?`<p>${esc(x.reason)}</p>`:''}${gaps}
         ${notice||observed?`<small>${[notice,observed].filter(Boolean).join(' · ')}</small>`:''}
       </div>`;
@@ -192,7 +192,7 @@
       <th>数据日期</th><th>来源</th><th>更新说明</th></tr></thead><tbody>
       ${rows.map(x=>`<tr><td>${action('locate',esc(x.code),'link',x.code)}</td>
         <td>${esc(x.label)}</td><td>${marker(x.status,results)}</td>
-        <td>${esc(x.date||'—')}</td><td>${esc(window.RadarUI.sourceLabel(x.source)||'—')}</td><td>${esc(x.reason||'—')}
+        <td>${esc(x.date||'—')}</td><td>${esc(RadarUI.sourceLabel(x.source)||'—')}</td><td>${esc(x.reason||'—')}
           ${x.checked?`<small>处理于 ${esc(x.checked)}</small>`:''}</td>
       </tr>`).join('')}</tbody></table>${pager}`;
     return {count,html};
@@ -282,8 +282,8 @@
       draw();
     }
   }
-  window.quality30Page=()=>`<div id="quality30View">${markup(state)}</div>`;
-  window.enterQuality30=(p={})=>{
+  const pageHtml=()=>`<div id="quality30View">${markup(state)}</div>`;
+  const openPage=(p={})=>{
     const s=state;
     if(Number.isSafeInteger(p.id)&&p.id>0){
       Object.assign(s,{view:'log',log:filters(),id:p.id,data:null});
@@ -294,7 +294,7 @@
     if(p.code)s.expanded=true;
     load(s);
   };
-  window.receiveQuality30=msg=>{
+  const onMessage=msg=>{
     if(!ui().live())return;
     const s=state;
     if(msg.scheduleChanged31&&!msg.refreshDone30&&root()&&!s.pending)load(s);
@@ -321,10 +321,10 @@
         el.firstChild.nodeValue=s.expanded?'收起明细':'查看明细';
         return;
       case 'reload':return load(s);
-      case 'scope':return window.enterQuality30({scope:v});
+      case 'scope':return openPage({scope:v});
       case 'calendar':return ui().navigate('calendar31',{scope:s.scope});
       case 'schedule':return ui().navigate('schedule31');
-      case 'locate':return window.enterQuality30({code:v});
+      case 'locate':return openPage({code:v});
       case 'view':
         if(s.view===v)return;
         s.view=v;return load(s);
@@ -358,5 +358,9 @@
       Object.assign(s[s.view],{[id==='q30Kind'?'kind':'status']:value,page:1,focus:''});
       drawRows();
     }
+  });
+
+  RadarUI.Studio.register('quality30', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

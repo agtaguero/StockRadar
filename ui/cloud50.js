@@ -1,8 +1,8 @@
 /* A model session has a separate, short-lived start ticket. Nothing in this view can reach a broker. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,line,tabs,block,empty,field,toggle,submit,form,stats,table,pageTable,register}=Studio;
-  const {head,name,fmt,icon,pager,preserve}=Work50;
+  const {api,e,n,delta,status,note,warn,btn,go,line,tabs,block,empty,field,toggle,submit,form,stats,table,pageTable,register}=RadarUI.Studio;
+  const {head,name,fmt,icon,pager,preserve}=RadarUI.Work50;
   const stateName={running:'运行中',paused:'已暂停',finished:'已完成',ended:'提前结束'};
   const stateTag=state=>status(stateName[state],state==='paused'?'wait':state==='ended'?'':'good');
   const category={all:'全部',trades:'决策与成交',market:'全市场初选',calls:'云端请求',issues:'异常',reports:'结算'};
@@ -27,7 +27,7 @@
   const chips=items=>`<div class="w50-chips">${items.join('')}</div>`;
   const summaryList=rows=>`<ul class="w50-list">${rows.map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
   const viewNumber=n=>btn('number','判断 #'+n,'link',n);
-  const modelLine=p=>`<div class="c50-address"><b>${e(tagName(p))}</b><span>${e(p.endpoint)}</span>${p.provider==='chatgpt'?Plan662.badge():''}</div>`;
+  const modelLine=p=>`<div class="c50-address"><b>${e(tagName(p))}</b><span>${e(p.endpoint)}</span>${p.provider==='chatgpt'?RadarUI.Plan662.badge():''}</div>`;
   const numbered=(i,title,sub)=>`<div><span>0${i}</span><div><b>${e(title)}</b>${note(sub)}</div></div>`;
   const costs='佣金万分之 2.5，最低 5 元。卖出印花税万分之 5，过户费万分之 0.1，单边滑点万分之 5。';
   const simulation=()=>detail('模拟执行规则与风险',summaryList([
@@ -127,7 +127,7 @@
       (projected?'初选约 ':'已报用量折算约 ')+value(amount)+' 美元';
   }
   function calculator(info,budget,t){
-    if(info?.plan)return budget?'':Plan662.badge();
+    if(info?.plan)return budget?'':RadarUI.Plan662.badge();
     if(!budget&&!t?.reports)return '';
     const rate=info?.rates,daily=budget?.daily||0;
     const i=daily?25000:t.inputTokens,o=daily?600:t.outputTokens;
@@ -221,7 +221,7 @@
   }
   function poolInfo(s){
     const badge=api().state().workBadge50||{},r=badge.poolCheck;
-    const task=Work50.jobs(['checkPool50']);
+    const task=RadarUI.Work50.jobs(['checkPool50']);
     if(badge.progress?.checkPool50)return task;
     const check=btn('checkPool50',r?'重新检查':'联网检查股票池','btn','',false,'refresh');
     if(!r||task)return task+line(note('先看多少只符合初选条件。只查询公开清单和行情，无需密钥。'),check);
@@ -232,7 +232,7 @@
     const reasons=Object.entries(r.excluded).map(([k,v])=>k+' '+fmt(v)+' 只');
     const sources=Object.entries(r.providers).map(([k,v])=>api().sourceLabel(k)+' '+fmt(v)+' 只');
     const counts=`清单 ${fmt(r.listed)} 只，取得报价 ${fmt(r.quoted)} 只。未取得 ${fmt(r.missing)} 只有效报价，其中 ${fmt(r.noTrades)} 只无成交。`;
-    const detailText=note('检查于 '+r.checked+' · '+window.RadarUI.sourceLabel(r.source)+' '+r.directoryDay+' · '+sources.join('、'))+
+    const detailText=note('检查于 '+r.checked+' · '+RadarUI.sourceLabel(r.source)+' '+r.directoryDay+' · '+sources.join('、'))+
       note(counts)+note(reasons.length?'报价中另排除 · '+reasons.join('、'):'已取得的报价均符合检查条件。')+
       note('本次没有请求模型。正式初选会重新核实当天的名录和盘中行情，数量可能变化。');
     let message='';
@@ -273,13 +273,13 @@
     const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
     const lesson=!d.active&&!d.trial?.running?practice(true)+btn('example','看示例周报','btn'):'';
     const check=d.demo?'':`<div id="poolCheck50" aria-live="polite">${poolInfo(s)}</div>`;
-    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+(m.provider==='chatgpt'?Plan662.badge():'')+check+trialState(d)+
+    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+(m.provider==='chatgpt'?RadarUI.Plan662.badge():'')+check+trialState(d)+
       (s.trialNote?note(s.trialNote):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
     const controls=form('preview',`<div class="c50-form" id="schedule50" aria-live="polite">${schedule(s)}</div><div class="sr-grid">${['capital','slots','maxPct','requests'].map(input).join('')}</div>`+
       toggle('strictCoverage','合格股票达到 5,000 只才初选，数量不足时等待 15 分钟再核对',c.strictCoverage===1)+
-      Forms62.fold('model50','提前复查与分批调仓',
+      RadarUI.Forms62.fold('model50','提前复查与分批调仓',
         toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
         toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1),permissions62(c))+
       detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+(m.provider==='chatgpt'?'':input('outputLimit'))}</div>`+
@@ -405,7 +405,7 @@
   function liveLevels(w){
     const list=table(['代码','观察条件','判断时 / 元','最新采样 / 元','采样时间','状态'],w.items.map((r,i)=>[
       go('profile50',r.code,'link',{code:r.code}),e(threshold(r)),n(r.base),n(r.last),
-      e(r.observed?.slice(11)||'—')+(r.source?note(window.RadarUI.sourceLabel(r.source)):''),r.invalid?status('原报价冲突','wait'):
+      e(r.observed?.slice(11)||'—')+(r.source?note(RadarUI.sourceLabel(r.source)):''),r.invalid?status('原报价冲突','wait'):
       w.hits?.[i]?status('等待确认','wait'):r.fresh?status('未达到'):note(w.checks?'缺本次报价':'等待采样')]));
     return block('盘中观察价位',line(note(w.start.slice(11)+' 至 '+w.stop.slice(11)+' · 已采样 '+w.checks+' 次'),viewNumber(w.number))+list+
       note('两笔新报价都满足时提前请求一次判断。抽样可能错过短暂变化，观察价不能直接成交。'),'','w50');
@@ -428,7 +428,7 @@
   }
   function inventory(a){
     const list=table(['股票','股数','含费成本价','估值价','市值 / 元','浮动盈亏','估值时间','来源','状态'],
-      a.positions.map(p=>[name(p),fmt(p.qty),n(p.cost/100/p.qty,3),fen(p.mark),fen(p.mark*p.qty),pnl(p.mark*p.qty-p.cost),e(p.asof),e(window.RadarUI.sourceLabel(p.source)),
+      a.positions.map(p=>[name(p),fmt(p.qty),n(p.cost/100/p.qty,3),fen(p.mark),fen(p.mark*p.qty),pnl(p.mark*p.qty-p.cost),e(p.asof),e(RadarUI.sourceLabel(p.source)),
         a.frozen[p.code]?note(a.frozen[p.code]):p.available!=null?status('可卖 '+fmt(p.available)+' 股',p.available?'good':'wait'):
           status(p.opened.slice(0,10)===a.today.day?'当日买入':'已跨日')]),'当前虚拟账户没有股票');
     const lots=a.positions.flatMap(p=>(p.lots||[]).map(r=>[name(p),e(r.opened),fmt(r.qty),fen(r.cost),
@@ -517,8 +517,8 @@
     return stats([['沪深清单',fmt(scan.listed)],['获取报价',fmt(scan.quoted)],['符合初选',fmt(scan.valid)],
       ['模型已答复',fmt(scan.seen),hint],['完成批次',fmt(scan.index)+' / '+fmt(scan.parts),'含重试请求 '+fmt(scan.attempts)+' 次']])+
       `<progress max="${scan.valid}" value="${scan.seen}" aria-label="已完成的股票数"></progress>`+
-      note(window.RadarUI.sourceLabel(scan.source)+' · '+scan.started+' 至 '+scan.observed+(scan.completed?' · 模型完成于 '+scan.completed:''))+
-      Work50.checkup(scan)+(scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
+      note(RadarUI.sourceLabel(scan.source)+' · '+scan.started+' 至 '+scan.observed+(scan.completed?' · 模型完成于 '+scan.completed:''))+
+      RadarUI.Work50.checkup(scan)+(scan.breadth?note(`初选时的有效样本 · 上涨 ${fmt(scan.breadth.up)} 只，持平 ${fmt(scan.breadth.flat)} 只，下跌 ${fmt(scan.breadth.down)} 只，涨跌中位数 ${n(scan.breadth.medianPct)}%`):'')+
       chips([status('未取到报价 '+fmt(scan.missing)),...exclusions.map(([k,v])=>status(k+' '+fmt(v),'wait')),
         ...Object.entries(scan.providers||{}).map(([k,v])=>status(k+' '+fmt(v)))])+
       note('已答复按通过校验的批次累计。异常请求计入上限，未产生完整结果的批次不计入已答复。')+distribution(scan)+sectors(scan);
@@ -551,7 +551,7 @@
        (rows?viewNumber(x.number):btn('compare','逐股核对','link',x.number)):viewNumber(x.number)]))+note(compareNote)+
       (rows?table(['股票','买入意向','判断前报价','样本时间','收盘价','涨跌幅','来源与确认时间'],
         rows.map(x=>[name(x),status(x.buy?'提出买入':'未选',x.buy?'violet':''),n(x.start),e(x.at),n(x.close),delta(x.rate),
-         x.close?e(window.RadarUI.sourceLabel(x.source))+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
+         x.close?e(RadarUI.sourceLabel(x.source))+note(x.priceTime):note(x.issue||'缺确认收盘')])):'');
   }
   function trail(d,screen=false,a,review=false){
     const k=d.item,t=k.trade,o=k.order;
@@ -562,7 +562,7 @@
     if(k.nextNumber)body+=line(note('查看提前复查'),viewNumber(k.nextNumber));
     if(k.usage)body+=consumption({...k.usage,calls:1});
     if(o)body+=proposal(o);
-    if(t)body+=line(name(t)+status(t.side)+note(window.RadarUI.sourceLabel(t.source)+' · '+t.time))+
+    if(t)body+=line(name(t)+status(t.side)+note(RadarUI.sourceLabel(t.source)+' · '+t.time))+
       stats([['成交股数',fmt(t.qty)],['触发价 / 元',fen(t.quote)],['成交价 / 元',fen(t.price)],['费用 / 元',fen(t.fees)],['已实现盈亏',pnl(t.pnl)]])+
       line(note('原始判断 · '+t.decided+'　决策样本 · '+t.sample+'　报价 '+n(t.proposal)))+text(t.reason)+proof(t.evidence)+
       note('风险 · '+t.risk)+note(`佣金 ${fen(t.commission)} 元 · 印花税 ${fen(t.stamp)} 元 · 过户费 ${fen(t.transfer)} 元 · 滑点 ${fen(t.slippage)} 元`);
@@ -642,7 +642,7 @@
   }
   function paths(s,w){
     if(!w.paths?.length)return '';
-    const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+window.RadarUI.sourceLabel(x.source));
+    const point=x=>delta(x.change)+note(x.time.slice(5,16))+note(fen(x.price)+' 元 · '+RadarUI.sourceLabel(x.source));
     return block('持仓过程与离场时机',
       pageTable(s,'paths',['股票 / 判断','估值高点','估值低点','持仓盈亏 / 元','最佳可卖 / 元','与卖出差额 / 元'],w.paths,x=>[
         name(x)+note(fmt(x.qty)+' 股 · '+x.n+' 次采样')+viewNumber(x.number),point(x.high),point(x.low),
@@ -669,7 +669,7 @@
   }
   function matchedDay(d){
     const s=d.summary,issues=Object.entries(s.issues).map(([k,v])=>k+' '+fmt(v)+' 只');
-    const names=d.batches.flatMap(b=>b.picks.map(p=>[name(p),e(p.at),n(p.start),p.issue?note(p.issue):n(p.close)+note(window.RadarUI.sourceLabel(p.source)),
+    const names=d.batches.flatMap(b=>b.picks.map(p=>[name(p),e(p.at),n(p.start),p.issue?note(p.issue):n(p.close)+note(RadarUI.sourceLabel(p.source)),
         delta(p.rate),delta(b.baseline),p.rate==null||b.baseline==null?'—':points(p.rate-b.baseline),
         btn('number','第 '+b.part+' 批','link',b.number)]));
     const totals=stats([['收盘已核对',fmt(s.matched)+' / '+fmt(s.total)],['入围',fmt(s.selected)+' 只'],
@@ -701,7 +701,7 @@
         (d.notes.length?summaryList(d.notes):'')+(d.comparisonIssue?note('当日累计对照 · '+d.comparisonIssue):'')+note(`盘中首末采样 ${d.first||'—'} 至 ${d.last||'—'} · 期末持仓 ${d.holdings.join('、')||'无'}`)+
         coverage(d.marketReview))).join(''),'','w50');
     const perf=block('累计表现',stats([['已实现 / 元',pnl(r.realized)],['浮动 / 元',pnl(r.floating)],['卖出胜率',percent(r.winRate),`${r.wins} 胜 · ${r.losses} 负 · 共 ${r.exits} 笔`],
-      ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+Trace50.render(s,a),
+      ['费用 / 元',fen(r.fees)],['滑点 / 元',fen(r.slippage)]])+RadarUI.Trace50.render(s,a),
       status('虚拟账户')+status('沪深 300','wait'),'w50');
     const list=a.daily.map(d=>d.choice).filter(Boolean);
     const selection=list.length?block('首轮选股对照',comparison(list),note('意向表现 · 独立于模拟账本'),'w50'):'';
@@ -735,7 +735,7 @@
       (tr?detail('核对委托、费用与收盘报价',impactTrade(tr,false,true)+note(costs)):'')+
       line(note('离线教学 · 下一步可在曲线中定位成交，再点击判断编号。'),
         btn('exampleDay',at===4?'回到第一日':'看下一日','link',(at+1)%5)),select,'w50 c50-example-day');
-    const chart=block('示例收益与回撤',Trace50.render(s,a),status('虚构数据 · 不代表模型表现','wait'),'w50');
+    const chart=block('示例收益与回撤',RadarUI.Trace50.render(s,a),status('虚构数据 · 不代表模型表现','wait'),'w50');
     const daily=block('逐日核账',table(['交易日','操作','当日盈亏 / 元','收盘权益 / 元','浮动盈亏 / 元','操作差额 / 元','依据'],
       a.daily.map((v,i)=>[e(v.day),e(v.rows[0]?.side||'观望'),pnl(v.change),fen(v.equity),pnl(v.floating),pnl(v.delta),viewNumber(i+1)]))+
       note('本周交易费用 '+fen(r.fees)+' 元，滑点 '+fen(r.slippage)+' 元。逐日操作差额的对照是当天不交易，不能相加当成五日收益。')+
@@ -745,7 +745,7 @@
   }
   function content(s){
     const d=s.data;
-    if(s.ownLesson)return PickLesson50.render(s);
+    if(s.ownLesson)return RadarUI.PickLesson50.render(s);
     if(s.example)return example(s);
     if(s.trialPreview)return trialPreview(s.trialPreview);
     if(s.preview)return preview(s);
@@ -755,7 +755,7 @@
     return toolbar(s)+`<div class="stack" id="c50-body">${body}</div>`;
   }
   function reset(s){
-    PickLesson50.clear(s);
+    RadarUI.PickLesson50.clear(s);
     s.archives=s.creating=s.confirm=false;
     s.trace=null;s.example=null;s.study=null;
     s.trialPreview=s.readyBatch=null;s.trialNote='';
@@ -771,7 +771,7 @@
   const cloud=register('cloud50',{
     initial:()=>({draft:{}}),
     leave(s){
-      PickLesson50.clear(s);
+      RadarUI.PickLesson50.clear(s);
       discard(s.preview).catch(()=>{});
       s.preview=null;
     },
@@ -796,12 +796,12 @@
         if(target)main.scrollTop+=target.getBoundingClientRect().top-main.getBoundingClientRect().top-12;
       });
       if(a==='checkPool50'||a==='stop50'&&v==='checkPool50'){
-        if(a==='stop50')await Work50.stop(v);
-        else Work50.apply(await api().call('checkPool50',{batch:Number(s.draft.batch??d.defaults.batch)}));
+        if(a==='stop50')await RadarUI.Work50.stop(v);
+        else RadarUI.Work50.apply(await api().call('checkPool50',{batch:Number(s.draft.batch??d.defaults.batch)}));
         paintPool(s);
         return false;
       }
-      if(a.startsWith('lesson'))return PickLesson50.action(s,a,v,cloud);
+      if(a.startsWith('lesson'))return RadarUI.PickLesson50.action(s,a,v,cloud);
       if(a==='example'){
         s.example=await api().call('exampleReport50');s.exampleDay=1;
         s.previousY=document.getElementById('main').scrollTop;
@@ -963,8 +963,8 @@
         if(root())expirePreview(root());
       }
       if(msg.workBadge50)paintPool(s);
-      if(msg.workProgress50?.checkPool50)Work50.progress(root,msg);
-      if(msg.cloudReset50)PickLesson50.clear(s);
+      if(msg.workProgress50?.checkPool50)RadarUI.Work50.progress(root,msg);
+      if(msg.cloudReset50)RadarUI.PickLesson50.clear(s);
       if(s.ownLesson)return;
       if(msg.cloudReset50&&root()&&s.data){
         clearTimeout(s.debounce);
@@ -1003,8 +1003,8 @@
       s.debounce=setTimeout(update,150);
     }
   });
-  Trace50.connect(cloud.state);
-  PickLesson50.connect(cloud.state);
+  RadarUI.Trace50.connect(cloud.state);
+  RadarUI.PickLesson50.connect(cloud.state);
   document.addEventListener('invalid',ev=>{
     const section=ev.target.closest('#cloud50View details');
     if(section)section.open=true;
@@ -1019,7 +1019,7 @@
       if(el.name==='capital')document.getElementById('capital50').textContent=el.value?fmt(Number(el.value)):'—';
     }
     if(['strictCoverage','priceReview','liveFlow','rebalance'].includes(el.name))s.draft[el.name]=el.checked?1:0;
-    if(['priceReview','rebalance'].includes(el.name))Forms62.describe('model50',permissions62({...s.data.defaults,...s.draft}));
+    if(['priceReview','rebalance'].includes(el.name))RadarUI.Forms62.describe('model50',permissions62({...s.data.defaults,...s.draft}));
     if(['requests','batch','strictCoverage'].includes(el.name))paintPool(s);
     if(el.name==='full'){
       s.draft.full=el.checked;

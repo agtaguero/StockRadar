@@ -1,7 +1,7 @@
 /* Local, text-only help. Page jumps resolve against the application's route list. */
 (() => {
   'use strict';
-  const {api,e,register}=Studio;
+  const {api,e,register}=RadarUI.Studio;
   const byId=id=>document.getElementById(id);
   let chapters;
   async function read(){
@@ -155,7 +155,7 @@
     }catch(error){api().toast(error.message);}
   }
   document.addEventListener('keydown',ev=>{
-    if(ev.defaultPrevented||ev.isComposing||!window.RadarUI?.state())return;
+    if(ev.defaultPrevented||ev.isComposing||!RadarUI?.state())return;
     if(ev.key==='F1'&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){
       ev.preventDefault();
       if(!ev.repeat)help();

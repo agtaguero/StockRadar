@@ -1,8 +1,8 @@
 /* Local multi-factor builder. Only an immutable revision can run or be followed. */
 (() => {
   'use strict';
-  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,table,empty,delta,register,pageTable}=Studio;
-  const R=Research52,F=Factors53,call=(op,x={})=>api().call(op,x);
+  const {api,e,n,note,warn,status,line,block,field,select,toggle,btn,go,tabs,table,empty,delta,register,pageTable}=RadarUI.Studio;
+  const R=RadarUI.Research52,F=RadarUI.Factors53,call=(op,x={})=>api().call(op,x);
   const titles={name:'名称',horizon:'周期',pool:'股票范围',industryName:'行业',cutoff:'每日截止',status:'证券状态',factors:'评分因子',filters:'入选条件',exits:'退出条件',entryLogic:'入选逻辑',exitLogic:'退出逻辑',custom:'定制因子',rotate:'调仓日退出落选股',costs:'费用参数',
     minScore:'最低分',minCoverage:'最低有效权重 %',limit:'入选名额',maxPositions:'最多持仓',maxWeight:'单股上限 %',industryCap:'同行上限 %',rebalance:'调仓间隔（交易日）',hold:'最多持有（交易日）',capital:'虚拟资金（元）',stopLoss:'止损 %',takeProfit:'止盈 %'};
   const fees={commissionBps:'佣金（基点）',minCommission:'最低佣金（元）',stampBps:'印花税（基点）',transferBps:'过户费（基点）',slippageBps:'滑点（基点）'};
@@ -74,12 +74,12 @@
     return block('我的策略',general+textBox(s)+`<div class="s54-unapplied">${s.textPending?warn('文字尚未应用。请转换并核对，或放弃文字草稿。'):''}</div>`,
       line(btn('import54','导入')+btn('export54','导出','btn','',!selected(s))))+
       `<div class="s54-split">${block('哪些条件更重要？',
-        Forms62.fold('weights54','编辑因子、权重和最低分',
+        RadarUI.Forms62.fold('weights54','编辑因子、权重和最低分',
         note('分数按同日排名和权重合计。勾选「必需」后，缺少这项的股票不能入选。')+
         pin(s,'factors','添加因子')+formulas(s)+controls(s,'minScore minCoverage limit'),weights62(s)),
         `<span id="weight54">${weight(s)}</span>`)}
       ${block('什么时候买卖？',
-        Forms62.fold('rules54','编辑买卖条件、风控和费用',
+        RadarUI.Forms62.fold('rules54','编辑买卖条件、风控和费用',
         field('industryName','行业全名（留空不限）',d.industryName,'text','maxlength="32"')+
         gate('filters','entryLogic','入选条件')+gate('exits','exitLogic','退出条件')+
         controls(s,'stopLoss takeProfit')+note('填 0 关闭。收盘触发后，下一交易日开盘尝试成交。跳空、跌停等可能导致更大损失。')+
@@ -112,7 +112,7 @@
         btn('launch54','选股','btn','custom',!!d.active)+btn('launch54','历史验证','primary','validate',!!d.active))+
         R.progress(s,t),go('coverage52','数据体检','link',{pool:v.spec.pool})):
       empty('先保存当前策略。选股、验证、提醒和模拟都使用已保存的固定版本。',btn('tab54','编辑策略','btn','edit'));
-    const result=r&&v&&r.identity.id===v.id?(t==='custom'?F.results(s):Ledger54.run(r)):'';
+    const result=r&&v&&r.identity.id===v.id?(t==='custom'?F.results(s):RadarUI.Ledger54.run(r)):'';
     return controls+result+followView(s);
   }
   function describe(s,key,v){
@@ -126,7 +126,7 @@
     if(v===0)return '0';
     return Object.hasOwn(logic,v)?logic[v]:v||'—';
   }
-  window.strategyText54=(spec,fields,pools)=>{
+  RadarUI.strategyText54=(spec,fields,pools)=>{
     const context={library:{catalog:{fields},pools},draft:spec};
     return Object.entries(titles).map(([key,label])=>[label,describe(context,key,spec[key])]);
   };
@@ -140,7 +140,7 @@
       pageTable(s,'runs',['版本','范围与口径','区间','收益','回撤','成交','账本'],s.log.runs,a=>[
         e(a.name)+' v'+a.version+note((a.kind==='paper'?'虚拟跟踪':'历史验证')+' #'+a.id),e(a.scope)+note(s.library.bases[a.basis]),e(a.first)+note('至 '+a.last),
         delta(a.metrics.returnPct),n(a.metrics.maxDrawdown)+'%',a.metrics.filled,btn('openRun54','打开','link',a.id)],'完成验证后，记录保存在当前资料库。',6));
-    return (s.past?Ledger54.run(s.past)+line(btn('closeRun54','收起记录')):'')+table1+list+followView(s);
+    return (s.past?RadarUI.Ledger54.run(s.past)+line(btn('closeRun54','收起记录')):'')+table1+list+followView(s);
   }
   function view(s){
     return line(tabs('tab54',{edit:'编辑策略',run:'选股与验证',history:'版本与记录'},s.tab),go('factor53','返回内置方案'))+
@@ -180,8 +180,8 @@
       for(const k of parts){if(!Object.hasOwn(p,k))return;p=p[k];}
       if(!Object.hasOwn(p,last)||p[last]===x)return;
       p[last]=x;s.dirty=true;
-      Forms62.describe('weights54',weights62(s));
-      Forms62.describe('rules54',rules62(s));
+      RadarUI.Forms62.describe('weights54',weights62(s));
+      RadarUI.Forms62.describe('rules54',rules62(s));
       const badge=document.getElementById('weight54');if(badge)badge.innerHTML=weight(s);
       const dirty=document.getElementById('dirty54');if(dirty)dirty.innerHTML=mark(s);
     }

@@ -1,7 +1,7 @@
 /* Inspect local account marks without asking the model or refetching its evidence on hover. */
 (() => {
   'use strict';
-  const {e,n,btn,table,note,empty,delta}=Studio;
+  const {e,n,btn,table,note,empty,delta}=RadarUI.Studio;
   const cash=v=>v==null?'—':n(v/100);
   const fmt=v=>v==null?'—':n(v,4).replace(/(\.\d\d)00$/,'$1').replace(/(\.\d\d\d)0$/,'$1')+'%';
   const day=r=>r.time.slice(0,10);
@@ -221,5 +221,5 @@
     if(target!=null)paint(t,target,true);
     if(k==='latest')t.selected=null;
   });
-  window.Trace50={render,connect:get=>{getState=get;}};
+  RadarUI.Trace50={render,connect:get=>{getState=get;}};
 })();

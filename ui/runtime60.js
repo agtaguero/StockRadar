@@ -1,7 +1,7 @@
 /* Refresh only the small, visible status area. Never poll a password or redo a preview. */
 (() => {
   'use strict';
-  const {api,e,n,btn,go,tabs,block,status,note,warn,empty,line,select,form,toggle,field,submit,table,register}=Studio;
+  const {api,e,n,btn,go,tabs,block,status,note,warn,empty,line,select,form,toggle,field,submit,table,register}=RadarUI.Studio;
   const call=(op,x={})=>api().call(op,x);
   const title={tasks:'运行状态',sync:'选择性同步'};
   const kind={diff:'有差异',add:'可新增',conflict:'有冲突',same:'相同',selected:'已勾选',all:'全部'};
@@ -79,8 +79,8 @@
     if(!item)return '';
     const fields=t=>{
       if(!t)return [];
-      if(item.group==='strategies')return window.strategyText54(t,item.fields,item.pools);
-      if(item.group==='layout')return Workspace51.describeLayout(t);
+      if(item.group==='strategies')return RadarUI.strategyText54(t,item.fields,item.pools);
+      if(item.group==='layout')return RadarUI.Workspace51.describeLayout(t);
       if(item.group==='positions')return [['数量（股）',t.qty],['每股成本（元）',t.cost]];
       return [['分组',t.group],['备注',Object.hasOwn(t,'note')?(t.note||'（空白）'):'本机备注保留']];
     };
@@ -187,7 +187,7 @@
         if(v===s.tab)return false;
         reset(s);s.tab=v;s.done=null;s.export={watch:true};await load(s);start();return;
       }
-      if(a==='agent662'){window.Guide51.research();return false;}
+      if(a==='agent662'){RadarUI.Guide51.research();return false;}
       if(a==='reload60')return load(s);
       if(a==='more60'){s.full=!s.full;return;}
       if(a==='cancel60'){s.ask=null;return load(s);}

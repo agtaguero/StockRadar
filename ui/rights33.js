@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,note,btn,go,form,field,line,block,status,submit,pageTable,register,delta,stats,table}=Studio;
+  const {api,e,n,note,btn,go,form,field,line,block,status,submit,pageTable,register,delta,stats,table}=RadarUI.Studio;
   const modes={off:'原始口径',known:'当时已知',published:'按公告重建'};
   const dateFields={notice:'实施公告日',register:'股权登记日',ex:'除权除息日',paid:'现金到账日',listed:'送转可卖日'};
   const amounts={cash:'派息（税前元）',bonus:'送股（股）',transfer:'转增（股）'};
@@ -59,9 +59,9 @@
       s.edit=s.pending=s.show=null;s.pages={};
     }
   });
-  window.rightsDisplay={
+  RadarUI.rightsDisplay={
     modes,
-    picker:p=>line(Studio.select('rights','公司行动',modes,p.rights||'off'),btnLink())+
+    picker:p=>line(RadarUI.Studio.select('rights','公司行动',modes,p.rights||'off'),btnLink())+
       note(p.rights==='published'?'事后研究 · 允许使用补录或更正的分红方案。':p.rights==='known'?'按除权日 09:25 前已采集的方案复权，成交使用原价。':'沿用不复权历史口径，不计分红和送转。'),
     report(r){
       const z=r.run.rights;
@@ -75,7 +75,7 @@
       ])+table(['除权日 / 代码','登记股数','参考价','派息 / 到账','新增 / 可卖','调整成本','止盈止损基价'],
         z.events.map(a=>[e(a.ex)+note(a.code),n(a.qty,0),n(a.reference)+note(a.stale?'沿用旧估值':'原价 '+n(a.prior)),n(a.amount)+note(a.paid||'—'),n(a.added,0)+note(a.listed||'—'),n(a.unitCost,4),n(a.basis)]),
         '没有在登记日持有已纳入方案的证券。')+
-        (z.policy==='published'?Studio.warn('本页含事后补录方案，只作重建对照。'):'')+
+        (z.policy==='published'?RadarUI.Studio.warn('本页含事后补录方案，只作重建对照。'):'')+
         `<details><summary>采用 ${z.schemes.length} 个方案，未纳入 ${z.skipped.length} 个版本</summary>${table(['代码','除权日','公告日','入库时间','版本 / 来源','处理'],[...z.schemes,...z.skipped].map(a=>[e(a.code),e(a.ex),e(a.notice),e(a.seen),e(a.version)+' · '+e(a.source),e(a.reason||'采用')]))}</details>`+
         note('派息按税前估算，到账前计入应收。送转不足 1 股的部分舍去，新增股份未解冻时整笔退出顺延。止盈止损基价最低按 0.01 元，实际单位成本单列。'),go('rights33','管理方案'));
     }

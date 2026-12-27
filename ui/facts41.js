@@ -1,7 +1,7 @@
 /* Security history, selected by public and machine-visible time. */
 (()=>{
   'use strict';
-  const {api,e,n,note,warn,status,btn,go,tabs,line,block,field,select,form,toggle,submit,stats,pageTable,register,values}=Studio;
+  const {api,e,n,note,warn,status,btn,go,tabs,line,block,field,select,form,toggle,submit,stats,pageTable,register,values}=RadarUI.Studio;
   const scopes={watch:'当前自选',positions:'当前手工持仓',local:'本地股票',archive:'已有档案'};
   const methods={known:'当时已知',published:'事后重建'};
   const labels={look:'按日核查',input:'补充档案'};

@@ -1,8 +1,9 @@
 'use strict';
 
 (() => {
+  const {icon}=RadarUI;
   const $ = id => document.getElementById(id);
-  const api = () => window.RadarUI;
+  const api = () => RadarUI;
   const megabytes = bytes => (bytes / 1048576).toFixed(1) + ' MB';
   const button = (action, label, cls = 'btn') =>
     `<button type="button" class="${cls}" data-update46="${action}">${label}</button>`;
@@ -173,5 +174,5 @@
   document.addEventListener('change', ev => {
     if (ev.target.id === 'auto46') act('auto');
   });
-  window.updates46 = {receive, sidebar, open: () => act('open')};
+  RadarUI.updates46 = {receive, sidebar, open: () => act('open')};
 })();

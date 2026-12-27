@@ -1,10 +1,10 @@
 (() => {
   'use strict';
   let data, serial=0, scope='watch', limit=150;
-  const at=()=>window.RadarUI.here()==='center17';
-  window.resetCenter17=()=>{serial++;data=null;scope='watch';limit=150;};
-  window.enterCenter17=async()=>{
-    const {call,toast,render,state}=window.RadarUI;
+  const at=()=>RadarUI.here()==='center17';
+  const resetPage=()=>{serial++;data=null;scope='watch';limit=150;};
+  const openPage=async()=>{
+    const {call,toast,render,state}=RadarUI;
     const id=++serial;
     try {
       const result=await call('center17');
@@ -14,7 +14,7 @@
       render();
     } catch (e) { toast(e.message); }
   };
-  window.receiveCenter17=msg=>{
+  const onMessage=msg=>{
     if (!at()) return;
     if ('centerProgress' in msg) {
       const target=document.getElementById('c17progress');
@@ -22,11 +22,11 @@
     } else if(msg.centerReady || msg.state || (msg.jobs && msg.jobs.join()!==data?.jobs?.join())) {
       // Calendar confirmation refreshes the centre before dismissing the form.
       if(msg.centerReady&&msg.state&&document.querySelector('#dates66[aria-busy]'))return;
-      window.enterCenter17();
+      openPage();
     }
   };
-  window.center17Page=()=>{
-    const {esc,fmt,btn,icon,tag,live,state}=window.RadarUI;
+  const pageHtml=()=>{
+    const {esc,fmt,btn,icon,tag,live,state}=RadarUI;
     if(!data)return '<section class="panel empty">正在统计本地日线…</section>';
     const d=data, online=live(), busy=k=>state().jobs.includes(k);
     const button=(id,t,style='btn',pic='',disabled=false)=>`<button class="${style}" data-c17="${id}" ${disabled?'disabled':''}>${pic?icon(pic,16):''}${t}</button>`;
@@ -60,7 +60,7 @@
       <section class="panel c17rows">
       <div class="line"><div>交易日历　${esc(d.calendar.coverage)}<small>${esc(d.calendar.label)} · 下一交易日 ${esc(d.calendar.next)}${d.calendar.nextManual?'（手动）':d.calendar.nextVerified?'':'（推算）'}</small></div>${button('calendar17',busy('calendar17')?'核验中…':'核验后续年度','btn','refresh',!online||busy('calendar17'))}</div>
       ${online && d.calendar.notice?'<p class="help notice66">'+esc(d.calendar.notice)+'</p>':''}
-      ${online?Calendar66.summary(d.manualCalendar,busy('calendar17')||busy('calendarAuto')):''}
+      ${online?RadarUI.Calendar66.summary(d.manualCalendar,busy('calendar17')||busy('calendarAuto')):''}
       ${online&&(units.quotes||units.bars||units.provisional||units.skipped)?`<details class="pad" id="quantityFix50">
          <summary>科创板成交量核对 · ${esc(units.time)}</summary>
          <p>升级时已按股修正腾讯证券的 ${fmt(units.quotes,0)} 条行情、${fmt(units.bars,0)} 条确认日线和 ${fmt(units.provisional,0)} 条未收盘日线。</p>
@@ -77,14 +77,14 @@
   });
   document.addEventListener('click',async e=>{
     const year=e.target.closest('[data-year66]')?.dataset.year66;
-    if(year&&data&&at())return Calendar66.open(data.manualCalendar?.choices.find(r=>r.year===Number(year)));
+    if(year&&data&&at())return RadarUI.Calendar66.open(data.manualCalendar?.choices.find(r=>r.year===Number(year)));
     const target=e.target.closest('[data-c17]');
     if(!target||!data||!at())return;
     const key=target.dataset.c17;
-    if(key==='quality44')return window.RadarUI.navigate('focus34',{tab:'quality'});
-    const {call,toast,modal,closeModal}=window.RadarUI;
+    if(key==='quality44')return RadarUI.navigate('focus34',{tab:'quality'});
+    const {call,toast,modal,closeModal}=RadarUI;
     let op=key,arg={};
-    if(key==='reload')return window.enterCenter17();
+    if(key==='reload')return openPage();
     if(key==='auto17'||key==='east17'){
       op='toggle17';arg={key,enabled:key==='auto17'?!data.auto:!data.sources[2].enabled};
     }
@@ -99,7 +99,11 @@
     }
     if(key==='history17')arg={scope,limit};
     target.disabled=true;
-    try {await call(op,arg);await window.enterCenter17();}
+    try {await call(op,arg);await openPage();}
     catch(err){toast(err.message);} finally {target.disabled=false;}
+  });
+
+  RadarUI.Studio.register('center17', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();

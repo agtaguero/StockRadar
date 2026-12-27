@@ -10,12 +10,12 @@
   let current;
 
   function zone(s) {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     return isNumber(s.zoneLow) && isNumber(s.zoneHigh) ? `${fmt(s.zoneLow)} – ${fmt(s.zoneHigh)}` : '—';
   }
 
   function catalogue(data) {
-    const { esc, fmt, icon, live } = window.RadarUI;
+    const { esc, fmt, icon, live } = RadarUI;
     const { style, strategy } = data.filters;
     const groups = styles.map(name => {
       const members = data.catalog.filter(s => s.style === name);
@@ -44,7 +44,7 @@
   }
 
   function filters(data) {
-    const { esc, icon } = window.RadarUI;
+    const { esc, icon } = RadarUI;
     const f = data.filters;
     const options = ['', ...Object.keys(tones)].map(status =>
       `<option value="${status}" ${f.status === status ? 'selected' : ''}>${status || '全部状态'}</option>`
@@ -63,7 +63,7 @@
   }
 
   function signalRow(s, i) {
-    const { esc, fmt, pct, tag, icon, star } = window.RadarUI;
+    const { esc, fmt, pct, tag, icon, star } = RadarUI;
     const change = s.change > 0 ? 'up' : s.change < 0 ? 'dn' : 'dim';
     const risk = s.risk === '高' ? 'up' : s.risk === '中' ? 'gold' : 'dim';
     const why = esc(s.missing || s.reasons?.[0] || s.trigger || '—');
@@ -87,7 +87,7 @@
   }
 
   function table(data) {
-    const { btn, esc, icon, live } = window.RadarUI;
+    const { btn, esc, icon, live } = RadarUI;
     if (!data.rows.length) {
       if (data.busy) return `<div class="empty" role="status">${icon('refresh', 18)} 正在计算本地信号…</div>`;
       const f = data.filters;
@@ -111,7 +111,7 @@
   }
 
   function pager(data) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     const f = data.filters, count = Math.max(1, data.pages);
     const selected = data.catalog.find(s => s.strategy === f.strategy);
     const note = selected ?
@@ -127,8 +127,8 @@
     </div>`;
   }
 
-  window.picksPage = data => {
-    const { esc, btn } = window.RadarUI;
+  RadarUI.picksPage = data => {
+    const { esc, btn } = RadarUI;
     current = data;
     if (!data) return '<div class="panel empty" role="status">正在读取本地策略信号…</div>';
     if (data.error) return `<div class="panel empty" role="alert">${esc(data.error)}${btn('recalc15', '重试', 'link', 'refresh')}</div>`;
@@ -139,7 +139,7 @@
   };
 
   function priceMap(s) {
-    const { fmt, esc } = window.RadarUI;
+    const { fmt, esc } = RadarUI;
     const ticks = [
       ['stop', '失效参考', s.stop], ['support', '支撑', s.support],
       ['price', '信号价', s.price], ['resistance', '压力', s.resistance]
@@ -170,7 +170,7 @@
   }
 
   function breakdown(s) {
-    const { esc, fmt, pct } = window.RadarUI;
+    const { esc, fmt, pct } = RadarUI;
     const scores = dimensions.map(key => {
       const value = s.parts?.[key], weight = s.weights?.[key];
       const title = isNumber(value) && isNumber(weight) && s.coverage > 0 ?
@@ -193,7 +193,7 @@
   }
 
   function evidenceBody(s, archived) {
-    const { esc, fmt, tag, btn, icon } = window.RadarUI;
+    const { esc, fmt, tag, btn, icon } = RadarUI;
     const riskTone = s.risk === '高' ? 'bad' : s.risk === '中' ? 'wait' : 'p15-watch';
     const list = (items, fallback) => (items?.length ? items : [fallback]).map(text => `<li>${esc(text)}</li>`).join('');
     const admission = s.picked ? '已入选' : s.status === '条件满足' ?
@@ -224,7 +224,7 @@
   }
 
   function comparison(rows, active) {
-    const { esc, fmt } = window.RadarUI;
+    const { esc, fmt } = RadarUI;
     return `<h3>同股策略对照</h3><small>显示该股全部策略，不受列表筛选影响</small>` +
       styles.map(style => {
         const group = rows.filter(s => s.style === style);
@@ -238,7 +238,7 @@
 
   // 归档详情仅读取传入的历史快照。实时对照也必须来自同一批本地评分。
   async function showEvidence(signal, day, archived) {
-    const { esc, fmt, icon, call } = window.RadarUI;
+    const { esc, fmt, icon, call } = RadarUI;
     const dialog = document.createElement('dialog');
     dialog.className = 'modal p15-dialog' + (archived ? ' p15-archived' : '');
     dialog.setAttribute('aria-labelledby', 'p15-title');
@@ -291,14 +291,14 @@
       side.textContent = '无法读取同股策略。' + error.message;
     }
   }
-  window.showPickEvidence = (signal, day) => showEvidence(signal, day, true);
+  RadarUI.showPickEvidence = (signal, day) => showEvidence(signal, day, true);
 
   function apply(changes = {}) {
     const form = document.getElementById('p15-filters');
     if (!form.reportValidity()) return;
     const { status, code, minScore } = form.elements;
     const params = {...current.filters, page: 1, status: status.value, code: code.value.trim(), minScore: Number(minScore.value), ...changes};
-    window.RadarUI.loadPicks(params);
+    RadarUI.loadPicks(params);
   }
 
   document.addEventListener('submit', e => {
@@ -335,9 +335,9 @@
         return apply({style: item.style, strategy: value, ...(!item.picked && f.picked ? {picked: ''} : {})});
       }
       case 'scope': return apply({picked: value, ...(value && f.status !== '条件满足' ? {status: ''} : {})});
-      case 'reset': return window.RadarUI.loadPicks({picked: '1', page: 1});
-      case 'stock': return window.RadarUI.loadPicks({code: f.code, picked: '', page: 1});
-      case 'expand': return window.RadarUI.loadPicks({style: f.style, strategy: f.strategy, picked: '', page: 1});
+      case 'reset': return RadarUI.loadPicks({picked: '1', page: 1});
+      case 'stock': return RadarUI.loadPicks({code: f.code, picked: '', page: 1});
+      case 'expand': return RadarUI.loadPicks({style: f.style, strategy: f.strategy, picked: '', page: 1});
       case 'prev': return apply({page: f.page - 1});
       case 'next': return apply({page: f.page + 1});
       default: {

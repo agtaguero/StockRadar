@@ -1,7 +1,7 @@
 /* Durable desktop-independent collector. The only editor now lives in schedule31. */
 (()=>{
   'use strict';
-  const {api,e,n,note,warn,status,btn,go,tabs,line,block,select,stats,pageTable,register}=Studio;
+  const {api,e,n,note,warn,status,btn,go,tabs,line,block,select,stats,pageTable,register}=RadarUI.Studio;
   const choices={all:'自选与手工持仓',watch:'只看自选',positions:'只看手工持仓'};
   const states={pending:'待获取',ok:'完成',missing:'缺项',failed:'失败'};
   function journal(s){

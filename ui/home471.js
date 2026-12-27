@@ -1,7 +1,7 @@
 /* The two overview cards keep their input nodes through quote updates.
    Queries and unsaved drafts live only as long as this overview. */
 'use strict';
-window.makeHomeCards471 = function(deps) {
+RadarUI.makeHomeCards471 = function(deps) {
   const {state, stocks, quote, icon, esc, alertList, balance, editor, toast, call, update} = deps;
   const normal = s => String(s ?? '').normalize('NFKC').trim().toUpperCase();
   const records = new WeakMap();
@@ -48,7 +48,7 @@ window.makeHomeCards471 = function(deps) {
           const d=await call('market50',{term:s.term});
           if(key!==s.key||!s.root.isConnected||state().mode!==data.mode)return;
           s.more=d.rows.filter(r=>!quote(r.code)&&(
-            r.price&&!r.preview&&r.quality!=='报价冲突'||!rule(s.op)&&StockInput.marketCode(r.code)
+            r.price&&!r.preview&&r.quality!=='报价冲突'||!rule(s.op)&&RadarUI.StockInput.marketCode(r.code)
           )).slice(0,4);
           draw(s);
         }catch{/* Keep the immediate local matches available if the market cache is busy. */}
@@ -68,7 +68,7 @@ window.makeHomeCards471 = function(deps) {
     }) : base;
     // Make a matching holding editable even if many other names start the same way.
     const preferred = !term || rule(op) ? [] : rows.map(p=>identity(p.code)).filter(Boolean).slice(0,4);
-    const candidates = term ? [...new Set([...preferred,...StockInput.find(stocks(),term,null,4)])] : [];
+    const candidates = term ? [...new Set([...preferred,...RadarUI.StockInput.find(stocks(),term,null,4)])] : [];
     for(const q of cached(s,data,candidates.length<3)){
       if(!quote(q.code)&&!candidates.some(item=>q.code===item.code))candidates.push(q);
     }
@@ -89,7 +89,7 @@ window.makeHomeCards471 = function(deps) {
     const paging = rule(op) && pages>1 ? `<span class="home-pages">
       <button type="button" data-home-step="-1" ${s.page?'':'disabled'}>上一页</button>
       ${s.page+1}/${pages}<button type="button" data-home-step="1" ${s.page+1<pages?'':'disabled'}>下一页</button></span>` : '';
-    const load = data.mode==='live' && StockInput.marketCode(term) && !quote(term)&&!s.codes.includes(term);
+    const load = data.mode==='live' && RadarUI.StockInput.marketCode(term) && !quote(term)&&!s.codes.includes(term);
     const manual = load&&!rule(op)?`　<button class="link" data-a="position" data-v="${term}">先记持仓</button>`:'';
     const hint = load ? `<button class="link" data-a="load" data-v="${term}">联网查询 ${term}</button>${manual}`
       : !stocks().length&&!data.workBadge50?.scope?.count&&!choices ? (!rule(op)&&data.mode==='live'?'可输入沪深六位代码先记持仓':'请先在沪深行情更新股票')

@@ -1,8 +1,8 @@
 /* Section failures are local. Keep the lookup field and the selected tab alive during downloads. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=Studio;
-  const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=Work50;
+  const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=RadarUI.Studio;
+  const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=RadarUI.Work50;
   const categories={trend:'走势与盘口',brief:'研究摘要',report:'财务估值',funds:'资金与两融',news:'公司与公告',press:'相关资讯'};
   const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',press:'资讯',margin:'两融',dragon:'龙虎榜'};
   const unit=(v,suffix='',d=2)=>v==null?'—':n(v,d)+suffix;
@@ -15,9 +15,9 @@
   const pairs=(rows,cls='')=>`<div class="w50-facts ${cls}">${rows.map(([k,v])=>`<div><small>${e(k)}</small><b>${v}</b></div>`).join('')}</div>`;
   const evidence=(d,key)=>d.sections[key]?note(labels[key]+' · '+d.sections[key]):'';
   function lookup(s){
-    return form('lookup',DeskReturn50.button()+`<input name="term" value="${e(s.draft||'')}" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
-        submit('查找',false,'btn')+(DeskReturn50.from('market50')?'':go('market50','沪深行情'))+
-        (DeskReturn50.from('star')?'':go('star','我的自选')),'w50-lookup');
+    return form('lookup',RadarUI.DeskReturn50.button()+`<input name="term" value="${e(s.draft||'')}" required maxlength="48" placeholder="代码、名称或首字母" aria-label="查找沪深股票" type="search">`+
+        submit('查找',false,'btn')+(RadarUI.DeskReturn50.from('market50')?'':go('market50','沪深行情'))+
+        (RadarUI.DeskReturn50.from('star')?'':go('star','我的自选')),'w50-lookup');
   }
   function comparisonRows(d){
     const entries=[
@@ -36,14 +36,14 @@
       ['操作',r=>r.quote.price?watch(r.code):go('profile50','查看资料','link',{code:r.code})]
     ];
     const rows=entries.map(([k,get])=>[e(k),...d.items.map(get)]);
-    rows.splice(-2,0,...Work50.reportValues(d.items.map(r=>r.finance.figures)));
+    rows.splice(-2,0,...RadarUI.Work50.reportValues(d.items.map(r=>r.finance.figures)));
     return rows;
   }
   function compare(d){
     const stocks=d.items.map(r=>`<th scope="col">${name(r)}</th>`).join('');
     const rows=comparisonRows(d).map(row=>'<tr>'+row.map(cell=>`<td>${cell}</td>`).join('')+'</tr>').join('');
-    const fromPicks=DeskReturn50.from('ideas50');
-    return block('横向对照',Work50.speed()+note(fromPicks?
+    const fromPicks=RadarUI.DeskReturn50.from('ideas50');
+    return block('横向对照',RadarUI.Work50.speed()+note(fromPicks?
       '本表按各股最近可得资料展示。请核对各项日期，入选时的价格和依据可返回每日推荐查看。':
       '按各自最近可得资料展示，请先核对日期和口径。点击股票可以查看来源或补充资料。')+
       `<div id="compareStatus50">${jobs(['viewport50'])}</div>
@@ -79,7 +79,7 @@
       active?btn('stop50','停止更新','btn','detail50'):
       btn('quick','刷新盘口','btn','',false,'refresh')+btn('all','补充全部资料','primary','',false,'database');
     const shortcuts=q.price?watch(c)+direct('position',c,'持仓')+direct('rule',c,'监测')+direct('detail',c,'K 线','btn','market')+
-      direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):Work50.personal(d);
+      direct('replay23',c,'盲盘训练')+direct('ai29',c,'AI 投研'):RadarUI.Work50.personal(d);
     const state=Object.entries(d.sections).map(([k,v])=>status(labels[k]+' · '+v,/未|缺|失败|停止|超时|错误|冲突/.test(v)?'wait':'')).join('');
     const trace=state?`<details class="w50-sources" ${active&&!d.reading?'open':''}><summary>分项更新记录 · ${e(c)}</summary><div class="w50-chips">${state}</div></details>`:'';
     return block('',head('profile50',d.name,`${c} · ${d.board}${d.industry?' · '+d.industry:''}`,commands)+
@@ -87,13 +87,13 @@
       line(`<div id="price50">${priceLine(q,badge)}</div>`,shortcuts)+
       `<div id="facts50">${priceFacts(q)}</div><div id="stockJobs50">${jobs(['detail50','viewport50'])}</div>`+trace+
       (d.demo?note('示例库为合成数据。联网后可按需补充个股行情、公开财报与公告。'):
-         line(Work50.speed()+Work50.profileRate(),!d.active&&!d.sections.quote?note('补充全部资料会访问行情、财报、公告和资讯等公开来源。'):''))+
+         line(RadarUI.Work50.speed()+RadarUI.Work50.profileRate(),!d.active&&!d.sections.quote?note('补充全部资料会访问行情、财报、公告和资讯等公开来源。'):''))+
       `<div id="stockFlags50">${warnings(d)}</div>`,
       '','w50 w50-mast');
   }
   const tracing=s=>s.kind==='trend'&&s.span==='minute'&&s.data?.code;
   function plot(s){
-    return tracing(s)?Timeline50.intraday(s.data,s):Timeline50.graph(s.data,s.span);
+    return tracing(s)?RadarUI.Timeline50.intraday(s.data,s):RadarUI.Timeline50.graph(s.data,s.span);
   }
   function keepFocus(s,fn){
     const field=profile.root()?.querySelector('.w50-field');
@@ -179,7 +179,7 @@
   function filingFigures(f){
     const rows=f.trend.filter(r=>r.source==='东方财富');
     const columns=items=>{
-      const extra=Work50.reportValues(items);
+      const extra=RadarUI.Work50.reportValues(items);
       if(!extra.length)return '';
       const dates=items.map(r=>e(r.period)),disclosure=['披露日',...items.map(r=>e(r.notice||'—'))];
       return table(['指标',...dates],[...extra,disclosure]);
@@ -187,7 +187,7 @@
     const recent=columns(rows.slice(0,5));
     const earlier=[5,9].map(i=>columns(rows.slice(i,i+4))).join('');
     if(!recent&&!earlier)return '';
-    return Work50.profitContext(f.figures)+`<details class="w50-evidence w50-figures" data-reading50="figures">
+    return RadarUI.Work50.profitContext(f.figures)+`<details class="w50-evidence w50-figures" data-reading50="figures">
       <summary>营收、归母与扣非净利润、每股指标　<small>公开财报 ${rows.length} 期</small></summary>
       <div class="w50-v">${recent}
       ${earlier&&recent?`<details><summary>更早的财报原值</summary>${earlier}</details>`:earlier}
@@ -270,21 +270,21 @@
     if(d.items)return compare(d);
     if(!d.code)return block('',empty('搜索沪深 A 股，或从行情、自选、推荐中打开个股资料。',go('market50','浏览沪深行情','btn')));
     const tabs50=tabs('kind',categories,s.kind);
-    const tail={trend,brief:Evidence58.profile,report:financial,funds,news:company,press:headlines}[s.kind](d,s);
+    const tail={trend,brief:RadarUI.Evidence58.profile,report:financial,funds,news:company,press:headlines}[s.kind](d,s);
     const reload=d.demo||s.kind==='brief'?'':btn('section','仅更新本栏','btn',s.kind,!!d.active,'refresh');
     return mast(d)+line(tabs50,reload+go('manual41','使用说明','link',{topic:'个股资料'}))+tail;
   }
   const request=param=>param.codes?api().call('compare50',{codes:param.codes}):param.code?api().call('profile50',{code:param.code}):{};
   async function load(s,params){
-    const state=api().state(),seq=s.seq,from=state.watch.find(w=>StockInput.marketCode(w.code));
-    if(!params.code&&!params.codes)params={code:s.data?.code||s.lastCode||from?.code||state.quotes.find(q=>StockInput.marketCode(q.code))?.code};
+    const state=api().state(),seq=s.seq,from=state.watch.find(w=>RadarUI.StockInput.marketCode(w.code));
+    if(!params.code&&!params.codes)params={code:s.data?.code||s.lastCode||from?.code||state.quotes.find(q=>RadarUI.StockInput.marketCode(q.code))?.code};
     const d=await request(params);
     if(s!==profile.state()||seq!==s.seq)return;
     if(s.query?.code!==params.code)s.directNews=false;
     s.query=params;
     s.full=false;s.draft='';s.changed=(s.changed||0)+1;
     s.data=d;
-    window.Guide51?.sync();
+    RadarUI.Guide51?.sync();
     if(categories[params.kind])s.kind=params.kind;
     s.line=null;++s.lineSeq;
     await followChart(s,api().state().config.auto?'show':'view');
@@ -307,7 +307,7 @@
       records[i].quote=quote;records[i].liveFlow=liveFlow;
       records[i].flags=[...new Set([...priceFlags,...records[i].infoFlags])];
     });
-    Work50.paintRate();
+    RadarUI.Work50.paintRate();
     if(d.items){
       const rows=root().querySelectorAll('.w50-compare tbody tr');
       comparisonRows(d).forEach((cells,i)=>cells.forEach((value,j)=>{
@@ -323,8 +323,9 @@
     put('#stockJobs50',jobs(['detail50','viewport50']));
     put('#stockFlags50',warnings(d));
   }
-  window.guideStock51=()=>profile.root()&&!profile.state().data?.items?profile.state().data?.quote:null;
+  RadarUI.guideStock51=()=>profile.root()&&!profile.state().data?.items?profile.state().data?.quote:null;
   const profile=register('profile50',{
+    leave(_s,next){if(next!=='profile50')leave();},
     willEnter(s){
       clearTimeout(s.tick);
       s.lastCode=s.data?.code||s.query?.code;
@@ -338,7 +339,7 @@
       if(a==='lookup'){
         const text=v.term.normalize('NFKC').trim();
         let code=text;
-        if(!StockInput.marketCode(code)){
+        if(!RadarUI.StockInput.marketCode(code)){
           if(!text)throw Error('请填写名称、代码或拼音首字母');
           const found=await api().call('market50',{term:text});
           if(found.total!==1){api().navigate('market50',{term:text});return false;}
@@ -401,7 +402,7 @@
           const d=await request(s.query);
           if(overtaken())return;
           s.data=d;s.full=false;
-          keepFocus(s,()=>Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);}));
+          keepFocus(s,()=>RadarUI.Work50.preserve(root,()=>{root().querySelector('.w50-inner').innerHTML=content(s);}));
         }catch(err){if(!stale())api().toast(err.message);}
       };
       s.tick=setTimeout(tick,90);

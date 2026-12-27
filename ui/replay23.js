@@ -1,7 +1,7 @@
 /* The bridge owns the hidden bars, fills and training account. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id);
+  const ui=()=>RadarUI, $=id=>document.getElementById(id);
   const root=()=>$('replay23View'), esc=s=>ui().esc(s), fmt=(n,d=2)=>ui().fmt(n,d);
   const icon=(name,size=16)=>ui().icon(name,size);
   const tone=n=>n>0?'up':n<0?'dn':'dim';
@@ -21,7 +21,7 @@
     state.preparing=null;
     ui().call('stopPractice50',{mode:'live',task}).catch(()=>{});
   }
-  window.leaveReplay23=()=>{
+  const leavePage=()=>{
     disposeChart?.();stopPreparation();
     if(state?.loading){
       const {task}=state.loading;
@@ -29,21 +29,21 @@
       ui().call('stopPractice50',{mode:'live',task}).catch(()=>{});
     }
   };
-  window.resetReplay23=()=>{
-    window.leaveReplay23();
+  const resetPage=()=>{
+    leavePage();
     root()?.replaceChildren();
     state={home:null,game:null,error:'',busy:false,limit:60,confirm:false,
       slot:0,orders:[],form:{source:'random',code:'',size:1,days:10,cash:100000,start:'',end:'',fixed:false},qty:100,reason:''};
   };
-  window.resetReplay23();
-  StockInput.register('replay',()=>state.home?.stocks||[]);
+  resetPage();
+  RadarUI.StockInput.register('replay',()=>state.home?.stocks||[]);
 
   function coverage(){
     const {home:h,form:p}=state;
     if(!h||h.demo)return;
     const list=p.source==='watch'?h.watch:h.stocks;
     const need=h.warmup+Math.max(0,Number(p.days)||0);
-    if(p.size>1)return Basket50.coverage(p,list,need);
+    if(p.size>1)return RadarUI.Basket50.coverage(p,list,need);
     const one=p.source==='stock',code=p.code.normalize('NFKC').trim();
     const c=one?list.find(r=>r.code===code):null;
     const enough=one?Number((c?.count||0)>=need):list.reduce((n,r)=>n+Number(r.count>=need),0);
@@ -84,7 +84,7 @@
         <div class="line"><span>练习规模</span>
           ${group('sizeMode',p.size,[[1,'单股'],[2,'2 只'],[3,'3 只'],[4,'4 只'],[5,'5 只']])}</div>
         ${multi?' <small>组合训练 · 同一段行情共用一笔本金，练习选股、分仓和换仓。开局后随机排列，按字母标记。</small>':''}
-        ${chosen&&multi?Basket50.entry(p):chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
+        ${chosen&&multi?RadarUI.Basket50.entry(p):chosen?`<input aria-label="股票代码" name="code" placeholder="代码或名称" pattern="[0-9]{6}" ${RadarUI.StockInput.attrs('replay')} value="${esc(p.code)}" required>`:
           `<small>${tip} ${!count?ui().btn('nav','前往'+(p.source==='watch'?'自选':'数据中心'),'link','',p.source==='watch'?'star':'center17'):''}</small>`}`}
         <div class="line"><label for="rpDays">交易日数</label>
           ${group('preset',Number(p.days),choices)}
@@ -137,7 +137,7 @@
     disposeChart?.();
     const canvas=$('rpChart');
     if(!canvas||!state.game)return;
-    const g=Basket50.focus(state.game,state.slot), all=g.bars;
+    const g=RadarUI.Basket50.focus(state.game,state.slot), all=g.bars;
     const bars=all.slice(-state.limit), offset=all.length-bars.length;
     const ma=palette.map(([n,color])=>{
       let sum=0;
@@ -152,7 +152,7 @@
     const vol=b=>b.volume>=1e6?fmt(b.volume/1e6)+' 万手':fmt(b.volume/100,0)+' 手';
     const plot=canvas.parentElement, w=plot.clientWidth,h=plot.clientHeight;
     if(!w||!h)return;
-    const layer=window.StockRadarPlot.surface(canvas,paint,rescale);
+    const layer=RadarUI.StockRadarPlot.surface(canvas,paint,rescale);
     layer.fit(w,h);
     let ctx=layer.base;
     const right=w-66, dx=(right-10)/bars.length, width=Math.max(1,Math.floor(dx*.66));
@@ -175,7 +175,7 @@
     };
     let cursor=-1, cursorY=0, lastFocus;
     const last=bars.at(-1).close;
-    const info=$('rpQuote'), legend=$('rpMA'), {textSlot}=window.StockRadarPlot;
+    const info=$('rpQuote'), legend=$('rpMA'), {textSlot}=RadarUI.StockRadarPlot;
     info.innerHTML='<b></b>'+['开','高','低','收','量'].map(
       k=>'<span>'+k+' <strong></strong></span>').join('');
     legend.innerHTML=ma.map(m=>'<span style="color:'+m.color+'">MA'+m.n+'　</span>').join('')+'<span hidden></span>';
@@ -306,7 +306,7 @@
   }
   function decide(g){
     const position=g.equity>0?100*(g.equity-g.cash)/g.equity:0;
-    if(g.assets)return Basket50.account(state,position,drawdown(g));
+    if(g.assets)return RadarUI.Basket50.account(state,position,drawdown(g));
     return `<section class="panel rp-side">
       <div class="line"><small>总资产（元）</small>${pct(g.returnPct)}</div>
       <strong class="rp-price num">${fmt(g.equity)}</strong>
@@ -378,16 +378,16 @@
       </div>
       ${state.confirm?`<div class="notice line">按当前收盘估值结算，之后无法继续本局。${act('cancel','取消','btn')}${act('confirm','确认结算','primary')}</div>`:''}
       ${g.original&&!g.finished?`<div class="rp-last">同段练习 · 从原局 #${g.original} 的第 ${g.restart} 天重练，之前的操作已保留。结算后显示对照。</div>`:''}
-      ${g.assets?Basket50.tabs(g,state.slot):''}
-      <div class="rp-grid ${g.assets?'rp-basket50':''}">${chart(Basket50.focus(g,state.slot))}${g.finished?settlement(g):decide(g)}</div>
-      ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${g.assets?Basket50.feedback(last):`${actions[last.action]}　${fillText(last)}`}</div>`:''}
+      ${g.assets?RadarUI.Basket50.tabs(g,state.slot):''}
+      <div class="rp-grid ${g.assets?'rp-basket50':''}">${chart(RadarUI.Basket50.focus(g,state.slot))}${g.finished?settlement(g):decide(g)}</div>
+      ${!g.finished&&last?`<div class="rp-last" role="status">${icon('record')} ${relative(last.step)}　${g.assets?RadarUI.Basket50.feedback(last):`${actions[last.action]}　${fillText(last)}`}</div>`:''}
       ${g.finished&&g.download?`<div class="rp-last rp-proof50"><b>历史快照 · ${esc(g.download.source)}</b>　${esc(g.download.asof)} 取得 · ${esc(g.download.scope)}
         <small>本局使用未复权历史日线，可能存在未标记的除权或分红。${g.download.verified?'':'部分年份缺已核验假期表，交易日按工作日估算。'}对照重练沿用本局快照。</small></div>`:''}
       ${g.origin?`<div class="rp-last">${esc(g.origin.day)} · 第 ${g.origin.revision} 版每日推荐 · 仅作学习，不计入推荐表现
         ${act('origin','回到原始名单')}</div>`:''}
-      ${g.assets&&g.finished?Basket50.parts(g):''}
-      ${g.finished&&g.lesson?window.Lesson50.review(g):window.Lesson50.observe(Basket50.focus(g,state.slot))}
-      ${g.assets?Basket50.log(g):log(g)}`;
+      ${g.assets&&g.finished?RadarUI.Basket50.parts(g):''}
+      ${g.finished&&g.lesson?RadarUI.Lesson50.review(g):RadarUI.Lesson50.observe(RadarUI.Basket50.focus(g,state.slot))}
+      ${g.assets?RadarUI.Basket50.log(g):log(g)}`;
   }
   function markup(){
     if(state.preparing)return `<section class="panel rp-preparing50"><h2>准备训练行情</h2>
@@ -437,7 +437,7 @@
       }else{
         const fresh=s.game?.id!==result.id;
         if(fresh){s.slot=0;s.qty=100;s.limit=60;s.reason='';}
-        if(result.assets&&(fresh||s.game?.step!==result.step))s.orders=Basket50.blank(result);
+        if(result.assets&&(fresh||s.game?.step!==result.step))s.orders=RadarUI.Basket50.blank(result);
         if(op==='replayStep'||op==='replayOrders50')s.reason='';
         if(result.finished)s.limit=0;
         s.game=result;
@@ -453,28 +453,28 @@
       if(s===state)render();
     }
   }
-  window.replay23Page=()=>{
+  const pageHtml=()=>{
     requestAnimationFrame(mountChart);
     return `<div id="replay23View">${markup()}</div>`;
   };
-  window.enterReplay23=({code,id,cue}={})=>{
+  const openPage=({code,id,cue}={})=>{
     if(cue&&Number.isInteger(cue.days)&&cue.days>=5&&cue.days<=120&&Number.isInteger(cue.revision)&&
-      Array.isArray(cue.codes)&&cue.codes.length>0&&cue.codes.length<=5&&cue.codes.every(c=>StockInput.marketCode(c))){
-      window.resetReplay23();
+      Array.isArray(cue.codes)&&cue.codes.length>0&&cue.codes.length<=5&&cue.codes.every(c=>RadarUI.StockInput.marketCode(c))){
+      resetPage();
       state.cue=cue;
       const days=Math.min(cue.days,({short:5,swing:20,long:60})[cue.kind]||10);
       Object.assign(state.form,{source:'stock',code:cue.codes[0],size:cue.codes.length,start:cue.first,fixed:true,days});
       cue.codes.forEach((c,i)=>{state.form['pick'+i]=c;});
       render();
     }else if(code){
-      window.resetReplay23();
+      resetPage();
       Object.assign(state.form,{source:'stock',code:String(code)});
       render();
     }
     if(id)return request('replayGet',{id:Number(id)});
     if(!state.game)return request('replayHome');
   };
-  window.receiveReplay23=msg=>{
+  const onMessage=msg=>{
     const reply=msg.practice50;
     if(reply&&state.loading?.task===reply.task)return libraryResult(reply);
     if(reply&&state.preparing&&state.preparing===reply.task){
@@ -506,7 +506,7 @@
       if(el.name==='days')root().querySelectorAll('[data-rp23=preset]').forEach(
         b=>b.classList.toggle('on',Number(el.value)===Number(b.dataset.val)));
     }
-    if(state.game?.assets)Basket50.input(state,el);
+    if(state.game?.assets)RadarUI.Basket50.input(state,el);
     if(el.id==='rpReason')state.reason=el.value;
     if(el.id==='rpQty'){state.qty=el.value;$('rpEstimate').textContent=estimate(state.game);}
   });
@@ -525,7 +525,7 @@
     if(size>1){
       plan.size=size;
       if(source==='stock'){
-        plan.codes=Basket50.codes(s.form);
+        plan.codes=RadarUI.Basket50.codes(s.form);
         if(new Set(plan.codes).size!==size){
           s.error='请为每个标的选择不同的股票代码';render();$('main').scrollTop=0;return;
         }
@@ -560,7 +560,7 @@
       case 'stop':stopPreparation();render();return;
       case 'supply':{
         const code=state.form.code.trim();
-        return ui().navigate('profile50',state.form.source==='stock'&&StockInput.marketCode(code)?{code}:{});
+        return ui().navigate('profile50',state.form.source==='stock'&&RadarUI.StockInput.marketCode(code)?{code}:{});
       }
       case 'restart':return request('replayBranch50',{id:g.id,day:Number(val)});
       case 'source':state.form.source=val;render();return;
@@ -577,10 +577,10 @@
         if(strip.getBoundingClientRect().top<$('main').getBoundingClientRect().top)$('main').scrollTop=0;
         return;
       }
-      case 'allocate':return Basket50.change(state,Number(val),true);
+      case 'allocate':return RadarUI.Basket50.change(state,Number(val),true);
       case 'orders':{
-        if(!Basket50.valid())return;
-        return request('replayOrders50',{id:g.id,step:g.step,orders:Basket50.orders(state),reason:$('rpReason').value.trim()});
+        if(!RadarUI.Basket50.valid())return;
+        return request('replayOrders50',{id:g.id,step:g.step,orders:RadarUI.Basket50.orders(state),reason:$('rpReason').value.trim()});
       }
       case 'preset':state.form.days=Number(val);render();return;
       case 'refresh':return request(g?'replayGet':'replayHome',g?{id:g.id}:{});
@@ -603,5 +603,9 @@
           qty:key==='hold'?0:Number($('rpQty').value),reason:$('rpReason').value.trim()});
       }
     }
+  });
+
+  RadarUI.Studio.register('replay23', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage, leave: leavePage
   });
 })();

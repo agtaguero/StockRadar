@@ -1,7 +1,7 @@
 /* Local joint simulations. Keep the editable setup separate from each saved report. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('joint30View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('joint30View');
   const esc=v=>ui().esc(v), icon=(k,n=16)=>ui().icon(k,n), fmt=(v,n=2)=>ui().fmt(v,n);
   const tag=(v,cls)=>ui().tag(v,cls), count=v=>fmt(v,0), pct=v=>v==null?'—':fmt(v)+'%';
   const delta=(v,suffix='%')=>v==null?'—':`<span class="${v>0?'up':v<0?'dn':'dim'}">${v>0?'+':''}${fmt(v)}${suffix}</span>`;
@@ -18,16 +18,16 @@
   const filters={matched:'有信号',unmatched:'未通过',missing:'缺数据',all:'全部'};
   const supported=new Set(['main','big','super','net5','streak','industry','pe','pb','roe','profitGrowth','revenueGrowth','debt','cashflow','margin']);
   const perPage=15;
-  window.canJoint30=d=>!!d&&!d.issues?.length&&Array.isArray(d.extra)&&d.extra.length<=10&&
+  RadarUI.canJoint30=d=>!!d&&!d.issues?.length&&Array.isArray(d.extra)&&d.extra.length<=10&&
     (d.rule?!!d.rule.buy:d.extra.length>0)&&d.extra.every(c=>supported.has(c.metric));
   let state;
-  window.resetJoint30=()=>{
+  const resetPage=()=>{
     state={data:null,draft:null,report:null,view:'setup',panel:'signal',loading:false,running:false,stopping:false,
       pending:null,progress:'',request:0,error:'',note:'',sample:null,query:null,deal:'fills',page:1,feesOpen:false,
       checking:false,preview:null};
     root()?.replaceChildren();
   };
-  window.resetJoint30();
+  resetPage();
 
   function draft(params){
     const {start,end,pool,codes,capital,maxPositions,costs,strategy,extra,rights,facts,scale}=structuredClone(params);
@@ -37,7 +37,7 @@
     s.preview=null;
     const x=s.draft,rule=params.strategy||params.rule,extra=params.extra;
     if(rule||extra?.length){
-      if(!window.canJoint30({rule,extra:extra||[]}))throw Error('请核对技术买入条件，另选 1 至 10 条受支持的资金或基本面条件。');
+      if(!RadarUI.canJoint30({rule,extra:extra||[]}))throw Error('请核对技术买入条件，另选 1 至 10 条受支持的资金或基本面条件。');
       x.strategy=structuredClone(rule||s.data.defaults.strategy);
       if(extra?.length)x.extra=structuredClone(extra);
       s.note=!rule?'原筛选只含快照条件，已添加默认技术策略「'+x.strategy.name+'」。请核对买卖规则、止盈止损和区间后再运行。':
@@ -90,18 +90,18 @@
     s.menu=list;
     const active=list.findIndex(it=>JSON.stringify(it)===JSON.stringify(r));
     return `<section class="panel j30-card j30-technical">
-      ${row(Forms62.heading(1),act('edit','编辑技术规则 '+icon('right',14)))}
+      ${row(RadarUI.Forms62.heading(1),act('edit','编辑技术规则 '+icon('right',14)))}
       <select name="strategy" aria-label="技术策略">${list.map((it,i)=>option(i,it.name+(it===r?' · 当前设置':it.id?' · 已保存':''),active)).join('')}</select>
       ${ruleSummary(r,s.data.metrics)}
-      ${Forms62.fold('exit30','调整止盈止损',`<div class="j30-pair">${num('takeProfit','止盈（%）',r.takeProfit,0,1000)}${num('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
-      <small>止盈止损填 0 关闭。卖出按技术条件和止盈止损独立判断。</small>`,Forms62.exits(r))}
+      ${RadarUI.Forms62.fold('exit30','调整止盈止损',`<div class="j30-pair">${num('takeProfit','止盈（%）',r.takeProfit,0,1000)}${num('stopLoss','止损（%）',r.stopLoss,0,100)}</div>
+      <small>止盈止损填 0 关闭。卖出按技术条件和止盈止损独立判断。</small>`,RadarUI.Forms62.exits(r))}
     </section>`;
   }
   function range(s){
     const x=s.draft,d=s.data;
     const date=(k,t)=>`<label class="field">${t}<input type="date" required name="${k}" value="${esc(x[k])}" min="${esc(d.first)}" max="${esc(d.last)}"></label>`;
     return `<section class="panel j30-card">
-      ${row(Forms62.heading(2),d.last?act('dates','恢复默认区间'):'')}
+      ${row(RadarUI.Forms62.heading(2),d.last?act('dates','恢复默认区间'):'')}
       <select name="pool" aria-label="股票池">${Object.entries(pools).map(([k,t])=>option(k,t+(k==='custom'?'':' · '+count(d.poolCounts[k])+' 只'),x.pool)).join('')}</select>
       ${x.pool==='custom'?`<textarea rows="2" name="codes" required aria-label="指定股票代码" maxlength="1800" placeholder="填入六位股票代码，多个代码用逗号或空格分隔">${esc(x.codes)}</textarea>`:''}
       <div class="j30-pair">${date('start','开始日期')}${date('end','结束日期')}</div>
@@ -132,7 +132,7 @@
   function conditions(s){
     const extra=s.draft.extra;
     return `<section class="panel j30-card">
-      ${Forms62.fold('extra30','买入还须满足 · 资金与基本面',`<div class="j30-factors">${extra.map((c,i)=>factor(s,c,i)).join('')}</div>`+
+      ${RadarUI.Forms62.fold('extra30','买入还须满足 · 资金与基本面',`<div class="j30-factors">${extra.map((c,i)=>factor(s,c,i)).join('')}</div>`+
         row('<small>买入需满足以上全部条件</small>',act('add',icon('add',15)+'添加条件','btn','',extra.length>=10)),extraText(s))}
       ${row('<small>截至信号日 23:59:59，只用已公开且本机已见的记录。财报仅有披露日时，次日起可用。</small>',
         act('quality',icon('quality30')+'数据状态')+act('archive',icon('history30')+'历史档案'))}
@@ -218,7 +218,7 @@
       ${previewPanel(s)}
       <div class="j30-cols">${technical(s)}${range(s)}</div>
       ${conditions(s)}${costFields(s)}
-      ${row(Forms62.heading(3),`<button class="primary" type="submit" form="joint30Form" ${empty?'disabled':''}>${icon('joint30')}开始联合回测</button>`)}
+      ${row(RadarUI.Forms62.heading(3),`<button class="primary" type="submit" form="joint30Form" ${empty?'disabled':''}>${icon('joint30')}开始联合回测</button>`)}
     </form>`;
   }
   function history(s){
@@ -514,8 +514,8 @@
       return ()=>Object.assign(s,{sample,query:q,panel:'signal'});
     },'detail');
   }
-  window.joint30Page=()=>`<div id="joint30View" ${state.loading||state.running?'aria-busy="true"':''}>${markup(state)}</div>`;
-  window.enterJoint30=(params={})=>{
+  const pageHtml=()=>`<div id="joint30View" ${state.loading||state.running?'aria-busy="true"':''}>${markup(state)}</div>`;
+  const openPage=(params={})=>{
     const s=state;
     if(s.running){
       if(Object.keys(params).length)s.pending=params;
@@ -539,7 +539,7 @@
       };
     });
   };
-  window.receiveJoint30=msg=>{
+  const onMessage=msg=>{
     const s=state;
     if(msg.jointProgress30&&s.running){
       s.progress=msg.jointProgress30;
@@ -557,9 +557,9 @@
           return draw(s,'top');
         }
       }
-      return window.enterJoint30({...params,message:msg.jointError30||(!msg.jointId30&&msg.message)});
+      return openPage({...params,message:msg.jointError30||(!msg.jointId30&&msg.message)});
     }
-    if(msg.state&&root()&&!s.data&&!s.loading)window.enterJoint30();
+    if(msg.state&&root()&&!s.data&&!s.loading)openPage();
   };
   async function run(s,checking=false){
     s.error='';s.note='';s.progress='';s.running=true;s.stopping=false;s.checking=checking;s.preview=null;
@@ -582,9 +582,9 @@
     if(!t.closest('#joint30Form')||s.running||s.loading||t.tagName==='SELECT')return;
     invalidate(s);
     const x=s.draft,k=t.name,v=t.type==='number'&&t.value!==''?t.valueAsNumber:t.value;
-    if(k==='value'){x.extra[Number(t.closest('[data-index]').dataset.index)].value=v;Forms62.describe('extra30',extraText(s));}
+    if(k==='value'){x.extra[Number(t.closest('[data-index]').dataset.index)].value=v;RadarUI.Forms62.describe('extra30',extraText(s));}
     else if(Object.hasOwn(fees,k))x.costs[k]=v;
-    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;Forms62.describe('exit30',Forms62.exits(x.strategy));}
+    else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;RadarUI.Forms62.describe('exit30',RadarUI.Forms62.exits(x.strategy));}
     else x[k]=v;
   });
   document.addEventListener('change',e=>{
@@ -601,7 +601,7 @@
     }else if(t.name==='pool')x.pool=t.value;
     else{
       const i=Number(t.closest('[data-index]').dataset.index);
-      if(t.name==='op'){x.extra[i].op=t.value;Forms62.describe('extra30',extraText(s));return;}
+      if(t.name==='op'){x.extra[i].op=t.value;RadarUI.Forms62.describe('extra30',extraText(s));return;}
       x.extra[i]=newFactor(t.value);
     }
     draw(s);
@@ -673,7 +673,7 @@
         const [code,day]=v.split('|');
         return ui().navigate('calendar31',{code,day});
       }
-      case 'retry':return window.enterJoint30();
+      case 'retry':return openPage();
       case 'dismiss':return draw(s);
       case 'view':s.view=v;return draw(s,'top');
       case 'quality':return ui().navigate('quality30',v?{code:v}:{});
@@ -724,5 +724,9 @@
     draw(s,'detail');
   });
 
-  window.joint30Display={ruleSummary,term,deals,fees,exitSummary};
+  RadarUI.joint30Display={ruleSummary,term,deals,fees,exitSummary};
+
+  RadarUI.Studio.register('joint30', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+  });
 })();

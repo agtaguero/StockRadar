@@ -11,7 +11,7 @@
   let current;
 
   function select(key, label, items) {
-    const { esc } = window.RadarUI;
+    const { esc } = RadarUI;
     const options = items.map(([value, title]) =>
       `<option value="${esc(value)}" ${value === current.filters[key] ? 'selected' : ''}>${esc(title)}</option>`
     ).join('');
@@ -19,7 +19,7 @@
   }
 
   function rules(day) {
-    const { esc, icon, fmt } = window.RadarUI;
+    const { esc, icon, fmt } = RadarUI;
     const cfg = day.config;
     if (day.legacy) {
       return `<div class="ar-legacy">${icon('clock', 15)} 旧版仅保存入选名单，未保存其他信号和完整清单。状态分布只统计入选项。当日门槛 ${fmt(cfg.minScore, 0)} 分。</div>`;
@@ -47,7 +47,7 @@
   }
 
   function overview(day) {
-    const { btn, fmt, live, icon } = window.RadarUI;
+    const { btn, fmt, live, icon } = RadarUI;
     const date = select('date', '收盘日期', current.dates.map(date => [date, date]));
     const metrics = [
       ['清单股票', day.total, '只'], ['已评分', day.scored, '只'],
@@ -76,7 +76,7 @@
   }
 
   function filters() {
-    const { icon, esc } = window.RadarUI;
+    const { icon, esc } = RadarUI;
     const strategies = ['短线', '波段'].map(style => {
       const name = current.day.strategies[style];
       return [style, name ? `${style} · ${name}` : style];
@@ -85,7 +85,7 @@
       ${select('style', '策略', [['', '全部策略'], ...strategies])}
       ${select('status', '信号状态', [['', '全部状态'], ...states.map(name => [name, name])])}
       ${select('picked', '是否入选', [['', '全部信号'], ['1', '仅入选'], ['0', '未入选']])}
-      <input aria-label="股票名称、代码或前缀" data-archive-filter="code" ${StockInput.attrs('prefix')}
+      <input aria-label="股票名称、代码或前缀" data-archive-filter="code" ${RadarUI.StockInput.attrs('prefix')}
         value="${esc(current.filters.code)}" placeholder="名称或代码前缀">
       <button class="primary" data-archive-action="search">${icon('search', 15)} 查询</button>
       <button class="link" data-archive-action="reset">重置</button>
@@ -93,7 +93,7 @@
   }
 
   function row(item, i) {
-    const { esc, fmt, tag, icon } = window.RadarUI;
+    const { esc, fmt, tag, icon } = RadarUI;
     const code = esc(item.code), name = esc(item.name);
     const selection = item.picked ? `<span class="ar-picked">${icon('check', 14)}入选</span>` : '<small>未入选</small>';
     const risk = item.risk === '高' ? 'up' : item.risk === '中' ? 'gold' : 'dim';
@@ -130,7 +130,7 @@
   }
 
   function pager() {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     const { page } = current.filters, { pages, total } = current;
     return `<div class="ar-pager line">
       <small role="status">共 ${fmt(total, 0)} 条　·　首次归档后保留原值。点股票名查看当前行情。</small>
@@ -144,7 +144,7 @@
   }
 
   function evidence(index) {
-    const { esc, fmt, signalInfo, tag, icon } = window.RadarUI;
+    const { esc, fmt, signalInfo, tag, icon } = RadarUI;
     const item = current.rows[index], day = current.day;
     const dialog = document.getElementById('archiveEvidence');
     const source = day.legacy ? `${esc(day.date)} · 旧版入选名单` :
@@ -159,8 +159,8 @@
     dialog.showModal();
   }
 
-  window.archivePage = data => {
-    const { btn, icon } = window.RadarUI;
+  RadarUI.archivePage = data => {
+    const { btn, icon } = RadarUI;
     current = data;
     if (!data) return '<div class="empty" role="status">正在读取历史信号…</div>';
     if (!data.day) {
@@ -185,8 +185,8 @@
     root.querySelectorAll('[data-archive-filter]').forEach(el => {
       params[el.dataset.archiveFilter] = el.value;
     });
-    if (!StockInput.prefix(params.code)) return;
-    window.RadarUI.loadArchive({ ...params, ...changes });
+    if (!RadarUI.StockInput.prefix(params.code)) return;
+    RadarUI.loadArchive({ ...params, ...changes });
   }
 
   document.addEventListener('click', event => {
@@ -202,10 +202,10 @@
     if (archiveEvidence != null) return evidence(Number(archiveEvidence));
     if (archiveState) return apply({ status: archiveState === current.filters.status ? '' : archiveState });
     switch (archiveAction) {
-      case 'latest': return window.RadarUI.loadArchive({});
+      case 'latest': return RadarUI.loadArchive({});
       case 'close': return el.closest('dialog').close();
       case 'search': return apply();
-      case 'reset': return window.RadarUI.loadArchive({ date: current.day.date });
+      case 'reset': return RadarUI.loadArchive({ date: current.day.date });
       case 'prev': return apply({ page: current.filters.page - 1 });
       case 'next': return apply({ page: current.filters.page + 1 });
     }

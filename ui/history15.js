@@ -7,11 +7,11 @@
 
   function change(value) {
     const tone = value > 0 ? 'up' : value < 0 ? 'dn' : 'dim';
-    return `<span class="num ${tone}">${window.RadarUI.pct(value)}</span>`;
+    return `<span class="num ${tone}">${RadarUI.pct(value)}</span>`;
   }
 
   function intro() {
-    const { btn, esc, fmt, icon, live, tag } = window.RadarUI;
+    const { btn, esc, fmt, icon, live, tag } = RadarUI;
     const span = data.start ? `${esc(data.start)} 至 ${esc(data.end)}` : '暂无日线';
     const coverage = Object.entries(data.skipped).map(([reason, count]) =>
       `${esc(reason)}（${fmt(count, 0)} 日）`).join('、');
@@ -52,7 +52,7 @@
   }
 
   function filters() {
-    const { esc, fmt } = window.RadarUI;
+    const { esc, fmt } = RadarUI;
     const buttons = Object.entries(data.summary).map(([label, item]) =>
       `<button data-h15-state="${esc(label)}" aria-pressed="${state === label}">${esc(label)}
         <span class="num">${fmt(item.count, 0)}</span></button>`).join('');
@@ -60,7 +60,7 @@
   }
 
   function performance() {
-    const { fmt } = window.RadarUI;
+    const { fmt } = RadarUI;
     const results = data.summary[state].periods;
     const buttons = periods.map(n => {
       const r = results[n];
@@ -87,7 +87,7 @@
   }
 
   function outcome(row, n) {
-    const { esc, fmt } = window.RadarUI;
+    const { esc, fmt } = RadarUI;
     const target = row.targets[n];
     const available = row.returns[n] != null;
     const label = available ? `收盘 ${fmt(target.price)} 元` : esc(target.state);
@@ -97,7 +97,7 @@
   }
 
   function row(item) {
-    const { esc, fmt, icon, tag } = window.RadarUI;
+    const { esc, fmt, icon, tag } = RadarUI;
     const day = esc(item.date);
     const risk = item.risk === '高' ? 'up' : item.risk === '中' ? 'gold' : 'dim';
     return `<tr>
@@ -112,7 +112,7 @@
   }
 
   function samples() {
-    const { esc, fmt } = window.RadarUI;
+    const { esc, fmt } = RadarUI;
     const items = data.rows.filter(r => state === '全部' || state === r.status).reverse();
     if (!items.length) {
       return `<div class="panel empty" role="status">没有「${esc(state)}」样本。
@@ -140,7 +140,7 @@
   }
 
   function evidence(day) {
-    const { esc, fmt, tag, icon } = window.RadarUI;
+    const { esc, fmt, tag, icon } = RadarUI;
     const item = data.rows.find(r => r.date === day);
     const dialog = document.getElementById('history15Evidence');
     const parts = Object.entries(item.parts).map(([name, score]) =>
@@ -175,8 +175,8 @@
     return filters() + performance() + samples();
   }
 
-  window.history15Page = value => {
-    const { esc, icon, btn } = window.RadarUI;
+  RadarUI.history15Page = value => {
+    const { esc, icon, btn } = RadarUI;
     if (!value) return `<div class="panel empty" role="status">请选择入选股票查看同类信号。
       ${btn('nav', '前往选股', 'btn', 'select', 'multi')}</div>`;
     if (value !== data) {

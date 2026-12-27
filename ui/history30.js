@@ -1,7 +1,7 @@
 /* Point-in-time ledger. Reading an archive or changing the cut-off never sends a request. */
 (() => {
   'use strict';
-  const ui=()=>window.RadarUI, $=id=>document.getElementById(id), root=()=>$('history30View');
+  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('history30View');
   const esc=t=>ui().esc(t??''), icon=(key,size=15)=>ui().icon(key,size);
   const filters={all:'全部版本',active:'当时可读',inactive:'当时不可用'};
   const groups=[
@@ -14,11 +14,11 @@
   const finance=k=>groups[1][1].includes(k);
   const limit=15;
   let s;
-  window.resetHistory30=()=>{
+  const resetPage=()=>{
     s={kind:'stock',codes:{stock:'600519',etf:'510300',sector:'BK0420'},day:'',filter:'all',data:null,
        pending:false,error:'',picked:0,serial:0,dirty:false};
   };
-  window.resetHistory30();
+  resetPage();
   const status=r=>r.active?'当时可读':r.status;
   const act=(op,text,value='',cls='btn',disabled=false)=>
     `<button type="button" data-h30="${op}" data-value="${esc(value)}" class="${cls}" ${disabled?'disabled':''}>${text}</button>`;
@@ -28,7 +28,7 @@
     const qs=ui().state().quotes.filter(q=>/^\d{6}$/.test(q.code));
     const name=f==='stock'?qs.find(x=>x.code===code)?.name:'';
     return `<form class="h30-line" id="h30Form">
-      <label>${label}<input id="h30Code" required value="${esc(code)}" ${f==='stock'?StockInput.attrs('stock'):'maxlength="7" autocomplete="off"'}></label>
+      <label>${label}<input id="h30Code" required value="${esc(code)}" ${f==='stock'?RadarUI.StockInput.attrs('stock'):'maxlength="7" autocomplete="off"'}></label>
       ${name?`<b id="h30Name">${esc(name)}</b>`:''}
       <label>回看日期<input type="date" id="h30Day" max="${esc(d?.today||'')}" value="${esc(s.day)}"></label>
       <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')} 查询</button>
@@ -121,8 +121,8 @@
       if(mem===s&&s.serial===serial){s.pending=false;draw();}
     }
   }
-  window.history30Page=()=>`<div id="history30View">${markup()}</div>`;
-  window.enterHistory30=(params={})=>{
+  const pageHtml=()=>`<div id="history30View">${markup()}</div>`;
+  const openPage=(params={})=>{
     if(params.code||params.kind||params.day){
       s.kind=kinds.has(params.kind)?params.kind:'stock';
       if(params.code)s.codes[family(s.kind)]=params.code;
@@ -134,9 +134,9 @@
     }
     load();
   };
-  window.receiveHistory30=msg=>{
+  const onMessage=msg=>{
     if(!root())return;
-    if(msg.state&&!s.data&&!s.pending&&!s.error)return window.enterHistory30();
+    if(msg.state&&!s.data&&!s.pending&&!s.error)return openPage();
     if(!s.dirty&&(msg.refreshDone30||msg.financeDone28||msg.fundsNote28))load();
   };
   document.addEventListener('input',e=>{
@@ -174,5 +174,9 @@
         s.picked=Number(v);draw();
         root().querySelector('.h30-evidence')?.scrollIntoView({block:'nearest'});
     }
+  });
+
+  RadarUI.Studio.register('history30', {
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
   });
 })();
