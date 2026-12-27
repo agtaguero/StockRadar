@@ -24,6 +24,13 @@ def imports(path, module, modules):
             )
         else:
             continue
+        for item in node.names:
+            if (
+                item.asname
+                and re.search(r"\d+$", item.asname)
+                and any(target.startswith("radar.") for target in targets)
+            ):
+                raise AssertionError(f"{module}:{node.lineno} 请使用业务名称替代 {item.asname}")
         for target in targets:
             if target == "main" or target.startswith("radar."):
                 if target not in modules:

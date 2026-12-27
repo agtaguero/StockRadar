@@ -7,6 +7,7 @@ python="${PYTHON:-python3}"
 case "${1:-test}" in
   test)
     "${RUFF:-ruff}" check --no-cache .
+    "${RUFF:-ruff}" format --no-cache --check .
     shopt -s globstar
     for script in ui/**/*.js; do node --check "$script"; done
     "$python" -B -m tests.release.check_suite

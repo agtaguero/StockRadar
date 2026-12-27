@@ -48,6 +48,8 @@ bash packaging/ci-linux.sh desktop
 bash packaging/ci-linux.sh build
 ```
 
+`test` 同时检查 Ruff 规则和格式。修改代码时可运行 `"$RUFF" format 路径` 只整理相关文件。功能名称优先，生产模块和内部的导入别名都不要附加版本号。测试旧发行包时要保持那一版的导入和磁盘名称。
+
 ## 提交变更
 
 - 从最新主分支创建主题分支。先按[工程结构](docs/ARCHITECTURE.md)确定所属目录，涉及兼容性和隐私时查阅[设计决定](docs/DECISIONS.md)。保持每次提交聚焦一个问题。附复现步骤、测试结果和使用者可见的影响。
