@@ -10,14 +10,15 @@ from unittest.mock import patch
 
 from file_permissions45 import assert_private, symbolic
 
-from radar import channels34 as ch
 from radar import (
+    backup_media,
     collector41,
     core,
     replay32,
     sentinel34,
     sim32,
 )
+from radar import channels34 as ch
 from radar import maintenance as m
 from radar import portable41 as p
 from radar import sql41 as driver
@@ -263,7 +264,7 @@ class Vault(unittest.TestCase):
         self.assertIsNone(m.create_backup(self.home, "live", daily=True))
         self.assertEqual(len(list(self.root.glob("*.srb"))), 1)
         with (
-            patch.object(p, "_package", side_effect=OSError("unmounted")),
+            patch.object(backup_media, "_package", side_effect=OSError("unmounted")),
             self.assertRaisesRegex(ValueError, "本机备份成功"),
         ):
             m.create_backup(self.home, "live")

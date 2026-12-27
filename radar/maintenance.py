@@ -13,7 +13,7 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
-from . import host45
+from . import backup_media, host45
 from . import sql41 as sqlite3
 from .host45 import owned as _owned
 from .host45 import publish as _publish
@@ -326,8 +326,6 @@ def safety_copy(home, mode):
 
 def create_backup(home, mode, *, daily=False, keep=7, now=None):
     """Return the new Path, or None if today's automatic backup already exists."""
-    from . import portable41
-
     if type(daily) is not bool or type(keep) is not int or keep < 1:
         raise ValueError("备份参数无效")
     database = _database(home, mode)
@@ -336,17 +334,17 @@ def create_backup(home, mode, *, daily=False, keep=7, now=None):
         folder = _folder(database, mode, create=True)
         if not daily:
             backup = _save(database, mode, folder, "manual", stamp)
-            portable41.mirror(home, mode, backup)
+            backup_media.mirror(home, mode, backup)
             return backup
         rows = [r for r in list_backups(home, mode) if r["kind"] == "daily"]
         today = str(stamp.date())
         for row in rows:
             if row["time"][:10] == today and _matches(folder / row["name"]):
-                if portable41.info(home)["state"].endswith("写入失败"):
-                    portable41.mirror(home, mode, folder / row["name"])
+                if backup_media.info(home)["state"].endswith("写入失败"):
+                    backup_media.mirror(home, mode, folder / row["name"])
                 return None
         backup = _save(database, mode, folder, "daily", stamp)
-        portable41.mirror(home, mode, backup)
+        backup_media.mirror(home, mode, backup)
         for row in rows[keep - 1 :]:
             old = folder / row["name"]
             if _matches(old):
