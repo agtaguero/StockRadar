@@ -64,6 +64,50 @@ class ProductionLayout(unittest.TestCase):
                 pending.extend(graph[name] - reachable)
         self.assertEqual(set(files) - reachable, set(), "有模块无法从程序入口到达")
 
+    def test_raw_connection_boundaries(self):
+        # Keep a shrinking inventory for old feature-owned transactions and snapshots.
+        # New consumers should ask Store for a reader, a write block or a savepoint.
+        raw = set(
+            """
+            ai.quant_controller ai.session_controller
+            app.backtest_service app.close_screen app.core app.file_actions
+            app.market_desk app.review_service backtest.screening_service
+            market.capital_flows market.corporate_actions market.fundamentals
+            market.history_versions market.security_status market.universe_versions
+            market.watchlist_quality market.watchlist_refresh
+            portfolio.account portfolio.blind_replay portfolio.exercise portfolio.workspace
+            research.assessment research.close_downloads research.company_profile research.reports
+            strategy.formulas strategy.rules strategy.strategy_drafts workers.reliability
+        """.split()
+        )
+        self.assertLessEqual(len(raw), 30)
+        direct = set()
+        private = set()
+        for path in [ROOT / "main.py", *(ROOT / "radar").rglob("*.py")]:
+            text = path.read_bytes()
+            if b"connection" not in text and b"_db" not in text:
+                continue
+            name = ".".join(path.relative_to(ROOT).with_suffix("").parts).removeprefix("radar.")
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.Attribute):
+                    attr = node.attr
+                elif (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "getattr"
+                    and len(node.args) > 1
+                    and isinstance(node.args[1], ast.Constant)
+                ):
+                    attr = node.args[1].value
+                else:
+                    continue
+                if attr == "connection":
+                    direct.add(name)
+                if attr == "_db":
+                    private.add(name)
+        self.assertEqual(direct, raw)
+        self.assertEqual(private, {"base.data_access", "market.store", "strategy.signal_lifecycle"})
+
     def test_source_boundaries(self):
         sources = [ROOT / "main.py", *(ROOT / "radar").rglob("*.py")]
         for pattern in ("*.js", "*.css"):
