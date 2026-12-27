@@ -7,12 +7,13 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import dossier50, paper50, pilot50, scout50
+from radar import paper50, pilot50, scout50
 from radar.base import timing
 from radar.market import announcements as notice50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import dump, stamp
+from radar.research import company_profile as dossier50
 from tests.unit.test_cloud50 import FIRST, PRIVATE, SECRET, at, quote
 
 REF = "AN202612111832628858"

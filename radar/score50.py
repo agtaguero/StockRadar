@@ -4,8 +4,7 @@ from datetime import datetime
 from math import fsum
 
 from radar.backtest import five_sessions as session47
-
-from . import screen_inputs
+from radar.research import screen_inputs
 
 RULE = (
     "仅比较当天首次有效判断时尚未持有的候选。从提供给模型的价格到当日确认收盘等权计算，"

@@ -4,10 +4,12 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import daily50, supplement50, work50, workspace_jobs, workspace_requests
+from radar import work50, workspace_jobs, workspace_requests
 from radar.market import flow_evidence as flow50
 from radar.market import inputs as research50
 from radar.market import quotes as feeds
+from radar.research import close_review as daily50
+from radar.research import price_downloads as supplement50
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, series, snapshot
 

@@ -22,7 +22,6 @@ from radar import (
     paper50,
     pilot50,
     scout50,
-    screen_inputs,
     transport29,
 )
 from radar.base import timing
@@ -31,6 +30,7 @@ from radar.market import inputs as research50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, dump, stamp
+from radar.research import screen_inputs
 
 SYMBOLS = [f"{n:06d}" for n in range(1, 4000)] + [str(n) for n in range(600000, 601211)]
 FIRST, LAST = SYMBOLS[0], SYMBOLS[-1]

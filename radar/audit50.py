@@ -5,8 +5,9 @@ import json
 from radar.backtest import lots as lots50
 from radar.market.snapshots import dump
 from radar.portfolio import trade_impact as impact50
+from radar.research import screen_comparison as contrast50
 
-from . import contrast50, decision_protocol, paper50, repeat50, score50, thesis50, trace50
+from . import decision_protocol, paper50, repeat50, score50, thesis50, trace50
 
 
 def setup(db):

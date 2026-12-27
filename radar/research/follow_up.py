@@ -8,8 +8,7 @@ from radar.base import sessions as trading
 from radar.market import close_series as observations50
 from radar.market import inputs as research50
 from radar.market.snapshots import INDEX, check
-
-from . import recommend50
+from radar.research import selection as recommend50
 
 WINDOW = 60
 

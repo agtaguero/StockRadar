@@ -6,8 +6,9 @@ import unicodedata
 
 from radar.backtest.review import money
 from radar.portfolio import trade_impact as impact50
+from radar.research import screen_comparison as contrast50
 
-from . import audit50, contrast50, decision_protocol, paper50, score50, thesis50, trace50
+from . import audit50, decision_protocol, paper50, score50, thesis50, trace50
 
 
 def _clean(text):

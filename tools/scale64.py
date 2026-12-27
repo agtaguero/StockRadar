@@ -9,7 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 
-from radar import core, evidence64, history64, tape64
+from radar import core
+from radar.research import price_tape as tape64
+from radar.research import study_inputs as history64
+from radar.research import study_results as evidence64
 
 
 def seed(home, size=5000, n=250):

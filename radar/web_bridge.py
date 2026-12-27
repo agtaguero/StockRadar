@@ -10,7 +10,6 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
 
 from radar import (
-    assessment64,
     cloud50,
     companion51,
     fileops66,
@@ -51,6 +50,7 @@ from radar.market import refresh_schedule as schedule31
 from radar.market import universe_versions as pool32
 from radar.portfolio import event_calendar as calendar38
 from radar.portfolio import plans as plan19
+from radar.research import assessment as assessment64
 from radar.services import OPERATIONS, DesktopServices
 from radar.strategy import rating_warmup as ratings50
 from radar.strategy import subscriptions as watch18

@@ -7,10 +7,10 @@ from collections import deque
 from radar.base import database as sql41
 from radar.base import timing
 from radar.portfolio import workspace as cockpit35
+from radar.research import close_schedule as closeplan50
 
 from . import (
     agent662,
-    closeplan50,
     cloud50,
     cloud_jobs,
     collector41,

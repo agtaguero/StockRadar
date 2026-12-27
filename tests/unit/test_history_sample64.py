@@ -3,8 +3,8 @@
 import unittest
 from datetime import date
 
-from radar import tape64
 from radar.base import sessions as trading
+from radar.research import price_tape as tape64
 from tests.integration import history_sample64 as history
 
 

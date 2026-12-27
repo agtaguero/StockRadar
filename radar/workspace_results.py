@@ -8,8 +8,12 @@ from radar.market import foreground_refresh as viewport50
 from radar.market import fundamentals as finance28
 from radar.market import rankings as board50
 from radar.market import snapshots as market50
+from radar.research import close_review as daily50
+from radar.research import close_schedule as closeplan50
+from radar.research import follow_up as track50
+from radar.research import intraday_timeline as timeline50
+from radar.research import price_downloads as supplement50
 
-from . import closeplan50, daily50, supplement50, timeline50, track50
 from .workspace_jobs import BARS, CACHE, CLOSE, DEEP, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 

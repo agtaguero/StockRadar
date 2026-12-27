@@ -4,7 +4,9 @@ from random import Random
 from threading import Event
 from unittest import TestCase
 
-from radar import evidence64, recommend50, tape64
+from radar.research import price_tape as tape64
+from radar.research import selection as recommend50
+from radar.research import study_results as evidence64
 from tests.unit.test_replay64 import COSTS, bar, dates
 
 

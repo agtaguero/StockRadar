@@ -9,8 +9,7 @@ from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import quote_gaps as gaps43
 from radar.market import store
-
-from . import forward36
+from radar.research import forward_tracking as forward36
 
 SIZE = 20
 BUCKETS = (100, 250, 500, 1000, 2000, 5000, 10000)

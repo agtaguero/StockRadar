@@ -4,12 +4,12 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import ANY, patch
 
-from radar import dossier50
 from radar.base import timing
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market import statements as statements28
 from radar.market.snapshots import stamp
+from radar.research import company_profile as dossier50
 from radar.work50 import CACHE, DETAIL, VIEW
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, P, S, quote, snapshot

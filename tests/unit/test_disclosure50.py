@@ -6,13 +6,14 @@ from threading import Event
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import decision_protocol, paper50, pilot50, recommend50
+from radar import decision_protocol, paper50, pilot50
 from radar.market import fundamentals as finance28
 from radar.market import inputs as research50
 from radar.market import quarter_comparison as annual50
 from radar.market import quotes as feeds
 from radar.market import statements as statements28
 from radar.market.snapshots import dump
+from radar.research import selection as recommend50
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_daily50 as daily
 

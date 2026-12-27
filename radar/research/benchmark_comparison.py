@@ -4,8 +4,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from radar.market import execution as execution16
-
-from . import replay64, tape64
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
 
 # Integer fen converted to a percentage of the same notional, including cash.
 _SCALE = 1 / replay64.BUDGET

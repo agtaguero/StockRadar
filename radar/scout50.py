@@ -14,8 +14,11 @@ from radar.market import inputs as research50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, check, dump, stock
+from radar.research import company_profile as dossier50
+from radar.research import price_downloads as supplement50
+from radar.research import screen_inputs
 
-from . import decision_protocol, dossier50, model29, pilot50, screen_inputs, supplement50, transport29
+from . import decision_protocol, model29, pilot50, transport29
 
 
 def collect(previous, token, post):

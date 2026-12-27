@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import audit50, decision_protocol, paper50, pilot50, recommend50
+from radar import audit50, decision_protocol, paper50, pilot50
 from radar.backtest import daily_account as paper16
 from radar.backtest import daily_portfolio as portfolio16
 from radar.backtest import execution_ledger as ledger47
@@ -26,6 +26,7 @@ from radar.market import execution as execution16
 from radar.market import inputs as research50
 from radar.market.store import Store
 from radar.portfolio import cash_ledger as ledger37
+from radar.research import selection as recommend50
 from radar.strategy import factors as factors53
 
 

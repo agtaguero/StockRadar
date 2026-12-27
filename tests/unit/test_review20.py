@@ -7,10 +7,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import review20, service20
+from radar import service20
 from radar.backtest import screening_service as workbench15
 from radar.backtest import validation as validation20
 from radar.core import Core
+from radar.research import review_archive as review20
 from tests.support.file_permissions45 import assert_private
 
 

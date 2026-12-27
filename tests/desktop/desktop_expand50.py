@@ -3,7 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar import closeplan50, core, supplement50, web_bridge, work50
+from radar import core, web_bridge, work50
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import flow_evidence as flow50
@@ -11,6 +11,8 @@ from radar.market import inputs as research50
 from radar.market import peer_valuation as value50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
+from radar.research import close_schedule as closeplan50
+from radar.research import price_downloads as supplement50
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series, snapshot
 from tests.unit.test_value50 import value

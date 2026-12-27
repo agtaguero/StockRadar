@@ -13,11 +13,11 @@ from radar.backtest import screening_service as workbench15
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.timing import confirmed, finalize_series
+from radar.research import assessment as assessment64
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import subscriptions as watch18
 
 from . import (
-    assessment64,
     routes66,
     runtime60,
     service16,

@@ -6,13 +6,15 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import daily50, dossier50, paper50, pilot50, workspace_jobs
+from radar import paper50, pilot50, workspace_jobs
 from radar.base import timing
 from radar.market import fundamentals as finance28
 from radar.market import inputs as research50
 from radar.market import peer_valuation as value50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
+from radar.research import close_review as daily50
+from radar.research import company_profile as dossier50
 from tests.unit import test_daily50 as example
 from tests.unit.test_cloud50 import SYMBOLS, at
 from tests.unit.test_cloud50 import quote as tick

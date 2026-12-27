@@ -4,11 +4,11 @@ from datetime import datetime, timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import forward36
 from radar import quality44 as quality
 from radar import sentinel34 as w
 from radar.base import channels as ch
 from radar.base import monitor_state
+from radar.research import forward_tracking as forward36
 from radar.strategy import forward_records
 from tests.unit import test_forward36 as old
 from tests.unit.test_focus34 import C, T, quote

@@ -6,8 +6,8 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from radar import core
-from radar import forward36 as f
 from radar.market import demo
+from radar.research import forward_tracking as f
 from radar.strategy import forward_records
 
 C = "600036"

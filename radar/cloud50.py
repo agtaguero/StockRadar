@@ -11,6 +11,7 @@ from radar.base import timing
 from radar.market import flow_evidence as flow50
 from radar.market import snapshots as market50
 from radar.market.snapshots import stamp
+from radar.research import screen_comparison as contrast50
 
 from . import (
     audit50,
@@ -18,7 +19,6 @@ from . import (
     cloud_policy,
     cloud_results,
     cloud_schedule,
-    contrast50,
     decision_protocol,
     example50,
     model29,

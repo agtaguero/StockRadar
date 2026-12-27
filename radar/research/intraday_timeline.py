@@ -10,8 +10,7 @@ from radar.market import feed_policy as sources17
 from radar.market import intraday as minute18
 from radar.market import minute_bars as metric18
 from radar.market import snapshots as market50
-
-from . import dossier50
+from radar.research import company_profile as dossier50
 
 JOB = "timeline50"
 CACHE = 8

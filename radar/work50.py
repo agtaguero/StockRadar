@@ -18,17 +18,13 @@ from radar.market import snapshots as market50
 from radar.market.snapshots import stock
 from radar.portfolio import manual_entries as entries50
 from radar.portfolio import valuation as personal50
+from radar.research import close_downloads as expand50
+from radar.research import close_review as daily50
+from radar.research import close_schedule as closeplan50
+from radar.research import company_profile as dossier50
+from radar.research import intraday_timeline as timeline50
 
-from . import (
-    closeplan50,
-    daily50,
-    dossier50,
-    expand50,
-    timeline50,
-    workspace_jobs,
-    workspace_requests,
-    workspace_results,
-)
+from . import workspace_jobs, workspace_requests, workspace_results
 from .workspace_jobs import BULK, CACHE, CLOSE, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}

@@ -4,11 +4,11 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import close_series as observations50
 from radar.market.snapshots import INDEX, stamp
+from radar.research import close_review as daily50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import P, S, quote, snapshot
 

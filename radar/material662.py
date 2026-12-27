@@ -18,9 +18,8 @@ from radar.market import inputs as research50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.bar_inputs import signal_bar
+from radar.research import company_profile as dossier50
 from radar.strategy import classic as strategy
-
-from . import dossier50
 
 
 def _clock(mode):

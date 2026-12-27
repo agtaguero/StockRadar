@@ -2,7 +2,9 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import comparison64, replay64, tape64
+from radar.research import benchmark_comparison as comparison64
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
 from tests.unit.test_replay64 import CODE, COSTS, bar, dates
 
 PEER = "600001"

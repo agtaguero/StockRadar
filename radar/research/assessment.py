@@ -8,8 +8,10 @@ import zlib
 from radar.base import database as sql41
 from radar.base import timing
 from radar.market import execution as execution16
-
-from . import evidence64, history64, recommend50, tape64
+from radar.research import price_tape as tape64
+from radar.research import selection as recommend50
+from radar.research import study_inputs as history64
+from radar.research import study_results as evidence64
 
 JOB = "audit64"
 OPERATIONS = {JOB, "startAudit64", "stopAudit64", "auditPage64"}

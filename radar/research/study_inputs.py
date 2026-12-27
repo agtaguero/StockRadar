@@ -14,8 +14,11 @@ from radar.market import inputs as research50
 from radar.market import security_status as facts41
 from radar.market import snapshots as market50
 from radar.market import universe_versions as pool32
-
-from . import recommend50, replay64, shortlist58, tape64, track50
+from radar.research import follow_up as track50
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
+from radar.research import selection as recommend50
+from radar.research import selection_history as shortlist58
 
 BASIS = dict(
     auto="优先当时股票池",

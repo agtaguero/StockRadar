@@ -16,18 +16,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    audit50,
-    core,
-    daily50,
-    decision_protocol,
-    model29,
-    paper50,
-    pilot50,
-    scout50,
-    screen_inputs,
-    transport29,
-)
+from radar import audit50, core, decision_protocol, model29, paper50, pilot50, scout50, transport29
 from radar.backtest import five_sessions as session47
 from radar.base import timing
 from radar.market import industry_groups as sector50
@@ -36,6 +25,8 @@ from radar.market import listings as listings50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import dump, stamp
+from radar.research import close_review as daily50
+from radar.research import screen_inputs
 from tests.unit.test_cloud50 import (
     DAY,
     SECRET,

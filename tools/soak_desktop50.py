@@ -31,7 +31,6 @@ from radar import (
     audit50,
     cloud50,
     core,
-    daily50,
     model29,
     picklesson50,
     scout50,
@@ -49,6 +48,7 @@ from radar.market import inputs as research50
 from radar.market import listings as listings50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
+from radar.research import close_review as daily50
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
 from tests.support.opening_samples461 import wire
 from tests.unit.test_cloud50 import SECRET, SYMBOLS, at, frame

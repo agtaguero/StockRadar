@@ -4,9 +4,10 @@ from contextlib import ExitStack
 from math import fsum
 from unittest.mock import patch
 
-from radar import audit50, screen_inputs, transport29
+from radar import audit50, transport29
 from radar.market import data_center as center17
 from radar.market import quotes as feeds
+from radar.research import screen_inputs
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_picklesson50 import event
 from tests.unit.test_repeat50 import simulate

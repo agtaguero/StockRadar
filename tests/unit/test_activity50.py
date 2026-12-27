@@ -5,10 +5,11 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import dossier50, workspace_jobs
+from radar import workspace_jobs
 from radar.market import quote_decoders
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
+from radar.research import company_profile as dossier50
 from tests.support.opening_samples461 import wire
 from tests.unit import test_daily50 as app
 from tests.unit.test_daily50 import DATE, D, P, S, quote

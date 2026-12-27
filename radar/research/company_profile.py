@@ -25,8 +25,8 @@ from radar.market import volume_units as volume50
 from radar.market import watchlist_quality as quality30
 from radar.market.bar_inputs import valid_bar
 from radar.market.snapshots import check, stamp
-
-from . import evidence58, supplement50
+from radar.research import price_downloads as supplement50
+from radar.research import selection_evidence as evidence58
 
 SECTIONS = {
     "quote": "行情与盘口",

@@ -6,7 +6,9 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import evidence64, replay64, tape64
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
+from radar.research import study_results as evidence64
 from tests.integration.verify_summary64 import verify
 from tests.unit.test_comparison64 import COSTS, PEER, audit, one_day
 from tests.unit.test_replay64 import CODE, bar, dates

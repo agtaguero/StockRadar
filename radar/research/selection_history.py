@@ -7,8 +7,7 @@ from collections import Counter
 
 from radar.market import inputs as research50
 from radar.market import snapshots as market50
-
-from . import recommend50
+from radar.research import selection as recommend50
 
 PAGE = 15
 MAX_BYTES = 16 * 1024 * 1024

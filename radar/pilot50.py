@@ -16,9 +16,7 @@ from radar.market import inputs as research50
 from radar.market import snapshots as market
 from radar.market import volume_units as volume50
 from radar.market.snapshots import dump
-
-from . import decision_protocol, feedback50, modelprofile50, thesis50
-from .screen_inputs import (
+from radar.research.screen_inputs import (
     BATCH_SIZE,
     COLUMNS,
     EXTENDED_COLUMNS,
@@ -27,6 +25,8 @@ from .screen_inputs import (
     STALE_SECONDS,
     features,
 )
+
+from . import decision_protocol, feedback50, modelprofile50, thesis50
 
 DEFAULTS = dict(
     capital=100000,

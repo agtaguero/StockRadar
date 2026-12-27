@@ -8,8 +8,10 @@ from radar.backtest import validation as validation20
 from radar.base import timing
 from radar.portfolio import journal as diary20
 from radar.portfolio import plans as plan19
+from radar.research import daily_brief as brief20
+from radar.research import review_archive as review20
 
-from . import brief20, local20, review20, routes66
+from . import local20, routes66
 
 CHECK = "validation20"
 MODEL = "local20"

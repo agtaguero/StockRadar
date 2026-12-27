@@ -13,8 +13,7 @@ from radar.market.bar_inputs import valid_bar
 from radar.market.close_series import agrees
 from radar.market.quotes import HISTORY_DELAY as DELAY
 from radar.market.snapshots import check
-
-from . import recommend50
+from radar.research import selection as recommend50
 
 SCOPES = ("personal", "next", "all")
 SIZE = 200

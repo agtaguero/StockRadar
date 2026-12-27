@@ -6,8 +6,11 @@ from collections import Counter, defaultdict
 from statistics import fmean
 
 from radar.market import execution as execution16
-
-from . import comparison64, history64, recommend50, replay64, tape64
+from radar.research import benchmark_comparison as comparison64
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
+from radar.research import selection as recommend50
+from radar.research import study_inputs as history64
 
 MIN_DAYS = 60
 MIN_DISJOINT = 20

@@ -13,9 +13,9 @@ from radar.base import price_rules
 from radar.market import corporate_actions as rights33
 from radar.market import execution as execution16
 from radar.market import inputs as research50
-
-from . import recommend50, tape64
-from .tape64 import HALTED, PRICE
+from radar.research import price_tape as tape64
+from radar.research import selection as recommend50
+from radar.research.price_tape import HALTED, PRICE
 
 BUDGET = 20_000
 DELAY = 5

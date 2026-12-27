@@ -8,19 +8,10 @@ from radar.base import usage as usage50
 from radar.market import flow_evidence as flow50
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, stamp
+from radar.research import company_profile as dossier50
+from radar.research import screen_inputs
 
-from . import (
-    audit50,
-    cloud_jobs,
-    cloud_policy,
-    dossier50,
-    levels50,
-    paper50,
-    pilot50,
-    scout50,
-    screen_inputs,
-    trial50,
-)
+from . import audit50, cloud_jobs, cloud_policy, levels50, paper50, pilot50, scout50, trial50
 
 
 def _report_error(desk, s, t, name, reason, meta, *, status=0, retry_after=0):

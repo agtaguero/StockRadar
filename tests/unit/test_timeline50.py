@@ -4,12 +4,13 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import timeline50, work50, workspace_jobs
+from radar import work50, workspace_jobs
 from radar.base import timing
 from radar.market import demo
 from radar.market import intraday as minute18
 from radar.market.snapshots import stamp
-from radar.timeline50 import JOB
+from radar.research import intraday_timeline as timeline50
+from radar.research.intraday_timeline import JOB
 from tests.unit import test_daily50 as fixture
 from tests.unit.test_daily50 import DATE, P, S, quote
 
@@ -226,7 +227,7 @@ class Timeline(unittest.TestCase):
         self.assertNotIn(JOB, self.b.jobs)
         self.assertEqual(self.packets, [{"timelineChanged50": S}])
         self.assertEqual(self.get()["series"]["quality"], timing.STALE)
-        with patch("radar.dossier50.price_conflict", return_value=True):
+        with patch("radar.research.company_profile.price_conflict", return_value=True):
             self.d.line.poll(self.now)
             self.assertIsNone(self.get()["series"]["prev"])
         self.now = at("10:01")

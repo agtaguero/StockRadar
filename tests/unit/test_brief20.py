@@ -6,12 +6,13 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import brief20, core
+from radar import core
 from radar.base import timing
 from radar.market import breadth as mood
 from radar.market import demo
 from radar.portfolio import plans as plan19
 from radar.portfolio import risk as risk19
+from radar.research import daily_brief as brief20
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import ranking as screen15
 

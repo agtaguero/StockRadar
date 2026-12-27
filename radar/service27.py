@@ -26,6 +26,7 @@ from radar.portfolio import event_calendar as calendar38
 from radar.portfolio import execution_review as profile40
 from radar.portfolio import exercise as practice50
 from radar.portfolio import workspace as cockpit35
+from radar.research import forward_tracking as forward36
 from radar.strategy import coverage_calendar as calendar31
 from radar.strategy import formulas as formula26
 from radar.strategy import sentiment_cycle as cycle27
@@ -41,7 +42,6 @@ from . import (
     contest56,
     experiment55,
     focus34,
-    forward36,
     manual41,
     model29,
     quant47,

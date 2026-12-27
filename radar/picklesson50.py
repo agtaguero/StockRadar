@@ -7,8 +7,9 @@ from datetime import datetime, time
 
 from radar.backtest import five_sessions as session47
 from radar.market import snapshots as market50
+from radar.research import screen_inputs
 
-from . import audit50, decision_protocol, example50, screen_inputs
+from . import audit50, decision_protocol, example50
 
 OP = "pickLesson50"
 LIMIT = decision_protocol.MAX_ORDERS

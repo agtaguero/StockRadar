@@ -12,8 +12,7 @@ from radar.market import peer_valuation as value50
 from radar.market import snapshots as market50
 from radar.market import watchlist_quality as quality30
 from radar.market.inputs import number
-
-from . import recommend50
+from radar.research import selection as recommend50
 
 
 def _num(value, suffix="", scale=1, sign=False):

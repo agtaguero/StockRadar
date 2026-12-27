@@ -2,8 +2,10 @@
 
 from unittest.mock import patch
 
-from radar import history64, tape64, transport29
+from radar import transport29
 from radar.market import quotes as feeds
+from radar.research import price_tape as tape64
+from radar.research import study_inputs as history64
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_comparison64 import one_day
 

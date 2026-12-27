@@ -32,6 +32,8 @@ from radar.portfolio import event_calendar as calendar38
 from radar.portfolio import journal as diary20
 from radar.portfolio import plans as plan19
 from radar.portfolio import workspace as cockpit35
+from radar.research import close_review as daily50
+from radar.research import review_archive as review20
 from radar.strategy import classic as strategy
 from radar.strategy import classic_archive as archive
 from radar.strategy import formulas as formula26
@@ -48,12 +50,10 @@ from . import (
     audit50,
     collector41,
     contest56,
-    daily50,
     drill59,
     experiment55,
     model29,
     quant47,
-    review20,
     sentinel34,
     service18,
 )

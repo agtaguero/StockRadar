@@ -9,9 +9,9 @@ from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import check
 from radar.market.watchlist_quality import report_target
-
-from . import closeplan50, supplement50
-from .supplement50 import rotation
+from radar.research import close_schedule as closeplan50
+from radar.research import price_downloads as supplement50
+from radar.research.price_downloads import rotation
 
 JOB = "expand50"
 KEY = "lastExpansion50"

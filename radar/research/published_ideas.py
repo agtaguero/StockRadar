@@ -9,8 +9,7 @@ from radar.market import demo
 from radar.market import inputs as research50
 from radar.market import snapshots as market50
 from radar.portfolio.practice_origin import _contested, _publication, edition
-
-from . import dossier50
+from radar.research import company_profile as dossier50
 
 
 def _exercise(start, cutoff):

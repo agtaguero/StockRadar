@@ -27,8 +27,12 @@ from radar.market.inputs import score_order as _score_order
 from radar.market.snapshots import BENCHMARKS, check, dump, pct, stamp, stock
 from radar.portfolio import personal_evidence as day59
 from radar.portfolio import valuation as personal50
-
-from . import contrast50, evidence58, recap50, recommend50, shortlist58, supplement50
+from radar.research import market_recap as recap50
+from radar.research import price_downloads as supplement50
+from radar.research import screen_comparison as contrast50
+from radar.research import selection as recommend50
+from radar.research import selection_evidence as evidence58
+from radar.research import selection_history as shortlist58
 
 CLOSE = time(15, 5)
 COLD_BARS = 18

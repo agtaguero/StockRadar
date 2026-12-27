@@ -7,12 +7,13 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50, workspace_jobs
+from radar import workspace_jobs
 from radar.base import database as sql41
 from radar.market import capital_flows as funds28
 from radar.market import flow_evidence as flow50
 from radar.market import inputs as research50
 from radar.market import quotes as feeds
+from radar.research import close_review as daily50
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 

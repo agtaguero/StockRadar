@@ -8,16 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 
-from radar import (
-    core,
-    daily50,
-    dossier50,
-    recap50,
-    recommend50,
-    work50,
-    workspace_jobs,
-    workspace_results,
-)
+from radar import core, work50, workspace_jobs, workspace_results
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import capital_flows as funds28
@@ -30,6 +21,10 @@ from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, dump, stamp
 from radar.portfolio import broker_statements as broker37
+from radar.research import close_review as daily50
+from radar.research import company_profile as dossier50
+from radar.research import market_recap as recap50
+from radar.research import selection as recommend50
 
 DATE = "2026-12-14"
 D = datetime.fromisoformat(DATE + " 15:05:00")

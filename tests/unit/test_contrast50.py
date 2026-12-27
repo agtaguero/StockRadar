@@ -4,9 +4,11 @@ import json
 import unittest
 from threading import Event
 
-from radar import audit50, contrast50, daily50, report50, workspace_jobs
+from radar import audit50, report50, workspace_jobs
 from radar.base import timing
 from radar.market.snapshots import dump, stamp
+from radar.research import close_review as daily50
+from radar.research import screen_comparison as contrast50
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, PRIVATE, SYMBOLS, at, quote
 

@@ -10,20 +10,17 @@ from radar.market import rankings as board50
 from radar.market import snapshots as market50
 from radar.market import statements as statements28
 from radar.market.snapshots import stock
+from radar.research import close_downloads as expand50
+from radar.research import close_review as daily50
+from radar.research import close_schedule as closeplan50
+from radar.research import company_profile as dossier50
+from radar.research import follow_up as track50
+from radar.research import intraday_timeline as timeline50
+from radar.research import price_downloads as supplement50
+from radar.research import published_ideas as ideas50
+from radar.research import selection_history as shortlist58
 
-from . import (
-    closeplan50,
-    daily50,
-    dossier50,
-    expand50,
-    ideas50,
-    pilot50,
-    scout50,
-    shortlist58,
-    supplement50,
-    timeline50,
-    track50,
-)
+from . import pilot50, scout50
 from .workspace_jobs import BARS, BULK, CACHE, CLOSE, DEEP, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 

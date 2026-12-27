@@ -5,9 +5,13 @@ import json
 import unittest
 from datetime import timedelta
 
-from radar import daily50, dossier50, evidence58, recommend50, shortlist58
 from radar.market import fundamentals as finance28
 from radar.market import snapshots as market50
+from radar.research import close_review as daily50
+from radar.research import company_profile as dossier50
+from radar.research import selection as recommend50
+from radar.research import selection_evidence as evidence58
+from radar.research import selection_history as shortlist58
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, flow, quote, report, snapshot
 

@@ -5,7 +5,7 @@ import unittest
 from datetime import date, datetime
 from unittest.mock import patch
 
-from radar import collector41, core, forward36, sentinel34
+from radar import collector41, core, sentinel34
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import corporate_actions as rights33
@@ -14,6 +14,7 @@ from radar.market import store
 from radar.portfolio import account as account37
 from radar.portfolio import broker_statements as broker37
 from radar.portfolio import risk as risk19
+from radar.research import forward_tracking as forward36
 from radar.strategy import forward_records
 
 C = "600036"

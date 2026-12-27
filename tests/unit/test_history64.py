@@ -7,8 +7,11 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import daily50, history64, replay64, tape64
 from radar.market import snapshots as market50
+from radar.research import close_review as daily50
+from radar.research import price_tape as tape64
+from radar.research import replay as replay64
+from radar.research import study_inputs as history64
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, S, quote, snapshot
 from tests.unit.test_sim32 import DAYS
