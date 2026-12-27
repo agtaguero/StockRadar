@@ -1,6 +1,7 @@
 """No production profiles, network requests or real messages."""
 
 import json
+import os
 import sqlite3
 import tempfile
 import time
@@ -14,7 +15,7 @@ from unittest.mock import patch
 from file_permissions45 import assert_private
 
 from radar import channels34 as ch
-from radar import focus34, store
+from radar import errorlog, focus34, store
 from radar import sentinel34 as w
 from radar.core import Core
 
@@ -192,6 +193,34 @@ class Standalone(unittest.TestCase):
             self.assertNotIn("leak-test", str(error.exception))
         self.assertIsNone(ch.NoRedirect().redirect_request(None))
 
+    def test_windows_heartbeat_survives_transient_reader_and_preserves_previous_on_denial(self):
+        path = self.home / w.HEART
+        ch.write(path, dict(pid=1))
+        busy = PermissionError()
+        busy.winerror = 32
+        attempts = []
+
+        def transient(source, dest):
+            attempts.append(source)
+            if len(attempts) == 1:
+                raise busy
+            return os.replace(source, dest)
+
+        with patch.object(ch.host45, "WINDOWS", True), patch.object(ch.time, "sleep"):
+            with patch.object(ch.host45, "replace", side_effect=transient):
+                ch.write(path, dict(pid=2))
+            self.assertEqual(attempts, [attempts[0]] * 2)
+            with patch.object(ch.host45, "replace", side_effect=busy) as rename:
+                with self.assertRaises(PermissionError):
+                    ch.write(path, dict(pid=3))
+                self.assertEqual(rename.call_count, 4)
+            with patch.object(ch.host45, "replace", side_effect=PermissionError) as rename:
+                with self.assertRaises(PermissionError):
+                    ch.write(path, dict(pid=4))
+                rename.assert_called_once()
+        self.assertEqual(ch.read(path), dict(pid=2))
+        self.assertFalse(list(self.home.glob(".sr-*")))
+
     def test_unattended_service_restart_without_targets(self):
         # No targets means an independent child can exercise its lock and exit protocol offline.
         cfg = dict(w.DEFAULT, enabled=True, background=True, attached=0)
@@ -204,13 +233,15 @@ class Standalone(unittest.TestCase):
                     if child.poll() is not None:
                         break
                     time.sleep(0.05)
-                self.assertEqual(ch.read(self.home / w.HEART).get("pid"), child.pid)
+                self.assertEqual(
+                    ch.read(self.home / w.HEART).get("pid"), child.pid, errorlog.recent(self.home, 2)
+                )
                 self.assertTrue(w.running(self.home))
                 self.assertIsNone(w.start(self.home))
                 self.assertIn("等待添加", ch.read(self.home / w.HEART)["status"])
             finally:
                 ch.write(self.home / w.CONFIG, dict(cfg, enabled=False))
-                self.assertEqual(child.wait(timeout=5), 0)
+                self.assertEqual(child.wait(timeout=5), 0, errorlog.recent(self.home, 2))
             self.assertFalse(w.running(self.home))
 
     def test_scope_isolation(self):

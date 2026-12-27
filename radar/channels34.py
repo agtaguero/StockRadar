@@ -7,6 +7,7 @@ import secrets
 import socket
 import stat
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -28,7 +29,16 @@ def write(path, data):
             f.write(raw)
             f.flush()
             os.fsync(f.fileno())
-        host45.replace(name, path)
+        # On Windows a reader can transiently hold the previous heartbeat
+        # open during a restart. Keep the same private file and atomic rename.
+        for delay in (0.01, 0.03, 0.06, 0):
+            try:
+                host45.replace(name, path)
+                break
+            except PermissionError as exc:
+                if not (delay and host45.WINDOWS and getattr(exc, "winerror", None) in (5, 32, 33)):
+                    raise
+                time.sleep(delay)
     finally:
         Path(name).unlink(missing_ok=True)
 
