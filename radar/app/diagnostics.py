@@ -20,7 +20,7 @@ from radar.base import sessions as trading
 from radar.market import backup_media, feed_policy, maintenance
 from radar.workers import collector, monitor_worker
 
-VERSION = "7.0.0"
+VERSION = "7.0.1"
 OPTIONS = ".safe41.json"
 TIMEOUTS = (0, 5, 10, 15, 30, 60)
 PLATFORM = "amd64"

@@ -169,7 +169,7 @@
   const board = RadarUI.makeMarketBoard({model, controls, modal, editor, toast, call, update});
   const {home, personalQuote, holdings, clockLabel, scoreProgress, sweepView} = board;
   const updateButton =
-      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v7.0.0</span></button>';
+      '<button id="openUpdate46" data-update46="open" title="软件更新"><span>检查更新</span><span>v7.0.1</span></button>';
   const {shell, footer, search, popup} = RadarUI.makeShell({
     model, controls, call, navigate, closeModal, paperStamp:lab.paperStamp, updateButton
   });
@@ -429,7 +429,7 @@
         ${live()?'<p class="help">使用 UTF-8、不复权价格和以股为单位的成交量，至少两个日期。最后两列可省略。</p><code class="textselect">code,name,date,open,high,low,close,volume,amount,sector</code>':''}
       </details></div>`);
     const about=panel(top('关于观潮','<button class="btn" data-update46="open">软件更新</button>')+
-      `<div class="pad help">StockRadar 7.0.0　·　${D.platform==='Windows'?'Windows 64 位':'Linux'} 桌面版<br>每日推荐按规则计算。所有交易均为模拟，软件不连接券商。</div>`);
+      `<div class="pad help">StockRadar 7.0.1　·　${D.platform==='Windows'?'Windows 64 位':'Linux'} 桌面版<br>每日推荐按规则计算。所有交易均为模拟，软件不连接券商。</div>`);
     return `<div id="prefs63"><div class="stack">${daily}${models}</div><div class="stack">${system}${files}${about}</div></div>`;
   }
 

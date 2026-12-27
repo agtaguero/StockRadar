@@ -1,6 +1,6 @@
-# 构建和验证 StockRadar 7.0.0 · Linux x86-64 与 Windows x64
+# 构建和验证 StockRadar 7.0.1 · Linux x86-64 与 Windows x64
 
-以下命令面向维护者，以 7.0.0 为构建目标。Windows 和 Linux 共用应用源码。个人试用请从 [GitHub 正式版](https://github.com/agtaguero/StockRadar/releases/latest) 选择程序包，参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。
+以下命令面向维护者，以 7.0.1 为构建目标。Windows 和 Linux 共用应用源码。个人试用请从 [GitHub 正式版](https://github.com/agtaguero/StockRadar/releases/latest) 选择程序包，参阅 [Windows 说明](../docs/WINDOWS.md) 或 [Linux 说明](LINUX.md)。
 
 ## Windows x64 交叉构建
 
@@ -11,7 +11,7 @@
 ```sh
 export PYTHON=python3.12
 cache=../windows-cache
-out=../releases/7.0.0-windows-x64
+out=../releases/7.0.1-windows-x64
 "$PYTHON" packaging/windows/build.py ../windows-stage --stage-for-guide --cache "$cache" --download
 ```
 
@@ -39,7 +39,7 @@ Windows 覆盖安装按完整版本号选择允许移除的旧文件。`packagin
 在独立测试用户下分别试用 ZIP 和安装程序。核对安装前后当前用户目录与登录项，升级、占用拦截和卸载必须保留测试资料。将同一提交的源码与构建出的 ZIP 按上文的相对路径放到 Windows。以下 PowerShell 在源码根目录运行，先解压到全新目录，再调用包内的程序。所有子进程限于测试用户。需要真实联网时，另用 `flow --close YYYY-MM-DD` 核实休市日对应的上次收盘。
 
 ```powershell
-$zip = Resolve-Path '..\releases\7.0.0-windows-x64\StockRadar-7.0.0-windows-x64.zip' -ErrorAction Stop
+$zip = Resolve-Path '..\releases\7.0.1-windows-x64\StockRadar-7.0.1-windows-x64.zip' -ErrorAction Stop
 $checkDir = Join-Path $env:TEMP ('sr-check-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip.Path -DestinationPath $checkDir -ErrorAction Stop
 $app = (Resolve-Path (Join-Path $checkDir 'StockRadar') -ErrorAction Stop).Path
@@ -78,13 +78,13 @@ python3.12 -m venv .venv
 PYTHON=.venv/bin/python bash packaging/build-linux.sh
 ```
 
-默认输出到 `../releases/7.0.0/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/7.0.0-rebuild`。相对路径以项目根目录为准。
+默认输出到 `../releases/7.0.1/`。同名文件已存在时，脚本会停止并保留原件。再次构建可在脚本后指定新的输出目录，如 `bash packaging/build-linux.sh ../releases/7.0.1-rebuild`。相对路径以项目根目录为准。
 
 | 文件 | 内容 |
 | --- | --- |
-| `StockRadar-7.0.0-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
-| `stockradar_7.0.0_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
-| `StockRadar-7.0.0-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
+| `StockRadar-7.0.1-linux-x86_64.tar.gz` | 便携程序，解压到 `StockRadar/` |
+| `stockradar_7.0.1_amd64.deb` | 保留原包名和安装路径，使用 xz 压缩 |
+| `StockRadar-7.0.1-source.tar.gz` | 本项目的源码、界面、文档、测试、打包配置与脚本，解压到 `StockRadar/` |
 | `SHA256SUMS` | 上述三个文件的 SHA-256 校验值 |
 
 脚本把列出的文件复制到空目录并从该副本构建两个程序包。若构建用 CPython 在 `ssl.py` 旁提供 `codex-rejected-cas.pem`，PyInstaller 会将该拒绝列表随包放到 `_internal/`。脚本对实际可执行文件运行 `--check-https`、`--check-guide` 和 `--check-security`。离线检查默认 SSL 上下文和证书验证设置、手册章节和页面覆盖，并在独立临时库导入示例 XLSX、加密、修改密码和迁移恢复，失败即停止。项目内的虚拟环境、数据库、编译缓存、日志和旧发行包不会打包。添加新目录、资源类型或依赖时，请同步检查脚本中的文件清单、PyInstaller 配置、系统依赖及许可。
@@ -247,7 +247,7 @@ export PYTHONPATH=. QT_QPA_PLATFORM=offscreen
 export SR_SHOTS="$(mktemp -d)"
 QT_QPA_PLATFORM=offscreen SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 \
   .venv/bin/python -B -m tests.desktop.capture_guide41
-python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/7.0.0/StockRadar-7.0.0-Guide.pdf
+python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/7.0.1/StockRadar-7.0.1-Guide.pdf
 ```
 
 两端均须用当前版本、独立资料目录和 1024 × 720 窗口。截图脚本关闭自动更新，用合成数据和内置教学案例填充页面，检查没有调用行情及模型接口。每个系统分别核对 70 张插图，不能混用。变更章节顺序时一起核对截图编号和封面入口。
@@ -300,7 +300,7 @@ bash packaging/ci-linux.sh build
 4. 同一目录重复签名会停止。已公开版本不得覆盖。请在空目录重建新版本，再按[正式发布流程](../docs/RELEASING.md)完成标签、附件和公开回读。
 
 ```sh
-out=../releases/7.0.0
+out=../releases/7.0.1
 "$PYTHON" packaging/release.py sign "$out" --key "$STOCKRADAR_SIGNING_KEY"
 "$PYTHON" packaging/release.py verify "$out"
 ```
