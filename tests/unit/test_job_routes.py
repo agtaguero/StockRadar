@@ -5,7 +5,7 @@ from operator import attrgetter
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import job_results, model29, routes66, service27, web_bridge
+from radar import job_results, model29, routes66, runtime60, service27, web_bridge
 
 # Targets were captured from the signed 6.6.2 build. Exercise a real delivery for
 # every name, not merely the presence of a key in the new dispatch table.
@@ -25,9 +25,7 @@ TARGETS = {
     "workshop.receive": "study22".split(),
     "desk20.receive": "local20 validation20".split(),
     "minutes.receive": "minutes18".split(),
-    "hub.receive": (
-        "calendar17 calendarAuto compact17 diagnose17 history17 syncAdjust17"
-    ).split(),
+    "hub.receive": ("calendar17 calendarAuto compact17 diagnose17 history17 syncAdjust17").split(),
     "services.lab.receive": "backtest16".split(),
     "services.multi.receive": "auction15 rank15 study15".split(),
     "services.receive": "backupLocal crosscheck flows panorama quality".split(),
@@ -56,7 +54,9 @@ class Routing(unittest.TestCase):
                         bridge.sweep_event.assert_called_once_with("progress", "data")
                     else:
                         prefix = (name,) if path in NAMED else ()
-                        attrgetter(path)(bridge).assert_called_once_with(*prefix, "progress", "data", token)
+                        attrgetter(path)(bridge).assert_called_once_with(
+                            *prefix, "progress", "data", token
+                        )
                     self.assertIs(bridge.jobs[name], token)
                     self.assertFalse(token.is_set())
 
@@ -88,6 +88,72 @@ class Routing(unittest.TestCase):
         b.services.record_error.assert_called_once()
         b.send.assert_called_once()
         self.assertIn("synthetic", b.send.call_args.kwargs["message"])
+
+    def test_exception_after_receiver_removes_or_restarts_a_job(self):
+        for name, receiver, event in (
+            ("close50", "plus.receive", "done"),
+            ("panorama", "services.receive", "finished"),
+            ("sweep", "sweep_event", "finish"),
+            ("refresh", "opening.receive", "preview"),
+        ):
+            for restart in (False, True):
+                with self.subTest(name=name, restart=restart):
+                    self._failed_receiver(name, receiver, event, restart)
+
+    def _failed_receiver(self, name, receiver, event, restart):
+        jobs = runtime60.Jobs()
+        failed = jobs[name] = Event()
+        replacement = Event()
+        if name == "panorama":
+            jobs["panoramaWide"] = failed
+        bridge = Mock(jobs=jobs, scan={"status": "running"})
+        bridge.core.scan_busy = True
+
+        def fail(*args):
+            del jobs[name]
+            if restart:
+                jobs[name] = replacement
+                if name == "panorama":
+                    jobs["panoramaWide"] = replacement
+            raise RuntimeError("failed after removal")
+
+        attrgetter(receiver)(bridge).side_effect = fail
+        with patch.object(job_results.traceback, "print_exc"):
+            web_bridge.Bridge.receive(bridge, (name, failed, event, None))
+        self.assertTrue(failed.is_set())
+        bridge.services.record_error.assert_called_once()
+        message = bridge.send.call_args.kwargs
+        self.assertIn("failed after removal", message["message"])
+        self.assertEqual(message["jobs"], list(jobs))
+        if restart:
+            self.assertIs(jobs[name], replacement)
+            self.assertFalse(replacement.is_set())
+            self.assertIn(name, jobs.items60)
+            self.assertNotIn("progress", message)
+            if name == "panorama":
+                self.assertIs(jobs["panoramaWide"], replacement)
+        else:
+            self.assertEqual(jobs, {})
+            self.assertEqual(message["progress"], "")
+        if name == "sweep":
+            self.assertEqual(bridge.core.scan_busy, restart)
+            self.assertEqual(bridge.scan["status"], "running" if restart else "error")
+        if name == "refresh":
+            self.assertEqual(bridge.close_schedule.finish.call_count, 0 if restart else 1)
+
+    def test_regular_panorama_restart_releases_the_failed_wide_run(self):
+        failed, replacement = Event(), Event()
+        jobs = {"panorama": failed, "panoramaWide": failed}
+        bridge = Mock(jobs=jobs)
+
+        def replace(*args):
+            jobs["panorama"] = replacement
+            raise ValueError("replaced")
+
+        bridge.services.receive.side_effect = replace
+        with patch.object(job_results.traceback, "print_exc"):
+            web_bridge.Bridge.receive(bridge, ("panorama", failed, "finished", {}))
+        self.assertEqual(jobs, {"panorama": replacement})
 
     def test_immutable_table_and_duplicate_owners(self):
         with self.assertRaisesRegex(ValueError, "重复登记"):

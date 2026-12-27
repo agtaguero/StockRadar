@@ -52,7 +52,11 @@ def _receiver(path, *, named=False):
 
 def _plus(bridge, reply, clock):
     bridge.plus.receive(reply.name, reply.event, reply.data, reply.token)
-    if reply.name == workspace_jobs.CLOSE and bridge.core.mode == "demo" and reply.name not in bridge.jobs:
+    if (
+        reply.name == workspace_jobs.CLOSE
+        and bridge.core.mode == "demo"
+        and reply.name not in bridge.jobs
+    ):
         bridge.services.daily(clock())
 
 
@@ -192,14 +196,21 @@ def receive(bridge, packet, clock):
         traceback.print_exc()
         token.set()
         bridge.bell.finish(token, clock())
-        bridge.jobs.pop(name, None)
-        if name == "sweep":
+        # A receiver may remove its job, then start another under the same name
+        # before failing. Release only the failed token and any alias it owns.
+        if bridge.jobs.get(name) is token:
+            del bridge.jobs[name]
+        restarted = name in bridge.jobs
+        if name == "sweep" and not restarted:
             bridge.core.scan_busy = False
             bridge.scan.update(status="error", stage="结果待核对", message=f"写入或归档失败 · {exc}")
             bridge.send(scan=bridge.scan)
-        if name == "panorama":
-            bridge.jobs.pop("panoramaWide", None)
+        if name == "panorama" and bridge.jobs.get("panoramaWide") is token:
+            del bridge.jobs["panoramaWide"]
         bridge.services.record_error(exc)
-        if name == "refresh":
+        if name == "refresh" and not restarted:
             bridge.close_schedule.finish(clock())
-        bridge.send(message=f"更新失败 · {exc}", jobs=list(bridge.jobs), progress="")
+        notice = dict(message=f"更新失败 · {exc}", jobs=list(bridge.jobs))
+        if not restarted:
+            notice["progress"] = ""
+        bridge.send(**notice)
