@@ -26,7 +26,7 @@ def personal_codes(core, page, codes):
         )
     else:
         raise ValueError("请选择自选或持仓页")
-    eligible = {c for (c,) in core.db.connection.execute(sql, codes)}
+    eligible = {c for (c,) in core.db.rows(sql, codes)}
     return [c for c in codes if c in core.q and c in eligible]
 
 

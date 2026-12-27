@@ -89,9 +89,9 @@ def preview(core, window):
         selection = state(window, raw)
     except (ValueError, TypeError, RecursionError):
         return dict(error="收盘任务设置无法核对，请检查后台记录和本机配置。原设置保持不变。")
-    db = core.db.connection
     # The UI can show the scope including ledger positions, without sending holdings.
-    extra = set(worker_scope.selected(db, {"ledger": True})) - worker_scope.blocked(db)
+    with core.db.reading() as db:
+        extra = set(worker_scope.selected(db, {"ledger": True})) - worker_scope.blocked(db)
     counts = {}
     if extra:
         for scope in ("watch", "positions", "all"):

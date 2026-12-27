@@ -13,6 +13,7 @@ from radar.ai import cloud_policy, decision_protocol
 from radar.ai import report as report50
 from radar.ai import research_chat as assistant29
 from radar.ai import selection_review as score50
+from radar.base.data_access import ReadAccess
 from radar.market.snapshots import INDEX, dump
 from radar.portfolio import trade_impact as impact50
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote
@@ -157,9 +158,7 @@ class HoldingStill(unittest.TestCase):
         s = self.s
         at_close = self.when("15:02:11")
         mark = quote(at_close, price=10.72, prev=self.prev)
-        core = SimpleNamespace(
-            db=SimpleNamespace(connection=self.db), q={FIRST: dict(time=sale["sample"], price=10.51)}
-        )
+        core = SimpleNamespace(db=ReadAccess(self.db), q={FIRST: dict(time=sale["sample"], price=10.51)})
         self.db.execute("CREATE TABLE watch (code,group_name)")
         with (
             patch.object(cloud_policy.trading_events, "trading_halts", return_value={}),

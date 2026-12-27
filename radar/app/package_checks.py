@@ -56,7 +56,7 @@ def security():
         try:
             page, stage = account37.preview(c, *broker37.file_rows(path), "演示样例")
             account37.commit(c, stage, dict(confirm=True, token=page["token"]))
-            expected = account37.entries(c.db.connection)
+            expected = c.db.read(account37.entries)
             if len(expected) != 10:
                 raise RuntimeError("示例账本读写失败")
         finally:
@@ -83,7 +83,7 @@ def security():
             vault41.transition(home, two, enable=False)
             c = Core(home)
             try:
-                if expected != account37.entries(c.db.connection):
+                if expected != c.db.read(account37.entries):
                     raise RuntimeError("迁移后未能还原原始交割单")
             finally:
                 c.db.close()

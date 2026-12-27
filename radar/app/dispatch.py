@@ -111,7 +111,7 @@ def transfer(core, op, x, path):
     if op not in ("exportFormula26", "exportStrategy54"):
         raise ValueError("未知策略文件操作")
     text = (
-        strategy54.export_json(strategy54.load(core.db.connection, x.get("id"))["spec"])
+        strategy54.export_json(core.db.read(strategy54.load, x.get("id"))["spec"])
         if op == "exportStrategy54"
         else formula26.export_json(x.get("rule"))
     )
@@ -204,7 +204,7 @@ class Desk:
             raise ValueError("请核对参数")
         if op == "saveUpdates63":
             updates63.save(self.desks[collector41], x)
-            b.send(scheduleChanged31=True, scheduleAlerts31=schedule31.alert_count(c.db))
+            b.send(scheduleChanged31=True, scheduleAlerts31=c.db.read(schedule31.alert_count))
             return schedule31.snapshot(self.desks[refresh30])
         owner = REQUESTS.get(op)
         if owner is None:

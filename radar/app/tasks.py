@@ -251,13 +251,13 @@ class Desk:
     def status(self):
         b = self.b
         c = b.core
-        db = c.db.connection
+        store = c.db
         planes = b.plus.desks
         cloud = planes[cloud50]
         work = planes[work50]
         plan = closeplan50.badge(work.plan, work.cfg, timing.now()) if c.mode == "live" else {}
         row = (
-            db.execute("SELECT id,status FROM simulations47 ORDER BY id DESC LIMIT 1").fetchone()
+            store.one("SELECT id,status FROM simulations47 ORDER BY id DESC LIMIT 1")
             if c.mode == "live"
             else None
         )
@@ -286,7 +286,7 @@ class Desk:
             lastBackup=b.services.backup_day,
             protected=sql41.active(),
             independent=dict(collector=collector41.running(c.home), monitor=sentinel34.running(c.home)),
-            inventory=exchange60.inventory(db),
+            inventory=store.read(exchange60.inventory),
             labels=exchange60.LABELS,
         )
 
@@ -335,7 +335,7 @@ class Desk:
         if op == "exchangePage60":
             if not self.preview:
                 raise ValueError(merge60.EXPIRED)
-            hidden = cockpit35.preferences(c.db.connection).get("hideBalance", False)
+            hidden = c.db.read(cockpit35.preferences).get("hideBalance", False)
             return self.preview.page(c.mode, x, hide=hidden)
         if op == "discard60":
             if self.preview and self.preview.token == x.get("token"):
@@ -364,9 +364,7 @@ class Desk:
                 if not cloud.auth or cloud.active != x["id"]:
                     raise ValueError("本轮授权已结束")
             else:
-                row = c.db.connection.execute(
-                    "SELECT id FROM simulations47 WHERE status='running'"
-                ).fetchone()
+                row = c.db.one("SELECT id FROM simulations47 WHERE status='running'")
                 if not row or row[0] != x["id"]:
                     raise ValueError("本轮模拟已停止")
             b.plus.request(

@@ -204,7 +204,7 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None,
 
 
 def snapshots(core, codes, days, cancel=None, *, window=True):
-    return snapshots_db(core.db.connection, core.mode, codes, days, cancel, window=window)
+    return core.db.read(snapshots_db, core.mode, codes, days, cancel, window=window)
 
 
 def _detail(row):
@@ -315,11 +315,11 @@ def request(core, op, x):
     offset, limit = x.get("offset", 0), x.get("limit", 60)
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:
         raise ValueError("请检查页码，每次可查询 1 至 200 行")
-    db = core.db.connection
-    counts, first, last, active, samples = _catalogue(db, mode, code, kind, cutoff)
+    store = core.db
+    counts, first, last, active, samples = store.read(_catalogue, mode, code, kind, cutoff)
     total, usable = counts[kind]["total"], counts[kind]["usable"]
     matched = {"all": total, "active": usable, "inactive": total - usable}[button]
-    rows = _page(db, mode, code, kind, samples, active, button, offset, limit)
+    rows = store.read(_page, mode, code, kind, samples, active, button, offset, limit)
     signal_period = (
         max((p for k, p, _ in active if k == "report"), default="") if kind == "report" else day
     )

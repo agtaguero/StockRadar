@@ -358,7 +358,10 @@ def series(db, mode, code, start, end):
 
 
 def request(c, op, x, token=None):
-    db = c.db.connection
+    return c.db.read(_review, c, token)
+
+
+def _review(db, c, token):
     raw = account37.entries(db)
     rounds, extra = split(raw)
     after = account37.clock(c)

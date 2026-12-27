@@ -60,7 +60,7 @@ def launch(bridge, name, code, *, retry, clock):
         tracked.extend(alerts26.codes(core))
         if name == "refresh":
             follow = core.db.pending_reviews()
-            follow.extend(paper16.follow_codes(core.db.connection))
+            follow.extend(core.db.read(paper16.follow_codes))
     codes = list(dict.fromkeys([*INDICES, *tracked, *UNIVERSE, *follow]))
     config = core.config.copy()
     token = threading.Event()
@@ -80,7 +80,7 @@ def launch(bridge, name, code, *, retry, clock):
         bridge.opening.prepare(core, t, shown)
         halted = bridge.opening.halted
     else:
-        halted = trading_events.trading_halts(core.db.connection, [code] if name == "detail" else codes, t)
+        halted = core.db.read(trading_events.trading_halts, [code] if name == "detail" else codes, t)
     bridge.jobs[name] = token
     if name in ("tick", "refresh"):
         bridge.last_tick = time.monotonic()

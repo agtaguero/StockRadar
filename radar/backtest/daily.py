@@ -19,6 +19,7 @@ from radar.base import sessions as trading
 from radar.base.symbols import STOCK
 from radar.base.timing import now
 from radar.market import execution as execution16
+from radar.market import worker_scope
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import signals as signals16
 from radar.strategy.classic import _excluded
@@ -71,7 +72,8 @@ def _last_close():
 
 
 def _universe(core):
-    watch = dict(core.db.connection.execute("SELECT code,group_name FROM watch"))
+    with core.db.reading() as db:
+        watch = dict(db.execute("SELECT code,group_name FROM watch"))
 
     def active(code):
         return (
@@ -88,16 +90,16 @@ def _universe(core):
 
 
 def _bounds(core):
-    row = core.db.connection.execute(
+    row = core.db.one(
         """SELECT MIN(date),MAX(date) FROM bars
         WHERE finalized=1 AND length(code)=6 AND date<=?""",
         (_last_close().isoformat(),),
-    ).fetchone()
+    )
     return row[0] or "", row[1] or ""
 
 
 def options(core):
-    db = core.db.connection
+    store = core.db
     pools = _universe(core)
     first, last = _bounds(core)
     start = ""
@@ -109,7 +111,7 @@ def options(core):
         for _ in range(119):
             recent = trading.previous_session(recent)
         start = str(max(recent, warm)) if str(warm) < last else max(first, str(recent))
-    archive = db.execute("SELECT MIN(day),MAX(day),COUNT(*) FROM journal15_days").fetchone()
+    archive = store.one("SELECT MIN(day),MAX(day),COUNT(*) FROM journal15_days")
     default = dict(
         _DEFAULT,
         strategies=list(multi15.STRATEGIES),
@@ -128,7 +130,7 @@ def options(core):
         poolCounts={k: len(v) for k, v in pools.items()},
         weights=core.weights15,
         archive=dict(first=archive[0], last=archive[1], count=archive[2]),
-        runs=recent_runs(db),
+        runs=store.read(recent_runs),
         growth=core.config["growth"],
         tech=core.config["tech"],
     )
@@ -174,11 +176,8 @@ def parameters(core, x):
     ):
         raise ValueError("信号来源或回测方式无效")
     journal = p["source"] == "journal"
-    if (
-        journal
-        and not core.db.connection.execute(
-            "SELECT 1 FROM journal15_days WHERE day BETWEEN ? AND ?", (str(start), str(end))
-        ).fetchone()
+    if journal and not core.db.one(
+        "SELECT 1 FROM journal15_days WHERE day BETWEEN ? AND ?", (str(start), str(end))
     ):
         raise ValueError("区间内没有多策略档案，可改用历史重算或先完成盘后扫描")
     names = p.get("strategies")
@@ -188,10 +187,7 @@ def parameters(core, x):
     if pool == "custom":
         codes = _custom(p.get("codes"))
         if not journal:
-            blocked = {
-                r[0]
-                for r in core.db.connection.execute("SELECT code FROM watch WHERE group_name='黑名单'")
-            }
+            blocked = core.db.read(worker_scope.blocked)
             missing = [
                 c
                 for c in codes

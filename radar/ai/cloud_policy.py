@@ -9,7 +9,7 @@ from radar.ai import selection_review as score50
 from radar.backtest import five_sessions as session47
 from radar.base import usage as usage50
 from radar.market import snapshots as market50
-from radar.market import trading_events
+from radar.market import trading_events, worker_scope
 from radar.market.snapshots import INDEX, stamp
 from radar.portfolio import trade_impact as impact50
 from radar.research import company_profile as dossier50
@@ -29,15 +29,25 @@ def model_identity(snapshot):
 
 
 def price_conflict(core, c, at, price):
-    seen = core.q.get(c, {})
+    return core.db.read(_price_conflict, core.q, c, at, price)
+
+
+def _price_conflict(db, quotes, c, at, price):
+    seen = quotes.get(c, {})
     return bool(seen.get("time") == at and seen.get("price") != price) or dossier50.price_conflict(
-        core.db.connection, c, at
+        db, c, at
     )
 
 
 def account_quotes(core, s, rows, t):
     """A late contradiction of the decision sample invalidates even an otherwise fresh fill."""
-    db = core.db.connection
+    return core.db.read(_account_quotes, core.q, s, rows, t)
+
+
+def _account_quotes(db, quotes, s, rows, t):
+    def conflict(c, at, price):
+        return _price_conflict(db, quotes, c, at, price)
+
     reported = getattr(rows, "disputed", ())
     rows = [
         q
@@ -46,23 +56,23 @@ def account_quotes(core, s, rows, t):
     ]
     codes = [q["code"] for q in rows]
     halted = trading_events.trading_halts(db, codes, t)
-    blocked = {c for (c,) in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
+    blocked = worker_scope.blocked(db)
     conflicts = {
         (q["code"], q["time"])
         for q in rows
-        if isinstance(q.get("time"), str) and price_conflict(core, q["code"], q["time"], q.get("price"))
+        if isinstance(q.get("time"), str) and conflict(q["code"], q["time"], q.get("price"))
     }
     conflicts.update(reported)
     for o in s["pending"]:
-        if price_conflict(core, o["code"], o["sample"], o["proposal"]):
+        if conflict(o["code"], o["sample"], o["proposal"]):
             conflicts.add((o["code"], o["sample"]))
     levels = s.get("watchLevels", {})
     for i, row in enumerate(levels.get("items", [])):
         c = row["code"]
-        if price_conflict(core, c, row["at"], row["base"]):
+        if conflict(c, row["at"], row["base"]):
             conflicts.add((c, row["at"]))
         hit = levels.get("hits", {}).get(str(i))
-        if hit and price_conflict(core, c, hit["at"], hit["value"]):
+        if hit and conflict(c, hit["at"], hit["value"]):
             conflicts.add((c, hit["at"]))
     if session47.window(t) == "close":
         for trade in impact50.trades(s):
@@ -71,14 +81,14 @@ def account_quotes(core, s, rows, t):
                 (trade["sample"], trade["proposal"]),
                 (trade["time"], trade["quote"] / 100),
             ):
-                if price_conflict(core, c, at, value):
+                if conflict(c, at, value):
                     conflicts.add((c, at))
         for c in impact50.needs(s) | set(s["book"]["holdings"]):
             row = s["observations"].get(c)
-            if row and c in s["today"]["closes"] and price_conflict(core, c, row["time"], row["price"]):
+            if row and c in s["today"]["closes"] and conflict(c, row["time"], row["price"]):
                 conflicts.add((c, row["time"]))
         for c, row in s.get("sample", {}).get("rows", {}).items():
-            if (c, row["at"]) in conflicts or price_conflict(core, c, row["at"], row["start"]):
+            if (c, row["at"]) in conflicts or conflict(c, row["at"], row["start"]):
                 row["issue"] = "判断前报价存在同秒冲突"
     valid = paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
     return valid, conflicts

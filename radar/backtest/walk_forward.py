@@ -541,5 +541,5 @@ def home(core):
         styles=STYLES,
         packs=PACKS,
         costs=execution16.validate_costs(),
-        recent=recent(core.db.connection),
+        recent=core.db.read(recent),
     )

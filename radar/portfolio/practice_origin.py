@@ -89,7 +89,7 @@ def validate(db, ref, codes, start, end):
 
 def attach(core, ref, snap, size, warmup):
     """Attach only an exact match, never a caller-supplied security label or price."""
-    created, picks = edition(core.db.connection, ref)
+    created, picks = core.db.read(edition, ref)
     start, issue = _publication(ref["day"], created)
     if issue:
         raise ValueError(issue)
@@ -103,6 +103,6 @@ def attach(core, ref, snap, size, warmup):
     prices = {p["code"]: price_rules.price_fen(p["price"]) for p in picks}
     if any(price_rules.price_fen(a["bars"][warmup - 1]["close"]) != prices[a["code"]] for a in assets):
         raise ValueError("训练日线与原版入选收盘价不一致，请核对后重试")
-    if issue := _contested(core.db.connection, picks, ref["day"], assets[0]["bars"][-1]["date"]):
+    if issue := core.db.read(_contested, picks, ref["day"], assets[0]["bars"][-1]["date"]):
         raise ValueError(issue)
     snap["origin"] = dict(ref)

@@ -10,6 +10,7 @@ from radar.market import breadth as mood
 from radar.market import market_scan as scanner
 from radar.market import overview as panorama
 from radar.market import sector_rotation as sectors
+from radar.market import worker_scope
 from radar.portfolio import plans as plan19
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import ranking as screen15
@@ -165,9 +166,7 @@ def _picks(core, book, day, stocks):
         or "stats" not in info
     ):
         return outdated
-    blocked = {
-        r[0] for r in core.db.connection.execute("SELECT code FROM watch WHERE group_name='黑名单'")
-    }
+    blocked = core.db.read(worker_scope.blocked)
     # 只读已入选的第一页，Book.finish 已按风格各限 5 只并去重。
     rows = book.page()["rows"]
     for row in rows:
@@ -195,7 +194,7 @@ def build(core, book=None):
     """已就绪的选股截面由调用者按 Workbench 版本传入，空缺时仍可看行情。"""
     clock = timing.now()
     total, sample = _sample(core, clock)
-    history = _recent(core.db.connection, sample)
+    history = core.db.read(_recent, sample)
     _, stocks, _ = factors15._snapshot(sample, history.__getitem__)
     pulse = mood.summarize(list(stocks.values()), history.__getitem__)
     day, count = pulse["date"], pulse["count"]
@@ -338,8 +337,8 @@ def stock(core, code):
     """按计划页的策略状态和分数选取参考形态，诊断本身不参与候选排序。"""
     if not isinstance(code, str) or not STOCK.fullmatch(code):
         raise ValueError("请输入沪深 A 股六位代码")
-    clock, db = timing.now(), core.db.connection
-    blocked = db.execute("SELECT 1 FROM watch WHERE group_name='黑名单' AND code=?", (code,)).fetchone()
+    clock, store = timing.now(), core.db
+    blocked = store.one("SELECT 1 FROM watch WHERE group_name='黑名单' AND code=?", (code,))
     q = core.q.get(code, {})
     stamp = q["time"] if factors15._tick(q.get("time")) else ""
     day = stamp[:10]
@@ -402,22 +401,22 @@ def stock(core, code):
     if not sample or sample[0]["time"][:10] != day:
         out["quality"] = timing.STALE
         return unavailable("报价与当前行情交易日不同，请先刷新")
-    bars = screen15._history(db, code, day)
+    bars = store.read(screen15._history, code, day)
     window, problem = multi15._window(q, bars)
     ctx = {}
     if not problem:
         # 仅诊断目标股票。行业及昨板因子与 1.5 同口径，其他股票只查前两交易日。
-        history = _recent(db, sample)
+        history = store.read(_recent, sample)
         index = _index(core, "sh000300", day, clock)
         if index:
-            history["sh000300"] = screen15._history(db, "sh000300", day)
+            history["sh000300"] = store.read(screen15._history, "sh000300", day)
         history[code] = bars
         ctx = factors15.contexts(
             sample,
             history.__getitem__,
             benchmark=index,
             market=market,
-            auctions={code: factors15.auction_history(db, code).get(day)},
+            auctions={code: store.read(factors15.auction_history, code).get(day)},
         ).get(code, {})
     signals = multi15.evaluate(q, bars, ctx, core.weights15)
     out["signals"] = signals

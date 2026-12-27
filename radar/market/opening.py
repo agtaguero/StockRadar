@@ -127,13 +127,13 @@ class Board:
         if self.day != clock.date():
             self.day = clock.date()
             self.rows.clear()
-            library = core.db.connection
-            tracked = [
-                r[0]
-                for r in library.execute(
-                    "SELECT code FROM positions UNION SELECT code FROM watch WHERE group_name<>'黑名单'"
-                )
-            ]
+            with core.db.reading() as db:
+                tracked = [
+                    r[0]
+                    for r in db.execute(
+                        "SELECT code FROM positions UNION SELECT code FROM watch WHERE group_name<>'黑名单'"
+                    )
+                ]
             self.codes = list(dict.fromkeys([*tracked, *self.defaults]))
             self.dirty = True
         if codes is not None:
@@ -141,9 +141,9 @@ class Board:
             self.dirty = True
         self.previous = str(trading.previous_session(self.day))
         if self.dirty:
-            db = core.db.connection
-            self.halted = trading_halts(db, self.codes, clock)
-            self.closes = _closes(db, self.codes, self.previous)
+            with core.db.reading() as db:
+                self.halted = trading_halts(db, self.codes, clock)
+                self.closes = _closes(db, self.codes, self.previous)
             self.dirty = False
 
     def receive(self, rows, clock):

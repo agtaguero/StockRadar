@@ -100,15 +100,14 @@ def previous(day, n):
 
 
 def defaults(core):
-    db = core.db.connection
     _, last = history30._clock(core.mode)
     bounds = pool32.bounds(core)
     if core.mode == "demo":
         bounds["market"] = bounds["local"]
     else:
-        n, a, b = db.execute(
+        n, a, b = core.db.one(
             "SELECT count(DISTINCT day),min(day),max(day) FROM market52 WHERE day<=?", (last,)
-        ).fetchone()
+        )
         bounds["market"] = dict(days=n, first=a or "", last=b or "")
     pool = "market" if bounds["market"]["days"] else "local"
     end = bounds[pool]["last"] or last

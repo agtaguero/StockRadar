@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from radar.base import sessions as trading
 from radar.base import timing
+from radar.base.data_access import ReadAccess
 from radar.market import collection_settings
 from radar.market import data_center as center17
 from radar.market import watchlist_quality as quality30
@@ -29,7 +30,8 @@ def setup(db):
 
 
 def settings(db):
-    db = getattr(db, "connection", db)
+    if isinstance(db, ReadAccess):
+        return db.read(settings)
     try:
         return _validate(center17.read(db, "schedule31", DEFAULT))
     except (ValueError, TypeError, RecursionError):
@@ -50,7 +52,8 @@ def stage(db, x):
 
 
 def alert_count(db):
-    db = getattr(db, "connection", db)
+    if isinstance(db, ReadAccess):
+        return db.read(alert_count)
     return db.execute("SELECT COUNT(*) FROM schedule31 WHERE issue=1 AND dismissed=0").fetchone()[0]
 
 
@@ -192,9 +195,12 @@ def busy(b):
 
 
 def snapshot(desk):
+    return desk.b.core.db.read(_snapshot, desk)
+
+
+def _snapshot(db, desk):
     b = desk.b
     core = b.core
-    db = core.db.connection
     prefs = settings(db) if core.mode == "live" else DEFAULT.copy()
     t = timing.now()
     day = t.date().isoformat()

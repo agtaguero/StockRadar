@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.base import timing
+from radar.base.data_access import ReadAccess
 from radar.market import capital_flows as funds28
 from radar.market import demo, history_versions
 from radar.market import disclosures as history30
@@ -42,7 +43,9 @@ class Archive(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=self.db), q={})
+        self.core = SimpleNamespace(
+            mode="live", db=SimpleNamespace(connection=self.db, read=ReadAccess(self.db).read), q={}
+        )
         finance28.setup(self.db)
         funds28.setup(self.db)
         clock = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 18))
@@ -337,6 +340,9 @@ class Archive(unittest.TestCase):
             self.assertEqual(self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
         self.db.execute("BEGIN")
         funds28._save(self.db, [flow1], False)
+        # The archive must see this connection's pending version without committing it.
+        self.assertEqual(self.view("stock")["total"], 1)
+        self.assertTrue(self.db.in_transaction)
         self.db.rollback()
         self.assertEqual(self.view("stock")["total"], 0)
 

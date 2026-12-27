@@ -139,7 +139,9 @@ class Bridge(QObject):
             faults=self.services.faults,
             scan=self.scan,
             closing=self.close_schedule.summary(),
-            scheduleAlerts31=schedule31.alert_count(self.core.db) if self.core.mode == "live" else 0,
+            scheduleAlerts31=self.core.db.read(schedule31.alert_count)
+            if self.core.mode == "live"
+            else 0,
             marketTime=self.list_time or "",
             quantBadge47=self.plus.desks[quant47].badge(),
             cloudBadge50=self.plus.desks[cloud50].badge(),
@@ -475,7 +477,7 @@ class Bridge(QObject):
 
     def _source(self, op, x):
         if op == "source38":
-            url = calendar38.link(self.core.db.connection, x.get("id"))
+            url = self.core.db.read(calendar38.link, x.get("id"))
             error = "未能打开系统浏览器，请从依据中复制原文链接"
         else:
             code, ref = x.get("code"), x.get("ref")

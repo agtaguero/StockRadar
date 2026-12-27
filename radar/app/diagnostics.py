@@ -21,7 +21,6 @@ from radar.base import host as host45
 from radar.base import release_signature as signature45
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.base import write_metrics as waits66
 from radar.market import backup_media, maintenance
 from radar.market import feed_policy as sources17
 from radar.workers import collector as collector41
@@ -183,7 +182,7 @@ def summary(b):
         copies=maintenance.list_backups(c.home, c.mode),
         external=backup_media.info(c.home),
         checks=health(c.home),
-        writeWait=waits66.snapshot(c.db.connection),
+        writeWait=c.db.write_stats(),
         active=sentinel34.running(c.home) or collector41.running(c.home),
         jobs=len(b.jobs),
     )
@@ -205,7 +204,7 @@ def reduced(b):
         issues=dict(counts),
         clock=clockcheck.offset(),
         errors=errorlog.recent(c.home),
-        writeWait=waits66.snapshot(c.db.connection),
+        writeWait=c.db.write_stats(),
         sources=[
             dict(
                 provider=i + 1,

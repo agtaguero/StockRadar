@@ -36,7 +36,7 @@ def link(core, code, ref, doc):
         or doc not in ("detail", "pdf")
     ):
         raise ValueError("请选择联网资料中已核对的公告")
-    news = market50.stored(core.db.connection, "news:" + code)
+    news = core.db.read(market50.stored, "news:" + code)
     if news.get("code") == code:
         now = timing.now()
         for item in news.get("rows", [])[:10]:

@@ -262,8 +262,8 @@ def bounds(core):
         days = demo.history("600519")
         return days[0]["date"], days[-1]["date"]
 
-    def edge(order):
-        rows = core.db.connection.execute(
+    def edge(db, order):
+        rows = db.execute(
             f"SELECT code,day,close,data FROM bars32 WHERE data IS NOT NULL ORDER BY day {order}"
         )
         for code, day, close, raw in rows:
@@ -271,13 +271,17 @@ def bounds(core):
                 return day
         return ""
 
-    return edge("ASC"), edge("DESC")
+    return core.db.read(edge, "ASC"), core.db.read(edge, "DESC")
 
 
 def request(core, op, x):
     if op != "bars32" or not isinstance(x, dict):
         raise ValueError("请检查日线版本查询参数")
-    db, mode = core.db.connection, core.mode
+    return core.db.read(_page, core, x)
+
+
+def _page(db, core, x):
+    mode = core.mode
     code, day = x.get("code", ""), x.get("day", x.get("date", ""))
     page, version, revised = x.get("page", 1), x.get("version"), x.get("revisedOnly", False)
     if type(page) is not int or page < 1 or type(revised) is not bool:

@@ -13,15 +13,15 @@ def update(db, codes):
 
 
 def ledger_view(c):
-    db = c.db.connection
-    held = selected(db, dict(ledger=True))
+    store = c.db
+    held = store.read(selected, dict(ledger=True))
     if not held or c.mode != "live":
         return []
     watch = focus.DEFAULT | channels.read(c.home / focus.CONFIG)
     collect = daily.DEFAULT | channels.read(c.home / daily.CONFIG)
-    realtime = resolve(db, watch)
+    realtime = store.read(resolve, watch)
     archive = pool(c, collect)
-    deny = blocked(db)
+    deny = store.read(blocked)
 
     def state(code, cfg, values, limit, all_or_none):
         if code in deny:

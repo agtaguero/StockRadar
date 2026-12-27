@@ -12,6 +12,7 @@ from PySide6.QtGui import QDesktopServices
 from radar.app import web_bridge
 from radar.base import host as host45
 from radar.base import schema
+from radar.base.data_access import ReadAccess
 from radar.market import announcements as notice50
 from radar.market import articles as press50
 
@@ -114,6 +115,7 @@ class Requests(unittest.TestCase):
         b.window.guard = SimpleNamespace(locked=False)
         b.window.quitting = False
         b.core.mode = "live"
+        b.core.db = ReadAccess(Mock())
         b.core.config = {"auto": False, "growth": True}
         b.services.has_writer.return_value = False
         b.close_schedule.pending = False

@@ -12,6 +12,7 @@ from radar.ai import cloud_engine as paper50
 from radar.ai import cloud_policy
 from radar.ai import market_inputs as scout50
 from radar.base import quote_fields, timing
+from radar.base.data_access import ReadAccess
 from radar.market import quote_decoders
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
@@ -227,7 +228,7 @@ class PriceIntegrity(unittest.TestCase):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
         db.execute("CREATE TABLE watch (code,group_name)")
-        core = SimpleNamespace(db=SimpleNamespace(connection=db), q={})
+        core = SimpleNamespace(db=ReadAccess(db), q={})
         for body in (disputed, disputed + clean, clean + disputed, clean):
             s = paper50.new({}, {}, t)
             accept(s, t)

@@ -45,8 +45,8 @@ def latest(clock):
 
 
 def stats(core):
-    db = core.db.connection
-    info = core.db.history_info()
+    store = core.db
+    info = store.history_info()
     info = {c: v for c, v in info.items() if STOCK.fullmatch(c)}
     day = latest(timing.now()) if core.mode == "live" else max((v[1] for v in info.values()), default="")
     universe = {c for c in core.q if STOCK.fullmatch(c)} | set(info)
@@ -57,12 +57,11 @@ def stats(core):
         ready=ready,
         latest=day,
         deep=sum(n >= 150 for n, _ in info.values()),
-        size=db.execute("PRAGMA page_count").fetchone()[0]
-        * db.execute("PRAGMA page_size").fetchone()[0],
-        auto=read(db, "auto17", False),
-        report=read(db, "report17", ""),
+        size=store.page_bytes(),
+        auto=store.read(read, "auto17", False),
+        report=store.read(read, "report17", ""),
         cached=len(core.cache) + len(core.intra),
-        quantityFix=volume50.status(db) if core.mode == "live" else {},
+        quantityFix=store.read(volume50.status) if core.mode == "live" else {},
     )
 
 
@@ -161,10 +160,11 @@ def commit(core, batch):
     if q:
         core.accept([q], evaluate=False)
     # A downloaded series can be shorter than requested or less accurate than a verified import.
-    known = {
-        r[0]
-        for r in core.db.connection.execute(
-            "SELECT date FROM bars WHERE code=? AND finalized=1 AND date>=?", (c, rows[0]["date"])
-        )
-    }
+    with core.db.reading() as db:
+        known = {
+            r[0]
+            for r in db.execute(
+                "SELECT date FROM bars WHERE code=? AND finalized=1 AND date>=?", (c, rows[0]["date"])
+            )
+        }
     core.save_bars(c, [b for b in rows if b["date"] not in known])

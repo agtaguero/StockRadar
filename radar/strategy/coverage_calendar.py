@@ -64,9 +64,7 @@ def prepare(core, x):
     scope, code = x.get("scope", "all"), ""
     if scope == "single":
         code = statements28.code_of(x.get("code"))
-        if core.db.connection.execute(
-            "SELECT 1 FROM watch WHERE code=? AND group_name='黑名单'", (code,)
-        ).fetchone():
+        if core.db.one("SELECT 1 FROM watch WHERE code=? AND group_name='黑名单'", (code,)):
             raise ValueError("该股票在黑名单中，请更换代码")
         codes = [code]
     else:
@@ -264,7 +262,7 @@ class Desk:
             if self.result and (
                 core.db is not self.store
                 or self.calendar is not trading._calendar
-                or self.changes != core.db.connection.total_changes
+                or self.changes != core.db.total_changes
                 or self.result["latest"] != info["latest"]
                 or self.result["checked"][:10] != info["today"]
             ):
@@ -289,7 +287,7 @@ class Desk:
             raise ValueError("历史覆盖正在统计")
         params = prepare(core, x)
         path = core.home / f"{core.mode}.sqlite3"
-        self.params, self.store, self.changes = params, core.db, core.db.connection.total_changes
+        self.params, self.store, self.changes = params, core.db, core.db.total_changes
         self.calendar = trading._calendar
         self.result = self.details = None
         self.progress = "正在核对交易日历"

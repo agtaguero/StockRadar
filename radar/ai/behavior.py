@@ -14,6 +14,7 @@ from radar.backtest import run_history as log54
 from radar.backtest import walk_forward as learning57
 from radar.base import database as sql41
 from radar.base import sessions as trading
+from radar.base.data_access import ReadAccess
 from radar.market import dataset as point52
 from radar.market import inputs as research50
 from radar.portfolio import attribution as attribution20
@@ -219,7 +220,7 @@ class Analysis:
 
 
 def _personal(a, db, mode, token):
-    desk = SimpleNamespace(mode=mode, db=SimpleNamespace(connection=db), q={})
+    desk = SimpleNamespace(mode=mode, db=ReadAccess(db), q={})
     data = profile40.request(desk, "profile40", {}, token=token)
     info = data["summary"]
     a.plan = {k: info[k] for k in ("planned", "deviations", "paired", "difference")}

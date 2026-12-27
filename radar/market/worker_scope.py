@@ -37,7 +37,7 @@ def resolve(db, config):
 
 
 def pool(c, cfg):
-    db = c.db.connection
+    store = c.db
     normal = quality30.pool(c, cfg["scope"])
-    ledger = selected(db, cfg)
-    return sorted((set(normal) | set(ledger)) - blocked(db)) if ledger else normal
+    ledger = store.read(selected, cfg)
+    return sorted((set(normal) | set(ledger)) - store.read(blocked)) if ledger else normal

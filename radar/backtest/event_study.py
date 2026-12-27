@@ -49,7 +49,7 @@ def options(core):
     )
     return dict(
         defaults=defaults,
-        runs=recent(core.db.connection),
+        runs=core.db.read(recent),
         **{k: menu[k] for k in ("templates", "rules", "metrics", "first", "last", "poolCounts")},
     )
 

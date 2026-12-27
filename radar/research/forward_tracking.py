@@ -472,9 +472,7 @@ def compute(path, p, cancel=None):
 
 
 def info(c):
-    row = c.db.connection.execute(
-        "SELECT day,origin,stamp FROM forward36 ORDER BY stamp DESC LIMIT 1"
-    ).fetchone()
+    row = c.db.one("SELECT day,origin,stamp FROM forward36 ORDER BY stamp DESC LIMIT 1")
     return dict(
         origins=ORIGINS,
         demo=c.mode == "demo",

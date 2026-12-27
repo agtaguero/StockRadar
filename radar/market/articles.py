@@ -162,7 +162,7 @@ def view(db, code, t):
 def select(core, code, ref, *, material=False):
     code = statements28.code_of(code)
     if core.mode == "live" and isinstance(ref, str) and re.fullmatch("[0-9a-f]{24}", ref):
-        for r in load(core.db.connection, code, timing.now()).get("rows", []):
+        for r in core.db.read(load, code, timing.now()).get("rows", []):
             if _ref(code, r) == ref:
                 if material:
                     return dict(

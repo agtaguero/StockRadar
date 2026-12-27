@@ -78,16 +78,16 @@ def checked(c, rows, day, q, *, public=True):
 
 def save(core, c, rows):
     """Recheck today's stored values on the owner thread. Preserve every confirmed bar and import."""
-    db = core.db.connection
-    if not rows or rows[-1]["date"] > market50.asof(timing.now()) or not agrees(db, c, rows):
-        return 0
-    existing = {
-        day: (close, final, data)
-        for day, close, final, data in db.execute(
-            "SELECT date,close,finalized,data FROM bars WHERE code=? AND date BETWEEN ? AND ?",
-            (c, rows[0]["date"], rows[-1]["date"]),
-        )
-    }
+    with core.db.reading() as db:
+        if not rows or rows[-1]["date"] > market50.asof(timing.now()) or not agrees(db, c, rows):
+            return 0
+        existing = {
+            day: (close, final, data)
+            for day, close, final, data in db.execute(
+                "SELECT date,close,finalized,data FROM bars WHERE code=? AND date BETWEEN ? AND ?",
+                (c, rows[0]["date"], rows[-1]["date"]),
+            )
+        }
     inserts = []
     for b in rows:
         current = existing.get(b["date"])

@@ -11,6 +11,7 @@ from radar.ai import cloud_engine as paper50
 from radar.ai import decision_inputs as pilot50
 from radar.ai import market_inputs as scout50
 from radar.base import timing
+from radar.base.data_access import ReadAccess
 from radar.market import announcements as notice50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
@@ -42,7 +43,9 @@ class News(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         market50.setup(self.db)
-        self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=self.db))
+        self.core = SimpleNamespace(
+            mode="live", db=SimpleNamespace(connection=self.db, read=ReadAccess(self.db).read)
+        )
         now = patch.object(timing, "now", return_value=self.t)
         now.start()
         self.addCleanup(now.stop)

@@ -43,6 +43,17 @@ _EXERCISE = ("screen", "technical", "risk", "backtest")
 EXAMPLE = "从成交额靠前的股票中选取两只，核对趋势和波动，再用放量突破规则回看六十个交易日。"
 
 
+def _watch(db):
+    watch = tuple(
+        r[0]
+        for r in db.execute("SELECT DISTINCT code FROM watch WHERE group_name<>'黑名单' ORDER BY code")
+        if market50.stock(r[0])
+    )
+    if not 1 <= len(watch) <= 200:
+        raise ValueError("请选择包含 1 至 200 只有效沪深股票的自选范围")
+    return watch
+
+
 def _weights(db):
     weights = {}
     for code, qty, cost in db.execute("SELECT code,qty,cost FROM positions WHERE qty>0"):
@@ -149,20 +160,9 @@ def capture(core, x):
     question = EXAMPLE if exercise else protocol662.clean(x.get("question"))
     if mode == "demo" and x.get("fresh"):
         raise ValueError("演示库不能联网补充行情")
-    db = core.db.connection if any(x.get(k) for k in ("watch", "holdings", "paper")) else None
-    watch = None
-    if x.get("watch"):
-        watch = tuple(
-            r[0]
-            for r in db.execute(
-                "SELECT DISTINCT code FROM watch WHERE group_name<>'黑名单' ORDER BY code"
-            )
-            if market50.stock(r[0])
-        )
-        if not 1 <= len(watch) <= 200:
-            raise ValueError("请选择包含 1 至 200 只有效沪深股票的自选范围")
-    weights = _weights(db) if x.get("holdings") else {}
-    paper = _paper(db) if x.get("paper") else []
+    watch = core.db.read(_watch) if x.get("watch") else None
+    weights = core.db.read(_weights) if x.get("holdings") else {}
+    paper = core.db.read(_paper) if x.get("paper") else []
     codes = (
         set(watch or ()) | set(tuple(weights)[:12]) | set(re.findall(r"(?<!\d)[0-9]{6}(?!\d)", question))
     )
