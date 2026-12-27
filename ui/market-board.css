@@ -1,0 +1,361 @@
+:where(main[data-page=home], main[data-page=market]) .indices .card {
+  display: block;
+  text-align: left;
+  cursor: pointer
+}
+
+:where(main[data-page=home], main[data-page=market]) .indices .card:hover {
+  background: #172437;
+  border-color: #36527a;
+  color: inherit
+}
+
+:where(main[data-page=home], main[data-page=market]) .indexTitle {
+  font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #d3deef
+}
+
+:where(main[data-page=home], main[data-page=market]) .indexTitle svg {
+  color: #637793
+}
+
+:where(main[data-page=home], main[data-page=market]) .indexPrice {
+  font: 650 clamp(21px, 1.85vw, 31px)/1.3 Inter, 'DejaVu Sans', sans-serif;
+  letter-spacing: -.8px;
+  margin: 7px 0 3px
+}
+
+:where(main[data-page=home], main[data-page=market]) .delta {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500
+}
+
+:where(main[data-page=home], main[data-page=market]) .spark {
+  width: 44%;
+  height: 58%;
+  position: absolute;
+  bottom: 13%;
+  right: 5%;
+  overflow: visible
+}
+
+:where(main[data-page=home]) .rank {
+  font: 600 12px Inter, sans-serif;
+  color: var(--quiet);
+  min-width: 17px;
+  display: inline-block
+}
+
+:where(main[data-page=home]) .dynamic {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  height: calc(100% - 58px);
+  padding: 0 19px 5px
+}
+
+:where(main[data-page=home]) .alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #213045;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start
+}
+
+:where(main[data-page=home]) .alert:first-child {
+  border-top: 0
+}
+
+:where(main[data-page=home]) .badge {
+  width: 34px;
+  height: 34px;
+  background: #382432;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  flex: none;
+  color: var(--red)
+}
+
+:where(main[data-page=home]) .badge.fall {
+  background: #143632;
+  color: var(--green)
+}
+
+:where(main[data-page=home]) .badge.pulse {
+  color: #65a3ff;
+  background: #1a3050
+}
+
+:where(main[data-page=home]) .alert .info {
+  min-width: 0;
+  flex: 1
+}
+
+:where(main[data-page=home]) .alert small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 3px
+}
+
+:where(main[data-page=home]) .alert .num {
+  font-size: 11px;
+  color: var(--muted)
+}
+
+:where(main[data-page=home]) .heat {
+  padding: 0 18px 18px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-auto-rows: minmax(55px, 1fr);
+  gap: 4px
+}
+
+:where(main[data-page=home]) .tile {
+  font-weight: 500;
+  padding: 7px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #fff;
+  border-radius: 5px;
+  grid-column: span 2;
+  font-size: 13px
+}
+
+:where(main[data-page=home]) .tile:hover {
+  filter: brightness(1.19);
+  color: white
+}
+
+:where(main[data-page=home]) .tile.big {
+  grid-row: span 2;
+  font-size: 16px
+}
+
+:where(main[data-page=home]) .tile .num {
+  font-size: 13px
+}
+
+:where(main[data-page=home]) .tile.big .num {
+  font-size: 17px
+}
+
+:where(main[data-page=home]) .balance {
+  padding: 3px 20px 16px
+}
+
+:where(main[data-page=home]) .balance .value {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 4px 0 16px;
+  letter-spacing: -.65px
+}
+
+:where(main[data-page=home]) .scalebar {
+  background: #233047;
+  height: 6px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 5px;
+  margin: 20px 0 11px;
+  gap: 2px
+}
+
+:where(main[data-page=home]) .scalebar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px
+}
+
+:where(main[data-page=home]) .legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted)
+}
+
+:where(main[data-page=home]) .legend i {
+  margin-right: 5px
+}
+
+@media(min-height:880px) {
+  :where(main[data-page=home]) .picks td {
+    height: 62px
+  }
+
+  :where(main[data-page=home]) .dynamic {
+    height: calc(100% - 64px)
+  }
+
+  :where(main[data-page=home], main[data-page=market]) .indices .card {
+    padding: 19px 20px
+  }
+}
+
+@media(min-width:1580px) {
+  :where(main[data-page=home]) .alert .stockname {
+    font-size: 15px
+  }
+}
+
+@media(max-width:1270px) {
+  :where(main[data-page=home], main[data-page=market]) .spark {
+    width: 40%;
+    height: 49%
+  }
+
+  :where(main[data-page=home]) .dynamic {
+    padding: 0 14px 5px
+  }
+
+  :where(main[data-page=home], main[data-page=market]) .delta {
+    font-size: 12px;
+    gap: 6px
+  }
+
+  :where(main[data-page=home]) .heat {
+    padding: 0 14px 14px
+  }
+
+  :where(main[data-page=home]) .balance {
+    padding: 0 15px 14px
+  }
+
+  :where(main[data-page=home]) .rank {
+    display: none
+  }
+}
+
+@media(max-width:1120px) {
+  :where(main[data-page=home], main[data-page=market]) .delta span:first-child {
+    display: none
+  }
+
+  :where(main[data-page=home]) .picks th,
+  :where(main[data-page=home]) .picks td {
+    padding: 0 5px
+  }
+
+  :where(main[data-page=home]) .picks :is(th, td):first-child {
+    padding-left: 13px
+  }
+
+  :where(main[data-page=home]) .picks :is(th, td):last-child {
+    padding-right: 11px
+  }
+
+  :where(main[data-page=home]) .dynamic .badge {
+    width: 29px;
+    height: 29px
+  }
+
+  :where(main[data-page=home]) .alert {
+    gap: 8px
+  }
+
+  :where(main[data-page=home]) .heat {
+    grid-auto-rows: minmax(54px, 1fr)
+  }
+}
+
+@media(max-height:780px) {
+  :where(main[data-page=home]) .dynamic {
+    height: calc(100% - 51px)
+  }
+
+  :where(main[data-page=home], main[data-page=market]) .indices .card {
+    padding-top: 12px;
+    padding-bottom: 12px
+  }
+
+  :where(main[data-page=home]) .picks td {
+    height: 50px
+  }
+
+  :where(main[data-page=home]) .heat {
+    grid-auto-rows: minmax(50px, 1fr)
+  }
+}
+
+:where(main[data-page=home], main[data-page=market]) .indices .spark {
+  width: 37%;
+  right: 4.8%
+}
+
+:where(main[data-page=home], main[data-page=market]) .indices .card {
+  container-type: inline-size
+}
+
+@container (max-width:218px) {
+  :where(main[data-page=home], main[data-page=market]) .indices .indexPrice {
+    font-size: 21px
+  }
+
+  :where(main[data-page=home], main[data-page=market]) .indices .spark {
+    width: 34%;
+    height: 46%
+  }
+}
+
+@container (max-width:178px) {
+  :where(main[data-page=home], main[data-page=market]) .indices .indexPrice {
+    font-size: 19px
+  }
+
+  :where(main[data-page=home], main[data-page=market]) .indices .spark {
+    width: 35%;
+    height: 32%;
+    bottom: 7%
+  }
+}
+
+:where(main[data-page=home]) .heat.full {
+  grid-template-columns: repeat(6, minmax(0, 1fr))
+}
+
+:where(main[data-page=home]) .heat.full .tile:not(.big) {
+  grid-column: span 1
+}
+
+:where(main[data-page=home]) .heat.compact {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-auto-rows: minmax(112px, 1fr)
+}
+
+:where(main[data-page=home]) .heat.compact .tile {
+  grid-column: span 1
+}
+
+:where(main[data-page=home]) .heat .tile {
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+@media(min-height:880px) {
+  :where(main[data-page=home]) .heat {
+    grid-auto-rows: minmax(57px, 1fr)
+  }
+}
+
+@media(max-width:1120px) {
+  :where(main[data-page=home]) .tile {
+    font-size: 11px
+  }
+
+  :where(main[data-page=home]) .tile .num {
+    font-size: 11px
+  }
+
+  :where(main[data-page=home]) .tile.big .num {
+    font-size: 14px
+  }
+}

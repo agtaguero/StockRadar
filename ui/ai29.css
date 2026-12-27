@@ -60,4 +60,3 @@
  #a29Run #a29Codes{width:260px}
 }
 @media(max-width:965px){.a29-grid{grid-template-columns:minmax(0,1fr)}.a29-side{grid-row:1;grid-template-columns:1fr 1fr}.a29-model{grid-row:span 2}}
-@media(max-height:1000px){#nav button[data-a=nav]{font-size:13px;gap:12px}#nav button[data-a=nav] svg{width:16px;height:16px}}

@@ -9,4 +9,3 @@
 .weights15-auction {display:grid;gap:7px;border-block:1px solid var(--line);padding:12px 0}
 #weights15 [type=submit]:disabled {opacity:.5;cursor:default}
 @media(max-width:1170px) {.p15-tools {gap:6px} .p15-tools button {padding:5px 9px;font-size:12px}}
-@media(max-height:760px) {nav button {height:29px}}

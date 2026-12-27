@@ -70,7 +70,6 @@
  #lab16Form input[type=date]{padding:4px}
  .p15-tools .srHint{flex-basis:100%}
 }
-@media(max-height:760px){nav button{height:27px;margin:1px 0}nav label{padding-top:5px}}
 
 #lab16Form {align-items:stretch;grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr)}
 #lab16Form h2 {display:flex;align-items:center;gap:8px;font-size:15px}

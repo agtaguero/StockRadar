@@ -25,6 +25,7 @@
 #plan19View li + li, #plan19View ul + ul, #plan19View p + ul { margin-top: 6px }
 .p19-pad { padding: var(--p19-pad) }
 .p19-ended { color: #a9b9d1; background: #233047 }
+.p19-bar { flex-wrap: wrap }
 .p19-bar, .p19-heading, .p19-actions { display: flex; align-items: center; gap: 12px }
 #plan19View > .p19-bar > .seg { border: 1px solid var(--line); background: #101a29 }
 #plan19View .seg button { font-size: 13px; padding: 6px 16px }

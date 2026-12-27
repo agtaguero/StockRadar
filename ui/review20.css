@@ -1,12 +1,3 @@
-/* Navigation remains scrollable on very short screens. */
-#nav button{height:clamp(25px,calc((100vh - 318px) / 21),42px);margin:1px 0}
-@media(max-height:855px){
-  #nav button{height:clamp(25px,calc((100vh - 216px) / 21),32px);margin:0;font-size:13px}
-  #nav label{padding:4px 12px 2px}
-  .brand{height:59px}
-  #local{padding:3px 10px 5px}
-  #local .version{padding-block:2px}
-}
 #review20View{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);--rvpad:18px}
 #review20View .panel{min-width:0;transition:border-color .25s,box-shadow .25s}
 #review20View .rv-highlight{border-color:var(--blue);box-shadow:0 0 0 2px #327af633}

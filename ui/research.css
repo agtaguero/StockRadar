@@ -1,4 +1,4 @@
-.studyFilters {
+:where(#history15View, #studyResult) .studyFilters {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -9,7 +9,7 @@
   border-radius: 9px
 }
 
-.studyFilters button {
+:where(#history15View, #studyResult) .studyFilters button {
   padding: 7px 8px;
   gap: 9px;
   border-radius: 6px;
@@ -17,33 +17,33 @@
   font-size: 13px
 }
 
-.studyFilters button:hover {
+:where(#history15View, #studyResult) .studyFilters button:hover {
   background: #182539;
   color: var(--txt)
 }
 
-.studyFilters button[aria-pressed=true] {
+:where(#history15View, #studyResult) .studyFilters button[aria-pressed=true] {
   background: #213e68;
   color: #91beff;
   font-weight: 600
 }
 
-.studyFilters .num {
+:where(#history15View, #studyResult) .studyFilters .num {
   font-size: 14px;
   font-weight: 600
 }
 
 @media(max-width:1120px) {
-  .history :is(th, td) {
+  :where(main[data-page=study], main[data-page=record]) .history :is(th, td) {
     padding-inline: 5px;
     font-size: 12px
   }
 
-  .history :is(th, td):first-child {
+  :where(main[data-page=study], main[data-page=record]) .history :is(th, td):first-child {
     padding-left: 13px
   }
 
-  .history :is(th, td):last-child {
+  :where(main[data-page=study], main[data-page=record]) .history :is(th, td):last-child {
     padding-right: 13px
   }
 }

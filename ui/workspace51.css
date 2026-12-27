@@ -1,10 +1,5 @@
 /* Workbench, task directory, helper. Component names are scoped to preserve original pages. */
 :is(#home471,#s51guide) [hidden],#s51guide[hidden],#s51launch[hidden] {display:none!important}
-#nav .s51-favs {margin-top:6px;border-top:1px solid var(--line);flex:none}
-#nav .s51-favs .w50-nav-label {display:flex;align-items:center;justify-content:space-between;padding-bottom:0;height:30px}
-#nav .s51-favs .w50-nav-label button {height:26px;padding:0 2px;width:auto}
-#nav .s51-favs button[data-w51] {min-height:31px;height:34px;margin:0;gap:13px;font-size:13px}
-@media(max-height:839px){#nav .s51-favs{display:none}}
 .s51-custom {font-size:13px;border:1px solid #304667;padding:7px 10px;color:#bfdbff;background:#152338;border-radius:7px}
 @media(max-width:1260px){header:has(.s51-custom) #date{display:none} #tools{gap:9px}}
 @media(max-width:1090px){.s51-custom span{display:none}.s51-custom{padding:6px}header{gap:10px}}

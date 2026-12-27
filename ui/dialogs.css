@@ -1,0 +1,186 @@
+.popover {
+  position: absolute;
+  z-index: 15;
+  box-shadow: 0 12px 48px #0008;
+  padding: 7px;
+  min-width: 184px;
+  background: #172337
+}
+
+.popover button {
+  display: flex;
+  padding: 10px;
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 6px;
+  gap: 10px
+}
+
+.popover button:hover {
+  background: #243652
+}
+
+#overlay:empty,
+#popup:empty {
+  display: none
+}
+
+/* Software compositors re-rasterize the entire dashboard on each edit
+   when a native dialog or the overlay blurs its backdrop. */
+dialog::backdrop, #overlay { background: #030916d9 }
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center
+}
+
+/* A chart updates small canvas regions every frame. Keep form containment
+   separate so a cursor move never repaints a whole chart overlay. */
+#overlay:has(form [data-stock-input]):not(:has(#chart)) {
+  contain: layout paint;
+  isolation: isolate
+}
+
+/* Keep the covered market table's layout, scroll and live data, but don't
+   rasterize it through a translucent filter during every chart interaction.
+   Leave notifications, dialogs and the foreground controls visible. */
+body:has(> #overlay #chart) > :is(aside, #shell) {
+  visibility: hidden
+}
+
+#overlay:has(#chart) {
+  background: #050c18
+}
+
+/* Promote the dialog as a whole, not the separate plot and cursor canvases.
+   This keeps pointer redraws local with Qt's software compositor as well. */
+#overlay:has(#chart) .modal {
+  transform: translateZ(0);
+  box-shadow: 0 12px 28px #0007
+}
+
+/* At high pixel densities a profile behind the plot can trigger large
+   software paints on Windows. Isolate just the chart in that case. */
+@media (min-resolution: 1.25dppx) {
+  body[data-platform="Windows"]:has(#profile50View) #overlay #chart .sr-chart {
+    will-change: transform;
+    contain: paint
+  }
+}
+
+.modal {
+  max-height: 93vh;
+  max-width: 94vw;
+  overflow: auto;
+  box-shadow: 0 4px 14px #0004;
+  width: 450px;
+  border-color: #34455f
+}
+
+#waitDemo50 {
+  width: min(390px, 92vw);
+  padding: 22px;
+  color: var(--txt);
+  text-align: left
+}
+
+#waitDemo50 h2 { font-size: 17px; margin: 0 }
+#waitDemo50 p { margin: 12px 0 18px; color: var(--muted); line-height: 1.7 }
+#waitDemo50 button { display: block; margin-left: auto }
+
+.modal .panelTop {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px
+}
+
+.modal .panelTop+.pad {
+  padding: 3px 21px 22px
+}
+
+.modal.xl {
+  width: 1250px
+}
+
+.modal.md {
+  width: 650px
+}
+
+#toast {
+  position: fixed;
+  top: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #203453;
+  border: 1px solid #44648e;
+  padding: 12px 20px;
+  border-radius: 9px;
+  box-shadow: 0 7px 30px #0005;
+  z-index: 50;
+  pointer-events: none
+}
+
+#toast:empty {
+  display: none
+}
+
+:where(#overlay) .detailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 30%);
+  gap: 18px
+}
+
+#chart {
+  height: clamp(360px, 53vh, 590px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden
+}
+
+:where(#overlay, #archiveEvidence) .evidence {
+  font-size: 13px;
+  color: #b4c3da;
+  line-height: 1.6
+}
+
+:where(#overlay, #archiveEvidence) .evidence p {
+  padding-top: 7px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px
+}
+
+:where(#overlay, #archiveEvidence) .evidence p:before {
+  content: "";
+  height: 5px;
+  width: 5px;
+  border-radius: 50%;
+  background: #5898ed;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 8px
+}
+
+:where(#overlay, #archiveEvidence) .evidence .caution:before {
+  background: #e8b454
+}
+
+:where(#overlay, #archiveEvidence) .levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  font-size: 15px
+}
+
+:where(#overlay, #archiveEvidence) .levels>div {
+  background: #0c1522;
+  padding: 9px;
+  border-radius: 6px
+}
+
+:where(#overlay, #archiveEvidence) .levels small {
+  display: block;
+  margin-bottom: 5px
+}

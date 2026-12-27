@@ -164,7 +164,6 @@
 #paper16Dialog .pm-fields { gap: 18px }
 #paper16Dialog .pm-fields p { font-size: 12px; line-height: 1.65; align-self: end; color: #9cb4d2 }
 .pm-dialog-actions { justify-content: end; margin-top: 5px }
-.pm-caption { padding-top: 16px; border-top: 1px solid var(--line) }
 .pm-costs, .pm-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px }
 .pm-guide { display: grid; gap: 12px; font-size: 13px; line-height: 1.7 }
 .pm-guide p { color: #b9cbe6 }

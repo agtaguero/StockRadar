@@ -63,7 +63,6 @@
 .stock-pages button:enabled:hover { color: var(--txt) }
 
 /* Inline overview filters, results and entry forms */
-.home-unloaded > .grid { grid-template-columns: minmax(0,1fr) }
 .home-unloaded #homePicks471 { display: none }
 .home-card { --pad: 18px; display: flex; flex-direction: column; container-type: inline-size }
 .home-card .home-add:disabled { opacity: .45; cursor: default }

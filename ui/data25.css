@@ -1,11 +1,3 @@
-#nav button[data-a=nav]{height:clamp(25px,calc((100vh - 265px)/41),41px)}
-@media(max-height:990px){
-  .brand{height:68px}
-  #local{padding:6px 13px 9px}
-  #local>button{height:32px}
-  #local .version{margin-top:5px}
-}
-.c17head,.l16-bar,.toolbar,.q21-bar{flex-wrap:wrap}
 #data25View,#alerts26View{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);--d25-pad:18px}
 #data25View .panel,#alerts26View .panel{min-width:0}
 #data25View h2,#alerts26View h2{margin:0;font-size:15px;line-height:1.6}

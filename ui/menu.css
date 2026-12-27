@@ -1,4 +1,28 @@
-/* Eight entries, one row of related pages, one search. Loaded last. */
+/* Sidebar, favorites and the tool directory share the same navigation. */
+@media(max-height:990px) {
+  .brand {height:68px}
+  #local {padding:6px 13px 9px}
+  #local>button {height:32px}
+}
+@media(max-height:855px) {
+  #nav .s51-favs .w50-nav-label button {font-size:13px}
+}
+#nav .s51-favs {margin-top:6px;border-top:1px solid var(--line);flex:none}
+#nav .s51-favs .w50-nav-label {display:flex;align-items:center;justify-content:space-between;padding-bottom:0;height:30px}
+#nav .s51-favs .w50-nav-label button {height:26px;margin:0;padding:0 2px;width:auto}
+#nav .s51-favs button[data-w51] {min-height:31px;height:34px;margin:0;gap:13px;font-size:13px}
+@media(max-height:839px){#nav .s51-favs{display:none}}
+#nav button:focus-visible { outline:2px solid #629dff; outline-offset:-2px }
+#local [data-a=finder35]{font-size:13px;letter-spacing:0}
+#local button kbd{position:static;margin-left:auto;font-size:11px;flex:none}
+@media(max-width:1170px){#local button kbd{display:none}}
+#results35{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(54vh,485px);overflow:auto;gap:5px}
+#results35>div{display:flex;border-radius:8px;background:var(--nav)}
+#results35>div:hover,#results35>div:focus-within{background:#203756}
+#results35 button{height:40px;padding:0 10px}
+#results35 button:first-child{flex:1;text-align:left;justify-content:flex-start}
+#results35 .chosen{color:var(--gold)}
+
 #nav {display:flex;flex-direction:column;padding-top:4px;padding-bottom:6px}
 #nav button[data-section] {height:clamp(38px,6.1vh,48px);min-height:34px;flex-shrink:0;gap:12px;margin:1px 0;padding:0 12px;letter-spacing:0;white-space:nowrap;font-size:14.5px}
 #nav button[data-section] svg,#local>button[data-section] svg {width:19px;height:19px}

@@ -1,17 +1,7 @@
-/* The three navigation groups can be folded independently on short displays. */
-#nav button{margin:0;height:clamp(26px,calc((100vh - 278px)/25),43px)}
-#nav button.nav-heading{height:23px;letter-spacing:1px;font-size:11px;color:var(--quiet);justify-content:space-between}
-#nav button.nav-heading:hover{color:#afc7e9}
-#nav .nav-heading[aria-expanded=false] svg{transform:rotate(-90deg)}
-@media(max-height:855px){
- #nav button{height:26px}
- #nav button.nav-heading{height:21px}
-}
-.p19-bar,.p15-head,.p15-toolbar{flex-wrap:wrap}
 #study22View{--sp:18px;display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 #study22View .panel{min-width:0}
 #study22View .s22-pad{padding:var(--sp)}
-.s22-row,#study22View .line,.s22-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.s22-row,#study22View .line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .s22-row{justify-content:space-between}
 .s22-columns{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);align-items:stretch}
 .s22-stack{display:grid;align-content:start;gap:16px;min-width:0}
@@ -74,4 +64,3 @@
 @media(max-width:965px){
  #study22View .s22-columns{grid-template-columns:minmax(0,1fr)}
 }
-

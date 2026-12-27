@@ -1,0 +1,84 @@
+@media(min-height:880px) {
+  .panelTop {
+    min-height: 64px
+  }
+}
+
+@media(min-width:1580px) {
+  :root {
+    --sidebar: 212px;
+    --pad: 30px;
+    --gap: 20px
+  }
+
+  td {
+    font-size: 15px
+  }
+}
+
+@media(max-width:1270px) {
+  :root {
+    --sidebar: 162px;
+    --pad: 16px;
+    --gap: 12px
+  }
+
+  nav button,
+  #local>button {
+    padding: 0 12px;
+    gap: 11px
+  }
+
+  .brand {
+    padding: 0 18px
+  }
+
+  th,
+  td {
+    padding: 0 8px
+  }
+
+  .panelTop {
+    padding: 0 15px
+  }
+
+  .card {
+    padding: 14px
+  }
+
+  .seg button {
+    padding: 4px 10px
+  }
+
+  .tag {
+    font-size: 11px
+  }
+}
+
+@media(max-width:1120px) {
+  #date {
+    display: none
+  }
+
+  .split {
+    gap: 9px
+  }
+
+  .btns {
+    gap: 6px
+  }
+}
+
+@media(max-height:780px) {
+  header {
+    height: 58px
+  }
+
+  main {
+    padding-top: 14px
+  }
+
+  .panelTop {
+    min-height: 51px
+  }
+}
