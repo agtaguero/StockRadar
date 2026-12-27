@@ -18,6 +18,10 @@
 #m29-root .panel {padding:20px;align-content:start;overflow-wrap:anywhere}
 #m29-root h2 svg {color:var(--blue)}
 .m29-choices {gap:7px}
+@media (max-width:1220px) {
+  #m29-root[data-purpose=ai29] .m29-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #m29-root .m29-choices button {padding-inline:6px}
+}
 .m29-choices button {
   border:1px solid #30425c;
   padding:8px 10px;
@@ -59,3 +63,17 @@
 .m29-model-list {display:flex;gap:7px;flex-wrap:wrap}
 .m29-model-list button {background:var(--in);border:1px solid #344763;color:#b3c6e1;font-size:12px;line-height:1.4;border-radius:6px;padding:5px 8px}
 .m29-model-list button:hover,.m29-model-list button[aria-pressed=true] {color:#e8f3ff;background:#1d3c61;border-color:#568bd4}
+.plan662-box,.plan662-switch[open] {
+  display:grid;gap:10px;min-width:0;line-height:1.65
+}
+.plan662-box {background:var(--in);border:1px solid var(--line);padding:14px;border-radius:10px}
+.plan662-badge {display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted,#a3b6cc);font-size:12px}
+.plan662-badge .link {font-size:12px;padding:3px}
+.plan662-switch summary {color:#8dbcf6;cursor:pointer;font-size:12px}
+.plan662-switch[open]>*+* {margin-top:8px}
+.plan662-login {color:#171717;background:#fff;border:1px solid #d7d7d7;font-weight:600;min-height:40px;border-radius:24px;padding:0 20px;font-size:14px}
+.plan662-login:hover {background:#eaecef;color:#101010}
+.plan662-dialog {border:1px solid var(--line);max-width:min(425px,88vw);background:var(--panel,#122034);color:var(--text,#e1edff);border-radius:14px;padding:22px;line-height:1.8}
+.plan662-dialog::backdrop {background:rgba(3,9,18,.7)}
+.plan662-dialog p {font-size:14px;color:#b8c9df;margin:12px 0 18px}
+.plan662-dialog .m29-actions {justify-content:flex-end}

@@ -39,7 +39,7 @@
       session.ticket=data.ticket;
       const title=m.cloud?'核对云端请求':'核对本机请求';
       dialog.innerHTML=`<div class="a29-row"><h2>${title}</h2><div class="grow"></div><span class="tag ${m.cloud?'wait':'good'}">${esc(m.providerName)} · ${esc(m.model)}</span></div>
-      <p class="a29-dest">${esc(m.endpoint)}</p>
+      <p class="a29-dest">${esc(m.endpoint)}</p>${m.provider==='chatgpt'?Plan662.badge():''}
       <p class="a29-warning">${m.cloud?'确认后，下列内容会发往所选服务商，可能含个人财务信息并产生费用。请勿发送敏感或无权提供的资料。':'确认后仅向本机 Ollama 发送以下内容。请确认运行的是可信的本地服务。'}</p>
       <div id="a29Payload"><b>系统要求</b><pre>${esc(data.system)}</pre><b>提交内容</b><pre>${esc(data.user)}</pre></div>
       <div class="a29-row"><span class="dim" id="a29ConfirmNote">仅授权本次请求 · 五分钟内有效</span><div class="grow"></div>
@@ -120,7 +120,7 @@
     const m=settings;
     return `<div class="a29-side"><section class="panel a29-box a29-model"><div class="a29-row"><h2>${icon('ai29',18)} 模型解读</h2><div class="grow"></div>${nav('model29','设置','model29')}</div>
     <div class="a29-row"><span class="tag ${m.ready?m.cloud?'wait':'good':''}">${m.ready?(m.cloud?'云端已启用':'本机已启用'):'未启用'}</span><span>${esc(m.providerName)}</span></div>
-    <small>${esc(m.ready?m.model:m.reason)}。本地报告无需模型。</small>
+    <small>${esc(m.ready?m.model:m.reason)}。本地报告无需模型。</small>${m.provider==='chatgpt'?Plan662.badge():''}
     <textarea id="a29Question" aria-label="补充问题" rows="3" maxlength="320" placeholder="${esc(prompts[r.kind])}">${esc(s.question)}</textarea>
     ${m.ready?act('ask','预览并请求解读','primary','',!r.facts.length):ui().btn('nav','选择模型','btn','model29','model29')}
     <small>每次发送前均可核对内容。${m.cloud?'请注意个人财务数据和服务商费用。':'模型不会自动获取行情。'}</small></section>

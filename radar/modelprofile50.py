@@ -60,6 +60,8 @@ def effort(provider, model, stage):
 
 def hints(meta):
     model, provider = meta.get("model", ""), meta.get("provider", "")
+    if provider == "chatgpt":
+        return dict(plan=True, scout=None, decide=None, rates=None)
     rates = RATES.get(_ALIASES.get(model, model)) if provider == "openai" else None
     return dict(
         scout=effort(provider, model, "scout"),

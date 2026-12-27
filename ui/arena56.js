@@ -21,9 +21,9 @@
       line(Forms62.fold('third56','添加第三种策略或离线演练',select('third','策略三',optional,f.third)+
         toggle('sample','加入离线协议演练（与云端分开）',f.sample),extra56(f,labels)),btn('p56','配置历史模型','btn','models'));
     const model=slots.length?slots.map(([slot,v])=>line(toggle('choose'+slot,slot+' · '+v.name+' · '+v.model,!!f['choose'+slot]),
-        line(field('in'+slot,'输入价格 / 百万',f['in'+slot]??v.rates?.input??'','number','step="any"')+field('out'+slot,'输出价格 / 百万',f['out'+slot]??v.rates?.output??'','number','step="any"')))).join('')+
+        v.provider==='chatgpt'?Plan662.badge():line(field('in'+slot,'输入价格 / 百万',f['in'+slot]??v.rates?.input??'','number','step="any"')+field('out'+slot,'输出价格 / 百万',f['out'+slot]??v.rates?.output??'','number','step="any"')))).join('')+
       grid(num('calls','每个模型总调用上限',f.calls,1,2000)+num('tokens','每个模型令牌停止线',f.tokens,1000,50000000))+
-      note('价格为美元，预填值仅供参考。每个模型在各轮共享自己的总预算，最后一次可能超过令牌停止线。'):'';
+      note('API 价格为美元，预填值仅供参考。订阅按套餐或余额使用。每个模型在各轮共享自己的总预算，最后一次可能超过令牌停止线。'):'';
     return form('prepare56',block('谁来参加？',players+(model?Forms62.fold('models56','选择历史模型和用量上限',model,participants56(f)):''),go('strategy54','编辑固定策略'))+
       block('设置共同区间',
         grid(date(d,'start','最近一轮开始',f.start)+date(d,'end','最近一轮结算',f.end)+select('rounds','向前取互不交叉的区间',{1:'只看这轮',2:'共 2 轮',3:'共 3 轮',4:'共 4 轮',5:'共 5 轮'},f.rounds))+
@@ -41,8 +41,8 @@
         e(a.start)+' — '+e(a.end),a.days,n(a.eligible,0),e(a.fingerprint.slice(0,12)),cloud?a.needed+' 次':'不联网']))+
       table(['账户','方法','版本 / 地址','预计调用','参考费用'],p.actors.map(a=>[
         e(a.name),e(L.callLabel[a.kind]),note(a.profile?.endpoint||a.hash?.slice(0,16)||'预设逻辑'),
-        a.profile?n(a.calls,0):'—',a.profile?L.money(a.estimate):'—']))+
-      (cloud?warn('每个模型单独授权上限 '+n(p.base.calls,0)+' 次、令牌停止线 '+n(p.base.tokens,0)+'，各轮累计。按每次输出上限和估计输入计算，费用以账单为准。'+(!p.allowed?'调用上限不足，请缩短区间或调整预算。':'')):'')+
+        a.profile?n(a.calls,0):'—',a.profile?.provider==='chatgpt'?Plan662.badge():a.profile?L.money(a.estimate):'—']))+
+      (cloud?warn('每个模型单独授权上限 '+n(p.base.calls,0)+' 次、令牌停止线 '+n(p.base.tokens,0)+'，各轮累计。订阅以 ChatGPT 设置为准，API 按估计输入和输出上限试算。'+(!p.allowed?'调用上限不足，请缩短区间或调整预算。':'')):'')+
       (p.system?L.boundary({kind:cloud?'cloud':'sample',system:p.system,first:p.rounds[0].first})+
         p.rounds.slice(1).map((a,i)=>L.more('第 '+(i+2)+' 轮首份消息',L.pre(a.first))).join(''):'')+
       L.more('固定规则与账户参数（仅本机）',L.pre(p.actors))+
@@ -65,7 +65,7 @@
       note('轮间波动为各轮收益率的总体标准差，至少两轮才显示。重叠、数据版本不一致、缺少持仓估值或未全部完成的轮次均不计入可比统计。少数轮次不足以证明策略稳定。')+
       (r.stats.some(v=>v.calls)?L.more('所有轮次的请求与用量（含失败）',
         table(['账户','尝试','未采用','有用量报告','已报告费用参考'],r.stats.filter(v=>v.calls).map(v=>[
-          title(v.key),v.calls,v.missed,v.reported,a[v.key].kind==='sample'?'离线演练':v.reported?L.money(v.cost):'无用量']))):''),btn('new56','新建对照'));
+          title(v.key),v.calls,v.missed,v.reported,a[v.key].kind==='sample'?'离线演练':a[v.key].profile?.provider==='chatgpt'?'使用订阅':v.reported?L.money(v.cost):'无用量']))):''),btn('new56','新建对照'));
     return recap+block('逐轮核对',tabs('round56',Object.fromEntries(r.results.map((x,i)=>[i,'第 '+(i+1)+' 轮'+(x.paired?'':' · 不可比')])),String(s.round))+
       line(e(data.start+' 至 '+data.end)+note('共同摘要 '+data.fingerprint.slice(0,16)+' · 沪深 300 '+val(data.index)+' · 同池等权 '+val(data.equal.returnPct)))+
       warn(data.issues.join('。'))+
@@ -103,8 +103,9 @@
   }
   const page=register('arena56',{
     initial:()=>({tab:'setup',slot:'A',provider:'openai',auth:'memory',round:0}),
-    async load(s){
+    async load(s,params){
       await refresh(s);
+      if(params?.plan){s.tab='models';s.provider='chatgpt';s.model=null;s.report=null;}
       if(!s.edit)s.edit={...s.data.form,base:'built-balance',next:'built-trend',third:'',sample:false,selection:'all',capital:100000,rounds:1,calls:20,tokens:100000};
     },
     view,
@@ -122,7 +123,7 @@
       }
       if(k==='prepare56'){
         const f=s.edit,slots=Object.keys(s.data.profiles).filter(k=>f['choose'+k]);
-        const rates=Object.fromEntries(slots.map(k=>[k,{input:Number(f['in'+k]),output:Number(f['out'+k])}]));
+        const rates=Object.fromEntries(slots.filter(k=>s.data.profiles[k].provider!=='chatgpt').map(k=>[k,{input:Number(f['in'+k]),output:Number(f['out'+k])}]));
         await call('preview56',{start:f.start,end:f.end,capital:Number(f.capital),selection:f.selection,rounds:Number(f.rounds),
           sample:f.sample,slots,rates,calls:Number(f.calls),tokens:Number(f.tokens),costs:Object.fromEntries(Object.keys(fees).map(k=>[k,Number(f[k])])),
           fixed:[f.base,f.next,f.third].filter(Boolean)});

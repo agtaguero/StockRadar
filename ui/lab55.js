@@ -14,24 +14,28 @@
   const money=v=>v==null?'未报告':'$'+n(v,6);
   function model(s){
     const d=s.data,slot=s.slot||'A',configured=d.profiles[slot],p=s.provider||'openai',details=d.providers[p];
+    const plan=p==='chatgpt',ready=plan&&details.models?.length&&!details.problem;
+    const choices=ready?select('model','可用模型',Object.fromEntries(details.models.map(m=>[m.id,m.label])),s.model)+
+      `<input type="hidden" name="session" value="${e(details.session)}">`:'';
     const fields=select('provider','服务商',Object.fromEntries(Object.entries(d.providers).map(([k,v])=>[k,v.label])),p)+
-      field('model','模型名',s.model??details.model,'text','required maxlength="128" autocomplete="off" spellcheck="false"')+
-      select('auth','密钥来源',{memory:'仅本次会话',env:'环境变量 · '+details.env},s.auth);
+      (plan?choices:field('model','模型名',s.model??details.model,'text','required maxlength="128" autocomplete="off" spellcheck="false"')+
+      select('auth','密钥来源',{memory:'仅本次会话',env:'环境变量 · '+details.env},s.auth));
     return block('历史模型 · '+slot,
-      note('此处单独授权，不复用实时操盘或投研密钥。仅接受纯文本对话服务。请核对 HTTPS 地址，兼容服务的隐私与计费由其运营方决定。')+
+      note(plan?'历史模拟单独授权。仅发送匿名编号和当时可见的分档数据，不启用检索。':'此处单独授权，不复用实时操盘或投研密钥。仅接受纯文本对话服务。请核对 HTTPS 地址，兼容服务的隐私与计费由其运营方决定。')+
       (configured?line(status('已配置','good')+e(configured.name+' · '+configured.model)+note(configured.endpoint),btn('forget55','撤销并清除')):'')+
       (api().live()?form('profile55',`<div class="l55-grid">${fields}</div>`+
         (p==='compatible'?field('endpoint','兼容服务 HTTPS 地址','','text','required maxlength="320" autocomplete="off"'):note(details.endpoint))+
-        (s.auth==='env'?note('只在本机读取 '+details.env+'，应用重启后需要重新授权。'):field('key','本次会话密钥','','password','required autocomplete="new-password" maxlength="1024" spellcheck="false"'))+
-        line(toggle('consent','允许本次会话使用此历史模型，开始实验还要另行确认',false),submit('保存到会话')),'stack'):
+        (plan?(ready?Plan662.badge():line(note(details.problem||'请先登录，在此单独启用历史模型。'),go('model29','连接 ChatGPT','btn',{from:api().here(),provider:'chatgpt'}))):s.auth==='env'?note('只在本机读取 '+details.env+'，应用重启后需要重新授权。'):field('key','本次会话密钥','','password','required autocomplete="new-password" maxlength="1024" spellcheck="false"'))+
+        line(toggle('consent','允许本次会话使用此历史模型，开始实验还要另行确认',false),submit('保存到会话',plan&&!ready)),'stack'):
         warn('示例库只支持本机回放和协议演练，无法填写或启用云端密钥。')),
       d.slots?.length>1?tabs('slot55',Object.fromEntries(d.slots.map(k=>[k,'模型 '+k])),slot):'');
   }
   function tariff(s){
     const d=s.data,f=s.edit,r=d.profiles[s.slot]?.rates;
     return `<div class="l55-grid">${num('calls','最多调用（次）',f.calls,1,2000)+num('tokens','令牌停止线',f.tokens,1000,50000000)}</div>`+
+      (d.profiles[s.slot]?.provider==='chatgpt'?Plan662.badge()+note('按 ChatGPT 套餐或余额使用。达到令牌停止线或缺少用量回报时停止后续请求，最后一次可能超出。'):
       Forms62.fold('rates55','服务商单价 · 请在授权前核对',`<div class="l55-grid">${num('rateIn','输入价格（美元 / 百万）',f.rateIn??r?.input??'',0.000001,100000,'any')+num('rateOut','输出价格（美元 / 百万）',f.rateOut??r?.output??'',0.000001,100000,'any')}</div>`)+
-      note((r?'预填价格示例日期 '+r.day+'，':'')+'请按服务商实际报价填写。达到已报告的令牌停止线后不再发起新请求，最后一次可能超出。若缺少用量回报则停止后续请求。');
+      note((r?'预填价格示例日期 '+r.day+'，':'')+'请按服务商实际报价填写。达到已报告的令牌停止线后不再发起新请求，最后一次可能超出。若缺少用量回报则停止后续请求。'));
   }
   const fees=t=>note('佣金 '+t.commissionBps+' 基点，最低 '+t.minCommission+' 元，印花税 '+t.stampBps+' 基点，过户费 '+t.transferBps+' 基点，滑点 '+t.slippageBps+' 基点。');
   function setup(s){
@@ -74,8 +78,9 @@
         (p.legacy?note('策略工坊口径 · 最多使用连续 251 根不复权日线预热。同日按代码取前十，只按已保存的退出信号或止盈止损退出。'):'')+
         more('核对完整规则',pre(p.original||p.spec)):note(s.data.selections[p.selection]+' · 虚拟资金 '+n(p.capital,0)+' 元 · 最多 5 只 · 新买单股上限 20%，同行 40%。')+fees(p.costs)+boundary(p))+
       (cloud?line(status(v.name,'wait')+e(v.model)+note(v.endpoint))+
+        (v.provider==='chatgpt'?Plan662.badge()+stats([['预计最多请求',n(p.cap,0)+' 次','授权上限 '+n(p.calls,0)+' 次'],['令牌停止线',n(p.tokens,0),'服务端控制输出长度']])+note('用量与其他应用共享，每分钟合计最多 6 次。'):
         stats([['预计最多请求',n(p.cap,0)+' 次','授权上限 '+n(p.calls,0)+' 次'],['每次输出上限',n(p.limit,0),'到停止线后不再请求'],['令牌停止线',n(p.tokens,0),'依赖服务商返回用量'],['粗略费用参考',money(p.estimate),'美元 · 非账单或硬上限']])+
-        note('按每次输入约 1,000 加每股 42 个令牌、输出上限和填写的价格估算，推理、缓存与分词均会影响实际费用。每分钟共享最多 6 次请求。')+
+        note('按每次输入约 1,000 加每股 42 个令牌、输出上限和填写的价格估算，推理、缓存与分词均会影响实际费用。每分钟共享最多 6 次请求。'))+
         warn('分档降低可识别性，无法保证匿名。服务商会处理请求，可能从历史特征识别股票。请确认服务端没有启用检索。'+(!p.allowed?'预计调用超过授权上限，请减少时段、切换范围或修改次数。':'')):
         local?'':note('离线演练 · 最多 '+p.cap+' 次本地答复，费用为零。'))+
       form('start55',(cloud?toggle('privacy','已核对外发字段、服务和第三方隐私边界',false)+toggle('cost','确认本次调用上限、费用和令牌停止线',false):'')+
@@ -98,7 +103,7 @@
       warn(v.issue)+(v.sample?warn('离线演练使用预设答案，不能用来判断真实模型的能力。'):'')+
       (v.kind==='fixed'&&v.selection?note('同场候选 · '+d.selections[v.selection]):'')+
       (v.kind!=='fixed'?line(note(d.selections[v.selection]+' · '+(v.sample?'演练':'尝试')+' '+u.attempted+' 次 · 采纳 '+u.accepted+' · 无效 '+u.errors+
-        (v.sample?' · 未产生费用':' · 已报告 '+u.reports+' 次，共 '+n(u.inputTokens+u.outputTokens,0)+' 令牌 · 已报告部分估算 '+money(u.estimated)+
+        (v.sample?' · 未产生费用':' · 已报告 '+u.reports+' 次，共 '+n(u.inputTokens+u.outputTokens,0)+' 令牌'+(v.profile?.provider==='chatgpt'?' · 使用 ChatGPT 套餐':' · 已报告部分估算 '+money(u.estimated))+
         ' · 返回的模型版本 '+(u.versions.join('、')||'未报告'))),
         v.requests?btn('audit55','逐次核对','btn',0):''):'')+
       (v.rejected.length?table(['日期','未采用的原因'],v.rejected.map(a=>[e(a.day),e(a.reason)])):'')+
@@ -137,6 +142,7 @@
     async load(s,params){
       await refresh(s);
       if(!s.edit)s.edit={...s.data.form,kind:'fixed',fixed:'built-balance',capital:100000,calls:20,tokens:100000,selection:'short'};
+      if(params.plan){s.provider='chatgpt';s.model=null;s.tab='setup';s.report=null;}
       if(params.kind&&Object.hasOwn(s.data.choices,params.kind))s.edit.kind=params.kind;
       if(params.id){s.report=await call('report55',{id:params.id});s.audit=null;}
     },
@@ -158,7 +164,7 @@
         const f=s.edit;
         const payload={kind:f.kind,capital:Number(f.capital),fixed:f.fixed,pool:f.kind==='fixed'?f.pool:'market',selection:f.selection,
           start:f.start,end:f.end,slot:s.slot,useSaved:f.kind==='fixed'&&f.fixed.startsWith('saved-')};
-        if(f.kind==='cloud')for(const key of ['rateIn','rateOut','calls','tokens'])payload[key]=Number(f[key]);
+        if(f.kind==='cloud')for(const key of ['rateIn','rateOut','calls','tokens'])if(f[key]!==undefined)payload[key]=Number(f[key]);
         await call('preview55',payload);s.report=s.audit=null;s.wait=true;await refresh(s);topOfPage();return;
       }
       if(k==='start55'){

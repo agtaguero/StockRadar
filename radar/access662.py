@@ -163,5 +163,5 @@ class Control:
                     threading.Thread(
                         target=subscription662.revoke, args=(*revoked, threading.Event()), daemon=True
                     ).start()
-                self.note = "已登录，请为需要的功能单独启用模型" if data.granted else ""
+                self.note = ""
         self.changed(welcome=welcome, force=True)

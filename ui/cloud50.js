@@ -27,7 +27,7 @@
   const chips=items=>`<div class="w50-chips">${items.join('')}</div>`;
   const summaryList=rows=>`<ul class="w50-list">${rows.map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
   const viewNumber=n=>btn('number','判断 #'+n,'link',n);
-  const modelLine=p=>`<div class="c50-address"><b>${e(tagName(p))}</b><span>${e(p.endpoint)}</span></div>`;
+  const modelLine=p=>`<div class="c50-address"><b>${e(tagName(p))}</b><span>${e(p.endpoint)}</span>${p.provider==='chatgpt'?Plan662.badge():''}</div>`;
   const numbered=(i,title,sub)=>`<div><span>0${i}</span><div><b>${e(title)}</b>${note(sub)}</div></div>`;
   const costs='佣金万分之 2.5，最低 5 元。卖出印花税万分之 5，过户费万分之 0.1，单边滑点万分之 5。';
   const simulation=()=>detail('模拟执行规则与风险',summaryList([
@@ -127,6 +127,7 @@
       (projected?'初选约 ':'已报用量折算约 ')+value(amount)+' 美元';
   }
   function calculator(info,budget,t){
+    if(info?.plan)return budget?'':Plan662.badge();
     if(!budget&&!t?.reports)return '';
     const rate=info?.rates,daily=budget?.daily||0;
     const i=daily?25000:t.inputTokens,o=daily?600:t.outputTokens;
@@ -191,7 +192,7 @@
     return block('用示例试一次',modelLine(p.model)+toggleTask+
       line(status('1 次模型调用','wait')+status('只发虚构样本')+status('不会产生模拟委托'))+
       explain+table(['示例','价格 / 元','涨跌幅','成交额 / 亿'],rows.map(r=>[e(r.name),n(r.price),delta(r.pct),n(r.amountYi)]))+
-      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。最多申请 '+fmt(p.outputLimit)+' 个输出 token。独立于五日计划的请求上限。')+effort+
+      note('固定指令和示例约 '+fmt(p.chars)+' 字符，另有协议开销。'+(p.model.provider==='chatgpt'?'请求会使用套餐或余额。':'最多申请 '+fmt(p.outputLimit)+' 个输出 token。')+'独立于五日计划的请求上限。')+effort+
       (sample.priceReview?note('本次也会检查提前复查的回答格式。'):'')+
       (sample.rebalance?note('本次也会检查分批调仓格式，每笔分别注明预算和卖出股数。'):'')+
       detail('查看完整示例与指令',pre(p.system)+pre(sample)+(p.schema?pre(p.schema):note('此模型将在本地核验返回格式。')))+
@@ -263,7 +264,7 @@
     const headline=`<div class="c50-title"><div>${status('独立模拟账户','good')}${status('沪深 A 股')}${status('5 个交易日')}</div>
       <h2>让云端模型独立操盘一周</h2>
       <p>模型从全市场挑选候选，自主决定买卖、仓位和复查时间。每次判断保留理由、风险和当时的数据。</p></div>`;
-    const explainer=`<div class="c50-steps">${numbered(1,'连接云端模型','独立配置 OpenAI 等云服务')}
+    const explainer=`<div class="c50-steps">${numbered(1,'连接云端模型','订阅登录或使用 API')}
       ${numbered(2,'核对预算与授权','仅本轮可自动调用，随时暂停')}
       ${numbered(3,'回看判断与盈亏','对比沪深 300，逐笔查验依据')}</div>`;
     const hero=block('',`<div class="c50-cover">${headline}<div class="c50-principal">
@@ -272,7 +273,7 @@
     const sample=m.ready&&!d.demo&&!d.active&&!d.trial?.running?btn('trialAsk','用示例试一次','btn'):'';
     const lesson=!d.active&&!d.trial?.running?practice(true)+btn('example','看示例周报','btn'):'';
     const check=d.demo?'':`<div id="poolCheck50" aria-live="polite">${poolInfo(s)}</div>`;
-    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+check+trialState(d)+
+    const connect=block('',head('cloud50',badge,reason,lesson+sample+action+help())+(m.provider==='chatgpt'?Plan662.badge():'')+check+trialState(d)+
       (s.trialNote?note(s.trialNote):''),
       '','w50');
     const input=k=>field(k,fields[k],c[k],'number',`required step="1" min="${d.bounds[k][0]}" max="${d.bounds[k][1]}"`);
@@ -281,12 +282,12 @@
       Forms62.fold('model50','提前复查与分批调仓',
         toggle('priceReview','允许模型设定观察价位，满足条件可提前调用模型，计入当日上限',c.priceReview===1)+
         toggle('rebalance','允许分批调仓，模型可追加买入或卖出部分可卖股数',c.rebalance===1),permissions62(c))+
-      detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+input('outputLimit')}</div>`+
+      detail('调整初选批次、每日扫描与模型用量',`<div class="sr-grid">${input('batch')+input('scans')+input('requestGap')+input('tokenLimit')+(m.provider==='chatgpt'?'':input('outputLimit'))}</div>`+
         toggle('liveFlow','判断前核对候选和模拟持仓的盘中资金，额外查询东方财富',c.liveFlow===1)+
-        note('单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
+        note(m.provider==='chatgpt'?'套餐由服务端控制输出长度。按实际回报核对每日 token 停止线。':'单次输出默认 2,048，允许 2,048–8,192。若模型经常截断可调高上限，费用和等待时间也可能增加。')+
         note('将扫描上限调到 2 或 3 轮时，模型可申请再选。整轮没有入围且空仓时，最后一批也可约定 2–60 分钟后重选。每批按一次请求计。')+
         note('服务商限速时可把最短间隔调到 30 或 60 秒，限制上下文时可减小批次。停止线为当天输入与输出 token 合计。收到回复后才检查，可能超出。启用后若未收到用量，也停止当天新请求。'))+
-      line(note('预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!available(d))),'c50-form');
+      line(note(m.provider==='chatgpt'?'预览不使用额度。确认后按 ChatGPT 套餐和余额设置执行。':'预览不会发起模型请求。费用由账号服务商收取。'),local()+submit('预览本轮授权',!available(d))),'c50-form');
     const copied=s.creating&&s.draft.from?line(note('已带入第 '+s.draft.from+' 轮的计划参数。按当前日期重新排期，持仓与授权均不沿用。'+
       (sameModel(d)?'请再次核对模型与费用。':'当前模型未配置或与原方案不同，请核对本轮要使用的服务和模型。')),
       btn('defaults','恢复默认参数','link')):'';
@@ -316,9 +317,9 @@
       (c.liveFlow?note('允许额外查询候选和模拟持仓的公开盘中资金。仅在与独立报价相符时向模型附上当日累计主力、大单、超大单净额及时间。查不到仍可判断，模型输入可能增加。'):'')+
       (c.priceReview?note('已允许提前复查。每次判断最多提出 3 个价位，2 分钟后约每 45 秒抽样。连续两笔新报价满足才可提前询问一次，计入费用和当日额度。价位不能直接成交，午休、暂停、到期即失效。'):'')+
       (c.scans>1?note('允许模型安排再次初选，包括整轮没有入围且空仓后重选。每批均消耗请求次数。'):'')+
-      note(p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
+      note(m.provider==='chatgpt'?'使用 ChatGPT 套餐和 Responses 接口，按本地规则逐项检查。':p.structured?'使用 OpenAI 结构化输出及本地逐项检查。':'使用 Chat Completions 接口及本地逐项检查。')+
       (c.tokenLimit?note('每日停止线 '+fmt(c.tokenLimit)+' token。收到回报后达到或缺用量时停止当天新请求。最后一次可能越线。'):'')+
-      warn('请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+
+      warn(m.provider==='chatgpt'?'本轮使用 ChatGPT 套餐或余额，额度与其他请求共享。请先核对使用限制。暂停和退出期间不补单。':'请求次数上限无法限制实际账单。请先在服务商处核对模型单价及预算。每次最多申请 '+fmt(b.outputTokens)+' 个输出 token。暂停和退出期间不补单。')+
       chips([status('虚拟本金 '+fmt(c.capital)+' 元'),status('最多 '+c.slots+' 只'),status('单只 ≤ '+c.maxPct+'%'),
         status('每批 ≤ '+c.batch+' 只'),status('每日全市场 ≤ '+c.scans+' 轮'),...(p.id?[status('当日剩余 '+p.remaining+' 次')]:[])])+
       summaryList(['自动请求会发送沪深股票名称、代码、带时间的公开行情、交易所行业门类与同业比较、入围价和变化、可用财务及技术指标（含报告期、披露日、归母与扣非利润、每股指标）、沪深 300 和本轮虚拟账本。',
@@ -326,7 +327,7 @@
         '入围后会查询候选与模拟持仓的日线、资金和公开公告。上次收盘主力净额以东方财富估算为准。公告仅发送采集时间、样本数量和标题关键词计数。',
         '复查持仓时，可附上最早和最近剩余买入批次的已核实指标、时间、数量、价格及持仓采样高低点。不传旧的判断原文。'+
         '交易判断会附上本轮估值与盈亏、模拟持仓、最近十笔成交和上次委托结果。只发送固定结果类别，不回传模型原文和本地拒单详情。',
-        '不发送你的手工持仓、自选备注、私人日志。密钥仅用于服务认证。模型建议需通过本地校验，无法操作真实资金。',
+        '不发送你的手工持仓、自选备注、私人日志。授权凭据仅用于认证。模型建议需通过本地校验，无法操作真实资金。',
         '授权仅适用于本轮、此模型和当前会话。请保持联网并让应用运行或驻留托盘，重启后需要重新授权。'])+
       detail('核对模型指令与可发送的指标',chips(Object.values(p.fields).map(t=>status(t)))+pre(p.scouts)+pre(p.decisions))+
       runtime(p.runtime)+simulation()+confirm,'','w50 c50-authorize');
@@ -891,7 +892,7 @@
         return;
       }
       if(a==='preview'||a==='resume'){
-        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,rebalance:v.rebalance?1:0,liveFlow:v.liveFlow?1:0}};
+        const cfg=a==='resume'?{id}:{full:v.full===true,config:{...Object.fromEntries(Object.keys(fields).map(k=>[k,Number(k==='outputLimit'&&d.settings.provider==='chatgpt'?d.defaults.outputLimit:v[k])])),strictCoverage:v.strictCoverage?1:0,priceReview:v.priceReview?1:0,rebalance:v.rebalance?1:0,liveFlow:v.liveFlow?1:0}};
         const seq=s.seq,preview=await api().call('previewCloud50',cfg);
         if(!cloud.root()||s!==cloud.state()||s.seq!==seq){await discard(preview);return false;}
         s.preview=preview;
