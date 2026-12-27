@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import dossier50, feeds, market50, quote_decoders, work50
+from radar import dossier50, feeds, market50, quote_decoders, workspace_jobs
 from tests.support.opening_samples461 import wire
 from tests.unit import test_daily50 as app
 from tests.unit.test_daily50 import DATE, D, P, S, quote
@@ -68,7 +68,7 @@ class NoTrades(unittest.TestCase):
             patch.object(market50, "discover", return_value=LIST),
             patch.object(market50, "_pages", return_value=[page]),
         ):
-            self.finish(work50.WIDE)
+            self.finish(workspace_jobs.WIDE)
         self.assertEqual(self.d.frame["noTrades"], {S: SAMPLE})
         self.assertNotIn(S, self.d.frame["quotes"])
         self.assertNotIn("noTrades", self.d.badge()["scope"])
@@ -80,7 +80,7 @@ class NoTrades(unittest.TestCase):
         self.d.section_code = S
         self.d.wanted = ("quote",)
         latest = dict(SAMPLE, time=DATE + " 15:02:00")
-        self.d._section(("quote", dict(noTrade=latest), ""))
+        self.d.section(("quote", dict(noTrade=latest), ""))
         self.assertEqual(self.d.request("profile50", dict(code=S))["noTrade"], latest)
         self.assertFalse(self.core.q)
         with self.assertRaises(ValueError):

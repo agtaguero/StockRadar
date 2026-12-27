@@ -22,6 +22,7 @@ from radar import (
     transport29,
     web_bridge,
     work50,
+    workspace_jobs,
 )
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 from tests.unit.test_cloud50 import LAST, SECRET, SYMBOLS, at, decision, directory, frame, quote
@@ -148,7 +149,7 @@ def configure(win):
             return
         if value == "closeCompare" and not closed:
             daily = win.bridge.plus.desks[work50]
-            if set(daily.b.jobs) & work50.BULK:
+            if set(daily.b.jobs) & workspace_jobs.BULK:
                 return
             closed = True
             clock = at("2026-12-18", "15:08:00")

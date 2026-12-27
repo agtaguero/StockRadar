@@ -7,7 +7,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50, feeds, flow50, funds28, research50, sql41, work50
+from radar import daily50, feeds, flow50, funds28, research50, sql41, workspace_jobs
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 
@@ -195,12 +195,12 @@ class Review(unittest.TestCase):
         self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
         self.core.db.watch(S, "重点关注", "私人备注")
         funds28._save(self.db, [daily.flow(P, source="本地", main=10000, super=20000, big=-10000)], True)
-        self.d._close(False)
-        self.finish(work50.CLOSE)
+        self.d.start_review(False)
+        self.finish(workspace_jobs.CLOSE)
         old = daily50.page(self.db)["report"]
         get.assert_not_called()
-        self.d._close(True)
-        self.finish(work50.CLOSE)
+        self.d.start_review(True)
+        self.finish(workspace_jobs.CLOSE)
         get.assert_called_once_with([S])
         view = daily50.page(self.db)["report"]
         self.assertEqual(view["coverage"]["candidateCount"], 2)
@@ -216,12 +216,12 @@ class Review(unittest.TestCase):
             [scores[S][k] for k in ("flowDay", "flowWan", "bigWan", "superWan")], [DATE, 600, -100, 700]
         )
         self.assertEqual(list(research50.flows(self.db, [S, P], DATE, public=True)), [S])
-        self.d._close(True)
-        self.finish(work50.CLOSE)
+        self.d.start_review(True)
+        self.finish(workspace_jobs.CLOSE)
         self.assertEqual(get.call_count, 1)
         self.assertEqual(daily50.page(self.db)["report"]["revision"], view["revision"])
-        self.d._close(False)
-        self.finish(work50.CLOSE)
+        self.d.start_review(False)
+        self.finish(workspace_jobs.CLOSE)
         self.assertEqual(daily50.page(self.db)["report"]["groups"], view["groups"])
 
     def test_failed_close_reason_frozen_and_recovery_in_new_edition(self):
@@ -230,8 +230,8 @@ class Review(unittest.TestCase):
         self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
 
         def run():
-            self.d._close(True)
-            self.finish(work50.CLOSE)
+            self.d.start_review(True)
+            self.finish(workspace_jobs.CLOSE)
             return daily50.page(self.db)["report"]
 
         with patch.object(flow50, "_batch", side_effect=feeds.FeedError("private-url HTTP 502")):
@@ -257,8 +257,8 @@ class Review(unittest.TestCase):
         self.enterContext(patch.object(research50, "enrich", return_value={}))
         self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
         with patch.object(flow50, "_batch", side_effect=feeds.FeedError("timeout")):
-            self.d._close(True)
-            self.finish(work50.CLOSE)
+            self.d.start_review(True)
+            self.finish(workspace_jobs.CLOSE)
         group = daily50.page(self.db)["report"]["groups"]["short"]
         self.assertNotIn("flowWan", group["picks"][0])
 
@@ -269,8 +269,8 @@ class Review(unittest.TestCase):
             return [wire()]
 
         with patch.object(flow50, "_batch", side_effect=while_downloading):
-            self.d._close(True)
-            self.finish(work50.CLOSE)
+            self.d.start_review(True)
+            self.finish(workspace_jobs.CLOSE)
         self.assertEqual(research50.flows(self.db, [S], DATE)[S]["main"], 10)
         self.assertFalse(research50.flows(self.db, [S], DATE, public=True))
 

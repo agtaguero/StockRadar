@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import demo, minute18, timeline50, timing, work50
+from radar import demo, minute18, timeline50, timing, work50, workspace_jobs
 from radar.market50 import stamp
 from radar.timeline50 import JOB
 from tests.unit import test_daily50 as fixture
@@ -239,7 +239,7 @@ class Timeline(unittest.TestCase):
         self.core.switch("demo")
         self.d = work50.Desk(self.b)
         self.d.attach()
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         with patch.object(minute18, "_live", side_effect=AssertionError("network")):
             d = self.get("show")
         self.assertEqual(d["series"]["source"], demo.SOURCE)

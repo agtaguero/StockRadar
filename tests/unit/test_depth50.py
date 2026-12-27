@@ -126,10 +126,10 @@ class Levels(unittest.TestCase):
         q = quote(t, depth=book())
         for changed in ({}, {"source": "新浪财经"}, {"volume": 123456}, {"amount": 1234567}):
             desk = SimpleNamespace(prices={FIRST: q})
-            work50.Desk._cache_prices(desk, {FIRST: quote(t, **changed)})
+            work50.Desk.cache_prices(desk, {FIRST: quote(t, **changed)})
             self.assertEqual("depth" in desk.prices[FIRST], not changed)
         desk = SimpleNamespace(prices={FIRST: q})
-        work50.Desk._cache_prices(desk, {FIRST: quote(t + timedelta(seconds=1))})
+        work50.Desk.cache_prices(desk, {FIRST: quote(t + timedelta(seconds=1))})
         self.assertNotIn("depth", desk.prices[FIRST])
 
     def test_decision_only_proof_and_units(self):

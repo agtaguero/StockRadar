@@ -21,6 +21,7 @@ from . import (
     study59,
     timing,
     work50,
+    workspace_jobs,
 )
 
 OPERATIONS = {
@@ -103,8 +104,8 @@ RESEARCH = {
     "remind": ("收盘策略提醒", "strategy54"),
 }
 STOP = (
-    {"sweep", "history17", "research52", "refresh30", "audit64", work50.DETAIL, work50.TRACK}
-    | work50.BULK
+    {"sweep", "history17", "research52", "refresh30", "audit64", workspace_jobs.DETAIL, workspace_jobs.TRACK}
+    | workspace_jobs.BULK
     | experiment55.JOBS
     | contest56.JOBS
     | study59.JOBS

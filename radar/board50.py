@@ -119,15 +119,15 @@ class Cycle:
             self.minutes = old
             raise
         if not n:
-            self.d._cancel(JOB)
+            self.d.cancel(JOB)
             self.d.issues.pop(JOB, None)
-        self.d._send(workChanged50=JOB)
+        self.d.send(workChanged50=JOB)
         return self.d.badge()
 
     def cancel(self):
         if self.running:
-            self.d._cancel(JOB)
-            self.d._send(workChanged50=JOB)
+            self.d.cancel(JOB)
+            self.d.send(workChanged50=JOB)
 
     def visit(self, showing):
         self.focus = showing
@@ -200,12 +200,12 @@ class Cycle:
         try:
             self.save()
             previous = self.d.directory
-            self.d._run(JOB, "核对沪深排行", lambda token, post: collect(previous, index, token, post))
+            self.d.run_job(JOB, "核对沪深排行", lambda token, post: collect(previous, index, token, post))
         except Exception:
-            self.d._cancel(JOB)
+            self.d.cancel(JOB)
             self.failures = 3
             self.d.issues[JOB] = "无法保存刷新进度或启动行情任务，本时段暂停"
-        self.d._send(workChanged50=JOB)
+        self.d.send(workChanged50=JOB)
 
     def _fail(self, t, message):
         self.failures = min(3, self.failures + 1)
@@ -215,7 +215,7 @@ class Cycle:
         self.retry = t + timedelta(minutes=wait)
         self.d.issues[JOB] = message[:156]
 
-    def receive(self, event, arg, t):
+    def receive(self, event, arg, t, apply_frame):
         if not self.allowed(t) or self.period != _period(t):
             self.cancel()
             return
@@ -238,18 +238,18 @@ class Cycle:
                 or market50.headline(summary, t).get("quality") != timing.LIVE
             ):
                 self._fail(t, "本轮行情失效，保留原排行")
-            elif d._received_frame(data, listing=listing):
+            elif apply_frame(d, data, listing=listing):
                 self.failures = 0
                 self.last = t
                 self.retry = None
                 self.save()
                 d.issues.pop("wide50", None)
                 extra = {}
-                if d._complete_personal(d.frame.get("quotes")):
-                    extra["state"] = d._snapshot()
-                d._send(workChanged50="wide50", **extra)
+                if d.complete_personal(d.frame.get("quotes")):
+                    extra["state"] = d.snapshot()
+                d.send(workChanged50="wide50", **extra)
                 return
             else:
                 self._fail(t, "上次排行更新或更完整，本轮未替换")
         self.save()
-        d._send(workChanged50=JOB)
+        d.send(workChanged50=JOB)

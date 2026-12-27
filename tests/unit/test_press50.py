@@ -5,7 +5,16 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import dossier50, events29, feeds, market50, press50, quote_fields, research50, work50
+from radar import (
+    dossier50,
+    events29,
+    feeds,
+    market50,
+    press50,
+    quote_fields,
+    research50,
+    workspace_jobs,
+)
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S
 
@@ -122,7 +131,7 @@ class Cache(unittest.TestCase):
     def populate(self):
         with patch.object(feeds, "get_text", return_value=fixture()) as ask:
             self.d.request("updateProfile50", dict(code=S, group="press"))
-            self.finish(work50.DETAIL)
+            self.finish(workspace_jobs.DETAIL)
             ask.assert_called_once()
         return self.d.request("profile50", dict(code=S))["press"]
 
@@ -154,7 +163,7 @@ class Cache(unittest.TestCase):
         press50.save(self.db, S, press50.parse(S, sample(), D))
         with patch.object(feeds, "get_text", side_effect=feeds.FeedError("来源不可用")):
             self.d.request("updateProfile50", dict(code=S, group="press"))
-            self.finish(work50.DETAIL)
+            self.finish(workspace_jobs.DETAIL)
         record = self.d.request("profile50", dict(code=S))
         self.assertEqual(record["sections"]["press"], "来源不可用")
         self.assertEqual(view, record["press"])

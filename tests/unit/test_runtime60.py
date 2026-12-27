@@ -21,6 +21,7 @@ from radar import (
     study59,
     timing,
     work50,
+    workspace_jobs,
 )
 
 
@@ -125,7 +126,7 @@ class Control(unittest.TestCase):
             self.run60.request("stopTask60", dict(row, confirm=True))
         self.assertFalse(self.b.jobs["backupLocal"].is_set())
         for name, op in [
-            (work50.CLOSE, "stopWork50"),
+            (workspace_jobs.CLOSE, "stopWork50"),
             (contest56.JOB, "stop56"),
             ("habits59", "stop59"),
             ("refresh30", "stopRefresh30"),

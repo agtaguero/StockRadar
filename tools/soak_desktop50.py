@@ -47,6 +47,7 @@ from radar import (
     vault41,
     web_bridge,
     work50,
+    workspace_jobs,
 )
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
 from tests.support.opening_samples461 import wire
@@ -324,7 +325,7 @@ class Trial:
 
         def observe(name, event, arg, token):
             kind = self.work.personal_page
-            wanted = self.work.visible()[0] if name == work50.VIEW and kind else []
+            wanted = self.work.visible()[0] if name == workspace_jobs.VIEW and kind else []
             result = receive(name, event, arg, token)
             if event == "done" and wanted:
                 now = self.now()

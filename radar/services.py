@@ -4,7 +4,17 @@ import sys
 import threading
 from datetime import date, timedelta
 
-from . import archive, errorlog, health25, maintenance, panorama, quality, sectors, trading, work50
+from . import (
+    archive,
+    errorlog,
+    health25,
+    maintenance,
+    panorama,
+    quality,
+    sectors,
+    trading,
+    workspace_jobs,
+)
 from .job_policy import BLOCKING
 from .service16 import Service
 from .symbols import INDICES
@@ -54,7 +64,7 @@ class DesktopServices:
         b = self.bridge
         # The first demo review creates three related tables' contents in one
         # transaction. Let it commit before taking today's automatic snapshot.
-        if b.core.mode == "demo" and work50.CLOSE in b.jobs:
+        if b.core.mode == "demo" and workspace_jobs.CLOSE in b.jobs:
             return
         if (
             b.core.config["dailyBackup"]

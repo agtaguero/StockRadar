@@ -70,8 +70,8 @@ def event(page, level, message, *args):
         desk.frame = snapshot(*(quote(c, 10.25, t=CLOCK[0], name="示例" + c) for c in codes))
     elif op == "visible":
         CLOCK[0] += timedelta(seconds=1)
-        desk._cache_prices({last: quote(last, 10.4, t=CLOCK[0], name="示例" + last)})
-        desk._send(viewportChanged50=True)
+        desk.cache_prices({last: quote(last, 10.4, t=CLOCK[0], name="示例" + last)})
+        desk.send(viewportChanged50=True)
         return
     elif op == "restore":
         # The frame is still based on the last state, not the standalone viewport packet.
@@ -81,8 +81,8 @@ def event(page, level, message, *args):
         b.core.accept([quote(first, 10.2, t=CLOCK[0], name="示例" + first)], evaluate=False)
         b.frames.pack({"state": b.snapshot()})
         CLOCK[0] += timedelta(seconds=1)
-        desk._cache_prices({last: quote(last, 10.50, t=CLOCK[0], name="示例" + last)})
-        desk._send(viewportChanged50=True)
+        desk.cache_prices({last: quote(last, 10.50, t=CLOCK[0], name="示例" + last)})
+        desk.send(viewportChanged50=True)
         return
     elif op == "expire":
         CLOCK[0] += timedelta(seconds=121)

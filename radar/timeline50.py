@@ -129,7 +129,7 @@ class Timeline:
 
     def focus(self, code):
         if code != self.active:
-            self.desk._cancel(JOB)
+            self.desk.cancel(JOB)
             self.active = code
             self.reference = None
             if code:
@@ -154,12 +154,12 @@ class Timeline:
                 return
         self.started[c] = t
         self.issue.pop(c, None)
-        self.desk._run(JOB, "正在核对分时", partial(download, c))
-        self.desk._send()
+        self.desk.run_job(JOB, "正在核对分时", partial(download, c))
+        self.desk.send()
 
     def _series(self, p, t, simulated):
         c = p["code"]
-        q = self.desk._quote(c)
+        q = self.desk.quote(c)
         if not simulated and dossier50.price_conflict(self.desk.db, c, q.get("time")):
             q = {}
         if p["time"] > market50.stamp(t):
@@ -201,9 +201,9 @@ class Timeline:
                 raise ValueError("分时已切换，请重新打开")
             if action == "stop":
                 self.stopped.add(c)
-                self.desk._cancel(JOB)
+                self.desk.cancel(JOB)
                 self.issue[c] = "已暂停分时刷新"
-                self.desk._send()
+                self.desk.send()
             elif action in ("show", "refresh"):
                 if action == "refresh":
                     self.stopped.discard(c)
@@ -240,4 +240,4 @@ class Timeline:
             self.cache[c] = data
             self.issue.pop(c, None)
         self.reference = None
-        self.desk._send(timelineChanged50=c)
+        self.desk.send(timelineChanged50=c)

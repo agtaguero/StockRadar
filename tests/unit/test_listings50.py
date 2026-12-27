@@ -20,7 +20,7 @@ from radar import (
     sectors,
     statements28,
     symbols,
-    work50,
+    workspace_jobs,
 )
 from radar import listings50 as listings
 from tests.unit import test_daily50 as example
@@ -305,7 +305,7 @@ class EarlyDocument(unittest.TestCase):
             patch.object(market50, "discover", return_value=directory),
             patch.object(market50, "fetch", side_effect=sweep),
         ):
-            self.finish(work50.WIDE)
+            self.finish(workspace_jobs.WIDE)
         got = self.d.request("profile50", dict(code=GROWTH))
         self.assertEqual(got["company"]["source"], "深交所")
         self.assertEqual(got["company"]["listed"], "2010-08-27")

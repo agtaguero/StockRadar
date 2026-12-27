@@ -23,8 +23,8 @@ from . import (
     services,
     trading,
     watch18,
-    work50,
     workbench15,
+    workspace_jobs,
 )
 from .quote_fields import tick_bar
 from .timing import confirmed, finalize_series
@@ -52,7 +52,7 @@ def _receiver(path, *, named=False):
 
 def _plus(bridge, reply, clock):
     bridge.plus.receive(reply.name, reply.event, reply.data, reply.token)
-    if reply.name == work50.CLOSE and bridge.core.mode == "demo" and reply.name not in bridge.jobs:
+    if reply.name == workspace_jobs.CLOSE and bridge.core.mode == "demo" and reply.name not in bridge.jobs:
         bridge.services.daily(clock())
 
 

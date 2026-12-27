@@ -27,6 +27,8 @@ from radar import (
     timing,
     trading,
     work50,
+    workspace_jobs,
+    workspace_results,
 )
 from radar.market50 import INDEX, dump, stamp
 
@@ -277,7 +279,7 @@ class StartupBackup(unittest.TestCase):
         from radar.services import DesktopServices
 
         b = Mock()
-        b.jobs = {work50.CLOSE: Event()}
+        b.jobs = {workspace_jobs.CLOSE: Event()}
         b.core.mode = mode
         b.core.config = dict(dailyBackup=True)
         b.services = DesktopServices(b)
@@ -290,12 +292,12 @@ class StartupBackup(unittest.TestCase):
         for result in ("done", "error"):
             with self.subTest(result=result), patch("radar.web_bridge.now", return_value=D):
                 b = self.setup_bridge()
-                token = b.jobs[work50.CLOSE]
+                token = b.jobs[workspace_jobs.CLOSE]
                 b.services.daily(D)
-                Bridge.receive(b, (work50.CLOSE, token, "progress", "生成中"))
+                Bridge.receive(b, (workspace_jobs.CLOSE, token, "progress", "生成中"))
                 b.services.start.assert_not_called()
-                b.plus.receive.side_effect = lambda *args: b.jobs.pop(work50.CLOSE)
-                Bridge.receive(b, (work50.CLOSE, token, result, None))
+                b.plus.receive.side_effect = lambda *args: b.jobs.pop(workspace_jobs.CLOSE)
+                Bridge.receive(b, (workspace_jobs.CLOSE, token, result, None))
                 b.services.start.assert_called_once_with("backupLocal", {"daily": True})
                 b.services.daily(D)
                 b.services.start.assert_called_once()
@@ -304,7 +306,7 @@ class StartupBackup(unittest.TestCase):
         b = self.setup_bridge()
         b.services.daily(D)
         self.assertFalse(b.services.backup_day)
-        b.jobs.pop(work50.CLOSE).set()
+        b.jobs.pop(workspace_jobs.CLOSE).set()
         b.services.daily(D)
         b.services.start.assert_called_once()
         b = self.setup_bridge("live")
@@ -487,7 +489,7 @@ class App(unittest.TestCase):
         self.assertEqual(self.b.jobs, {})
         self.now = D
         self.d.poll(self.now)
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         self.d.poll(self.now + timedelta(minutes=10))
         self.assertEqual(self.b.jobs, {})
         data = self.d.request("review50", {})
@@ -582,11 +584,11 @@ class App(unittest.TestCase):
             ]
 
         first = self.calculate(snapshot(*batch(False)))
-        self.d._received_close(first)
+        workspace_results.received_close(self.d, first)
         before = first[0]
         self.assertEqual(before["market"], daily50.breadth(snapshot(*batch(True))["quotes"]))
         same = self.calculate(snapshot(*reversed(batch(False))))
-        self.assertIn("内容没有变化", self.d._received_close(same))
+        self.assertIn("内容没有变化", workspace_results.received_close(self.d, same))
         revised = self.calculate(snapshot(*batch(True)))
         r = revised[0]
         codes = ["600023", "600025"]
@@ -595,7 +597,7 @@ class App(unittest.TestCase):
         self.assertEqual(r["market"]["n"], 35)
         self.assertNotEqual(r["coverage"]["priceDigest"], before["coverage"]["priceDigest"])
         self.assertEqual(set(first[1]) - set(revised[1]), set(codes))
-        self.assertIn("第 2 版", self.d._received_close(revised))
+        self.assertIn("第 2 版", workspace_results.received_close(self.d, revised))
         self.assertEqual(observations50.disputed(self.db, DATE), codes)
         older = daily50.page(self.db, {"day": DATE, "revision": 1})["report"]
         self.assertEqual(older["disputesNow"], codes)
@@ -605,12 +607,12 @@ class App(unittest.TestCase):
             self.db.execute("SELECT price FROM observations50 WHERE code=?", (codes[0],)).fetchone()[0],
             10.12,
         )
-        self.assertIn("内容没有变化", self.d._received_close(self.calculate(snapshot(*batch(True)))))
+        self.assertIn("内容没有变化", workspace_results.received_close(self.d, self.calculate(snapshot(*batch(True)))))
         self.assertEqual(self.calculate(snapshot(*batch(False)))[0]["market"]["n"], 35)
 
     def test_crossed_closes_never_enter_new_positions_picks_and_estimates(self):
         self.core.db.position(S, 9.95, 500, stamp=DATE + " 10:01:00")
-        self.d._received_close(self.calculate(snapshot(quote(), quote(P))))
+        workspace_results.received_close(self.d, self.calculate(snapshot(quote(), quote(P))))
         for updates in (
             dict(prev=10.1),
             dict(exRight=True),
@@ -628,12 +630,12 @@ class App(unittest.TestCase):
         self.assertFalse(observations50.disputed(self.db, DATE))
 
     def test_limited_recheck_invalidates_price_history_not_the_archived_report(self):
-        self.d._received_close(self.calculate(snapshot(quote(), quote(P))))
+        workspace_results.received_close(self.d, self.calculate(snapshot(quote(), quote(P))))
         before = self.db.execute("SELECT * FROM closes50").fetchone()
         self.assertEqual(len(research50.history(self.db, S, DATE)), 1)
         self.d.tracking[(1, 1)] = {"stale": True}
-        pending = self.b.jobs[work50.TRACK] = Event()
-        note = self.d._received_close(self.calculate(snapshot(quote(price=10.2))))
+        pending = self.b.jobs[workspace_jobs.TRACK] = Event()
+        note = workspace_results.received_close(self.d, self.calculate(snapshot(quote(price=10.2))))
         self.assertIn("较早记录覆盖更多", note)
         self.assertTrue(pending.is_set())
         self.assertFalse(self.d.tracking)
@@ -652,15 +654,15 @@ class App(unittest.TestCase):
 
     def test_changed_constituent_with_equal_breadth_and_transaction_rollback(self):
         first = [quote(str(600120 + i), 10, amount=80_000_000, volume=8_000_000) for i in range(22)]
-        self.d._received_close(self.calculate(snapshot(*first)))
+        workspace_results.received_close(self.d, self.calculate(snapshot(*first)))
         alt = [*first[:-1], dict(first[-1], code="600299")]
         second = self.calculate(snapshot(*alt))
         self.assertEqual(second[0]["coverage"]["disputes"], [])
-        self.assertIn("第 2 版", self.d._received_close(second))
+        self.assertIn("第 2 版", workspace_results.received_close(self.d, second))
         changed = self.calculate(snapshot(*first[:-1], dict(alt[-1], price=10.2)))
         with patch.object(observations50, "store", side_effect=RuntimeError("save failed")):
             with self.assertRaises(RuntimeError):
-                self.d._received_close(changed)
+                workspace_results.received_close(self.d, changed)
         self.assertFalse(observations50.disputed(self.db, DATE))
         self.assertEqual(daily50.page(self.db)["report"]["revision"], 2)
 
@@ -668,13 +670,13 @@ class App(unittest.TestCase):
         self.seed()
         self.d.request("schedule50", dict(network=True, enabled=True))
         self.d.poll(D)
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         self.d.poll(D)
-        self.assertIn(work50.WIDE, self.b.jobs)
-        token = self.b.jobs[work50.WIDE]
-        self.d.request("stopWork50", dict(name=work50.WIDE))
+        self.assertIn(workspace_jobs.WIDE, self.b.jobs)
+        token = self.b.jobs[workspace_jobs.WIDE]
+        self.d.request("stopWork50", dict(name=workspace_jobs.WIDE))
         self.assertTrue(token.is_set())
-        self.d.receive(work50.WIDE, "done", None, token)
+        self.d.receive(workspace_jobs.WIDE, "done", None, token)
         self.d.poll(D + timedelta(minutes=1))
         self.assertEqual(self.b.jobs, {})
         self.assertEqual(self.d.card["n"], 1)
@@ -693,9 +695,9 @@ class App(unittest.TestCase):
         )
         self.assertEqual(market50.headline(overview, D + timedelta(hours=20))["quality"], timing.STALE)
         self.assertNotIn("quality", overview)
-        self.d._close(False)
+        self.d.start_review(False)
         with self.assertRaises(ValueError):
-            self.d._wide(review=True)
+            self.d.refresh_market(review=True)
 
     def test_cached_frame_paging_and_isolated_adoption(self):
         many = {
@@ -706,7 +708,7 @@ class App(unittest.TestCase):
         f = snapshot(*many.values())
         d = dict(names={c: v["name"] for c, v in many.items()})
         self.d.offer(d, f)
-        self.finish(work50.CACHE)
+        self.finish(workspace_jobs.CACHE)
         self.assertFalse(self.core.q)
         self.assertEqual(self.d.request("market50", dict(by="pct"))["rows"][0]["code"], S)
         self.assertEqual(self.d.request("market50", dict(term="gzmt"))["total"], 1)
@@ -742,9 +744,9 @@ class App(unittest.TestCase):
         self.d.request("watchQuotes50", dict(codes=[S], detail=True))
         self.d.poll(at)
         with patch.object(feeds, "fetch_quotes", return_value=[quote(t=at)]) as fetch:
-            self.finish(work50.VIEW)
+            self.finish(workspace_jobs.VIEW)
         fetch.assert_called_once_with([S], book=S, cancel=ANY)
-        self.assertEqual(self.d._quote(S)["time"], stamp(at))
+        self.assertEqual(self.d.quote(S)["time"], stamp(at))
         self.assertEqual(self.core.q, {})
         self.d.request("watchQuotes50", dict(codes=[]))
         self.d.poll(at + timedelta(seconds=31))
@@ -769,10 +771,10 @@ class App(unittest.TestCase):
 
     def test_independent_sections_protect_older_data_on_failure_and_cancel(self):
         self.d.request("updateProfile50", dict(code=S))
-        token = self.b.jobs[work50.DETAIL]
+        token = self.b.jobs[workspace_jobs.DETAIL]
 
         def push(key, item, error=""):
-            self.d.receive(work50.DETAIL, "section", (key, item, error), token)
+            self.d.receive(workspace_jobs.DETAIL, "section", (key, item, error), token)
 
         push("bars", series())
         push("quote", quote())
@@ -789,7 +791,7 @@ class App(unittest.TestCase):
         self.assertEqual(res["flows"]["stock"][0]["main"], 6000000)
         self.assertEqual(res["news"]["rows"][0]["date"], DATE)
         self.assertEqual(res["tech"]["seriesDay"], DATE)
-        self.d.request("stopWork50", dict(name=work50.DETAIL))
+        self.d.request("stopWork50", dict(name=workspace_jobs.DETAIL))
         push("company", dict(code=S, full="晚到资料"))
         self.assertNotIn("晚到资料", dump(self.d.request("profile50", dict(code=S))))
 
@@ -798,7 +800,7 @@ class App(unittest.TestCase):
         self.core.switch("demo")
         self.d = work50.Desk(self.b)
         self.d.attach()
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         self.assertEqual(self.d.card["day"], demo.AS_OF[:10])
         self.assertTrue(all(n > 0 for n in self.d.card["counts"].values()))
         self.assertTrue(self.d.request("profile50", dict(code=S))["demo"])

@@ -27,12 +27,12 @@ def _exercise(start, cutoff):
 
 def _quote(desk, p, t, day):
     code = p["code"]
-    q = desk._quote(code)
+    q = desk.quote(code)
     row = dict(code=code, selected=p["price"])
     if not isinstance(q.get("time", ""), str):
         return dict(row, issue="报价时间无效")
     tick = dossier50.ticker(desk.b.core, code, q, t)
-    desk._with_activity(tick, t)
+    desk.with_activity(tick, t)
     info = tick["quote"]
     if tick.get("noTrade"):
         no = tick["noTrade"]
@@ -81,7 +81,7 @@ def reminder(desk, ref, code, t):
     invalid = dict(issue="入选价与当前资料无法核对，请自行填写观察价。")
     if not latest or tuple(latest) != (day, ref["revision"]):
         return stale
-    q = desk._quote(code)
+    q = desk.quote(code)
     tick = q.get("time")
     if not isinstance(tick, str) or len(tick) != 19 or not market50.valid(q):
         return invalid

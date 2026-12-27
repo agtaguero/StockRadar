@@ -17,7 +17,7 @@ from radar import (
     research50,
     timing,
     value50,
-    work50,
+    workspace_jobs,
 )
 from tests.unit import test_daily50 as example
 from tests.unit.test_cloud50 import SYMBOLS, at
@@ -168,7 +168,7 @@ class Local(unittest.TestCase):
 
     def run_scope(self, scope):
         self.d.request("deepen50", dict(scope=scope, confirm=True))
-        self.finish(work50.DEEP)
+        self.finish(workspace_jobs.DEEP)
 
     def test_public_records_respect_user_imports_and_avoid_repeat_downloads(self):
         self.d.frame = snapshot(quote(), quote(P))
@@ -184,7 +184,7 @@ class Local(unittest.TestCase):
             self.run_scope("all")
             self.assertEqual(call.call_args.args[1], [P])
             self.assertEqual(files.call_args.args[0], [P, S])
-            self.finish(work50.CLOSE)
+            self.finish(workspace_jobs.CLOSE)
             r = daily50.page(self.db)["report"]["coverage"]
             self.assertEqual((r["valuations"], r["reports"]), (2, 2))
         with patch.object(feeds, "get_text", side_effect=AssertionError("unexpected request")):
@@ -209,12 +209,12 @@ class Local(unittest.TestCase):
         with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as call:
             self.run_scope("all")
             self.assertEqual(call.call_count, 1)
-        self.assertIn("限流", self.d.issues[work50.DEEP])
+        self.assertIn("限流", self.d.issues[workspace_jobs.DEEP])
         self.assertFalse(self.b.jobs)
         self.d.request("deepen50", dict(scope="all", confirm=True))
-        token = self.b.jobs[work50.DEEP]
-        self.d.request("stopWork50", dict(name=work50.DEEP))
-        self.d.receive(work50.DEEP, "reports", [value(P)], token)
+        token = self.b.jobs[workspace_jobs.DEEP]
+        self.d.request("stopWork50", dict(name=workspace_jobs.DEEP))
+        self.d.receive(workspace_jobs.DEEP, "reports", [value(P)], token)
         self.assertFalse(research50.financials(self.db, [P], D))
 
     def test_industry_and_cloud_consume_only_visible_and_comparable_numbers(self):

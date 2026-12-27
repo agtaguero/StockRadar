@@ -14,6 +14,7 @@ from radar import (
     point52,
     study59,
     trial55,
+    workspace_results,
 )
 from radar import behavior59 as b
 from radar import drill59 as d
@@ -280,8 +281,8 @@ class Archive(unittest.TestCase):
             self.core.db.watch(f"601{i:03}", "自选", "私人备注")
         self.core.db.watch("600002", "黑名单", "隐藏")
         r = self.calculate()
-        self.d._received_close(r)
-        self.d._received_close(r)
+        workspace_results.received_close(self.d, r)
+        workspace_results.received_close(self.d, r)
         day = r[0]["day"]
 
         def read(**v):
@@ -295,7 +296,7 @@ class Archive(unittest.TestCase):
         self.assertEqual(read(tab="trades")["total"], 0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM closes50").fetchone()[0], 1)
         self.core.db.watch("601001", "黑名单", "不再关注")
-        self.d._received_close(self.calculate())
+        workspace_results.received_close(self.d, self.calculate())
         self.assertEqual(read(revision=2)["total"], 34)
         self.assertEqual(read(), first)
         for change in (
@@ -331,7 +332,7 @@ class Archive(unittest.TestCase):
                 "INSERT INTO fills37(batch,signature,body,active) VALUES (1,?,?,1)", ("x", daily.dump(x))
             )
         v = self.calculate()
-        self.d._received_close(v)
+        workspace_results.received_close(self.d, v)
         row = day59.page(self.db, dict(day=daily.DATE, revision=1, tab="trades"))["rows"][0]
         self.assertEqual((row["gross"], row["fees"], row["qty"]), (2020, 5, 200))
         self.assertNotIn("个人流水号", str(row))
@@ -342,7 +343,7 @@ class Archive(unittest.TestCase):
         value = self.calculate()
         value[-1]["archive59"]["digest"] = "bad"
         with self.assertRaisesRegex(ValueError, "版本"):
-            self.d._received_close(value)
+            workspace_results.received_close(self.d, value)
         for q in ("SELECT COUNT(*) FROM day59", "SELECT COUNT(*) FROM closes50"):
             self.assertEqual(self.db.execute(q).fetchone()[0], 0)
 

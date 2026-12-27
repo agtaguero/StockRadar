@@ -4,7 +4,7 @@ import json
 import unittest
 from threading import Event
 
-from radar import audit50, contrast50, daily50, report50, timing, work50
+from radar import audit50, contrast50, daily50, report50, timing, workspace_jobs
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, PRIVATE, SYMBOLS, at, quote
@@ -47,7 +47,7 @@ class Complete(unittest.TestCase):
             date=DAY,
             phase=timing.CLOSED,
         )
-        args = work50._calculate(
+        args = workspace_jobs.calculate(
             self.a.home / "live.sqlite3", frame, self.a.config, False, False, Event(), lambda *a: None
         )
         self.assertNotIn(PRIVATE, dump(args[2]["contrasts"]))

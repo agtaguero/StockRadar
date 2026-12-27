@@ -5,7 +5,16 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import feeds, listings50, market50, pilot50, scout50, timing, transport29, work50
+from radar import (
+    feeds,
+    listings50,
+    market50,
+    pilot50,
+    scout50,
+    timing,
+    transport29,
+    workspace_jobs,
+)
 from tests.unit import test_cloud50 as sample
 from tests.unit import test_daily50 as app
 
@@ -211,21 +220,21 @@ class Desk(unittest.TestCase):
         self.assertIsNone(self.d.badge()["poolCheck"])
         writes = self.db.total_changes
         with patch.object(market50, "fetch", return_value=sample.frame(self.now)):
-            self.d.request(work50.POOL, {})
+            self.d.request(workspace_jobs.POOL, {})
             with self.assertRaisesRegex(ValueError, "正在进行"):
-                self.d.request(work50.POOL, {})
+                self.d.request(workspace_jobs.POOL, {})
             with self.assertRaises(ValueError):
                 self.d.request("updateMarket50", {})
-            self.finish(work50.POOL)
+            self.finish(workspace_jobs.POOL)
         result = self.d.badge()["poolCheck"]
         self.assertEqual(result["valid"], len(sample.SYMBOLS))
         self.assertFalse(self.d.frame)
-        self.d.request(work50.POOL, {"batch": 500})
+        self.d.request(workspace_jobs.POOL, {"batch": 500})
         self.assertIsNone(self.d.badge()["poolCheck"])
-        old = self.b.jobs[work50.POOL]
-        self.d.request("stopWork50", {"name": work50.POOL})
+        old = self.b.jobs[workspace_jobs.POOL]
+        self.d.request("stopWork50", {"name": workspace_jobs.POOL})
         self.assertTrue(old.is_set())
-        self.d.receive(work50.POOL, "done", result, old)
+        self.d.receive(workspace_jobs.POOL, "done", result, old)
         self.assertIsNone(self.d.badge()["poolCheck"])
         self.assertEqual(self.db.total_changes, writes)
         self.d.detach()
@@ -253,10 +262,10 @@ class Desk(unittest.TestCase):
 
     def test_demo_invalid_configuration_and_busy_desk_rejected(self):
         with self.assertRaisesRegex(ValueError, "每批数量"):
-            self.d.request(work50.POOL, {"batch": 199})
-        for task in ("cloudList50", "cloudMarket50", work50.CLOSE):
+            self.d.request(workspace_jobs.POOL, {"batch": 199})
+        for task in ("cloudList50", "cloudMarket50", workspace_jobs.CLOSE):
             with patch.dict(self.b.jobs, {task: Event()}), self.assertRaises(ValueError):
-                self.d.request(work50.POOL, {})
+                self.d.request(workspace_jobs.POOL, {})
         with patch.object(self.core, "mode", "demo"), self.assertRaisesRegex(ValueError, "联网行情"):
-            self.d.request(work50.POOL, {})
-        self.assertNotIn(work50.POOL, self.b.jobs)
+            self.d.request(workspace_jobs.POOL, {})
+        self.assertNotIn(workspace_jobs.POOL, self.b.jobs)

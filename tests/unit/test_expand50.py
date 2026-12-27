@@ -5,7 +5,17 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50, expand50, feeds, market50, research50, supplement50, value50, work50
+from radar import (
+    daily50,
+    expand50,
+    feeds,
+    market50,
+    research50,
+    supplement50,
+    value50,
+    work50,
+    workspace_jobs,
+)
 from radar.work50 import CLOSE, EXTRA
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series, snapshot
@@ -33,9 +43,9 @@ class Schedule(unittest.TestCase):
         self.d.directory = d
         self.d.frame = f
         self.d.request("schedule50", OPTS)
-        self.d._close(False)
+        self.d.start_review(False)
         self.finish(CLOSE)
-        self.d._plan(dict(day=DATE, status="done", attempt=1))
+        self.d.set_plan(dict(day=DATE, status="done", attempt=1))
         self.d.poll(self.now)
         self.assertIn(EXTRA, self.b.jobs)
         self.assertEqual(self.d.badge()["expansion"]["status"], "running")
@@ -92,7 +102,7 @@ class Schedule(unittest.TestCase):
         self.assertTrue(token.is_set())
         self.d = work50.Desk(self.b)
         self.d.attach()
-        self.finish(work50.CACHE)
+        self.finish(workspace_jobs.CACHE)
         self.d.poll(self.now)
         self.assertTrue(self.d.cfg["expand"])
         self.assertEqual(self.d.expansion.state["status"], "interrupted")

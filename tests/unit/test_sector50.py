@@ -5,7 +5,7 @@ import statistics
 import unittest
 from datetime import timedelta
 
-from radar import listings50, market50, sector50, work50
+from radar import listings50, market50, sector50, workspace_jobs
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, quote, snapshot
 
@@ -125,7 +125,7 @@ class ExchangeDesk(unittest.TestCase):
     def test_live_price_can_change_without_rewriting_comparison(self):
         d, f = specimen({A: 10.8, B: 10.6, C: 10.4, D4: 9.9, E: 10.1})
         self.d.offer(d, f)
-        self.finish(work50.CACHE)
+        self.finish(workspace_jobs.CACHE)
         self.core.db.watch(B, "自选")
         s = self.d.request("market50", dict(sector="J", scope="watch"))
         self.assertEqual(s["total"], 1)
@@ -134,7 +134,7 @@ class ExchangeDesk(unittest.TestCase):
         self.assertNotIn("groups", s["badge"])
         self.assertNotIn("sectors", s["badge"])
         self.now += timedelta(seconds=10)
-        self.d._cache_prices({B: quote(B, 9.8, t=self.now)})
+        self.d.cache_prices({B: quote(B, 9.8, t=self.now)})
         p = self.d.request("profile50", dict(code=B))
         self.assertEqual(p["quote"]["price"], 9.8)
         self.assertEqual(p["peers"]["rank"], 2)

@@ -4,11 +4,11 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import market50, timing, work50
+from radar import market50, timing, workspace_jobs
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 
-WIDE = work50.WIDE
+WIDE = workspace_jobs.WIDE
 T = D.replace(hour=10)
 LIST = dict(names={S: "贵州茅台", P: "平安银行"}, day=DATE, source="交易所", complete=True)
 
@@ -30,7 +30,7 @@ class VisibleOnly(unittest.TestCase):
     def test_only_names_does_not_fetch_or_overwrite_an_earlier_quote(self):
         prior = snapshot(quote(S, 11, t=T), quote(P, 9, t=T))
         self.d.offer(dict(LIST, day="2026-12-11"), prior)
-        self.finish(work50.CACHE)
+        self.finish(workspace_jobs.CACHE)
         self.start(names=True)
         self.assertTrue(self.d.badge()["namesOnly"])
         with (
@@ -59,7 +59,7 @@ class VisibleOnly(unittest.TestCase):
             self.assertNotIn("price", shown[1])
             self.assertEqual(len(self.page(side="unknown")), 2)
             self.assertNotIn("price", self.d.request("market50", {})["rows"][0])
-            self.assertFalse(self.d._quote(P))
+            self.assertFalse(self.d.quote(P))
             self.assertFalse(self.d.frame)
             self.assertFalse(self.d.prices)
             self.assertFalse(self.core.q)

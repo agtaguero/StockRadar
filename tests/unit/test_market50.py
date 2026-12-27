@@ -152,12 +152,12 @@ class Visible(unittest.TestCase):
         self.now += timedelta(seconds=30)
         take([quote(P, 10.1, t=self.now)])
         self.assertEqual(self.d.summary["count"], 2)
-        self.assertEqual(self.d._quote(P)["price"], 10.1)
+        self.assertEqual(self.d.quote(P)["price"], 10.1)
         self.assertIn("保留", str(self.d.issues))
         self.now += timedelta(seconds=130)
         take([quote(P, 10.2, t=self.now)])
         self.assertEqual(self.d.summary["count"], 1)
-        self.assertEqual(self.d._quote(P)["price"], 10.2)
+        self.assertEqual(self.d.quote(P)["price"], 10.2)
 
     def test_switch_aborts_stale_response_and_first_next_visible_tick_refreshes(self):
         self.start()
@@ -185,7 +185,7 @@ class Visible(unittest.TestCase):
         ) as call:
             self.finish(VIEW)
         call.assert_called_once_with([P], book=P, cancel=ANY)
-        self.assertEqual(self.d._quote(P)["price"], 10.6)
+        self.assertEqual(self.d.quote(P)["price"], 10.6)
         self.view([S])
         self.assertNotIn(VIEW, self.b.jobs)
         self.now += timedelta(seconds=5)
@@ -375,7 +375,7 @@ class Visible(unittest.TestCase):
         self.core.db.watch(S, "自选", "个人计划")
         self.core.db.save_bars(S, example.series())
         self.now += timedelta(seconds=10)
-        self.d._cache_prices({S: quote(S, 10.50, t=self.now, depth=dict(asks=[], bids=[]))})
+        self.d.cache_prices({S: quote(S, 10.50, t=self.now, depth=dict(asks=[], bids=[]))})
         whole = self.d.request("profile50", dict(code=S))
         with patch.object(
             dossier50.finance28, "_peers", side_effect=AssertionError("unneeded peer table")
@@ -403,9 +403,9 @@ class Visible(unittest.TestCase):
         self.start()
         self.now += timedelta(seconds=20)
         q = quote(S, 10.2, t=self.now, depth=dict(asks=[], bids=[]))
-        self.d._cache_prices({S: q})
-        self.d._cache_prices({S: quote(S, 10.3, t=self.now)})
-        self.d._cache_prices({S: q})
+        self.d.cache_prices({S: q})
+        self.d.cache_prices({S: quote(S, 10.3, t=self.now)})
+        self.d.cache_prices({S: q})
         tick = self.d.request("profileTicks50", dict(codes=[S]))["items"][0]
         self.assertEqual(tick["quote"]["price"], 10.2)
         self.assertNotIn("depth", tick["quote"])
@@ -413,7 +413,7 @@ class Visible(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "冲突"):
             self.d.request("adopt50", dict(code=S))
         self.now += timedelta(seconds=2)
-        self.d._cache_prices({S: quote(S, 10.4, t=self.now)})
+        self.d.cache_prices({S: quote(S, 10.4, t=self.now)})
         self.assertEqual(
             self.d.request("profileTicks50", dict(codes=[S]))["items"][0]["quote"]["quality"],
             timing.LIVE,

@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, maintenance, market50, timing, work50
+from radar import core, maintenance, market50, timing, workspace_jobs
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import D, P, S, quote, snapshot
 
@@ -80,11 +80,11 @@ class Personal(unittest.TestCase):
         self.d.pending_prices = prices["quotes"]
         identity = self.d.badge()["unpriced"][P]
         self.assertEqual(identity, dict(code=P, name="平安银行", initials="PAYH"))
-        self.assertFalse(self.d._complete_personal({P}))
+        self.assertFalse(self.d.complete_personal({P}))
         self.assertFalse(self.core.q)
         self.d.offer(d, prices)
         with patch.object(self.core.db, "evaluate", side_effect=AssertionError("no alert")):
-            self.finish(work50.CACHE)
+            self.finish(workspace_jobs.CACHE)
         self.assertEqual(list(self.core.q), [P])
         self.assertAlmostEqual(self.core.q[P]["price"], 10.3)
         self.assertFalse(self.d.badge()["unpriced"])
@@ -101,10 +101,10 @@ class Personal(unittest.TestCase):
             quote(P, adjusted=True),
         ):
             self.d.frame = snapshot(q)
-            self.assertFalse(self.d._complete_personal({P}))
+            self.assertFalse(self.d.complete_personal({P}))
         self.d.frame = snapshot(quote(P))
         self.d.prices = {P: quote(P, 11)}
-        self.assertFalse(self.d._complete_personal({P}))
+        self.assertFalse(self.d.complete_personal({P}))
         self.assertFalse(self.core.q)
         self.assertAlmostEqual(self.core.state()["positions"][0]["cost"], 12.35)
 
@@ -112,8 +112,8 @@ class Personal(unittest.TestCase):
         self.save()
         self.now = D.replace(hour=10)
         self.d.request("watchQuotes50", dict(codes=[P, S]))
-        token = self.b.jobs[work50.VIEW] = Event()
-        self.d.receive(work50.VIEW, "done", [quote(t=self.now), quote(P, t=self.now)], token)
+        token = self.b.jobs[workspace_jobs.VIEW] = Event()
+        self.d.receive(workspace_jobs.VIEW, "done", [quote(t=self.now), quote(P, t=self.now)], token)
         self.assertEqual(list(self.core.q), [P])
         self.assertTrue(self.packets[-1]["viewportChanged50"])
         self.assertEqual(self.packets[-1]["state"]["quotes"][0]["code"], P)
@@ -284,8 +284,8 @@ class Personal(unittest.TestCase):
         self.d.frame = dict(quotes={c: quote(c, t=tick) for c in codes})
         self.d.frame["quotes"][codes[1]]["priceConflict"] = True
         self.core.db.position(S, 9.25, 100)
-        self.d._cache_prices({S: quote(S, 10.11, self.now)})
-        with patch.object(self.d, "_quote", wraps=self.d._quote) as merge:
+        self.d.cache_prices({S: quote(S, 10.11, self.now)})
+        with patch.object(self.d, "quote", wraps=self.d.quote) as merge:
             result = self.d.personal()
             self.assertLessEqual(merge.call_count, 3)
         self.assertEqual(set(result["quotes"]), {codes[0], codes[1], S})

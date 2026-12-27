@@ -4,7 +4,16 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import daily50, feeds, flow50, research50, supplement50, work50
+from radar import (
+    daily50,
+    feeds,
+    flow50,
+    research50,
+    supplement50,
+    work50,
+    workspace_jobs,
+    workspace_requests,
+)
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, series, snapshot
 
@@ -68,26 +77,26 @@ class Supply(unittest.TestCase):
         for k, x in [("refreshClose50", {}), ("deepen50", dict(confirm=True)), ("updateMarket50", {})]:
             with self.assertRaises(ValueError):
                 self.d.request(k, x)
-        self.finish(work50.BARS)
+        self.finish(workspace_jobs.BARS)
         self.assertEqual({x.args[0] for x in public.call_args_list}, {S, P})
         self.assertEqual(len(self.core.bars(S)), 100)
         self.assertEqual(len(self.core.bars(P)), 100)
         self.assertEqual(self.db.execute("SELECT count(*) FROM bars32").fetchone()[0], 200)
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         self.assertEqual(daily50.page(self.db)["report"]["coverage"]["series"], 1)
         self.d.detach()
         self.d = work50.Desk(self.b)
         self.d.attach()
         self.d.frame = snapshot(quote(), quote(P), quote("600000"), quote("600100"))
         self.start("next")
-        self.finish(work50.BARS)
+        self.finish(workspace_jobs.BARS)
         self.assertEqual(public.call_count, 3)
         self.assertEqual(public.call_args.args[0], "600100")
-        self.finish(work50.CLOSE)
+        self.finish(workspace_jobs.CLOSE)
         self.start("all")
-        self.finish(work50.BARS)
+        self.finish(workspace_jobs.BARS)
         self.assertEqual(public.call_count, 3)
-        self.assertNotIn(work50.CLOSE, self.b.jobs)
+        self.assertNotIn(workspace_jobs.CLOSE, self.b.jobs)
 
     def test_confirmed_imports_preserved_including_contradictions(self):
         self.prepare()
@@ -108,7 +117,7 @@ class Supply(unittest.TestCase):
     def test_manual_stop_keeps_first_symbol_and_drops_late_frames(self):
         public = self.prepare()
         self.start()
-        name = work50.BARS
+        name = workspace_jobs.BARS
         token = self.b.jobs[name]
 
         def post(event, arg):
@@ -134,26 +143,26 @@ class Supply(unittest.TestCase):
         public.side_effect = feeds.FeedError("离线")
         self.d.frame["quotes"].update({c: quote(c) for c in ["600012", "600013", "600014"]})
         self.start("all")
-        self.finish(work50.BARS)
+        self.finish(workspace_jobs.BARS)
         self.assertEqual(public.call_count, 3)
-        self.assertIn("三次", self.d.issues[work50.BARS])
+        self.assertIn("三次", self.d.issues[workspace_jobs.BARS])
         self.d.frame = {}
         self.start()
         with self.assertRaisesRegex(ValueError, "收盘"):
-            self.finish(work50.BARS)
+            self.finish(workspace_jobs.BARS)
 
     def test_across_session_boundary_abort_and_batch_limit(self):
         public = self.prepare()
         self.d.frame["quotes"].update({c: quote(c) for c in ["600012", "600013"]})
         with patch.object(supplement50, "CHUNK", 1):
             self.start("next")
-            self.finish(work50.BARS)
+            self.finish(workspace_jobs.BARS)
             self.assertEqual(public.call_count, 1)
-            self.finish(work50.CLOSE)
+            self.finish(workspace_jobs.CLOSE)
         self.start()
         self.now = D + timedelta(days=1)
         with self.assertRaisesRegex(ValueError, "收盘时点"):
-            self.finish(work50.BARS)
+            self.finish(workspace_jobs.BARS)
         self.assertEqual(public.call_count, 1)
 
     def test_light_close_same_evidence_for_trend_profile_and_training(self):
@@ -163,14 +172,14 @@ class Supply(unittest.TestCase):
             patch.object(research50, "enrich", return_value={}),
             patch.object(flow50, "_batch", return_value=[]),
         ):
-            self.d._close(True)
-            self.finish(work50.CLOSE)
+            self.d.start_review(True)
+            self.finish(workspace_jobs.CLOSE)
             self.assertEqual(public.call_count, 1)
-            self.assertEqual(self.d._profile(S)["tech"]["depth"], 61)
+            self.assertEqual(workspace_requests.profile(self.d, S)["tech"]["depth"], 61)
             self.assertEqual(daily50.page(self.db)["report"]["coverage"]["series"], 1)
             self.assertEqual(len(self.core.bars(S)), 100)
-            self.d._close(True)
-            self.finish(work50.CLOSE)
+            self.d.start_review(True)
+            self.finish(workspace_jobs.CLOSE)
             self.assertEqual(public.call_count, 1)
             self.assertEqual(daily50.page(self.db)["report"]["revision"], 1)
 
@@ -179,7 +188,7 @@ class Supply(unittest.TestCase):
         self.d.frame = snapshot(quote(S, source="本地 CSV"))
         self.start()
         with self.assertRaisesRegex(ValueError, "收盘"):
-            self.finish(work50.BARS)
+            self.finish(workspace_jobs.BARS)
         self.assertFalse(public.called)
         self.d.detach()
         self.assertFalse(self.b.jobs)

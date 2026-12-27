@@ -125,7 +125,7 @@ def view(desk, t):
                     continue
                 q = new
         if q is None:
-            q = desk._quote(c) if old else {}
+            q = desk.quote(c) if old else {}
         issue = _status(q, t, mode, conflicts, labels)
         if not issue and (q.get("time") or "")[:10] != day:
             issue = timing.STALE

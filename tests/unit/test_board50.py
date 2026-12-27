@@ -7,7 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import board50, center17, market50, timing, work50
+from radar import board50, center17, market50, timing, workspace_jobs
 from radar.board50 import JOB
 from tests.unit import test_daily50 as f
 from tests.unit.test_cloud50 import SYMBOLS, directory, frame
@@ -135,12 +135,12 @@ class Ranking(unittest.TestCase):
         token = self.b.jobs[JOB]
         self.d.request("updateMarket50", dict(review=False))
         self.assertTrue(token.is_set())
-        self.assertIn(work50.WIDE, self.b.jobs)
+        self.assertIn(workspace_jobs.WIDE, self.b.jobs)
         self.show(False)
         self.select(0)
-        self.assertIn(work50.WIDE, self.b.jobs)
+        self.assertIn(workspace_jobs.WIDE, self.b.jobs)
         self.d.receive(JOB, "done", object(), token)
-        self.d.request("stopWork50", dict(name=work50.WIDE))
+        self.d.request("stopWork50", dict(name=workspace_jobs.WIDE))
         self.select()
         self.show()
         self.assertTrue(self.tick(START + timedelta(minutes=6)))

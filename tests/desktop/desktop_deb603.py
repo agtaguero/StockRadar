@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 import main
-from radar import deb603, desktop_window, native41, work50
+from radar import deb603, desktop_window, native41, workspace_jobs
 from radar import signature45 as sig
 from radar import update46 as update
 from tests.support.desktop_kit import PRELUDE, QTimer
@@ -126,7 +126,7 @@ def exercise(base):
     lock = profile / "stockradar.lock"
     commit = deb603.commit
     confirm = native41.confirm
-    calculate = work50._calculate
+    calculate = workspace_jobs.calculate
     resume = Event()
 
     def hold_review(*args, **kwargs):
@@ -192,7 +192,7 @@ await click('[data-update46=install]');
             if not answer:
                 QTimer.singleShot(60, poll)
                 return
-            if answer != "blocked" or steps or work50.CLOSE not in win.bridge.jobs:
+            if answer != "blocked" or steps or workspace_jobs.CLOSE not in win.bridge.jobs:
                 errors.append(f"Unexpected result during review: {answer}, {steps}")
                 resume.set()
                 win.quit()
@@ -238,7 +238,7 @@ await click('[data-update46=install]');
 
     with (
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
-        patch.object(work50, "_calculate", hold_review),
+        patch.object(workspace_jobs, "calculate", hold_review),
         patch.object(desktop_window.Window, "show", show),
         patch.object(native41, "confirm", side_effect=consent),
         patch.object(native41.QMessageBox, "warning", side_effect=warning),

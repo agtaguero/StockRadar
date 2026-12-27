@@ -198,7 +198,7 @@ class Panel:
 
     def _cancel(self):
         if JOB in self.d.b.jobs:
-            self.d._cancel(JOB)
+            self.d.cancel(JOB)
             self.d.b.send(jobs=list(self.d.b.jobs), viewportChanged50=True)
 
     def focus(self, c):
@@ -223,7 +223,7 @@ class Panel:
             self._cancel()
             return
         if self.shown and self.shown != (
-            self.cache.get(c, self.d._quote(c), t).get("liveFlowAt") or self.cache.issue(t)
+            self.cache.get(c, self.d.quote(c), t).get("liveFlowAt") or self.cache.issue(t)
         ):
             self.shown = ""
             self.d.b.send(viewportChanged50=True)
