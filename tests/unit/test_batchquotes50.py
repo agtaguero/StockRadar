@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar.base import database as sql41
+from radar.base import database
 from radar.market import store
 from tests.unit.test_store import tick
 
@@ -15,8 +15,8 @@ class BatchQuotes(unittest.TestCase):
     def compare(self, encrypted):
         source = random.Random(177)
         if encrypted:
-            sql41.activate(secrets.token_bytes(32))
-            self.addCleanup(sql41.activate, None)
+            database.activate(secrets.token_bytes(32))
+            self.addCleanup(database.activate, None)
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         streaming = store.Store(Path(tmp.name) / "stream.sqlite")

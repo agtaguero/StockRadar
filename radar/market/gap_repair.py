@@ -6,10 +6,7 @@ from datetime import timedelta
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
-from radar.market import chart_adjustments as adjust17
-from radar.market import data_center as center17
-from radar.market import feed_health as health25
-from radar.market import minute_archive as archive25
+from radar.market import chart_adjustments, data_center, feed_health, minute_archive
 from radar.market import quotes as feeds
 
 OPERATIONS = {"data25", "minuteHistory25", "state25", "settings25", "startData25", "stopData25"}
@@ -28,7 +25,7 @@ def selection(core, x):
         raw = x.get("codes")
         if not isinstance(raw, str) or len(raw) > 1000:
             raise ValueError("请输入六位股票代码")
-        codes = [archive25.ticker(v) for v in re.split(r"[\s,，、;；]+", raw.strip()) if v]
+        codes = [minute_archive.ticker(v) for v in re.split(r"[\s,，、;；]+", raw.strip()) if v]
         if not codes or len(codes) > CAP:
             raise ValueError(f"每次可输入 1 至 {CAP} 只股票")
     elif pool == "watch":
@@ -40,7 +37,7 @@ def selection(core, x):
     else:
         raise ValueError("请选择有效范围")
     all_codes = [
-        c for c in dict.fromkeys(codes) if archive25.STOCK.fullmatch(c) and watches.get(c) != "黑名单"
+        c for c in dict.fromkeys(codes) if minute_archive.STOCK.fullmatch(c) and watches.get(c) != "黑名单"
     ]
     page = x.get("page", 1)
     if type(page) is not int or not 0 < page < 10**6:
@@ -59,7 +56,7 @@ def fill(tasks, day, mode, token, post):
 
     if "check" in mode:
         post("progress", "正在核对腾讯与新浪的报价和时间")
-        result = health25.crosscheck(list(tasks))
+        result = feed_health.crosscheck(list(tasks))
         post("pairs", result)
         for e in result["errors"]:
             fail("核价", e)
@@ -81,7 +78,7 @@ def fill(tasks, day, mode, token, post):
             try:
                 if kind == "daily":
                     q = quotes.get(c, {})
-                    rows = archive25.verified_history(c, gaps, q, timing.now(), token)
+                    rows = minute_archive.verified_history(c, gaps, q, timing.now(), token)
                     if q or rows:
                         post("daily", (c, q, rows))
                     if gaps and len(rows) < len(gaps):
@@ -89,12 +86,12 @@ def fill(tasks, day, mode, token, post):
                     if day in gaps and not any(b["date"] == day for b in rows):
                         fail(c, "目标收盘待重试")
                 elif kind == "actions":
-                    data = adjust17.fetch(c)
+                    data = chart_adjustments.fetch(c)
                     post("actions", data)
                     for msg in data.get("errors", []):
                         fail(c, msg)
                 elif kind == "minutes":
-                    post("minutes", archive25.fetch_minutes(c))
+                    post("minutes", minute_archive.fetch_minutes(c))
             except (OSError, ValueError, RuntimeError, KeyError, TypeError, IndexError) as exc:
                 fail(c, exc)
     return errors
@@ -111,17 +108,17 @@ class Desk:
         self.day = ""
         self.cursor = 1
         self.failures = False
-        self.settings = dict(DEFAULT, **b.core.db.read(center17.read, "maintenance25", {}))
+        self.settings = dict(DEFAULT, **b.core.db.read(data_center.read, "maintenance25", {}))
 
     def panel(self, x):
         c = self.b.core
         codes, total, page, pages = selection(c, x)
-        start, end = archive25.bounds(c, x.get("years", self.settings["years"]))
-        days = archive25.calendar(start, end)
+        start, end = minute_archive.bounds(c, x.get("years", self.settings["years"]))
+        days = minute_archive.calendar(start, end)
         focus = x.get("code")
         if focus not in codes:
             focus = codes[0] if codes else ""
-        rows = [archive25.coverage(c, code, days, code == focus)[0] for code in codes]
+        rows = [minute_archive.coverage(c, code, days, code == focus)[0] for code in codes]
         return dict(
             rows=rows,
             total=total,
@@ -135,10 +132,10 @@ class Desk:
                 trading.verified(start.replace(year=year, day=1))
                 for year in range(start.year, end.year + 1)
             ),
-            sources=health25.snapshot() if c.mode == "live" else None,
+            sources=feed_health.snapshot() if c.mode == "live" else None,
             pairs=self.pairs,
             settings=self.settings,
-            report=c.db.read(center17.read, "log25"),
+            report=c.db.read(data_center.read, "log25"),
             busy=JOB in self.b.jobs,
             progress=self.progress,
         )
@@ -149,7 +146,7 @@ class Desk:
         if op == "data25":
             return self.panel(x)
         if op == "minuteHistory25":
-            return archive25.minutes(core, x)
+            return minute_archive.minutes(core, x)
         if op == "stopData25":
             if JOB in b.jobs:
                 b.jobs[JOB].set()
@@ -157,7 +154,7 @@ class Desk:
         if JOB in b.jobs:
             raise ValueError("请先停止当前维护任务")
         if op == "state25":
-            return archive25.change_state(core, x)
+            return minute_archive.change_state(core, x)
         if core.mode != "live":
             raise ValueError("请先切换至联网行情")
         if op == "settings25":
@@ -168,9 +165,9 @@ class Desk:
                 or any(type(prefs[k]) is not type(v) for k, v in DEFAULT.items())
             ):
                 raise ValueError("设置不完整")
-            archive25.bounds(core, prefs["years"])
-            core.db.run(center17.write, "maintenance25", prefs)
-            core.db.run(center17.write, "maintained25", "")
+            minute_archive.bounds(core, prefs["years"])
+            core.db.run(data_center.write, "maintenance25", prefs)
+            core.db.run(data_center.write, "maintained25", "")
             self.settings = prefs.copy()
             self.failures = False
             self.backoff = None
@@ -192,9 +189,9 @@ class Desk:
         codes, _, page, pages = selection(core, x)
         if not codes:
             raise ValueError("此范围暂无可用的沪深股票")
-        start, end = archive25.bounds(core, x.get("years", 1))
-        days = archive25.calendar(start, end)
-        tasks = {c: archive25.coverage(core, c, days)[1] if "daily" in mode else [] for c in codes}
+        start, end = minute_archive.bounds(core, x.get("years", 1))
+        days = minute_archive.calendar(start, end)
+        tasks = {c: minute_archive.coverage(core, c, days)[1] if "daily" in mode else [] for c in codes}
         self.task = dict(
             day=days[-1],
             auto=auto,
@@ -224,7 +221,7 @@ class Desk:
             return
         if trading.is_session(t.date()) and t.hour < 16:
             return
-        today = center17.latest(t)
+        today = data_center.latest(t)
         if self.day != today:
             self.day = today
             self.backoff = None
@@ -233,7 +230,7 @@ class Desk:
             self.failures = False
         if self.attempts >= 3 or (self.backoff and t < self.backoff):
             return
-        if core.db.read(center17.read, "maintained25", "") == today:
+        if core.db.read(data_center.read, "maintained25", "") == today:
             return
         x = dict(pool="watch", page=self.cursor, years=self.settings["years"])
         if not selection(core, x)[0]:
@@ -256,15 +253,15 @@ class Desk:
                 elif event == "daily":
                     code, q, rows = data
                     if rows:
-                        center17.commit(b.core, (code, q, rows))
+                        data_center.commit(b.core, (code, q, rows))
                     elif q:
                         b.core.accept([q], evaluate=False)
                     task["daily"] += len(rows)
                 elif event == "actions":
-                    store.run(adjust17.save_online, data)
+                    store.run(chart_adjustments.save_online, data)
                     task["actions"] += 1
                 elif event == "minutes":
-                    task["minutes"] += archive25.record_minutes(b.core, data)
+                    task["minutes"] += minute_archive.record_minutes(b.core, data)
                 elif event == "pairs":
                     self.pairs = data
                 return
@@ -286,7 +283,7 @@ class Desk:
             else:
                 self.cursor = 1
                 if not self.failures:
-                    store.run(center17.write, "maintained25", task["day"])
+                    store.run(data_center.write, "maintained25", task["day"])
                 else:
                     self.attempts += 1
                     self.backoff = clock + timedelta(minutes=5 * self.attempts)
@@ -295,5 +292,5 @@ class Desk:
             b.services.record_error(errors[0])
         status = "已暂停" if cancelled else "有待核对项" if errors else "完成"
         task.update(status=status, at=str(clock)[:19], errors=errors[:50], errorCount=len(errors))
-        store.run(center17.write, "log25", task)
+        store.run(data_center.write, "log25", task)
         b.send(state=b.snapshot(), ready25=True, message=f"{task['kind']} · {status}")

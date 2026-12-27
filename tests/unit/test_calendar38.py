@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from radar.app import core
 from radar.base import database
-from radar.market import cninfo as news29
+from radar.market import cninfo
 from radar.portfolio import event_calendar as cal
 
 T = datetime(2026, 12, 9, 10, 30)
@@ -83,8 +83,8 @@ class Events(unittest.TestCase):
 
     def test_issuer_and_time(self):
         with (
-            patch.object(news29, "_org", return_value=ORG),
-            patch.object(news29, "_load", return_value={"announcements": [RAW, RAW]}) as fetch,
+            patch.object(cninfo, "_org", return_value=ORG),
+            patch.object(cninfo, "_load", return_value={"announcements": [RAW, RAW]}) as fetch,
         ):
             rows = cal.fetch(C, Event())
         self.assertEqual(len(rows), 1)

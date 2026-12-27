@@ -14,11 +14,9 @@ from radar.app.core import Core
 from radar.app.web_bridge import Bridge
 from radar.base import timing
 from radar.base.preferences import DEFAULTS
-from radar.market import crosscheck, opening
-from radar.market import feed_health as health25
-from radar.market import feed_policy as sources17
+from radar.market import crosscheck, feed_health, feed_policy, opening
 from radar.market import quotes as feeds
-from radar.strategy import session_factors as factors15
+from radar.strategy import session_factors
 from tests.support.opening_samples461 import at, bar, wire
 
 
@@ -26,10 +24,10 @@ class Quotes(unittest.TestCase):
     def setUp(self):
         self.clock = at("09:19:30")
         self.get = self.enterContext(patch.object(feeds, "get_text"))
-        self.enterContext(patch.dict(sources17._paused, clear=True))
-        self.enterContext(patch.dict(sources17._health, clear=True))
+        self.enterContext(patch.dict(feed_policy._paused, clear=True))
+        self.enterContext(patch.dict(feed_policy._health, clear=True))
         self.enterContext(patch.dict(feeds._prefer_sina_until, clear=True))
-        self.enterContext(patch.object(sources17, "_enabled", False))
+        self.enterContext(patch.object(feed_policy, "_enabled", False))
         for m in (timing, feeds):
             self.enterContext(patch.object(m, "now", side_effect=lambda: self.clock))
 
@@ -55,16 +53,16 @@ class Quotes(unittest.TestCase):
             self.assertFalse(page)
             item = page.references["sh600519"]
             self.assertEqual((item["prev"], item["indicative"]), (10.2, 10.3))
-            self.assertEqual(item["source"], sources17.NAMES[i])
+            self.assertEqual(item["source"], feed_policy.NAMES[i])
             self.assertFalse({"volume", "price", "open", "amount", "high", "low"}.intersection(item))
-            info = sources17.status()[i]
+            info = feed_policy.status()[i]
             self.assertEqual((info["state"], info["successes"], info["failures"]), ("盘前参考", 1, 0))
 
     def test_quote_only_callers_never_receive_indications(self):
         self.get.side_effect = [wire(), wire(sina=True)]
         with self.assertRaisesRegex(feeds.FeedError, "集合竞价"):
             feeds.fetch_quotes(["600519"])
-        self.assertTrue(all(not r["failures"] for r in sources17.status()))
+        self.assertTrue(all(not r["failures"] for r in feed_policy.status()))
 
     def test_distinguish_index_stock_and_partial_routing(self):
         rows, p = self.collect(
@@ -126,20 +124,20 @@ class Quotes(unittest.TestCase):
     def test_manual_pair_reports_references_without_treating_them_as_live_or_expired(self):
         with (
             patch.object(crosscheck, "now", side_effect=lambda: self.clock),
-            patch.dict(health25._cross, clear=True),
+            patch.dict(feed_health._cross, clear=True),
         ):
             for stamp, matched in (("09:19:25", False), ("09:25:13", True)):
                 self.clock = at(stamp)
                 self.get.side_effect = [
                     wire(stamp=stamp, matched=matched, sina=i) for i in (False, True)
                 ]
-                result = health25.crosscheck(["600519"])
+                result = feed_health.crosscheck(["600519"])
                 self.assertEqual(result["rows"][0]["status"], "盘前参考")
                 self.assertEqual((result["delayed"], result["matched"], result["preopen"]), (0, 0, 1))
                 self.assertEqual(set(result["rows"][0]["references"]), {"tencent", "sina"})
-                self.assertNotIn("600519", health25.report())
+                self.assertNotIn("600519", feed_health.report())
             self.get.side_effect = [wire(stamp=stamp, matched=True), ""]
-            result = health25.crosscheck(["600519"])
+            result = feed_health.crosscheck(["600519"])
             self.assertEqual(result["missing"], 1)
             self.assertIn("新浪财经", result["rows"][0]["reason"])
 
@@ -160,8 +158,8 @@ class Quotes(unittest.TestCase):
         self.assertIn("缺少有效报价", report)
         self.assertIn("HTTP 502", report)
         self.assertNotIn("已过期", report)
-        self.assertEqual([x["state"] for x in sources17.status()], ["盘前参考", "数据缺失", "异常"])
-        self.assertFalse(sources17.enabled())
+        self.assertEqual([x["state"] for x in feed_policy.status()], ["盘前参考", "数据缺失", "异常"])
+        self.assertFalse(feed_policy.enabled())
 
     def test_earlier_indication_expires_and_does_not_hide_real_match(self):
         _, p = self.collect(wire())
@@ -205,7 +203,7 @@ class Quotes(unittest.TestCase):
         self.assertEqual(p, {})
         self.assertEqual(rows[0]["source"], "新浪财经")
         self.assertTrue(timing.fresh(rows[0], self.clock))
-        self.assertEqual(sources17.status()[0]["state"], "时效不符")
+        self.assertEqual(feed_policy.status()[0]["state"], "时效不符")
         with self.assertRaises(feeds.FeedError):
             self.collect(old, feeds.FeedError("超时"))
 
@@ -244,8 +242,8 @@ class Fallback(unittest.TestCase):
         with (
             patch.object(feeds, "urlopen") as get,
             patch.object(feeds, "now", return_value=clock),
-            patch.dict(sources17._health, clear=True),
-            patch.dict(sources17._paused, clear=True),
+            patch.dict(feed_policy._health, clear=True),
+            patch.dict(feed_policy._paused, clear=True),
             patch("radar.market.feed_policy.time.sleep") as wait,
         ):
             get.side_effect = [
@@ -259,7 +257,7 @@ class Fallback(unittest.TestCase):
             self.assertIn("ulist.np/get?fltt=2&secids=1.000001", get.call_args_list[1].args[0].full_url)
             self.assertEqual(get.call_count, 2)
             wait.assert_called_once_with(1)
-            self.assertEqual(sources17.status()[2]["retries"], 1)
+            self.assertEqual(feed_policy.status()[2]["retries"], 1)
 
     def test_gateway_does_not_override_pause(self):
         for status in (403, 429, 503):
@@ -272,13 +270,13 @@ class Fallback(unittest.TestCase):
                         "https://example.org", status, "limit", {"Retry-After": "30"}, None
                     ),
                 ) as get,
-                patch.dict(sources17._paused, clear=True),
-                patch.dict(sources17._health, clear=True),
+                patch.dict(feed_policy._paused, clear=True),
+                patch.dict(feed_policy._health, clear=True),
             ):
                 with self.assertRaises(feeds.FeedError):
                     feeds.quote_page(["sh000001"], 2, clock=at("10:00"))
                 self.assertEqual(get.call_count, 1)
-                self.assertEqual(sources17.status()[2]["state"], "暂停请求")
+                self.assertEqual(feed_policy.status()[2]["state"], "暂停请求")
 
 
 class MorningBoard(unittest.TestCase):
@@ -320,7 +318,7 @@ class MorningBoard(unittest.TestCase):
         self.assertNotIn("halt", other)
         self.assertEqual(self.core.q, {})
         self.assertEqual(self.core.db.quotes(), [])
-        self.assertEqual(factors15.capture_auctions(self.db, view["rows"], at("09:26")), 0)
+        self.assertEqual(session_factors.capture_auctions(self.db, view["rows"], at("09:26")), 0)
         with patch("radar.app.core.now", return_value=self.t):
             state = self.core.state(record=True)
         for k in ("quotes", "picks", "signals", "indices"):

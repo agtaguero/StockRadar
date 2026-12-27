@@ -16,11 +16,11 @@ import time
 from contextlib import ExitStack, closing
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.app.desktop_window import LocalPage
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
-from radar.research import assessment as assessment64
+from radar.research import assessment
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.unit.test_daily50 import quote
 from tools.scale64 import seed
@@ -164,7 +164,7 @@ def prepare(home, size, days):
     c = Core(home)
     try:
         db = c.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
+        data_center.write(db, "review50", dict(enabled=False, network=False))
         codes = [r[0] for r in db.execute("SELECT DISTINCT code FROM bars32") if r[0].isdigit()]
         assert len(codes) == size
         c.db.save_quotes([quote(code, name=f"示例{code}") for code in codes])
@@ -177,14 +177,14 @@ def prepare(home, size, days):
 def inspect(path, size, days):
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         assert db.execute("PRAGMA quick_check").fetchone() == ("ok",)
-        result = assessment64._reports(db)["replay"]
+        result = assessment._reports(db)["replay"]
         assert result["sessions"] == days and result["stocks"] == size
-        pages = math.ceil(days / assessment64.PAGE)
+        pages = math.ceil(days / assessment.PAGE)
         assert db.execute("SELECT count(*) FROM audit64").fetchone()[0] == 1 + 6 * pages
         for group in result["groups"].values():
             for term in group:
                 span = dict(mode="replay", id=result["id"], h=term["h"])
-                batches = [assessment64._page(db, dict(span, page=i)) for i in range(pages)]
+                batches = [assessment._page(db, dict(span, page=i)) for i in range(pages)]
                 assert sum(len(batch["rows"]) for batch in batches) == days
                 assert sum(r["status"] == "ok" for b in batches for r in b["rows"]) == term["n"]
         return 6 * pages
@@ -233,7 +233,7 @@ def main():
         ExitStack() as stack,
         patch("socket.create_connection", side_effect=AssertionError("offline")) as network,
         patch.object(feeds, "get_text", side_effect=AssertionError("no quotes")) as quotes,
-        patch.object(transport29, "chat", side_effect=AssertionError("no model")) as model,
+        patch.object(transport, "chat", side_effect=AssertionError("no model")) as model,
     ):
         run(
             "window-scale64",

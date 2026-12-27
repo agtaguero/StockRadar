@@ -5,15 +5,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from radar.ai import analysis as analysis662
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import materials as material662
-from radar.ai import tool_protocol as protocol662
-from radar.market import inputs as research50
-from radar.market import snapshots as market50
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
+from radar.ai import analysis, audit, cloud_engine, materials, tool_protocol
+from radar.market import inputs, snapshots
+from radar.strategy import formulas, rules
 
 _STEPS = (3, 5, 8)
 _FINANCE = {
@@ -37,7 +31,7 @@ _UNITS = {
     "growth": "%",
     "main": "万元",
 }
-_LABELS = {k: v.removesuffix(_UNITS[k]) for k, v in protocol662.SCREEN.items()}
+_LABELS = {k: v.removesuffix(_UNITS[k]) for k, v in tool_protocol.SCREEN.items()}
 _PRIVATE = {"paper", "holdings"}
 _EXERCISE = ("screen", "technical", "risk", "backtest")
 EXAMPLE = "从成交额靠前的股票中选取两只，核对趋势和波动，再用放量突破规则回看六十个交易日。"
@@ -47,7 +41,7 @@ def _watch(db):
     watch = tuple(
         r[0]
         for r in db.execute("SELECT DISTINCT code FROM watch WHERE group_name<>'黑名单' ORDER BY code")
-        if market50.stock(r[0])
+        if snapshots.stock(r[0])
     )
     if not 1 <= len(watch) <= 200:
         raise ValueError("请选择包含 1 至 200 只有效沪深股票的自选范围")
@@ -58,9 +52,9 @@ def _weights(db):
     weights = {}
     for code, qty, cost in db.execute("SELECT code,qty,cost FROM positions WHERE qty>0"):
         if not (
-            market50.stock(code)
-            and research50.number(qty)
-            and research50.number(cost)
+            snapshots.stock(code)
+            and inputs.number(qty)
+            and inputs.number(cost)
             and qty > 0
             and cost > 0
         ):
@@ -76,10 +70,10 @@ def _weights(db):
 
 def _paper(db):
     """A bounded projection, never expose trading prompts, logs, quantities, prices or model names."""
-    state = audit50.read(db)
+    state = audit.read(db)
     if not state:
         raise ValueError("还没有可复盘的云端模拟记录")
-    summary = paper50.summary(state)
+    summary = cloud_engine.summary(state)
     trades = state["book"]["trades"]
     row = {
         "虚拟成交笔数": len(trades),
@@ -87,15 +81,15 @@ def _paper(db):
         "亏损卖出笔数": summary["losses"],
     }
     for k, label in (("rate", "账面收益"), ("benchmark", "沪深300"), ("excess", "超额")):
-        if research50.number(summary.get(k)):
+        if inputs.number(summary.get(k)):
             row[label] = str(summary[k]) + ("点" if k == "excess" else "%")
     items = [row]
     for t in trades[-10:]:
         if (
-            market50.stock(t.get("code"))
+            snapshots.stock(t.get("code"))
             and t.get("side") in ("买入", "卖出")
             and isinstance(t.get("time"), str)
-            and market50.stamp(datetime.fromisoformat(t["time"])) == t["time"]
+            and snapshots.stamp(datetime.fromisoformat(t["time"])) == t["time"]
         ):
             items.append({"代码": t["code"], "方向": t["side"], "成交时间": t["time"]})
     return items
@@ -123,7 +117,7 @@ class Seed:
             return _EXERCISE
         return tuple(
             k
-            for k in protocol662.TOOLS
+            for k in tool_protocol.TOOLS
             if k not in _PRIVATE or (k == "paper" and self.paper) or (k == "holdings" and self.weights)
         )
 
@@ -138,7 +132,7 @@ class Seed:
             holdings={k: self.weights[k] for k in self.holding_codes},
             holdingCount=len(self.weights),
             paper=self.paper,
-            tools=[protocol662.TOOLS[k] for k in self.allowed()],
+            tools=[tool_protocol.TOOLS[k] for k in self.allowed()],
         )
 
     def __reduce_ex__(self, protocol):
@@ -157,7 +151,7 @@ def capture(core, x):
     steps = 5 if exercise else x.get("steps", 5)
     if type(steps) is not int or steps not in _STEPS:
         raise ValueError("研究轮数可选 3、5 或 8")
-    question = EXAMPLE if exercise else protocol662.clean(x.get("question"))
+    question = EXAMPLE if exercise else tool_protocol.clean(x.get("question"))
     if mode == "demo" and x.get("fresh"):
         raise ValueError("演示库不能联网补充行情")
     watch = core.db.read(_watch) if x.get("watch") else None
@@ -168,7 +162,7 @@ def capture(core, x):
     )
     quotes = {}
     if mode == "live":
-        quotes = {c: core.q[c].copy() for c in codes if market50.stock(c) and c in core.q}
+        quotes = {c: core.q[c].copy() for c in codes if snapshots.stock(c) and c in core.q}
     return Seed(
         core.home / f"{mode}.sqlite3",
         mode,
@@ -209,7 +203,7 @@ def _criteria(args):
 class Tools:
     def __init__(self, seed, cancel, progress):
         self.seed = seed
-        self.data = material662.Materials(seed, cancel, progress)
+        self.data = materials.Materials(seed, cancel, progress)
         self.draft = None
         self.draft_id = ""
 
@@ -256,7 +250,7 @@ class Tools:
                     )
                 }
             v = dict(
-                pct=market50.pct(q),
+                pct=snapshots.pct(q),
                 amount=q["amount"] / 1e8,
                 turnover=q.get("turnoverPct"),
                 price=q["price"],
@@ -266,10 +260,10 @@ class Tools:
                 growth=r.get("profitGrowth"),
                 main=flow[c]["main"] / 1e4 if c in flow else None,
             )
-            if any(not research50.number(v.get(k)) for k in keys):
+            if any(not inputs.number(v.get(k)) for k in keys):
                 missing += 1
                 continue
-            if not all(rules21._COMPARE[f["op"]](v[f["field"]], f["value"]) for f in a["filters"]):
+            if not all(rules._COMPARE[f["op"]](v[f["field"]], f["value"]) for f in a["filters"]):
                 continue
             values.append((v[a["by"]], c, v, r))
         if unknown:
@@ -322,7 +316,7 @@ class Tools:
                 "报价": q["time"],
                 "现价": _fmt("price", q["price"]),
                 "昨收": _fmt("price", q["prev"]),
-                "涨跌幅": _fmt("pct", market50.pct(q)),
+                "涨跌幅": _fmt("pct", snapshots.pct(q)),
                 "成交额": _fmt("amount", q["amount"] / 1e8),
             }
             for key, label in (("open", "开盘"), ("high", "最高"), ("low", "最低")):
@@ -344,14 +338,14 @@ class Tools:
                 gaps.append(c + " 日线尚未更新到最近收盘。")
             if tool == "candles":
                 period = a["period"]
-                frame = analysis662.series(bars, period)[-a["count"] :]
+                frame = analysis.series(bars, period)[-a["count"] :]
                 if frame and len(frame) < a["count"]:
                     gaps.append(f"{c} 仅有 {len(frame)} 根连续的完整 K 线。")
                 for bar in frame:
                     rows.append(
                         {
                             "股票": self.data.label(c),
-                            "周期": protocol662.PERIODS[period],
+                            "周期": tool_protocol.PERIODS[period],
                             "截至": bar["date"],
                             "开": bar["open"],
                             "高": bar["high"],
@@ -362,9 +356,9 @@ class Tools:
                     )
             else:
                 stats = (
-                    analysis662.risk(bars)
+                    analysis.risk(bars)
                     if tool == "risk"
-                    else analysis662.technical(bars, a["period"])
+                    else analysis.technical(bars, a["period"])
                 )
                 if stats:
                     rows.append({"股票": self.data.label(c), **stats})
@@ -436,15 +430,15 @@ class Tools:
                 return dict(rows=[], gaps=["本次还没有策略草案，需先拟定规则。"], source="本地模拟")
             rule = self.draft
         else:
-            rule = formula26.normalize(formula26.TEMPLATES[protocol662.RULES[key]])
+            rule = formulas.normalize(formulas.TEMPLATES[tool_protocol.RULES[key]])
         bars = {}
         names = {}
         sources = set()
-        for c in (*codes, market50.INDEX):
+        for c in (*codes, snapshots.INDEX):
             bars[c], origin = self.data.bars(c)
             names[c] = self.data.label(c)
             sources.update(origin)
-        rows, gaps = analysis662.replay(rule, bars, names, codes, self.data.day, a["sessions"], control)
+        rows, gaps = analysis.replay(rule, bars, names, codes, self.data.day, a["sessions"], control)
         note = f"{a['sessions']} 个交易日，按收盘信号在下一交易日开盘尝试成交，T+1。"
         if key == "draft":
             note += "使用本次草案 " + self.draft_id + "。"
@@ -453,11 +447,11 @@ class Tools:
     def run(self, step, index):
         tool, a = step["tool"], step["args"]
         if tool not in self.seed.allowed():
-            raise ValueError(protocol662.INVALID)
+            raise ValueError(tool_protocol.INVALID)
         item = dict(
             id=f"E{index}",
             tool=tool,
-            title=protocol662.TOOLS[tool],
+            title=tool_protocol.TOOLS[tool],
             reason=step["reason"],
             args=a,
             asOf=self.data.as_of,
@@ -504,10 +498,10 @@ class Tools:
                 gaps=gaps,
             )
         elif tool == "strategy":
-            self.draft = protocol662.rule(a)
+            self.draft = tool_protocol.rule(a)
             self.draft_id = item["id"]
             result = dict(
-                rows=[analysis662.describe(self.draft)],
+                rows=[analysis.describe(self.draft)],
                 source="本机规则校验",
                 gaps=["仅为草案，没有启用或交易。可在完成后审阅并另存最新草案。"],
             )
@@ -529,7 +523,7 @@ class Tools:
                 gaps=[f"共 {len(self.seed.weights)} 只，按投入成本展示前十二只，不含现金及浮盈亏。"],
             )
         else:
-            raise ValueError(protocol662.INVALID)
+            raise ValueError(tool_protocol.INVALID)
         self.data.check()
         item.update(result)
         return item

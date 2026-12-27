@@ -1,7 +1,7 @@
 """Pure long-only paper books. All amounts in these books (including price) are integer fen."""
 
 from radar.base import price_rules
-from radar.market import execution as execution16
+from radar.market import execution
 
 BOOKS = ("ai", "factor")
 MONEY = ("price", "quote", "amount", "fees", "commission", "stamp", "transfer", "cashFlow", "slippage")
@@ -67,7 +67,7 @@ def _blocked(book, code, reason, stamp):
 
 def record_trade(book, q, fill, reason, *, pnl=None, signal=None):
     """记入已撮合的盘中成交。卖出损益由调用方按该账本的持仓成本结转。"""
-    amounts = execution16.fill_amounts_fen(fill, MONEY)
+    amounts = execution.fill_amounts_fen(fill, MONEY)
     book["cash"] += amounts["cashFlow"]
     trade = dict(
         time=q["time"],
@@ -126,12 +126,12 @@ def _sells(book, cfg, number, quotes, liquidate):
         if age <= 0:
             _blocked(book, code, "T+1 待卖 · " + pos["trigger"], q["time"])
             continue
-        fill = execution16.match_tick(q, sell_qty=pos["qty"], costs=cfg["costs"])
+        fill = execution.match_tick(q, sell_qty=pos["qty"], costs=cfg["costs"])
         if not fill["ok"]:
             _blocked(book, code, fill["reason"] + " · " + pos["trigger"], q["time"])
             continue
         del book["holdings"][code]
-        pnl = execution16.amount_fen(fill["cashFlow"]) - pos["cost"]
+        pnl = execution.amount_fen(fill["cashFlow"]) - pos["cost"]
         trade = record_trade(book, q, fill, pos["trigger"], pnl=pnl)
         trade.update(entryTime=pos["opened"], invested=pos["cost"], age=age)
 
@@ -156,7 +156,7 @@ def _buys(book, cfg, number, quotes, model, blacklist, key):
             _blocked(book, code, "报价昨收与训练日线不一致，核查除权或数据源", q["time"])
             continue
         budget = min(book["cash"], cfg["capital"] * 100 // cfg["slots"])
-        fill = execution16.match_tick(q, budget=budget / 100, costs=cfg["costs"])
+        fill = execution.match_tick(q, budget=budget / 100, costs=cfg["costs"])
         if not fill["ok"]:
             _blocked(book, code, fill["reason"], q["time"])
             continue

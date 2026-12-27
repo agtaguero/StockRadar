@@ -6,9 +6,8 @@ from unittest.mock import patch
 
 from radar.app import core, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import directory
 from tests.unit.test_daily50 import quote
@@ -25,7 +24,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
     finally:
         c.db.close()
 
@@ -56,7 +55,7 @@ with ExitStack() as stack:
         (feeds, "get_text", lambda *_: (_ for _ in ()).throw(AssertionError("offline"))),
         (feeds, "fetch_history_range", candles),
         (feeds, "fetch_quotes", lambda codes, **kw: [quote(c, t=NOW, name="训练示例") for c in codes]),
-        (market50, "discover", directory_data),
+        (snapshots, "discover", directory_data),
     ):
         stack.enter_context(patch.object(mod, key, side_effect=f))
     run(

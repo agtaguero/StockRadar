@@ -1,15 +1,14 @@
 """A small, numeric feedback loop. Never replay model prose, broker data or diagnostics."""
 
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import lots as lots50
+from radar.backtest import execution_ledger, lots
 from radar.market.snapshots import INDEX, stamp, stock
 
 # Local explanations may contain private filters, a note, or an upstream error.
 # Only publish predetermined outcomes for the immediately preceding decision.
 REJECTIONS = {
-    lots50.EXCEEDS: "追加额度不足",
-    lots50.UNAVAILABLE: "T+1 可卖股数不足",
-    lots50.INVALID: "股数不合规",
+    lots.EXCEEDS: "追加额度不足",
+    lots.UNAVAILABLE: "T+1 可卖股数不足",
+    lots.INVALID: "股数不合规",
     "没有该股模拟持仓": "无持仓",
     "当日买入，T+1 尚不可卖": "T+1 不可卖",
     "本轮不重复加仓": "不加仓",
@@ -59,7 +58,7 @@ def account(s, quotes):
     """Round-trip cents only once, at the JSON boundary. Don't invent a market baseline."""
     b = s["book"]
     day = s["today"]
-    v = ledger47.summary(b, s["config"]["capital"] * 100)
+    v = execution_ledger.summary(b, s["config"]["capital"] * 100)
     missing = sorted(c for c in b["holdings"] if c not in quotes or c in s["frozen"])
     info = dict(
         **{k: v[k] / 100 for k in ("equity", "pnl", "floating", "realized", "fees")},

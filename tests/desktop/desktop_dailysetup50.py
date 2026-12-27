@@ -6,7 +6,7 @@ from unittest.mock import patch
 from radar.app import core, web_bridge
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
+from radar.market import snapshots
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_daily50 import D
 
@@ -21,7 +21,7 @@ with ExitStack() as stack:
     for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("Unexpected network")))
-    stack.enter_context(patch.object(market50, "discover", side_effect=pending))
+    stack.enter_context(patch.object(snapshots, "discover", side_effect=pending))
     run(
         "dailysetup50",
         r"""

@@ -1,16 +1,11 @@
 """Explicit optional end-of-day data expansion. No model calls or real orders."""
 
 from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import fundamentals as finance28
-from radar.market import inputs as research50
-from radar.market import peer_valuation as value50
+from radar.market import data_center, fundamentals, inputs, peer_valuation, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.snapshots import check
 from radar.market.watchlist_quality import report_target
-from radar.research import close_schedule as closeplan50
-from radar.research import price_downloads as supplement50
+from radar.research import close_schedule, price_downloads
 from radar.research.price_downloads import rotation
 
 JOB = "expand50"
@@ -21,16 +16,16 @@ MAX_REPORTS = 200
 def financials(path, codes, t, token, post, scope="reports", *, automatic=False, preferred=()):
     """Only the UI thread publishes verified batches. Neither step needs a personal portfolio."""
 
-    day = market50.asof(t)
-    with research50.read(path) as db:
-        groups = research50.financials(db, codes, t)
+    day = snapshots.asof(t)
+    with inputs.read(path) as db:
+        groups = inputs.financials(db, codes, t)
     check(token)
     result = dict(needed={}, issues=[])
     if scope in ("values", "all"):
         missing = [c for c in codes if groups.get(c, {}).get("value", {}).get("period") != day]
         result["needed"]["value"] = len(missing)
         try:
-            rows = list(value50.fetch(day, missing, token, post).values())
+            rows = list(peer_valuation.fetch(day, missing, token, post).values())
         except InterruptedError:
             raise
         except (feeds.FeedError, ValueError, OSError) as exc:
@@ -57,16 +52,16 @@ def financials(path, codes, t, token, post, scope="reports", *, automatic=False,
     if automatic:
         todo = sorted(todo, key=lambda c: (c not in preferred, rotation(day, c)))[:MAX_REPORTS]
     result["needed"]["report"] = len(todo)
-    n, bad, size = 0, 0, research50.REPORT_BATCH
+    n, bad, size = 0, 0, inputs.REPORT_BATCH
     for i in range(0, len(todo), size):
         check(token)
         if (i or scope == "all") and token.wait(0.8):
             raise InterruptedError
-        if market50.asof(timing.now()) != day:
+        if snapshots.asof(timing.now()) != day:
             result["issues"].append("已跨收盘日，已完成的记录保留")
             break
         try:
-            rows = research50.enrich(todo[i : i + size], t, token, group=size, halt_on_limit=True)
+            rows = inputs.enrich(todo[i : i + size], t, token, group=size, halt_on_limit=True)
         except feeds.FeedError:
             result["limited"] = True
             result["issues"].append("财报接口限流，已停止。已完成的财报保留，下次可继续")
@@ -92,7 +87,7 @@ class _Hours:
 
     def is_set(self):
         t = timing.now()
-        return self.token.is_set() or not closeplan50.eligible(t) or market50.asof(t) != self.day
+        return self.token.is_set() or not close_schedule.eligible(t) or snapshots.asof(t) != self.day
 
     def wait(self, delay):
         return self.is_set() or self.token.wait(delay) or self.is_set()
@@ -103,19 +98,19 @@ def run(path, cfg, day, token, post):
     clock = _Hours(token, day)
     try:
         check(clock)
-        with research50.read(path) as db:
-            frame = market50.stored(db, "closing")
-            directory = market50.stored(db, "directory")
+        with inputs.read(path) as db:
+            frame = snapshots.stored(db, "closing")
+            directory = snapshots.stored(db, "directory")
         t = timing.now()
         check(clock)
-        codes = sorted(c for c in directory.get("names", {}) if market50.stock(c))
+        codes = sorted(c for c in directory.get("names", {}) if snapshots.stock(c))
         priced = sum(
-            1 for c in codes if (q := frame.get("quotes", {}).get(c)) and market50.current(q, t)
+            1 for c in codes if (q := frame.get("quotes", {}).get(c)) and snapshots.current(q, t)
         )
         if (
             not directory.get("complete")
             or not frame.get("complete")
-            or len(codes) < market50.MIN_LIST
+            or len(codes) < snapshots.MIN_LIST
             or priced < len(codes) * 0.8
             or not day <= directory.get("day", "") <= str(t.date())
             or not day <= frame.get("date", "") <= str(t.date())
@@ -123,8 +118,8 @@ def run(path, cfg, day, token, post):
         ):
             return dict(issues=["没有与复盘日期一致的完整沪深清单与足够收盘报价，已跳过补充"])
         post("progress", "盘后补资料 · 核对行业估值和近期财报")
-        with research50.read(path) as db:
-            _, _, eligible, watched, _ = supplement50.universe(db, frame, cfg, t)
+        with inputs.read(path) as db:
+            _, _, eligible, watched, _ = price_downloads.universe(db, frame, cfg, t)
         check(clock)
         result = financials(
             path, codes, t, clock, post, "all", automatic=True, preferred=eligible | watched
@@ -134,7 +129,7 @@ def run(path, cfg, day, token, post):
         check(clock)
         post("progress", "盘后补资料 · 核对日线，优先自选和持仓")
         try:
-            r = supplement50.run(path, frame, cfg, t, "next", clock, post, automatic=True)
+            r = price_downloads.run(path, frame, cfg, t, "next", clock, post, automatic=True)
         except ValueError as exc:
             result["issues"].append(str(exc)[:120])
         else:
@@ -161,8 +156,8 @@ def eligible(cfg, plan, state, day, t):
         and plan.get("day") == day
         and plan.get("status") == "done"
         and state.get("day", "") < day
-        and closeplan50.eligible(t)
-        and market50.asof(t) == day
+        and close_schedule.eligible(t)
+        and snapshots.asof(t) == day
     )
 
 
@@ -173,7 +168,7 @@ class Tracker:
         self.state = {}
 
     def load(self, db):
-        self.state = center17.read(db, KEY, {})
+        self.state = data_center.read(db, KEY, {})
         if self.running():
             self.finish(db, "interrupted", ["上次补资料中断，已保留写入的记录，可手动继续"])
 
@@ -182,9 +177,9 @@ class Tracker:
 
     def start(self, db, day, t):
         state = dict(
-            day=day, status="running", start=market50.stamp(t), saved=dict(report=0, value=0, bars=0)
+            day=day, status="running", start=snapshots.stamp(t), saved=dict(report=0, value=0, bars=0)
         )
-        center17.write(db, KEY, state)
+        data_center.write(db, KEY, state)
         self.state = state
 
     def write(self, core, event, rows):
@@ -193,13 +188,13 @@ class Tracker:
         db = core.db.connection
         if event == "reports":
             key = rows[0]["kind"]
-            n = finance28._save(db, rows)
+            n = fundamentals._save(db, rows)
         else:
             key = "bars"
-            n = int(bool(supplement50.save(core, *rows)))
+            n = int(bool(price_downloads.save(core, *rows)))
         self.state["saved"][key] += n
         if n:
-            center17.write(db, KEY, self.state)
+            data_center.write(db, KEY, self.state)
 
     def finish(self, db, status, issues=(), needed=None):
         if self.running():
@@ -212,9 +207,9 @@ class Tracker:
                 status=status,
                 issues=list(issues),
                 needed=needed or {},
-                end=market50.stamp(timing.now()),
+                end=snapshots.stamp(timing.now()),
             )
-            center17.write(db, KEY, self.state)
+            data_center.write(db, KEY, self.state)
 
     def changed(self):
         return any(self.state.get("saved", {}).values())

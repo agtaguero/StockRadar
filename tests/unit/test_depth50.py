@@ -7,12 +7,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.app import market_desk as work50
-from radar.backtest import order_book as depth50
+from radar.ai import cloud_engine, decision_inputs, decision_protocol, market_inputs
+from radar.app import market_desk
+from radar.backtest import order_book
 from radar.base import quote_fields
 from radar.market import quote_decoders
 from radar.market import quotes as feeds
@@ -36,17 +33,17 @@ class Levels(unittest.TestCase):
     def test_integrity_range_and_age(self):
         t = at()
         q = quote(t, depth=book())
-        self.assertEqual(depth50.current(q, t + timedelta(seconds=30)), EXPECTED)
-        self.assertEqual(depth50.current(dict(q, source="新浪财经"), t), EXPECTED)
+        self.assertEqual(order_book.current(q, t + timedelta(seconds=30)), EXPECTED)
+        self.assertEqual(order_book.current(dict(q, source="新浪财经"), t), EXPECTED)
         for seconds in (-1, 30.01, 86400):
-            self.assertEqual(depth50.current(q, t + timedelta(seconds=seconds)), {})
+            self.assertEqual(order_book.current(q, t + timedelta(seconds=seconds)), {})
         for hms in ("09:29:50", "11:40:00", "14:57:05", "15:00:00"):
             pause = at(hms=hms)
             close = quote(pause, depth=book())
-            self.assertEqual(depth50.snapshot(close), EXPECTED)
-            self.assertEqual(depth50.current(close, pause), {})
-        self.assertFalse(depth50.current(dict(q, time=""), t))
-        self.assertFalse(depth50.current(dict(q, time="2026-12-14 09:31:10+08:00"), t))
+            self.assertEqual(order_book.snapshot(close), EXPECTED)
+            self.assertEqual(order_book.current(close, pause), {})
+        self.assertFalse(order_book.current(dict(q, time=""), t))
+        self.assertFalse(order_book.current(dict(q, time="2026-12-14 09:31:10+08:00"), t))
         for change in (
             dict(source="模拟"),
             dict(code="abcdef"),
@@ -63,11 +60,11 @@ class Levels(unittest.TestCase):
             dict(limitUp=None),
         ):
             with self.subTest(change=change):
-                self.assertEqual(depth50.snapshot(dict(q, **change)), {})
+                self.assertEqual(order_book.snapshot(dict(q, **change)), {})
         q["depth"]["asks"][-1]["price"] = 11.01
-        self.assertFalse(depth50.snapshot(q))
-        self.assertEqual(depth50.snapshot(dict(q, code="688001")), EXPECTED)
-        self.assertEqual(depth50.snapshot(dict(q, code="300750")), EXPECTED)
+        self.assertFalse(order_book.snapshot(q))
+        self.assertEqual(order_book.snapshot(dict(q, code="688001")), EXPECTED)
+        self.assertEqual(order_book.snapshot(dict(q, code="300750")), EXPECTED)
 
     def test_missing_crossed_repeated_unordered_malformed(self):
         b = book()
@@ -79,7 +76,7 @@ class Levels(unittest.TestCase):
             dict(b, asks=b["asks"] + [{}]),
             dict(b, bids=b["bids"][::-1]),
         ):
-            self.assertEqual(depth50.snapshot(quote(at(), depth=sides)), {})
+            self.assertEqual(order_book.snapshot(quote(at(), depth=sides)), {})
         for side, key, values in (
             ("bids", "qty", (True, 0, -2, 3.5, 10**12 + 1, "5000")),
             ("asks", "price", (True, 10.003, 9.99, 9.98, 10.02, 0, float("nan"))),
@@ -88,7 +85,7 @@ class Levels(unittest.TestCase):
                 with self.subTest(side=side, key=key, value=value):
                     d = book()
                     d[side][0][key] = value
-                    self.assertFalse(depth50.snapshot(quote(at(), depth=d)))
+                    self.assertFalse(order_book.snapshot(quote(at(), depth=d)))
 
     def test_requested_same_response_only_not_index_or_reference(self):
         t = at()
@@ -111,12 +108,12 @@ class Levels(unittest.TestCase):
                 patch.object(feeds, "now", return_value=t),
                 patch.object(feeds, "quote_page", return_value=page) as get,
             ):
-                rows = scout50.quotes([FIRST, LAST], token, None, decision=requested)
+                rows = market_inputs.quotes([FIRST, LAST], token, None, decision=requested)
             self.assertEqual(get.call_count, 1)
             self.assertIs(get.call_args.kwargs["cancel"], token)
             self.assertEqual(len(rows), 2)
             found = {r["code"]: r for r in rows}
-            self.assertEqual(depth50.current(found[FIRST], t), EXPECTED if requested else {})
+            self.assertEqual(order_book.current(found[FIRST], t), EXPECTED if requested else {})
             self.assertNotIn("depth", found[LAST])
 
     def test_cache_does_not_mix_equal_price_time(self):
@@ -124,24 +121,24 @@ class Levels(unittest.TestCase):
         q = quote(t, depth=book())
         for changed in ({}, {"source": "新浪财经"}, {"volume": 123456}, {"amount": 1234567}):
             desk = SimpleNamespace(prices={FIRST: q})
-            work50.Desk.cache_prices(desk, {FIRST: quote(t, **changed)})
+            market_desk.Desk.cache_prices(desk, {FIRST: quote(t, **changed)})
             self.assertEqual("depth" in desk.prices[FIRST], not changed)
         desk = SimpleNamespace(prices={FIRST: q})
-        work50.Desk.cache_prices(desk, {FIRST: quote(t + timedelta(seconds=1))})
+        market_desk.Desk.cache_prices(desk, {FIRST: quote(t + timedelta(seconds=1))})
         self.assertNotIn("depth", desk.prices[FIRST])
 
     def test_decision_only_proof_and_units(self):
         t = at()
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
         b = dict(book(), private=PRIVATE)
         p = packet(s, t, depth=b, note=PRIVATE)
         self.assertNotIn(PRIVATE, dump(p))
         r = p["rows"][0]
-        self.assertEqual({k: r[k] for k in depth50.UNITS}, EXPECTED)
+        self.assertEqual({k: r[k] for k in order_book.UNITS}, EXPECTED)
         self.assertFalse({"bids", "asks", "depth"} & r.keys())
-        self.assertFalse(set(depth50.UNITS) & pilot50.fact(quote(t, depth=b)).keys())
-        stale = pilot50.decision_message(s, {FIRST: quote(t - timedelta(seconds=31), depth=b)}, t, {})
-        self.assertTrue(set(depth50.UNITS).isdisjoint(stale["rows"][0]))
+        self.assertFalse(set(order_book.UNITS) & decision_inputs.fact(quote(t, depth=b)).keys())
+        stale = decision_inputs.decision_message(s, {FIRST: quote(t - timedelta(seconds=31), depth=b)}, t, {})
+        self.assertTrue(set(order_book.UNITS).isdisjoint(stale["rows"][0]))
 
         def read(keys, why, data=p):
             msg = decision()
@@ -171,22 +168,22 @@ class Levels(unittest.TestCase):
 
     def test_keep_all_positions_by_dropping_depth_as_one_group(self):
         pdata = dict(rows=[dict(padding="0" * 65475, **EXPECTED)])
-        out = pilot50._fit(pdata)
-        self.assertEqual(set(out["omitted"]), set(depth50.UNITS))
+        out = decision_inputs._fit(pdata)
+        self.assertEqual(set(out["omitted"]), set(order_book.UNITS))
         self.assertEqual(set(out["rows"][0]), {"padding"})
 
     def test_book_does_not_drive_or_block_fill(self):
         t = at()
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
         s["serial"] = 1
         accept(s, t, data=packet(s, t, depth=book()))
         later = t + timedelta(seconds=5)
         without = deepcopy(s)
         self.assertFalse(s["book"]["trades"])
-        paper50.mark(without, later, [quote(later)])
+        cloud_engine.mark(without, later, [quote(later)])
         thin = book()
         for ask in thin["asks"]:
             ask["qty"] = 10
-        paper50.mark(s, later, [quote(later, depth=thin)])
+        cloud_engine.mark(s, later, [quote(later, depth=thin)])
         self.assertEqual(s["book"]["trades"], without["book"]["trades"])
         self.assertGreater(s["book"]["trades"][0]["qty"], 50)

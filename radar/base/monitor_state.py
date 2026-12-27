@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from radar.base import channels as ch
-from radar.base import host as host45
+from radar.base import host
 
 CONFIG = ".focus34.json"
 HEART = ".heartbeat34.json"
-LOCK = host45.MONITOR_LOCK
+LOCK = host.MONITOR_LOCK
 DEFAULT = dict(
     enabled=False,
     background=False,
@@ -41,7 +41,7 @@ def seconds(t, then):
 def read(home, live, t):
     cfg = {**DEFAULT, **(ch.read(home / CONFIG, strict=True) if live else {})}
     book = ch.read(home / HEART) if live else {}
-    active = live and host45.locked(home / LOCK)
+    active = live and host.locked(home / LOCK)
     elapsed = seconds(t, book.get("beat"))
     status = (
         "示例数据"

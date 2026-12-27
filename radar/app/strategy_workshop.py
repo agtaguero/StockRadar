@@ -2,12 +2,11 @@
 
 from pathlib import Path
 
-from radar.app import routes as routes66
-from radar.backtest import event_study as study22
+from radar.app import routes
+from radar.backtest import event_study
 from radar.base.job_policy import BLOCKING
-from radar.portfolio import blind_replay as replay23
-from radar.portfolio import stress as stress24
-from radar.strategy import rules as rules21
+from radar.portfolio import blind_replay, stress
+from radar.strategy import rules
 
 JOB = "study22"
 SCREEN = "screen21"
@@ -34,19 +33,19 @@ class Workshop:
         core = b.core
         if SCREEN in b.jobs:
             raise ValueError("正在运行选股，请稍候")
-        page, task = rules21.prepare(core, x)
+        page, task = rules.prepare(core, x)
         if page is not None:
             return page
         self.screen_task = task
         path = core.home / f"{core.mode}.sqlite3"
         b.hub.run(
             SCREEN,
-            lambda token, post: rules21.compute(path, task, token, lambda text: post("progress", text)),
+            lambda token, post: rules.compute(path, task, token, lambda text: post("progress", text)),
         )
         return dict(screenPending21=True)
 
     def _options(self, op, x):
-        return dict(study22.options(self.b.core), busy=JOB in self.b.jobs, progress=self.progress)
+        return dict(event_study.options(self.b.core), busy=JOB in self.b.jobs, progress=self.progress)
 
     def _stop(self, op, x):
         jobs = self.b.jobs
@@ -55,20 +54,20 @@ class Workshop:
         return dict(jobs=list(jobs))
 
     def _report(self, op, x):
-        return self.b.core.db.read(study22.report, x.get("id"))
+        return self.b.core.db.read(event_study.report, x.get("id"))
 
     def _run(self, op, x):
         b = self.b
         core = b.core
         if (BLOCKING | {"backtest16", "detail"}).intersection(b.jobs) or b.services.scanner_active():
             raise ValueError("行情更新或研究任务正在进行，请完成后再检验")
-        params = study22.prepare(core, x)
+        params = event_study.prepare(core, x)
         path = core.home / f"{core.mode}.sqlite3"
         self.params = params
         self.progress = "正在读取已确认日线"
         return b.hub.run(
             JOB,
-            lambda cancel, post: study22.compute(
+            lambda cancel, post: event_study.compute(
                 path, params, cancel, lambda message: post("progress", message)
             ),
         )
@@ -90,7 +89,7 @@ class Workshop:
             b.services.record_error(data)
         else:
             try:
-                result = rules21.finish(b.core, task, data)
+                result = rules.finish(b.core, task, data)
             except Exception as exc:
                 result = dict(error=str(exc))
         b.send(screenResult21=result, jobs=list(b.jobs))
@@ -114,7 +113,7 @@ class Workshop:
             b.services.record_error(data)
         else:
             try:
-                result["studyId22"] = b.core.db.run(study22.save, params, data)
+                result["studyId22"] = b.core.db.run(event_study.save, params, data)
             except Exception as exc:
                 result["studyError22"] = f"报告未保存 · {exc}"
                 b.services.record_error(exc)
@@ -127,16 +126,16 @@ class Workshop:
         dest = Path(path)
         if dest.resolve().is_relative_to(core.home.resolve()) or dest.suffix.lower() != ".csv":
             raise ValueError("请在应用数据目录以外选择 CSV 文件")
-        core.db.read(study22.export_csv, x.get("id"), path)
+        core.db.read(event_study.export_csv, x.get("id"), path)
         return dict(message="已导出历史信号与各期涨跌明细")
 
 
 # screen21 can use a cached page or start a cancellable screen of the requested pool.
-REQUESTS = routes66.build(
+REQUESTS = routes.build(
     ((SCREEN,), Workshop._screen),
-    (rules21.OPERATIONS - {SCREEN}, routes66.core_request(rules21)),
-    (replay23.OPERATIONS, routes66.core_request(replay23)),
-    (stress24.OPERATIONS, routes66.core_request(stress24)),
+    (rules.OPERATIONS - {SCREEN}, routes.core_request(rules)),
+    (blind_replay.OPERATIONS, routes.core_request(blind_replay)),
+    (stress.OPERATIONS, routes.core_request(stress)),
     ((JOB,), Workshop._options),
     (("stopStudy22",), Workshop._stop),
     (("reportStudy22",), Workshop._report),

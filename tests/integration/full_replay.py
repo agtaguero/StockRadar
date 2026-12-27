@@ -18,8 +18,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from radar.app import core
-from radar.market import demo
-from radar.market import market_scan as scanner
+from radar.market import demo, market_scan
 from radar.market import quotes as feeds
 
 DAY = demo.AS_OF[:10]
@@ -113,28 +112,28 @@ def run_phase(home, phase):
         before = app.db.history_info()
         assert len(before) == {"pause": 0, "resume": PAUSE_AT, "rescan": len(CODES)}[phase]
         assert (
-            scanner.summary(path)["status"]
+            market_scan.summary(path)["status"]
             == {
                 "pause": "idle",
                 "resume": "paused",
                 "rescan": "complete",
             }[phase]
         )
-        assert scanner.completed_codes(path) == before.keys()
+        assert market_scan.completed_codes(path) == before.keys()
         old_report = app.last_report()
         old_records = app.db.snapshot()["records"]
         assert bool(old_report) == bool(old_records) == rescan
         scan_start = perf_counter()
         with (
             patch.object(core, "now", lambda: CLOCK),
-            patch.object(scanner, "now", lambda: CLOCK),
-            patch.object(scanner, "_INTERVAL", 0),
+            patch.object(market_scan, "now", lambda: CLOCK),
+            patch.object(market_scan, "_INTERVAL", 0),
             patch.object(feeds, "urlopen", side_effect=AssertionError("Network access")) as http,
             patch.object(feeds, "iter_market", replay.iter_market),
             patch.object(feeds, "fetch_quotes", replay.fetch_quotes),
             patch.object(feeds, "fetch_history", replay.fetch_history),
         ):
-            summary = scanner.run(
+            summary = market_scan.run(
                 path,
                 config=app.config,
                 excluded=set(),
@@ -149,14 +148,14 @@ def run_phase(home, phase):
             assert summary["status"] == ("paused" if pause else "complete"), summary
             assert summary["date"] == DAY and summary["total"] == len(CODES)
             assert summary["done"] == summary["scored"] == (PAUSE_AT if pause else len(CODES))
-            done = scanner.completed_codes(path)
+            done = market_scan.completed_codes(path)
             assert len(done) == summary["done"] and done <= set(CODES)
             expected = Counter(done if rescan else done - before.keys())
             assert commits == replay.quotes == expected
             assert replay.listings == (0 if phase == "resume" else 1)
             assert replay.histories == (Counter() if rescan else expected)
             publish_start = perf_counter()
-            published = app.publish(summary, done, universe=scanner.universe(path), blocked=set())
+            published = app.publish(summary, done, universe=market_scan.universe(path), blocked=set())
             state_start = perf_counter()
             assert published == (not pause)
             state = app.state()

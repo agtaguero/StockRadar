@@ -12,11 +12,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.app import monitor_desk as focus34
+from radar.app import monitor_desk
 from radar.app.core import Core
 from radar.base import channels as ch
-from radar.base import error_log as errorlog
-from radar.base import monitor_state
+from radar.base import error_log, monitor_state
 from radar.market import store
 from radar.workers import monitor_worker as w
 from tests.support.file_permissions45 import assert_private
@@ -100,11 +99,11 @@ class Adaptive(unittest.TestCase):
 
     def test_parse(self):
         self.assertEqual(
-            focus34.parse(dict(interval=5, codes=C + "，000001 " + C), True)["codes"], [C, "000001"]
+            monitor_desk.parse(dict(interval=5, codes=C + "，000001 " + C), True)["codes"], [C, "000001"]
         )
         for x in [dict(interval=1), dict(interval=5, codes="abc"), dict(interval=5, background=True)]:
             with self.assertRaises(ValueError):
-                focus34.parse(x, False)
+                monitor_desk.parse(x, False)
 
 
 class Standalone(unittest.TestCase):
@@ -116,7 +115,7 @@ class Standalone(unittest.TestCase):
         self.c = Core(self.home)
         self.addCleanup(lambda: self.c.db.close())
         self.db = self.c.db.connection
-        self.desk = focus34.Desk(SimpleNamespace(core=self.c, jobs={}))
+        self.desk = monitor_desk.Desk(SimpleNamespace(core=self.c, jobs={}))
 
     def test_atomic_rule_and_delivery(self):
         self.c.db.rule(C, "above", 9.5, 1)
@@ -133,7 +132,7 @@ class Standalone(unittest.TestCase):
             w.process(self.db, dict(codes=[C]), [quote(61)], "", p, T + timedelta(seconds=61))
             w.process(self.db, dict(codes=[C]), [quote(61)], "", p, T + timedelta(seconds=61))
             fail.assert_called_once()
-        self.assertIn("未送达", focus34.summary(self.c)["logs"][0]["message"])
+        self.assertIn("未送达", monitor_desk.summary(self.c)["logs"][0]["message"])
 
     def test_parallel_cursor(self):
         self.c.db.rule(C, "above", 9.5, 1)
@@ -155,11 +154,11 @@ class Standalone(unittest.TestCase):
         with self.assertRaises(ValueError):
             ch.set_channel(self.home, phone, 0)
         ch.set_channel(self.home, dict(phone, consent=True), 12)
-        self.assertNotIn(secret, json.dumps(focus34.summary(self.c)))
+        self.assertNotIn(secret, json.dumps(monitor_desk.summary(self.c)))
         path = self.home / ch.PRIVATE
         assert_private(self, path)
         self.assertNotIn(secret, "".join(self.db.iterdump()))
-        if ch.host45.WINDOWS:
+        if ch.host.WINDOWS:
             with patch("radar.base.windows.owned", return_value=False), self.assertRaises(ValueError):
                 ch.public(self.home)
         else:
@@ -208,15 +207,15 @@ class Standalone(unittest.TestCase):
                 raise busy
             return os.replace(source, dest)
 
-        with patch.object(ch.host45, "WINDOWS", True), patch.object(ch.time, "sleep"):
-            with patch.object(ch.host45, "replace", side_effect=transient):
+        with patch.object(ch.host, "WINDOWS", True), patch.object(ch.time, "sleep"):
+            with patch.object(ch.host, "replace", side_effect=transient):
                 ch.write(path, dict(pid=2))
             self.assertEqual(attempts, [attempts[0]] * 2)
-            with patch.object(ch.host45, "replace", side_effect=busy) as rename:
+            with patch.object(ch.host, "replace", side_effect=busy) as rename:
                 with self.assertRaises(PermissionError):
                     ch.write(path, dict(pid=3))
                 self.assertEqual(rename.call_count, 4)
-            with patch.object(ch.host45, "replace", side_effect=PermissionError) as rename:
+            with patch.object(ch.host, "replace", side_effect=PermissionError) as rename:
                 with self.assertRaises(PermissionError):
                     ch.write(path, dict(pid=4))
                 rename.assert_called_once()
@@ -236,14 +235,14 @@ class Standalone(unittest.TestCase):
                         break
                     time.sleep(0.05)
                 self.assertEqual(
-                    ch.read(self.home / w.HEART).get("pid"), child.pid, errorlog.recent(self.home, 2)
+                    ch.read(self.home / w.HEART).get("pid"), child.pid, error_log.recent(self.home, 2)
                 )
                 self.assertTrue(w.running(self.home))
                 self.assertIsNone(w.start(self.home))
                 self.assertIn("等待添加", ch.read(self.home / w.HEART)["status"])
             finally:
                 ch.write(self.home / w.CONFIG, dict(cfg, enabled=False))
-                self.assertEqual(child.wait(timeout=5), 0, errorlog.recent(self.home, 2))
+                self.assertEqual(child.wait(timeout=5), 0, error_log.recent(self.home, 2))
             self.assertFalse(w.running(self.home))
 
     def test_scope_isolation(self):

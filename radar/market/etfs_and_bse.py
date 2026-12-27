@@ -8,8 +8,7 @@ from random import Random
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import demo, quote_decoders
-from radar.market import feed_policy as sources17
+from radar.market import demo, feed_policy, quote_decoders
 from radar.market import quotes as feeds
 
 JOB = "assetQuote25"
@@ -205,7 +204,7 @@ def _history(full, provider):
             raw = json.loads(feeds.get_text(url))
         return feeds.daily_bars(raw, provider)[-LIMIT:]
 
-    return sources17.observe(provider, "日线", load)
+    return feed_policy.observe(provider, "日线", load)
 
 
 def _fetch(codes, focus, token, post):
@@ -214,7 +213,7 @@ def _fetch(codes, focus, token, post):
         missing = [symbol(c) for c in codes if c not in quotes]
         if token.is_set() or not missing:
             break
-        name = sources17.NAMES[provider]
+        name = feed_policy.NAMES[provider]
         post("progress", f"{name} · 正在核对 {len(missing)} 只报价")
         try:
             batch = feeds.quote_page(missing, provider)
@@ -232,7 +231,7 @@ def _fetch(codes, focus, token, post):
         for provider in (0, 1):
             if token.is_set():
                 return {}
-            name = sources17.NAMES[provider]
+            name = feed_policy.NAMES[provider]
             post("progress", f"{name} · 正在读取 {focus} 不复权日线")
             try:
                 raw = _history(symbol(focus), provider)

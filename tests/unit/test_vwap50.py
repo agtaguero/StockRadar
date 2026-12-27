@@ -3,14 +3,9 @@
 import unittest
 from datetime import timedelta
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import fact_checks as proof50
-from radar.backtest import five_sessions as session47
-from radar.market import quote_decoders
-from radar.market import snapshots as market50
-from radar.market import volume_units as volume50
+from radar.ai import cloud_engine, decision_inputs, decision_protocol, fact_checks
+from radar.backtest import five_sessions
+from radar.market import quote_decoders, snapshots, volume_units
 from tests.unit.test_cloud50 import FIRST, accept, at, decision, quote
 from tests.unit.test_tradeunits50 import tencent
 
@@ -19,19 +14,19 @@ class QuoteMeans(unittest.TestCase):
     def setUp(self):
         self.t = at()
         self.q = quote(self.t, price=10.20, amount=15_000_000.05)
-        self.s = paper50.new({}, {}, self.t)
+        self.s = cloud_engine.new({}, {}, self.t)
 
     def packet(self, **changes):
-        return pilot50.decision_message(self.s, {FIRST: dict(self.q, **changes)}, self.t, {})
+        return decision_inputs.decision_message(self.s, {FIRST: dict(self.q, **changes)}, self.t, {})
 
     def order(self, why, basis=("vwap", "vwapGapPct")):
         order = dict(decision()["orders"][0], basis=list(basis), why=why)
-        return decision_protocol.parse(market50.dump(decision(orders=[order])), "decide", self.packet())["orders"][
+        return decision_protocol.parse(snapshots.dump(decision(orders=[order])), "decide", self.packet())["orders"][
             0
         ]
 
     def test_input_model_and_dated_evidence_agree(self):
-        fields = volume50.average(self.q)
+        fields = volume_units.average(self.q)
         self.assertEqual(fields, dict(vwap=10.0, vwapGapPct=2.0))
         packet = self.packet()
         actual = packet["rows"][0]
@@ -67,7 +62,7 @@ class QuoteMeans(unittest.TestCase):
         row = self.packet()["rows"][0]
         for missing in ("price", "amountYi", "vwap", "volumeShares"):
             partial = {k: v for k, v in row.items() if k != missing}
-            fact = proof50.describe(
+            fact = fact_checks.describe(
                 "vwapGapPct", "偏离", partial, {FIRST: partial}, "decide", self.t.date().isoformat()
             )
             self.assertNotIn("reference", fact)
@@ -75,7 +70,7 @@ class QuoteMeans(unittest.TestCase):
 
     def test_no_average_for_invalid_tiny_or_rounded_inputs(self):
         for changes in (
-            dict(code=market50.INDEX),
+            dict(code=snapshots.INDEX),
             dict(price=None),
             dict(volume=0),
             dict(amount=None),
@@ -93,28 +88,28 @@ class QuoteMeans(unittest.TestCase):
             dict(vwap=10, priceConflict=True),
         ):
             with self.subTest(changes=changes):
-                self.assertFalse(volume50.average(dict(self.q, **changes)))
+                self.assertFalse(volume_units.average(dict(self.q, **changes)))
         self.assertEqual(
-            volume50.average(dict(self.q, low=10, high=10, price=10, amount=15_000_001))["vwap"], 10
+            volume_units.average(dict(self.q, low=10, high=10, price=10, amount=15_000_001))["vwap"], 10
         )
         packet = self.packet(roundedAmount=True)
         self.assertFalse({"vwap", "vwapGapPct", "volumeShares"} & packet["rows"][0].keys())
         raw = tencent("sh688001", self.t).replace("10/20135/201350", "")
         result = quote_decoders.parse_quotes(raw, ["sh688001"], 0)["sh688001"]
         self.assertTrue(result["roundedAmount"])
-        self.assertFalse(volume50.average(result))
+        self.assertFalse(volume_units.average(result))
 
     def test_both_possible_factor_errors_exclude_quotes_and_can_never_fill(self):
         for volume in (15000, 150_000_000):
             q = dict(self.q, volume=volume)
-            self.assertTrue(volume50.unit_conflict(q))
-            self.assertIn("单位冲突", session47._check(q, self.t, False, "live"))
-        self.assertFalse(volume50.unit_conflict(self.q))
+            self.assertTrue(volume_units.unit_conflict(q))
+            self.assertIn("单位冲突", five_sessions._check(q, self.t, False, "live"))
+        self.assertFalse(volume_units.unit_conflict(self.q))
         self.s["serial"] = 1
         accept(self.s, self.t, data=self.packet())
         later = self.t + timedelta(seconds=5)
-        bad = dict(self.q, volume=150_000_000, time=market50.stamp(later))
-        paper50.mark(self.s, later, [bad])
+        bad = dict(self.q, volume=150_000_000, time=snapshots.stamp(later))
+        cloud_engine.mark(self.s, later, [bad])
         self.assertFalse(self.s["pending"] or self.s["book"]["trades"])
         self.assertEqual(self.s["today"]["rejected"], 1)
 
@@ -122,9 +117,9 @@ class QuoteMeans(unittest.TestCase):
         codes = [str(i) for i in range(600000, 600082)]
         rows = {c: dict(self.q, code=c, name="测试参数" * 3) for c in codes}
         extras = {
-            c: {k: 123456789123.321 for k in pilot50.EXTRA}
+            c: {k: 123456789123.321 for k in decision_inputs.EXTRA}
             | dict(
-                seriesDay=market50.asof(self.t),
+                seriesDay=snapshots.asof(self.t),
                 seriesClose=10,
                 reportDay="2026-09-30",
                 reportPublished="2026-11-01",
@@ -132,8 +127,8 @@ class QuoteMeans(unittest.TestCase):
             )
             for c in codes
         }
-        msg = pilot50.decision_message(self.s, rows, self.t, extras)
-        self.assertLessEqual(len(market50.dump(msg)), 65536)
+        msg = decision_inputs.decision_message(self.s, rows, self.t, extras)
+        self.assertLessEqual(len(snapshots.dump(msg)), 65536)
         self.assertEqual([r["code"] for r in msg["rows"]], codes)
         keys = {"volumeShares", "vwap", "vwapGapPct"}
         self.assertEqual(keys.intersection(msg.get("omitted", [])), keys)

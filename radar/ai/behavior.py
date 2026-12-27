@@ -4,21 +4,13 @@ from collections import Counter, defaultdict
 from datetime import date
 from types import SimpleNamespace
 
-from radar.ai import audit as audit50
-from radar.ai import historical_trials as experiment55
-from radar.ai import quant_controller as quant47
-from radar.backtest import daily_account as paper16
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import portfolio_book as book54
-from radar.backtest import run_history as log54
-from radar.backtest import walk_forward as learning57
-from radar.base import database as sql41
+from radar.ai import audit, historical_trials, quant_controller
+from radar.backtest import daily_account, execution_ledger, portfolio_book, run_history, walk_forward
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.data_access import ReadAccess
-from radar.market import dataset as point52
-from radar.market import inputs as research50
-from radar.portfolio import attribution as attribution20
-from radar.portfolio import execution_review as profile40
+from radar.market import dataset, inputs
+from radar.portfolio import attribution, execution_review
 
 SOURCES = {
     "personal": "已确认交割单",
@@ -61,12 +53,12 @@ def menu(db, mode):
     ]:
         for i, first, last in db.execute(q):
             add(k, i, f"#{i} · {first} 至 {last}")
-    for v in log54.recent(db):
+    for v in run_history.recent(db):
         add("custom", v["id"], f"#{v['id']} · {v['name']} · {v['last']}")
-    for v in experiment55.recent(db, 200):
+    for v in historical_trials.recent(db, 200):
         if v["state"] == "done":
             add("history", v["id"], f"#{v['id']} · {v['name']} · {v['first']}")
-    for v in learning57.recent(db):
+    for v in walk_forward.recent(db):
         add("learning", v["id"], f"#{v['id']} · {v['style']} · {v['last']}")
     return dict(labels=SOURCES, routes=ROUTES, choices=choices, mode=mode)
 
@@ -195,7 +187,7 @@ class Analysis:
             sells=sum(r["side"] == "sell" for r in events),
             total=round(volume, 2),
             fees=round(fees, 2),
-            feePct=book54.percent(fees, volume),
+            feePct=portfolio_book.percent(fees, volume),
             slippage=self.slip,
             unknownFees=self.unknown,
             open=self.open,
@@ -221,19 +213,19 @@ class Analysis:
 
 def _personal(a, db, mode, token):
     desk = SimpleNamespace(mode=mode, db=ReadAccess(db), q={})
-    data = profile40.request(desk, "profile40", {}, token=token)
+    data = execution_review.request(desk, "profile40", {}, token=token)
     info = data["summary"]
     a.plan = {k: info[k] for k in ("planned", "deviations", "paired", "difference")}
     a.open = info["count"] - info["closed"]
     for r in data["rows"]:
-        point52.check(token)
+        dataset.check(token)
         actions = r["actions"]
         for t in actions:
             a.trade(t["code"], t["date"], t["side"], t["gross"] / 100, t["fee"] / 100)
             if t["side"] in ("buy", "sell"):
                 a.unknown += int(t["unknown"])
         issues = {v["key"] for v in r["evidence"]}
-        a.tags.update(profile40.LABELS[k] for k in sorted(issues))
+        a.tags.update(execution_review.LABELS[k] for k in sorted(issues))
         eligible = (
             r["closed"]
             and [v["side"] for v in actions] == ["buy", "sell"]
@@ -244,7 +236,7 @@ def _personal(a, db, mode, token):
             r["start"],
             r["finish"],
             r["pnl"] if r["closed"] else None,
-            state="、".join(profile40.LABELS[k] for k in sorted(issues))
+            state="、".join(execution_review.LABELS[k] for k in sorted(issues))
             or ("已核对事前计划" if r["plan"] else "没有事前计划"),
             independent=eligible,
         )
@@ -262,8 +254,8 @@ def _personal(a, db, mode, token):
 
 
 def _diary(a, db, mode, key):
-    account = paper16._account(db, mode, key) if key else None
-    rows = attribution20.paper(db, mode, account) if account else attribution20.manual(db, mode)
+    account = daily_account._account(db, mode, key) if key else None
+    rows = attribution.paper(db, mode, account) if account else attribution.manual(db, mode)
     counts = Counter()
     balance = Counter()
     for r in rows:
@@ -310,9 +302,9 @@ def _diary(a, db, mode, key):
 
 def _live(a, db, key):
     online = a.source == "cloud"
-    s = audit50.read(db, key) if online else quant47._read(db, key)
+    s = audit.read(db, key) if online else quant_controller._read(db, key)
     b = s["book" if online else "ai"]
-    info = ledger47.summary(b, s["config"]["capital"] * 100)
+    info = execution_ledger.summary(b, s["config"]["capital"] * 100)
     a.ending = info["equity"] / 100
     a.slip = info["slippage"] / 100
     a.open = len(b["holdings"])
@@ -391,7 +383,7 @@ def analyze(db, mode, x, token=None):
         or (key == 0) != (source in ("personal", "manual"))
     ):
         raise ValueError("请选择有效的独立账本")
-    point52.check(token)
+    dataset.check(token)
     a = Analysis(source)
     if source == "personal":
         _personal(a, db, mode, token)
@@ -400,22 +392,22 @@ def analyze(db, mode, x, token=None):
     elif source in ("cloud", "local"):
         _live(a, db, key)
     elif source == "history":
-        saved = experiment55.archived(db, key)
+        saved = historical_trials.archived(db, key)
         if saved["state"] != "done":
             raise ValueError("未完成的实验不能作为完整记录")
         _ledger(a, saved["ledger"])
     elif source == "learning":
-        saved = learning57.restore(db, key)
+        saved = walk_forward.restore(db, key)
         _ledger(a, saved["_books"][saved["params"]["style"]])
     else:
-        _ledger(a, log54.load(db, key))
-    point52.check(token)
+        _ledger(a, run_history.load(db, key))
+    dataset.check(token)
     return dict(a.result(), id=key, mode=mode)
 
 
 def worker(path, mode, x, token):
-    with research50.read(path) as db:
-        db.row_factory = sql41.Row
+    with inputs.read(path) as db:
+        db.row_factory = database.Row
         db.execute("BEGIN")
         try:
             return analyze(db, mode, x, token)

@@ -4,15 +4,11 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import fmean
 
-from radar.backtest import daily_portfolio as portfolio16
+from radar.backtest import daily_portfolio
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.market import sector_rotation as sectors
-from radar.market import security_status as facts41
+from radar.market import demo, execution, sector_rotation, security_status
 from radar.market.bar_inputs import signal_bar
-from radar.portfolio import account as account37
-from radar.portfolio import cash_ledger as ledger37
+from radar.portfolio import account, cash_ledger
 
 OPERATIONS = {"profile40"}
 LABELS = {
@@ -54,7 +50,7 @@ def _label(n):
 
 def split(rows):
     """Only a complete liquidation closes a round. Do not assign post-sale dividends by guesswork."""
-    state = ledger37.validate(rows)
+    state = cash_ledger.validate(rows)
     live = {}
     rounds = []
     unassigned = 0
@@ -85,7 +81,7 @@ def exit_path(code, plan, first, series, end, mode="all"):
         if not b or not b.get("volume"):
             return dict(state="缺少日线", why=day + " 无有效行情", trigger=trigger_day, skipped=skipped)
         if trigger:
-            order = execution16.match(
+            order = execution.match(
                 code, "sell", day, b, series.get(prev(day)), qty=1000, available=1000
             )
             if order["ok"]:
@@ -127,7 +123,7 @@ def scenario(code, items, plan, series, end):
     qty = sum(r["qty"] for r in held)
     cost = sum(r["gross"] + r["fee"] for r in held)
     d = path["exit"]
-    fill = execution16.match(
+    fill = execution.match(
         code,
         "sell",
         d,
@@ -165,7 +161,7 @@ def analyze(items, series, index, industry, end):
     pnl = round(sum(r["pnl"] for r in items), 2)
     paid = sum(r["gross"] + r["fee"] for r in entry) / 100
     avg = sum(r["gross"] for r in out) / sum(r["qty"] for r in out) / 100 if out else None
-    regime = portfolio16._regime(index, prev(start))
+    regime = daily_portfolio._regime(index, prev(start))
     evidence = []
     notes = []
 
@@ -271,7 +267,7 @@ def overtrade(rounds):
     streak = 0
     last = None
     recent = []
-    for row, closed, i in sorted(sequence, key=lambda x: ledger37.sort_key(x[0])):
+    for row, closed, i in sorted(sequence, key=lambda x: cash_ledger.sort_key(x[0])):
         if closed:
             if rounds[i]["pnl"] < 0:
                 streak += 1
@@ -362,9 +358,9 @@ def request(c, op, x, token=None):
 
 
 def _review(db, c, token):
-    raw = account37.entries(db)
+    raw = account.entries(db)
     rounds, extra = split(raw)
-    after = account37.clock(c)
+    after = account.clock(c)
     end = (
         str(after.date())
         if after.hour >= 15 and trading.is_session(after.date())
@@ -380,23 +376,23 @@ def _review(db, c, token):
         if token is not None and token.is_set():
             raise InterruptedError("已停止核对")
         stock = series(db, c.mode, code, prev(first), end)
-        facts = facts41.records(db, c.mode, code, after.isoformat(" "), execution=True)
+        facts = security_status.records(db, c.mode, code, after.isoformat(" "), execution=True)
         for rows in groups:
             entry = rows[0]
             at = entry["date"] + " " + entry["time"]
-            prior = facts41.active(facts, entry["date"], at).get("industry")
+            prior = security_status.active(facts, entry["date"], at).get("industry")
             industry = (
                 prior["value"]
                 if prior
-                else sectors.classify(code, "", c.q.get(code, {}).get("sector", ""))[0] + "（当前）"
+                else sector_rotation.classify(code, "", c.q.get(code, {}).get("sector", ""))[0] + "（当前）"
             )
             items.append(analyze(rows, stock, index, industry, end))
-    items.sort(key=lambda r: ledger37.sort_key(r["actions"][-1]))
+    items.sort(key=lambda r: cash_ledger.sort_key(r["actions"][-1]))
     return dict(
         **build(items),
         extra=extra,
         demo=c.mode == "demo",
         today=end,
         labels=LABELS,
-        types=account37.fmt.SIDES,
+        types=account.fmt.SIDES,
     )

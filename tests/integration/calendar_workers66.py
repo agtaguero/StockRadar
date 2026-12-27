@@ -8,9 +8,8 @@ from unittest.mock import patch
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import calendar_updates as calendar17
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.market import calendar_updates
+from radar.workers import collector, monitor_worker
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 
@@ -20,7 +19,7 @@ def reader(home, kind, pipe):
         patch.object(trading, "BUILTIN_END", 2025),
         patch.object(trading, "_RANGES", {y: trading._RANGES[y] for y in (2024, 2025)}),
     ):
-        observer = calendar17.Watcher(home)
+        observer = calendar_updates.Watcher(home)
         # Prime separate process caches before the first file exists.
         t = datetime(2026, 2, 23, 10)
         pipe.send(str(trading.previous_session(t.date())))
@@ -29,9 +28,9 @@ def reader(home, kind, pipe):
                 changed = not observer.current()
                 reloaded = observer.refresh()
                 active = (
-                    bool(sentinel34.interval(t, 5, 0))
+                    bool(monitor_worker.interval(t, 5, 0))
                     if kind == "monitor"
-                    else bool(collector41.target(collector41.DEFAULT, t.replace(hour=18)))
+                    else bool(collector.target(collector.DEFAULT, t.replace(hour=18)))
                 )
                 pipe.send(
                     (
@@ -59,8 +58,8 @@ def check(home):
             assert actual == expected, (kind, expected, actual)
 
     def stage(rows, permit):
-        _, draft = calendar17.draft(home, dict(year=2026, periods=rows, workers=permit))
-        calendar17.apply_draft(home, draft)
+        _, draft = calendar_updates.draft(home, dict(year=2026, periods=rows, workers=permit))
+        calendar_updates.apply_draft(home, draft)
 
     try:
         for kind in ("monitor", "archive"):
@@ -84,10 +83,10 @@ def check(home):
             compare((True, True, False, True, True, "2026-02-13"))
             stage(rows, False)
             compare((True, True, False, True, False, "2026-02-13"))
-            with patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]):
-                assert "替换" in calendar17.update(home)
+            with patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]):
+                assert "替换" in calendar_updates.update(home)
             compare((True, True, True, False, False, "2026-02-13"))
-            calendar17._cache(home, 2026).write_text("{}")
+            calendar_updates._cache(home, 2026).write_text("{}")
             compare((True, True, False, True, False, "2026-02-20"))
     finally:
         for _, p, pipe in workers:

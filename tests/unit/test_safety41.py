@@ -11,7 +11,7 @@ from unittest.mock import patch
 from radar.app import core
 from radar.app import diagnostics as s
 from radar.market import maintenance
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import workspace
 from tests.support.file_permissions45 import assert_private
 
 
@@ -21,7 +21,7 @@ def manifest(**kwargs):
     ).encode()
 
 
-@patch.object(s.host45, "WINDOWS", False)  # These fixtures model legacy Linux releases.
+@patch.object(s.host, "WINDOWS", False)  # These fixtures model legacy Linux releases.
 class Update(unittest.TestCase):
     def test_version_order(self):
         with patch.object(s, "VERSION", "4.9.0"):
@@ -143,15 +143,15 @@ class LocalHealth(unittest.TestCase):
             finder="j",
             prioritize=True,
         )
-        cockpit35.save(db, data)
-        self.assertEqual(cockpit35.preferences(db)["quick"], data["quick"])
+        workspace.save(db, data)
+        self.assertEqual(workspace.preferences(db)["quick"], data["quick"])
         self.c.switch("live")
-        self.assertEqual(cockpit35.preferences(self.c.db.connection)["nav"], "daily")
+        self.assertEqual(workspace.preferences(self.c.db.connection)["nav"], "daily")
         self.c.switch("demo")
         self.assertEqual(self.c.state()["preferences35"]["finder"], "j")
         for args in (dict(quick=["missing"]), dict(finder="foo"), dict(nav=False)):
             with self.assertRaises(ValueError):
-                cockpit35.save(self.c.db.connection, args)
+                workspace.save(self.c.db.connection, args)
         self.assertEqual(s.timeout(self.home), 15)
         s.idle(self.home, 30)
         self.assertEqual(s.timeout(self.home), 30)

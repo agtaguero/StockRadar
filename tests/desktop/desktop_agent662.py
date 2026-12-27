@@ -3,8 +3,8 @@
 from threading import Event
 from unittest.mock import patch
 
-from radar.ai import agent as agent662
-from radar.ai import providers as model29
+from radar.ai import agent as research_agent
+from radar.ai import providers
 from tests.support.desktop_kit import offline_libraries, run
 from tests.support.planfixture662 import MODEL, Routes, connected, http, stream
 from tests.unit.test_tools662 import STRATEGY, SYMBOLS, conclusion, raw
@@ -136,8 +136,8 @@ if __name__ == "__main__":
     ]
 
     def configure(win):
-        desk = win.bridge.plus.desks[model29]
-        agent = win.bridge.plus.desks[agent662]
+        desk = win.bridge.plus.desks[providers]
+        agent = win.bridge.plus.desks[research_agent]
         desks.append(agent)
         control = agent.control
 
@@ -168,7 +168,7 @@ if __name__ == "__main__":
             # Resume may already have cleared the worker's current pause flag.
             assert pause_observed.wait(9)
         if index >= 4:
-            token = desks[0].b.jobs.get(agent662.JOB)
+            token = desks[0].b.jobs.get(research_agent.JOB)
             if token:
                 token.wait(3)
         return http(stream(messages[index % 4]))

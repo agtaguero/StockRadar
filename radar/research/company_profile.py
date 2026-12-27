@@ -7,26 +7,27 @@ from datetime import datetime
 from queue import SimpleQueue
 from urllib.parse import urlencode
 
-from radar.backtest import intraday_flows as liveflow50
-from radar.backtest import order_book as depth50
+from radar.backtest import intraday_flows, order_book
 from radar.base import price_rules, timing
-from radar.market import announcements as notice50
-from radar.market import articles as press50
-from radar.market import capital_flows as funds28
-from radar.market import demo, trading_events
-from radar.market import feed_policy as sources17
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import inputs as research50
+from radar.market import announcements as company_announcements
+from radar.market import (
+    articles,
+    capital_flows,
+    demo,
+    feed_policy,
+    flow_reports,
+    fundamentals,
+    inputs,
+    snapshots,
+    statements,
+    trading_events,
+    volume_units,
+    watchlist_quality,
+)
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
-from radar.market import volume_units as volume50
-from radar.market import watchlist_quality as quality30
 from radar.market.bar_inputs import valid_bar
 from radar.market.snapshots import check, stamp
-from radar.research import price_downloads as supplement50
-from radar.research import selection_evidence as evidence58
+from radar.research import price_downloads, selection_evidence
 
 SECTIONS = {
     "quote": "行情与盘口",
@@ -58,7 +59,7 @@ def _text(value, limit=200):
 
 
 def company(code):
-    c = statements28.code_of(code)
+    c = statements.code_of(code)
     fields = "SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,ORG_NAME,EM2016,PROVINCE,LISTING_DATE,FOUND_DATE,MAIN_BUSINESS,ORG_PROFILE"
     params = dict(
         reportName="RPT_F10_BASIC_ORGINFO",
@@ -69,7 +70,7 @@ def company(code):
         source="WEB",
         client="WEB",
     )
-    raw = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
+    raw = json.loads(feeds.get_text(statements.URL + urlencode(params)))
     data = (raw.get("result") or {}).get("data", [])
     if (
         not raw.get("success")
@@ -97,13 +98,13 @@ def company(code):
     )
     for k, f in (("listed", "LISTING_DATE"), ("founded", "FOUND_DATE")):
         day = _text(r.get(f), 10)
-        info[k] = day if research50._day(day) and day <= info["observed"][:10] else ""
+        info[k] = day if inputs._day(day) and day <= info["observed"][:10] else ""
     return info
 
 
 def announcements(code):
     """Read ten public headline records only. Never forward remote HTML or executable links."""
-    c = statements28.code_of(code)
+    c = statements.code_of(code)
     params = dict(sr=-1, page_size=10, page_index=1, ann_type="A", stock_list=c)
     data = json.loads(
         feeds.get_text("https://np-anotice-stock.eastmoney.com/api/security/ann?" + urlencode(params))
@@ -123,7 +124,7 @@ def announcements(code):
         if (
             not re.fullmatch(r"AN[0-9]{12,25}", ref)
             or not title
-            or not research50._day(issued)
+            or not inputs._day(issued)
             or not any(isinstance(x, dict) and x.get("stock_code") == c for x in r["codes"])
         ):
             continue
@@ -158,10 +159,10 @@ def _part(k, c, t, token, on_finance=None):
     if k == "quote":
         empty = {}
         rows = feeds.fetch_quotes([c], book=c, no_trades=empty)
-        q = next((q for q in rows if q["code"] == c and market50.valid(q)), None)
+        q = next((q for q in rows if q["code"] == c and snapshots.valid(q)), None)
         at = timing.now()
-        idle = market50.no_trade(empty.get(c), c, at)
-        if idle and not market50.current(q, at):
+        idle = snapshots.no_trade(empty.get(c), c, at)
+        if idle and not snapshots.current(q, at):
             return dict(noTrade=idle)
         return q
     if k == "bars":
@@ -171,11 +172,11 @@ def _part(k, c, t, token, on_finance=None):
     if k == "news":
         return announcements(c)
     if k == "press":
-        return press50.fetch(c)
+        return articles.fetch(c)
     if k == "finance":
-        return statements28.fetch(c, token, lambda *_: None, on_batch=on_finance)
+        return statements.fetch(c, token, lambda *_: None, on_batch=on_finance)
     if k in ("stock", "margin", "dragon"):
-        result, error = flowfeeds28.fetch(k, c, market50.asof(t), token, lambda *_: None)
+        result, error = flow_reports.fetch(k, c, snapshots.asof(t), token, lambda *_: None)
         if (
             not result
             and k == "stock"
@@ -183,7 +184,7 @@ def _part(k, c, t, token, on_finance=None):
             and not any(x in error for x in ("401", "403", "429"))
             and not token.wait(1.1)
         ):
-            result, error = flowfeeds28.fetch(k, c, market50.asof(t), token, lambda *_: None)
+            result, error = flow_reports.fetch(k, c, snapshots.asof(t), token, lambda *_: None)
         if not result and error:
             raise feeds.FeedError(error)
         return result
@@ -193,14 +194,14 @@ def _part(k, c, t, token, on_finance=None):
 def sections(group, t):
     # A manual in-session money check also needs an independent quote when
     # foreground polling has been disabled or this ticker has just been opened.
-    if group == "funds" and liveflow50.open_now(t):
+    if group == "funds" and intraday_flows.open_now(t):
         return ("quote", *GROUPS[group])
     return GROUPS[group]
 
 
 def download(c, t, token, post, *, group="all", parts=None, incremental=False):
     """Post data as each source finishes. Do not let a failing source suppress other sections."""
-    statements28.code_of(c)
+    statements.code_of(c)
     wanted = sections(group, t) if parts is None else parts
     # Keep all bridge messages on this one thread, including incremental financial
     # records. The final section marker must come after its last partial batch.
@@ -264,7 +265,7 @@ def _close_issue(db, code, day):
         (day, code),
     ).fetchone()
     if row:
-        source = row[1] if row[1] in (*sources17.NAMES, "本地 CSV") else "原始记录"
+        source = row[1] if row[1] in (*feed_policy.NAMES, "本地 CSV") else "原始记录"
         return f"{day} 收盘记录冲突 · 首次记录 {row[0]:.2f} 元（{source}）"
     return ""
 
@@ -272,13 +273,13 @@ def _close_issue(db, code, day):
 def _bars(core, c, rows, counts):
     t = timing.now()
     q = core.q.get(c, {})
-    if price_conflict(core.db.connection, c, q.get("time")) or not market50.current(q, t):
+    if price_conflict(core.db.connection, c, q.get("time")) or not snapshots.current(q, t):
         q = {}
     if (
         not isinstance(rows, list)
         or len(rows) > 320
         or any(
-            not valid_bar(b, c) or b.get("source") not in sources17.NAMES or b.get("adjusted")
+            not valid_bar(b, c) or b.get("source") not in feed_policy.NAMES or b.get("adjusted")
             for b in rows
         )
         or any(a["date"] >= b["date"] for a, b in zip(rows, rows[1:]))
@@ -287,9 +288,9 @@ def _bars(core, c, rows, counts):
     bars = [b for b in timing.finalize_series(rows, q, t) if b["finalized"]]
     if not bars:
         return "暂无已确认日线"
-    if not supplement50.agrees(core.db.connection, c, bars):
+    if not price_downloads.agrees(core.db.connection, c, bars):
         return "与已确认收盘有冲突，保留已有日线"
-    counts["bars"] = added = counts.get("bars", 0) + supplement50.save(core, c, bars)
+    counts["bars"] = added = counts.get("bars", 0) + price_downloads.save(core, c, bars)
     pending = (
         "，当日待确认"
         if rows[-1]["date"] == str(t.date()) and bars[-1]["date"] != rows[-1]["date"]
@@ -304,15 +305,15 @@ def save(core, c, key, data, *, counts=None):
     if key == "quote":
         if (
             data["code"] != c
-            or not market50.valid(data)
-            or data.get("source") not in sources17.NAMES
+            or not snapshots.valid(data)
+            or data.get("source") not in feed_policy.NAMES
             or data.get("adjusted")
         ):
             raise ValueError("报价或来源不符")
         t = timing.now()
         tick = data.get("time")
         if (
-            not research50._day((tick or "")[:10])
+            not inputs._day((tick or "")[:10])
             or stamp(datetime.fromisoformat(tick)) != tick
             or tick > stamp(t)
         ):
@@ -328,20 +329,20 @@ def save(core, c, key, data, *, counts=None):
     if key == "finance":
         n = counts.get("finance", 0)
         if data["rows"]:
-            n += finance28._save(db, data["rows"])
+            n += fundamentals._save(db, data["rows"])
         counts["finance"] = n
         missing = len(data["partial"])
         return f"更新 {n} 条" + (f"，{missing} 项未取全" if missing else "")
     if key in ("stock", "margin", "dragon"):
         if any(r["code"] != c or r["kind"] != key for r in data):
             raise ValueError("代码不符")
-        n = funds28._save(db, data, False)
+        n = capital_flows._save(db, data, False)
         return f"更新 {n} 条"
     if key == "press":
-        return press50.save(db, c, data)
+        return articles.save(db, c, data)
     if key in ("news", "company") and data.get("code") == c:
         if key == "news":
-            previous = market50.stored(db, f"news:{c}")
+            previous = snapshots.stored(db, f"news:{c}")
             if previous.get("time", "") > data.get("time", ""):
                 return "已有更新的公告记录"
             data = dict(
@@ -354,7 +355,7 @@ def save(core, c, key, data, *, counts=None):
             )
             if not data["rows"] and previous.get("rows"):
                 return "本次未检索到新公告，沿用已有资料"
-        market50.save(db, f"{key}:{c}", data)
+        snapshots.save(db, f"{key}:{c}", data)
         return "已更新" if key == "company" else f"近 {len(data['rows'])} 份"
     raise ValueError("资料项不匹配")
 
@@ -362,7 +363,7 @@ def save(core, c, key, data, *, counts=None):
 def _funds(core, c, day):
     result = {}
     for k in ("stock", "margin", "dragon"):
-        rows = funds28._series(core, k, c, day)
+        rows = capital_flows._series(core, k, c, day)
         result[k] = rows[:5] if k == "stock" else rows[:2]
     return result
 
@@ -370,9 +371,9 @@ def _funds(core, c, day):
 def ticker(core, c, q, t, *, name=""):
     """Refresh quote and tradability together without re-reading historical and company tables."""
     quote = {}
-    if market50.valid(q) and q.get("code") == c:
-        quote = {k: q[k] for k in (*market50.LIVE_FIELDS, "sector", "depth") if k in q}
-        quote.update(quality=timing.quality(q, t, core.mode), change=market50.pct(q))
+    if snapshots.valid(q) and q.get("code") == c:
+        quote = {k: q[k] for k in (*snapshots.LIVE_FIELDS, "sector", "depth") if k in q}
+        quote.update(quality=timing.quality(q, t, core.mode), change=snapshots.pct(q))
     flags = []
     if q.get("priceConflict") or price_conflict(core.db.connection, c, quote.get("time")):
         flags.append("同秒报价冲突，暂不采用盘口，请等下一笔报价")
@@ -386,29 +387,29 @@ def ticker(core, c, q, t, *, name=""):
     if quote.get("quality") in (timing.UNDATED, timing.STALE, None):
         flags.append("缺少当前交易时段的有效报价")
     if not flags and core.mode == "live":
-        if volume50.unit_conflict(quote):
+        if volume_units.unit_conflict(quote):
             flags.append("成交量与成交额单位冲突，均价不可用，请换源核对")
         else:
-            quote.update(volume50.average(quote))
+            quote.update(volume_units.average(quote))
     unusual = price_rules.name_warning(quote.get("name") or name or c)
     if quote.get("exRight") or unusual:
         flags.append(unusual or "除权除息")
     if core.mode != "demo":
         flags.extend(trading_events.trading_halts(core.db.connection, [c], t).values())
-    if core.mode == "live" and not flags and (book := depth50.snapshot(quote)):
+    if core.mode == "live" and not flags and (book := order_book.snapshot(quote)):
         quote["bookStats"] = book
     return dict(code=c, quote=quote, priceFlags=flags)
 
 
 def page(core, c, q, directory, *, compare=False):
-    c = statements28.code_of(c)
+    c = statements.code_of(c)
     simulate = core.mode == "demo"
     if simulate and c not in core.q:
         raise ValueError("示例库中没有这只股票")
     t = datetime.fromisoformat(demo.AS_OF) if simulate else timing.now()
-    day = market50.asof(t)
+    day = snapshots.asof(t)
     db = core.db.connection
-    meta = market50.stored(db, "company:" + c)
+    meta = snapshots.stored(db, "company:" + c)
     identity = directory.get("profiles", {}).get(c)
     listing = {}
     if not simulate and identity:
@@ -419,10 +420,10 @@ def page(core, c, q, directory, *, compare=False):
         )
         if not meta.get("full"):
             meta = listing
-    finance = finance28._view(core, c, include_peers=not compare)
-    funds = dict(stock=funds28._series(core, "stock", c, day)[:1]) if compare else _funds(core, c, day)
-    rows = research50.history(db, c, day, 61 if compare else 120)
-    tech = research50.chart_data(rows, day)
+    finance = fundamentals._view(core, c, include_peers=not compare)
+    funds = dict(stock=capital_flows._series(core, "stock", c, day)[:1]) if compare else _funds(core, c, day)
+    rows = inputs.history(db, c, day, 61 if compare else 120)
+    tech = inputs.chart_data(rows, day)
     fallback = finance["name"] or directory.get("names", {}).get(c) or c
     live = ticker(core, c, q, t, name=fallback)
     quote = live["quote"]
@@ -435,7 +436,7 @@ def page(core, c, q, directory, *, compare=False):
     if not funds.get("stock") or funds["stock"][0]["day"] != day:
         flags.append(f"缺 {day} 收盘资金记录")
     latest = finance["latest"]
-    if latest["report"].get("period", "") < quality30.report_target(t.date()) or not latest[
+    if latest["report"].get("period", "") < watchlist_quality.report_target(t.date()) or not latest[
         "report"
     ].get("notice"):
         flags.append("缺近期有披露日的财报")
@@ -445,7 +446,7 @@ def page(core, c, q, directory, *, compare=False):
         name=name,
         quote=quote,
         known=c in core.q,
-        board=market50.classify(c),
+        board=snapshots.classify(c),
         day=day,
         observed=stamp(t),
         demo=simulate,
@@ -458,7 +459,7 @@ def page(core, c, q, directory, *, compare=False):
         flags=list(dict.fromkeys(live["priceFlags"] + flags)),
         infoFlags=flags,
     )
-    figures = statements28.supplement(latest["report"])
+    figures = statements.supplement(latest["report"])
     if compare:
         # A cross-stock table needs neither full announcement text nor a per-stock peer scan.
         quote.pop("depth", None)
@@ -490,9 +491,9 @@ def page(core, c, q, directory, *, compare=False):
             peers=finance["peers"],
             historical=finance["historical"],
         ),
-        news=notice50.display(market50.stored(db, "news:" + c), c, t),
-        press={} if simulate else press50.view(db, c, t),
+        news=company_announcements.display(snapshots.stored(db, "news:" + c), c, t),
+        press={} if simulate else articles.view(db, c, t),
         localFacts=local_facts,
     )
-    result["evidence58"] = evidence58.profile(result, t)
+    result["evidence58"] = selection_evidence.profile(result, t)
     return result

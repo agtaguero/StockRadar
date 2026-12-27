@@ -12,9 +12,8 @@ import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import transport as transport29
-from radar.base import host as host45
+from radar.ai import chatgpt_responses, transport
+from radar.base import host as system_host
 
 DYNAMIC = "dynamic_agent_client"
 SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
@@ -52,18 +51,18 @@ class Device:
         if self.data is not None:
             return self.data
         try:
-            host45.owned(self.path.parent, directory=True)
+            system_host.owned(self.path.parent, directory=True)
             try:
-                info = host45.owned(self.path)
+                info = system_host.owned(self.path)
             except FileNotFoundError:
                 if not create:
                     return dict(accounts=[])
                 self._save(dict(host=uuid.uuid4().urn, accounts=[]))
                 return self.data
-            if info.st_size > 65536 or not host45.safe(self.path, info, private=True):
+            if info.st_size > 65536 or not system_host.safe(self.path, info, private=True):
                 raise ValueError
-            with host45.reader(self.path) as f:
-                data = transport29.strict_json(f.read(65537).decode("utf-8"))
+            with system_host.reader(self.path) as f:
+                data = transport.strict_json(f.read(65537).decode("utf-8"))
             accounts = data["accounts"]
             if (
                 set(data) != {"accounts", "host"}
@@ -82,7 +81,7 @@ class Device:
 
     def _save(self, data):
         try:
-            host45.write_private(self.path, json.dumps(data).encode("ascii"))
+            system_host.write_private(self.path, json.dumps(data).encode("ascii"))
         except (OSError, ValueError):
             raise ValueError(_DEVICE) from None
         self.data = data
@@ -149,7 +148,7 @@ def check_network(cancel, route):
         raise InterruptedError
     label = "系统代理" if route else "直连"
     try:
-        keys = responses662.request("keys", cancel, route=route)
+        keys = chatgpt_responses.request("keys", cancel, route=route)
     except InterruptedError:
         raise
     except (ValueError, RuntimeError, OSError):
@@ -174,7 +173,7 @@ def identity(raw, keys, client, nonce):
         if not isinstance(raw, str) or len(raw) > 65536:
             raise ValueError
         head, body, signature = raw.split(".")
-        h = transport29.strict_json(_decode(head).decode())
+        h = transport.strict_json(_decode(head).decode())
         if (
             h["alg"] != "RS256"
             or not isinstance(h["kid"], str)
@@ -188,13 +187,13 @@ def identity(raw, keys, client, nonce):
         public.verify(
             _decode(signature), (head + "." + body).encode("ascii"), padding.PKCS1v15(), hashes.SHA256()
         )
-        claims = transport29.strict_json(_decode(body).decode("utf-8"))
+        claims = transport.strict_json(_decode(body).decode("utf-8"))
         aud = claims["aud"]
         aud = [aud] if isinstance(aud, str) else aud
         now = time.time()
         subject = claims["sub"]
         if (
-            claims["iss"] != responses662.ISSUER
+            claims["iss"] != chatgpt_responses.ISSUER
             or not isinstance(aud, list)
             or client not in aud
             or claims.get("azp", client if len(aud) == 1 else None) != client
@@ -279,7 +278,7 @@ class Attempt:
             response_type="code",
             redirect_uri=self.redirect,
             scope=SCOPES,
-            resource=responses662.RESOURCE,
+            resource=chatgpt_responses.RESOURCE,
             state=self.state,
             nonce=self.nonce,
             code_challenge_method="S256",
@@ -289,7 +288,7 @@ class Attempt:
             params["agent_name_hint"] = "StockRadar"
         elif consent:
             params["prompt"] = "consent"
-        self.url = responses662.AUTHORIZE + "?" + urlencode(params)
+        self.url = chatgpt_responses.AUTHORIZE + "?" + urlencode(params)
 
     def __reduce_ex__(self, protocol):
         raise TypeError("登录仅限本机内存使用")
@@ -397,7 +396,7 @@ class Attempt:
             raise ValueError("本机登录回调中断，请重试") from None
         finally:
             self.close()
-        data = responses662.request(
+        data = chatgpt_responses.request(
             "exchange",
             cancel,
             route=self.route,
@@ -407,10 +406,10 @@ class Attempt:
                 code=code,
                 code_verifier=self.verifier,
                 redirect_uri=self.redirect,
-                resource=responses662.RESOURCE,
+                resource=chatgpt_responses.RESOURCE,
             ),
         )
-        keys = responses662.request("keys", cancel, route=self.route)
+        keys = chatgpt_responses.request("keys", cancel, route=self.route)
         subject = identity(data.get("id_token"), keys, client, self.nonce)
         if self.account and self.account["identity"] != subject:
             raise ValueError("ChatGPT 账号不匹配，请重新选择相应账号")

@@ -8,14 +8,10 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar.app import core
-from radar.app import dispatch as service27
-from radar.app import research_desk as research52
-from radar.backtest import portfolio_book as book54
-from radar.backtest import run_history as log54
-from radar.market import dataset as point52
-from radar.strategy import expressions as expr54
-from radar.strategy import factors as factors53
+from radar.app import core, dispatch, research_desk
+from radar.backtest import portfolio_book, run_history
+from radar.market import dataset
+from radar.strategy import expressions, factors
 from radar.strategy import versions as s
 from tests.unit.test_sim32 import DAYS, ZERO
 from tools.scale52 import seed
@@ -42,7 +38,7 @@ def frame(i, op=10, close=10, **kw):
     d = DAYS[i]
     bar = dict(date=d, open=op, high=max(op, close), low=min(op, close), close=close, volume=2000, **kw)
     return {
-        code: factors53.Sample(code, d, code, "测试", "", True, dict(price=close), bar, {}, "", None)
+        code: factors.Sample(code, d, code, "测试", "", True, dict(price=close), bar, {}, "", None)
         for code in ("600519", "600000", "000001")
     }
 
@@ -73,7 +69,7 @@ class Rules(unittest.TestCase):
 
         def read(prior):
             bars = [dict(close=10)] * 9 + [dict(close=prior), dict(close=9)]
-            return factors53.values(SimpleNamespace(info={}, day=DAYS[0]), bars, {}, {"cross10", "ma10"})
+            return factors.values(SimpleNamespace(info={}, day=DAYS[0]), bars, {}, {"cross10", "ma10"})
 
         self.assertLess(read(9)["ma10"], 0)
         self.assertEqual(read(9)["cross10"], 0)
@@ -101,8 +97,8 @@ class Rules(unittest.TestCase):
             "ret5+" * 99 + "ret1",
         ):
             with self.subTest(x=x), self.assertRaises(ValueError):
-                expr54.Program(definition(x))
-        program = expr54.Program(definition("min(10, abs(ret5)) / pe if roe > 0 else -max(roe, 2)"))
+                expressions.Program(definition(x))
+        program = expressions.Program(definition("min(10, abs(ret5)) / pe if roe > 0 else -max(roe, 2)"))
         self.assertEqual(program.inputs, {"ret5", "pe", "roe"})
         for features, expected in (
             (dict(roe=3, pe=10, ret5=-30), 1),
@@ -151,22 +147,22 @@ class Rules(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     s.save(db, a["spec"], 1)
                 file = Path(out, "stock.json")
-                service27.transfer(c, "exportStrategy54", dict(id=1), file)
-                self.assertEqual(service27.transfer(c, "importStrategy54", {}, file)["spec"], a["spec"])
+                dispatch.transfer(c, "exportStrategy54", dict(id=1), file)
+                self.assertEqual(dispatch.transfer(c, "importStrategy54", {}, file)["spec"], a["spec"])
                 self.assertEqual(len(s.saved(db)), 2)
                 body = json.loads(file.read_bytes())
                 body["strategy"]["name"] = "篡改"
                 with self.assertRaisesRegex(ValueError, "校验"):
                     s.import_json(json.dumps(body).encode())
                 with self.assertRaises(ValueError):
-                    service27.transfer(c, "exportStrategy54", dict(id=2), Path(h, "export.json"))
+                    dispatch.transfer(c, "exportStrategy54", dict(id=2), Path(h, "export.json"))
             finally:
                 c.db.close()
 
 
 class Ledger(unittest.TestCase):
     def setUp(self):
-        self.book = book54.Book(price_spec())
+        self.book = portfolio_book.Book(price_spec())
         self.c = "600519"
 
     def step(self, i, rows=None):
@@ -177,14 +173,14 @@ class Ledger(unittest.TestCase):
     def test_deferred_limits_sector_and_partial_sale(self):
         b = self.book
         self.step(0)
-        b.place([book54.order(c, "buy", "同日排名") for c in frame(0)])
+        b.place([portfolio_book.order(c, "buy", "同日排名") for c in frame(0)])
         self.assertEqual(len(b.lots), 0)
         self.step(1)
         self.assertEqual(len(b.lots), 2)
         self.assertEqual(b.cash, 6000000)
         self.assertIn("行业", b.orders[-1]["reason"])
         self.assertEqual(b.snapshot()[0]["available"], 0)
-        b.place([book54.order(self.c, "sell", "减仓", qty=500)])
+        b.place([portfolio_book.order(self.c, "sell", "减仓", qty=500)])
         self.step(2, frame(2, 10.5, 10.5))
         self.assertEqual(b.lots[self.c].quantity, 1500)
         self.assertEqual(b.trades[0]["pnl"], 250)
@@ -195,30 +191,30 @@ class Ledger(unittest.TestCase):
 
     def test_price_limit_and_opening_restrictions(self):
         for r, why in ((frame(1, 11, 10.5), "涨停"), (frame(1, 10, 10, prev=8), "昨收")):
-            b = book54.Book(price_spec())
+            b = portfolio_book.Book(price_spec())
             b.close(DAYS[0], frame(0))
-            b.place([book54.order(self.c, "buy", "信号")])
+            b.place([portfolio_book.order(self.c, "buy", "信号")])
             b.open(DAYS[1], r)
             self.assertIn(why, b.orders[-1]["reason"])
             self.assertFalse(b.lots)
         r = frame(1)
         r[self.c].opening = "停牌"
         self.step(0)
-        self.book.place([book54.order(self.c, "buy", "信号")])
+        self.book.place([portfolio_book.order(self.c, "buy", "信号")])
         self.step(1, r)
         self.assertEqual(self.book.orders[-1]["reason"], "停牌")
 
     def test_stop_retries_after_limit_down(self):
         b = self.book
         self.step(0)
-        b.place([book54.order(self.c, "buy", "入选")])
+        b.place([portfolio_book.order(self.c, "buy", "入选")])
         rows = frame(1, 10, 9.4)
         self.step(1, rows)
-        book54.fixed(b, rows, b.spec, [])
+        portfolio_book.fixed(b, rows, b.spec, [])
         self.assertIn("止损", b.queue[0]["why"])
         self.step(2, frame(2, 8.46, 9))
         self.assertIn("跌停", b.orders[-1]["reason"])
-        book54.fixed(b, frame(2), b.spec, [])
+        portfolio_book.fixed(b, frame(2), b.spec, [])
         self.step(3, frame(3, 9, 9))
         self.assertFalse(b.lots)
         self.assertEqual(b.trades[0]["pnl"], -2000)
@@ -234,12 +230,12 @@ class Ledger(unittest.TestCase):
             ex=DAYS[2],
             code=self.c,
         )
-        self.book = book54.Book(price_spec(), {self.c: {DAYS[2]: event}})
+        self.book = portfolio_book.Book(price_spec(), {self.c: {DAYS[2]: event}})
         b = self.book
         self.step(0)
-        b.place([book54.order(self.c, "buy", "信号")])
+        b.place([portfolio_book.order(self.c, "buy", "信号")])
         self.step(1)
-        b.place([book54.order(self.c, "sell", "退出")])
+        b.place([portfolio_book.order(self.c, "sell", "退出")])
         self.step(2, frame(2, 8.25, 8.25))
         self.assertIn("送转", b.orders[-1]["reason"])
         self.assertEqual(b.snapshot()[0]["qty"], 2400)
@@ -247,7 +243,7 @@ class Ledger(unittest.TestCase):
         self.assertEqual(b.equity, b.initial)
         self.step(3, frame(3, 8.25, 8.25))
         self.assertEqual(b.cash, 8020000)
-        b.place([book54.order(self.c, "sell", "退出")])
+        b.place([portfolio_book.order(self.c, "sell", "退出")])
         self.step(4, frame(4, 8.25, 8.25))
         self.assertEqual(b.cash, b.initial)
         self.assertEqual(b.trades[0]["pnl"], 0)
@@ -266,49 +262,49 @@ class Forward(unittest.TestCase):
     def test_next_unseen_close_only_reminders_and_no_duplicates(self):
         at = datetime.fromisoformat(DAYS[0] + " 15:30:00")
         x = dict(id=1, kind="remind", confirm=True)
-        log54.subscribe(self.db, x, at)
-        self.assertIsNone(log54.due(self.core, at))
+        run_history.subscribe(self.db, x, at)
+        self.assertIsNone(run_history.due(self.core, at))
         with self.assertRaises(ValueError):
-            log54.subscribe(self.db, x, at)
+            run_history.subscribe(self.db, x, at)
         at = datetime.fromisoformat(DAYS[1] + " 17:00:00")
-        k, params = log54.due(self.core, at)
+        k, params = run_history.due(self.core, at)
         self.assertEqual(params["start"], DAYS[1])
         with patch("radar.base.timing.now", return_value=at):
-            r = research52.compute(self.path, "live", k, params, Event(), lambda *a: None)
-            self.assertEqual(len(log54.complete(self.db, params, r)), 3)
-            self.assertFalse(log54.complete(self.db, params, r))
-            self.assertIsNone(log54.due(self.core, at))
+            r = research_desk.compute(self.path, "live", k, params, Event(), lambda *a: None)
+            self.assertEqual(len(run_history.complete(self.db, params, r)), 3)
+            self.assertFalse(run_history.complete(self.db, params, r))
+            self.assertIsNone(run_history.due(self.core, at))
         self.assertEqual(self.db.execute("SELECT count(*) FROM alerts").fetchone()[0], 3)
 
     def test_forward_pins_receipt_time_does_not_rewrite_previous(self):
         first = datetime.fromisoformat(DAYS[0] + " 10:00:00")
-        log54.subscribe(self.db, dict(id=1, kind="paper", confirm=True), first)
+        run_history.subscribe(self.db, dict(id=1, kind="paper", confirm=True), first)
         for i, d in enumerate(DAYS[:5]):
             at = datetime.fromisoformat(d + " 17:00:00")
-            kind, p = log54.due(self.core, at)
+            kind, p = run_history.due(self.core, at)
             with patch("radar.base.timing.now", return_value=at):
-                r = research52.compute(self.path, "live", kind, p, Event(), lambda *a: None)
+                r = research_desk.compute(self.path, "live", kind, p, Event(), lambda *a: None)
                 self.assertEqual(r["meta"]["last"], d)
                 self.assertEqual(len(p["stamps"]), i + 1)
-                log54.complete(self.db, p, r)
-        follow = log54.follows(self.db)[0]
+                run_history.complete(self.db, p, r)
+        follow = run_history.follows(self.db)[0]
         self.assertFalse(follow["active"])
-        self.assertEqual(len(log54.recent(self.db)), 5)
-        self.assertGreater(log54.load(self.db, follow["run"])["metrics"]["filled"], 0)
-        self.assertEqual(log54.load(self.db, 1)["orders"], [])
-        self.assertIsNone(log54.due(self.core, at))
+        self.assertEqual(len(run_history.recent(self.db)), 5)
+        self.assertGreater(run_history.load(self.db, follow["run"])["metrics"]["filled"], 0)
+        self.assertEqual(run_history.load(self.db, 1)["orders"], [])
+        self.assertIsNone(run_history.due(self.core, at))
         with self.assertRaisesRegex(ValueError, "历史时点"):
-            point52.Dataset(self.db, "live", dict(p, stamps={}))
+            dataset.Dataset(self.db, "live", dict(p, stamps={}))
 
     def test_backtest_is_same_calculation_as_screen_and_log(self):
         x = s.prepare(self.db, dict(id=1, start=DAYS[0], end=DAYS[4]))
-        full = research52.compute(self.path, "live", "validate", x, Event(), lambda *a: None)
+        full = research_desk.compute(self.path, "live", "validate", x, Event(), lambda *a: None)
         with self.db:
-            key = log54.save(self.db, full, "history")
-        data = log54.load(self.db, key)
+            key = run_history.save(self.db, full, "history")
+        data = run_history.load(self.db, key)
         self.assertEqual(full["metrics"], data["metrics"])
         for day in data["decisions"]:
-            one = research52.compute(
+            one = research_desk.compute(
                 self.path,
                 "live",
                 "custom",

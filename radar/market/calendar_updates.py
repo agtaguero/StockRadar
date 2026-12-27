@@ -11,9 +11,8 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from radar.base import holidays as holidays66
+from radar.base import holidays, timing
 from radar.base import sessions as trading
-from radar.base import timing
 from radar.market import bar_inputs
 
 _SITE = "https://www.sse.com.cn"
@@ -123,7 +122,7 @@ def _find(year, html):
 def _day(year, printed):
     parts = re.findall(r"[0-9]+", printed)
     result = date(int(parts[0]) if len(parts) == 3 else year, int(parts[-2]), int(parts[-1]))
-    _require(holidays66.weekday(result) == printed[-4:-1])
+    _require(holidays.weekday(result) == printed[-4:-1])
     return result
 
 
@@ -139,7 +138,7 @@ def _periods(year, lines):
                 _require(_day(year, extra).weekday() >= 5)
         records.append((name, start, end, resume))
     try:
-        return holidays66.validate(year, records)
+        return holidays.validate(year, records)
     except ValueError:
         raise ValueError("休市公告校验失败") from None
 
@@ -187,7 +186,7 @@ def _manual(year, entry):
         _require(isinstance(entry, dict) and set(entry) == {"source", "year", "workers", "periods"})
         _require(entry["source"] == "manual66" and type(entry["year"]) is int and entry["year"] == year)
         _require(type(entry["workers"]) is bool)
-        return holidays66.parse(year, entry["periods"]), entry["workers"]
+        return holidays.parse(year, entry["periods"]), entry["workers"]
     except _INVALID:
         return None
 
@@ -228,7 +227,7 @@ def editor(home):
     first = trading.BUILTIN_END + len(official) + 1
     following = first + len(manual)
     choices = [
-        dict(year=y, periods=holidays66.rows(periods), workers=workers, removable=y == following - 1)
+        dict(year=y, periods=holidays.rows(periods), workers=workers, removable=y == following - 1)
         for y, (periods, workers) in manual.items()
     ]
     if _candidate(home, following, official, manual):
@@ -239,7 +238,7 @@ def editor(home):
         entry = _entry(home, year)
         prior = _manual(year, entry.get("replacedManual", entry))
         if prior:
-            comparisons.append(dict(year=year, changes=holidays66.changes(prior[0], periods)))
+            comparisons.append(dict(year=year, changes=holidays.changes(prior[0], periods)))
     return dict(first=first, following=following, choices=choices, comparisons=comparisons)
 
 
@@ -268,14 +267,14 @@ def draft(home, x):
         periods = manual[year][0]
         workers = False
     else:
-        periods = holidays66.parse(year, x.get("periods"))
+        periods = holidays.parse(year, x.get("periods"))
     preview = dict(
-        year=year, workers=workers, withdraw=withdraw, periods=holidays66.preview(year, periods)
+        year=year, workers=workers, withdraw=withdraw, periods=holidays.preview(year, periods)
     )
     value = (
         dict(source="withdrawn", year=year)
         if withdraw
-        else dict(source="manual66", year=year, workers=workers, periods=holidays66.rows(periods))
+        else dict(source="manual66", year=year, workers=workers, periods=holidays.rows(periods))
     )
     return preview, (value, _stamp(_cache(home, year)))
 
@@ -296,7 +295,7 @@ def apply_draft(home, proposal):
         raise ValueError("无法保存日历，请检查本地存储") from None
     if withdrawing:
         return f"已撤回 {year} 年手动日历。"
-    return f"已保存 {year} 年日历。{holidays66.LABEL}。"
+    return f"已保存 {year} 年日历。{holidays.LABEL}。"
 
 
 def next_year():
@@ -394,7 +393,7 @@ def update(home) -> str:
     official, manual = _schedules(home)
     year = trading.BUILTIN_END + len(official) + 1
     unchanged = (
-        f"保留 {year} 年日历。{holidays66.LABEL}。"
+        f"保留 {year} 年日历。{holidays.LABEL}。"
         if year in manual
         else f"现有日历未变，{year} 年仍按周一至周五推算。"
     )
@@ -421,9 +420,9 @@ def update(home) -> str:
         if year in manual:
             old, enabled = manual[year]
             entry["replacedManual"] = dict(
-                source="manual66", year=year, workers=enabled, periods=holidays66.rows(old)
+                source="manual66", year=year, workers=enabled, periods=holidays.rows(old)
             )
-            changes = holidays66.changes(old, periods)
+            changes = holidays.changes(old, periods)
             note = "已替换手动日历。" + ("。".join(changes) if changes else "休市区间一致。")
         _save(target, entry, expected, background=True)
     except _CalendarChanged:

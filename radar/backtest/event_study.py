@@ -11,12 +11,11 @@ from math import fsum
 from pathlib import Path
 from statistics import median
 
-from radar.backtest import daily as lab16
-from radar.base import database as sqlite3
+from radar.backtest import daily
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.timing import now
-from radar.strategy import rules as rules21
-from radar.strategy import signals as signals16
+from radar.strategy import rules, signals
 
 _PERIODS = (1, 3, 5, 10, 20)
 _POOLS = dict(local="本地股票", watch="我的自选", positions="手动持仓", custom="指定代码")
@@ -32,7 +31,7 @@ def setup(db):
 
 
 def options(core):
-    menu = rules21.request(core, "rules21", {})
+    menu = rules.request(core, "rules21", {})
     start = menu["last"]
     if start:
         day = date.fromisoformat(start)
@@ -57,24 +56,24 @@ def options(core):
 def prepare(core, x):
     if not isinstance(x, dict):
         raise ValueError("请填写历史检验参数")
-    rule = rules21.normalize(x.get("rule"))
+    rule = rules.normalize(x.get("rule"))
     pool = x.get("pool", "local")
     dedupe = x.get("dedupe", True)
     if not isinstance(pool, str) or pool not in _POOLS or type(dedupe) is not bool:
         raise ValueError("股票池或剔除重叠信号选项无效")
-    codes = rules21.universe(core, pool, x.get("codes"))
+    codes = rules.universe(core, pool, x.get("codes"))
     if not codes or len(codes) > 200:
         raise ValueError("历史检验限 1 至 200 只股票，请检查股票池或指定代码")
-    first, last = rules21._bounds(core)
-    last = min(last, lab16._last_close().isoformat())
+    first, last = rules._bounds(core)
+    last = min(last, daily._last_close().isoformat())
     if not last:
         raise ValueError("没有已收盘日线，请先刷新或导入")
-    start, end = lab16._day(x.get("start")), lab16._day(x.get("end"))
+    start, end = daily._day(x.get("start")), daily._day(x.get("end"))
     if not first <= str(start) <= str(end) <= last:
         raise ValueError(f"信号起止日须在 {first} 至 {last} 内，结束日不能早于开始日")
     if not trading.is_session(start) or not trading.is_session(end):
         raise ValueError("信号起止日须为交易日")
-    _, days = signals16._calendar(str(start), str(end))
+    _, days = signals._calendar(str(start), str(end))
     if len(days) * len(codes) > 50000:
         raise ValueError("股票数乘信号交易日数不能超过 50,000，请缩短区间或减少股票")
     return dict(
@@ -106,7 +105,7 @@ def _evidence(checks):
 def _signals(p, before, days, bars, names, info, check, progress):
     """逐股向前推进。中断后只用其后的连续窗口，允许“任一满足”独立判断短周期。"""
     rows = []
-    size = rules21.lookback(p["rule"])
+    size = rules.lookback(p["rule"])
     calendar = before + days
     for i, code in enumerate(p["codes"], 1):
         if i == 1 or i % 5 == 0 or i == len(p["codes"]):
@@ -124,7 +123,7 @@ def _signals(p, before, days, bars, names, info, check, progress):
             window.append(bar)
             if j < len(before):
                 continue
-            hit = rules21.evaluate_window(p["rule"], list(window))
+            hit = rules.evaluate_window(p["rule"], list(window))
             if not hit["available"]:
                 continue
             info["available"] += 1
@@ -213,12 +212,12 @@ def compute(path, params, cancel, progress):
 
     check()
     p = params
-    before, days = signals16._calendar(p["start"], p["end"])
-    before = before[-max(1, rules21.lookback(p["rule"]) - 1) :]
+    before, days = signals._calendar(p["start"], p["end"])
+    before = before[-max(1, rules.lookback(p["rule"]) - 1) :]
     dates = days.copy()
     for _ in range(_PERIODS[-1]):
         dates.append(trading.next_session(date.fromisoformat(dates[-1])).isoformat())
-    as_of = min(p["asOf"], lab16._last_close().isoformat())
+    as_of = min(p["asOf"], daily._last_close().isoformat())
     if as_of < days[-1]:
         raise ValueError("数据截至日早于信号结束日，请重新选择已收盘区间")
     warnings = [
@@ -237,10 +236,10 @@ def compute(path, params, cancel, progress):
     )
     # 只读同一份行情快照，计算前释放读锁。观察期可延伸至信号结束日之后。
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=8)) as db:
+    with closing(database.connect(url, uri=True, timeout=8)) as db:
         db.execute("BEGIN")
-        names, _ = signals16._labels(db, {"quotes"}, p["codes"], info)
-        bars = signals16._load(
+        names, _ = signals._labels(db, {"quotes"}, p["codes"], info)
+        bars = signals._load(
             db, p["codes"], {}, before, [d for d in dates if d <= as_of], info, check, progress
         )
     rows = _signals(p, before, days, bars, names, info, check, progress)
@@ -262,7 +261,7 @@ def compute(path, params, cancel, progress):
         check()
         day = row["date"]
         row["forward"] = [
-            _measure(bars[row["code"]], bars[signals16._INDEX], day, dates[positions[day] + n], n, as_of)
+            _measure(bars[row["code"]], bars[signals._INDEX], day, dates[positions[day] + n], n, as_of)
             for n in _PERIODS
         ]
         groups[day[:7]].append(row)
@@ -274,7 +273,7 @@ def compute(path, params, cancel, progress):
     if rows and any(item["available"] < 20 for item in summary):
         warnings.append("部分周期可用信号不足 20 条，样本较少，请谨慎解读。")
     check()
-    return dict(params=p, info=info, summary=summary, months=months, rows=rows, metrics=rules21.METRICS)
+    return dict(params=p, info=info, summary=summary, months=months, rows=rows, metrics=rules.METRICS)
 
 
 def _complete(result):
@@ -304,14 +303,14 @@ def save(db, params, result):
         raise ValueError("检验尚未全部完成，未保存部分报告")
     overview = {k: params[k] for k in ("start", "end", "poolName", "dedupe")}
     overview["signalCount"] = len(result["rows"])
-    payload = zlib.compress(lab16._json(result).encode(), 3)
+    payload = zlib.compress(daily._json(result).encode(), 3)
     with db:
         return db.execute(
             "INSERT INTO study22_runs(created,title,overview,payload) VALUES(?,?,?,?)",
             (
                 now().isoformat(" ", timespec="seconds"),
                 params["rule"]["name"],
-                lab16._json(overview),
+                daily._json(overview),
                 payload,
             ),
         ).lastrowid
@@ -384,7 +383,7 @@ def export_csv(db, key, path):
             created=result["created"],
             mode="模拟" if p["mode"] == "demo" else "联网",
             title=result["title"],
-            rule=lab16._json(p["rule"]),
+            rule=daily._json(p["rule"]),
             pool=p["poolName"],
             start=p["start"],
             end=p["end"],
@@ -402,7 +401,7 @@ def export_csv(db, key, path):
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as dest:
             temp = Path(dest.name)
-            dest.write(lab16._csv(records(), columns))
+            dest.write(daily._csv(records(), columns))
         os.replace(temp, path)
     finally:
         if temp:

@@ -5,8 +5,7 @@ import json
 from unittest.mock import patch
 
 from radar.market import quotes as feeds
-from radar.portfolio import blind_replay as replay23
-from radar.portfolio import exercise as practice50
+from radar.portfolio import blind_replay, exercise
 from tests.unit.test_practice50 import DAYS, NOW, ExerciseCase, raw
 
 CODES = ["600000", "000001", "600519", "300166", "688111"]
@@ -244,7 +243,7 @@ class Basket(ExerciseCase):
         self.start(plan=dict(PLAN, codes=[], watch=True))
         snap = self.render()
         self.c.db.watch(CODES[1], "黑名单", "临时排除")
-        self.d.receive(practice50.JOB, "done", snap, self.token)
+        self.d.receive(exercise.JOB, "done", snap, self.token)
         self.assertIn("范围", self.sent[-1]["practice50"]["error"])
         self.assertEqual(self.saved(), 0)
         self.c.db.watch(CODES[1], "关注", "私人记录")
@@ -266,7 +265,7 @@ class Basket(ExerciseCase):
         snap = self.render()
         snap["basket"][0]["bars"][1]["date"] = DAYS[0]
         with self.assertRaisesRegex(ValueError, "不一致"):
-            practice50._commit(self.c, replay23.parameters(PLAN, str(NOW.date())), snap, NOW)
+            exercise._commit(self.c, blind_replay.parameters(PLAN, str(NOW.date())), snap, NOW)
         self.d.detach()
         self.c.save_bars(CODES[1], [dict(self.bars[CODES[1]][5], open=10.3)])
         self.start(task=2, plan=PLAN)

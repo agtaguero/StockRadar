@@ -6,8 +6,7 @@ from math import fsum
 
 from radar.base import sessions as trading
 from radar.market.bar_inputs import valid_bar
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import session_factors as factors15
+from radar.strategy import multi_strategy, session_factors
 
 _WINDOW = 60
 _PERIODS = (1, 3, 5, 10, 20)
@@ -65,7 +64,7 @@ def _index_return(day, benchmark, positions):
     ):
         return None
     q = dict(code=_BENCHMARK, time=day + " 15:00:00", price=bar.get("close"), volume=bar.get("volume"))
-    return factors15.benchmark20(q, benchmark[i - 20 : i])
+    return session_factors.benchmark20(q, benchmark[i - 20 : i])
 
 
 def _signals(q, slots, strategy, benchmark, auctions, weights, skipped):
@@ -108,11 +107,11 @@ def _signals(q, slots, strategy, benchmark, auctions, weights, skipped):
                 skipped["缺少同日沪深300或此前 20 个交易日的有效收盘价"] += 1
                 continue
         if strategy == "竞价异动":
-            ctx["auction"] = factors15.auction_for(quote, auctions.get(day))
+            ctx["auction"] = session_factors.auction_for(quote, auctions.get(day))
             if ctx["auction"] is None:
                 skipped["无当日有效的集合竞价记录"] += 1
                 continue
-        signals = multi15.evaluate(quote, list(window), ctx, weights=weights)
+        signals = multi_strategy.evaluate(quote, list(window), ctx, weights=weights)
         signal = next((s for s in signals if s["strategy"] == strategy), None)
         if not signal or not signal["available"] or signal["status"] == "数据不足":
             reason = signal.get("missing") if signal else None
@@ -182,9 +181,9 @@ def _summary(rows):
 
 def research(q, bars, strategy, *, benchmark=None, auctions=None, weights=None):
     """按已载入日线重算。返回各状态的完整明细及分周期汇总，按日期升序。"""
-    if strategy not in multi15.STRATEGIES:
+    if strategy not in multi_strategy.STRATEGIES:
         raise ValueError("请选择有效的多策略名称")
-    weights = multi15.validated(weights)
+    weights = multi_strategy.validated(weights)
     slots, pending = _series(bars, q["code"])
     first, last = next(iter(slots), ""), next(reversed(slots), "")
     skipped = Counter()

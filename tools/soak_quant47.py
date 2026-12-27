@@ -13,10 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar.ai import quant_controller as quant47
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import five_sessions as session47
-from radar.backtest import review as review47
+from radar.ai import quant_controller
+from radar.backtest import execution_ledger, five_sessions, review
 from radar.base import sessions as trading
 
 CODES = [f"600{i:03}" for i in range(50)]
@@ -43,8 +41,8 @@ def ranking(day):
 def frames(start, number):
     # Continuous trading ends at 14:57. Supply a separate close for valuation.
     rows = []
-    for i, code in enumerate([*CODES, session47.INDEX]):
-        op = 3900.0 if code == session47.INDEX else round(10 + i * 0.22, 2)
+    for i, code in enumerate([*CODES, five_sessions.INDEX]):
+        op = 3900.0 if code == five_sessions.INDEX else round(10 + i * 0.22, 2)
         rows.append(
             dict(
                 code=code,
@@ -64,7 +62,7 @@ def frames(start, number):
         for i, q in enumerate(rows):
             p = round(q["open"] * (1 + 0.086 * math.sin((number * 474 + k) * 0.01 + i / 10)), 2)
             q.update(
-                time=session47.stamp(tick),
+                time=five_sessions.stamp(tick),
                 price=p,
                 high=max(q["high"], p),
                 low=min(q["low"], p),
@@ -84,32 +82,32 @@ def frames(start, number):
 
 def simulate(path):
     settings = dict(slots=10, hold=2, stop=4, take=5, pool="manual")
-    state = session47.new(settings, CODES, datetime(2026, 12, 14, 9, 25))
+    state = five_sessions.new(settings, CODES, datetime(2026, 12, 14, 9, 25))
     with closing(sqlite3.connect(path)) as db:
-        quant47.setup(db)
-        quant47._save(db, state)
+        quant_controller.setup(db)
+        quant_controller._save(db, state)
     samples = []
     for number, day in enumerate(state["dates"]):
         with closing(sqlite3.connect(path)) as db:
             start = datetime.fromisoformat(day)
-            state = quant47._read(db, active=True)
+            state = quant_controller._read(db, active=True)
             state["models"][day] = ranking(start.date())
-            quant47._save(db, state)
+            quant_controller._save(db, state)
             for tick, quotes in frames(start, number):
                 before = time.perf_counter()
-                state = quant47._read(db, active=True)
-                changed = session47.observe(state, tick, quotes)
+                state = quant_controller._read(db, active=True)
+                changed = five_sessions.observe(state, tick, quotes)
                 assert changed
-                quant47._save(db, state)
+                quant_controller._save(db, state)
                 samples.append(1000 * (time.perf_counter() - before))
                 if (tick.hour, tick.minute, tick.second) == (10, 30, 0):
-                    balances = review47.snapshot(state)
+                    balances = review.snapshot(state)
                     with closing(sqlite3.connect(path)) as other:
-                        restored = quant47._read(other, active=True)
-                        assert balances == review47.snapshot(restored)
-                        session47.observe(restored, tick, quotes)
-                        assert balances == review47.snapshot(restored)
-                for key in ledger47.BOOKS:
+                        restored = quant_controller._read(other, active=True)
+                        assert balances == review.snapshot(restored)
+                        five_sessions.observe(restored, tick, quotes)
+                        assert balances == review.snapshot(restored)
+                for key in execution_ledger.BOOKS:
                     book = state[key]
                     assert len(book["holdings"]) <= 10
                     assert book["cash"] == 10_000_000 + sum(f["cashFlow"] for f in book["trades"])
@@ -120,15 +118,15 @@ def simulate(path):
                 "trades",
                 len(state["ai"]["trades"]),
                 "bytes",
-                len(quant47._dump(state).encode()),
+                len(quant_controller._dump(state).encode()),
                 flush=True,
             )
     with closing(sqlite3.connect(path)) as db:
-        assert not quant47._read(db, active=True)
-        state = quant47._read(db)
+        assert not quant_controller._read(db, active=True)
+        state = quant_controller._read(db)
         assert state["status"] == "finished"
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    for key in ledger47.BOOKS:
+    for key in execution_ledger.BOOKS:
         trades = state[key]["trades"]
         assert trades and not state[key]["holdings"]
         assert sum(d[key]["change"] for d in state["daily"]) == state["weekly"][key]["pnl"]

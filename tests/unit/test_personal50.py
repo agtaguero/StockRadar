@@ -7,8 +7,7 @@ from unittest.mock import patch
 
 from radar.app import core, workspace_jobs
 from radar.base import timing
-from radar.market import maintenance
-from radar.market import snapshots as market50
+from radar.market import maintenance, snapshots
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import D, P, S, quote, snapshot
 
@@ -78,7 +77,7 @@ class Personal(unittest.TestCase):
         self.save()
         d = dict(names={S: "贵州茅台", P: "平安银行"})
         prices = snapshot(quote(P, name="平安银行"), quote())
-        self.d.indexed = market50.index(d, {})
+        self.d.indexed = snapshots.index(d, {})
         self.d.directory = d
         self.d.pending_prices = prices["quotes"]
         identity = self.d.badge()["unpriced"][P]
@@ -137,7 +136,7 @@ class Personal(unittest.TestCase):
         self.assertEqual(result["quotes"][P]["price"], 10.36)
         row = result["positions"][P]
         self.assertEqual(row, dict(value=1212.12, floating=1.76, dayPnl=42.12, status=""))
-        close = daily.daily50.portfolio(self.db, {P: newer}, {}, daily.DATE)
+        close = daily.close_review.portfolio(self.db, {P: newer}, {}, daily.DATE)
         self.assertEqual(close["subtotal"], row["value"])
         for k in ("dayPnl", "floating"):
             self.assertEqual(close[k], row[k])
@@ -175,12 +174,12 @@ class Personal(unittest.TestCase):
         self.assertIsNone(row["dayPnl"])
         self.assertEqual(row["floating"], 30)
         self.assertEqual(row["status"], "当日持仓变动")
-        close = daily.daily50.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)
+        close = daily.close_review.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)
         self.assertIsNone(close["dayPnl"])
         self.core.db.position(P, 10.01, 100, stamp=daily.DATE + " 15:01:00")
         self.assertEqual(self.d.personal()["positions"][P]["status"], "收盘后有调整")
         self.assertIsNone(
-            daily.daily50.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)["subtotal"]
+            daily.close_review.portfolio(self.db, {P: self.core.q[P]}, {}, daily.DATE)["subtotal"]
         )
         self.core.q[P] = quote(P, name="XD示例")
         self.assertEqual(
@@ -208,12 +207,12 @@ class Personal(unittest.TestCase):
         self.assertNotIn("dayPnl", self.d.personal()["positions"][P])
 
     def test_balance_visibility_is_library_local(self):
-        from radar.portfolio import workspace as cockpit35
+        from radar.portfolio import workspace
 
         for bad in (1, 0, "on", None):
             with self.assertRaises(ValueError):
-                cockpit35.save(self.db, {"hideBalance": bad})
-        cockpit35.save(self.db, {"hideBalance": True})
+                workspace.save(self.db, {"hideBalance": bad})
+        workspace.save(self.db, {"hideBalance": True})
         self.assertTrue(self.core.state()["preferences35"]["hideBalance"])
         self.core.switch("demo")
         self.assertFalse(self.core.state()["preferences35"].get("hideBalance"))
@@ -303,9 +302,9 @@ class Personal(unittest.TestCase):
         self.assertEqual(result["positions"][S], dict(status=timing.STALE))
 
     def test_only_complete_updates_advance_the_personal_reference(self):
-        from radar.app import channel_frames as frames50
+        from radar.app import channel_frames
 
-        stream = frames50.Stream()
+        stream = channel_frames.Stream()
         stream.enabled = True
         keys = [str(n) for n in range(600000, 600610)]
         watch = [dict(code=c, note="不变") for c in keys]

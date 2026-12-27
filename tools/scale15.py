@@ -15,10 +15,7 @@ from radar.base import preferences
 from radar.market import demo
 from radar.market import quotes as feeds
 from radar.market.store import Store
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import session_factors as factors15
+from radar.strategy import multi_strategy, ranking, ranking_archive, session_factors
 from tests.integration.full_replay import CLOCK, CODES, DAY, Replay
 
 
@@ -30,8 +27,8 @@ def seed(path):
     quotes.append(next(q for q in demo.quotes() if q["code"] == "sh000300"))
     with closing(Store(path)) as store:
         db = store.connection
-        factors15.setup(db)
-        journal15.setup(db)
+        session_factors.setup(db)
+        ranking_archive.setup(db)
         store.save_quotes(quotes)
         # Serialize each 60-day template once. Each symbol still has its own indexed rows in SQLite.
         templates = {}
@@ -77,11 +74,11 @@ def run(path):
     quotes = seed(path)
     seeded = path.stat().st_size
     scope = dict.fromkeys(CODES, "scored")
-    total = len(CODES) * len(multi15.STRATEGIES)
+    total = len(CODES) * len(multi_strategy.STRATEGIES)
     assert len(CODES) == 5200 and total == 62400
 
     def build(minimum):
-        return screen15.build(
+        return ranking.build(
             path,
             quotes,
             "live",
@@ -101,7 +98,7 @@ def run(path):
     assert len(book.rows) == total
     with (
         closing(Store(path)) as store,
-        patch.object(multi15, "evaluate", side_effect=AssertionError("Rescore")),
+        patch.object(multi_strategy, "evaluate", side_effect=AssertionError("Rescore")),
     ):
         db = store.connection
         paging = perf_counter()
@@ -115,16 +112,16 @@ def run(path):
         unavailable = book.page({"picked": "", "strategy": "竞价异动", "status": "数据不足"})
         assert unavailable["total"] == len(CODES)
         paged = perf_counter()
-        first, last = check_pages(lambda p: journal15.query(db, {"page": p, "pageSize": 41}), total)
+        first, last = check_pages(lambda p: ranking_archive.query(db, {"page": p, "pageSize": 41}), total)
         info = first["day"]
         assert first["dates"] == [DAY] and info["signals"] == total
         assert info["total"] == info["scored"] == len(CODES)
         assert info["picked"] == 10 and info["minScore"] == 75
         assert info["states"] == Counter(row[3] for row in book.rows)
-        frozen = journal15.query(db, {"picked": 1})
+        frozen = ranking_archive.query(db, {"picked": 1})
         assert frozen["total"] == 10
         assert sorted(frozen["rows"], key=signal_key) == sorted(picks["rows"], key=signal_key)
-        symbol = journal15.query(db, {"code": CODES[0]})
+        symbol = ranking_archive.query(db, {"code": CODES[0]})
         live = book.page({"picked": "", "code": CODES[0]})
         assert symbol["member"] == "scored" and symbol["total"] == 12
         assert sorted(symbol["rows"], key=signal_key) == sorted(live["rows"], key=signal_key)
@@ -139,15 +136,15 @@ def run(path):
     assert repeated.info["threshold"] == 100 and repeated.info["saved"] is False
     with closing(Store(path)) as store:
         db = store.connection
-        assert journal15.query(db, {"pageSize": 41}) == first
-        assert journal15.query(db, {"page": total + 1, "pageSize": 41}) == last
-        assert journal15.query(db, {"picked": 1}) == frozen
+        assert ranking_archive.query(db, {"pageSize": 41}) == first
+        assert ranking_archive.query(db, {"page": total + 1, "pageSize": 41}) == last
+        assert ranking_archive.query(db, {"picked": 1}) == frozen
         assert db.execute("SELECT count(*) FROM journal15_signals").fetchone()[0] == total
         assert db.execute("PRAGMA foreign_key_check").fetchone() is None
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return dict(
         symbols=len(CODES),
-        strategies=len(multi15.STRATEGIES),
+        strategies=len(multi_strategy.STRATEGIES),
         signals=total,
         picked=info["picked"],
         statuses=info["states"],

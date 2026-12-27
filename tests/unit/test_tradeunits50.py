@@ -5,8 +5,7 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
+from radar.ai import cloud_engine, decision_inputs
 from radar.market import quote_decoders
 from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import accept, at, decision
@@ -81,20 +80,20 @@ class TradedShares(unittest.TestCase):
         symbol = "sh688123"
         code = symbol[2:]
         clock = at()
-        s = paper50.new({}, {}, clock)
+        s = cloud_engine.new({}, {}, clock)
 
         def tick(t, qty):
             return quote_decoders.parse_quotes(tencent(symbol, t, qty), [symbol], 0)[symbol]
 
-        thin = pilot50.decision_message(s, {code: tick(clock, 19999)}, clock, {})
+        thin = decision_inputs.decision_message(s, {code: tick(clock, 19999)}, clock, {})
         self.assertEqual(thin["rows"][0]["lot"], 200)
         self.assertNotIn("minBuy", thin["rows"][0])
-        packet = pilot50.decision_message(s, {code: tick(clock, 20000)}, clock, {})
+        packet = decision_inputs.decision_message(s, {code: tick(clock, 20000)}, clock, {})
         self.assertIn("minBuy", packet["rows"][0])
         s["serial"] = 1
         accept(s, clock, msg=decision(code), data=packet)
         later = clock + timedelta(seconds=5)
-        paper50.mark(s, later, [tick(later, 20135)])
+        cloud_engine.mark(s, later, [tick(later, 20135)])
         self.assertFalse(s["book"]["trades"])
         self.assertEqual(s["book"]["cash"], 10_000_000)
         self.assertEqual(s["today"]["rejected"], 1)

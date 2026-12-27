@@ -6,9 +6,7 @@ from math import fsum
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-from radar.market import minute_archive as archive25
-from radar.market import minute_bars as metric18
-from radar.market import sector_rotation as sectors
+from radar.market import minute_archive, minute_bars, sector_rotation
 from radar.market.bar_inputs import paper_bar
 
 
@@ -26,7 +24,7 @@ def _label(value):
 
 def blocked_days(db, code, dates):
     """仅在事件生效后使用登记信息，分红当天也不跨日计算。"""
-    events, actions = archive25.states(db, code)
+    events, actions = minute_archive.states(db, code)
     omitted = {
         r["date"] for r in actions["events"] if r["kind"] == "分红送转" and r["date"] <= dates[-1]
     }
@@ -108,7 +106,7 @@ def collect(db, code, dates, quote, output, omitted):
         if len(window) >= 20:
             total = sum(window[-20:])
             trend = 50 * (close * 20 > total) + 50 * (sum(window[-5:]) * 4 > total)
-        industry, _ = sectors.classify(
+        industry, _ = sector_rotation.classify(
             code, name, _label(b.get("sector")) or _label(local.get("sector"))
         )
         output[day][code] = dict(
@@ -280,7 +278,7 @@ def times(db, day, pool, broken):
         for stamp, opening, high, low, close, volume in points:
             try:
                 dt = datetime.fromisoformat(stamp)
-                slot = metric18.slot(stamp)
+                slot = minute_bars.slot(stamp)
             except (ValueError, TypeError):
                 continue
             if (
@@ -309,7 +307,7 @@ def times(db, day, pool, broken):
             slots
             and slots[0] == 1
             and slots[-1] == 240
-            and metric18.contiguous(1, 240, len(slots), slots[-2])
+            and minute_bars.contiguous(1, 240, len(slots), slots[-2])
         )
         row.update(firstTouch=first, minutes=len(slots), complete=full)
         if first and row["streak"]:

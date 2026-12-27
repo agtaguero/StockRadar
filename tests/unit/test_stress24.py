@@ -6,10 +6,10 @@ from statistics import correlation
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import timing
 from radar.market import demo
-from radar.portfolio import stress as stress24
+from radar.portfolio import stress
 
 A, B, C = "000001", "600036", "002463"
 START, DAY, MISSING = "2025-12-11", "2025-12-12", "2025-12-15"
@@ -25,13 +25,13 @@ class StressTest(unittest.TestCase):
 
     def call(self, **x):
         changes = self.db.total_changes
-        data = stress24.request(self.core, "stress24", x)
+        data = stress.request(self.core, "stress24", x)
         self.assertEqual(changes, self.db.total_changes)
         json.dumps(data, allow_nan=False)
         return data
 
     def paper(self, op, **args):
-        return paper16.request(self.db, "demo", op, args, today="2025-12-17")
+        return daily_account.request(self.db, "demo", op, args, today="2025-12-17")
 
     def open(self):
         self.paper("openPaper16", name="模拟", start=START, capital=100000)

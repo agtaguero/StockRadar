@@ -12,9 +12,9 @@ from datetime import date, datetime
 
 from radar.base import sessions as trading
 from radar.base import symbols, timing
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy
 
-_SOURCE = sources17.NAMES[0]
+_SOURCE = feed_policy.NAMES[0]
 _STAR = re.compile(r"68[89][0-9]{3}")
 _DAILY = frozenset(("date", "source", "open", "close", "high", "low", "volume", "finalized", "amount"))
 
@@ -60,7 +60,7 @@ def average(q):
     if (
         not isinstance(code, str)
         or not symbols.STOCK.fullmatch(code)
-        or q.get("source") not in sources17.NAMES
+        or q.get("source") not in feed_policy.NAMES
         or any(q.get(k) for k in ("roundedAmount", "suspended", "adjusted", "priceConflict"))
     ):
         return {}

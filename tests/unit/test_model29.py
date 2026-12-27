@@ -14,9 +14,7 @@ from http.client import HTTPConnection, HTTPSConnection
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import transport as transport29
+from radar.ai import market_inputs, providers, transport
 from radar.base import timing
 from radar.base.data_access import LibraryAccess
 
@@ -39,14 +37,14 @@ class Models(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        model29.setup(self.db)
+        providers.setup(self.db)
         self.b = SimpleNamespace(
             core=SimpleNamespace(db=LibraryAccess(self.db)),
             jobs={},
             hub=Mock(),
             send=Mock(),
         )
-        self.desk = model29.Desk(self.b)
+        self.desk = providers.Desk(self.b)
         self.call = self.desk.request
         self.cancel = threading.Event()
         self.results = []
@@ -68,7 +66,7 @@ class Models(unittest.TestCase):
         return self.call("saveModel29", dict(CLOUD, **options))
 
     def ask(self, user=USER):
-        return model29.generate(self.desk.prepare(), SYSTEM, user, self.cancel)
+        return providers.generate(self.desk.prepare(), SYSTEM, user, self.cancel)
 
     def test_defaults_and_saved_settings_are_offline_and_never_store_keys(self):
         initial = self.call("model29", {})
@@ -93,19 +91,19 @@ class Models(unittest.TestCase):
         self.assertNotIn(SECRET, repr(config.__getstate__()))
         self.assertNotIn(SECRET, json.dumps(settings))
         self.assertNotIn(SECRET, " ".join(self.db.iterdump()))
-        restored = model29.Desk(self.b).snapshot()
+        restored = providers.Desk(self.b).snapshot()
         self.assertFalse(restored["enabled"] or restored["hasKey"])
         self.assertEqual(restored["provider"], "deepseek")
         after = self.call("clearModelKey29", {})
         self.assertEqual(config.session.secret, "")
         self.assertFalse(after["enabled"] or after["hasKey"] or self.desk.current(config))
         with self.assertRaises(InterruptedError):
-            model29.generate(config, SYSTEM, USER, self.cancel)
+            providers.generate(config, SYSTEM, USER, self.cancel)
         self.assertFalse(self.sent)
 
     def test_local_checks_weights_and_sends_only_preview(self):
         self.call("saveModel29", LOCAL)
-        self.assertTrue(model29.Desk(self.b).snapshot()["ready"])
+        self.assertTrue(providers.Desk(self.b).snapshot()["ready"])
         entry = dict(name=LOCAL["model"], details=dict(format="gguf"))
         tags = dict(models=[entry])
         metadata = dict(entry, model_info=dict(architecture="qwen"), capabilities=["completion"])
@@ -168,7 +166,7 @@ class Models(unittest.TestCase):
             "https://example.invalid/sk-fakekey123456789",
         ):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
-                transport29.endpoint(raw)
+                transport.endpoint(raw)
         config = self.save(
             provider="compatible", endpoint="http://localhost:9999/v1/", auth="none", key=""
         )
@@ -179,7 +177,7 @@ class Models(unittest.TestCase):
         self.assertEqual((conn.host, conn.port), ("127.0.0.1", 9999))
         self.assertNotIn(b"Authorization", raw)
         self.assertEqual(
-            transport29.endpoint("http://[::1]:8000"), ("http://[::1]:8000/v1/chat/completions", True)
+            transport.endpoint("http://[::1]:8000"), ("http://[::1]:8000/v1/chat/completions", True)
         )
 
     def test_single_use_preview_and_generation(self):
@@ -302,7 +300,7 @@ class Models(unittest.TestCase):
         self.save()
         context = self.desk.prepare()
         stamp = datetime(2026, 12, 14, 11, 29, 57)
-        token = scout50.Dispatch(self.cancel, stamp)
+        token = market_inputs.Dispatch(self.cancel, stamp)
         sock = Mock()
         with patch.object(timing, "now", return_value=stamp) as now:
             self.assertTrue(token.can_send())
@@ -315,7 +313,7 @@ class Models(unittest.TestCase):
                 patch.object(HTTPSConnection, "connect", connect),
                 self.assertRaisesRegex(RuntimeError, "未发送请求"),
             ):
-                model29.generate(context, SYSTEM, USER, token)
+                providers.generate(context, SYSTEM, USER, token)
             sock.sendall.assert_not_called()
             sock.close.assert_called_once()
             self.assertFalse(token.can_send())
@@ -327,15 +325,15 @@ class Models(unittest.TestCase):
 
     def test_cancelled_tests_and_sensitive_errors_are_not_forwarded(self):
         self.save()
-        self.b.jobs[model29.JOB] = self.cancel
-        self.desk.receive(model29.JOB, "error", SECRET, threading.Event())
+        self.b.jobs[providers.JOB] = self.cancel
+        self.desk.receive(providers.JOB, "error", SECRET, threading.Event())
         self.b.send.assert_not_called()
-        self.desk.receive(model29.JOB, "error", SECRET, self.cancel)
+        self.desk.receive(providers.JOB, "error", SECRET, self.cancel)
         self.assertNotIn(SECRET, repr(self.b.send.call_args))
-        self.b.jobs[model29.JOB] = self.cancel
+        self.b.jobs[providers.JOB] = self.cancel
         self.call("stopModelTest29", {})
         self.assertTrue(self.cancel.is_set())
-        self.desk.receive(model29.JOB, "done", SECRET, self.cancel)
+        self.desk.receive(providers.JOB, "done", SECRET, self.cancel)
         self.assertNotIn(SECRET, repr(self.b.send.call_args))
 
     def test_size_bad_certificate_cancel_and_timeout(self):
@@ -344,7 +342,7 @@ class Models(unittest.TestCase):
             self.ask(user=SECRET)
         self.assertFalse(self.sent)
         self.results = [ANSWER]
-        with patch.object(transport29, "_MAX_BYTES", 5), self.assertRaisesRegex(RuntimeError, "过大"):
+        with patch.object(transport, "_MAX_BYTES", 5), self.assertRaisesRegex(RuntimeError, "过大"):
             self.ask()
         with (
             patch.object(HTTPSConnection, "connect", side_effect=ssl.SSLError(SECRET)),
@@ -361,7 +359,7 @@ class Models(unittest.TestCase):
             entered, interrupt = threading.Event(), threading.Event()
             with (
                 patch.object(HTTPSConnection, "connect", blocked),
-                patch.object(transport29, "_TIMEOUT", 2 if cancelled else 0.3),
+                patch.object(transport, "_TIMEOUT", 2 if cancelled else 0.3),
                 ThreadPoolExecutor(max_workers=1) as worker,
             ):
                 task = worker.submit(self.ask)

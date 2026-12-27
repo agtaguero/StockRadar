@@ -1,6 +1,6 @@
 """Shared quote and bar storage for interactive and background connections."""
 
-from radar.base import name_initials as initials50
+from radar.base import name_initials
 from radar.base.quote_fields import SECTORS
 from radar.market.store import advances
 
@@ -37,7 +37,7 @@ class QuoteCache:
                 if q["name"] == seen.get("name") and seen.get("initials"):
                     q["initials"] = seen["initials"]
                 else:
-                    q["initials"] = initials50.letters(q["name"])
+                    q["initials"] = name_initials.letters(q["name"])
             candidates.append(q)
         for q in self.db.save_quotes(candidates) if candidates else []:
             code = q["code"]

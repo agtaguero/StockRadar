@@ -5,12 +5,10 @@ from datetime import datetime
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily_account as paper16
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.portfolio import plans as plan19
-from radar.portfolio import risk as risk19
-from radar.strategy import ranking as screen15
+from radar.backtest import daily_account
+from radar.market import demo, execution
+from radar.portfolio import plans, risk
+from radar.strategy import ranking
 
 A, B = "000001", "600036"
 DAYS = ("2025-12-11", "2025-12-12", "2025-12-15", "2025-12-16", "2025-12-17")
@@ -35,10 +33,10 @@ class Plans(unittest.TestCase):
         self.core = core.Core(temp.name)
         self.addCleanup(lambda: self.core.db.close())
         self.db = self.core.db.connection
-        plan19.setup(self.db)
+        plans.setup(self.db)
 
     def call(self, op="plan19", **kw):
-        data = plan19.request(self.core, op, kw)
+        data = plans.request(self.core, op, kw)
         json.dumps(data, allow_nan=False)
         return data
 
@@ -66,14 +64,14 @@ class Plans(unittest.TestCase):
             self.db.execute("DELETE FROM positions")
 
     def paper(self, op="openPaper16", **x):
-        return paper16.request(self.db, self.core.mode, op, x, today=DAYS[-1])
+        return daily_account.request(self.db, self.core.mode, op, x, today=DAYS[-1])
 
     def test_recover_plan_and_watch_from_checked_backup(self):
         from radar.market import maintenance
-        from radar.strategy import subscriptions as watch18
+        from radar.strategy import subscriptions
 
         self.core.db.position(A, 9, 100)
-        watch18.save(self.core, dict(code=A, strategy="放量突破", closeOnly=True))
+        subscriptions.save(self.core, dict(code=A, strategy="放量突破", closeOnly=True))
         self.call("saveRisk19", settings=dict(equity=300000))
         before = self.call("savePlan19", plan=self.manual())
         snapshot = maintenance.create_backup(self.core.home, "demo")
@@ -86,12 +84,12 @@ class Plans(unittest.TestCase):
         self.assertEqual(restored["plans"], before["plans"])
         self.assertEqual(restored["settings"], before["settings"])
         self.assertEqual(restored["risk"]["positions"], before["risk"]["positions"])
-        self.assertEqual(watch18.listing(self.core)[0]["code"], A)
-        self.assertTrue(watch18.listing(self.core)[0]["closeOnly"])
+        self.assertEqual(subscriptions.listing(self.core)[0]["code"], A)
+        self.assertTrue(subscriptions.listing(self.core)[0]["closeOnly"])
 
     def test_signal_matches_multistrategy(self):
         c = self.core
-        book = screen15.build(
+        book = ranking.build(
             c.home / "demo.sqlite3",
             list(c.q.values()),
             c.mode,
@@ -139,11 +137,11 @@ class Plans(unittest.TestCase):
         self.assertEqual(edited["plans"][0]["days"], 12)
         self.assertGreater(edited["plans"][0]["rr"], first["rr"])
         self.core.switch("live")
-        plan19.setup(self.core.db.connection)
+        plans.setup(self.core.db.connection)
         self.assertEqual(self.call()["plans"], [])
         self.assertIsNone(self.call()["risk"]["equity"])
         self.core.switch("demo")
-        plan19.setup(self.core.db.connection)
+        plans.setup(self.core.db.connection)
         self.assertEqual(self.call()["plans"], edited["plans"])
         self.assertEqual(self.call("deletePlan19", id=first["id"])["plans"], [])
         with self.assertRaises(ValueError):
@@ -228,13 +226,13 @@ class Plans(unittest.TestCase):
         self.assertEqual(out["risk"]["positions"][0]["trail"], 11.4)
         self.core.q[A]["price"] = 10
         self.call("savePlan19", plan=self.manual())
-        self.assertEqual(plan19.follow_codes(self.core), [A])
+        self.assertEqual(plans.follow_codes(self.core), [A])
         n = self.db.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
-        messages = plan19.alerts(self.core)
+        messages = plans.alerts(self.core)
         self.assertEqual(len(messages), 2)
         self.assertTrue(any("移动止盈" in m for m in messages))
         self.assertTrue(any("关注区间" in m for m in messages))
-        self.assertEqual(plan19.alerts(self.core), [])
+        self.assertEqual(plans.alerts(self.core), [])
         self.assertEqual(self.call()["notices"], messages[::-1])
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM alerts").fetchone()[0], n + 2)
         self.core.db.position(A, 9, 100)
@@ -242,8 +240,8 @@ class Plans(unittest.TestCase):
         self.core.db.position(A, 9, 0)
         self.assertFalse(self.db.execute("SELECT * FROM peaks19").fetchall())
         self.call("saveRisk19", settings=dict(enabled=False))
-        self.assertFalse(plan19.follow_codes(self.core))
-        self.assertFalse(plan19.alerts(self.core))
+        self.assertFalse(plans.follow_codes(self.core))
+        self.assertFalse(plans.alerts(self.core))
 
     def test_correlation_market_and_missing_prices(self):
         self.empty()
@@ -292,7 +290,7 @@ class Plans(unittest.TestCase):
     def test_drawdown_daily_and_consecutive_losses(self):
         self.core.save_bars(A, [bar(d, p) for d, p in zip(DAYS, (10, 10, 9.5, 9, 8.9))])
         self.paper(
-            name="回撤", capital=10000, start=DAYS[0], costs=dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+            name="回撤", capital=10000, start=DAYS[0], costs=dict.fromkeys(execution.DEFAULT_COSTS, 0)
         )
         self.call(
             "saveRisk19",
@@ -310,16 +308,16 @@ class Plans(unittest.TestCase):
         self.assertEqual(r["maxDrawdownPct"], 1.5)
         self.assertEqual(r["remaining"], 0)
         self.assertEqual(r["positions"], [])
-        alerts = "".join(plan19.alerts(self.core))
+        alerts = "".join(plans.alerts(self.core))
         for label in ("连续亏损", "单日亏损", "回撤"):
             self.assertIn(label, alerts)
-        self.assertFalse(plan19.alerts(self.core))
+        self.assertFalse(plans.alerts(self.core))
 
     def test_expired_quotes_ignored(self):
         self.core.mode = "live"
-        with patch.object(risk19.timing, "now", return_value=datetime(2026, 1, 6, 10)):
+        with patch.object(risk.timing, "now", return_value=datetime(2026, 1, 6, 10)):
             self.call("saveRisk19", settings=dict(enabled=True, equity=100000))
-            self.assertFalse(plan19.alerts(self.core))
+            self.assertFalse(plans.alerts(self.core))
             self.assertIsNone(self.call()["risk"]["marketPct"])
             with self.assertRaises(ValueError):
                 self.call("draft19", code=A)
@@ -376,14 +374,14 @@ class Plans(unittest.TestCase):
         cfg = dict(equity=10000, maxTotalPct=20, maxSectorPct=20, maxStockPct=11, enabled=True)
         self.call("saveRisk19", settings=cfg)
         self.call("savePlan19", plan=self.manual())
-        first = "".join(plan19.alerts(self.core))
+        first = "".join(plans.alerts(self.core))
         for label in ("单股仓位", "行业仓位", "总仓位", "正相关", "失效价"):
             self.assertIn(label, first)
         self.core.q[A]["price"] = 12
-        later = "".join(plan19.alerts(self.core))
+        later = "".join(plans.alerts(self.core))
         self.assertIn("目标价", later)
         self.assertNotIn("正相关", later)
         self.core.switch("demo")
-        plan19.setup(self.core.db.connection)
+        plans.setup(self.core.db.connection)
         self.assertTrue(self.call()["notices"])
-        self.assertNotIn("正相关", "".join(plan19.alerts(self.core)))
+        self.assertNotIn("正相关", "".join(plans.alerts(self.core)))

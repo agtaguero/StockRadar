@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from radar.ai import fact_checks as proof50
+from radar.ai import fact_checks
 from radar.backtest.intraday_flows import SKEW
 from radar.base import price_rules
 from radar.market.snapshots import asof, stamp, stock
@@ -61,7 +61,7 @@ def _range(lot, row):
 
 def _matches_clock(k, when, trade):
     """Keep quote evidence tied to the purchase request, including its distinct reporting clocks."""
-    key = proof50.DATES.get(k, "at")
+    key = fact_checks.DATES.get(k, "at")
     sample = trade["sample"]
     if key == "at":
         return when == sample
@@ -96,14 +96,14 @@ def _basis(trade, units):
             not isinstance(k, str)
             or k not in units
             or k in result
-            or not proof50._number(v)
+            or not fact_checks._number(v)
             or not _matches_clock(k, when, trade)
             or k == "price"
             and v != trade.get("proposal")
         ):
             return []
         result[k] = dict(field=k, value=v, asof=when)
-        if k in proof50.DATES and proof50.DATES[k] == "reportDay":
+        if k in fact_checks.DATES and fact_checks.DATES[k] == "reportDay":
             pub = fact.get("published")
             if not _when(pub, trade["decided"], day=True) or len(pub) != 10 or pub < when:
                 return []
@@ -192,9 +192,9 @@ def compare(packet, units):
                 pair = dict(label=units[k], value=fact["value"], asof=fact["asof"])
                 if fact.get("published"):
                     pair["published"] = fact["published"]
-                if proof50._number(latest):
-                    pair.update(current=latest, when=row.get(proof50.DATES.get(k, "at")))
-                    if proof50.DATES.get(k) == "reportDay" and row.get("reportPublished"):
+                if fact_checks._number(latest):
+                    pair.update(current=latest, when=row.get(fact_checks.DATES.get(k, "at")))
+                    if fact_checks.DATES.get(k) == "reportDay" and row.get("reportPublished"):
                         pair["publication"] = row["reportPublished"]
                 pairs.append(pair)
             comparisons.append(

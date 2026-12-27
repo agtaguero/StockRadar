@@ -4,18 +4,16 @@ import threading
 import time
 from datetime import datetime
 
-from radar.backtest import daily_account as paper16
-from radar.base import error_log as errorlog
+from radar.backtest import daily_account
+from radar.base import error_log
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES, STOCK, UNIVERSE
 from radar.base.timing import CLOSED, phase
-from radar.market import opening as opening461
+from radar.market import opening, trading_events
 from radar.market import quotes as feeds
-from radar.market import trading_events
-from radar.portfolio import plans as plan19
-from radar.strategy import strategy_alerts as alerts26
-from radar.strategy import subscriptions as watch18
+from radar.portfolio import plans
+from radar.strategy import strategy_alerts, subscriptions
 
 
 def active_codes(listing, tracked, config, excluded):
@@ -54,13 +52,13 @@ def launch(bridge, name, code, *, retry, clock):
     tracked, excluded, follow = [], set(), []
     if name not in {"detail", "market"}:
         subs = core.lifecycle.subscriptions()
-        subs.extend(r for r in watch18.listing(core) if r["state"] != "黑名单暂停")
+        subs.extend(r for r in subscriptions.listing(core) if r["state"] != "黑名单暂停")
         tracked, excluded = core.db.quote_codes(subs)
-        tracked.extend(plan19.follow_codes(core))
-        tracked.extend(alerts26.codes(core))
+        tracked.extend(plans.follow_codes(core))
+        tracked.extend(strategy_alerts.codes(core))
         if name == "refresh":
             follow = core.db.pending_reviews()
-            follow.extend(core.db.read(paper16.follow_codes))
+            follow.extend(core.db.read(daily_account.follow_codes))
     codes = list(dict.fromkeys([*INDICES, *tracked, *UNIVERSE, *follow]))
     config = core.config.copy()
     token = threading.Event()
@@ -72,7 +70,7 @@ def launch(bridge, name, code, *, retry, clock):
         bridge.close_schedule.begin(t, codes)
     elif retry and bridge.bell.pending:
         codes = [c for c in codes if c in bridge.bell.pending]
-    period = opening461.stage(t)
+    period = opening.stage(t)
     preview = {} if period and name in ("tick", "detail", "refresh") else None
     previous = str(trading.previous_session(t.date()))
     if preview is not None:
@@ -164,7 +162,7 @@ def launch(bridge, name, code, *, retry, clock):
             for i, c in enumerate(todo, 1):
                 if preview is not None:
                     current = clock()
-                    if current.date() != t.date() or opening461.stage(current) != period:
+                    if current.date() != t.date() or opening.stage(current) != period:
                         break
                 if token.wait(0.42 if name != "detail" else 0):
                     return
@@ -198,7 +196,7 @@ def launch(bridge, name, code, *, retry, clock):
                 code if name == "detail" else summary + suffix,
             )
         except Exception as e:
-            errorlog.record(e)
+            error_log.record(e)
             post("error", str(e) or "网络请求失败")
 
     threading.Thread(target=work, daemon=True, name=name).start()

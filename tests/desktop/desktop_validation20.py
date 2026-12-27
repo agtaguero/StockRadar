@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.backtest import validation as validation20
+from radar.backtest import validation
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -199,13 +199,13 @@ if __name__ == "__main__":
         assert results == ["OK"], results
         restored = Core(home)
         try:
-            runs = validation20.recent(restored.db.connection)
+            runs = validation.recent(restored.db.connection)
             assert len(runs) == 2
-            inactive = validation20.report(restored.db.connection, runs[0]["id"])
+            inactive = validation.report(restored.db.connection, runs[0]["id"])
             assert inactive["params"]["costs"]["slippageBps"] == 6.5
             assert inactive["params"]["stopLoss"] == 3
             assert len(inactive["folds"]) == 3 and not inactive["summary"]["selectedFolds"]
-            report = validation20.report(restored.db.connection, runs[1]["id"])
+            report = validation.report(restored.db.connection, runs[1]["id"])
             assert len(report["folds"]) == 2
             assert not restored.db.connection.execute("SELECT 1 FROM lab16_runs").fetchone()
             with (Path(folder) / "report.csv").open(encoding="utf-8-sig", newline="") as fh:

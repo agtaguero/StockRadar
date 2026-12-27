@@ -6,7 +6,7 @@ from datetime import date
 from time import monotonic
 
 from radar.base import timing
-from radar.market import cninfo as news29
+from radar.market import cninfo
 
 JOB = "eventSearch29"
 JOBS = {JOB}
@@ -364,7 +364,7 @@ class Desk:
             raise ValueError("请输入沪深 A 股六位代码")
         self.owner = b.core.db
         self.next = monotonic() + 5
-        return b.hub.run(JOB, lambda token, post: news29.lookup(code, token))
+        return b.hub.run(JOB, lambda token, post: cninfo.lookup(code, token))
 
     def receive(self, name, event, data, token):
         b = self.b

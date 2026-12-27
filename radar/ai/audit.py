@@ -2,21 +2,23 @@
 
 import json
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_protocol
-from radar.ai import equity_curve as trace50
-from radar.ai import position_evidence as thesis50
-from radar.ai import selection_review as score50
-from radar.ai import session_comparison as repeat50
-from radar.backtest import lots as lots50
+from radar.ai import (
+    cloud_engine,
+    decision_protocol,
+    equity_curve,
+    position_evidence,
+    selection_review,
+    session_comparison,
+)
+from radar.backtest import lots
 from radar.market.snapshots import dump
-from radar.portfolio import trade_impact as impact50
-from radar.research import screen_comparison as contrast50
+from radar.portfolio import trade_impact
+from radar.research import screen_comparison
 
 
 def setup(db):
     with db:
-        contrast50.setup(db)
+        screen_comparison.setup(db)
         db.execute("""CREATE TABLE IF NOT EXISTS experiments50 (
            id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, status TEXT NOT NULL,
            first TEXT NOT NULL, last TEXT NOT NULL, pnl INTEGER NOT NULL, body TEXT NOT NULL)""")
@@ -66,8 +68,8 @@ def read(db, key=None, *, active=False):
 def save(db, s):
     """Commit the book and its evidence in one transaction. Never acknowledge a torn write."""
     if s["config"].get("rebalance") and s["status"] != "paused":
-        lots50.reconcile(s["book"], s["config"]["capital"] * 100)
-    result = paper50.summary(s)
+        lots.reconcile(s["book"], s["config"]["capital"] * 100)
+    result = cloud_engine.summary(s)
     pnl = result["pnl"]
     body = dump({k: v for k, v in s.items() if k not in ("id", "revision", "_events")})
     with db:
@@ -85,8 +87,8 @@ def save(db, s):
                 "INSERT INTO experiments50(revision,status,first,last,pnl,body) VALUES(1,?,?,?,?,?)",
                 (s["status"], s["dates"][0], s["dates"][-1], pnl, body),
             ).lastrowid
-        score = score50.compact(s, result)
-        if study := repeat50.compact(s, result):
+        score = selection_review.compact(s, result)
+        if study := session_comparison.compact(s, result):
             score["repeat"] = study
         db.execute(
             "INSERT OR REPLACE INTO scores50(owner,summary) VALUES(?,?)",
@@ -104,7 +106,7 @@ def save(db, s):
 
 
 def same_plan(db, key):
-    return repeat50.compare(db, _id(key))
+    return session_comparison.compare(db, _id(key))
 
 
 def sessions(db, page=1):
@@ -114,7 +116,7 @@ def sessions(db, page=1):
         total=total,
         page=at,
         rows=[
-            dict(id=i, status=status, first=a, last=b, pnl=pnl, **repeat50.visible(summary))
+            dict(id=i, status=status, first=a, last=b, pnl=pnl, **session_comparison.visible(summary))
             for i, status, a, b, pnl, summary in db.execute(
                 """SELECT id,status,first,last,pnl,summary FROM experiments50
                    LEFT JOIN scores50 ON scores50.owner=experiments50.id ORDER BY id DESC LIMIT 20 OFFSET ?""",
@@ -189,7 +191,7 @@ def detail(db, x):
                             item[field] = other[field]
     packet = item.get("request", {})
     rows = packet.get("rows", [])
-    entries = thesis50.compare(packet, decision_protocol.DECISION_UNITS)
+    entries = position_evidence.compare(packet, decision_protocol.DECISION_UNITS)
     count = len(rows)
     at = min(_id(x.get("page", 1)), max(1, (count + 24) // 25))
     if rows:
@@ -214,7 +216,7 @@ def _positions(s):
             yield pos
             continue
         day = s["today"]["day"]
-        allowed = lots50.available(pos, day)
+        allowed = lots.available(pos, day)
         yield dict(
             pos,
             lots=[{k: lot[k] for k in ("opened", "qty", "cost", "decision")} for lot in pos["lots"]],
@@ -254,10 +256,10 @@ def view(s, *, curve=False):
     return dict(
         **{k: s[k] for k in fields},
         lastCall=s["lastCall"][:19],  # Keep the existing whole-second display contract.
-        result=paper50.summary(s),
-        impact=impact50.summarize(s["daily"]),
+        result=cloud_engine.summary(s),
+        impact=trade_impact.summarize(s["daily"]),
         watchLevels=s.get("watchLevels"),
-        trace=trace50.view(s) if curve else None,
+        trace=equity_curve.view(s) if curve else None,
         positions=list(_positions(s)),
         trades=[
             {k: v for k, v in row.items() if k != "allocations"}

@@ -9,13 +9,10 @@ from datetime import datetime
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily as lab16
-from radar.backtest import daily_portfolio as portfolio16
-from radar.backtest import validation as validation20
-from radar.market import execution as execution16
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import signals as signals16
+from radar.backtest import daily, daily_portfolio, validation
+from radar.market import execution
+from radar.strategy import multi_strategy, ranking_archive
+from radar.strategy import signals as strategy_signals
 
 A, B, C = "放量突破", "多头排列", "竞价异动"
 CODES = ("000001", "600519")
@@ -39,16 +36,16 @@ class Validation(unittest.TestCase):
         self.addCleanup(lambda: self.c.db.close())
         self.path = self.c.home / "demo.sqlite3"
         self.db = self.c.db.connection
-        validation20.setup(self.db)
-        self.defaults = dict(lab16.options(self.c)["defaults"], pool="custom", codes=["300308"])
+        validation.setup(self.db)
+        self.defaults = dict(daily.options(self.c)["defaults"], pool="custom", codes=["300308"])
         self.cancel = threading.Event()
         self.messages = []
 
     def params(self, **kw):
-        return validation20.prepare(self.c, {**self.defaults, **kw})
+        return validation.prepare(self.c, {**self.defaults, **kw})
 
     def compute(self, p):
-        return validation20.compute(self.path, p, self.cancel, self.messages.append)
+        return validation.compute(self.path, p, self.cancel, self.messages.append)
 
     def test_checks_preserve_lab_limits_and_always_use_independent_accounts(self):
         p = self.params(split=False)
@@ -76,15 +73,15 @@ class Validation(unittest.TestCase):
     def test_three_expanding_windows_score_once_and_clip_bars_and_signals(self):
         p = self.params(folds=3)
         with (
-            patch.object(signals16, "prepare", wraps=signals16.prepare) as prepare,
-            patch.object(multi15, "evaluate", wraps=multi15.evaluate) as score,
-            patch.object(portfolio16, "run", wraps=portfolio16.run) as run,
+            patch.object(strategy_signals, "prepare", wraps=strategy_signals.prepare) as prepare,
+            patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as score,
+            patch.object(daily_portfolio, "run", wraps=daily_portfolio.run) as run,
         ):
             result = self.compute(p)
         self.assertEqual(prepare.call_count, 1)
         self.assertEqual(score.call_count, 101)
         self.assertEqual(run.call_count, 3 * 2 * 12)
-        days = signals16._calendar(p["start"], p["end"])[1]
+        days = strategy_signals._calendar(p["start"], p["end"])[1]
         for call in run.call_args_list:
             book, signals, segment = call.args
             dates = book["days"]
@@ -148,7 +145,7 @@ class Validation(unittest.TestCase):
             for j, code in enumerate(CODES)
             for k, s in enumerate([A, B])
         ]
-        self.assertTrue(journal15.freeze(self.db, day, rows, meta))
+        self.assertTrue(ranking_archive.freeze(self.db, day, rows, meta))
 
     def prices(self, future=0.5):
         for code, direction in zip(CODES, [1, -1]):
@@ -172,7 +169,7 @@ class Validation(unittest.TestCase):
             maxPositions=1,
             holdingDays=1,
             capital=10000,
-            costs=dict.fromkeys(execution16.DEFAULT_COSTS, 0),
+            costs=dict.fromkeys(execution.DEFAULT_COSTS, 0),
         )
 
     def test_winner_and_rank_use_training_only_even_if_test_leader_changes(self):
@@ -180,7 +177,7 @@ class Validation(unittest.TestCase):
         for i in (0, 3, 4):
             self.freeze(i)
         p = self.journal_params()
-        with patch.object(multi15, "evaluate", side_effect=AssertionError("不可重算归档")):
+        with patch.object(multi_strategy, "evaluate", side_effect=AssertionError("不可重算归档")):
             result = self.compute(p)
         fold = result["folds"][0]
         self.assertEqual(fold["winner"], A)
@@ -299,18 +296,18 @@ class Validation(unittest.TestCase):
             self.freeze(i)
         p = self.journal_params()
         r = self.compute(p)
-        key = validation20.save(self.db, p, r)
-        first = validation20.report(self.db, key)
+        key = validation.save(self.db, p, r)
+        first = validation.report(self.db, key)
         self.prices(future=-0.7)
-        validation20.save(self.db, p, self.compute(p))
-        self.assertEqual([x["meanReturn"] for x in validation20.recent(self.db)], [7, -5])
-        self.assertEqual(validation20.report(self.db, key), first)
+        validation.save(self.db, p, self.compute(p))
+        self.assertEqual([x["meanReturn"] for x in validation.recent(self.db)], [7, -5])
+        self.assertEqual(validation.report(self.db, key), first)
         for missing in (None, True, -1, 1.2, 2**63, "1x", 111):
             with self.subTest(missing=missing), self.assertRaises(ValueError):
-                validation20.report(self.db, missing)
-        self.assertEqual(lab16.recent_runs(self.db), [])
+                validation.report(self.db, missing)
+        self.assertEqual(daily.recent_runs(self.db), [])
         path = self.path.with_name("样本外验证.csv")
-        validation20.export_csv(self.db, key, path)
+        validation.export_csv(self.db, key, path)
         with path.open(encoding="utf-8-sig", newline="") as file:
             rows = list(csv.DictReader(file))
         self.assertEqual(len(rows), 6)
@@ -319,24 +316,24 @@ class Validation(unittest.TestCase):
         self.assertEqual(float(rows[1]["收益率（%）"]), -5)
         old = path.read_bytes()
         with patch("radar.backtest.validation.os.replace", side_effect=OSError), self.assertRaises(OSError):
-            validation20.export_csv(self.db, key, path)
+            validation.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):
-            validation20.export_csv(self.db, key, self.path)
+            validation.export_csv(self.db, key, self.path)
         self.c.switch("live")
-        validation20.setup(self.c.db.connection)
-        self.assertEqual(validation20.recent(self.c.db.connection), [])
+        validation.setup(self.c.db.connection)
+        self.assertEqual(validation.recent(self.c.db.connection), [])
         with self.assertRaises(ValueError):
-            validation20.report(self.c.db.connection, key)
+            validation.report(self.c.db.connection, key)
         self.c.switch("demo")
-        self.assertEqual(validation20.report(self.c.db.connection, key), first)
+        self.assertEqual(validation.report(self.c.db.connection, key), first)
 
     def test_cancellation_and_partial_results_leave_no_history(self):
         p = self.params(folds=2, strategies=[A, B], start=DAYS[0], end=DAYS[-1], trainPct=50)
         for phase in ("逐日重算", "训练", "验证"):
             self.cancel.clear()
             with self.subTest(phase=phase), self.assertRaises(InterruptedError):
-                validation20.compute(
+                validation.compute(
                     self.path, p, self.cancel, lambda msg: self.cancel.set() if phase in msg else None
                 )
         self.cancel.clear()
@@ -345,8 +342,8 @@ class Validation(unittest.TestCase):
         bad["folds"][0]["rows"].pop()
         for partial in ({}, bad, dict(result, folds=result["folds"][:1])):
             with self.assertRaises(ValueError):
-                validation20.save(self.db, p, partial)
-        self.assertEqual(validation20.recent(self.db), [])
+                validation.save(self.db, p, partial)
+        self.assertEqual(validation.recent(self.db), [])
 
 
 if __name__ == "__main__":

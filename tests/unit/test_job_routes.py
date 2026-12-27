@@ -5,11 +5,8 @@ from operator import attrgetter
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar.ai import providers as model29
-from radar.app import dispatch as service27
-from radar.app import job_results, web_bridge
-from radar.app import routes as routes66
-from radar.app import tasks as runtime60
+from radar.ai import providers
+from radar.app import dispatch, job_results, routes, tasks, web_bridge
 
 # Targets were captured from the signed 6.6.2 build. Exercise a real delivery for
 # every name, not merely the presence of a key in the new dispatch table.
@@ -42,7 +39,7 @@ NAMED = {"plus.receive", "desk20.receive", "hub.receive", "services.receive"}
 class Routing(unittest.TestCase):
     def test_registered_jobs_and_argument_order(self):
         self.assertEqual(set(job_results.RECEIVERS), set().union(*TARGETS.values()))
-        self.assertEqual(set(service27.JOBS), set(TARGETS["plus.receive"]))
+        self.assertEqual(set(dispatch.JOBS), set(TARGETS["plus.receive"]))
         for path, names in TARGETS.items():
             for name in names:
                 with self.subTest(name=name):
@@ -105,7 +102,7 @@ class Routing(unittest.TestCase):
                     self._failed_receiver(name, receiver, event, restart)
 
     def _failed_receiver(self, name, receiver, event, restart):
-        jobs = runtime60.Jobs()
+        jobs = tasks.Jobs()
         failed = jobs[name] = Event()
         replacement = Event()
         if name == "panorama":
@@ -161,21 +158,21 @@ class Routing(unittest.TestCase):
 
     def test_immutable_table_and_duplicate_owners(self):
         with self.assertRaisesRegex(ValueError, "重复登记"):
-            routes66.owners(({"refresh"}, object()), ({"refresh"}, object()))
-        for mapping in (service27.REQUESTS, service27.RESULTS, job_results.RECEIVERS):
+            routes.owners(({"refresh"}, object()), ({"refresh"}, object()))
+        for mapping in (dispatch.REQUESTS, dispatch.RESULTS, job_results.RECEIVERS):
             with self.assertRaises(TypeError):
                 mapping["new"] = object()
 
     def test_each_active_desk_owns_its_declared_requests_and_replies(self):
-        for module in service27.DESKS:
+        for module in dispatch.DESKS:
             for name in module.OPERATIONS:
-                self.assertIs(service27.REQUESTS[name], module)
+                self.assertIs(dispatch.REQUESTS[name], module)
             for name in module.JOBS:
-                self.assertIs(service27.RESULTS[name], module)
+                self.assertIs(dispatch.RESULTS[name], module)
         hub = Mock()
         live, previous = Mock(), Mock()
-        hub.desks = {model29: previous}
-        hub.desks[model29] = live
-        service27.Desk.request(hub, "saveModel29", {})
+        hub.desks = {providers: previous}
+        hub.desks[providers] = live
+        dispatch.Desk.request(hub, "saveModel29", {})
         previous.request.assert_not_called()
         live.request.assert_called_once_with("saveModel29", {})

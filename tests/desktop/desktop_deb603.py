@@ -16,9 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 import main
-from radar.app import deb_install as deb603
-from radar.app import desktop_window, workspace_jobs
-from radar.app import native_dialogs as native41
+from radar.app import deb_install, desktop_window, native_dialogs, workspace_jobs
 from radar.app import releases as update
 from radar.base import release_signature as sig
 from tests.support.desktop_kit import PRELUDE, QTimer
@@ -102,10 +100,10 @@ def external():
     with (
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
         patch.object(desktop_window.Window, "show", show),
-        patch.object(native41, "confirm"),
-        patch.object(deb603, "open_installer", side_effect=launch) as installer,
-        patch.object(deb603, "restart") as restart,
-        patch.object(native41.QMessageBox, "warning") as warning,
+        patch.object(native_dialogs, "confirm"),
+        patch.object(deb_install, "open_installer", side_effect=launch) as installer,
+        patch.object(deb_install, "restart") as restart,
+        patch.object(native_dialogs.QMessageBox, "warning") as warning,
     ):
         assert main.run() == 0 and not errors, errors
         installer.assert_called_once()
@@ -126,8 +124,8 @@ def exercise(base):
     main.HOME = profile
     steps, child, errors = [], [], []
     lock = profile / "stockradar.lock"
-    commit = deb603.commit
-    confirm = native41.confirm
+    commit = deb_install.commit
+    confirm = native_dialogs.confirm
     calculate = workspace_jobs.calculate
     resume = Event()
 
@@ -217,11 +215,11 @@ await click('[data-update46=install]');
         QTimer.singleShot(35000, win.quit)
 
     def launch(args, **kwargs):
-        if args[0] == str(deb603.PKEXEC):
+        if args[0] == str(deb_install.PKEXEC):
             assert installed.read_text() == "9.0.7" and lock.exists()
             steps.append("authorize")
             return LAUNCH(pipe_args(root), **kwargs)
-        if args == [str(deb603.PROGRAM)]:
+        if args == [str(deb_install.PROGRAM)]:
             assert installed.read_text() == VERSION and not lock.exists()
             assert kwargs["env"]["STOCKRADAR_HOME"] == str(profile)
             assert kwargs["env"]["STOCKRADAR_UPDATED_TO"] == VERSION
@@ -242,11 +240,11 @@ await click('[data-update46=install]');
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
         patch.object(workspace_jobs, "calculate", hold_review),
         patch.object(desktop_window.Window, "show", show),
-        patch.object(native41, "confirm", side_effect=consent),
-        patch.object(native41.QMessageBox, "warning", side_effect=warning),
-        patch.object(deb603, "supported", return_value=True),
-        patch.object(deb603, "trusted", return_value=True),
-        patch.object(deb603, "commit", side_effect=install),
+        patch.object(native_dialogs, "confirm", side_effect=consent),
+        patch.object(native_dialogs.QMessageBox, "warning", side_effect=warning),
+        patch.object(deb_install, "supported", return_value=True),
+        patch.object(deb_install, "trusted", return_value=True),
+        patch.object(deb_install, "commit", side_effect=install),
         patch.object(subprocess, "Popen", side_effect=launch),
     ):
         status = main.run()

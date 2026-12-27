@@ -9,16 +9,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from random import Random
 
-from radar.backtest import minute_engine as engine39
-from radar.base import database as sqlite3
-from radar.base import import_files, timing
+from radar.backtest import minute_engine
+from radar.base import database, import_files, timing
 from radar.base import sessions as trading
-from radar.market import corporate_actions as rights33
-from radar.market import demo
+from radar.market import corporate_actions, demo, intraday, minute_archive, minute_bars
 from radar.market import execution as market
-from radar.market import intraday as minute18
-from radar.market import minute_archive as archive25
-from radar.market import minute_bars as metric18
 from radar.market.bar_inputs import signal_bar
 
 JOB = "run39"
@@ -71,7 +66,7 @@ def available(c, code):
 
 def options(c, x):
     default = c.db.one("SELECT code FROM minute25 ORDER BY day DESC LIMIT 1")
-    code = archive25.ticker(
+    code = minute_archive.ticker(
         x.get("code") or ("601899" if c.mode == "demo" or not default else default[0])
     )
     dates = available(c, code)
@@ -86,7 +81,7 @@ def options(c, x):
         dates=dates,
         history=history,
         demo=c.mode == "demo",
-        rules=engine39.RULES,
+        rules=minute_engine.RULES,
         defaults=dict(
             DEFAULTS,
             code=code,
@@ -98,9 +93,9 @@ def options(c, x):
 
 
 def parameters(c, x):
-    code = archive25.ticker(x.get("code"))
+    code = minute_archive.ticker(x.get("code"))
     rule = x.get("rule")
-    if not isinstance(rule, str) or rule not in engine39.RULES:
+    if not isinstance(rule, str) or rule not in minute_engine.RULES:
         raise ValueError("请选择分钟策略")
     bars = days(x.get("start"), x.get("end"))
     t = timing.now() if c.mode == "live" else datetime.fromisoformat(demo.AS_OF)
@@ -151,7 +146,7 @@ def demo_minutes(code, daily):
     """Synthetic history is for testing only, and never appears in the online library."""
     day = daily["date"]
     if day == demo.AS_OF[:10]:
-        return minute18._demo(code)
+        return intraday._demo(code)
     rng = Random(code + ":" + day)
     early = rng.random() < 0.5
     anchors = [
@@ -175,7 +170,7 @@ def demo_minutes(code, daily):
             size = round(daily["volume"] * weights[i - 1] / vol)
             rows.append(
                 dict(
-                    time=day + " " + engine39.clock(i) + ":00",
+                    time=day + " " + minute_engine.clock(i) + ":00",
                     open=previous,
                     high=max(price, previous),
                     low=min(price, previous),
@@ -223,7 +218,7 @@ def load(db, p, t):
             )
             providers[day].add(source)
         for day, group in groups.items():
-            rows = minute18._normalize(group, t)
+            rows = intraday._normalize(group, t)
             if day in sessions:
                 inputs[day] = rows
             if rows[-1]["time"][11:16] == "15:00":
@@ -237,7 +232,7 @@ def load(db, p, t):
                 marks[day] = price if marks.get(day, price) == price else None
     if not any(inputs.values()):
         raise ValueError("区间内没有分钟数据，请先归档或导入 1 分钟 CSV")
-    actions, _ = rights33.schedule(db, p["mode"], [code], before, p["end"], str(t), "known")
+    actions, _ = corporate_actions.schedule(db, p["mode"], [code], before, p["end"], str(t), "known")
     for i, day in enumerate(sessions):
         previous = marks.get(sessions[i - 1] if i else before)
         yield day, inputs.get(day, []), previous, actions.get(code, {}).get(day), sorted(providers[day])
@@ -245,17 +240,17 @@ def load(db, p, t):
 
 def compute(path, p, token=None, inspect=False):
     t = timing.now()
-    engine = engine39.Engine(p)
+    engine = minute_engine.Engine(p)
     evidence = []
     digest = hashlib.sha256()
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(database.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         for i, (day, rows, prev, action, sources) in enumerate(load(db, p, t)):
             if token and token.is_set():
                 raise InterruptedError
             digest.update(json.dumps([day, rows, prev, action, sources], sort_keys=True).encode())
             grade = (
-                engine39.grade(day, rows, p["period"], prev)
+                minute_engine.grade(day, rows, p["period"], prev)
                 if inspect
                 else engine.day(i, day, rows, prev, action)
             )
@@ -336,13 +331,13 @@ def read_csv(c, path):
             raise ValueError("每次最多导入 5 万条分钟线")
         x = {k: v.strip() for k, v in zip(keys, row)}
         try:
-            code = archive25.ticker(x["code"])
+            code = minute_archive.ticker(x["code"])
             stamp = x["time"] + (":00" if len(x["time"]) == 16 else "")
             minute = datetime.fromisoformat(stamp)
-            if not metric18.slot(stamp) or minute > t or not trading.is_session(minute.date()):
+            if not minute_bars.slot(stamp) or minute > t or not trading.is_session(minute.date()):
                 raise ValueError
             x = dict(x, day=stamp)
-            normalized = minute18._normalize([x], t)[0]
+            normalized = intraday._normalize([x], t)[0]
             if stamp in existing[code]:
                 raise ValueError
             existing[code].add(stamp)
@@ -409,7 +404,7 @@ class Desk:
                 or c.mode != "live"
             ):
                 raise ValueError("请重新预览后确认导入")
-            count = c.db.run(archive25.import_minutes, self.stage[1])
+            count = c.db.run(minute_archive.import_minutes, self.stage[1])
             self.stage = None
             return dict(count=count)
         p = parameters(c, x)

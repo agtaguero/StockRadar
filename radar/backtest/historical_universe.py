@@ -6,17 +6,11 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date
 
-from radar.backtest import daily as lab16
-from radar.backtest import historical_universe_engine as sim32
-from radar.backtest import joint as joint30
-from radar.base import database as sql41
+from radar.backtest import daily, historical_universe_engine, joint
+from radar.base import database, timing
 from radar.base import sessions as trading
-from radar.base import timing
 from radar.base.job_policy import BLOCKING
-from radar.market import bar_versions as bars32
-from radar.market import corporate_actions as rights33
-from radar.market import security_status as facts41
-from radar.market import universe_versions as pool32
+from radar.market import bar_versions, corporate_actions, security_status, universe_versions
 from radar.market.bar_inputs import calendar
 from radar.market.statements import STOCK
 
@@ -45,10 +39,10 @@ def setup(db):
 
 def _bounds(core):
 
-    first, last = bars32.bounds(core)
+    first, last = bar_versions.bounds(core)
     if not last:
         return "", ""
-    return first, min(last, lab16._last_close().isoformat())
+    return first, min(last, daily._last_close().isoformat())
 
 
 def options(core, x):
@@ -56,9 +50,9 @@ def options(core, x):
     pool = x.get("pool", "watch")
     if pool not in POOLS:
         raise ValueError("历史池回测仅支持自选、手动持仓和本地股票")
-    ordinary = joint30.options(core)
+    ordinary = joint.options(core)
     first, last = _bounds(core)
-    pools = pool32.bounds(core)
+    pools = universe_versions.bounds(core)
     default = ordinary["defaults"]
     start = ""
     if last:
@@ -92,15 +86,15 @@ def options(core, x):
 def prepare(core, x):
     if not isinstance(x, dict) or x.get("pool") not in POOLS:
         raise ValueError("请选择有每日成员记录的自选、手动持仓或本地股票池")
-    params = joint30.parameters(core, x, *_bounds(core))
+    params = joint.parameters(core, x, *_bounds(core))
 
-    if x.get("rights", "off") not in rights33.MODES:
+    if x.get("rights", "off") not in corporate_actions.MODES:
         raise ValueError("请选择公司行动口径")
     params["rights"] = x.get("rights", "off")
     status, scale = x.get("facts", "off"), x.get("scale", "normal")
     if (
         not isinstance(status, str)
-        or status not in facts41.MODES
+        or status not in security_status.MODES
         or scale not in ("normal", "wide", "batch")
     ):
         raise ValueError("请选择证券沿革口径和计算规模")
@@ -115,7 +109,7 @@ def prepare(core, x):
 
 
 def _pack(value):
-    return zlib.compress(lab16._json(value).encode(), 3)
+    return zlib.compress(daily._json(value).encode(), 3)
 
 
 def _unpack(blob):
@@ -245,7 +239,7 @@ def archive(params, result, cancel=None):
             totalReturn=run["metrics"]["totalReturn"],
         )
         payload = _pack({k: result[k] for k in ("params", "run", "days", "summary")})
-        return lab16._json(overview), lab16._json(codes), payload, blocks
+        return daily._json(overview), daily._json(codes), payload, blocks
     except (TypeError, ValueError, KeyError, AttributeError, IndexError) as exc:
         raise ValueError(_INVALID) from exc
 
@@ -330,7 +324,7 @@ def page(db, x):
     if code != "" and (not isinstance(code, str) or not STOCK.fullmatch(code)):
         raise ValueError("请填写六位沪深 A 股代码")
     if day != "":
-        lab16._day(day)
+        daily._day(day)
     rec = db.execute("SELECT codes,overview FROM replay32_runs WHERE id=?", (key,)).fetchone()
     if not rec:
         raise ValueError("当前行情库没有这份历史池报告")
@@ -411,7 +405,7 @@ def page(db, x):
 def _worker(path, params, token, post):
 
     chunks = Chunks() if params.get("scale") == "batch" else None
-    result = sim32.compute(path, params, token, lambda text: post("progress", text), collector=chunks)
+    result = historical_universe_engine.compute(path, params, token, lambda text: post("progress", text), collector=chunks)
     if token.is_set():
         raise InterruptedError("历史池回测已取消")
     post("progress", "正在整理逐日信号和版本依据")
@@ -422,7 +416,7 @@ def _worker(path, params, token, post):
         raise InterruptedError("历史池回测已取消")
     post("progress", "正在分批写入可查证据")
     # An independent connection prevents long UI stalls with large compressed ledgers.
-    with closing(sql41.connect(path, timeout=8, require_current=True)) as db:
+    with closing(database.connect(path, timeout=8, require_current=True)) as db:
         return save(db, params, packed, token)
 
 

@@ -3,13 +3,11 @@
 import hashlib
 import re
 
-from radar.base import channels as channels34
-from radar.base import database as sql41
-from radar.base import host as host45
+from radar.base import channels, database, host
 from radar.market import worker_scope
 
 CONFIG = ".collector41.json"
-LOCK = host45.COLLECTOR_LOCK
+LOCK = host.COLLECTOR_LOCK
 HEART = ".collector41.status"
 DEFAULT = dict(enabled=False, time="16:45", scope="all", ledger=False, minutes=False, retry=True)
 LIMIT = 600
@@ -51,13 +49,13 @@ def validate(x):
 
 
 def configured(home):
-    return channels34.read(home / CONFIG).get("enabled") is True
+    return channels.read(home / CONFIG).get("enabled") is True
 
 
 def read(core):
     if core.mode != "live":
         return {}
-    return channels34.read(core.home / CONFIG, strict=True)
+    return channels.read(core.home / CONFIG, strict=True)
 
 
 def state(window, raw):
@@ -79,7 +77,7 @@ def state(window, raw):
 
 def reference(window, raw):
     # Only return a revision, never the worker's private config or job identifiers.
-    revision = sorted(window.items()), sorted(raw.items()), sql41.active()
+    revision = sorted(window.items()), sorted(raw.items()), database.active()
     return hashlib.sha256(repr(revision).encode()).hexdigest()
 
 
@@ -99,8 +97,8 @@ def preview(core, window):
     return dict(
         selection=selection,
         revision=reference(window, raw),
-        protected=sql41.active(),
-        running=core.mode == "live" and host45.locked(core.home / LOCK),
+        protected=database.active(),
+        running=core.mode == "live" and host.locked(core.home / LOCK),
         limit=LIMIT,
         withLedger=counts,
     )

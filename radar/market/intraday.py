@@ -7,16 +7,13 @@ from math import fsum
 
 from radar.base import price_rules, quote_fields, symbols, timing
 from radar.base import sessions as trading
-from radar.market import demo, quote_decoders
-from radar.market import feed_policy as sources17
-from radar.market import minute_bars as metric18
+from radar.market import demo, feed_policy, minute_bars, quote_decoders, sector_rotation
 from radar.market import quotes as feeds
-from radar.market import sector_rotation as sectors
 
 _SINA = "新浪财经"
 _EAST = "东方财富"
 _TRENDS = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
-PERIODS = metric18.PERIODS
+PERIODS = minute_bars.PERIODS
 
 
 def _raw(code, provider):
@@ -67,7 +64,7 @@ def _normalize(raw, clock):
             stamp.year < 1990
             or stamp > clock
             or not trading.is_session(stamp.date())
-            or metric18.slot(row["day"]) is None
+            or minute_bars.slot(row["day"]) is None
         ):
             continue
         op, high, low, close = quote_fields.ohlc(row["open"], row["high"], row["low"], row["close"])
@@ -88,10 +85,10 @@ def _normalize(raw, clock):
         raise ValueError("缺少可核验的分钟数据")
     day = max(points).date()
     rows = [points[t] for t in sorted(points) if t.date() == day]
-    if metric18.slot(rows[0]["time"]) == 0:
+    if minute_bars.slot(rows[0]["time"]) == 0:
         auction = rows.pop(0)
-        if rows and metric18.slot(rows[0]["time"]) == 1:
-            rows[0] = metric18.combine((auction, rows[0]))
+        if rows and minute_bars.slot(rows[0]["time"]) == 1:
+            rows[0] = minute_bars.combine((auction, rows[0]))
     if not rows:
         raise ValueError("尚无完整分钟")
     return rows
@@ -166,11 +163,11 @@ def _load(code, provider, clock):
 def _live(code, clock):
     errors = []
     older = None
-    providers = (_SINA, _EAST) if sources17.enabled() else (_SINA,)
+    providers = (_SINA, _EAST) if feed_policy.enabled() else (_SINA,)
     for provider in providers:
         try:
-            candidate = sources17.observe(
-                sources17.NAMES.index(provider), "分钟K", lambda: _load(code, provider, clock)
+            candidate = feed_policy.observe(
+                feed_policy.NAMES.index(provider), "分钟K", lambda: _load(code, provider, clock)
             )
             if _quality(candidate[0][-1], clock) != timing.STALE:
                 return candidate
@@ -232,7 +229,7 @@ def fetch(code, q, bars, mode, clock=None):
     if not price_rules.price_fen(prev):
         prev = None
     name = name or q.get("name") or ""
-    industry, _ = sectors.classify(code, name, q.get("sector", ""))
+    industry, _ = sector_rotation.classify(code, name, q.get("sector", ""))
     return dict(
         code=code,
         name=name or code,
@@ -288,9 +285,9 @@ def _speeds(rows, i, slot):
         if base > (120 if slot > 120 else 0):
             # 收盘集合竞价常仅给 15:00 成交，不借用 14:57 充作 14:59。
             j = i - n
-            if slot == 240 and n >= 3 and i and metric18.slot(rows[i - 1]["time"]) == 237:
+            if slot == 240 and n >= 3 and i and minute_bars.slot(rows[i - 1]["time"]) == 237:
                 j += 2
-            if j >= 0 and metric18.slot(rows[j]["time"]) == base:
+            if j >= 0 and minute_bars.slot(rows[j]["time"]) == base:
                 value = _pct(rows[i]["close"], rows[j]["close"])
         speed[n] = value
     return speed
@@ -328,7 +325,7 @@ def _scan(packet, mode, clock, groups):
         events.append(_event(stock, row, kind, label, detail, direction))
 
     for i, row in enumerate(rows):
-        slot = metric18.slot(row["time"])
+        slot = minute_bars.slot(row["time"])
         if slot != prior_slot + 1 or slot == 121:
             run = 0
             previous_ma = None
@@ -336,7 +333,7 @@ def _scan(packet, mode, clock, groups):
         price = row["close"]
         speeds = _speeds(rows, i, slot)
         total += row["volume"]
-        continuous = metric18.contiguous(1, slot, i + 1, prior_slot)
+        continuous = minute_bars.contiguous(1, slot, i + 1, prior_slot)
         prior_slot = slot
         ratio = total * 240 / slot / avg if avg and continuous else None
         volume = amount = None
@@ -453,7 +450,7 @@ def analyze(packets, period=1, code="", mode="live", clock=None):
     events.sort(key=lambda event: event["time"], reverse=True)
     if not code:
         code = next(iter(available), "")
-    rows = metric18.chart(available.get(code, {}).get("rows", []), period)
+    rows = minute_bars.chart(available.get(code, {}).get("rows", []), period)
     return dict(
         period=period,
         code=code,

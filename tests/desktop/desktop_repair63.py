@@ -5,7 +5,7 @@ from unittest.mock import patch
 from radar.app.core import Core
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import watchlist_refresh as refresh30
+from radar.market import watchlist_refresh
 from tests.support.desktop_kit import run
 from tests.unit.test_refresh30 import CODE, NOW, sample
 
@@ -32,8 +32,8 @@ with (
     patch("radar.app.core.now", return_value=NOW),
     patch("radar.market.quotes.now", return_value=NOW),
     patch("radar.app.web_bridge.now", return_value=NOW),
-    patch.object(refresh30, "INTERVAL", 0),
-    patch.object(refresh30, "_fetch", side_effect=provide) as provider,
+    patch.object(watchlist_refresh, "INTERVAL", 0),
+    patch.object(watchlist_refresh, "_fetch", side_effect=provide) as provider,
     patch.object(feeds, "urlopen", side_effect=AssertionError("unexpected network")) as network,
 ):
     run(

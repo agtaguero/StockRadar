@@ -3,12 +3,11 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.app import core, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SYMBOLS, at, directory, frame
 
@@ -20,7 +19,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
     finally:
         c.db.close()
 
@@ -46,9 +45,9 @@ with ExitStack() as stack:
     for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=T))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
-    chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("no model")))
-    stack.enter_context(patch.object(market50, "discover", return_value=directory(T)))
-    ask = stack.enter_context(patch.object(market50, "fetch", side_effect=fetch))
+    chat = stack.enter_context(patch.object(transport, "chat", side_effect=AssertionError("no model")))
+    stack.enter_context(patch.object(snapshots, "discover", return_value=directory(T)))
+    ask = stack.enter_context(patch.object(snapshots, "fetch", side_effect=fetch))
     run(
         "pool50",
         r"""

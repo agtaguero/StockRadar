@@ -4,11 +4,8 @@ import json
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from radar.base import host as host45
-from radar.base import schema
-from radar.market import bar_versions as bars32
-from radar.market import maintenance
-from radar.market import volume_units as volume50
+from radar.base import host, schema
+from radar.market import bar_versions, maintenance, volume_units
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
 _SCHEMA = (
@@ -101,7 +98,7 @@ def opening(db, path, *, demo, worker, restoring, quote_time, trade_price):
     # Refuse future versions even before requesting a write lock.
     schema.active_version(db, worker=worker)
     if worker:
-        yield bars32.setup(db, initialize=False), False
+        yield bar_versions.setup(db, initialize=False), False
         return
     with ExitStack() as locks, db:
         db.execute("BEGIN IMMEDIATE;")
@@ -110,7 +107,7 @@ def opening(db, path, *, demo, worker, restoring, quote_time, trade_price):
         fresh = not db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone()
         if old != schema.VERSION and not fresh and not restoring:
             library = Path(path)
-            locks.enter_context(host45.pause_writers(library.parent, mode))
+            locks.enter_context(host.pause_writers(library.parent, mode))
             maintenance.safety_copy(library.parent, mode, filename=library.name)
 
         # executescript would commit the writer reservation before the DDL.
@@ -119,9 +116,9 @@ def opening(db, path, *, demo, worker, restoring, quote_time, trade_price):
         if old == 0 and not fresh:
             _legacy(db, quote_time, trade_price)
         db.execute("CREATE INDEX IF NOT EXISTS bars_for_review ON bars(code, date, finalized, close)")
-        versions = bars32.setup(db, check_clock=not demo)
+        versions = bar_versions.setup(db, check_clock=not demo)
         if not demo:
-            volume50.migrate(db)
+            volume_units.migrate(db)
         # Application tables, demo seed and startup reads all join this transaction.
         yield versions, fresh
         if not db.in_transaction:

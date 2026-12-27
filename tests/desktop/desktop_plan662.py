@@ -4,9 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar.ai import chatgpt_account as access662
-from radar.ai import chatgpt_proxy as route662
-from radar.ai import chatgpt_responses as responses662
+from radar.ai import chatgpt_account, chatgpt_proxy, chatgpt_responses
 from tests.support.desktop_kit import offline_libraries, run
 from tests.support.planfixture662 import CATALOG, Issuer, Routes, callback, http, stream, tokens
 
@@ -115,10 +113,10 @@ if __name__ == "__main__":
     routes.replies.append(http(issuer.keys))
 
     def browser(url):
-        if url == responses662.USAGE:
+        if url == chatgpt_responses.USAGE:
             seen.append("usage")
             return
-        assert url.startswith(responses662.AUTHORIZE + "?")
+        assert url.startswith(chatgpt_responses.AUTHORIZE + "?")
         nonce = parse_qs(urlsplit(url).query)["nonce"][0]
         routes.replies.extend(
             [
@@ -134,8 +132,8 @@ if __name__ == "__main__":
     with (
         ThreadPoolExecutor() as pool,
         routes.stub(),
-        patch.object(route662, "getproxies", return_value={}),
-        patch.object(access662, "_open", side_effect=browser),
+        patch.object(chatgpt_proxy, "getproxies", return_value={}),
+        patch.object(chatgpt_account, "_open", side_effect=browser),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")),
         patch("radar.ai.transport.chat", side_effect=AssertionError("API call")) as api,
     ):

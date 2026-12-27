@@ -4,11 +4,9 @@ import statistics
 import tempfile
 
 from radar.app import core
-from radar.backtest import portfolio_book as book54
-from radar.backtest import ridge as learning47
-from radar.backtest import walk_forward as learning57
-from radar.market import dataset as point52
-from radar.strategy import factors as factors53
+from radar.backtest import portfolio_book, ridge, walk_forward
+from radar.market import dataset
+from radar.strategy import factors
 
 
 def stump(rows):
@@ -32,28 +30,28 @@ def stump(rows):
 
 
 def evaluate(core, x):
-    p = learning57.normalize(x)
-    data = point52.Dataset(core.db.connection, core.mode, x)
-    events, _ = book54.events_for(data)
+    p = walk_forward.normalize(x)
+    data = dataset.Dataset(core.db.connection, core.mode, x)
+    events, _ = portfolio_book.events_for(data)
     days = data.days
-    rows = dict(book54.stream(data, learning57.PRICE, events))
-    vectors = {k: learning57.encode(v, learning57.PRICE)[0] for k, v in rows.items()}
+    rows = dict(portfolio_book.stream(data, walk_forward.PRICE, events))
+    vectors = {k: walk_forward.encode(v, walk_forward.PRICE)[0] for k, v in rows.items()}
     stop = len(days) - p["holdout"]
-    y = learning57.targets(data, rows, vectors, 1, events, stop)
+    y = walk_forward.targets(data, rows, vectors, 1, events, stop)
     cutoff = stop - 2 - 5 - 2
     train = [
         (d, None, vectors[d][k], v / 50 - 1)
         for d in days[:cutoff]
-        for k, v in factors53.ranks(y[d]).items()
+        for k, v in factors.ranks(y[d]).items()
     ]
-    beta = learning47._fit(train)
-    models = {"ridge": lambda x: learning47._predict(beta, x), "one-split": stump(train)}
+    beta = ridge._fit(train)
+    models = {"ridge": lambda x: ridge._predict(beta, x), "one-split": stump(train)}
     for name, predict in models.items():
         checks = []
         for day in days[cutoff + 2 : stop - 2]:
-            truth = factors53.ranks(y[day])
-            rank = factors53.ranks({k: predict(vectors[day][k]) for k in truth})
-            checks.append(learning57._rho([rank[k] for k in truth], list(truth.values())))
+            truth = factors.ranks(y[day])
+            rank = factors.ranks({k: predict(vectors[day][k]) for k in truth})
+            checks.append(walk_forward._rho([rank[k] for k in truth], list(truth.values())))
         print(name, len(train), len(checks), round(statistics.fmean(checks), 4))
 
 
@@ -64,8 +62,8 @@ if __name__ == "__main__":
             evaluate(
                 c,
                 dict(
-                    learning57.home(c)["form"],
-                    start=point52.previous("2025-12-17", 54),
+                    walk_forward.home(c)["form"],
+                    start=dataset.previous("2025-12-17", 54),
                     end="2025-12-17",
                 ),
             )

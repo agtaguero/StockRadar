@@ -4,8 +4,7 @@ import threading
 
 from radar.app import routes
 from radar.backtest import daily, daily_account
-from radar.base import database as sqlite3
-from radar.base import error_log as errorlog
+from radar.base import database, error_log
 
 PAPER = frozenset({"paper16", "openPaper16", "orderPaper16", "cancelPaper16", "stepPaper16"})
 JOB = "backtest16"
@@ -73,7 +72,7 @@ class Service:
             except InterruptedError:
                 post("cancelled", None)
             except Exception as e:
-                errorlog.record(e)
+                error_log.record(e)
                 post("error", str(e) or "计算失败")
 
         thread = threading.Thread(name="strategy-backtest", target=work, daemon=True)
@@ -98,7 +97,7 @@ class Service:
                 try:
                     key = daily.save(b.core.db.connection, self.params, data)
                     out.update(labReady=key, message=f"回测完成 · 已保存 {len(data)} 份报告")
-                except (sqlite3.Error, OSError, ValueError) as e:
+                except (database.Error, OSError, ValueError) as e:
                     event, data = "error", f"回测报告未保存 · {e}"
             if event == "error":
                 b.services.record_error(data)

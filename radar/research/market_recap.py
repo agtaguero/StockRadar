@@ -4,9 +4,7 @@ from collections import defaultdict
 from statistics import median
 
 from radar.base import price_rules
-from radar.market import inputs as research50
-from radar.market import listings as listings50
-from radar.market import snapshots as market50
+from radar.market import inputs, listings, snapshots
 from radar.market.industry_groups import industry
 from radar.market.snapshots import classify, pct, stock
 
@@ -37,11 +35,11 @@ def _breadth(groups):
 
 def segments(db, quotes, day, simulated):
     boards, sectors = defaultdict(list), defaultdict(list)
-    directory = {} if simulated else market50.stored(db, "directory")
+    directory = {} if simulated else snapshots.stored(db, "directory")
     profiles = {}
     if (
         directory.get("complete")
-        and directory.get("source") == listings50.SOURCE
+        and directory.get("source") == listings.SOURCE
         and directory.get("day") == day
     ):
         profiles = directory.get("profiles", {})
@@ -55,7 +53,7 @@ def segments(db, quotes, day, simulated):
         boards=_breadth(boards),
         sectors=_breadth(sectors),
         matched=sum(map(len, sectors.values())),
-        source=listings50.SOURCE if sectors else "",
+        source=listings.SOURCE if sectors else "",
         day=day,
     )
 
@@ -85,7 +83,7 @@ def _gap(q, r):
         t == "09:25:00" or "09:30:00" <= t <= "11:30:00" or "13:00:00" <= t <= "15:00:00"
     ):
         return "成交时点待核"
-    if not research50.number(r.get("price")) or not q["low"] <= r["price"] <= q["high"]:
+    if not inputs.number(r.get("price")) or not q["low"] <= r["price"] <= q["high"]:
         return "成交价待核"
     close = price_rules.price_fen(q["price"])
     if not close:
@@ -103,7 +101,7 @@ def activity(db, quotes, day, detail=None):
     for (raw,) in db.execute(
         "SELECT body FROM fills37 WHERE active=1 AND instr(body,?)>0 ORDER BY id", (day,)
     ):
-        r = research50.obj(raw)
+        r = inputs.obj(raw)
         if r.get("date") != day:
             continue
         side = r.get("side")

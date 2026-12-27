@@ -1,9 +1,8 @@
 """UI gateway for local, independent training and account review."""
 
-from radar.ai import behavior as behavior59
-from radar.ai import experiment_replay as drill59
+from radar.ai import behavior, experiment_replay
 from radar.base.job_policy import BLOCKING
-from radar.portfolio import personal_evidence as day59
+from radar.portfolio import personal_evidence
 
 JOBS = {"preparing59", "habits59"}
 OPERATIONS = {
@@ -43,27 +42,27 @@ class Desk:
         store = b.core.db
         mode = b.core.mode
         if op == "archive59":
-            return store.read(day59.page, x)
+            return store.read(personal_evidence.page, x)
         if op in ("drill59", "habits59"):
             job = "preparing59" if op == "drill59" else "habits59"
             summary = dict(
                 active=self.active, progress=self.progress, errorText=self.issues.get(job, "")
             )
             if op == "drill59":
-                return dict(store.read(drill59.home), game=self.game, **summary)
-            report = behavior59.page(self.last, {}) if self.last else None
-            return dict(store.read(behavior59.menu, mode), report=report, **summary)
+                return dict(store.read(experiment_replay.home), game=self.game, **summary)
+            report = behavior.page(self.last, {}) if self.last else None
+            return dict(store.read(behavior.menu, mode), report=report, **summary)
         if op == "play59":
-            return store.read(drill59.view, x, self.cache)
+            return store.read(experiment_replay.view, x, self.cache)
         if op == "advance59":
-            return store.run(drill59.advance, x, self.cache)
+            return store.run(experiment_replay.advance, x, self.cache)
         if op == "retry59":
-            key = store.run(drill59.retry, x.get("id"))
-            return store.read(drill59.view, dict(id=key), self.cache)
+            key = store.run(experiment_replay.retry, x.get("id"))
+            return store.read(experiment_replay.view, dict(id=key), self.cache)
         if op == "habitPage59":
             if not self.last or self.last["source"] != x.get("source") or self.last["id"] != x.get("id"):
                 raise ValueError("账本已切换，请重新读取")
-            return behavior59.page(self.last, x)
+            return behavior.page(self.last, x)
         if op == "stop59":
             if self.active == x.get("job") and self.token:
                 self.token.set()
@@ -77,8 +76,8 @@ class Desk:
 
         def compute(token, post):
             if job == "preparing59":
-                return drill59.prepare(path, mode, x.get("source"), token, post)
-            return behavior59.worker(path, mode, x, token)
+                return experiment_replay.prepare(path, mode, x.get("source"), token, post)
+            return behavior.worker(path, mode, x, token)
 
         self.owner = b.core.db
         self.active = job
@@ -118,7 +117,7 @@ class Desk:
             self.issues[name] = str(value)[:240]
         elif name == "preparing59":
             try:
-                self.game = b.core.db.run(drill59.begin, value)
+                self.game = b.core.db.run(experiment_replay.begin, value)
             except Exception as exc:
                 self.issues[name] = f"练习未保存 · {str(exc)[:180]}"
         else:

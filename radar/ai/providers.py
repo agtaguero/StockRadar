@@ -12,19 +12,15 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from radar.ai import capabilities as modelprofile50
-from radar.ai import chatgpt_account as access662
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import ollama as local20
-from radar.ai import transport as transport29
+from radar.ai import capabilities, chatgpt_account, chatgpt_responses, ollama, transport
 from radar.base import timing
-from radar.base import usage as usage50
+from radar.base import usage as model_usage
 
 JOB = "modelTest29"
 PAPER_JOB = "paperModelTest50"
-JOBS = {JOB, PAPER_JOB} | access662.JOBS
+JOBS = {JOB, PAPER_JOB} | chatgpt_account.JOBS
 OPERATIONS = {
-    access662.OP,
+    chatgpt_account.OP,
     "model29",
     "saveModel29",
     "clearModelKey29",
@@ -35,7 +31,7 @@ OPERATIONS = {
 # URL and environment variable are bound to the provider, never caller-controlled for presets.
 _PROVIDERS = {
     "ollama": ("Ollama", "qwen3:8b", "http://127.0.0.1:11434/api/chat", ""),
-    "chatgpt": ("ChatGPT 订阅", "", responses662.ENDPOINT, ""),
+    "chatgpt": ("ChatGPT 订阅", "", chatgpt_responses.ENDPOINT, ""),
     "deepseek": (
         "DeepSeek",
         "deepseek-chat",
@@ -50,7 +46,7 @@ _PROVIDERS = {
     ),
     "openai": (
         "OpenAI",
-        modelprofile50.DEFAULT,
+        capabilities.DEFAULT,
         "https://api.openai.com/v1/chat/completions",
         "OPENAI_API_KEY",
     ),
@@ -74,15 +70,15 @@ def setup(db):
 def _settings(provider, model, address, auth):
     if not isinstance(provider, str) or provider not in _PROVIDERS:
         raise ValueError("请选择支持的模型服务")
-    if not modelprofile50.valid_name(model):
+    if not capabilities.valid_name(model):
         raise ValueError("请填写正确的模型名称，勿在名称中输入密钥或地址")
     local = provider == "ollama"
     if provider == "compatible":
-        address, local = transport29.endpoint(address)
+        address, local = transport.endpoint(address)
     elif address != _PROVIDERS[provider][2]:
         raise ValueError("预设服务地址不可修改，请改用其他兼容 API")
     if provider == "ollama":
-        if not local20._valid_name(model) or auth != "none":
+        if not ollama._valid_name(model) or auth != "none":
             raise ValueError("Ollama 仅支持本机非云端模型，无需密钥")
     elif provider == "chatgpt" and auth != "memory":
         raise ValueError("ChatGPT 订阅仅支持浏览器授权")
@@ -165,11 +161,11 @@ class _Cancel:
 
 def _ollama(config, messages, cancel, *, schema=None):
     model = config.model
-    if model not in local20.models(cancel):
+    if model not in ollama.models(cancel):
         raise ValueError("本机没有这一模型，请用 ollama list 核对已安装名称及标签")
-    info = local20._request("/api/show", cancel, {"model": model})
+    info = ollama._request("/api/show", cancel, {"model": model})
     if (
-        not local20._local(info)
+        not ollama._local(info)
         or not isinstance(info.get("model_info"), dict)
         or not info["model_info"]
     ):
@@ -186,7 +182,7 @@ def _ollama(config, messages, cancel, *, schema=None):
     )
     if schema is not None:
         payload["format"] = schema["schema"]
-    data = local20._request("/api/chat", cancel, payload)
+    data = ollama._request("/api/chat", cancel, payload)
     if data.get("done") is not True or data.get("done_reason", "stop") != "stop":
         raise RuntimeError("未收到完整的本地回答，请缩短输入或更换模型")
     return data.get("message")
@@ -198,7 +194,7 @@ def _subscription(config, messages, cancel, **options):
         not plan
         or config.session.secret
         or config.auth != "memory"
-        or config.endpoint != responses662.ENDPOINT
+        or config.endpoint != chatgpt_responses.ENDPOINT
     ):
         raise ValueError("请先使用 ChatGPT 登录并启用订阅")
     return plan.generate(config.model, messages, cancel, **options)
@@ -210,23 +206,23 @@ def _compatible(
     payload = dict(model=config.model, stream=False, messages=messages)
     # Newer OpenAI models use max_completion_tokens. Other providers use max_tokens.
     payload["max_completion_tokens" if config.provider == "openai" else "max_tokens"] = (
-        modelprofile50.output_limit(limit)
+        capabilities.output_limit(limit)
     )
-    if value := modelprofile50.effort(config.provider, config.model, stage):
+    if value := capabilities.effort(config.provider, config.model, stage):
         payload["reasoning_effort"] = value
     if json_object and config.provider == "openai":
         payload["response_format"] = (
             {"type": "json_schema", "json_schema": schema} if schema else {"type": "json_object"}
         )
-    data = transport29.chat(config.endpoint, config.session.secret, payload, cancel)
+    data = transport.chat(config.endpoint, config.session.secret, payload, cancel)
     if usage is not None and isinstance(data, dict):
-        usage.update(usage50.measured(data.get("usage")))
+        usage.update(model_usage.measured(data.get("usage")))
         # Only the closed historical experiment requests the returned model ID.
         # Discard arbitrary metadata and never reflect a credential.
         resolved = data.get("model")
         if (
             getattr(usage, "record_model", False)
-            and modelprofile50.valid_name(resolved)
+            and capabilities.valid_name(resolved)
             and not (config.session.secret and config.session.secret in resolved)
         ):
             usage["model"] = resolved
@@ -536,7 +532,7 @@ class _Profile:
         return dict(
             **self.snapshot(),
             providers=providers,
-            suggestions=list(modelprofile50.RATES),
+            suggestions=list(capabilities.RATES),
             busy=self.job in b.jobs,
         )
 
@@ -568,7 +564,7 @@ class Desk(_Profile):
         limits = _Limits()
         super().__init__(b, limits)
         self.paper = _Profile(b, limits, trading=True)
-        self.access = self.paper.access = access662.Control(b, self)
+        self.access = self.paper.access = chatgpt_account.Control(b, self)
         self.on_plan_disconnected = None
 
     def disconnect_plan(self):
@@ -580,7 +576,7 @@ class Desk(_Profile):
             self.on_plan_disconnected(paper=self.paper.fields[0] == "chatgpt")
 
     def request(self, op, x):
-        if op == access662.OP and isinstance(x, dict):
+        if op == chatgpt_account.OP and isinstance(x, dict):
             return self.access.request(x)
         if isinstance(x, dict) and "purpose" in x:
             if x["purpose"] != "cloud50":
@@ -589,7 +585,7 @@ class Desk(_Profile):
         return super().request(op, x)
 
     def receive(self, name, event, data, token):
-        if name in access662.JOBS:
+        if name in chatgpt_account.JOBS:
             return self.access.receive(name, event, data, token)
         if name == PAPER_JOB:
             return self.paper.receive(name, event, data, token)

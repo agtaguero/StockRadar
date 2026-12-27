@@ -7,9 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily_account as paper16
-from radar.portfolio import journal as diary20
-from radar.portfolio import plans as plan19
+from radar.backtest import daily_account
+from radar.portfolio import journal, plans
 from tests.support.file_permissions45 import assert_private
 
 CODE = "000001"
@@ -24,13 +23,13 @@ class Diary(unittest.TestCase):
         self.core = core.Core(tmp.name)
         self.addCleanup(lambda: self.core.db.close())
         self.db = self.core.db.connection
-        diary20.setup(self.db)
-        clock = patch.object(diary20.timing, "now", return_value=datetime(2025, 12, 6, 10, 0))
+        journal.setup(self.db)
+        clock = patch.object(journal.timing, "now", return_value=datetime(2025, 12, 6, 10, 0))
         clock.start()
         self.addCleanup(clock.stop)
 
     def call(self, op="diary20", **x):
-        data = diary20.request(self.core, op, x)
+        data = journal.request(self.core, op, x)
         json.dumps(data, allow_nan=False)
         return data
 
@@ -65,10 +64,10 @@ class Diary(unittest.TestCase):
             status="已结束",
         )
         p.update(change)
-        return plan19.request(self.core, "savePlan19", dict(account=account, plan=p))["savedId"]
+        return plans.request(self.core, "savePlan19", dict(account=account, plan=p))["savedId"]
 
     def paper(self, op, **x):
-        return paper16.request(self.db, self.core.mode, op, x, today=DAYS[-1])
+        return daily_account.request(self.db, self.core.mode, op, x, today=DAYS[-1])
 
     def create(self, name="小账户"):
         bars = [
@@ -114,7 +113,7 @@ class Diary(unittest.TestCase):
         self.assertEqual((r["cost"], r["proceeds"], r["pnl"], r["fees"]), (1005, 1094.5, 89.5, 10.5))
         self.assertEqual(r["returnPct"], round(89.5 / 1005 * 100, 4))
         self.assertEqual(r["tags"], ["回调", "确认"])
-        self.assertEqual(result["summary"], diary20.summary(self.core))
+        self.assertEqual(result["summary"], journal.summary(self.core))
         self.assertIsNone(result["summary"]["ratio"])
         key = result["savedId"]
         updated = self.manual(id=key, sellPrice=9.85)
@@ -154,7 +153,7 @@ class Diary(unittest.TestCase):
         self.assertEqual((s["pnl"], s["returnPct"], s["maxLosses"], s["streak"]), (-200, -4, 2, 1))
         self.assertEqual(s["topMistakes"][0], dict(label="追涨", count=2, pnl=-300))
         self.assertEqual(len(s["topMistakes"]), 2)
-        self.assertEqual(s, diary20.summary(self.core))
+        self.assertEqual(s, journal.summary(self.core))
         for key, expected in (
             ("month", {"2025-11": 100, "2025-12": -300}),
             ("holding", {"1天": 200, "2–5天": -300, "6–20天": -100}),
@@ -210,7 +209,7 @@ class Diary(unittest.TestCase):
         self.assertEqual(full["summary"]["pnl"], last["summary"]["realized"])
         self.assertEqual(full["summary"]["fees"], last["summary"]["fees"])
         self.assertEqual(full["summary"]["paidFees"], last["summary"]["fees"])
-        self.assertEqual(full["summary"], diary20.summary(self.core, 1))
+        self.assertEqual(full["summary"], journal.summary(self.core, 1))
         for sale in sold:
             trade = next(t for t in last["trades"] if t["id"] == sale["id"])
             self.assertEqual(sale["pnl"], trade["realized"])
@@ -248,7 +247,7 @@ class Diary(unittest.TestCase):
         self.assertEqual(before, self.frozen())
         self.manual(note="仅演示")
         self.core.switch("live")
-        diary20.setup(self.core.db.connection)
+        journal.setup(self.core.db.connection)
         self.assertFalse(self.call()["entries"])
         with self.assertRaises(ValueError):
             self.call(account=1)
@@ -263,7 +262,7 @@ class Diary(unittest.TestCase):
         self.assertGreater(snapshot["linkedAt"], DAYS[1])
         self.plan(id=ref, target=14)
         self.assertEqual(self.manual(id=1, note="一", planId=ref)["entries"][0]["plan"], snapshot)
-        plan19.request(self.core, "deletePlan19", dict(id=ref))
+        plans.request(self.core, "deletePlan19", dict(id=ref))
         self.manual(id=1, note="二")
         seen = self.call(filters=dict(planId=ref))
         self.assertFalse(seen["plans"])
@@ -279,15 +278,15 @@ class Diary(unittest.TestCase):
         self.manual(qty=1, sellPrice=10.02, buyFees=0, sellFees=0, strategy="隐私")
         self.manual(qty=1, sellPrice=9.99, buyFees=0, sellFees=0, name="隐私")
         self.manual(qty=1, sellPrice=9.98, buyFees=0, sellFees=0)
-        before = diary20.summary(self.core)
+        before = journal.summary(self.core)
         self.assertEqual((before["avgWin"], before["avgLoss"], before["ratio"]), (0.02, -0.02, 1))
         self.assertEqual(before["streak"], 2)
         self.assertNotIn("隐私", json.dumps(before, ensure_ascii=False))
         with self.assertRaises(ValueError):
             self.call("deleteDiary20", id=1, mode="live")
         with self.assertRaises(ValueError):
-            diary20.export_csv(self.core, dict(mode="live"), self.home / "冲突.csv")
-        self.assertEqual(diary20.summary(self.core), before)
+            journal.export_csv(self.core, dict(mode="live"), self.home / "冲突.csv")
+        self.assertEqual(journal.summary(self.core), before)
 
     def test_reconcile_before_filtering_and_rollback_when_ledger_incomplete(self):
         self.create()
@@ -304,7 +303,7 @@ class Diary(unittest.TestCase):
             )
         self.assertFalse(self.db.execute("SELECT * FROM diary20_notes").fetchall())
         with self.assertRaisesRegex(ValueError, "累计费用"):
-            diary20.summary(self.core, 1)
+            journal.summary(self.core, 1)
 
     def test_local_backup_restores_manual_snapshot_and_paper_annotations(self):
         from radar.market import maintenance
@@ -379,7 +378,7 @@ class Diary(unittest.TestCase):
         path = self.home / "日志.csv"
         self.manual(name="=1+1", note="@示例,\n新行", tags=["＋测试"], strategy="A", sellPrice=9)
         self.manual(strategy="B", note="不导出")
-        n = diary20.export_csv(self.core, dict(filters=dict(strategy="A")), path)
+        n = journal.export_csv(self.core, dict(filters=dict(strategy="A")), path)
         self.assertEqual(n, 1)
         assert_private(self, path)
         with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -393,9 +392,9 @@ class Diary(unittest.TestCase):
         self.assertEqual(float(r["已实现净盈亏"]), -110.5)
         before = path.read_bytes()
         with self.assertRaises(ValueError):
-            diary20.export_csv(self.core, dict(filters=dict(strategy="C")), path)
+            journal.export_csv(self.core, dict(filters=dict(strategy="C")), path)
         with self.assertRaises(ValueError):
-            diary20.export_csv(self.core, {}, self.home / "demo.sqlite3")
-        with patch.object(diary20, "_cell", side_effect=OSError), self.assertRaises(OSError):
-            diary20.export_csv(self.core, {}, path)
+            journal.export_csv(self.core, {}, self.home / "demo.sqlite3")
+        with patch.object(journal, "_cell", side_effect=OSError), self.assertRaises(OSError):
+            journal.export_csv(self.core, {}, path)
         self.assertEqual(path.read_bytes(), before)

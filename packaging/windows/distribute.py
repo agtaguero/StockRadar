@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release
 from release import VERSION, require
 
-from radar.app import diagnostics as safety41
-from radar.base import name_initials as initials50
+from radar.app import diagnostics
+from radar.base import name_initials
 from radar.base import release_signature as sig
 
 MANIFEST = build.BASE + ".json"
@@ -81,8 +81,8 @@ def payload(file, *, checkout=False, installed=None):
             "app/docs/TODO.md",
         ):
             require(name in hashes, "缺少 " + name)
-        index = f"runtime/site-packages/pypinyin/{initials50.NAME}"
-        require(hashes.get(index) == initials50.DIGEST, "首字母索引与锁定词典不一致")
+        index = f"runtime/site-packages/pypinyin/{name_initials.NAME}"
+        require(hashes.get(index) == name_initials.DIGEST, "首字母索引与锁定词典不一致")
         if checkout:
             tracked = set(release.git("ls-files").splitlines())
             for name, origin in build.sources().items():
@@ -129,7 +129,7 @@ def verify(folder, installed=None):
     sig.detached(folder / SUMS)
     for name in files:
         require((folder / (name + ".sig")).is_file(), "缺少分离签名")
-        result = safety41.local(folder / name)
+        result = diagnostics.local(folder / name)
         require(result["signed"] and result["commit"] == manifest["commit"], "客户端验证失败")
     payload(folder / build.ZIP, installed=installed)
     print("Ed25519 OK", VERSION, manifest["commit"], sig.fingerprint())

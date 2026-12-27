@@ -8,15 +8,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.app import core
-from radar.backtest import strategy_engine as sim26
-from radar.backtest import strategy_grid as tester26
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.strategy import formulas as formula26
+from radar.backtest import strategy_engine, strategy_grid
+from radar.market import demo, execution
+from radar.strategy import formulas
 
 CODES = ["000001", "000063"]
 DAYS = [b["date"] for b in demo.history(CODES[0])][-40:]
-ZERO = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+ZERO = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 BUY = dict(logic="all", conditions=[dict(metric="close", op="=", value=10)])
 SELL = dict(logic="any", conditions=[dict(metric="close", op=">=", value=10.5)])
 STRATEGY = dict(name="收盘触发", buy=BUY, sell=SELL, takeProfit=0, stopLoss=0)
@@ -66,10 +64,10 @@ class Tester(unittest.TestCase):
             costs=ZERO,
             trainPct=60,
         )
-        return tester26.prepare(self.c, {**values, **kwargs})
+        return strategy_grid.prepare(self.c, {**values, **kwargs})
 
     def compute(self, p):
-        return sim26.compute(self.path, p, self.cancel, self.progress.append)
+        return strategy_engine.compute(self.path, p, self.cancel, self.progress.append)
 
     def test_custom_sell_is_decided_at_close_and_filled_next_open(self):
         self.prices([10, (10, 10.5), (10.4, 10.1)])
@@ -118,14 +116,14 @@ class Tester(unittest.TestCase):
     def test_holdout_cannot_affect_ranking_and_sensitivity(self):
         self.prices([10, 10.2, 10.5, 10.6, 10.8, 11, 10, 10.2, 10.5, 10.6])
         p = self.params(grid=GRID, end=DAYS[9], objective="return")
-        original = formula26.prepare_series
+        original = formulas.prepare_series
         seen = []
 
         def observe(bars):
             seen.append(bars[-1]["date"])
             return original(bars)
 
-        with patch.object(formula26, "prepare_series", side_effect=observe):
+        with patch.object(formulas, "prepare_series", side_effect=observe):
             result = self.compute(p)
         self.assertEqual(seen, [DAYS[5], DAYS[9]])
         self.assertEqual(result["training"]["end"], DAYS[5])
@@ -147,11 +145,11 @@ class Tester(unittest.TestCase):
         self.assertIn("过拟合", "".join(changed["info"]["warnings"]))
 
     def test_validation_nested_fields_and_input_isolation(self):
-        strategy = formula26.TEMPLATES[0]
+        strategy = formulas.TEMPLATES[0]
         original = deepcopy(strategy)
         grid = [dict(key="buy.2.1.days", values=[5, 7]), dict(key="sell.0.streak", values=[1, 2])]
-        self.assertEqual(sim26.validate_grid(strategy, grid), 4)
-        copy = sim26.variant(strategy, grid, [5, 2])
+        self.assertEqual(strategy_engine.validate_grid(strategy, grid), 4)
+        copy = strategy_engine.variant(strategy, grid, [5, 2])
         self.assertEqual(copy["sell"]["conditions"][0]["streak"], 2)
         self.assertEqual(strategy, original)
         for params in (
@@ -182,13 +180,13 @@ class Tester(unittest.TestCase):
                 self.params(**params)
 
     def test_report_survives_revisions_and_cancel_discards_partial_work(self):
-        x = tester26.options(self.c)["defaults"]
-        p = tester26.prepare(self.c, dict(x, grid=[dict(key="takeProfit", values=[3, 7])]))
-        self.assertFalse(tester26.recent(self.db))
+        x = strategy_grid.options(self.c)["defaults"]
+        p = strategy_grid.prepare(self.c, dict(x, grid=[dict(key="takeProfit", values=[3, 7])]))
+        self.assertFalse(strategy_grid.recent(self.db))
         for phase in ("核对收盘", "训练段选参", "已锁定"):
             self.cancel.clear()
             with self.assertRaises(InterruptedError):
-                sim26.compute(
+                strategy_engine.compute(
                     self.path, p, self.cancel, lambda msg: self.cancel.set() if phase in msg else None
                 )
         self.cancel.clear()
@@ -200,22 +198,22 @@ class Tester(unittest.TestCase):
             dict(r, sensitivity=[]),
         ):
             with self.assertRaises(ValueError):
-                tester26.save(self.db, p, incomplete)
-        self.assertFalse(tester26.recent(self.db))
-        key = tester26.save(self.db, p, r)
-        snapshot = tester26.report(self.db, key)
+                strategy_grid.save(self.db, p, incomplete)
+        self.assertFalse(strategy_grid.recent(self.db))
+        key = strategy_grid.save(self.db, p, r)
+        snapshot = strategy_grid.report(self.db, key)
         self.prices([1, 1, 1])
-        self.assertEqual(tester26.report(self.db, key), snapshot)
-        self.assertEqual(tester26.recent(self.db)[0]["count"], 2)
+        self.assertEqual(strategy_grid.report(self.db, key), snapshot)
+        self.assertEqual(strategy_grid.recent(self.db)[0]["count"], 2)
         self.c.switch("live")
-        self.assertFalse(tester26.recent(self.c.db.connection))
+        self.assertFalse(strategy_grid.recent(self.c.db.connection))
         with self.assertRaises(ValueError):
-            tester26.report(self.c.db.connection, key)
+            strategy_grid.report(self.c.db.connection, key)
 
     def test_desk_honors_token_and_does_not_save_after_cancel(self):
         b = SimpleNamespace(core=self.c, jobs={}, hub=Mock(), services=Mock(), send=Mock())
         b.services.scanner_active.return_value = False
-        desk = tester26.Desk(b)
+        desk = strategy_grid.Desk(b)
         p = self.params()
         desk.request("runTester26", p)
         name, worker = b.hub.run.call_args.args
@@ -226,7 +224,7 @@ class Tester(unittest.TestCase):
         desk.request("stopTester26", {})
         desk.receive(name, "done", result, token)
         self.assertFalse(b.jobs)
-        self.assertFalse(tester26.recent(self.db))
+        self.assertFalse(strategy_grid.recent(self.db))
 
 
 if __name__ == "__main__":

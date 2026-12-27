@@ -5,12 +5,8 @@ import random
 from collections import Counter, defaultdict
 from statistics import fmean
 
-from radar.market import execution as execution16
-from radar.research import benchmark_comparison as comparison64
-from radar.research import price_tape as tape64
-from radar.research import replay as replay64
-from radar.research import selection as recommend50
-from radar.research import study_inputs as history64
+from radar.market import execution
+from radar.research import benchmark_comparison, price_tape, replay, selection, study_inputs
 
 MIN_DAYS = 60
 MIN_DISJOINT = 20
@@ -26,10 +22,10 @@ def limits():
     return dict(
         signals=MIN_DAYS,
         intervals=MIN_DISJOINT,
-        sessions=history64.MAX_SESSIONS,
+        sessions=study_inputs.MAX_SESSIONS,
         minimum={
             str(h): max(MIN_DAYS + h + 1, 1 + MIN_DISJOINT * (h + 1))
-            for periods in replay64.TERMS.values()
+            for periods in replay.TERMS.values()
             for h in periods
         },
     )
@@ -40,7 +36,7 @@ def _interval(values, block, token):
     n = len(values)
     if n < 2 * block:
         return None, None
-    rng = random.Random(64000 + block - replay64.DELAY - 1)
+    rng = random.Random(64000 + block - replay.DELAY - 1)
     # Prefix sums keep the resampling cost independent of block width.
     prefix = [0.0]
     for v in values + values[:block]:
@@ -50,7 +46,7 @@ def _interval(values, block, token):
     means = []
     for b in range(DRAWS):
         if not b % 100:
-            tape64.check(token)
+            price_tape.check(token)
         total = sum(totals[rng.randrange(n)] for _ in range(chunks))
         if rest:
             i = rng.randrange(n)
@@ -96,7 +92,7 @@ def _metrics(rows):
 
 
 def _counts(rows, group):
-    counts = Counter(comparison64.Basket(0).counts())
+    counts = Counter(benchmark_comparison.Basket(0).counts())
     for row in rows:
         counts.update(row[group])
     return dict(counts)
@@ -119,7 +115,7 @@ def summarize(rows, h, token=None):
             bucket.append(r)
     years = [dict(_metrics(bucket), year=y) for y, bucket in sorted(by_year.items())]
     skips = Counter(r["status"] for r in rows if r["status"] != "ok")
-    block = h + replay64.DELAY + 1
+    block = h + replay.DELAY + 1
     lo, hi = _interval([r["excess"] for r in paired], block, token)
     if s["n"] < MIN_DAYS or s["independent"] < MIN_DISJOINT or not filled or lo is None:
         verdict = "证据不足"
@@ -149,20 +145,20 @@ def summarize(rows, h, token=None):
 
 
 def evaluate(book, costs, token, post):
-    fees = execution16.validate_costs(costs)
+    fees = execution.validate_costs(costs)
     issues = book.issues.copy()
     by_duration = defaultdict(list)
-    for row in comparison64.compare(book, fees, token, post, issues):
+    for row in benchmark_comparison.compare(book, fees, token, post, issues):
         by_duration[row["h"]].append(row)
     post("汇总逐日对照与区块抽样区间")
     groups = {}
     details = {}
-    for kind, terms in replay64.TERMS.items():
+    for kind, terms in replay.TERMS.items():
         if kind == "long" and book.basis != "published":
             continue
         groups[kind] = []
         for h in terms:
-            tape64.check(token)
+            price_tape.check(token)
             rows = by_duration[h]
             result = summarize(rows, h, token)
             groups[kind].append(result)
@@ -174,18 +170,18 @@ def evaluate(book, costs, token, post):
         "local": "限当日本地股票池，不能代表全市场。",
         "published": "仅限次日开盘前已有同版筛选依据的真实名单。与历史回放分开统计。",
     }[book.basis]
-    tape64.check(token)
+    price_tape.check(token)
     return dict(
         basis=book.basis,
-        label=history64.BASIS[book.basis],
+        label=study_inputs.BASIS[book.basis],
         warning=warning,
         first=book.days[book.start],
         through=book.days[-1],
         sessions=len(book.days) - book.start,
         stocks=len(book.stocks),
-        version=recommend50.VERSION,
+        version=selection.VERSION,
         calibration=dict(book.calibration),
-        budget=replay64.BUDGET,
+        budget=replay.BUDGET,
         costs=fees,
         groups=groups,
         details=details,

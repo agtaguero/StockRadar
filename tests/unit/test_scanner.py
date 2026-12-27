@@ -10,8 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import market_scan as scanner
+from radar.market import demo, market_scan
 from radar.market import quotes as feeds
 from tests.support.file_permissions45 import assert_private
 
@@ -59,10 +58,10 @@ class ScannerTests(unittest.TestCase):
             self.addCleanup(p.stop)
             return p.start()
 
-        mock(scanner, "_INTERVAL", 0)
-        mock(scanner, "_DEMO_INTERVAL", 0)
+        mock(market_scan, "_INTERVAL", 0)
+        mock(market_scan, "_DEMO_INTERVAL", 0)
         mock(feeds, "urlopen", side_effect=AssertionError("禁止联网"))
-        self.clock = mock(scanner, "now", return_value=datetime(2026, 12, 11, 16))
+        self.clock = mock(market_scan, "now", return_value=datetime(2026, 12, 11, 16))
         self.market = mock(feeds, "iter_market", return_value=[[quote("600001", time="")]])
         self.quotes = mock(feeds, "fetch_quotes", side_effect=lambda codes: [quote(c) for c in codes])
         self.history = mock(feeds, "fetch_history", return_value=candles())
@@ -79,17 +78,17 @@ class ScannerTests(unittest.TestCase):
             progress=self.progress.append,
             commit=self.commit,
         )
-        result = scanner.run(self.path, **{**params, **kwargs})
-        self.assertEqual(result, scanner.summary(self.path))
+        result = market_scan.run(self.path, **{**params, **kwargs})
+        self.assertEqual(result, market_scan.summary(self.path))
         self.assertEqual(
             result["done"], sum(result[k] for k in ("scored", "excluded", "suspended", "failed"))
         )
         return result
 
     def test_cold_start_and_exclusions(self):
-        self.assertEqual(scanner.summary(self.path)["status"], "idle")
-        self.assertEqual(scanner.completed_codes(self.path), set())
-        self.assertEqual(scanner.universe(self.path), {})
+        self.assertEqual(market_scan.summary(self.path)["status"], "idle")
+        self.assertEqual(market_scan.completed_codes(self.path), set())
+        self.assertEqual(market_scan.universe(self.path), {})
         self.assertFalse(self.path.exists())
         eligible = quote("600001", time="", price=42)
         self.quotes.side_effect = lambda codes: [quote(code, source="收盘来源") for code in codes]
@@ -111,9 +110,9 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual((result["total"], result["excluded"], result["scored"]), (6, 5, 1))
         self.assertEqual(result["date"], DAY)
         assert_private(self, self.path)
-        self.assertEqual(scanner.completed_codes(self.path), {"600001"})
+        self.assertEqual(market_scan.completed_codes(self.path), {"600001"})
         self.assertEqual(
-            scanner.universe(self.path),
+            market_scan.universe(self.path),
             {
                 code: "scored" if code == "600001" else "excluded"
                 for code in ("600001", "600002", "000001", "300001", "688001", "600003")
@@ -141,7 +140,7 @@ class ScannerTests(unittest.TestCase):
         self.market.assert_not_called()
         self.quotes.side_effect = lambda codes: [quote(c) for c in codes]
         self.assertEqual(self.scan()["date"], DAY)
-        self.assertEqual(scanner.summary(self.path)["status"], "complete")
+        self.assertEqual(market_scan.summary(self.path)["status"], "complete")
 
     def test_holiday_uses_only_immediately_previous_close(self):
         # 2026 春节休市至 2 月 23 日，不能采信周五 20 日或过早的 12 日行情。
@@ -169,7 +168,7 @@ class ScannerTests(unittest.TestCase):
         info = self.scan()
         self.assertEqual(self.market.call_count, 2)
         self.assertFalse(info["listed"])
-        self.assertEqual(scanner.universe(self.path), {})
+        self.assertEqual(market_scan.universe(self.path), {})
         self.assertEqual((info["status"], info["total"]), ("error", 0))
         self.assertIn("第 2 页", info["message"])
         self.market.side_effect = list
@@ -197,7 +196,7 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["failedCodes"], ["600003", "600004"])
         self.assertEqual(self.progress[-2]["failedCodes"], result["failedCodes"])
-        self.assertEqual(scanner.completed_codes(self.path), {"600001", "600002"})
+        self.assertEqual(market_scan.completed_codes(self.path), {"600001", "600002"})
         self.quotes.side_effect = lambda codes: [quote(c) for c in codes]
         self.history.side_effect = None
         self.assertEqual(self.scan()["scored"], 4)
@@ -223,7 +222,7 @@ class ScannerTests(unittest.TestCase):
         observed = []
 
         def commit(batch):
-            observed.append(scanner.summary(self.path))
+            observed.append(market_scan.summary(self.path))
             self.cancel.set()
             return {q["code"]: True for q, _ in batch}
 
@@ -231,12 +230,12 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual((observed[0]["status"], observed[0]["done"]), ("running", 0))
         self.assertEqual((info["status"], info["done"]), ("paused", 8))
         self.assertEqual(
-            scanner.universe(self.path),
+            market_scan.universe(self.path),
             {c: "scored" if c in codes[:8] else "pending" for c in codes},
         )
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("UPDATE scan_job SET status='running'")
-        self.assertEqual(scanner.summary(self.path)["status"], "paused")
+        self.assertEqual(market_scan.summary(self.path)["status"], "paused")
         self.cancel.clear()
         self.assertEqual(self.scan()["done"], 51)
         self.assertEqual(self.quotes.call_args_list[-2:], [call(codes[8:48]), call(codes[48:])])
@@ -249,7 +248,7 @@ class ScannerTests(unittest.TestCase):
             info = self.scan()
             self.assertEqual((info["status"], info["done"]), (status, 0))
         self.assertEqual(self.scan(commit=lambda batch: {})["failedCodes"], ["600001"])
-        self.assertFalse(scanner.completed_codes(self.path))
+        self.assertFalse(market_scan.completed_codes(self.path))
         self.assertEqual(self.scan(commit=lambda batch: {"600001": True})["scored"], 1)
 
     def test_incremental_and_counts(self):
@@ -310,8 +309,8 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(info["failedCodes"], codes[:3])
         self.assertEqual(self.quotes.call_args, call(codes[:2]))
         self.history.assert_not_called()
-        self.assertEqual(scanner.completed_codes(self.path), {codes[3]})
-        self.assertEqual(scanner.universe(self.path)[codes[2]], "failed")
+        self.assertEqual(market_scan.completed_codes(self.path), {codes[3]})
+        self.assertEqual(market_scan.universe(self.path)[codes[2]], "failed")
 
     def test_history_excludes_closed_days_bad_bars_and_duplicates(self):
         bar = candles(n=1)[0]
@@ -337,7 +336,7 @@ class ScannerTests(unittest.TestCase):
         history = {c: (59, "2026-12-10") if i % 2 else (60, DAY) for i, c in enumerate(codes)}
         info = self.scan(history_info=history)
         self.assertEqual((info["status"], info["scored"]), ("complete", 5000))
-        self.assertEqual(len(scanner.universe(self.path)), 5000)
+        self.assertEqual(len(market_scan.universe(self.path)), 5000)
         self.assertEqual(self.quotes.call_count, 126)
         self.history.assert_not_called()
         self.assertEqual(self.commit.call_count, 625)
@@ -412,7 +411,7 @@ class ScannerTests(unittest.TestCase):
         def progress(info):
             if not results:
                 results.append(
-                    scanner.run(
+                    market_scan.run(
                         self.path,
                         config={},
                         excluded=set(),

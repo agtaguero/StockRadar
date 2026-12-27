@@ -15,16 +15,10 @@ from urllib.request import Request, build_opener
 
 from radar.base import channels as ch
 from radar.base import clock_check as clockcheck
-from radar.base import database as sql41
-from radar.base import error_log as errorlog
-from radar.base import host as host45
-from radar.base import release_signature as signature45
+from radar.base import database, error_log, host, release_signature, timing
 from radar.base import sessions as trading
-from radar.base import timing
-from radar.market import backup_media, maintenance
-from radar.market import feed_policy as sources17
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.market import backup_media, feed_policy, maintenance
+from radar.workers import collector, monitor_worker
 
 VERSION = "7.0.0"
 OPTIONS = ".safe41.json"
@@ -110,7 +104,7 @@ def health(home):
         "与行情服务器基本一致" if known else "联网更新行情后自动比对",
         clock.get("label", "") + "，请开启系统自动校时",
     )
-    test("密钥状态", sql41.active() == sql41.protected(home), "与本机设置一致", "请退出并重新解锁")
+    test("密钥状态", database.active() == database.protected(home), "与本机设置一致", "请退出并重新解锁")
     return result
 
 
@@ -118,18 +112,18 @@ def inspect(home, mode):
     rows = health(home)
     path = maintenance._database(home, mode)
     try:
-        db = sql41.connect(path.as_uri() + "?mode=ro", uri=True, timeout=4)
+        db = database.connect(path.as_uri() + "?mode=ro", uri=True, timeout=4)
         try:
             db.execute("PRAGMA trusted_schema=OFF")
             check = (
                 db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",)
                 and not db.execute("PRAGMA foreign_key_check").fetchone()
             )
-            if sql41.active():
+            if database.active():
                 check = check and not db.execute("PRAGMA cipher_integrity_check").fetchone()
         finally:
             db.close()
-    except sql41.Error:
+    except database.Error:
         check = False
     rows.append(
         dict(
@@ -173,17 +167,17 @@ def summary(b):
     c = b.core
     return dict(
         version=VERSION,
-        windows=host45.WINDOWS,
-        keyFingerprint=signature45.fingerprint(),
+        windows=host.WINDOWS,
+        keyFingerprint=release_signature.fingerprint(),
         mode=c.mode,
-        protected=sql41.active(),
+        protected=database.active(),
         idle=timeout(c.home),
         space=sizes(c.home),
         copies=maintenance.list_backups(c.home, c.mode),
         external=backup_media.info(c.home),
         checks=health(c.home),
         writeWait=c.db.write_stats(),
-        active=sentinel34.running(c.home) or collector41.running(c.home),
+        active=monitor_worker.running(c.home) or collector.running(c.home),
         jobs=len(b.jobs),
     )
 
@@ -196,14 +190,14 @@ def reduced(b):
         product="StockRadar",
         version=VERSION,
         python=".".join(map(str, sys.version_info[:2])),
-        system="Windows" if host45.WINDOWS else "Linux",
+        system="Windows" if host.WINDOWS else "Linux",
         mode=c.mode,
-        encrypted=sql41.active(),
+        encrypted=database.active(),
         day=str(timing.now().date()),
         checks=[dict(name=r["name"], ok=r["ok"]) for r in inspect(c.home, c.mode)],
         issues=dict(counts),
         clock=clockcheck.offset(),
-        errors=errorlog.recent(c.home),
+        errors=error_log.recent(c.home),
         writeWait=c.db.write_stats(),
         sources=[
             dict(
@@ -212,7 +206,7 @@ def reduced(b):
                 failure=int(r["failures"]),
                 retry=int(r["retries"]),
             )
-            for i, r in enumerate(sources17.status())
+            for i, r in enumerate(feed_policy.status())
         ],
     )
 
@@ -259,8 +253,8 @@ def compare(version, sha, verified=False):
 
 
 def manifest(raw):
-    data = signature45.validate(raw, legacy=True)
-    if host45.WINDOWS and data.get("platform") != "windows":
+    data = release_signature.validate(raw, legacy=True)
+    if host.WINDOWS and data.get("platform") != "windows":
         raise ValueError("当前是 Windows 版，请选择文件名以 -windows-x64.json 结尾的签名清单")
     result = compare(data["version"], data["sha256"])
     result.update(
@@ -303,21 +297,21 @@ def _windows(path):
     if not match:
         raise ValueError("请保留 Windows 安装包或 ZIP 的原文件名")
     version = match[1]
-    names = signature45.filenames(version, windows=True)
+    names = release_signature.filenames(version, windows=True)
     original = path.stat()
     if not 0 < original.st_size <= 2 * 1024**3 or path.name not in names:
         raise ValueError("Windows 发行文件名或大小无效")
     sibling = path.with_name(Path(names[0]).with_suffix(".json").name)
     if not os.path.lexists(sibling):
         raise ValueError(f"请将签名清单 {sibling.name} 和所选文件放在同一目录后再核验")
-    data = signature45.validate(signature45.read_small(sibling))
+    data = release_signature.validate(release_signature.read_small(sibling))
     if data.get("platform") != "windows" or data["version"] != version:
         raise ValueError("清单不属于该 Windows 版本，请勿安装")
-    digest = signature45.digest(path)
+    digest = release_signature.digest(path)
     if data["files"][path.name] != {"bytes": original.st_size, "sha256": digest}:
         raise ValueError("Windows 发行文件与签名清单不一致，请勿安装")
     if os.path.lexists(str(path) + ".sig"):
-        signature45.detached(path)
+        release_signature.detached(path)
     _unchanged(path, original)
     return compare(version, digest, True) | dict(
         artifact=path.suffix[1:], signed=True, commit=data["commit"], platform="windows"
@@ -329,17 +323,17 @@ def local(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError("请选择本地普通文件")
     if path.suffix.lower() == ".json" and path.stat().st_size <= 65536:
-        return manifest(signature45.read_small(path))
+        return manifest(release_signature.read_small(path))
     if path.suffix.lower() in {".zip", ".exe"}:
         return _windows(path)
-    if host45.WINDOWS:
+    if host.WINDOWS:
         raise ValueError("请选择 Windows 安装程序、免安装 ZIP 或签名清单")
     if path.suffix.lower() != ".deb" or path.stat().st_size > 2 * 1024**3:
         raise ValueError("请选择不超过 2 GiB 的 DEB 或 64 KiB 的版本清单")
     original = path.stat()
     signed = False
     if os.path.lexists(str(path) + ".sig"):
-        signature45.detached(path)
+        release_signature.detached(path)
         signed = True
     try:
         info = subprocess.run(
@@ -357,30 +351,30 @@ def local(path):
             env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
         )
         name, version, arch = info.stdout.strip().split()
-        if name != "stockradar" or arch != PLATFORM or not signature45.VERSION.fullmatch(version):
+        if name != "stockradar" or arch != PLATFORM or not release_signature.VERSION.fullmatch(version):
             raise ValueError
     except (OSError, subprocess.SubprocessError, ValueError):
         raise ValueError("无法确认观潮 amd64 安装包，请检查 dpkg-deb 与文件完整性") from None
-    digest = signature45.digest(path)
+    digest = release_signature.digest(path)
     verified = signed
     commit = ""
     sibling = path.parent / f"StockRadar-{version}.json"
     if os.path.lexists(sibling):
-        package = signature45.validate(signature45.read_small(sibling), legacy=True)
+        package = release_signature.validate(release_signature.read_small(sibling), legacy=True)
         if "platform" in package or package["version"] != version or package["sha256"] != digest:
             raise ValueError("安装包与版本清单不一致，请勿安装")
         verified = True
         if "signature" in package:
-            if package["files"][signature45.filenames(version)[0]]["bytes"] != original.st_size:
+            if package["files"][release_signature.filenames(version)[0]]["bytes"] != original.st_size:
                 raise ValueError("安装包大小与签名清单不一致，请勿安装")
             signed = True
             commit = package["commit"]
     sums = path.parent / "SHA256SUMS"
     signed_sums = os.path.lexists(str(sums) + ".sig")
     if signed_sums or os.path.lexists(sums):
-        raw_sums = signature45.read_small(sums)
+        raw_sums = release_signature.read_small(sums)
         if signed_sums:
-            signature45.verify_bytes(raw_sums, signature45.read_small(str(sums) + ".sig", 64))
+            release_signature.verify_bytes(raw_sums, release_signature.read_small(str(sums) + ".sig", 64))
         entries = [
             line[:64].lower()
             for line in raw_sums.decode("utf-8").splitlines()

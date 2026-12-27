@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.ai import demo_replay as replay47
+from radar.ai import demo_replay
 from radar.app import core, web_bridge
 from radar.base import timing
 from radar.market import demo
@@ -25,7 +25,7 @@ def history(code, **kwargs):
 
 def quotes(codes, **kwargs):
     return [
-        dict(replay47._row(c, names[c], demo.history(c), -5, clock), source="腾讯证券") for c in codes
+        dict(demo_replay._row(c, names[c], demo.history(c), -5, clock), source="腾讯证券") for c in codes
     ]
 
 

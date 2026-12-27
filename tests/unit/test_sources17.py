@@ -10,8 +10,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 from radar.base import timing
-from radar.market import crosscheck
-from radar.market import feed_policy as sources17
+from radar.market import crosscheck, feed_policy
 from radar.market import quotes as feeds
 
 CLOCK = datetime(2026, 12, 12, 9)
@@ -42,9 +41,9 @@ def sina():
 class ThirdSource(unittest.TestCase):
     def setUp(self):
         for item in (
-            patch.object(sources17, "_enabled", True),
-            patch.dict(sources17._health, clear=True),
-            patch.dict(sources17._paused, clear=True),
+            patch.object(feed_policy, "_enabled", True),
+            patch.dict(feed_policy._health, clear=True),
+            patch.dict(feed_policy._paused, clear=True),
             patch.dict(feeds._prefer_sina_until, clear=True),
             patch.object(feeds, "now", return_value=CLOCK),
             patch.object(timing, "now", return_value=CLOCK),
@@ -54,18 +53,18 @@ class ThirdSource(unittest.TestCase):
 
     @patch.object(feeds, "get_text")
     def test_disabled_and_first_success_no_extra_requests(self, get):
-        sources17.set_enabled(False)
-        self.assertFalse(sources17.status()[2]["enabled"])
+        feed_policy.set_enabled(False)
+        self.assertFalse(feed_policy.status()[2]["enabled"])
         get.side_effect = [feeds.FeedError("超时"), "{}", quote()]
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_quotes(["sh000001"])
         self.assertEqual(get.call_count, 2)
-        sources17.set_enabled(True)
+        feed_policy.set_enabled(True)
         self.assertEqual(feeds.fetch_quotes(["sh000001"])[0]["source"], "腾讯证券")
         self.assertEqual(get.call_count, 3)
-        self.assertEqual(sources17.status()[2]["state"], "未检测")
+        self.assertEqual(feed_policy.status()[2]["state"], "未检测")
         with self.assertRaises(ValueError):
-            sources17.set_enabled("False")
+            feed_policy.set_enabled("False")
 
     @patch.object(feeds, "get_text")
     def test_partial_and_old_quotes_only_requery_missing(self, get):
@@ -94,7 +93,7 @@ class ThirdSource(unittest.TestCase):
                 time="2026-12-11 15:01:00",
             ),
         )
-        self.assertEqual(sources17.status()[1]["error"], "超时")
+        self.assertEqual(feed_policy.status()[1]["error"], "超时")
 
     @patch.object(feeds, "get_text")
     def test_batch_combines_market_and_code(self, get):
@@ -144,7 +143,7 @@ class ThirdSource(unittest.TestCase):
         self.assertEqual(
             bars[-1], dict(date="2026-12-11", open=9.5, high=11, low=8, close=10, volume=2500)
         )
-        self.assertEqual(sources17.status()[2]["kind"], "日线")
+        self.assertEqual(feed_policy.status()[2]["kind"], "日线")
         for invalid in (dict(data, market=0), dict(data, klines=["2026-12-12,9.5,10,11,8,25"])):
             get.side_effect = ["{}", "[]", json.dumps({"data": invalid})]
             with self.assertRaisesRegex(feeds.FeedError, "东方财富"):
@@ -156,11 +155,11 @@ class ThirdSource(unittest.TestCase):
         self.assertIsNone(feeds.fetch_quote_pairs(["sh000001"])[0][0]["sina"])
         self.assertFalse(feeds.fetch_intraday("600519"))
         self.assertEqual(get.call_count, 4)
-        self.assertEqual(sources17.status()[2]["state"], "未检测")
+        self.assertEqual(feed_policy.status()[2]["state"], "未检测")
 
     @patch.object(feeds, "get_text")
     def test_diagnostics_fixed_public_symbol_independent_sources(self, get):
-        sources17.set_enabled(False)
+        feed_policy.set_enabled(False)
         get.side_effect = [quote(), sina(), single(f43=9.9)]
         report = crosscheck.diagnose()
         self.assertIn("腾讯证券 / 新浪财经 · 一致", report)
@@ -169,7 +168,7 @@ class ThirdSource(unittest.TestCase):
         self.assertTrue(
             all("000001" in c.args[0] and c.args[0].startswith("https://") for c in get.call_args_list)
         )
-        self.assertFalse(sources17.enabled())
+        self.assertFalse(feed_policy.enabled())
         self.assertFalse(feeds._prefer_sina_until)
 
     @patch.object(feeds, "urlopen")
@@ -180,7 +179,7 @@ class ThirdSource(unittest.TestCase):
             report = crosscheck.diagnose()
             self.assertIn("HTTPS 证书验证失败", report)
             self.assertIn("无法判断一致性", report)
-            self.assertEqual(sources17.status()[2]["state"], "暂停请求")
+            self.assertEqual(feed_policy.status()[2]["state"], "暂停请求")
             ticks.return_value = 219
             with self.assertRaisesRegex(feeds.FeedError, "限流"):
                 feeds.quote_page(["sh000001"], 2)
@@ -188,17 +187,17 @@ class ThirdSource(unittest.TestCase):
             ticks.return_value = 220
             opening.side_effect = [io.BytesIO(single().encode())]
             self.assertIn("sh000001", feeds.quote_page(["sh000001"], 2))
-            self.assertEqual(sources17.status()[2]["state"], "可用")
+            self.assertEqual(feed_policy.status()[2]["state"], "可用")
 
     def test_snapshots_do_not_alias_and_concurrent_counts_are_exact(self):
         with ThreadPoolExecutor(max_workers=6) as pool:
-            list(pool.map(lambda i: sources17.observe(0, "报价", lambda: i % 2), range(200)))
-        copy = sources17.status()[0]
+            list(pool.map(lambda i: feed_policy.observe(0, "报价", lambda: i % 2), range(200)))
+        copy = feed_policy.status()[0]
         self.assertEqual((copy["successes"], copy["failures"]), (100, 100))
         self.assertGreaterEqual(copy["latency_ms"], 0)
         copy["successes"] = 0
-        self.assertEqual(sources17.status()[0]["successes"], 100)
-        json.dumps(sources17.status(), allow_nan=False)
+        self.assertEqual(feed_policy.status()[0]["successes"], 100)
+        json.dumps(feed_policy.status(), allow_nan=False)
 
 
 if __name__ == "__main__":

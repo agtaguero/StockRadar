@@ -2,8 +2,7 @@
 
 import time
 
-from radar.ai import decision_inputs as pilot50
-from radar.ai import market_inputs as scout50
+from radar.ai import decision_inputs, market_inputs
 from radar.app.workspace_jobs import (
     BARS,
     BULK,
@@ -18,32 +17,36 @@ from radar.app.workspace_jobs import (
     WIDE,
 )
 from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import foreground_refresh as viewport50
-from radar.market import industry_groups as sector50
-from radar.market import rankings as board50
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
+from radar.market import (
+    data_center,
+    foreground_refresh,
+    industry_groups,
+    rankings,
+    snapshots,
+    statements,
+)
 from radar.market.snapshots import stock
-from radar.research import close_downloads as expand50
-from radar.research import close_review as daily50
-from radar.research import close_schedule as closeplan50
-from radar.research import company_profile as dossier50
-from radar.research import follow_up as track50
-from radar.research import intraday_timeline as timeline50
-from radar.research import price_downloads as supplement50
-from radar.research import published_ideas as ideas50
-from radar.research import selection_history as shortlist58
+from radar.research import (
+    close_downloads,
+    close_review,
+    close_schedule,
+    company_profile,
+    follow_up,
+    intraday_timeline,
+    price_downloads,
+    published_ideas,
+    selection_history,
+)
 
 
 def _adopt(desk, c):
-    c = statements28.code_of(c)
+    c = statements.code_of(c)
     if desk.simulated and c not in desk.b.core.q:
         raise ValueError("示例库没有这只股票")
     q = desk.quote(c)
-    if q.get("priceConflict") or dossier50.price_conflict(desk.db, c, q.get("time")):
+    if q.get("priceConflict") or company_profile.price_conflict(desk.db, c, q.get("time")):
         raise ValueError("同秒报价冲突，请等下一笔报价后再试")
-    if not market50.valid(q):
+    if not snapshots.valid(q):
         raise ValueError("暂缺有效报价，请先在个股资料中更新行情")
     if not desk.simulated and q is not desk.b.core.q.get(c):
         desk.b.core.accept([dict(q)], evaluate=False)
@@ -56,13 +59,13 @@ def _peek(desk, c, t):
     """Ephemeral prices are only for display, never a source for adoption or research."""
     q = desk.quote(c)
     new = desk.pending_prices.get(c)
-    if not new or not market50.current(new, t):
+    if not new or not snapshots.current(new, t):
         return q
     if (q.get("time") or "") >= new["time"]:
         if q.get("time") == new["time"] and q.get("price") != new["price"]:
             return dict(q, priceConflict=True)
         return q
-    if dossier50.price_conflict(desk.db, c, new["time"]):
+    if company_profile.price_conflict(desk.db, c, new["time"]):
         return q
     return dict(new, preview=True)
 
@@ -90,12 +93,12 @@ def _market(desk, x):
         old = desk.local_index.get(c)
         if not old or old[3] is not q:
             n = q["name"] if q else "暂缺名称"
-            hint = market50.normal((q or {}).get("initials"))
-            desk.local_index[c] = market50.entry(n, q, hint)
+            hint = snapshots.normal((q or {}).get("initials"))
+            desk.local_index[c] = snapshots.entry(n, q, hint)
         indexed[c] = desk.local_index[c]
     group = x.get("sector", "")
     if group:
-        if not isinstance(group, str) or group not in sector50.TITLES:
+        if not isinstance(group, str) or group not in industry_groups.TITLES:
             raise ValueError("请选择交易所行业门类")
         codes = desk.sectors.codes(group)
         indexed = {c: indexed[c] for c in codes if c in indexed}
@@ -104,10 +107,10 @@ def _market(desk, x):
         x.get("preview") is True
         and desk.pending_prices
         and WIDE in desk.b.jobs
-        and desk.preview_phase == market50.phase_key(t)
+        and desk.preview_phase == snapshots.phase_key(t)
         and not desk.simulated
     )
-    result = market50.page(
+    result = snapshots.page(
         indexed,
         x,
         t,
@@ -126,7 +129,7 @@ def _market(desk, x):
 
 
 def profile(desk, c):
-    s = dossier50.page(desk.b.core, c, desk.quote(c), desk.directory)
+    s = company_profile.page(desk.b.core, c, desk.quote(c), desk.directory)
     t = timing.now()
     desk.with_activity(s, t)
     desk.money.apply(s, t)
@@ -166,7 +169,7 @@ def _follow(desk, x):
         raise ValueError("只可跟踪当前行情页或单只股票")
     codes = list(dict.fromkeys(codes))
     if personal:
-        codes = viewport50.personal_codes(desk.b.core, personal, codes) if desk.rate.seconds else []
+        codes = foreground_refresh.personal_codes(desk.b.core, personal, codes) if desk.rate.seconds else []
     full = codes[0] if x.get("detail") is True else ""
     if set(desk.focussed) != set(codes) or full != desk.full or personal != desk.personal_page:
         desk.cancel(VIEW)
@@ -197,7 +200,7 @@ def _compare(desk, x):
     return dict(
         items=[
             desk.with_activity(
-                dossier50.page(desk.b.core, c, desk.quote(c), desk.directory, compare=True),
+                company_profile.page(desk.b.core, c, desk.quote(c), desk.directory, compare=True),
                 timing.now(),
             )
             for c in codes
@@ -230,8 +233,8 @@ def request(desk, op, x):
     if op == "market50":
         return _market(desk, x)
     if op == "profile50":
-        return profile(desk, statements28.code_of(x.get("code")))
-    if op == timeline50.JOB:
+        return profile(desk, statements.code_of(x.get("code")))
+    if op == intraday_timeline.JOB:
         return desk.line.request(x)
     if op == "profileTicks50":
         codes = x.get("codes")
@@ -244,7 +247,7 @@ def request(desk, op, x):
             raise ValueError("只可刷新一到五只不同股票")
         t = timing.now()
         rows = [
-            dossier50.ticker(
+            company_profile.ticker(
                 desk.b.core, c, desk.quote(c), t, name=desk.directory.get("names", {}).get(c)
             )
             for c in codes
@@ -257,20 +260,20 @@ def request(desk, op, x):
             for row in rows:
                 row["quote"].pop("depth", None)
                 row["quote"].pop("bookStats", None)
-        return dict(day=market50.asof(t), items=rows)
+        return dict(day=snapshots.asof(t), items=rows)
     if op == "compare50":
         return _compare(desk, x)
     if op == "ideaTape50":
-        return ideas50.page(desk, x, timing.now())
+        return published_ideas.page(desk, x, timing.now())
     if op == "review50":
-        return dict(daily50.page(desk.db, x), badge=desk.badge())
+        return dict(close_review.page(desk.db, x), badge=desk.badge())
     if op == "shortlist58":
-        return shortlist58.page(desk.db, x)
+        return selection_history.page(desk.db, x)
     if op == TRACK:
-        n = track50.duration(x)
+        n = follow_up.duration(x)
         desk.cancel(TRACK)
         desk.issues.pop(TRACK, None)
-        version = track50.revision(desk.db)
+        version = follow_up.revision(desk.db)
         if version is None:
             raise ValueError("请先保存一份收盘复盘")
         cached = desk.tracking.get((version, n))
@@ -278,7 +281,7 @@ def request(desk, op, x):
             path = desk.path
 
             def run(token, post):
-                return version, track50.calculate(path, n, token)
+                return version, follow_up.calculate(path, n, token)
 
             desk.run_job(TRACK, "正在核对历史发布版本与收盘数据", run)
         return dict(badge=desk.badge(), ready=cached)
@@ -309,22 +312,22 @@ def request(desk, op, x):
     if op == "adopt50":
         result = _adopt(desk, x.get("code"))
         if "idea" in x:
-            result["idea"] = ideas50.reminder(desk, x["idea"], result["code"], timing.now())
+            result["idea"] = published_ideas.reminder(desk, x["idea"], result["code"], timing.now())
         return result
     if op == "stopWork50":
         name = x.get("name")
-        if name == board50.JOB:
+        if name == rankings.JOB:
             return desk.board.set(0)
         if name not in {*BULK, DETAIL, TRACK}:
             raise ValueError("请选择可停止的任务")
         active = name in desk.b.jobs
         desk.cancel(name)
         if active and name in (WIDE, CLOSE) and not desk.simulated:
-            day = daily50.due(timing.now())
+            day = close_review.due(timing.now())
             if desk.cfg["network"] and (
                 desk.review_after or name == CLOSE or desk.plan.get("status") == "running"
             ):
-                desk.set_plan(closeplan50.stopped(desk.plan, day))
+                desk.set_plan(close_schedule.stopped(desk.plan, day))
             if name == CLOSE:
                 desk.redo = None
                 desk.requested = day
@@ -340,10 +343,10 @@ def request(desk, op, x):
         if (
             desk.simulated
             or desk.plan.get("status") != "retry"
-            or desk.plan.get("day") != daily50.due(timing.now())
+            or desk.plan.get("day") != close_review.due(timing.now())
         ):
             raise ValueError("当前没有待补查的收盘任务")
-        desk.set_plan(closeplan50.stopped(desk.plan, desk.plan["day"]))
+        desk.set_plan(close_schedule.stopped(desk.plan, desk.plan["day"]))
     elif op == "schedule50":
         if desk.simulated or any(type(x.get(k)) is not bool for k in ("network", "enabled")):
             raise ValueError("请在联网行情中选择复盘方式")
@@ -355,7 +358,7 @@ def request(desk, op, x):
         ):
             raise ValueError("请先确认全市场复盘后的自动补资料范围")
         cfg = dict(enabled=x["enabled"], network=x["enabled"] and x["network"], expand=expand)
-        center17.write(desk.db, "review50", cfg)
+        data_center.write(desk.db, "review50", cfg)
         desk.cfg = cfg
         desk.requested = ""
         if not expand and desk.expansion.running():
@@ -363,7 +366,7 @@ def request(desk, op, x):
             desk.expansion.finish(desk.db, "stopped")
         if not cfg["network"]:
             if desk.plan.get("status") in ("running", "retry"):
-                desk.set_plan(closeplan50.stopped(desk.plan, desk.plan["day"]))
+                desk.set_plan(close_schedule.stopped(desk.plan, desk.plan["day"]))
             if desk.review_after:
                 desk.cancel(WIDE)
             desk.review_after = False
@@ -373,13 +376,13 @@ def request(desk, op, x):
             raise ValueError("请先切换至联网行情")
         if set(desk.b.jobs) & {*BULK, "cloudMarket50", "cloudList50"}:
             raise ValueError("请等待正在进行的市场任务完成，或先停止该任务")
-        batch = scout50.check_batch(x.get("batch", pilot50.DEFAULTS["batch"]))
+        batch = market_inputs.check_batch(x.get("batch", decision_inputs.DEFAULTS["batch"]))
         previous = desk.directory
         desk.pool_check = None
         desk.run_job(
             POOL,
             "正在核对沪深清单",
-            lambda token, post: scout50.check_pool(previous, batch, token, post),
+            lambda token, post: market_inputs.check_pool(previous, batch, token, post),
         )
     elif op == "updateMarket50":
         desk.refresh_market(review=x.get("review") is True, names_only=x.get("namesOnly") is True)
@@ -393,18 +396,18 @@ def request(desk, op, x):
     elif op == "updateProfile50":
         if desk.simulated:
             raise ValueError("请在联网行情中更新")
-        c = statements28.code_of(x.get("code"))
+        c = statements.code_of(x.get("code"))
         group = "quick" if x.get("quick") is True else x.get("group", "all")
-        if not isinstance(group, str) or group not in dossier50.GROUPS:
+        if not isinstance(group, str) or group not in company_profile.GROUPS:
             raise ValueError("请选择要更新的个股资料")
         t = timing.now()
-        desk.update_profile(c, t, dossier50.sections(group, t))
+        desk.update_profile(c, t, company_profile.sections(group, t))
     elif op == "deepenBars50":
         scope = x.get("scope")
         if (
             desk.simulated
             or x.get("confirm") is not True
-            or scope not in supplement50.SCOPES
+            or scope not in price_downloads.SCOPES
             or set(desk.b.jobs) & {CACHE, *BULK}
         ):
             raise ValueError("请先结束当前任务并确认补充日线的范围")
@@ -414,7 +417,7 @@ def request(desk, op, x):
         desk.run_job(
             BARS,
             "核对最近收盘和已存日线",
-            lambda token, post: supplement50.run(path, frame, cfg, t, scope, token, post),
+            lambda token, post: price_downloads.run(path, frame, cfg, t, scope, token, post),
         )
     elif op == "deepen50":
         if desk.simulated or x.get("confirm") is not True or set(desk.b.jobs) & {CACHE, *BULK}:
@@ -427,14 +430,14 @@ def request(desk, op, x):
         if (
             not codes
             or not desk.directory.get("complete")
-            or desk.directory.get("day") not in (market50.asof(t), str(t.date()))
+            or desk.directory.get("day") not in (snapshots.asof(t), str(t.date()))
         ):
             raise ValueError("请先更新沪深全市场清单")
         desk.saved = dict(report=0, value=0)
         desk.run_job(
             DEEP,
             "核对财报与估值覆盖",
-            lambda token, post: expand50.financials(path, codes, t, token, post, scope),
+            lambda token, post: close_downloads.financials(path, codes, t, token, post, scope),
         )
     else:
         raise ValueError("未知工作台操作")

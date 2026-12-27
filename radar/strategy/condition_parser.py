@@ -4,8 +4,7 @@ import re
 from decimal import Decimal
 from unicodedata import normalize
 
-from radar.strategy import formulas as formula26
-from radar.strategy import indicators as indicators26
+from radar.strategy import formulas, indicators
 from radar.strategy.metric_catalog import EXTRA, FUNDS
 
 _INDUSTRIES = set(
@@ -81,7 +80,7 @@ def _number(match, metric, *, default=None):
     op = _OPS.get(op) or {"以上": ">=", "以下": "<="}.get(end, default)
     if not op:
         raise ValueError("请写明大于、小于或等于")
-    unit = EXTRA[metric][1] if metric in EXTRA else indicators26.BY_KEY[metric]["unit"]
+    unit = EXTRA[metric][1] if metric in EXTRA else indicators.BY_KEY[metric]["unit"]
     if suffix and not (
         suffix == unit
         or unit == "亿元"
@@ -121,8 +120,8 @@ def _atom(s, industries):
                 raise ValueError("快照指标不支持历史周期")
             return dict(metric=key, op=op, value=value)
         if n is None:
-            n = indicators26.BY_KEY[key]["days"]
-        return formula26._leaf(
+            n = indicators.BY_KEY[key]["days"]
+        return formulas._leaf(
             dict(metric=key, days=n, op=op, value=value, period=period or "D", streak=streak)
         )
 
@@ -241,7 +240,7 @@ def _atom(s, industries):
         rest = s[m.end() :]
         if not rest and metric in FUNDS:
             return [cond(metric, ">", 0, n)]
-        if metric not in EXTRA and indicators26.BY_KEY[metric]["days"]:
+        if metric not in EXTRA and indicators.BY_KEY[metric]["days"]:
             parm = re.match(r"\((\d+)\)|([0-9]+)(?=[<>=≥≤]|大于|小于|低于|高于)", rest)
             if parm:
                 if n is not None:
@@ -386,7 +385,7 @@ def parse(text, industries=()):
         if extra and any("any" in logic for logic in links.values()):
             raise ValueError("快照与技术条件组合时仅支持「且」")
         if parts["buy"]:
-            rule = formula26.normalize(
+            rule = formulas.normalize(
                 dict(
                     name="中文选股策略",
                     buy=_group(parts["buy"], links["buy"]),

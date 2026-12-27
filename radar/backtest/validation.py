@@ -9,11 +9,10 @@ from contextlib import closing
 from pathlib import Path
 from statistics import mean
 
-from radar.backtest import daily as lab16
-from radar.backtest import daily_portfolio as portfolio16
-from radar.base import database as sqlite3
+from radar.backtest import daily, daily_portfolio
+from radar.base import database
 from radar.base.timing import now
-from radar.strategy import signals as signals16
+from radar.strategy import signals as strategy_signals
 
 _MIN_DAYS = 20
 _MIN_TRADES = 5
@@ -43,14 +42,14 @@ def _windows(days, p):
 def prepare(core, x):
     if not isinstance(x, dict):
         raise ValueError("请填写样本外验证参数")
-    p = lab16.parameters(core, x)
+    p = daily.parameters(core, x)
     p.update(
         version="sr-2.0",
         split=True,
-        folds=lab16._number(x.get("folds", 1), 1, 3, "验证轮数", integer=True),
-        trainPct=lab16._number(x.get("trainPct", 60), 50, 80, "首次训练占比", integer=True),
+        folds=daily._number(x.get("folds", 1), 1, 3, "验证轮数", integer=True),
+        trainPct=daily._number(x.get("trainPct", 60), 50, 80, "首次训练占比", integer=True),
     )
-    _, days = signals16._calendar(p["start"], p["end"])
+    _, days = strategy_signals._calendar(p["start"], p["end"])
     _windows(days, p)
     return p
 
@@ -65,13 +64,13 @@ def _period(data, signals, days, p, cancel, archive):
     start, end = days[0], days[-1]
     selected = {day: signals[day] for day in days if day in signals}
     codes = {s["code"] for rows in selected.values() for s in rows}
-    index = signals16._INDEX
+    index = strategy_signals._INDEX
     bars = {index: {d: b for d, b in data["bars"].get(index, {}).items() if d <= end}}
     for code in codes:
         _check(cancel)
         bars[code] = {d: b for d, b in data["bars"].get(code, {}).items() if start <= d <= end}
     book = dict(days=days, bars=bars, names={c: data["names"].get(c, c) for c in codes})
-    result = portfolio16.run(book, selected, dict(p, start=start, end=end), cancel=cancel)
+    result = daily_portfolio.run(book, selected, dict(p, start=start, end=end), cancel=cancel)
     metrics, curve = result["metrics"], result["curve"]
     count = sum(map(len, selected.values()))
     warnings = []
@@ -145,8 +144,8 @@ def compute(path, p, cancel, progress):
     _check(cancel)
     url = Path(path).resolve().as_uri() + "?mode=ro"
     archive = None
-    with closing(sqlite3.connect(url, uri=True, timeout=8)) as db:
-        db.row_factory = sqlite3.Row
+    with closing(database.connect(url, uri=True, timeout=8)) as db:
+        db.row_factory = database.Row
         if p["source"] == "journal":
             # 档案覆盖率和信号使用同一读快照。历史重算仍让 signals16 在评分前释放快照。
             db.execute("BEGIN")
@@ -156,7 +155,7 @@ def compute(path, p, cancel, progress):
                     "SELECT day FROM journal15_days WHERE day BETWEEN ? AND ?", (p["start"], p["end"])
                 )
             }
-        data, signals, info = signals16.prepare(db, p, cancel=cancel, progress=progress)
+        data, signals, info = strategy_signals.prepare(db, p, cancel=cancel, progress=progress)
     _check(cancel)
     by_strategy = {s: defaultdict(list) for s in p["strategies"]}
     for day, records in signals.items():
@@ -229,11 +228,11 @@ def save(db, p, result):
     )
     overview = {k: p[k] for k in ("start", "end", "source", "poolName", "folds", "trainPct")}
     overview.update(meanReturn=summary["meanReturn"], insufficient=summary["insufficient"])
-    payload = zlib.compress(lab16._json(result).encode(), 3)
+    payload = zlib.compress(daily._json(result).encode(), 3)
     with db:
         return db.execute(
             "INSERT INTO validation20_runs(created,title,overview,payload) VALUES(?,?,?,?)",
-            (now().isoformat(" ", timespec="seconds"), title, lab16._json(overview), payload),
+            (now().isoformat(" ", timespec="seconds"), title, daily._json(overview), payload),
         ).lastrowid
 
 
@@ -330,7 +329,7 @@ def export_csv(db, key, path):
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as dest:
             temp = Path(dest.name)
-            dest.write(lab16._csv(rows, columns))
+            dest.write(daily._csv(rows, columns))
         os.replace(temp, path)
     finally:
         if temp:

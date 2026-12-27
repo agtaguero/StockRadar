@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from radar.base import price_rules
-from radar.market import corporate_actions as rights33
+from radar.market import corporate_actions
 from radar.market.corporate_actions import ratio, reference
 
 _DELETE_DAY = "DELETE FROM peak_days42 WHERE owner=?"
@@ -62,7 +62,7 @@ def known(db, code, after, through, clock):
         "SELECT 1 FROM rights33 WHERE code=? AND ex>? AND ex<=? LIMIT 1", (code, after, through)
     ).fetchone():
         return {}, set()
-    selected, skipped = rights33.schedule(db, "live", {code}, after, through, clock, "known")
+    selected, skipped = corporate_actions.schedule(db, "live", {code}, after, through, clock, "known")
     actions = {d: a for d, a in selected.get(code, {}).items() if d > after}
     uncertain = {a["ex"] for a in skipped if a["ex"] > after and not a["void"]} - actions.keys()
     return actions, uncertain

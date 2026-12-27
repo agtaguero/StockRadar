@@ -7,13 +7,9 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import format_check as trial50
-from radar.backtest import holding_review as holding50
-from radar.backtest import lots as lots50
+from radar.ai import audit, cloud_engine, decision_inputs, decision_protocol, format_check
+from radar.backtest import holding_review
+from radar.backtest import lots as lot_rules
 from radar.market.snapshots import INDEX, dump
 from tests.unit import test_impact50 as impact
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, packet, quote
@@ -27,14 +23,14 @@ def order(side="buy", amount=10100, qty=0, code=FIRST):
 
 class Controls(unittest.TestCase):
     def test_both_formats_are_strict_and_independent(self):
-        simple = trial50.sample()
-        staged = trial50.sample(rebalance=True)
+        simple = format_check.sample()
+        staged = format_check.sample(rebalance=True)
         self.assertTrue(staged["rebalance"])
         self.assertNotIn("rebalance", simple)
         self.assertEqual(staged["rows"][0]["step"], 100)
         for value in ("0", -1, 2, True, [], None):
             with self.assertRaises(ValueError):
-                pilot50.configuration(dict(rebalance=value))
+                decision_inputs.configuration(dict(rebalance=value))
         for enabled in (True, False):
             for levels in (True, False):
                 prompt = decision_protocol.prompt("decide", levels=levels, rebalance=enabled)
@@ -64,7 +60,7 @@ class Controls(unittest.TestCase):
             self.assertEqual(parsed["orders"][0]["sellQty"], msg["orders"][0]["sellQty"])
 
     def test_no_silent_switch_after_authorization(self):
-        s = paper50.new({}, {}, at())
+        s = cloud_engine.new({}, {}, at())
         p = packet(s, at())
         a = decision_protocol.parse(dump(decision()), "decide", p)
         for m, obj in (
@@ -72,7 +68,7 @@ class Controls(unittest.TestCase):
             (p, dict(a, orders=[dict(a["orders"][0], sellQty=0)])),
         ):
             with self.assertRaises(ValueError):
-                paper50.accept(s, obj, m, at())
+                cloud_engine.accept(s, obj, m, at())
         self.assertEqual(s["today"]["decisions"], 0)
         self.assertEqual(s["book"]["cash"], 10000000)
 
@@ -105,17 +101,17 @@ class Controls(unittest.TestCase):
         day = "2026-12-15"
         for invalid in (True, None, 1, 100, 199, 201.0, 252, 405):
             with self.assertRaises(ValueError):
-                lots50.sell(position, invalid, 1033, 501, day)
-        after, parts, basis, pnl = lots50.sell(position, 201, 1033, 501, day)
+                lot_rules.sell(position, invalid, 1033, 501, day)
+        after, parts, basis, pnl = lot_rules.sell(position, 201, 1033, 501, day)
         self.assertEqual(after["qty"], 304)
         self.assertEqual(basis + after["cost"], position["cost"])
         self.assertEqual(pnl, parts[0]["pnl"])
-        self.assertEqual(lots50.available(after, day), 50)
-        self.assertEqual(lots50.validate_sale(after, 50, day), "")
-        self.assertEqual(lots50.validate_sale(after, 49, day), lots50.INVALID)
+        self.assertEqual(lot_rules.available(after, day), 50)
+        self.assertEqual(lot_rules.validate_sale(after, 50, day), "")
+        self.assertEqual(lot_rules.validate_sale(after, 49, day), lot_rules.INVALID)
         after["cost"] += 1
         with self.assertRaisesRegex(ValueError, "批次"):
-            lots50.available(after, day)
+            lot_rules.available(after, day)
 
     def test_cent_conservation_across_splits_and_combined_sales(self):
         rng = random.Random(891029)
@@ -142,7 +138,7 @@ class Controls(unittest.TestCase):
                 qty = rng.randint(1, position["qty"] // 100) * 100
                 price, fees = rng.randint(110, 120000), rng.randint(501, 1307)
                 copy = deepcopy(position)
-                after, entries, cost, pnl = lots50.sell(position, qty, price, fees, "2026-12-15")
+                after, entries, cost, pnl = lot_rules.sell(position, qty, price, fees, "2026-12-15")
                 self.assertEqual(copy, position)
                 self.assertEqual(sum(r["qty"] for r in entries), qty)
                 self.assertEqual(sum(r["fees"] for r in entries), fees)
@@ -160,10 +156,10 @@ class Staged(unittest.TestCase):
     export = impact.HoldingStill.export
 
     def setUp(self):
-        self.s = paper50.new({"rebalance": 1, "slots": 1}, {}, at())
+        self.s = cloud_engine.new({"rebalance": 1, "slots": 1}, {}, at())
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        audit50.setup(self.db)
+        audit.setup(self.db)
         self.prev = 10
 
     def execute(self, hms, amount, qty=0, *, proposal=10, fill=10, code=FIRST, blocked=()):
@@ -175,9 +171,9 @@ class Staged(unittest.TestCase):
         data = decision_protocol.parse(dump(msg), "decide", tick)
         before = len(s["book"]["trades"])
         s["serial"] += 1
-        paper50.accept(s, data, tick, t + timedelta(seconds=4), sources={code: "腾讯证券"})
+        cloud_engine.accept(s, data, tick, t + timedelta(seconds=4), sources={code: "腾讯证券"})
         final = t + timedelta(seconds=12)
-        paper50.mark(
+        cloud_engine.mark(
             s,
             final,
             [quote(final, code, price=fill, prev=self.prev), quote(final, INDEX)],
@@ -196,17 +192,17 @@ class Staged(unittest.TestCase):
         for holding in book["holdings"].values():
             self.assertEqual(sum(batch["qty"] for batch in holding["lots"]), holding["qty"])
             self.assertEqual(sum(batch["cost"] for batch in holding["lots"]), holding["cost"])
-        value = paper50.summary(self.s)
+        value = cloud_engine.summary(self.s)
         self.assertEqual(value["equity"] - 10000000, value["floating"] + value["realized"])
-        self.assertEqual(sum(p["net"] for p in holding50.summarize(self.s)), value["pnl"])
+        self.assertEqual(sum(p["net"] for p in holding_review.summarize(self.s)), value["pnl"])
 
     def test_even_balanced_corruption_cannot_overwrite_a_saved_book(self):
         self.execute("09:36:10", 10100)
         self.execute("09:45:10", 5100)
         self.close(10)
         self.execute("10:05:00", 0, 1100)
-        audit50.save(self.db, self.s)
-        persisted = audit50.read(self.db)
+        audit.save(self.db, self.s)
+        persisted = audit.read(self.db)
         for error in ("fees", "decision", "price", "qty", "sale", "order", "missing"):
             state = deepcopy(persisted)
             book = state["book"]
@@ -226,8 +222,8 @@ class Staged(unittest.TestCase):
                 if error == "qty":
                     position["qty"] += 1
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, "批次"):
-                audit50.save(self.db, state)
-            self.assertEqual(audit50.read(self.db), persisted)
+                audit.save(self.db, state)
+            self.assertEqual(audit.read(self.db), persisted)
 
     def test_only_existing_names_can_be_increased_at_capacity(self):
         original = self.execute("09:36:10", 10100)
@@ -273,9 +269,9 @@ class Staged(unittest.TestCase):
         self.assertIn("minBuy", data["rows"][0])
         self.assertNotIn("lots", dump(data))
         self.assertIsNone(self.execute("10:00:00", 0, 1700))
-        self.assertIn(lots50.UNAVAILABLE, self.s["message"])
+        self.assertIn(lot_rules.UNAVAILABLE, self.s["message"])
         self.assertIsNone(self.execute("10:12:00", 0, 101))
-        self.assertIn(lots50.INVALID, self.s["message"])
+        self.assertIn(lot_rules.INVALID, self.s["message"])
         d = self.execute("10:20:00", 0, 300, proposal=10.5, fill=10.52)
         e = self.execute("10:30:00", 0, 900, proposal=10.6, fill=10.55)
         self.assertEqual(d["beforeQty"], 2100)
@@ -299,11 +295,11 @@ class Staged(unittest.TestCase):
         self.assertEqual(two["count"], 4)
         self.assertFalse(two["issue"])
         self.assertEqual(sum(p["net"] for p in two["rows"]), two["net"])
-        paper50.control(self.s, "pause", self.when("09:33:00"))
-        audit50.save(self.db, self.s)
-        self.s = audit50.read(self.db, self.s["id"])
+        cloud_engine.control(self.s, "pause", self.when("09:33:00"))
+        audit.save(self.db, self.s)
+        self.s = audit.read(self.db, self.s["id"])
         self.assertEqual(json.loads(dump(self.s)), self.s)
-        paper50.control(self.s, "resume", self.when("09:34:00"))
+        cloud_engine.control(self.s, "resume", self.when("09:34:00"))
         self.assertEqual(self.s["book"]["holdings"][FIRST]["cost"], -c["cashFlow"])
         full = self.execute("09:50:00", 0, 500, proposal=10.15, fill=10.15)
         self.assertEqual(full["invested"], -c["cashFlow"])

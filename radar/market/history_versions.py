@@ -5,11 +5,10 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 
 from radar.base import timing
-from radar.market import flow_reports as flowfeeds28
-from radar.market import statements as statements28
+from radar.market import flow_reports, statements
 from radar.market.store import Store
 
-KINDS = {**flowfeeds28.NAMES, **statements28.KINDS}
+KINDS = {**flow_reports.NAMES, **statements.KINDS}
 _SCHEMA = """CREATE TABLE history30(
     code TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL, reason TEXT NOT NULL,
     version INTEGER NOT NULL, seen TEXT NOT NULL, available TEXT, origin TEXT NOT NULL,
@@ -26,9 +25,9 @@ def _body(row):
         for k, v in row.items()
         if k not in ("observed", "stamp", "seen", "available", "origin", "version")
     }
-    body["period"] = row["day"] if row["kind"] in flowfeeds28.FIELDS else row["period"]
+    body["period"] = row["day"] if row["kind"] in flow_reports.FIELDS else row["period"]
     body.setdefault("reason", "")
-    notice, exact = statements28.disclosure(row.get("noticeAt") or row.get("notice"))
+    notice, exact = statements.disclosure(row.get("noticeAt") or row.get("notice"))
     if exact and row.get("notice") and row["notice"][:10] != notice:
         raise ValueError("公告日期与披露时间不符")
     if notice and row["kind"] != "forecast" and notice < body["period"]:
@@ -39,7 +38,7 @@ def _body(row):
 
 def _available(row, seen):
     kind, period = row["kind"], row["period"]
-    if kind in flowfeeds28.FIELDS or kind == "value":
+    if kind in flow_reports.FIELDS or kind == "value":
         # Closing flows and valuations are observations. The feed need not
         # publish an announcement, but a partial session is never eligible.
         start = max(seen, period + " 15:00:00")
@@ -68,7 +67,7 @@ def append(db, row, seen, imported):
     key = _key(body)
     raw = _encode(body)
     old = db.execute(_LAST, key).fetchone()
-    if (old and seen < old[1]) or (row["kind"] in statements28.KINDS and row["observed"][:19] > seen):
+    if (old and seen < old[1]) or (row["kind"] in statements.KINDS and row["observed"][:19] > seen):
         raise ValueError("系统时间早于已有记录的采集时间，请核对时钟")
     if old and old[2] == raw:
         return
@@ -95,12 +94,12 @@ def _legacy(db, seen):
                     continue
                 if not isinstance(row.get("source"), str) or not row["source"]:
                     continue
-                statements28._day(period)
-                if kind in flowfeeds28.FIELDS:
-                    for field in flowfeeds28.FIELDS[kind]:
+                statements._day(period)
+                if kind in flow_reports.FIELDS:
+                    for field in flow_reports.FIELDS[kind]:
                         if type(row[field]) not in (int, float):
                             raise ValueError("损坏的资金记录")
-                elif not any(row.get(field) is not None for field in statements28.FIELDS[kind]):
+                elif not any(row.get(field) is not None for field in statements.FIELDS[kind]):
                     continue
                 payload = (*_key(row), 1, seen, _available(row, seen), "升级存档", _encode(row))
             except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):

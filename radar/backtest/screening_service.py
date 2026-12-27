@@ -3,15 +3,11 @@
 import threading
 from datetime import timedelta
 
-from radar.base import error_log as errorlog
+from radar.base import error_log
 from radar.base.symbols import STOCK
 from radar.base.timing import LIVE, confirmed, finalize_series, now, phase
 from radar.market import quotes as feeds
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import session_factors as factors15
-from radar.strategy import signal_history as history15
+from radar.strategy import multi_strategy, ranking, ranking_archive, session_factors, signal_history
 
 OPERATIONS = {"picks15", "journal15", "tune15", "research15", "config15"}
 JOBS = {"rank15", "study15", "auction15"}
@@ -67,7 +63,7 @@ class Workbench:
                 result = work(token, lambda message: post("progress", message))
                 post("ready", result)
             except Exception as e:
-                errorlog.record(e)
+                error_log.record(e)
                 post("error", str(e) or "计算失败")
 
         # Finish an already accepted closing snapshot on normal exit. stop() suppresses
@@ -88,7 +84,7 @@ class Workbench:
         self.progress = "读取本地行情"
 
         def work(token, progress):
-            book = screen15.build(
+            book = ranking.build(
                 path,
                 quotes,
                 mode,
@@ -111,7 +107,7 @@ class Workbench:
         b = self.bridge
         c = b.core
         if (
-            not factors15.auction_window(t)
+            not session_factors.auction_window(t)
             or "auction15" in b.jobs
             or (self.next_capture and t < self.next_capture)
         ):
@@ -145,7 +141,7 @@ class Workbench:
                 )
                 out["journalReady"] = True
         elif name == "auction15":
-            count = factors15.capture_auctions(b.core.db.connection, arg, now())
+            count = session_factors.capture_auctions(b.core.db.connection, arg, now())
             if count:
                 b.core.revision15 += 1
                 out["message"] = f"已保存 {count} 条竞价快照"
@@ -158,19 +154,19 @@ class Workbench:
         c = b.core
         db = c.db.connection
         if op == "journal15":
-            return journal15.query(db, x)
+            return ranking_archive.query(db, x)
         if op == "research15":
             code = x.get("code", "")
             strategy = x.get("strategy")
-            if code not in c.q or not STOCK.fullmatch(code) or strategy not in multi15.STRATEGIES:
+            if code not in c.q or not STOCK.fullmatch(code) or strategy not in multi_strategy.STRATEGIES:
                 raise ValueError("请先加载个股行情并选择策略")
             # Copy the data on the database owner thread. Only CPU work goes to the worker.
             q, bars, weights = c.q[code], c.db.bars(code), c.weights15
             benchmark = c.db.bars("sh000300") if strategy == "相对强度" else None
-            auctions = factors15.auction_history(db, code) if strategy == "竞价异动" else None
+            auctions = session_factors.auction_history(db, code) if strategy == "竞价异动" else None
             self._start(
                 "study15",
-                lambda *_: history15.research(
+                lambda *_: signal_history.research(
                     q, bars, strategy, benchmark=benchmark, auctions=auctions, weights=weights
                 ),
             )
@@ -178,13 +174,13 @@ class Workbench:
         if op == "config15":
             return dict(
                 weights=c.weights15,
-                defaults=multi15.DEFAULT_WEIGHTS,
+                defaults=multi_strategy.DEFAULT_WEIGHTS,
                 auctionAuto=c.config["auctionAuto"],
             )
         if op == "tune15":
             if {"sweep", "rank15", "quality", "auction15"}.intersection(b.jobs):
                 raise ValueError("计算或采集中，请完成后再调整")
-            weights = multi15.validated(x["weights"])
+            weights = multi_strategy.validated(x["weights"])
             auto = x.get("auctionAuto", False)
             if type(auto) is not bool or (auto and c.mode != "live"):
                 raise ValueError("竞价采集仅支持联网模式")

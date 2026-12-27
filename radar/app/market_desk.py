@@ -5,28 +5,22 @@ from datetime import datetime, timedelta
 
 from radar.app import workspace_jobs, workspace_requests, workspace_results
 from radar.app.workspace_jobs import BULK, CACHE, CLOSE, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
-from radar.backtest import five_sessions as session47
-from radar.backtest import intraday_flows as liveflow50
-from radar.base import name_initials as initials50
+from radar.backtest import five_sessions, intraday_flows
+from radar.base import name_initials, timing
 from radar.base import sessions as trading
-from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import foreground_refresh as viewport50
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
+from radar.market import data_center, foreground_refresh, industry_groups, inputs, rankings, snapshots
 from radar.market import quotes as feeds
-from radar.market import rankings as board50
-from radar.market import snapshots as market50
 from radar.market.snapshots import stock
-from radar.portfolio import manual_entries as entries50
-from radar.portfolio import valuation as personal50
-from radar.research import close_downloads as expand50
-from radar.research import close_review as daily50
-from radar.research import close_schedule as closeplan50
-from radar.research import company_profile as dossier50
-from radar.research import intraday_timeline as timeline50
+from radar.portfolio import manual_entries, valuation
+from radar.research import (
+    close_downloads,
+    close_review,
+    close_schedule,
+    company_profile,
+    intraday_timeline,
+)
 
-JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
+JOBS = {rankings.JOB, CACHE, DETAIL, VIEW, TRACK, intraday_timeline.JOB, intraday_flows.JOB, *BULK}
 OPERATIONS = {
     "work50",
     "market50",
@@ -42,7 +36,7 @@ OPERATIONS = {
     "adopt50",
     "profile50",
     "profileTicks50",
-    timeline50.JOB,
+    intraday_timeline.JOB,
     "updateProfile50",
     "stopWork50",
     "watchQuotes50",
@@ -63,14 +57,14 @@ class Desk:
         self.b = b
         self.attached = False
         self.cfg = {"enabled": True, "network": False, "expand": False}
-        self.expansion = expand50.Tracker()
+        self.expansion = close_downloads.Tracker()
         self.directory = {}
         self.indexed = {}
-        self.sectors = sector50.Snapshot({}, {})
+        self.sectors = industry_groups.Snapshot({}, {})
         self.local_index = {}
         self.empty_prints = {}
         self.frame = {}
-        self.entries = entries50.Batch()
+        self.entries = manual_entries.Batch()
         self.personal_cache = {}
         self.tracking = {}
         self.summary = {}
@@ -85,15 +79,15 @@ class Desk:
         self.review_after = False
         self.prices = {}
         self.clear_previews()
-        self.rate = viewport50.Rate()
-        self.reader = viewport50.OnOpen()
-        self.board = board50.Cycle(self)
+        self.rate = foreground_refresh.Rate()
+        self.reader = foreground_refresh.OnOpen()
+        self.board = rankings.Cycle(self)
         self.focussed = []
         self.full = ""
         self.personal_page = ""
         self.viewport = 0
-        self.line = timeline50.Timeline(self)
-        self.money = liveflow50.Panel(self)
+        self.line = intraday_timeline.Timeline(self)
+        self.money = intraday_flows.Panel(self)
         self.sections = {}
         self.section_code = ""
         self.section_day = ""
@@ -125,9 +119,9 @@ class Desk:
         if self.attached:
             return
         self.attached = True
-        self.cfg = {**self.cfg, **center17.read(self.db, "review50", {})}
-        self.card = daily50.digest(daily50.page(self.db)["report"])
-        self.plan = closeplan50.load(self.db, timing.now())
+        self.cfg = {**self.cfg, **data_center.read(self.db, "review50", {})}
+        self.card = close_review.digest(close_review.page(self.db)["report"])
+        self.plan = close_schedule.load(self.db, timing.now())
         if not self.simulated:
             self.expansion.load(self.db)
             self.rate.load(self.db)
@@ -144,14 +138,14 @@ class Desk:
                 CACHE, "正在打开上次行情", lambda token, post: workspace_jobs.cached(path, token, post)
             )
         elif any(q.get("name") and not q.get("initials") for q in self.b.core.q.values()):
-            initials50.warm()
+            name_initials.warm()
 
     def detach(self):
         self.pool_check = None
-        self.entries = entries50.Batch()
-        self.rate = viewport50.Rate()
-        self.reader = viewport50.OnOpen()
-        self.board = board50.Cycle(self)
+        self.entries = manual_entries.Batch()
+        self.rate = foreground_refresh.Rate()
+        self.reader = foreground_refresh.OnOpen()
+        self.board = rankings.Cycle(self)
         self.attached = False
         self.tracking.clear()
         for name in JOBS:
@@ -159,8 +153,8 @@ class Desk:
         self.focussed = []
         self.full = ""
         self.personal_page = ""
-        self.line = timeline50.Timeline(self)
-        self.money = liveflow50.Panel(self)
+        self.line = intraday_timeline.Timeline(self)
+        self.money = intraday_flows.Panel(self)
 
     def clear_previews(self):
         self.preview_phase = None
@@ -178,7 +172,7 @@ class Desk:
         self.progress.pop(name, None)
 
     def run_job(self, name, title, work):
-        if name in board50.RIVALS:
+        if name in rankings.RIVALS:
             self.board.cancel()
         if name in self.b.jobs:
             raise ValueError("该任务已在运行")
@@ -189,11 +183,11 @@ class Desk:
     def set_plan(self, p):
         if self.plan != p:
             self.plan = p
-            center17.write(self.db, closeplan50.KEY, p)
+            data_center.write(self.db, close_schedule.KEY, p)
 
     def retry(self, name):
         if name in (WIDE, CLOSE) and self.plan.get("status") == "running":
-            self.set_plan(closeplan50.failed(self.plan, timing.now()))
+            self.set_plan(close_schedule.failed(self.plan, timing.now()))
 
     def _pending_codes(self):
         if not self.simulated:
@@ -224,7 +218,7 @@ class Desk:
                 q.get("code") == code
                 and not q.get("priceConflict")
                 and not q.get("suspended")
-                and market50.current(q, now)
+                and snapshots.current(q, now)
             ):
                 copied = dict(q)
                 entry = self.indexed.get(code)
@@ -242,7 +236,7 @@ class Desk:
             }
             quotes = [q for q in quotes if (q["code"], q["time"]) not in conflicts]
         else:
-            quotes = [q for q in quotes if not dossier50.price_conflict(self.db, q["code"], q["time"])]
+            quotes = [q for q in quotes if not company_profile.price_conflict(self.db, q["code"], q["time"])]
         if not quotes:
             return False
         self.b.core.accept(quotes, evaluate=False)
@@ -269,16 +263,16 @@ class Desk:
             viewport=self.rate.badge(timing.now()),
             autoProfile=self.reader.enabled,
             ranking=self.board.badge(timing.now()),
-            plan=closeplan50.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
+            plan=close_schedule.badge(self.plan, self.cfg, timing.now()) if not self.simulated else {},
             close=self.card,
-            scope=market50.headline(self.summary, timing.now()) or catalog,
+            scope=snapshots.headline(self.summary, timing.now()) or catalog,
             config=self.cfg,
             progress=self.progress.copy(),
             issues=self.issues.copy(),
         )
 
     def personal(self):
-        return personal50.view(self, timing.now())
+        return valuation.view(self, timing.now())
 
     def send(self, **extra):
         if "state" not in extra and (
@@ -302,7 +296,7 @@ class Desk:
         if names_only and review:
             raise ValueError("仅更新名录时无法同时复盘")
         self.cancel(CACHE)
-        previous = self.directory or market50.stored(self.db, "directory")
+        previous = self.directory or snapshots.stored(self.db, "directory")
         prior = self.frame.get("quotes", {})
         local = workspace_jobs.names(self.b.core)
         self.review_after = review
@@ -346,13 +340,13 @@ class Desk:
         if not self.pending_prices:
             return
         codes, full = self.visible()
-        if self.preview_phase != market50.phase_key(t):
+        if self.preview_phase != snapshots.phase_key(t):
             self.clear_previews()
         else:
             expired = [
                 c
                 for c in codes
-                if c in self.pending_prices and not market50.current(self.pending_prices[c], t)
+                if c in self.pending_prices and not snapshots.current(self.pending_prices[c], t)
             ]
             if not expired:
                 return
@@ -365,14 +359,14 @@ class Desk:
         if not self.attached or self.simulated:
             return
         self.money.poll(t)
-        if not viewport50.foreground(self.b):
+        if not foreground_refresh.foreground(self.b):
             self.cancel(VIEW)
             return
         if not entering:
             self._expire_previews(t)
             self.line.poll(t)
         codes, full = self.visible()
-        if not codes or not viewport50.active(self.b, t):
+        if not codes or not foreground_refresh.active(self.b, t):
             self.cancel(VIEW)
             return
         if VIEW in self.b.jobs:
@@ -394,9 +388,9 @@ class Desk:
         checked = datetime.fromisoformat(sample["checked"])
         if (
             t < checked
-            or market50.phase_key(checked) != market50.phase_key(t)
+            or snapshots.phase_key(checked) != snapshots.phase_key(t)
             or sample["live"]
-            and (session47.window(t) != "live" or (t - checked).total_seconds() > 120)
+            and (five_sessions.window(t) != "live" or (t - checked).total_seconds() > 120)
         ):
             self.pool_check = dict(sample, stale=True)
             self.send(workChanged50=POOL)
@@ -414,9 +408,9 @@ class Desk:
             or set(self.b.jobs) & {CACHE, *BULK}
         ):
             return
-        if trading.is_session(t.date()) and t.hour == 15 and t.time() < daily50.CLOSE:
+        if trading.is_session(t.date()) and t.hour == 15 and t.time() < close_review.CLOSE:
             return
-        day = daily50.due(t)
+        day = close_review.due(t)
         if not trading.automatic(datetime.fromisoformat(day).date()) or not trading.verified(t.date()):
             return
         try:
@@ -440,11 +434,11 @@ class Desk:
                     self.start_review(False)
                     self.send()
                     return
-            if self.cfg["network"] and closeplan50.should(self.plan, day, t):
-                self.set_plan(closeplan50.begin(self.plan, day, t))
+            if self.cfg["network"] and close_schedule.should(self.plan, day, t):
+                self.set_plan(close_schedule.begin(self.plan, day, t))
                 self.refresh_market(review=True)
                 self.send()
-            elif expand50.eligible(self.cfg, self.plan, self.expansion.state, day, t):
+            elif close_downloads.eligible(self.cfg, self.plan, self.expansion.state, day, t):
                 cfg = {k: self.b.core.config[k] for k in ("growth", "tech")}
                 path = self.path
                 self.expansion.start(self.db, day, t)
@@ -452,7 +446,7 @@ class Desk:
                     self.run_job(
                         EXTRA,
                         "盘后补资料 · 核对已保存的收盘",
-                        lambda token, post: expand50.run(path, cfg, day, token, post),
+                        lambda token, post: close_downloads.run(path, cfg, day, token, post),
                     )
                 except Exception:
                     self.expansion.finish(self.db, "failed", ["补资料任务未能启动"])
@@ -467,7 +461,7 @@ class Desk:
             self.send()
 
     def _local_prices(self, day, t):
-        return sum(stock(c) and daily50._close(q, day, t, False) for c, q in self.b.core.q.items())
+        return sum(stock(c) and close_review._close(q, day, t, False) for c, q in self.b.core.q.items())
 
     def quote(self, c):
         frame = self.frame.get("quotes", {}).get(c, {})
@@ -479,7 +473,7 @@ class Desk:
             return q
         if q and any(
             r.get("time") == q.get("time")
-            and (r.get("priceConflict") or r.get("price") != q.get("price") and market50.valid(r))
+            and (r.get("priceConflict") or r.get("price") != q.get("price") and snapshots.valid(r))
             for r in (frame, local, recent, direct)
         ):
             return dict(q, priceConflict=True)
@@ -502,9 +496,9 @@ class Desk:
         notices = [
             observation
             for item in (self.empty_prints.get(c), self.frame.get("noTrades", {}).get(c))
-            if (observation := market50.no_trade(item, c, t))
+            if (observation := snapshots.no_trade(item, c, t))
         ]
-        if notices and not market50.current(row.get("quote", row), t):
+        if notices and not snapshots.current(row.get("quote", row), t):
             row["noTrade"] = max(notices, key=lambda r: r["time"])
         return row
 
@@ -515,7 +509,7 @@ class Desk:
         if self.personal_page:
             if not self.rate.seconds:
                 return [], ""
-            return viewport50.personal_codes(self.b.core, self.personal_page, self.focussed), ""
+            return foreground_refresh.personal_codes(self.b.core, self.personal_page, self.focussed), ""
         return self.focussed, self.full
 
     def readable(self):
@@ -525,7 +519,7 @@ class Desk:
             and self.reader.enabled
             and self.reader.target
             and self.visible()[1] == self.reader.target[0]
-            and viewport50.foreground(self.b)
+            and foreground_refresh.foreground(self.b)
         )
 
     def stop_reading(self):
@@ -544,12 +538,12 @@ class Desk:
         if DETAIL in self.b.jobs or not self.reader.pending or self.reader.delay_ms():
             return
         c, column = self.reader.target
-        day = market50.asof(t)
+        day = snapshots.asof(t)
         # Foreground streaming already handles the book in-session. Don't ask for
         # intraday net flows here. They have their own price and timestamp checks.
-        parts = list(self.reader.missing(c, dossier50.GROUPS[column], day))
+        parts = list(self.reader.missing(c, company_profile.GROUPS[column], day))
         if "bars" in parts:
-            rows = research50.history(self.db, c, day, 120)
+            rows = inputs.history(self.db, c, day, 120)
             if len(rows) == 120 and rows[-1]["date"] == day:
                 parts.remove("bars")
         if "quote" in parts:
@@ -560,7 +554,7 @@ class Desk:
                 and t < self.rate.retry
                 or q
                 and q.get("depth")
-                and market50.current(q, t)
+                and snapshots.current(q, t)
             ):
                 parts.remove("quote")
         if parts:
@@ -575,7 +569,7 @@ class Desk:
         else:
             self.sections = {k: v for k, v in self.sections.items() if v != "请求中"}
         self.section_code = c
-        self.section_day = market50.asof(t)
+        self.section_day = snapshots.asof(t)
         self.section_counts = {}
         self.queued_bars = []
         self.wanted = parts
@@ -591,7 +585,7 @@ class Desk:
         self.run_job(
             DETAIL,
             f"{c} · {title}",
-            lambda token, post: dossier50.download(c, t, token, post, parts=parts, incremental=True),
+            lambda token, post: company_profile.download(c, t, token, post, parts=parts, incremental=True),
         )
 
     def finance_batch(self, arg):
@@ -601,7 +595,7 @@ class Desk:
         c = self.section_code
         if label != "同行估值" and any(row["code"] != c for row in rows):
             raise ValueError("财报与当前股票不符")
-        message = dossier50.save(
+        message = company_profile.save(
             self.b.core, c, "finance", dict(rows=rows, partial=[]), counts=self.section_counts
         )
         self.progress[DETAIL] = f"{c} · 已核对{label} · {message}，继续补充其余资料"
@@ -615,7 +609,7 @@ class Desk:
         if error:
             self.sections[k] = error
         elif k == "quote" and isinstance(data, dict) and data.get("noTrade"):
-            obs = market50.no_trade(data["noTrade"], c, timing.now())
+            obs = snapshots.no_trade(data["noTrade"], c, timing.now())
             if obs:
                 self.empty_prints[c] = obs
                 while len(self.empty_prints) > 240:
@@ -625,15 +619,15 @@ class Desk:
             try:
                 if k == "bars" and self.sections.get("quote") == "请求中":
                     self.queued_bars = data
-                self.sections[k] = dossier50.save(self.b.core, c, k, data, counts=self.section_counts)
+                self.sections[k] = company_profile.save(self.b.core, c, k, data, counts=self.section_counts)
                 if k == "quote":
                     self.section_quote = data
-                    if self.full == c and market50.current(data, timing.now()):
+                    if self.full == c and snapshots.current(data, timing.now()):
                         self.rate.started(timing.now())
                         self.rate.received(timing.now(), True)
                         self.issues.pop(VIEW, None)
                 if k == "quote" and self.queued_bars:
-                    self.sections["bars"] = dossier50.save(
+                    self.sections["bars"] = company_profile.save(
                         self.b.core, c, "bars", self.queued_bars, counts=self.section_counts
                     )
                     self.queued_bars = []
@@ -641,7 +635,7 @@ class Desk:
                 self.sections[k] = "资料未通过校验"
         self.reader.received(c, k, self.section_day, error)
         n = sum(self.sections[k] != "请求中" for k in self.wanted)
-        self.progress[DETAIL] = f"{c} · {n}/{len(self.wanted)} · {dossier50.SECTIONS[k]}"
+        self.progress[DETAIL] = f"{c} · {n}/{len(self.wanted)} · {company_profile.SECTIONS[k]}"
         self.send(profileChanged50=c, section50=k)
 
     def cache_prices(self, fresh):

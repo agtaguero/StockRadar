@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from radar.base import database as sqlite3
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.symbols import STOCK
@@ -261,7 +261,7 @@ def run(path, *, repair=False, simulate=False, codes=None, cancel=None, progress
             raise ValueError("修复需要主库写入回调")
         clock = datetime.fromisoformat(demo.AS_OF) if simulate else now()
         uri = Path(path).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
+        with closing(database.connect(uri, uri=True)) as db:
             selected, has_quotes = _scope(db, codes)
             job = _Job(db, clock, simulate, cancel or threading.Event(), has_quotes)
             info.update(
@@ -299,7 +299,7 @@ def run(path, *, repair=False, simulate=False, codes=None, cancel=None, progress
             info["message"] += " · 目标日期按工作日估算"
     except InterruptedError as exc:
         info.update(status="paused", stage="已停止", message=str(exc) or "已停止")
-    except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
+    except (OSError, database.Error, ValueError, RuntimeError) as exc:
         info.update(status="error", stage="任务失败", message=str(exc), error=str(exc))
     if progress:
         progress(info.copy())

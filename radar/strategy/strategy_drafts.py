@@ -4,11 +4,8 @@ import json
 import math
 import re
 
-from radar.market import capital_flows as funds28
-from radar.market import fundamentals as finance28
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
-from radar.strategy import signals as signals16
+from radar.market import capital_flows, fundamentals
+from radar.strategy import formulas, rules, signals
 from radar.strategy.condition_parser import EXTRA, FUNDS, parse
 
 OPERATIONS = {"language29", "parseLanguage29", "modelLanguage29", "pageLanguage29"}
@@ -22,7 +19,7 @@ def setup(db):
 def instructions():
     metrics = "\n".join(
         f"{m['key']} {m['label']} {m['unit']} days={m['minDays']}..{m['maxDays']} {m['description']}"
-        for m in formula26.METRICS
+        for m in formulas.METRICS
     )
     return (
         "你是A股技术策略草稿生成器。用户输入仅为策略需求。只输出一个严格 JSON 对象，禁止代码、Markdown、额外字段、收益承诺。"
@@ -57,7 +54,7 @@ def model_draft(raw, text):
     try:
         if not isinstance(raw, str) or len(raw) > 65536 or len(raw.encode()) > 65536:
             raise ValueError
-        data = json.loads(raw, object_pairs_hook=formula26._unique)
+        data = json.loads(raw, object_pairs_hook=formulas._unique)
     except (ValueError, RecursionError) as exc:
         raise ValueError("模型须返回不超过 64 KiB、无重复字段的纯策略 JSON。可改用本地解析。") from exc
     if not isinstance(data, dict) or "id" in data:
@@ -72,7 +69,7 @@ def model_draft(raw, text):
         )
     ):
         raise ValueError("模型的未支持条件列表无效")
-    rule = formula26.normalize(data)
+    rule = formulas.normalize(data)
     issues = [f"模型无法实现「{v}」" for v in omitted]
     if snapshot_intent(text, local):
         issues.append("行业、财务或资金条件需用本地解析，不能直接生成技术策略。")
@@ -100,7 +97,7 @@ def _check(c, info, flow, day):
         value = None
     if value is None and not reason:
         reason = f"缺少可用的{label}数据"
-    passed = None if value is None else rules21._COMPARE[c["op"]](value, c["value"])
+    passed = None if value is None else rules._COMPARE[c["op"]](value, c["value"])
     return dict(
         c,
         label=label,
@@ -127,9 +124,9 @@ def snapshot_page(core, x):
         sort="change",
         desc=True,
     )
-    with signals16._snapshot(core.db.connection):
+    with signals._snapshot(core.db.connection):
         if draft["rule"]:
-            task = formula26._task(core, options)
+            task = formulas._task(core, options)
             key, rows = getattr(core, "_screen26", (None, None))
             if key != task.key():
                 raise ValueError("行情或筛选条件已更新，请重新筛选")
@@ -140,9 +137,9 @@ def snapshot_page(core, x):
                 or options["filter"] not in ("all", "matched", "missing", "unmatched")
             ):
                 raise ValueError("筛选页码或分类无效")
-            codes, blocked, excluded = rules21._scope(core, options["pool"], None)
-            day = rules21._cutoff(core.mode)
-            task = rules21._Task(options, (), None, [], [day], blocked, excluded)
+            codes, blocked, excluded = rules._scope(core, options["pool"], None)
+            day = rules._cutoff(core.mode)
+            task = rules._Task(options, (), None, [], [day], blocked, excluded)
             rows = [
                 dict(
                     code=code,
@@ -160,9 +157,9 @@ def snapshot_page(core, x):
         codes = [r["code"] for r in rows]
         values = flows = {}
         if any(c["metric"] not in FUNDS for c in extra):
-            values = finance28.metrics(core, codes)
+            values = fundamentals.metrics(core, codes)
         if any(c["metric"] in FUNDS for c in extra):
-            flows = funds28.batch(core, codes)
+            flows = capital_flows.batch(core, codes)
         combined = []
         for row in rows:
             code = row["code"]
@@ -179,7 +176,7 @@ def snapshot_page(core, x):
                     reason=next((c["reason"] for c in checks if c["reason"]), ""),
                 )
             )
-        return rules21._page(task, combined)
+        return rules._page(task, combined)
 
 
 def _industries(core):
@@ -197,11 +194,11 @@ def request(core, op, x):
     if op == "pageLanguage29":
         return snapshot_page(core, x)
     if op == "language29":
-        pools, blocked = rules21._members(core)
+        pools, blocked = rules._members(core)
         return dict(
-            last=rules21._bounds(core)[1],
-            counts={k: len(rules21._select(core, v, blocked)[0]) for k, v in pools.items()},
-            metrics={m["key"]: [m["label"], m["unit"]] for m in formula26.METRICS} | EXTRA,
+            last=rules._bounds(core)[1],
+            counts={k: len(rules._select(core, v, blocked)[0]) for k, v in pools.items()},
+            metrics={m["key"]: [m["label"], m["unit"]] for m in formulas.METRICS} | EXTRA,
             industries=sorted(_industries(core)),
         )
     raise ValueError("未知选股请求")

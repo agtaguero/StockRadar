@@ -5,12 +5,9 @@ import math
 import re
 import unicodedata
 
-from radar.ai import research_chat as assistant29
-from radar.ai import transport as transport29
+from radar.ai import research_chat, transport
 from radar.base import symbols
-from radar.strategy import formulas as formula26
-from radar.strategy import indicators as indicators26
-from radar.strategy import rules as rules21
+from radar.strategy import formulas, indicators, rules
 
 TOOLS = {
     "screen": "按条件筛选股票",
@@ -103,7 +100,7 @@ _INT = dict(type="integer")
 # Parsing separately checks the exact market prefix and the authorized universe.
 _CODE = dict(type="string", pattern=r"^[0-9]{6}$")
 _CODES = _list(_CODE, 1, 6)
-_TEST = dict(op=_enum(rules21._COMPARE), value=_NUM)
+_TEST = dict(op=_enum(rules._COMPARE), value=_NUM)
 _CONDITION = _list(_obj(metric=_enum(METRICS), days=_INT, period=_enum(PERIODS), **_TEST), 1, 5)
 
 
@@ -186,7 +183,7 @@ def _matches(value, kind):
 
 
 def rule(args):
-    return formula26.normalize(
+    return formulas.normalize(
         dict(
             name="AI 研究草案",
             buy=dict(logic="all", conditions=args["buy"]),
@@ -200,7 +197,7 @@ def rule(args):
 def parse(raw, allowed, *, previous=None):
     """Validate a single step. Return None only to skip a repeated local lookup."""
     try:
-        value = transport29.strict_json(raw)
+        value = transport.strict_json(raw)
         if not isinstance(value, dict) or set(value) != {"step"}:
             raise ValueError
         step = value["step"]
@@ -346,7 +343,7 @@ def findings(args, evidence):
                 ),
                 ensure_ascii=False,
             )
-            assistant29._safe_numbers(_check_growth(text, relevant), source)
+            research_chat._safe_numbers(_check_growth(text, relevant), source)
             lines.append(dict(text=text, evidence=list(used)))
         result[key] = lines
     return result
@@ -391,14 +388,14 @@ def system(allowed, *, structured=False):
             "filters 为至多五个 {field,op,value} 条件，全部满足，不限为 []。可选字段 "
             + str(SCREEN)
             + "。"
-            "比较符为 " + " ".join(rules21._COMPARE) + "。筛选日行情、财报和资金可能有不同时间口径。",
+            "比较符为 " + " ".join(rules._COMPARE) + "。筛选日行情、财报和资金可能有不同时间口径。",
             "筛选只用已有数据。财务或资金缺失时可先用公开行情缩小样本，再按代码核对并重查原条件。"
             "不可把样本结果说成全市场结论，不可把缺报当成零或放宽用户的最终条件。",
             "strategy 生成技术规则，参数 buy 买入条件数组全部满足、sell 卖出数组任一满足，各一至五项，"
             "每项为 {metric,days,period,op,value}，value 数字。另传 stopLoss（0 至 100）和 takeProfit（0 至 1000）两个百分数，0 表示关闭。"
             "metric 和 days 范围为 "
             + " ".join(
-                f"{m} {indicators26.BY_KEY[m]['label']}{indicators26.BY_KEY[m]['unit']}({indicators26.BY_KEY[m]['minDays']}-{indicators26.BY_KEY[m]['maxDays']})"
+                f"{m} {indicators.BY_KEY[m]['label']}{indicators.BY_KEY[m]['unit']}({indicators.BY_KEY[m]['minDays']}-{indicators.BY_KEY[m]['maxDays']})"
                 for m in METRICS
             )
             + "。bias 是收盘价较均线的偏离百分比。priceCross 上穿为 1，跌破为 -1，其余为 0。"

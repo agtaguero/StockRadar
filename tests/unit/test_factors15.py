@@ -8,10 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from radar.base import sessions as trading
-from radar.market import breadth as mood
-from radar.market import demo
-from radar.market import sector_rotation as sectors
-from radar.strategy import session_factors as factors15
+from radar.market import breadth, demo, sector_rotation
+from radar.strategy import session_factors
 
 DAY = "2025-12-17"
 MATCH = DAY + " 09:25:00"
@@ -50,9 +48,9 @@ class EnvironmentTests(unittest.TestCase):
             return bars.get(code)
 
         index = next(q for q in sample if q["code"] == "sh000300")
-        data = factors15.contexts(sample, history, benchmark=index)
-        score = mood.summarize(sample, bars.get)["score"]
-        groups = sectors.summarize(sample, bars.get)["sectors"]
+        data = session_factors.contexts(sample, history, benchmark=index)
+        score = breadth.summarize(sample, bars.get)["score"]
+        groups = sector_rotation.summarize(sample, bars.get)["sectors"]
         self.assertEqual(len(data), 48)
         self.assertEqual(max(reads.values()), 1)
         for i, group in enumerate(groups, 1):
@@ -79,8 +77,8 @@ class EnvironmentTests(unittest.TestCase):
             quote("600008", 11, "丁"),
             quote("600009", 11, "未知"),
         ]
-        rows = factors15.contexts(sample, lambda c: None)
-        self.assertEqual(rows, factors15.contexts(sample[::-1], None))
+        rows = session_factors.contexts(sample, lambda c: None)
+        self.assertEqual(rows, session_factors.contexts(sample[::-1], None))
         self.assertEqual([rows[q["code"]]["sectorRank"] for q in sample[:3]], [1, 1, 3])
         self.assertEqual(rows["600001"]["sectorChange"], 2)
         for code in ("600001", "600004"):
@@ -92,10 +90,10 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(rows[code]["sectorRank"], 0)
             self.assertIsNone(rows[code]["sectorChange"])
             self.assertIsNone(rows[code]["sectorScore"])
-        only = factors15.contexts(sample[:3], None)
+        only = session_factors.contexts(sample[:3], None)
         self.assertIsNone(only["600001"]["sectorScore"])
         self.assertIsNone(only["600001"]["moodScore"])
-        tied = factors15.contexts(sample[:5], None)
+        tied = session_factors.contexts(sample[:5], None)
         self.assertEqual(tied["600001"]["sectorScore"], 50)
 
     def test_single_day_latest_valid_quotes_and_minimum_mood_coverage(self):
@@ -113,9 +111,9 @@ class EnvironmentTests(unittest.TestCase):
             quote("sh000300"),
             quote("920001"),
         ]
-        self.assertEqual(factors15.contexts([], None), {})
-        self.assertIsNone(factors15.contexts(sample[:-1] + noise, None)["600000"]["moodScore"])
-        rows = factors15.contexts(sample + noise, None)
+        self.assertEqual(session_factors.contexts([], None), {})
+        self.assertIsNone(session_factors.contexts(sample[:-1] + noise, None)["600000"]["moodScore"])
+        rows = session_factors.contexts(sample + noise, None)
         self.assertEqual(len(rows), 20)
         self.assertEqual(rows["600000"]["sectorChange"], 0)
         self.assertEqual(rows["600000"]["moodScore"], 50)
@@ -125,12 +123,12 @@ class EnvironmentTests(unittest.TestCase):
         tags = {q["code"]: dict(sector="联网") for q in sample}
         market = dict(day=DAY, classifications=tags)
         previous = dict(date="2025-12-16", close=10, volume=200)
-        rows = factors15.contexts(sample, lambda c: [previous], market=market)
+        rows = session_factors.contexts(sample, lambda c: [previous], market=market)
         self.assertEqual(rows["600001"]["sector"], "联网")
         self.assertEqual(rows["600519"]["sector"], "本地")
-        both = factors15.contexts(sample, lambda c: [previous], market=dict(market, all=True))
+        both = session_factors.contexts(sample, lambda c: [previous], market=dict(market, all=True))
         self.assertEqual(both["600519"]["sectorCount"], 2)
-        old = factors15.contexts(sample, lambda c: [previous], market=dict(market, day="2025-12-16"))
+        old = session_factors.contexts(sample, lambda c: [previous], market=dict(market, day="2025-12-16"))
         self.assertEqual(old["600001"]["sector"], "")
         for missing in (
             [],
@@ -139,7 +137,7 @@ class EnvironmentTests(unittest.TestCase):
             [dict(previous, finalized=False)],
         ):
             with self.subTest(missing=missing):
-                self.assertNotIn("600001", factors15.contexts(sample, lambda c: missing))
+                self.assertNotIn("600001", session_factors.contexts(sample, lambda c: missing))
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -157,10 +155,10 @@ class BenchmarkTests(unittest.TestCase):
             dict(date="2025-10-09", close=1000, volume=1000),
             dict(date="2025-10-10", close=9000, volume=1000),
         ]
-        self.assertEqual(factors15.benchmark20(self.index, self.bars + extra), 5)
-        self.assertEqual(factors15.benchmark20(dict(self.index, price=4000), self.bars), 0)
-        self.assertIsNone(factors15.benchmark20(self.index, self.bars[1:] + extra))
-        self.assertIsNone(factors15.benchmark20(self.index, self.bars + self.bars[-1:]))
+        self.assertEqual(session_factors.benchmark20(self.index, self.bars + extra), 5)
+        self.assertEqual(session_factors.benchmark20(dict(self.index, price=4000), self.bars), 0)
+        self.assertIsNone(session_factors.benchmark20(self.index, self.bars[1:] + extra))
+        self.assertIsNone(session_factors.benchmark20(self.index, self.bars + self.bars[-1:]))
 
     def test_incomplete_histories_and_unrelated_or_future_index_price_are_missing(self):
         for bad in (
@@ -172,7 +170,7 @@ class BenchmarkTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 bars = deepcopy(self.bars)
                 bars[5].update(bad)
-                self.assertIsNone(factors15.benchmark20(self.index, bars))
+                self.assertIsNone(session_factors.benchmark20(self.index, bars))
         stock = quote(time="2025-10-09 11:00:00")
         for index in (
             None,
@@ -181,10 +179,10 @@ class BenchmarkTests(unittest.TestCase):
             dict(self.index, time=stock["time"], code="sh000001"),
             dict(self.index, time=stock["time"], quality="已过期"),
         ):
-            rows = factors15.contexts([stock], lambda c: self.bars, benchmark=index)
+            rows = session_factors.contexts([stock], lambda c: self.bars, benchmark=index)
             self.assertIsNone(rows["600001"]["benchmark20"])
         index = dict(self.index, time=stock["time"])
-        rows = factors15.contexts([stock], lambda c: self.bars, benchmark=index)
+        rows = session_factors.contexts([stock], lambda c: self.bars, benchmark=index)
         self.assertEqual(rows["600001"]["benchmark20"], 5)
 
     def test_closing_index_and_intraday_quotes_are_not_interchangeable(self):
@@ -198,7 +196,7 @@ class BenchmarkTests(unittest.TestCase):
             with self.subTest(stock=stock, index=index):
                 q = quote(time="2025-10-09 " + stock)
                 b = dict(self.index, time="2025-10-09 " + index)
-                rows = factors15.contexts([q], lambda c: self.bars, benchmark=b)
+                rows = session_factors.contexts([q], lambda c: self.bars, benchmark=b)
                 self.assertEqual(rows["600001"]["benchmark20"], expected)
 
 
@@ -215,12 +213,12 @@ class AuctionTests(unittest.TestCase):
 
     def write(self, text):
         self.path.write_text(text, encoding="utf-8-sig")
-        return factors15.import_auctions(self.db, self.path, CLOCK)
+        return session_factors.import_auctions(self.db, self.path, CLOCK)
 
     def test_old_read_only_database_needs_no_migration_for_empty_results(self):
         self.db.execute("PRAGMA query_only=ON")
-        self.assertEqual(factors15.load_auctions(self.db, DAY), {})
-        self.assertEqual(factors15.auction_history(self.db, "600000"), {})
+        self.assertEqual(session_factors.load_auctions(self.db, DAY), {})
+        self.assertEqual(session_factors.auction_history(self.db, "600000"), {})
 
     def test_exchange_window_boundaries_and_timezone(self):
         q = quote(time=MATCH)
@@ -232,18 +230,18 @@ class AuctionTests(unittest.TestCase):
         ):
             with self.subTest(stamp=stamp):
                 t = datetime.fromisoformat(stamp)
-                self.assertFalse(factors15.auction_window(t))
-                self.assertEqual(factors15.capture_auctions(self.db, [dict(q, time=stamp)], t), 0)
+                self.assertFalse(session_factors.auction_window(t))
+                self.assertEqual(session_factors.capture_auctions(self.db, [dict(q, time=stamp)], t), 0)
         utc = datetime(2025, 12, 17, 1, 25, tzinfo=timezone.utc)
-        self.assertTrue(factors15.auction_window(utc))
-        self.assertEqual(factors15.capture_auctions(self.db, [q], utc), 1)
+        self.assertTrue(session_factors.auction_window(utc))
+        self.assertEqual(session_factors.capture_auctions(self.db, [q], utc), 1)
         last = dict(q, time=str(CLOCK))
-        self.assertEqual(factors15.capture_auctions(self.db, [last, q], CLOCK), 1)
-        self.assertEqual(factors15.capture_auctions(self.db, [last], CLOCK), 0)
-        self.assertEqual(factors15.capture_auctions(self.db, [q], CLOCK), 0)
-        row = factors15.load_auctions(self.db, DAY)["600001"]
+        self.assertEqual(session_factors.capture_auctions(self.db, [last, q], CLOCK), 1)
+        self.assertEqual(session_factors.capture_auctions(self.db, [last], CLOCK), 0)
+        self.assertEqual(session_factors.capture_auctions(self.db, [q], CLOCK), 0)
+        row = session_factors.load_auctions(self.db, DAY)["600001"]
         self.assertEqual(row, dict(date=DAY, time=str(CLOCK), source="新浪财经", price=10, volume=1200))
-        self.assertEqual(factors15.auction_history(self.db, "600001"), {DAY: row})
+        self.assertEqual(session_factors.auction_history(self.db, "600001"), {DAY: row})
 
     def test_capture_never_relabels_preopen_indications_stale_quotes_or_daily_bars(self):
         now = datetime.fromisoformat(DAY + " 09:26:00")
@@ -270,27 +268,27 @@ class AuctionTests(unittest.TestCase):
         ):
             with self.subTest(fields=fields):
                 bad = quote(time=MATCH) | fields
-                self.assertEqual(factors15.capture_auctions(self.db, [bad, quote()], now), 0)
-        self.assertEqual(factors15.load_auctions(self.db, DAY), {})
+                self.assertEqual(session_factors.capture_auctions(self.db, [bad, quote()], now), 0)
+        self.assertEqual(session_factors.load_auctions(self.db, DAY), {})
 
     def test_csv_idempotent_explicit_corrections_survive_automatic_updates(self):
         q = quote("000001", time=MATCH, source="腾讯证券")
-        self.assertEqual(factors15.capture_auctions(self.db, [q], CLOCK), 1)
+        self.assertEqual(session_factors.capture_auctions(self.db, [q], CLOCK), 1)
         other = "600001,2025-12-17,09:29:59,20,123\n000001,2025-12-16,09:25:00,10,400\n"
         self.assertEqual(self.write(self.header + self.line + other), 3)
         self.assertEqual(self.write(self.header + self.line + other), 0)
         self.assertEqual(self.write(self.header + self.line.replace("1200", "1300")), 1)
-        self.assertEqual(factors15.capture_auctions(self.db, [dict(q, time=str(CLOCK))], CLOCK), 0)
-        loaded = factors15.load_auctions(self.db, DAY)
+        self.assertEqual(session_factors.capture_auctions(self.db, [dict(q, time=str(CLOCK))], CLOCK), 0)
+        loaded = session_factors.load_auctions(self.db, DAY)
         self.assertEqual(set(loaded), {"000001", "600001"})
         self.assertEqual(loaded["000001"]["volume"], 1300)
         self.assertEqual(loaded["000001"]["source"], "竞价 CSV")
         self.assertEqual(loaded["600001"]["price"], 20)
-        self.assertEqual(set(factors15.auction_history(self.db, "000001")), {DAY, "2025-12-16"})
+        self.assertEqual(set(session_factors.auction_history(self.db, "000001")), {DAY, "2025-12-16"})
 
     def test_csv_rejects_whole_file_on_any_bad_field_or_duplicate(self):
         self.write(self.header + self.line)
-        before = factors15.load_auctions(self.db, DAY)
+        before = session_factors.load_auctions(self.db, DAY)
         for invalid in (
             self.line,
             self.line.replace("000001", "1"),
@@ -310,29 +308,29 @@ class AuctionTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaisesRegex(ValueError, "第 3 行"):
                     self.write(self.header + self.line.replace("1200", "1300") + invalid)
-                self.assertEqual(factors15.load_auctions(self.db, DAY), before)
+                self.assertEqual(session_factors.load_auctions(self.db, DAY), before)
         for text in ("", self.header, "code,date,price,volume\n", self.header.replace("time", "date")):
             with self.assertRaises(ValueError):
                 self.write(text)
         with self.assertRaises(ValueError):
             self.path.write_text(self.header + self.line)
-            factors15.import_auctions(self.db, self.path, datetime.fromisoformat(MATCH))
+            session_factors.import_auctions(self.db, self.path, datetime.fromisoformat(MATCH))
 
     def test_untrusted_persisted_timestamps_are_rechecked(self):
         self.write(self.header + self.line)
         self.db.execute("UPDATE auctions15 SET time=?", (DAY + " 09:30:00",))
-        self.assertEqual(factors15.load_auctions(self.db, DAY), {})
-        self.assertEqual(factors15.auction_history(self.db, "000001"), {})
+        self.assertEqual(session_factors.load_auctions(self.db, DAY), {})
+        self.assertEqual(session_factors.auction_history(self.db, "000001"), {})
 
     def test_auction_facts_require_same_day_open_price_and_possible_cumulative_volume(self):
         q = quote()
         entry = dict(date=DAY, time=MATCH, price=10, volume=200)
-        accepted = factors15.contexts([q], None, auctions={"600001": entry})["600001"]["auction"]
+        accepted = session_factors.contexts([q], None, auctions={"600001": entry})["600001"]["auction"]
         self.assertEqual(accepted, entry)
         self.assertIsNot(accepted, entry)
         trusted = dict(date=DAY, price=10, volume=200)
-        self.assertIsNone(factors15.auction_for(q, trusted))
-        compact = factors15.contexts([q], None, auctions={"600001": trusted})
+        self.assertIsNone(session_factors.auction_for(q, trusted))
+        compact = session_factors.contexts([q], None, auctions={"600001": trusted})
         self.assertEqual(compact["600001"]["auction"], trusted)
         for invalid in (
             None,
@@ -349,6 +347,6 @@ class AuctionTests(unittest.TestCase):
             dict(trusted, open=10, close=10),
         ):
             with self.subTest(invalid=invalid):
-                self.assertIsNone(factors15.auction_for(q, invalid))
-        self.assertIsNone(factors15.auction_for(dict(q, time=MATCH), dict(entry, time="09:25:01")))
-        self.assertIsNone(factors15.contexts([q], None)["600001"]["auction"])
+                self.assertIsNone(session_factors.auction_for(q, invalid))
+        self.assertIsNone(session_factors.auction_for(dict(q, time=MATCH), dict(entry, time="09:25:01")))
+        self.assertIsNone(session_factors.contexts([q], None)["600001"]["auction"])

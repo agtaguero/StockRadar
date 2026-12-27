@@ -6,12 +6,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.app import core
-from radar.app import research_desk as research52
-from radar.backtest import portfolio_book as book54
-from radar.backtest import ridge as learning47
+from radar.app import core, research_desk
+from radar.backtest import portfolio_book, ridge
 from radar.backtest import walk_forward as ml
-from radar.market import dataset as point52
+from radar.market import dataset
 
 
 def toy(day, j, *, change=1, medium=2):
@@ -119,7 +117,7 @@ class ModelChecks(unittest.TestCase):
             for v in vals:
                 self.assertAlmostEqual(v["score"], sum(v["mix"].values()))
                 self.assertAlmostEqual(
-                    learning47._predict(beta, x[v["code"]]),
+                    ridge._predict(beta, x[v["code"]]),
                     v["intercept"] + sum(f["contribution"] for f in v["parts"]),
                 )
             self.assertTrue(
@@ -154,7 +152,7 @@ class ModelChecks(unittest.TestCase):
                 ml.normalize(overrides)
         for samples in [[], [("", "", (), 1)], [("", "", (1,), 1), ("", "", (1, 2), 1)]]:
             with self.assertRaises(ValueError):
-                learning47._fit(samples)
+                ridge._fit(samples)
 
 
 class Records(unittest.TestCase):
@@ -167,13 +165,13 @@ class Records(unittest.TestCase):
         self.x = ml.home(self.core)["form"]
 
     def test_archive_hides_large_fields_and_reopens(self):
-        d = point52.Dataset(self.db, "demo", self.x)
+        d = dataset.Dataset(self.db, "demo", self.x)
         r = ml.research(d, self.x)
         ml.save(self.db, r)
         self.assertEqual(r, ml.restore(self.db, r["runId"]))
         self.assertEqual(ml.recent(self.db)[0]["fingerprint"], r["fingerprint"])
         self.assertNotIn("_blob", r)
-        view = research52.Result(r)
+        view = research_desk.Result(r)
         self.assertNotIn("_books", view.info)
         self.assertNotIn("parts", view.page({})["rows"][0])
         self.assertEqual(len(view.detail({"row": 0})["parts"]), 8)
@@ -188,9 +186,9 @@ class Records(unittest.TestCase):
 
     def test_mutating_final_quote_cannot_change_earlier_decisions_or_training(self):
         x = dict(self.x, style="adaptive")
-        d = point52.Dataset(self.db, "demo", x)
+        d = dataset.Dataset(self.db, "demo", x)
         left = ml.compute(d, x)
-        stream = book54.stream
+        stream = portfolio_book.stream
 
         def poisoned(data, *args, **kwargs):
             for day, row in stream(data, *args, **kwargs):
@@ -202,7 +200,7 @@ class Records(unittest.TestCase):
                             s.bar = dict(s.bar, close=1.0)
                 yield day, row
 
-        with patch.object(book54, "stream", poisoned):
+        with patch.object(portfolio_book, "stream", poisoned):
             right = ml.compute(d, x)
         self.assertNotEqual(left["fingerprint"], right["fingerprint"])
         self.assertEqual(left["folds"][:-1], right["folds"][:-1])
@@ -215,7 +213,7 @@ class Records(unittest.TestCase):
                 self.assertEqual(b[k][:-1], trial[k][:-1])
 
     def test_short_period_and_gaps(self):
-        d = point52.Dataset(self.db, "demo", self.x)
+        d = dataset.Dataset(self.db, "demo", self.x)
         d.missing = [d.days[1]]
         with self.assertRaisesRegex(ValueError, "缺档"):
             ml.compute(d, self.x)

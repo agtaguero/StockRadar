@@ -3,12 +3,11 @@
 from collections import Counter
 from dataclasses import dataclass, field
 
-from radar.market import execution as execution16
-from radar.research import price_tape as tape64
-from radar.research import replay as replay64
+from radar.market import execution
+from radar.research import price_tape, replay
 
 # Integer fen converted to a percentage of the same notional, including cash.
-_SCALE = 1 / replay64.BUDGET
+_SCALE = 1 / replay.BUDGET
 
 
 @dataclass(slots=True)
@@ -74,7 +73,7 @@ def _order(days, code, item):
 
 def _benchmark(book, buy, due):
     index = book.benchmark
-    if due >= len(book.days) or index.state[buy] != tape64.PRICE or index.state[due] != tape64.PRICE:
+    if due >= len(book.days) or index.state[buy] != price_tape.PRICE or index.state[due] != price_tape.PRICE:
         return None
     return 100 * (index.open[due] / index.open[buy] - 1)
 
@@ -143,18 +142,18 @@ def compare(book, costs, token, post, issues=None):
     the number of selected names, even on a 5,000-name close.
     """
     issues = Counter() if issues is None else issues
-    fees = execution16.validate_costs(costs)
+    fees = execution.validate_costs(costs)
     days = book.days
     for i in range(book.start, len(days)):
-        tape64.check(token)
+        price_tape.check(token)
         post(f"逐日检验 · {i - book.start + 1} / {len(days) - book.start} · {days[i]}")
-        frozen = replay64.signals(book, i, token)
+        frozen = replay.signals(book, i, token)
         issues.update(frozen.issues)
         issues["估算成交额"] += frozen.estimated
         if not frozen.eligible:
             issues["无可核对合格股票的交易日"] += 1
             continue
-        terms = {h: k for k, names in frozen.picks.items() if names for h in replay64.TERMS[k]}
+        terms = {h: k for k, names in frozen.picks.items() if names for h in replay.TERMS[k]}
         if not terms:
             issues["有合格股票但未入选的交易日"] += 1
             continue
@@ -164,12 +163,12 @@ def compare(book, costs, token, post, issues=None):
         if horizons:
             for j, code in enumerate(frozen.eligible):
                 if not j % 32:
-                    tape64.check(token)
-                results = replay64.outcomes(book.stocks[code], i, horizons, fees)
+                    price_tape.check(token)
+                results = replay.outcomes(book.stocks[code], i, horizons, fees)
                 if code in chosen:
                     chosen[code] = results
                 for h, t in results.items():
                     baskets[h].add(t)
         for h, kind in terms.items():
             yield _row(book, i, frozen, kind, h, baskets[h], chosen)
-    tape64.check(token)
+    price_tape.check(token)

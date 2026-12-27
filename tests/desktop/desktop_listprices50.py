@@ -5,10 +5,9 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar.app import core, web_bridge
-from radar.app import market_desk as work50
+from radar.app import core, market_desk, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import D, quote
@@ -26,7 +25,7 @@ def prepare(folder):
     c = Core(folder)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
         c.db.save_quotes([quote(code, 10, clock[0], name="合成" + code) for code in CODES[:-1]])
         for code in CODES:
             c.db.watch(code, "黑名单" if code == BLACK else "自选", "不可发送的备注")
@@ -46,7 +45,7 @@ def fetch(codes, *, book, cancel):
 
 def configure(win):
     win.updater.timer.stop()
-    desk = win.bridge.plus.desks[work50]
+    desk = win.bridge.plus.desks[market_desk]
     dispatch = desk.request
 
     def track(op, x):

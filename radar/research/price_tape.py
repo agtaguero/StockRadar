@@ -9,15 +9,14 @@ from array import array
 from collections import Counter
 
 from radar.base import price_rules
-from radar.market import reference_adjustments as rights42
-from radar.market import snapshots as market50
+from radar.market import reference_adjustments, snapshots
 from radar.market.bar_inputs import valid_bar
 
 # The base sample predates every reconstructed signal allowed to use this
 # estimate. Only these aggregate statistics ship. See docs/checks-6.6.md.
 CALIBRATION = dict(through="2022-12-31", n=34297, median=0.179952, p95=0.811823, crossed=24)
 MISSING, PRICE, HALTED, INVALID = range(4)
-INDEX = market50.INDEX
+INDEX = snapshots.INDEX
 
 
 def acceptable(sample):
@@ -77,7 +76,7 @@ class Book:
     def add(self, code):
         if code == INDEX:
             return self.benchmark
-        if not market50.stock(code):
+        if not snapshots.stock(code):
             raise ValueError("请核对沪深股票代码")
         if code not in self.stocks:
             self.stocks[code] = Tape(code, self.days)
@@ -168,7 +167,7 @@ class Tape:
                 last = -1
                 continue
             if (self.special[i] and not event) or (
-                last >= 0 and not rights42.comparable(self.code, self.bar(i), self.bar(last), event)
+                last >= 0 and not reference_adjustments.comparable(self.code, self.bar(i), self.bar(last), event)
             ):
                 self.uncertain.add(i)
             if event or i in self.uncertain:

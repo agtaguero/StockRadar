@@ -4,8 +4,7 @@ import json
 from datetime import datetime
 
 from radar.base import sessions as trading
-from radar.market import security_status as facts41
-from radar.market import watchlist_quality as quality30
+from radar.market import security_status, watchlist_quality
 
 LIMIT = 60
 
@@ -26,17 +25,17 @@ def exclusions(db, codes, t):
     if not codes:
         return {}
     day, stamp = str(t.date()), str(t)[:19]
-    events = quality30._events(db, codes)
+    events = watchlist_quality._events(db, codes)
     out = {}
     for code in codes:
-        facts = facts41.active(facts41.records(db, "live", code, stamp, execution=True), day, stamp)
+        facts = security_status.active(security_status.records(db, "live", code, stamp, execution=True), day, stamp)
         listing = facts.get("listed", {}).get("value")
         if listing in ("未上市", "退市"):
             out[code] = listing
             continue
         if "trade" in facts:
             events[code].append((facts["trade"]["day"], facts["trade"]["value"], ""))
-        cause = quality30._excluded(events[code], [day], {}, t, code, False).get(day)
+        cause = watchlist_quality._excluded(events[code], [day], {}, t, code, False).get(day)
         if cause:
             out[code] = cause.split(" · ")[0]
             continue

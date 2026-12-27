@@ -7,23 +7,26 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_policy, decision_protocol
-from radar.ai import report as report50
-from radar.ai import research_chat as assistant29
-from radar.ai import selection_review as score50
+from radar.ai import (
+    audit,
+    cloud_engine,
+    cloud_policy,
+    decision_protocol,
+    research_chat,
+    selection_review,
+)
+from radar.ai import report as research_report
 from radar.base.data_access import ReadAccess
 from radar.market.snapshots import INDEX, dump
-from radar.portfolio import trade_impact as impact50
+from radar.portfolio import trade_impact
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote
 
 
 class HoldingStill(unittest.TestCase):
     def setUp(self):
-        self.s = paper50.new({}, {}, at())
+        self.s = cloud_engine.new({}, {}, at())
         self.db = sqlite3.connect(":memory:")
-        audit50.setup(self.db)
+        audit.setup(self.db)
         self.addCleanup(self.db.close)
         self.prev = 10
 
@@ -37,9 +40,9 @@ class HoldingStill(unittest.TestCase):
         msg = decision(side=side, amount=amount if side == "buy" else 0)
         answer = decision_protocol.parse(dump(msg), "decide", data)
         s["serial"] += 1
-        paper50.accept(s, answer, data, t + timedelta(seconds=4), sources={FIRST: "新浪财经"})
+        cloud_engine.accept(s, answer, data, t + timedelta(seconds=4), sources={FIRST: "新浪财经"})
         t += timedelta(seconds=11)
-        paper50.mark(s, t, [quote(t, price=price, prev=self.prev), quote(t, INDEX)])
+        cloud_engine.mark(s, t, [quote(t, price=price, prev=self.prev), quote(t, INDEX)])
         return s["book"]["trades"][-1]
 
     def close(self, price, conflicts=()):
@@ -49,20 +52,20 @@ class HoldingStill(unittest.TestCase):
         if price is not None:
             qs.append(quote(end, price=price, prev=self.prev))
             self.prev = price
-        paper50.mark(s, end, qs, conflicts=conflicts)
+        cloud_engine.mark(s, end, qs, conflicts=conflicts)
         before = deepcopy(s["book"])
-        paper50.roll(s, end, confirmed=True)
+        cloud_engine.roll(s, end, confirmed=True)
         self.assertEqual(before, s["book"])
         if s["status"] == "running":
-            self.assertFalse(impact50.needs(s))
+            self.assertFalse(trade_impact.needs(s))
         return s["daily"][-1]["impact"]
 
     def export(self):
         s = self.s
         if s["status"] == "running":
-            paper50.control(s, "end", self.when("09:32:00"))
-        audit50.save(self.db, s)
-        return assistant29.markdown(report50.report(self.db, s["id"]))
+            cloud_engine.control(s, "end", self.when("09:32:00"))
+        audit.save(self.db, s)
+        return research_chat.markdown(research_report.report(self.db, s["id"]))
 
     def test_five_days_realized_gain_but_sale_loses_to_holding_and_smaller_reentry(self):
         s = self.s
@@ -82,8 +85,8 @@ class HoldingStill(unittest.TestCase):
         self.assertEqual(buy["net"], qty * 1025 + first["cashFlow"])
         self.assertEqual(buy["net"], s["daily"][0]["change"])
         sale = self.order("sell", 10.50, 10.53)
-        self.assertEqual(impact50.needs(s), {FIRST})
-        self.assertFalse(score50.needs(s))  # Held at the first decision, not a new candidate.
+        self.assertEqual(trade_impact.needs(s), {FIRST})
+        self.assertFalse(selection_review.needs(s))  # Held at the first decision, not a new candidate.
         self.assertFalse(s["book"]["holdings"])
         again = self.order("buy", 10.45, 10.40, amount=11000, hms="13:01:11")
         self.assertLess(again["qty"], qty)
@@ -162,12 +165,12 @@ class HoldingStill(unittest.TestCase):
         self.db.execute("CREATE TABLE watch (code,group_name)")
         with (
             patch.object(cloud_policy.trading_events, "trading_halts", return_value={}),
-            patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
+            patch.object(cloud_policy.company_profile, "price_conflict", return_value=False),
         ):
             accepted, conflicts = cloud_policy.account_quotes(core, s, [mark], at_close)
         self.assertIn(FIRST, accepted)
         self.assertIn((FIRST, sale["sample"]), conflicts)
-        paper50.roll(s, at_close, confirmed=True)
+        cloud_engine.roll(s, at_close, confirmed=True)
         data = s["daily"][-1]["impact"]
         self.assertIn("决策或成交报价冲突", data["issue"])
         self.assertIsNone(data["net"])
@@ -180,7 +183,7 @@ class HoldingStill(unittest.TestCase):
         next_day = self.close(10.05)
         self.assertTrue(next_day["estimate"])
         self.assertEqual(next_day["net"], 0)
-        self.assertIsNone(impact50.summarize([dict(impact=next_day)])["net"])
+        self.assertIsNone(trade_impact.summarize([dict(impact=next_day)])["net"])
         self.assertIn("期初含估值", self.export())
 
     def test_cash_reconciliation_failure_skips_summary_and_rows(self):

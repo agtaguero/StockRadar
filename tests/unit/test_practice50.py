@@ -12,9 +12,8 @@ from unittest.mock import patch
 from radar.app import core
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.portfolio import blind_replay as replay23
-from radar.portfolio import exercise as practice50
+from radar.market import snapshots
+from radar.portfolio import blind_replay, exercise
 from radar.portfolio.exercise import JOB
 from tests.unit.test_cloud50 import directory
 from tests.unit.test_daily50 import quote
@@ -38,12 +37,12 @@ class ExerciseCase(unittest.TestCase):
         self.db = self.c.db.connection
         self.c.q[CODE] = quote(CODE, t=NOW, name="训练示例")
         self.path = self.c.home / "live.sqlite3"
-        self.cfg = replay23.parameters(FIXED, str(NOW.date()))
+        self.cfg = blind_replay.parameters(FIXED, str(NOW.date()))
         self.clock = self.stub(timing, "now", return_value=NOW)
         self.stub(feeds, "get_text", side_effect=AssertionError("offline only"))
         self.q = self.stub(feeds, "fetch_quotes", return_value=[])
         self.h = self.stub(feeds, "fetch_history_range", return_value=raw())
-        self.discovery = self.stub(market50, "discover", return_value=directory(NOW))
+        self.discovery = self.stub(snapshots, "discover", return_value=directory(NOW))
         self.sent = []
         self.b = SimpleNamespace(
             core=self.c,
@@ -51,7 +50,7 @@ class ExerciseCase(unittest.TestCase):
             hub=SimpleNamespace(run=self.launch),
             send=lambda **kw: self.sent.append(kw),
         )
-        self.d = practice50.Desk(self.b)
+        self.d = exercise.Desk(self.b)
         self.token = Event()
 
     def stub(self, mod, key, **kwargs):
@@ -64,7 +63,7 @@ class ExerciseCase(unittest.TestCase):
         self.token = self.b.jobs[name] = Event()
 
     def prepare(self, cfg=None, network=True, names=None):
-        return practice50.prepare(
+        return exercise.prepare(
             self.path,
             cfg or self.cfg,
             names or {CODE: "训练示例"},
@@ -75,7 +74,7 @@ class ExerciseCase(unittest.TestCase):
         )
 
     def read(self, op="replayGet", **kw):
-        return replay23.request(self.c, op, kw)
+        return blind_replay.request(self.c, op, kw)
 
     def saved(self):
         return self.db.execute("SELECT count(*) FROM replay23_runs").fetchone()[0]
@@ -201,8 +200,8 @@ class Exercise(ExerciseCase):
         self.assertEqual(self.saved(), 0)
 
     def test_older_windows_cutoff_today_and_early_finish(self):
-        cfg = replay23.parameters(dict(days=5, start="2005-01-04"), str(NOW.date()))
-        start, end = practice50.interval(cfg, Random(1))
+        cfg = blind_replay.parameters(dict(days=5, start="2005-01-04"), str(NOW.date()))
+        start, end = exercise.interval(cfg, Random(1))
         self.assertEqual((date.fromisoformat(end) - date.fromisoformat(start)).days, 729)
         self.assertTrue(cfg["first"] <= start < end <= cfg["end"])
         t = datetime.fromisoformat(DAYS[-1] + " 15:10:00")
@@ -216,10 +215,10 @@ class Exercise(ExerciseCase):
             dict(q, time=str(t + timedelta(seconds=1))),
         ]:
             self.assertFalse(
-                practice50.select(raw(), current, CODE, DAYS[0], DAYS[-1], self.cfg, t, Random(0))
+                exercise.select(raw(), current, CODE, DAYS[0], DAYS[-1], self.cfg, t, Random(0))
             )
         self.assertEqual(
-            len(practice50.select(raw(), q, CODE, DAYS[0], DAYS[-1], self.cfg, t, Random(0))), 65
+            len(exercise.select(raw(), q, CODE, DAYS[0], DAYS[-1], self.cfg, t, Random(0))), 65
         )
         self.start()
         key = self.finish()["id"]
@@ -250,10 +249,10 @@ class Exercise(ExerciseCase):
             records[30].update(bad)
             with self.subTest(bad=bad):
                 self.assertFalse(
-                    practice50.select(records, {}, CODE, DAYS[0], DAYS[-1], self.cfg, NOW, Random(0))
+                    exercise.select(records, {}, CODE, DAYS[0], DAYS[-1], self.cfg, NOW, Random(0))
                 )
         self.assertFalse(
-            practice50.select(raw()[1:], {}, CODE, DAYS[0], DAYS[-1], self.cfg, NOW, Random(0))
+            exercise.select(raw()[1:], {}, CODE, DAYS[0], DAYS[-1], self.cfg, NOW, Random(0))
         )
         with self.assertRaises(ValueError):
             self.prepare(dict(self.cfg, first=DAYS[2]))

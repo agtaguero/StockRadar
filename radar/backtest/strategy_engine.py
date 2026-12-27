@@ -8,11 +8,11 @@ from itertools import product
 from pathlib import Path
 from statistics import fmean
 
-from radar.backtest import daily_portfolio as portfolio16
-from radar.base import database as sqlite3
+from radar.backtest import daily_portfolio
+from radar.base import database
 from radar.base import sessions as trading
-from radar.strategy import formulas as formula26
-from radar.strategy import signals as signals16
+from radar.strategy import formulas
+from radar.strategy import signals as strategy_signals
 
 
 def _targets(strategy):
@@ -41,7 +41,7 @@ def variant(strategy, grid, values):
     for axis, value in zip(grid, values, strict=True):
         node, key = fields[axis["key"]]
         node[key] = value
-    return formula26.normalize(copy)
+    return formulas.normalize(copy)
 
 
 def validate_grid(strategy, grid):
@@ -83,10 +83,10 @@ def _snapshot(path, p, days, info, check, progress):
     if not all(trading.verified(date.fromisoformat(d)) for d in days + before):
         info["warnings"].append("部分日期超出已核对的交易所日历，按工作日推算。")
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=8)) as db:
+    with closing(database.connect(url, uri=True, timeout=8)) as db:
         db.execute("BEGIN")
-        names, _ = signals16._labels(db, {"quotes"}, p["codes"], info)
-        bars = signals16._load(db, p["codes"], {}, before[::-1], days, info, check, progress)
+        names, _ = strategy_signals._labels(db, {"quotes"}, p["codes"], info)
+        bars = strategy_signals._load(db, p["codes"], {}, before[::-1], days, info, check, progress)
     if info["missingBars"] == len(days) * len(p["codes"]):
         raise ValueError("所选股票在区间内没有有效收盘数据，请调整股票池或日期")
     return dict(names=names, bars=bars)
@@ -102,7 +102,7 @@ class _Segment:
         self.series = {}
         for code in p["codes"]:
             check()
-            self.series[code] = formula26.prepare_series(list(snapshot["bars"][code].values()))
+            self.series[code] = formulas.prepare_series(list(snapshot["bars"][code].values()))
 
     def simulate(self, strategy):
         buys, sells = defaultdict(list), defaultdict(list)
@@ -124,7 +124,7 @@ class _Segment:
             takeProfit=strategy["takeProfit"],
             stopLoss=strategy["stopLoss"],
         )
-        result = portfolio16.run(self.data, buys, params, cancel=self.cancel, sell_signals=sells)
+        result = daily_portfolio.run(self.data, buys, params, cancel=self.cancel, sell_signals=sells)
         if missing:
             result["warnings"].append(f"{missing} 个股票交易日缺少买入指标所需数据，未据此入场。")
         result.update(start=self.days[0], end=self.days[-1], signals=sum(map(len, buys.values())))
@@ -191,11 +191,11 @@ def compute(path, params, cancel, progress):
 
     check()
     p = params
-    _, days = signals16._calendar(p["start"], p["end"])
+    _, days = strategy_signals._calendar(p["start"], p["end"])
     warnings = ["使用当前股票池及简称，存在幸存者偏差。未复权行情可能受除权影响。"]
     info = dict(missingBars=0, warnings=warnings)
     snapshot = _snapshot(path, p, days, info, check, progress)
-    result = dict(params=p, info=info, selected=p["strategy"], metrics=formula26.METRICS)
+    result = dict(params=p, info=info, selected=p["strategy"], metrics=formulas.METRICS)
     if p["grid"]:
         split = p["trainDays"]
         progress("准备训练区间指标")

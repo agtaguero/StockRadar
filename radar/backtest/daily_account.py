@@ -8,7 +8,7 @@ from decimal import Decimal
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
-from radar.market import execution as execution16
+from radar.market import execution
 from radar.market.bar_inputs import json_object as _object
 from radar.market.bar_inputs import paper_bar as _usable
 
@@ -173,8 +173,8 @@ class _Market:
                 name=name or code,
                 price=bar["close"],
                 day=reference,
-                minimum=execution16.minimum(code),
-                step=execution16.step(code),
+                minimum=execution.minimum(code),
+                step=execution.step(code),
             )
         self._symbols[reference] = symbols, bars
         return self._symbols[reference]
@@ -228,7 +228,7 @@ def _open(db, mode, x, market):
     cents = Decimal(str(capital)) * 100
     if cents != int(cents):
         raise ValueError("初始资金最多两位小数")
-    costs = execution16.validate_costs(x.get("costs"))
+    costs = execution.validate_costs(x.get("costs"))
     start = x.get("start", market.default)
     if start not in market.starts:
         if market.live:
@@ -351,7 +351,7 @@ def _order(db, a, market, x):
     if not clock["canOrder"]:
         raise ValueError(clock["reason"])
     code, side, qty = x.get("code"), x.get("side"), x.get("qty")
-    minimum, step = execution16.minimum(code), execution16.step(code)
+    minimum, step = execution.minimum(code), execution.step(code)
     if side not in ("buy", "sell") or type(qty) is not int or not 0 < qty <= 10**15:
         raise ValueError("请选择买入或卖出，并输入正整数股数")
     strategy = _label(x.get("strategy", ""), 30, "策略标签", optional=True)
@@ -363,7 +363,7 @@ def _order(db, a, market, x):
     held_cash, held_qty = _reserved(_pending(db, a["id"]))
     reserved = 0
     if side == "buy":
-        estimate = execution16.estimate_buy(
+        estimate = execution.estimate_buy(
             code,
             previous,
             qty,
@@ -373,7 +373,7 @@ def _order(db, a, market, x):
         )
         if not estimate["ok"]:
             raise ValueError(estimate["reason"])
-        reserved = -execution16.amount_fen(estimate["cashFlow"])
+        reserved = -execution.amount_fen(estimate["cashFlow"])
     else:
         available = book["positions"].get(code, {}).get("qty", 0) - held_qty.get(code, 0)
         if qty > available:
@@ -392,7 +392,7 @@ def _order(db, a, market, x):
 
 def _fill(db, book, order, result):
     """成交单不可改写。卖出按移动平均分摊买入成本，清仓时带走全部尾差。"""
-    values = execution16.fill_amounts_fen(result, _MONEY)
+    values = execution.fill_amounts_fen(result, _MONEY)
     qty, code = order["qty"], order["code"]
     flow = values["cashFlow"]
     positions = book["positions"]
@@ -404,7 +404,7 @@ def _fill(db, book, order, result):
         p["basis"] -= flow
     else:
         p = positions[code]
-        cost = execution16.prorate_fen(p["basis"], qty, p["qty"])
+        cost = execution.prorate_fen(p["basis"], qty, p["qty"])
         p["basis"] -= cost
         p["qty"] -= qty
         if not p["qty"]:
@@ -432,7 +432,7 @@ def _execute(db, book, pending, bars, day, costs):
         held -= order["reserved"]
         code = order["code"]
         p = book["positions"].get(code, {})
-        result = execution16.match(
+        result = execution.match(
             code,
             order["side"],
             day,
@@ -552,7 +552,7 @@ def _state(db, mode, key, market, message):
         key = accounts[0]["id"]
     a = _account(db, mode, key) if key is not None else None
     clock = _clock(a, market)
-    costs = json.loads(a["costs"]) if a else execution16.validate_costs()
+    costs = json.loads(a["costs"]) if a else execution.validate_costs()
     summary = dict(
         cash=0,
         available=0,
@@ -572,7 +572,7 @@ def _state(db, mode, key, market, message):
         today=market.today,
         starts=market.starts,
         defaultStart=market.default,
-        defaultCosts=execution16.validate_costs(),
+        defaultCosts=execution.validate_costs(),
         costs=costs,
         accounts=accounts,
         account=_brief(a) if a else None,

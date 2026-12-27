@@ -6,7 +6,7 @@ import time
 from threading import Event
 
 from radar.ai import experiment_replay as d
-from radar.ai import historical_engine as trial55
+from radar.ai import historical_engine
 from radar.ai import historical_trials as ep
 from tests.unit.test_experiment55 import PARAMS, live
 
@@ -23,8 +23,8 @@ def main():
             token = Event()
             db = c.db.connection
             path = c.home / "live.sqlite3"
-            p = trial55.parameters(db, dict(PARAMS, kind="sample", calls=500, tokens=4000000))
-            world = trial55.prepare(path, "live", p, token, noop)
+            p = historical_engine.parameters(db, dict(PARAMS, kind="sample", calls=500, tokens=4000000))
+            world = historical_engine.prepare(path, "live", p, token, noop)
             data = ep.summary(world, p, None)
             k = ep.begin(db, data)
             report, body = ep.run(world, p, token, noop, Event(), None)

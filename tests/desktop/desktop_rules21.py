@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.strategy import rules as rules21
+from radar.strategy import rules
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -210,7 +210,7 @@ if __name__ == "__main__":
         reopened = Core(folder)
         try:
             assert original == reopened.db.bars("600519")
-            assert rules21.request(reopened, "rules21", {})["rules"][0]["name"] == "我的规则"
+            assert rules.request(reopened, "rules21", {})["rules"][0]["name"] == "我的规则"
         finally:
             reopened.db.close()
         feed.assert_not_called()

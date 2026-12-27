@@ -7,9 +7,8 @@ from datetime import timedelta
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import quote_gaps as gaps43
-from radar.market import store
-from radar.research import forward_tracking as forward36
+from radar.market import quote_gaps, store
+from radar.research import forward_tracking
 
 SIZE = 20
 BUCKETS = (100, 250, 500, 1000, 2000, 5000, 10000)
@@ -77,7 +76,7 @@ def _sources(db, day, sources):
 def record(db, t, codes, quotes, skip, book, sources, notices=(), outage=False):
     """One transaction per actual round. A day cursor prevents duplicate and reversed timestamps on restart."""
     day, stamp = str(t.date()), str(t)[:19]
-    live = bool(gaps43.session(t))
+    live = bool(quote_gaps.session(t))
     close = trading.automatic(t.date()) and (t.hour, t.minute) in ((15, 0), (15, 1), (15, 2))
     if not codes or not trading.verified(t.date()) or not (live or close) or not (sources or skip):
         return False
@@ -355,12 +354,12 @@ def maturities(path, t, cancel):
         else str(trading.previous_session(t.date()))
     )
     groups = []
-    for origin, title in forward36.ORIGINS.items():
+    for origin, title in forward_tracking.ORIGINS.items():
         if cancel.is_set():
             raise InterruptedError
-        p = forward36.options(dict(origin=origin, track="forward", until=cutoff), "live")
-        result = forward36.compute(path, p, cancel)
-        for h in forward36.HORIZONS:
+        p = forward_tracking.options(dict(origin=origin, track="forward", until=cutoff), "live")
+        result = forward_tracking.compute(path, p, cancel)
+        for h in forward_tracking.HORIZONS:
             data = Counter()
             for item in result["rows"]:
                 metric = item["horizons"][str(h)]

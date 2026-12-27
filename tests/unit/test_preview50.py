@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from radar.app import workspace_jobs
 from radar.base import timing
-from radar.market import snapshots as market50
+from radar.market import snapshots
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 
@@ -36,13 +36,13 @@ class VisibleOnly(unittest.TestCase):
         self.start(names=True)
         self.assertTrue(self.d.badge()["namesOnly"])
         with (
-            patch.object(market50, "discover", return_value=LIST),
-            patch.object(market50, "fetch") as spy,
+            patch.object(snapshots, "discover", return_value=LIST),
+            patch.object(snapshots, "fetch") as spy,
         ):
             self.finish(WIDE)
             spy.assert_not_called()
-        self.assertEqual(market50.stored(self.db, "directory"), LIST)
-        self.assertEqual(market50.stored(self.db, "snapshot"), prior)
+        self.assertEqual(snapshots.stored(self.db, "directory"), LIST)
+        self.assertEqual(snapshots.stored(self.db, "snapshot"), prior)
         self.assertEqual([r["code"] for r in self.page(by="pct")], [S, P])
         self.assertEqual(self.d.badge()["catalog"]["listed"], 2)
         self.assertFalse(self.d.badge()["namesOnly"])
@@ -54,7 +54,7 @@ class VisibleOnly(unittest.TestCase):
         self.start()
 
         def pages(*a):
-            yield [quote(P, 11, t=T), *(quote(c, t=T) for c in market50.BENCHMARKS)]
+            yield [quote(P, 11, t=T), *(quote(c, t=T) for c in snapshots.BENCHMARKS)]
             shown = self.page()
             self.assertTrue(shown[0]["preview"])
             self.assertEqual(shown[0]["price"], 11)
@@ -65,7 +65,7 @@ class VisibleOnly(unittest.TestCase):
             self.assertFalse(self.d.frame)
             self.assertFalse(self.d.prices)
             self.assertFalse(self.core.q)
-            self.assertFalse(market50.stored(self.db, "snapshot"))
+            self.assertFalse(snapshots.stored(self.db, "snapshot"))
             self.assertNotIn("count", self.d.badge()["scope"])
             with self.assertRaises(ValueError):
                 self.d.request("adopt50", dict(code=P))
@@ -78,8 +78,8 @@ class VisibleOnly(unittest.TestCase):
             self.assertTrue(all(r["preview"] for r in self.page()))
 
         with (
-            patch.object(market50, "discover", return_value=LIST),
-            patch.object(market50, "_pages", side_effect=pages),
+            patch.object(snapshots, "discover", return_value=LIST),
+            patch.object(snapshots, "_pages", side_effect=pages),
         ):
             self.finish(WIDE)
         rows = self.page(by="pct")
@@ -88,12 +88,12 @@ class VisibleOnly(unittest.TestCase):
         self.assertFalse(self.d.pending_prices)
         self.assertEqual(self.d.badge()["scope"]["count"], 2)
         self.assertFalse(self.core.q)
-        self.assertNotIn("preview", market50.stored(self.db, "snapshot")["quotes"][P])
+        self.assertNotIn("preview", snapshots.stored(self.db, "snapshot")["quotes"][P])
 
     def partial(self, tick=T):
         token = self.start()
-        self.d.receive(WIDE, "listing", (LIST, market50.index(LIST, {}), market50.dump(LIST)), token)
-        self.d.receive(WIDE, "previews", (market50.phase_key(T), {P: quote(P, 11, t=tick)}), token)
+        self.d.receive(WIDE, "listing", (LIST, snapshots.index(LIST, {}), snapshots.dump(LIST)), token)
+        self.d.receive(WIDE, "previews", (snapshots.phase_key(T), {P: quote(P, 11, t=tick)}), token)
         return token
 
     def test_explicit_stop_or_error_drops_temporary_values_and_ignores_late_results(self):
@@ -107,7 +107,7 @@ class VisibleOnly(unittest.TestCase):
             else:
                 self.d.detach()
             self.assertFalse(self.d.pending_prices)
-            self.d.receive(WIDE, "previews", (market50.phase_key(T), {P: quote(P, 11, t=T)}), token)
+            self.d.receive(WIDE, "previews", (snapshots.phase_key(T), {P: quote(P, 11, t=T)}), token)
             self.assertNotIn("price", self.page()[0])
             self.assertFalse(self.d.pending_prices)
 
@@ -125,7 +125,7 @@ class VisibleOnly(unittest.TestCase):
         self.assertTrue(self.packets[-1]["previewQuotes50"])
         self.now = T.replace(hour=11, minute=30, second=58)
         self.d.receive(
-            WIDE, "previews", (market50.phase_key(self.now), {P: quote(P, 11, t=self.now)}), token
+            WIDE, "previews", (snapshots.phase_key(self.now), {P: quote(P, 11, t=self.now)}), token
         )
         self.assertTrue(self.page()[0]["preview"])
         self.now += timedelta(seconds=3)

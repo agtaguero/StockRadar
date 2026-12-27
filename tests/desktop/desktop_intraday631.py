@@ -6,14 +6,13 @@ from unittest.mock import Mock, patch
 from radar.app.core import Core
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import watchlist_quality as quality30
-from radar.market import watchlist_refresh as refresh30
+from radar.market import watchlist_quality, watchlist_refresh
 from tests.support.desktop_kit import run
 from tests.unit.test_refresh30 import CODE, quote
 
 start = datetime(2026, 12, 25, 10)
 clock = Mock(return_value=start)
-scan = quality30.snapshot
+scan = watchlist_quality.snapshot
 
 
 def prepare(folder):
@@ -37,9 +36,9 @@ with (
     patch.object(timing, "now", clock),
     patch("radar.app.core.now", clock),
     patch("radar.app.web_bridge.now", clock),
-    patch.object(quality30, "snapshot", side_effect=inspect),
-    patch.object(refresh30, "INTERVAL", 0),
-    patch.object(refresh30, "_fetch", return_value=[]) as provider,
+    patch.object(watchlist_quality, "snapshot", side_effect=inspect),
+    patch.object(watchlist_refresh, "INTERVAL", 0),
+    patch.object(watchlist_refresh, "_fetch", return_value=[]) as provider,
     patch.object(feeds, "urlopen", side_effect=AssertionError("unexpected network")) as network,
 ):
     run(

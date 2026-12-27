@@ -6,17 +6,13 @@ import statistics
 import threading
 from dataclasses import replace
 
-from radar.ai import anonymous_protocol as blind55
-from radar.ai import historical_engine as trial55
+from radar.ai import anonymous_protocol, historical_engine
 from radar.ai import historical_trials as lab
-from radar.backtest import portfolio_book as book54
-from radar.base import timing
-from radar.base import usage as usage50
+from radar.backtest import portfolio_book
+from radar.base import timing, usage
 from radar.base.job_policy import BLOCKING
-from radar.market import dataset as point52
-from radar.market import execution as execution16
-from radar.strategy import expressions as expr54
-from radar.strategy import factors as factors53
+from radar.market import dataset, execution
+from radar.strategy import expressions, factors
 from radar.strategy import versions as strategy
 
 PREVIEW = "contestPreview56"
@@ -35,13 +31,13 @@ def setup(db):
 def periods(start, end, last, rounds):
     if type(rounds) is not int or not 1 <= rounds <= LIMIT:
         raise ValueError("请选择 1 至 5 轮连续、互不交叉的区间")
-    length = len(point52.span(start, end, last))
+    length = len(dataset.span(start, end, last))
     if not 2 <= length <= 60:
         raise ValueError("每轮需要 2 至 60 个交易日")
     result = [(start, end)]
     for _ in range(rounds - 1):
         a = result[-1][0]
-        result.append((point52.previous(a, length), point52.previous(a, 1)))
+        result.append((dataset.previous(a, length), dataset.previous(a, 1)))
     return result[::-1]
 
 
@@ -67,19 +63,19 @@ def configure(core, profiles, x):
         end=x.get("end"),
         capital=x.get("capital", 100000),
         selection=x.get("selection", "all"),
-        costs=execution16.validate_costs(x.get("costs")),
+        costs=execution.validate_costs(x.get("costs")),
         pool="market",
         calls=x.get("calls", 20),
         tokens=x.get("tokens", 100000),
     )
     dates = periods(
-        base["start"], base["end"], point52.history30._clock(core.mode)[1], x.get("rounds", 1)
+        base["start"], base["end"], dataset.disclosures._clock(core.mode)[1], x.get("rounds", 1)
     )
     participants = []
     extra = set()
     seen = set()
     for key in include:
-        p = core.db.read(trial55.parameters, dict(base, kind="fixed", fixed=key))
+        p = core.db.read(historical_engine.parameters, dict(base, kind="fixed", fixed=key))
         v = p["local"]["spec"]
         if any(v[k] != value for k, value in RULES.items()):
             raise ValueError(
@@ -90,7 +86,7 @@ def configure(core, profiles, x):
             raise ValueError("所选规则的有效参数重复")
         seen.add(signature)
         extra |= (
-            factors53.inputs(v) | expr54.Program(v["custom"]).inputs | {g["key"] for g in v["exits"]}
+            factors.inputs(v) | expressions.Program(v["custom"]).inputs | {g["key"] for g in v["exits"]}
         )
         participants.append((key, v["name"], p, None))
     if x.get("sample"):
@@ -98,7 +94,7 @@ def configure(core, profiles, x):
             (
                 "sample",
                 "演练 · 预设逻辑",
-                core.db.read(trial55.parameters, dict(base, kind="sample")),
+                core.db.read(historical_engine.parameters, dict(base, kind="sample")),
                 None,
             )
         )
@@ -118,7 +114,7 @@ def configure(core, profiles, x):
         if not isinstance(rate, dict):
             raise ValueError("请核对每个账户的模型价格")
         p = core.db.read(
-            trial55.parameters,
+            historical_engine.parameters,
             dict(base, kind="cloud", rateIn=rate.get("input"), rateOut=rate.get("output")),
             plan=plan,
         )
@@ -134,7 +130,7 @@ def weighted(world, selection):
     missing = 0
     cells = 0
     for day, nxt in zip(world.days, world.days[1:]):
-        candidates = blind55.bins(world.bins[day], selection, {})
+        candidates = anonymous_protocol.bins(world.bins[day], selection, {})
         if not candidates:
             return dict(returnPct=None, missing=missing, observations=cells)
         changes = []
@@ -166,30 +162,30 @@ def prepare(path, mode, params, token, post):
     budget = {k: 0 for k, _, _, profile in actors if profile}
     cells = 0
     for i, (start, end) in enumerate(params["dates"]):
-        point52.check(token)
+        dataset.check(token)
         post("progress", f"准备同一轮资料 · {i + 1} / {len(params['dates'])}")
         base = params["base"]
         common = dict(base, **RULES, basis="strict")
         common.update(start=start, end=end)
-        world = trial55.prepare(path, mode, common, token, post, params["extra"])
+        world = historical_engine.prepare(path, mode, common, token, post, params["extra"])
         cells += world.meta["codes"] * len(world.days)
-        if cells > trial55.MAX_CELLS:
+        if cells > historical_engine.MAX_CELLS:
             raise ValueError("多轮合计最多 15 万个股票交易日，请缩短区间或减少轮数")
         worlds.append(world)
         index = world.index
         comparison = (
-            book54.percent(index[end] - index[start], index[start])
+            portfolio_book.percent(index[end] - index[start], index[start])
             if index.get(start) and index.get(end)
             else None
         )
         sizes = [len(world.bins[d]) for d in world.days[:-1]]
-        needed = sum(blind55.upper(n, base["selection"]) for n in sizes)
+        needed = sum(anonymous_protocol.upper(n, base["selection"]) for n in sizes)
         cap += needed
         first = None
         for k, _, p, profile in actors:
             if not profile and p["kind"] != "sample":
                 continue
-            preview = trial55.preview(world, dict(p))
+            preview = historical_engine.preview(world, dict(p))
             first = preview["first"]
             if profile:
                 budget[k] += preview["estimate"] or 0
@@ -227,7 +223,7 @@ def prepare(path, mode, params, token, post):
         base=base,
         allowed=comparable,
         profiles=len(budget),
-        system=blind55.SYSTEM if any(v["first"] for v in rounds) else "",
+        system=anonymous_protocol.SYSTEM if any(v["first"] for v in rounds) else "",
         cap=cap,
         mode=mode,
     )
@@ -238,7 +234,7 @@ def private_view(world, p):
     if not p.get("local"):
         return world
     # Only modify this participant's feature dictionaries. Public bins were frozen first.
-    program = expr54.Program(p["local"]["spec"]["custom"])
+    program = expressions.Program(p["local"]["spec"]["custom"])
     if not program.trees:
         return replace(world, program=program)
     rows = {}
@@ -403,7 +399,7 @@ def report(db, key):
 
 
 def run(worlds, participants, body, token, post, paused):
-    spent = {k: dict(attempted=0, **usage50.counts()) for k, _, _, p in participants if p}
+    spent = {k: dict(attempted=0, **usage.counts()) for k, _, _, p in participants if p}
     # No unbounded retries or per-round budget resets. One failure cannot mutate another portfolio.
     accounts = {a[0]: a for a in participants}
     disabled = set()
@@ -434,12 +430,12 @@ def run(worlds, participants, body, token, post, paused):
                     or settings["calls"] <= 0
                     or settings["tokens"] <= 0
                 ):
-                    raise blind55.Budget("本模型无剩余额度、用量不全或先前出现服务异常")
+                    raise anonymous_protocol.Budget("本模型无剩余额度、用量不全或先前出现服务异常")
             elif settings["kind"] == "sample":
                 settings["calls"] = max(
                     1,
                     sum(
-                        blind55.upper(len(world.bins[d]), settings["selection"]) for d in world.days[:-1]
+                        anonymous_protocol.upper(len(world.bins[d]), settings["selection"]) for d in world.days[:-1]
                     ),
                 )
             view = private_view(world, settings)
@@ -447,13 +443,13 @@ def run(worlds, participants, body, token, post, paused):
             state = r["state"]
             info = dict(metrics=r.get("metrics"), usage=r["usage"], issue=r["issue"], ready=r["ready"])
             if profile:
-                usage50.record(spent[k], r["usage"])
+                usage.record(spent[k], r["usage"])
                 spent[k]["attempted"] += r["usage"]["attempted"]
                 if state in ("partial", "budget", "stopped"):
                     disabled.add(k)
         except InterruptedError:
             state, info = "stopped", dict(issue="已停止，未开始或未完整执行")
-        except blind55.Budget as exc:
+        except anonymous_protocol.Budget as exc:
             state, info = "budget", dict(issue=str(exc))
         except Exception:
             disabled.add(k)
@@ -484,18 +480,18 @@ class Desk:
 
     def home(self):
         store = self.b.core.db
-        data = point52.defaults(self.b.core)
+        data = dataset.defaults(self.b.core)
         if self.ticket and timing.preview_expired(self.ticket[1]):
             self.discard()
             self.issue = "预览已过期，请重新核对"
         return dict(
             **data,
-            selections=trial55.SELECTION,
+            selections=historical_engine.SELECTION,
             providers=lab.providers(self.b),
             slots=lab.SLOTS,
             states=lab.STATES,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
-            fixed={k: v for k, v in store.read(trial55.available).items() if not k.startswith("rule-")},
+            fixed={k: v for k, v in store.read(historical_engine.available).items() if not k.startswith("rule-")},
             items=store.read(recent),
             active=self.active,
             issue=self.issue,
@@ -503,7 +499,7 @@ class Desk:
             paused=self.paused.is_set(),
             preview=self.preview,
             latest=self.key if not self.active else None,
-            costs=execution16.DEFAULT_COSTS,
+            costs=execution.DEFAULT_COSTS,
         )
 
     def request(self, op, x):

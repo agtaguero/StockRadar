@@ -1,10 +1,10 @@
-from radar.portfolio import plans as plan19
+from radar.portfolio import plans
 from tests.support.desktop_kit import run
 
 
 def configure(win):
     c = win.bridge.core
-    item = plan19.request(c, "draft19", dict(code="600036", strategy="自定义"))["plan"]
+    item = plans.request(c, "draft19", dict(code="600036", strategy="自定义"))["plan"]
     item.update(
         zoneLow=41.5,
         zoneHigh=42,
@@ -15,7 +15,7 @@ def configure(win):
         confirm="复盘样例",
         risks="波动",
     )
-    plan19.request(c, "savePlan19", dict(plan=item))
+    plans.request(c, "savePlan19", dict(plan=item))
 
 
 run(

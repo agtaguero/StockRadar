@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import calendar_updates as calendar17
+from radar.market import calendar_updates
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
@@ -17,7 +17,7 @@ with (
     patch.object(trading, "_RANGES", {y: trading._RANGES[y] for y in (2024, 2025)}),
     patch.object(trading, "_calendar", trading._calendar),
     patch.object(
-        calendar17,
+        calendar_updates,
         "_fetch",
         side_effect=[INDEX, ARTICLE.replace("上证公告", "变更编号"), INDEX, ARTICLE],
     ) as fetch,

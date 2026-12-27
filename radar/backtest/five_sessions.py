@@ -2,15 +2,11 @@
 
 from datetime import datetime, time
 
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import review as review47
+from radar.backtest import execution_ledger, review
 from radar.backtest.review import MODELS, POOLS
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.market import feed_policy as sources17
-from radar.market import volume_units as volume50
+from radar.market import demo, execution, feed_policy, volume_units
 
 INDEX = "sh000300"
 DEFAULTS = dict(capital=100000, slots=5, hold=3, stop=5, take=10, strategy="blend", pool="sample")
@@ -48,7 +44,7 @@ def configuration(params, codes):
         or any(not isinstance(c, str) or not symbols.STOCK.fullmatch(c) for c in codes)
     ):
         raise ValueError("股票池须有 1–50 只不重复的沪深 A 股")
-    return dict(**cfg, codes=list(codes), costs=execution16.validate_costs())
+    return dict(**cfg, codes=list(codes), costs=execution.validate_costs())
 
 
 def stamp(t):
@@ -76,7 +72,7 @@ def new(params, codes, t, *, simulated=False):
         weekly=None,
         frozen={},
         events=[dict(time=stamp(t), text="启动模拟")],
-        **{k: ledger47.new(cfg["capital"] * 100) for k in ledger47.BOOKS},
+        **{k: execution_ledger.new(cfg["capital"] * 100) for k in execution_ledger.BOOKS},
     )
 
 
@@ -93,7 +89,7 @@ def window(t):
 def _check(q, t, simulated, period):
     if not isinstance(q, dict) or not isinstance(q.get("name"), str) or not q["name"].strip():
         return "无有效报价"
-    if q.get("source") not in ((demo.SOURCE,) if simulated else sources17.NAMES):
+    if q.get("source") not in ((demo.SOURCE,) if simulated else feed_policy.NAMES):
         return "非本轮行情源"
     if q.get("suspended") or q.get("adjusted"):
         return "停牌或特殊报价"
@@ -117,7 +113,7 @@ def _check(q, t, simulated, period):
     if not (price and prev and op and high and low and low <= min(op, price) <= max(op, price) <= high):
         return "量价异常"
     if q["code"] != INDEX:
-        if not simulated and period == "live" and volume50.unit_conflict(q):
+        if not simulated and period == "live" and volume_units.unit_conflict(q):
             return "成交量与成交额单位冲突"
         close, last = price_rules.price_fen(price), price_rules.price_fen(prev)
         if not close or not last:
@@ -159,7 +155,7 @@ def _observe(state, rows, t, period, halted, conflicts):
         q = quotes.get(code)
         reason = state["frozen"].get(code) or halted.get(code) or _check(q, t, state["demo"], period)
         if reason:
-            if reason == "除权除息" and any(code in state[k]["holdings"] for k in ledger47.BOOKS):
+            if reason == "除权除息" and any(code in state[k]["holdings"] for k in execution_ledger.BOOKS):
                 state["frozen"][code] = "持仓遇除权除息，冻结并沿用旧估值"
             missing[code] = reason
             continue
@@ -223,10 +219,10 @@ def _observe(state, rows, t, period, halted, conflicts):
 
 def _end_day(state, day):
     _coverage(state, day)
-    state["daily"].append(review47.daily(state, day))
+    state["daily"].append(review.daily(state, day))
     if day == state["dates"][-1]:
         state.update(status="finished", message="五日模拟已结束，周报已生成")
-        state["weekly"] = review47.weekly(state)
+        state["weekly"] = review.weekly(state)
     else:
         state["message"] = f"{day} 日报已生成"
 
@@ -260,7 +256,7 @@ def control(state, op, t):
         state.update(status="running", since=stamp(t), message="已恢复，等待新报价")
     elif op == "end":
         state.update(status="ended", message="提前结束，按最后可用估值归档，未模拟平仓")
-        state["weekly"] = review47.weekly(state)
+        state["weekly"] = review.weekly(state)
     else:
         raise ValueError("状态已变化，请刷新后重试")
     state["clock"] = stamp(t)
@@ -283,9 +279,9 @@ def observe(state, t, rows, *, halted=None, blacklist=(), conflicts=(), error=""
         cov["errors"] += 1
     if period == "close":
         held = set()
-        for key in ledger47.BOOKS:
-            ledger47.mark(state[key], current)
-            ledger47.measure(state[key], state["config"]["capital"] * 100)
+        for key in execution_ledger.BOOKS:
+            execution_ledger.mark(state[key], current)
+            execution_ledger.measure(state[key], state["config"]["capital"] * 100)
             held.update(state[key]["holdings"])
         idx = state["index"]
         if t.time() >= FINAL or (
@@ -301,7 +297,7 @@ def observe(state, t, rows, *, halted=None, blacklist=(), conflicts=(), error=""
     ready = model and len(model["signals"]) * 2 >= len(state["config"]["codes"])
     enough = len(current) * 2 >= len(state["config"]["codes"])
     late = t.time() >= LAST_ENTRY
-    ledger47.transact(
+    execution_ledger.transact(
         state, current, number, model, blacklist, buy=not late and enough, liquidate=number == 5 and late
     )
     state["message"] = (

@@ -11,13 +11,12 @@ from math import fsum, isfinite
 from pathlib import Path
 from weakref import ref
 
-from radar.base import database as sqlite3
-from radar.base import price_rules, symbols, timing
+from radar.base import database, price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.market import demo
 from radar.market.bar_inputs import valid_bar
 from radar.strategy import classic as strategy
-from radar.strategy import signals as signals16
+from radar.strategy import signals
 
 OPERATIONS = {"rules21", "saveRule21", "deleteRule21", "screen21"}
 _COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "=": operator.eq}
@@ -419,7 +418,7 @@ def _save(db, rule):
             ).rowcount:
                 raise ValueError("要更新的规则已不存在")
             return key
-    except sqlite3.IntegrityError as exc:
+    except database.IntegrityError as exc:
         raise ValueError("已有同名自定义规则，请更换名称或编辑原规则") from exc
 
 
@@ -492,7 +491,7 @@ def _run(db, task, cancel=None, progress=lambda msg: None):
                AND date BETWEEN ? AND ? ORDER BY date DESC""",
             (code, dates[-1], day),
         )
-        parsed = ((d, signals16._bar(code, d, price, raw)) for d, price, raw in records)
+        parsed = ((d, signals._bar(code, d, price, raw)) for d, price, raw in records)
         bars = _window(parsed, dates)
         rows.append(dict(evaluate_window(task.rule, bars), code=code, name=name, day=day))
     return rows
@@ -547,7 +546,7 @@ def prepare(core, x, *, background=True):
     """主线程。小范围或已有缓存直接返回分页结果，大范围交给只读工作线程。"""
     db = core.db.connection
     cache = not db.in_transaction
-    with signals16._snapshot(db):
+    with signals._snapshot(db):
         task = _task(core, x)
         previous, rows = getattr(core, "_screen21", (None, None))
         if not cache or task.key() != previous:
@@ -562,7 +561,7 @@ def prepare(core, x, *, background=True):
 def compute(path, task, cancel, progress):
     """工作线程只使用独立只读连接和请求快照。"""
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=10)) as db, signals16._snapshot(db):
+    with closing(database.connect(url, uri=True, timeout=10)) as db, signals._snapshot(db):
         return _run(db, task, cancel, progress)
 
 
@@ -571,7 +570,7 @@ def finish(core, task, rows):
     db = core.db.connection
     if db.in_transaction:
         raise ValueError("行情库正在更新，请稍后重新选股")
-    with signals16._snapshot(db):
+    with signals._snapshot(db):
         current = _task(core, task.args)
         if current.key() != task.key() or len(rows) != len(task.names):
             raise ValueError("行情库或选股范围已更新，请重新运行选股")

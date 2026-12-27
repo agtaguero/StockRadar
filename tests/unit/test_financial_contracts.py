@@ -3,14 +3,10 @@
 import unittest
 from datetime import timedelta
 
-from radar.ai import cloud_engine as paper50
-from radar.backtest import daily_account as paper16
-from radar.backtest import five_sessions as session47
-from radar.backtest import lots as lots50
-from radar.backtest import minute_engine as engine39
-from radar.backtest import portfolio_book as book54
+from radar.ai import cloud_engine
+from radar.backtest import daily_account, five_sessions, lots, minute_engine, portfolio_book
 from radar.market.store import Store
-from radar.portfolio import cash_ledger as ledger37
+from radar.portfolio import cash_ledger
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_lab39 as minutes
 from tests.unit import test_quant47 as local
@@ -27,26 +23,26 @@ class FinancialContracts(unittest.TestCase):
         costs = dict(ZERO, minCommission=0.01)
         store = Store(":memory:", demo=True)
         self.addCleanup(store.close)
-        paper16.setup(store.connection)
+        daily_account.setup(store.connection)
         store.save_bars(CODE, [frame(i)[CODE].bar for i in range(4)])
 
         def request(op, **params):
-            return paper16.request(store.connection, "demo", op, params, today=DAYS[0])
+            return daily_account.request(store.connection, "demo", op, params, today=DAYS[0])
 
         account = request("openPaper16", name="分摊", capital=10_000, costs=costs)["account"]["id"]
-        book = book54.Book(price_spec(capital=10_000, maxWeight=50, costs=costs))
+        book = portfolio_book.Book(price_spec(capital=10_000, maxWeight=50, costs=costs))
         book.close(DAYS[0], frame(0))
         orders = [("buy", 200, 799999), ("sell", 100, 899998), ("sell", 100, 999997)]
         for i, (side, qty, cash) in enumerate(orders, 1):
             request("orderPaper16", account=account, code=CODE, side=side, qty=qty)
             state = request("stepPaper16", account=account, days=1)
-            book.place([book54.order(CODE, side, "分摊", qty=qty)])
+            book.place([portfolio_book.order(CODE, side, "分摊", qty=qty)])
             book.open(DAYS[i], frame(i))
             book.close(DAYS[i], frame(i))
             self.assertEqual(state["summary"]["cash"], cash / 100)
             self.assertEqual(book.cash, cash)
 
-        personal = ledger37.validate(
+        personal = cash_ledger.validate(
             [
                 row("deposit", amount=10_000),
                 row("buy", D, 200, fee=0.01),
@@ -62,13 +58,13 @@ class FinancialContracts(unittest.TestCase):
         buy = dict(
             code=CODE, qty=200, price=1000, cost=200001, entry=1, opened=DAYS[1] + " 09:31:00", path={}
         )
-        left, _, cost, pnl = lots50.sell(lots50.add(None, buy, 1), 100, 1000, 1, DAYS[2])
+        left, _, cost, pnl = lots.sell(lots.add(None, buy, 1), 100, 1000, 1, DAYS[2])
         self.assertEqual((cost, pnl, left["cost"]), (100001, -2, 100000))
-        closed, _, cost, pnl = lots50.sell(left, 100, 1000, 1, DAYS[3])
+        closed, _, cost, pnl = lots.sell(left, 100, 1000, 1, DAYS[3])
         self.assertEqual((cost, pnl, closed), (100000, -1, None))
 
     def test_minute_limit_down_then_two_exits(self):
-        engine = engine39.Engine(minutes.PARAMS)
+        engine = minute_engine.Engine(minutes.PARAMS)
         engine.day(0, minutes.A, minutes.early(), 10)
         self.assertEqual((engine.cash, engine.qty, engine.available), (5_049_914, 4800, 0))
         rows = [
@@ -100,12 +96,12 @@ class FinancialContracts(unittest.TestCase):
             bonus=0.5,
             transfer=0.375,
         )
-        book = book54.Book(price_spec(capital=10_000), {CODE: {DAYS[2]: event}})
+        book = portfolio_book.Book(price_spec(capital=10_000), {CODE: {DAYS[2]: event}})
         book.close(DAYS[0], frame(0))
-        book.place([book54.order(CODE, "buy", "登记", qty=200)])
+        book.place([portfolio_book.order(CODE, "buy", "登记", qty=200)])
         book.open(DAYS[1], frame(1))
         book.close(DAYS[1], frame(1))
-        engine = engine39.Engine(
+        engine = minute_engine.Engine(
             dict(minutes.PARAMS, code=CODE, capital=10_000, allocation=25, costs=ZERO)
         )
         engine.signal(minutes.minute(1, day=DAYS[1]), "buy", "登记")
@@ -131,7 +127,7 @@ class FinancialContracts(unittest.TestCase):
         ]:
             t = local.at(s["dates"][n - 1], clock)
             codes = local.CODES if n == 1 else local.CODES[::2]
-            session47.observe(s, t, [local.quote(t, c, price) for c in codes])
+            five_sessions.observe(s, t, [local.quote(t, c, price) for c in codes])
         for key, first, last in [("ai", "600030", "600547"), ("factor", "600547", "600030")]:
             trades = s[key]["trades"]
             self.assertEqual(
@@ -142,7 +138,7 @@ class FinancialContracts(unittest.TestCase):
             self.assertEqual((p["price"], p["mark"], p["cost"], p["entry"]), (1021, 1030, 9906275, 2))
 
     def test_staged_sale_splits_one_fee_over_two_lots(self):
-        s = paper50.new({"rebalance": 1, "slots": 1}, {}, cloud.at())
+        s = cloud_engine.new({"rebalance": 1, "slots": 1}, {}, cloud.at())
 
         def submit(clock, amount, qty=0, proposal=10, price=10):
             t = cloud.at(s["today"]["day"], clock)
@@ -153,14 +149,14 @@ class FinancialContracts(unittest.TestCase):
             cloud.accept(s, t + timedelta(seconds=4), msg=message, data=packet)
             self.assertEqual(len(s["book"]["trades"]), count)
             final = t + timedelta(seconds=12)
-            paper50.mark(s, final, [cloud.quote(final, price=price), cloud.quote(final, cloud.INDEX)])
+            cloud_engine.mark(s, final, [cloud.quote(final, price=price), cloud.quote(final, cloud.INDEX)])
             self.assertEqual(s["book"]["trades"][-1]["time"], str(final))
 
         submit("09:35:00", 10100)
         submit("10:00:00", 6100)
         end = cloud.at(hms="15:00:45")
-        paper50.mark(s, end, [cloud.quote(end), cloud.quote(end, cloud.INDEX)])
-        paper50.roll(s, end, confirmed=True)
+        cloud_engine.mark(s, end, [cloud.quote(end), cloud.quote(end, cloud.INDEX)])
+        cloud_engine.roll(s, end, confirmed=True)
         submit("09:40:00", 5100)
         submit("10:20:00", 0, 300, 10.50, 10.52)
         submit("10:30:00", 0, 900, 10.60, 10.55)

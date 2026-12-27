@@ -1,9 +1,9 @@
 """Blind multi-stock practice with one cash balance. No network or model requests."""
 
-from radar.market import execution as execution16
-from radar.portfolio import settlement_review as lessons50
+from radar.market import execution
+from radar.portfolio import settlement_review
 
-fen = lessons50.cents
+fen = settlement_review.cents
 LIMIT = 5
 LOCAL = 30
 
@@ -31,7 +31,7 @@ class Common:
             self.rng.shuffle(chosen)
             return dict(
                 basket=[dict(s, bars=series[i - self.length : i]) for s, series, i in chosen],
-                costs=execution16.validate_costs(),
+                costs=execution.validate_costs(),
             )
 
 
@@ -110,7 +110,7 @@ def step(items, reason, info, snap, decisions, warmup):
         i, qty, side = item["slot"], item["qty"], item["action"]
         asset = basket[i]
         current, previous = asset["bars"][at], asset["bars"][at - 1]
-        fill = execution16.match(
+        fill = execution.match(
             asset["code"],
             side,
             current["date"],
@@ -188,7 +188,7 @@ def review(info, snap, decisions, warmup):
     parts = []
     for i, stock in enumerate(basket):
         bars = stock["bars"][warmup - 1 : warmup + info["step"]]
-        test = lessons50._passive(dict(stock, costs=snap["costs"]), bars, cash / 100)
+        test = settlement_review._passive(dict(stock, costs=snap["costs"]), bars, cash / 100)
         passive.append(test)
         parts.append(
             dict(

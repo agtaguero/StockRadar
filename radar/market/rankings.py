@@ -5,9 +5,7 @@ from datetime import datetime, timedelta
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import foreground_refresh as viewport50
-from radar.market import snapshots as market50
+from radar.market import data_center, foreground_refresh, snapshots
 
 JOB = "boardCycle50"
 KEY = "marketRanking50"
@@ -41,7 +39,7 @@ def _clock(t, starting=False):
 def _date(value):
     try:
         t = datetime.fromisoformat(value)
-        if not t.tzinfo and market50.stamp(t) == value:
+        if not t.tzinfo and snapshots.stamp(t) == value:
             return t
     except (ValueError, TypeError):
         pass
@@ -55,23 +53,23 @@ def collect(previous, index, token, post):
     def progress(msg):
         post("progress", msg)
 
-    directory = market50.discover(previous, {}, token, progress)
-    market50.check(token)
+    directory = snapshots.discover(previous, {}, token, progress)
+    snapshots.check(token)
     if (
         not directory.get("complete")
         or directory.get("day") != str(t.date())
-        or len(directory["names"]) < market50.MIN_LIST
+        or len(directory["names"]) < snapshots.MIN_LIST
     ):
         raise ValueError("未取得当日完整名录，保留原排行")
     if _period(timing.now()) != _period(t) or not _clock(timing.now()):
         raise InterruptedError()
-    frame = market50.fetch(directory, token, progress)
-    market50.check(token)
+    frame = snapshots.fetch(directory, token, progress)
+    snapshots.check(token)
     data = index(directory, frame, token)
     count = data[4]["count"]
     if count < len(directory["names"]) * 0.80:
         raise ValueError(f"仅核实 {count:,} 只，未达到清单八成，保留原排行")
-    return data, market50.dump(directory) if directory is not previous else ""
+    return data, snapshots.dump(directory) if directory is not previous else ""
 
 
 class Cycle:
@@ -88,7 +86,7 @@ class Cycle:
         return JOB in self.d.b.jobs
 
     def load(self):
-        state = center17.read(self.d.db, KEY, {})
+        state = data_center.read(self.d.db, KEY, {})
         if not isinstance(state, dict):
             return
         n = state.get("minutes")
@@ -102,14 +100,14 @@ class Cycle:
             self.failures = count
 
     def save(self):
-        center17.write(
+        data_center.write(
             self.d.db,
             KEY,
             dict(
                 minutes=self.minutes,
                 failures=self.failures,
-                retry=market50.stamp(self.retry) if self.retry else "",
-                last=market50.stamp(self.last) if self.last else "",
+                retry=snapshots.stamp(self.retry) if self.retry else "",
+                last=snapshots.stamp(self.last) if self.last else "",
             ),
         )
 
@@ -146,7 +144,7 @@ class Cycle:
             and d.attached
             and not d.simulated
             and time.monotonic() - d.viewport <= 75
-            and viewport50.active(d.b, t)
+            and foreground_refresh.active(d.b, t)
             and _clock(t)
             and not RIVALS.intersection(d.b.jobs)
         )
@@ -179,8 +177,8 @@ class Cycle:
             minutes=self.minutes,
             running=self.running,
             stopped=stopped,
-            retry=market50.stamp(retry) if retry else "",
-            next=market50.stamp(due) if not stopped and due and due > t and _clock(due, True) else "",
+            retry=snapshots.stamp(retry) if retry else "",
+            next=snapshots.stamp(due) if not stopped and due and due > t and _clock(due, True) else "",
         )
 
     def poll(self, t, index):
@@ -238,8 +236,8 @@ class Cycle:
             if (
                 frame["date"] != str(t.date())
                 or frame["phase"] != timing.LIVE
-                or frame["observed"] > market50.stamp(t)
-                or market50.headline(summary, t).get("quality") != timing.LIVE
+                or frame["observed"] > snapshots.stamp(t)
+                or snapshots.headline(summary, t).get("quality") != timing.LIVE
             ):
                 self._fail(t, "本轮行情失效，保留原排行")
             elif apply_frame(d, data, listing=listing):

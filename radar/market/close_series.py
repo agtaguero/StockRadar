@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy
 from radar.market.snapshots import INDEX, dump, stock
 
 DURATIONS = (1, 3, 5, 10, 20, 60, 120, 250)
@@ -133,7 +133,7 @@ def combine(db, code, until, limit, rows, *, observed=None):
         if conflict:
             merged.pop(day, None)
             continue
-        if source not in sources17.NAMES:
+        if source not in feed_policy.NAMES:
             continue
         if r and r["close"] != close:
             merged.pop(day, None)

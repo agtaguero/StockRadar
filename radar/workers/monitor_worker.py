@@ -9,28 +9,22 @@ import time
 from datetime import timedelta
 
 from radar.base import channels as ch
-from radar.base import database as sqlite3
-from radar.base import host as host45
-from radar.base import quote_fields, schema, timing
+from radar.base import database, host, quote_fields, schema, timing
 from radar.base import sessions as trading
 from radar.base.monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
 from radar.base.quote_fields import SECTORS
-from radar.market import calendar_updates as calendar17
-from radar.market import feed_policy as sources17
-from radar.market import quote_gaps as gaps43
+from radar.market import calendar_updates, feed_policy, quote_gaps, store
 from radar.market import quotes as feeds
-from radar.market import store
 from radar.market.worker_scope import resolve
-from radar.workers import outbox as delivery43
-from radar.workers import reliability as quality44
+from radar.workers import outbox, reliability
 
-NAMES = (*sources17.NAMES, "授权接口")
+NAMES = (*feed_policy.NAMES, "授权接口")
 
 
 def setup(db):
     with db:
-        delivery43.setup(db)
-        quality44.setup(db)
+        outbox.setup(db)
+        reliability.setup(db)
         db.execute("""CREATE TABLE IF NOT EXISTS focuslog34(
            id INTEGER PRIMARY KEY, time TEXT, kind TEXT, message TEXT, sent TEXT DEFAULT '')""")
         db.execute("CREATE TABLE IF NOT EXISTS pushed34(id INTEGER PRIMARY KEY, time TEXT)")
@@ -173,14 +167,14 @@ def log(db, t, kind, message):
 def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
-        from radar.base import name_initials as initials50
+        from radar.base import name_initials
         for q in rows:
             cached = db.execute("SELECT data FROM quotes WHERE code=?", (q["code"],)).fetchone()
             last = json.loads(cached[0]) if cached else {}
             q["sector"] = last.get("sector") or SECTORS.get(q["code"], "")
             q["initials"] = (
                 last.get("initials") if last.get("name") == q["name"] else None
-            ) or initials50.letters(q["name"])
+            ) or name_initials.letters(q["name"])
         rows = store.merge_quotes(db, rows)
         book.setdefault("quotes", {}).update({r["code"]: r for r in rows})
     fresh = [q for q in rows if age_ok(q, clock)]
@@ -193,7 +187,7 @@ def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
         log(db, clock, "价格", a["message"])
     phone = private.get("phone")
     if phone:
-        delivery43.enqueue(db, phone, active_codes(book), messages, clock, after=book.get("after43", 0))
+        outbox.enqueue(db, phone, active_codes(book), messages, clock, after=book.get("after43", 0))
         deliver(db, book, phone, clock, guard)
 
 
@@ -202,26 +196,26 @@ def active_codes(book):
 
 
 def deliver(db, book, phone, t, guard):
-    message, book["nextDelivery"] = delivery43.dispatch(db, phone, active_codes(book), t, guard)
+    message, book["nextDelivery"] = outbox.dispatch(db, phone, active_codes(book), t, guard)
     if message:
         book["delivery"] = stamp(t) + " · " + message
         log(db, t, "推送", message)
 
 
 def running(home, lock=LOCK):
-    return host45.locked(home / lock)
+    return host.locked(home / lock)
 
 
 def attached(cfg):
     try:
-        return cfg.get("attached", 0) > 0 and host45.alive(int(cfg["attached"]))
+        return cfg.get("attached", 0) > 0 and host.alive(int(cfg["attached"]))
     except (ValueError, TypeError, OverflowError):
         return False
 
 
 def allowed(cfg):
     return (
-        sqlite3.parent_alive()
+        database.parent_alive()
         and cfg.get("enabled") is True
         and not cfg.get("suspended")
         and (cfg.get("background") is True or attached(cfg))
@@ -232,25 +226,25 @@ def start(home, *, lock=LOCK, command_name="--monitor"):
     if running(home, lock):
         return None
     child = subprocess.Popen(
-        [*host45.command(), command_name],
+        [*host.command(), command_name],
         env=dict(os.environ, STOCKRADAR_HOME=str(home), PYINSTALLER_RESET_ENVIRONMENT="1"),
-        stdin=subprocess.PIPE if sqlite3.active() else subprocess.DEVNULL,
+        stdin=subprocess.PIPE if database.active() else subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        start_new_session=not host45.WINDOWS,
-        creationflags=subprocess.CREATE_NO_WINDOW if host45.WINDOWS else 0,
+        start_new_session=not host.WINDOWS,
+        creationflags=subprocess.CREATE_NO_WINDOW if host.WINDOWS else 0,
         close_fds=True,
     )
-    if sqlite3.active():
+    if database.active():
         with child.stdin as pipe:
-            pipe.write(sqlite3.key())
+            pipe.write(database.key())
     return child
 
 
 def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
     t = clock()
     codes = resolve(db, cfg)[:LIMIT]
-    phase = gaps43.session(t)
+    phase = quote_gaps.session(t)
     if cfg.get("session43") != book.get("session43"):
         # Even a pause shorter than one worker tick invalidates the old heartbeat's episode.
         book.update(
@@ -282,7 +276,7 @@ def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
         status = "请核验交易日历" if not trading.worker_allowed(t.date()) else "非交易时段待机"
         book.update(status="等待添加重点股票" if not codes else status, next="")
         if book.get("nextDelivery"):
-            delivery43.cancel(db)
+            outbox.cancel(db)
             book["nextDelivery"] = ""
         return
     pending = book.get("nextDelivery")
@@ -302,7 +296,7 @@ def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
         )
 
     def guard():
-        return bool(phase and phase == gaps43.session(clock()) and authorized())
+        return bool(phase and phase == quote_gaps.session(clock()) and authorized())
 
     if not authorized():
         return
@@ -311,7 +305,7 @@ def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
         return
     book.update(status="正在获取重点行情", beat=stamp(t))
     ch.write(home / HEART, book)
-    skip = gaps43.exclusions(db, codes, t)
+    skip = quote_gaps.exclusions(db, codes, t)
     request = [c for c in codes if c not in skip]
     # Only publish the in-flight response if permission, range and session still match.
     work = copy.deepcopy(book)
@@ -319,7 +313,7 @@ def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
     now = clock()
     if (
         not authorized()
-        or phase != gaps43.session(now)
+        or phase != quote_gaps.session(now)
         or not interval(now, cfg["interval"], 0)
         or t.date() != now.date()
     ):
@@ -331,8 +325,8 @@ def tick(home, db, book, cfg, clock=timing.now, *, calendar=None):
         if not request:
             work.update(available=0, failures=0, outage=False, checked=stamp(now))
         found = {q["code"]: q for q in rows if age_ok(q, now)}
-        notices = gaps43.observe(work, codes, found, skip, now)
-        quality44.record(
+        notices = quote_gaps.observe(work, codes, found, skip, now)
+        reliability.record(
             db,
             now,
             codes,
@@ -364,12 +358,12 @@ def serve(home):
         return 0
     with (home / LOCK).open("a+b") as f:
         try:
-            host45.exclusive(f)
+            host.exclusive(f)
         except BlockingIOError:
             return 2
-        calendar = calendar17.Watcher(home)
+        calendar = calendar_updates.Watcher(home)
         try:
-            db = sqlite3.connect(
+            db = database.connect(
                 (home / "live.sqlite3").resolve().as_uri() + "?mode=rw",
                 uri=True,
                 timeout=2,
@@ -377,8 +371,8 @@ def serve(home):
             )
         except schema.UnsupportedVersion:
             return 3
-        db.row_factory = sqlite3.Row
-        delivery43.recover(db)
+        db.row_factory = database.Row
+        outbox.recover(db)
         book = ch.read(home / HEART)
         book.update(
             pid=os.getpid(), next="", nextDelivery=stamp(timing.now()), status="已启动", error=""
@@ -392,7 +386,7 @@ def serve(home):
                         book.update(next="", failures=0, outage=False)
                     tick(home, db, book, cfg, calendar=calendar)
                     book["error"] = ""
-                except (sqlite3.Error, ValueError, OSError, KeyError, TypeError):
+                except (database.Error, ValueError, OSError, KeyError, TypeError):
                     book.update(
                         error="本机配置或资料暂不可用，稍后重试",
                         status="等待重试",
@@ -408,7 +402,7 @@ def serve(home):
                     last = time.monotonic()
                 time.sleep(0.75)
         finally:
-            delivery43.cancel(db)
+            outbox.cancel(db)
             db.close()
             book.update(status="已停止", pid=0, beat=stamp(timing.now()))
             ch.write(home / HEART, book)

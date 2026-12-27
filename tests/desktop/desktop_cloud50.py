@@ -8,18 +8,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
-from radar.app import core, web_bridge, workspace_jobs
-from radar.app import market_desk as work50
+from radar.ai import audit, decision_protocol, market_inputs, session_controller, transport
+from radar.app import core, market_desk, web_bridge, workspace_jobs
 from radar.base import timing
-from radar.market import inputs as research50
-from radar.market import listings as listings50
+from radar.market import inputs, listings, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 from tests.unit.test_cloud50 import LAST, SECRET, SYMBOLS, at, decision, directory, frame, quote
 from tests.unit.test_daily50 import flow
@@ -32,7 +25,7 @@ calls = []
 def listed():
     return dict(
         directory(clock),
-        source=listings50.SOURCE,
+        source=listings.SOURCE,
         profiles={c: dict(industry="制造业", listed="2010-02-02") for c in SYMBOLS},
     )
 
@@ -137,14 +130,14 @@ def configure(win):
         global clock
         if not value or win.quitting or win.bridge.core.mode != "live":
             return
-        desk = win.bridge.plus.desks[cloud50]
+        desk = win.bridge.plus.desks[session_controller]
         if value == "reattach" and not detached_once:
             detached_once = True
             win.bridge.plus.detach(True)
             win.bridge.plus.attach()
             return
         if value == "closeCompare" and not closed:
-            daily = win.bridge.plus.desks[work50]
+            daily = win.bridge.plus.desks[market_desk]
             if set(daily.b.jobs) & workspace_jobs.BULK:
                 return
             closed = True
@@ -157,7 +150,7 @@ def configure(win):
             return
         if desk.tasks:
             return
-        session = audit50.read(desk.db)
+        session = audit.read(desk.db)
         if not session or session["status"] != "running":
             return
         if value == "price":
@@ -196,15 +189,15 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(m, "now", side_effect=lambda: clock))
     for m, name, fn in [
         (feeds, "get_text", AssertionError("unexpected network")),
-        (transport29, "chat", chat),
+        (transport, "chat", chat),
         (feeds, "fetch_quotes", quotes),
-        (market50, "discover", lambda *args: listed()),
-        (market50, "fetch", lambda *args: dict(frame(clock), source=listings50.SOURCE)),
-        (research50, "enrich", lambda *args, **kwargs: {}),
-        (scout50, "histories", lambda *args: None),
-        (scout50, "notices", counters),
-        (scout50.flow50, "previous", funding),
-        (scout50.flow50, "_batch", feeds.FeedError("push2.eastmoney.com HTTP 502")),
+        (snapshots, "discover", lambda *args: listed()),
+        (snapshots, "fetch", lambda *args: dict(frame(clock), source=listings.SOURCE)),
+        (inputs, "enrich", lambda *args, **kwargs: {}),
+        (market_inputs, "histories", lambda *args: None),
+        (market_inputs, "notices", counters),
+        (market_inputs.flow_evidence, "previous", funding),
+        (market_inputs.flow_evidence, "_batch", feeds.FeedError("push2.eastmoney.com HTTP 502")),
     ]:
         stack.enter_context(patch.object(m, name, side_effect=fn))
     run(

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import offline_libraries, run
 
@@ -73,8 +73,8 @@ def capture():
         raise SystemExit("请使用新的截图目录，以免覆盖以前的示例")
     with (
         patch.object(feeds, "get_text", side_effect=AssertionError("network")) as quotes,
-        patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
-        patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,
+        patch.object(transport, "chat", side_effect=AssertionError("cloud")) as chat,
+        patch.object(transport, "request", side_effect=AssertionError("plan")) as plan,
         patch("urllib.request.urlopen", side_effect=AssertionError("network")) as network,
     ):
         run(

@@ -4,11 +4,10 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
+from radar.ai import session_controller, transport
 from radar.app import core, desktop_window, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SECRET, at
@@ -24,7 +23,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
     finally:
         c.db.close()
 
@@ -32,7 +31,7 @@ def prepare(path):
 def setup(win):
     win.updater.timer.stop()
     BRIDGE.append(win.bridge)
-    win.bridge.plus.desks[cloud50].models.request(
+    win.bridge.plus.desks[session_controller].models.request(
         "saveModel29", dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
     )
 
@@ -40,7 +39,7 @@ def setup(win):
 def advance(page, level, message, *args):
     global CLOCK
     if message == "discard50":
-        CANCELLED.append(BRIDGE[0].plus.desks[cloud50].ticket is None)
+        CANCELLED.append(BRIDGE[0].plus.desks[session_controller].ticket is None)
         return
     if not message.startswith("clock50 "):
         return original(page, level, message, *args)
@@ -53,7 +52,7 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", advance))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
-    chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("cloud")))
+    chat = stack.enter_context(patch.object(transport, "chat", side_effect=AssertionError("cloud")))
     run(
         "planning50",
         r"""

@@ -1,13 +1,13 @@
 """Validated changes to the active library, also used by headless clients."""
 
-from radar.app import routes as routes66
+from radar.app import routes
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import INDICES, STOCK
 from radar.base.timing import fresh
 from radar.market.store import write_watch
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import workspace
 from radar.strategy import classic as strategy
-from radar.strategy import strategy_alerts as alerts26
+from radar.strategy import strategy_alerts
 
 
 def _validate(core, op, data):
@@ -48,7 +48,7 @@ def _watch(core, op, data, clock):
     with core.db.savepoint() as connection:
         write_watch(connection, data["code"], data["group"], str(data.get("note", ""))[:300])
         if data["group"] == "黑名单":
-            alerts26.reset_blocked(connection, data["code"])
+            strategy_alerts.reset_blocked(connection, data["code"])
 
 
 def _position(core, op, data, clock):
@@ -65,7 +65,7 @@ def _position(core, op, data, clock):
         data["code"],
         numeric(data["cost"]),
         int(qty),
-        stamp=cockpit35.day_of(core, now) + " " + str(now.time())[:8],
+        stamp=workspace.day_of(core, now) + " " + str(now.time())[:8],
     )
 
 
@@ -105,7 +105,7 @@ def _study(core, op, data, clock):
 
 
 # Handlers take the current core and clock at call time, never a saved profile.
-OPERATIONS = routes66.build(
+OPERATIONS = routes.build(
     (("watch",), _watch),
     (("settings",), lambda core, op, x, clock: core.configure(x)),
     (("position",), _position),

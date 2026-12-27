@@ -5,15 +5,11 @@ import secrets
 import threading
 import time
 
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import cloud_jobs
-from radar.ai import providers as model29
-from radar.ai import tool_protocol as protocol662
-from radar.ai import tools as tools662
-from radar.ai import transport as transport29
+from radar.ai import chatgpt_responses, cloud_jobs, providers, tool_protocol, transport
+from radar.ai import tools as research_tools
 from radar.base import timing
-from radar.base import usage as usage50
-from radar.strategy import formulas as formula26
+from radar.base import usage as model_usage
+from radar.strategy import formulas
 
 OP = "agent662"
 JOB = "researchTask662"
@@ -154,7 +150,7 @@ def _input(seed, intro, items, index, correction):
     return json.dumps(
         dict(
             问题=seed.question,
-            题中股票代码=protocol662.targets(seed.question),
+            题中股票代码=tool_protocol.targets(seed.question),
             资料=intro,
             本轮=index,
             最多轮数=seed.steps,
@@ -172,11 +168,11 @@ def _ask(config, options, payload, control, usage, refs=()):
     if len(payload) > 65536:
         raise ValueError("研究资料过多，请缩小股票和周期范围")
     schema = (
-        protocol662.schema(options, refs) if config.provider in ("chatgpt", "openai", "ollama") else None
+        tool_protocol.schema(options, refs) if config.provider in ("chatgpt", "openai", "ollama") else None
     )
-    return model29.generate(
+    return providers.generate(
         config,
-        protocol662.system(options, structured=bool(schema)),
+        tool_protocol.system(options, structured=bool(schema)),
         payload,
         control,
         json_object=True,
@@ -187,7 +183,7 @@ def _ask(config, options, payload, control, usage, refs=()):
 
 
 def _readable(exc):
-    if isinstance(exc, (responses662.PlanError, transport29.ServiceError)):
+    if isinstance(exc, (chatgpt_responses.PlanError, transport.ServiceError)):
         # The transport never returns a server message or a raw response.
         return str(exc)
     if isinstance(exc, (ValueError, RuntimeError)) and str(exc).startswith(
@@ -228,14 +224,14 @@ def _outcome(seed, config, control, post):
         post("progress", dict(stage=message))
 
     control.checkpoint()
-    tools = tools662.Tools(seed, control, progress)
+    tools = research_tools.Tools(seed, control, progress)
     intro = tools.data.introduction()
     control.checkpoint()
     post("progress", dict(intro=intro))
     items = []
-    targets = protocol662.targets(seed.question)
+    targets = tool_protocol.targets(seed.question)
     correction = ""
-    counts = usage50.counts()
+    counts = model_usage.counts()
     for number in range(1, seed.steps + 1):
         control.checkpoint()
         if correction or number == seed.steps:
@@ -262,15 +258,15 @@ def _outcome(seed, config, control, post):
                         config, options, payload, control, usage, tuple(item["id"] for item in items)
                     )
                     break
-                except transport29.SendBlocked:
+                except transport.SendBlocked:
                     # Paused while connecting. Only this condition proves the
                     # question was never sent. Never retry a submitted request.
                     control.checkpoint()
                 finally:
-                    usage50.record(counts, usage)
+                    model_usage.record(counts, usage)
                     post("progress", dict(usage=dict(counts)))
         control.checkpoint()
-        step = protocol662.parse(raw, options, previous=items[-1] if items else None)
+        step = tool_protocol.parse(raw, options, previous=items[-1] if items else None)
         if step is None:
             correction = "这项查询已有记录。请根据已有依据总结，写明没有取得的资料。"
             progress("已跳过重复查询，正在核对现有资料")
@@ -281,23 +277,23 @@ def _outcome(seed, config, control, post):
                     problem="工具没有取得可核对的记录。请展开查看缺口，更新行情或调整范围后再试。"
                 )
             try:
-                result = protocol662.findings(step["args"], items)
+                result = tool_protocol.findings(step["args"], items)
             except ValueError:
                 if number >= seed.steps or correction:
-                    raise ValueError(protocol662.BAD_CITATION) from None
+                    raise ValueError(tool_protocol.BAD_CITATION) from None
                 correction = "上一版有不受支持的数字或引用。请仅凭实际证据定性总结，严格引用编号，不写数字，不添加指令。"
                 progress("引用校验未通过，在剩余轮数内重新核对")
                 continue
             control.checkpoint()
-            missing = protocol662.missing_targets(targets, result, items)
+            missing = tool_protocol.missing_targets(targets, result, items)
             if missing:
                 result["missing"] = missing
             return dict(summary=result, draft=tools.draft, draftId=tools.draft_id)
-        progress(protocol662.TOOLS[step["tool"]])
+        progress(tool_protocol.TOOLS[step["tool"]])
         item = tools.run(step, len(items) + 1)
         items.append(item)
         post("progress", dict(evidence=item))
-    raise ValueError(protocol662.BAD_CITATION)
+    raise ValueError(tool_protocol.BAD_CITATION)
 
 
 def run(seed, config, control, post):
@@ -323,7 +319,7 @@ class Desk:
 
     @property
     def models(self):
-        return self.b.plus.desks[model29]
+        return self.b.plus.desks[providers]
 
     def state(self):
         return dict(task=self.task, settings=self.models.snapshot(), mode=self.b.core.mode)
@@ -335,7 +331,7 @@ class Desk:
 
     def _preview(self, x):
         self.pending = None
-        seed = tools662.capture(self.b.core, x)
+        seed = research_tools.capture(self.b.core, x)
         config = None if seed.exercise else self.models.prepare()
         ticket = secrets.token_urlsafe(24)
         self.pending = ticket, timing.preview_window(300), self.b.core.mode, seed, config
@@ -375,7 +371,7 @@ class Desk:
             exercise=seed.exercise,
             model=config.model if config else "内置演练",
             provider=config.provider if config else "",
-            usage=usage50.counts(),
+            usage=model_usage.counts(),
             items=[],
             scope=dict(watch=len(seed.watch or ()), holdings=bool(seed.weights), paper=bool(seed.paper)),
         )
@@ -429,12 +425,12 @@ class Desk:
             or x.get("evidence") != self.task["draftId"]
         ):
             raise ValueError("请先审阅本次已完成的策略草案")
-        name = protocol662.clean(x.get("name"), 32)
+        name = tool_protocol.clean(x.get("name"), 32)
         if any(c in name for c in "<>"):
             raise ValueError("策略名称不能包含尖括号")
         data = dict(self.draft, name=name)
         data.pop("id", None)
-        key = self.b.core.db.run(formula26._save, data)
+        key = self.b.core.db.run(formulas._save, data)
         self.task.update(saved=key, name=name)
         self.draft = None
         self._emit()

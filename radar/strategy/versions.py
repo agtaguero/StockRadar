@@ -6,12 +6,8 @@ import json
 import re
 
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import execution as execution16
-from radar.strategy import condition_parser as parse29
-from radar.strategy import expressions as expr54
-from radar.strategy import factors
-from radar.strategy import formulas as formula26
+from radar.market import dataset, execution
+from radar.strategy import condition_parser, expressions, factors, formulas
 
 VERSION = "5.4.0"
 FILE_ID = "StockRadar.strategy/1"
@@ -62,7 +58,7 @@ def build(key="balance", pool="local"):
         rebalance=5,
         hold=20,
         rotate=True,
-        costs=execution16.DEFAULT_COSTS.copy(),
+        costs=execution.DEFAULT_COSTS.copy(),
         capital=100000,
     )
 
@@ -80,7 +76,7 @@ def validate(raw):
         raise ValueError("请核对周期和行业名称")
     if (
         not isinstance(raw["pool"], str)
-        or raw["pool"] not in point52.POOLS
+        or raw["pool"] not in dataset.POOLS
         or raw["status"] not in ("known", "strict")
     ):
         raise ValueError("请核对股票范围及状态要求")
@@ -88,7 +84,7 @@ def validate(raw):
         r"(?:1[5-9]|2[0-3]):[0-5]\d", raw["cutoff"]
     ):
         raise ValueError("截止时间需在北京时间 15:00 至 23:59 之间")
-    program = expr54.Program(raw["custom"])
+    program = expressions.Program(raw["custom"])
     factors.validate(raw, program.fields)
     for side in ("entryLogic", "exitLogic"):
         if raw[side] not in ("all", "any"):
@@ -108,9 +104,9 @@ def validate(raw):
     for k, hi in (("stopLoss", 100), ("takeProfit", 1000)):
         if not factors.valid_number(raw[k]) or not 0 <= raw[k] <= hi:
             raise ValueError(f"止损在 0 至 100 之间，止盈在 0 至 1000 之间，当前上限 {hi}")
-    if not isinstance(raw["costs"], dict) or set(raw["costs"]) != set(execution16.DEFAULT_COSTS):
+    if not isinstance(raw["costs"], dict) or set(raw["costs"]) != set(execution.DEFAULT_COSTS):
         raise ValueError("请核对完整的交易费用")
-    costs = execution16.validate_costs(raw["costs"])
+    costs = execution.validate_costs(raw["costs"])
     if costs != raw["costs"]:
         raise ValueError("最低佣金请精确到分")
     factors.validate(dict(raw, filters=raw["exits"]), program.fields)
@@ -137,7 +133,7 @@ def import_json(raw):
     if not isinstance(raw, bytes) or len(raw) > 65536:
         raise ValueError("策略文件上限为 64 KB")
     try:
-        obj = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=formula26._unique)
+        obj = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=formulas._unique)
     except (ValueError, RecursionError) as exc:
         raise ValueError("请导入 UTF-8 编码、无重复字段的策略 JSON") from exc
     if not isinstance(obj, dict) or set(obj) != {"type", "strategy", "sha256"} or obj["type"] != FILE_ID:
@@ -175,13 +171,13 @@ def _convert(t):
 
 def parse(text):
     """Never drop a clause. Only apply this entire patch after explicit review."""
-    parsed = parse29.parse(text)
+    parsed = condition_parser.parse(text)
     issues = list(parsed["issues"])
     notes = list(parsed["notes"])
     if parsed["extra"] and issues == ["请至少提供一条买入条件。"]:
         # The older parser requires a technical entry for a sell or stop.
         # A sentinel allows extra-only entries, but must never become a gate.
-        merged = parse29.parse("涨幅大于0%，" + text) if len(text) <= 590 else {}
+        merged = condition_parser.parse("涨幅大于0%，" + text) if len(text) <= 590 else {}
         if merged.get("rule") and not merged["issues"] and merged["rule"]["buy"]["logic"] == "all":
             merged["rule"]["buy"]["conditions"].pop(0)
             parsed = merged
@@ -297,7 +293,7 @@ def comparison(db, a, b):
 
 def request(core, op, x):
     if op == "strategies54":
-        defaults = point52.defaults(core)
+        defaults = dataset.defaults(core)
         return dict(
             **defaults,
             catalog=factors.catalog(),
@@ -334,7 +330,7 @@ def prepare(db, x, *, strict=False):
 
 def scan(data, x):
     spec = validate(x["strategy"])
-    program = expr54.Program(spec["custom"])
+    program = expressions.Program(spec["custom"])
     r = factors.report(data, spec, fields=program.fields, custom=program.apply, extra=program.inputs)
     r.update(identity=x["identity"], fields=program.fields)
     return r

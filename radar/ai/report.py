@@ -4,15 +4,17 @@ import json
 import re
 import unicodedata
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_protocol
-from radar.ai import equity_curve as trace50
-from radar.ai import position_evidence as thesis50
-from radar.ai import selection_review as score50
+from radar.ai import (
+    audit,
+    cloud_engine,
+    decision_protocol,
+    equity_curve,
+    position_evidence,
+    selection_review,
+)
 from radar.backtest.review import money
-from radar.portfolio import trade_impact as impact50
-from radar.research import screen_comparison as contrast50
+from radar.portfolio import trade_impact
+from radar.research import screen_comparison
 
 
 def _clean(text):
@@ -53,12 +55,12 @@ def _compare(c):
 
 def _impact(section, item, days):
     section("当天操作与不交易对照")
-    item("范围", impact50.RULE)
+    item("范围", trade_impact.RULE)
 
     def terms(r):
         return f"方向 {money(r['direction'])}，等待 {money(r['wait'])}，滑点 {money(r['slip'])}，费用 {money(r['expenses'])}"
 
-    total = impact50.summarize(days)
+    total = trade_impact.summarize(days)
     head = f"完成核对 {total['valid']} / {total['days']} 天，其中 {total['active']} 天有成交"
     if total["net"] is not None:
         item(
@@ -107,11 +109,11 @@ def _impact(section, item, days):
 def report(db, key):
     if key is None:
         raise ValueError("请先选择一轮模拟")
-    s = audit50.read(db, key)
+    s = audit.read(db, key)
     if s["status"] not in ("finished", "ended") or not s["weekly"]:
         raise ValueError("请在实验结算或提前结束后导出")
     cfg, model, w = s["config"], s["model"], s["weekly"]
-    r = paper50.summary(s)
+    r = cloud_engine.summary(s)
     if w["result"] != r:
         raise ValueError("周报与账本不一致，请检查本地数据")
     sections = []
@@ -175,7 +177,7 @@ def report(db, key):
         "收益率",
         f"{_pct(r['rate'])}，最大回撤 {r['drawdown']:.2f}%，沪深 300 {_pct(r['benchmark'])}，超额 {_pct(r['excess'], ' 个百分点')}",
     )
-    if worst := trace50.extrema(s):
+    if worst := equity_curve.extrema(s):
         start = worst["start"] or ("初始资金" if worst["initial"] else "高点时刻未记录")
         item(
             "最大回撤区间",
@@ -268,7 +270,7 @@ def report(db, key):
                     if row.get("split")
                     else "未取得可卖报价，不评估离场",
                 )
-    screening = contrast50.summary(db, key)
+    screening = screen_comparison.summary(db, key)
     if screening["rows"]:
         section("全市场初选对照")
         item("比较口径", screening["rule"])
@@ -290,7 +292,7 @@ def report(db, key):
                     f"{coverage}，高于同批均值 {row['wins']} 只",
                 )
     section("决策与执行明细")
-    item("口径", score50.RULE)
+    item("口径", selection_review.RULE)
     item(
         "个股理由",
         "模型观点仅供复核。数字来自当时的输入，同批对照只含此次请求中其他可比股票，不代表全市场或同行。",
@@ -320,7 +322,7 @@ def report(db, key):
             rows = {x["code"]: x for x in e["request"]["rows"]}
             # Limit the export to stocks with orders. The journal also covers hold decisions.
             selected = {order["code"] for order in answer["orders"]}
-            for check in thesis50.compare(e["request"], decision_protocol.DECISION_UNITS):
+            for check in position_evidence.compare(e["request"], decision_protocol.DECISION_UNITS):
                 if check["code"] not in selected:
                     continue
                 item(

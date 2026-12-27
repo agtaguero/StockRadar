@@ -4,13 +4,11 @@ import json
 import unittest
 from threading import Event
 
-from radar.ai import audit as audit50
-from radar.ai import report as report50
+from radar.ai import audit, report
 from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market.snapshots import dump, stamp
-from radar.research import close_review as daily50
-from radar.research import screen_comparison as contrast50
+from radar.research import close_review, screen_comparison
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, PRIVATE, SYMBOLS, at, quote
 
@@ -41,7 +39,7 @@ class Complete(unittest.TestCase):
         self.closes = closing()
 
     def outcome(self):
-        return contrast50.calculate(self.db, DAY, self.closes, Event())[1]
+        return screen_comparison.calculate(self.db, DAY, self.closes, Event())[1]
 
     def record(self):
         frame = dict(
@@ -56,7 +54,7 @@ class Complete(unittest.TestCase):
             self.a.home / "live.sqlite3", frame, self.a.config, False, False, Event(), lambda *a: None
         )
         self.assertNotIn(PRIVATE, dump(args[2]["contrasts"]))
-        return daily50.record(self.db, *args[:2], contrasts=args[2]["contrasts"])[0]
+        return close_review.record(self.db, *args[:2], contrasts=args[2]["contrasts"])[0]
 
     def test_updated_after_1600_is_usable_only_once_visible_and_on_the_correct_day(self):
         self.run_screen()
@@ -73,10 +71,10 @@ class Complete(unittest.TestCase):
 
     def test_full_database_round_trip_and_revision(self):
         self.run_screen()
-        before = audit50.read(self.db)
+        before = audit.read(self.db)
         self.assertEqual(self.record()["revision"], 1)
         self.assertEqual(self.record()["revision"], 1)
-        self.assertEqual(audit50.read(self.db), before)
+        self.assertEqual(audit.read(self.db), before)
         front = self.d.page()["contrasts"]
         self.assertEqual(front["days"], 1)
         s = front["rows"][0]
@@ -91,7 +89,7 @@ class Complete(unittest.TestCase):
         self.assertEqual(b["picks"][0]["code"], LAST)
         self.assertAlmostEqual(b["picks"][0]["rate"], 4)
         self.assertAlmostEqual(b["baseline"], 1)
-        orig = audit50.detail(self.db, dict(id=1, number=b["number"]))
+        orig = audit.detail(self.db, dict(id=1, number=b["number"]))
         self.assertEqual(orig["item"]["answer"]["picks"][0]["code"], LAST)
         for change in (dict(id=2), dict(day="2026-12-13"), dict(revision=False)):
             with self.assertRaises(ValueError):
@@ -104,7 +102,7 @@ class Complete(unittest.TestCase):
         self.assertEqual(self.d.request("screenCheck50", query), detail)
         self.now = at(hms="15:10:00")
         self.control("end")
-        generated = report50.report(self.db, 1)
+        generated = report.report(self.db, 1)
         self.assertIn("全市场初选对照", dump(generated))
         self.assertNotIn(PRIVATE, dump(generated))
 
@@ -136,7 +134,7 @@ class Complete(unittest.TestCase):
         self.assertIn("核对", self.outcome()["issue"])
         with self.db:
             self.db.execute("DELETE FROM evidence50 WHERE kind='coverage'")
-        self.assertEqual(contrast50.calculate(self.db, DAY, self.closes, Event()), {})
+        self.assertEqual(screen_comparison.calculate(self.db, DAY, self.closes, Event()), {})
 
     def test_each_pick_gets_one_vote_against_its_own_peers(self):
         self.run_screen()

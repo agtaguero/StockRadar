@@ -3,7 +3,7 @@
 import os
 from unittest.mock import patch
 
-from radar.app import native_dialogs as native41
+from radar.app import native_dialogs
 from tests.support.desktop_kit import run
 
 if os.name == "nt":
@@ -26,7 +26,7 @@ try:
         (case.dir / "changed.deb.sig").write_bytes(case.sidecar.read_bytes())
     selected = iter([case.manifest, payload, broken])
     with patch.object(
-        native41.QFileDialog, "getOpenFileName", side_effect=lambda *_: (str(next(selected)), "")
+        native_dialogs.QFileDialog, "getOpenFileName", side_effect=lambda *_: (str(next(selected)), "")
     ):
         run(
             "release45",

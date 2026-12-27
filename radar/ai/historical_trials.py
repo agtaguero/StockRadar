@@ -5,16 +5,13 @@ import os
 import secrets
 import threading
 
-from radar.ai import anonymous_protocol as blind55
-from radar.ai import capabilities as modelprofile50
-from radar.ai import historical_engine as trial55
-from radar.ai import providers as model29
-from radar.backtest import run_history as log54
+from radar.ai import anonymous_protocol, capabilities, historical_engine
+from radar.ai import providers as model_providers
+from radar.backtest import run_history
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
-from radar.market import dataset as point52
-from radar.market import execution as execution16
-from radar.strategy import versions as strategy54
+from radar.market import dataset, execution
+from radar.strategy import versions
 
 PREVIEW = "historyPreview55"
 JOB = "historyRun55"
@@ -52,10 +49,10 @@ def setup(db):
 def providers(b=None):
     result = {
         k: dict(label=a[0], model=a[1], endpoint=a[2], env=a[3])
-        for k, a in model29._PROVIDERS.items()
+        for k, a in model_providers._PROVIDERS.items()
         if k != "ollama"
     }
-    models = getattr(getattr(b, "plus", None), "desks", {}).get(model29)
+    models = getattr(getattr(b, "plus", None), "desks", {}).get(model_providers)
     access = getattr(models, "access", None)
     if access and access.plan:
         status = access.plan.status()
@@ -74,12 +71,12 @@ class Credential:
         source = params.get("provider")
         if not isinstance(source, str) or source not in providers():
             raise ValueError("历史操盘需要 ChatGPT 订阅授权或云端 HTTPS 服务")
-        preset = model29._PROVIDERS[source]
-        fields = model29._settings(
+        preset = model_providers._PROVIDERS[source]
+        fields = model_providers._settings(
             source, params.get("model"), params.get("endpoint", preset[2]), params.get("auth", "memory")
         )
         _, name, address, auth = fields
-        if not model29._cloud_address(address) or auth not in ("memory", "env"):
+        if not model_providers._cloud_address(address) or auth not in ("memory", "env"):
             raise ValueError("历史实验需要 ChatGPT 订阅授权或云端 HTTPS 地址及密钥")
         key, plan = "", None
         if source == "chatgpt":
@@ -88,18 +85,18 @@ class Credential:
             plan = access.authorize(params, name)
         else:
             key = os.getenv(preset[3], "") if auth == "env" else params.get("key")
-            if not isinstance(key, str) or not model29._KEY.fullmatch(key) or len(key) < 6:
+            if not isinstance(key, str) or not model_providers._KEY.fullmatch(key) or len(key) < 6:
                 raise ValueError("请检查密钥或指定服务的环境变量")
             if key in name or key in address:
                 raise ValueError("请勿在地址或模型名内填写密钥")
         if any(v in name.lower() for v in ("search", "browsing", "online", "web-preview")):
             raise ValueError("本实验不允许联网检索型模型，请使用纯文本聊天模型")
-        self.session = model29._Session()
+        self.session = model_providers._Session()
         self.session.secret = key
         self.session.plan = plan
-        self.config = model29._Config(*fields, self.session, limits)
+        self.config = model_providers._Config(*fields, self.session, limits)
         self.meta = dict(provider=source, name=preset[0], model=name, auth=auth, endpoint=address)
-        self.meta["rates"] = modelprofile50.hints(self.meta)["rates"]
+        self.meta["rates"] = capabilities.hints(self.meta)["rates"]
 
     def revoke(self):
         self.session.revoked.set()
@@ -113,7 +110,7 @@ class Credential:
             and not self.session.revoked.is_set()
             and (
                 self.config.auth != "env"
-                or self.session.secret == os.getenv(model29._PROVIDERS[self.config.provider][3])
+                or self.session.secret == os.getenv(model_providers._PROVIDERS[self.config.provider][3])
             )
         )
 
@@ -134,19 +131,19 @@ class Control:
         while self.paused.is_set() and not self.is_set():
             self.stop.wait(0.075)
         if self.is_set():
-            raise blind55.Stopped
+            raise anonymous_protocol.Stopped
 
     def ask(self, stage, system, user, usage):
         self.checkpoint()
         if not self.profile:
-            return blind55.demo_reply(json.loads(user))
+            return anonymous_protocol.demo_reply(json.loads(user))
         config = self.profile.config
         while (wait := config.limits.wait()) > 0:
             self.post("progress", f"等待模型速率间隔 · {wait} 秒，可暂停或停止")
             self.stop.wait(min(1, wait))
             self.checkpoint()
         self.post("progress", "正在分组评审" if stage == "scout" else "正在等待逐日决策")
-        return model29.generate(
+        return model_providers.generate(
             config, system, user, self, json_object=True, usage=usage, stage=stage, limit=2048
         )
 
@@ -177,7 +174,7 @@ def reserve(db, record):
     """Join the caller's transaction so a failed comparison leaves no orphan runs."""
     return db.execute(
         "INSERT INTO experiments55(created,state,summary) VALUES(?,?,?)",
-        (timing.now().isoformat(" ", timespec="seconds"), "running", strategy54.canonical(record)),
+        (timing.now().isoformat(" ", timespec="seconds"), "running", versions.canonical(record)),
     ).lastrowid
 
 
@@ -190,7 +187,7 @@ def finish(db, key, state, record, blob):
     with db:
         db.execute(
             "UPDATE experiments55 SET state=?,summary=?,body=? WHERE id=? AND state='running'",
-            (state, strategy54.canonical(record), blob, key),
+            (state, versions.canonical(record), blob, key),
         )
 
 
@@ -207,7 +204,7 @@ def archived(db, key):
     if type(key) is int and key > 0:
         row = db.execute("SELECT body FROM experiments55 WHERE id=?", (key,)).fetchone()
         if row and row[0]:
-            return log54.unpack(row[0])
+            return run_history.unpack(row[0])
     raise ValueError("这次实验没有可读取的完整记录")
 
 
@@ -236,7 +233,7 @@ def public_report(result):
         report["local"] = p["local"]
     ledger = result["ledger"]
     if ledger:
-        report.update(metrics=ledger["metrics"], curve=ledger["curve"], ledger=log54.table(ledger))
+        report.update(metrics=ledger["metrics"], curve=ledger["curve"], ledger=run_history.table(ledger))
     report["requests"] = len(result["audit"])
     return report
 
@@ -247,7 +244,7 @@ def audit(result, index):
     record = result["audit"][index]
     lookup = {r[0]: result["aliases"][r[0]] for r in record["request"]["candidates"]}
     return dict(
-        record, aliases=lookup, system=result["system"], prompt=strategy54.canonical(record["request"])
+        record, aliases=lookup, system=result["system"], prompt=versions.canonical(record["request"])
     )
 
 
@@ -255,10 +252,10 @@ def run(case, p, token, post, paused, profile):
     ctrl = Control(token, paused, profile, post)
     if p["kind"] == "cloud" and not profile:
         raise ValueError("未授权历史云模型")
-    result = trial55.run(case, p, ctrl, post, ctrl.ask)
+    result = historical_engine.run(case, p, ctrl, post, ctrl.ask)
     result["profile"] = profile.meta if profile else {}
-    result["system"] = blind55.SYSTEM if result["audit"] else ""
-    return public_report(result), log54.pack(result)
+    result["system"] = anonymous_protocol.SYSTEM if result["audit"] else ""
+    return public_report(result), run_history.pack(result)
 
 
 class Desk:
@@ -300,19 +297,19 @@ class Desk:
 
     def home(self):
         store = self.b.core.db
-        default = point52.defaults(self.b.core)
+        default = dataset.defaults(self.b.core)
         if self.ticket and timing.preview_expired(self.ticket[1]):
             self.ticket = self.prepared = None
             self.issue = "预览已过期，请重新核对当时数据"
         return dict(
             **default,
-            fixed=store.read(trial55.available),
-            costs=execution16.DEFAULT_COSTS,
+            fixed=store.read(historical_engine.available),
+            costs=execution.DEFAULT_COSTS,
             providers=providers(self.b),
             slots=SLOTS,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
-            choices=trial55.CHOICES,
-            selections=trial55.SELECTION,
+            choices=historical_engine.CHOICES,
+            selections=historical_engine.SELECTION,
             states=STATES,
             items=store.read(recent),
             active=self.active,
@@ -331,7 +328,7 @@ class Desk:
             raise ValueError("请选择历史模型")
         if op == "profile55" and self.b.core.mode != "live":
             raise ValueError("示例库不能授权云端模型")
-        models = self.b.plus.desks[model29]
+        models = self.b.plus.desks[model_providers]
         profile = (
             Credential(x, models._limits, getattr(models, "access", None)) if op == "profile55" else None
         )
@@ -359,14 +356,14 @@ class Desk:
                 raise ValueError("请先在联网库单独设置历史云模型")
             self.selected = self.profiles[slot]
         plan = self.selected is not None and self.selected.meta["provider"] == "chatgpt"
-        p = self.owner.read(trial55.parameters, x, plan=plan)
+        p = self.owner.read(historical_engine.parameters, x, plan=plan)
         self.params = p
         mode = b.core.mode
         path = b.core.home / f"{mode}.sqlite3"
 
         def work(token, post):
-            world = trial55.prepare(path, mode, p, token, post)
-            return world, trial55.preview(world, p)
+            world = historical_engine.prepare(path, mode, p, token, post)
+            return world, historical_engine.preview(world, p)
 
         self.active = PREVIEW
         self.progress = "核对成员、行情与各日可见版本"
@@ -444,7 +441,7 @@ class Desk:
             if op == "audit55":
                 return audit(item, x.get("index"))
             if x.get("tab"):
-                return log54.table(item["ledger"], x["tab"], x.get("page", 0))
+                return run_history.table(item["ledger"], x["tab"], x.get("page", 0))
             return dict(**public_report(item), id=x["id"])
         raise ValueError("请核对实验状态和操作")
 

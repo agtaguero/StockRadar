@@ -12,7 +12,7 @@ import shutil
 from pathlib import Path
 
 from radar.base import database as sql
-from radar.base import host as host45
+from radar.base import host
 from radar.base.host import write_private as write
 from radar.base.key_envelope import BOX_SIZE, ERR, unwrap, wrap
 from radar.market import maintenance as m
@@ -26,7 +26,7 @@ DBS = {f"{mode}{suffix}.sqlite3" for mode in ("live", "demo") for suffix in ("",
 
 
 def sync(parent):
-    host45.sync_directory(parent)
+    host.sync_directory(parent)
 
 
 def verify(home, password):
@@ -34,7 +34,7 @@ def verify(home, password):
     if not sql.protected(home):
         raise ValueError("尚未启用启动密码")
     info = m._owned(file)
-    if info.st_size != BOX_SIZE or not host45.safe(file, info, private=True):
+    if info.st_size != BOX_SIZE or not host.safe(file, info, private=True):
         raise ValueError(UNSAFE)
     return unwrap(password, file.read_bytes())
 
@@ -154,7 +154,7 @@ def recover(home):
             if os.path.lexists(dst) and dst != src:
                 m._owned(dst)
                 dst.unlink()
-            host45.replace(saved, src)
+            host.replace(saved, src)
             sync(src.parent)
         else:
             m._owned(src)
@@ -166,22 +166,22 @@ def _install(home, folder, items, was):
         src, dst = home / old, home / new
         if old != new and os.path.lexists(dst):
             raise ValueError("目标名称已存在，请检查备份目录")
-        host45.replace(src, folder / f"{i}.old")
+        host.replace(src, folder / f"{i}.old")
         sync(folder)
-        host45.replace(folder / f"{i}.new", dst)
+        host.replace(folder / f"{i}.new", dst)
         sync(dst.parent)
     sync(folder)
     if was:
-        host45.replace(home / sql.MARKER, folder / "key")
+        host.replace(home / sql.MARKER, folder / "key")
     else:
-        host45.replace(folder / "key", home / sql.MARKER)
+        host.replace(folder / "key", home / sql.MARKER)
     sync(home)
 
 
 def transition(home, password, *, enable):
     """The UI must own the profile lock and close all databases before entering."""
     home = Path(home).resolve()
-    with host45.pause_writers(home, "live"), m._LOCK:
+    with host.pause_writers(home, "live"), m._LOCK:
         return _transition(home, password, enable)
 
 
@@ -213,7 +213,7 @@ def _transition(home, password, enable):
             mode = path.name[:4]
             if kind == "settings":
                 info = path.stat()
-                if info.st_size > 1024 * 1024 or not host45.safe(path, info, private=True):
+                if info.st_size > 1024 * 1024 or not host.safe(path, info, private=True):
                     raise ValueError(UNSAFE)
                 raw = sql.private(path.read_bytes(), path.name, old, decrypt=True)
                 if not isinstance(json.loads(raw), dict):

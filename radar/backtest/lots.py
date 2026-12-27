@@ -2,7 +2,7 @@
 
 from collections import deque
 
-from radar.market import execution as execution16
+from radar.market import execution
 
 EXCEEDS = "追加预算超过单股剩余额度"
 UNAVAILABLE = "T+1 可卖股数不足"
@@ -55,7 +55,7 @@ def validate_sale(position, qty, day):
     if qty > allowed:
         return UNAVAILABLE
     code = position["code"]
-    if qty != allowed and (qty < execution16.minimum(code) or qty % execution16.step(code)):
+    if qty != allowed and (qty < execution.minimum(code) or qty % execution.step(code)):
         return INVALID
     return ""
 
@@ -95,10 +95,10 @@ def sell(position, qty, price, fees, day):
             left.append(p)
             continue
         take = min(remaining, p["qty"])
-        cost = execution16.prorate_fen(p["cost"], take, p["qty"])
+        cost = execution.prorate_fen(p["cost"], take, p["qty"])
         remaining -= take
         # Allocate one order's fees by cumulative quantity. Every rounded cent is accounted for.
-        fee = execution16.prorate_fen(fees, qty - remaining, qty) - allocated
+        fee = execution.prorate_fen(fees, qty - remaining, qty) - allocated
         allocated += fee
         split = take != p["qty"] or take != qty or p.get("split", False)
         used.append(
@@ -147,9 +147,9 @@ def _replay(book, capital):
         for part in trade["allocations"]:
             order, count, cost = queue[0]
             take = min(count, qty - moved)
-            share = execution16.prorate_fen(cost, take, count)
+            share = execution.prorate_fen(cost, take, count)
             moved += take
-            fee = execution16.prorate_fen(fees, moved, qty) - charged
+            fee = execution.prorate_fen(fees, moved, qty) - charged
             if (
                 take < 1
                 or order["time"][:10] >= trade["time"][:10]

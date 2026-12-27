@@ -7,13 +7,11 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QTimer
 
-from radar.ai import decision_inputs as pilot50
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
+from radar.ai import decision_inputs, session_controller, transport
 from radar.app import core, web_bridge
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
+from radar.market import snapshots
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, directory, frame, quote
 
@@ -36,7 +34,7 @@ def chat(address, key, payload, cancel):
     assert SECRET == key and PRIVATE not in raw and SECRET not in raw
     calls.append((now, data))
     if len(calls) == 1:
-        raise transport29.ServiceError(503, "模型服务返回 HTTP 503，服务暂时不可用", 215)
+        raise transport.ServiceError(503, "模型服务返回 HTTP 503，服务暂时不可用", 215)
     body = "{" + PRIVATE if len(calls) == 2 else json.dumps({"view": "暂不入选", "picks": []})
     return dict(
         choices=[dict(finish_reason="stop", message=dict(role="assistant", content=body))],
@@ -46,7 +44,7 @@ def chat(address, key, payload, cancel):
 
 def configure(win):
     win.updater.timer.stop()
-    desk = win.bridge.plus.desks[cloud50]
+    desk = win.bridge.plus.desks[session_controller]
 
     def advance(seconds):
         global now
@@ -66,9 +64,9 @@ with ExitStack() as stack:
     for module, field, replacement in [
         (feeds, "get_text", AssertionError("unexpected network")),
         (feeds, "fetch_quotes", lambda codes, **kw: [quote(now, code) for code in codes]),
-        (transport29, "chat", chat),
-        (market50, "discover", lambda *args: directory(now)),
-        (market50, "fetch", lambda *args: frame(now)),
+        (transport, "chat", chat),
+        (snapshots, "discover", lambda *args: directory(now)),
+        (snapshots, "fetch", lambda *args: frame(now)),
     ]:
         stack.enter_context(patch.object(module, field, side_effect=replacement))
     run(
@@ -105,5 +103,5 @@ await until(()=>visible().includes('恢复授权'),'manual stop');
     )
     assert [int((t - start).total_seconds()) for t, _ in calls] == [0, 215, 305]
     assert "formatReminder" not in calls[1][1]
-    assert calls[2][1]["formatReminder"] == pilot50.REMINDERS["shape"]
+    assert calls[2][1]["formatReminder"] == decision_inputs.REMINDERS["shape"]
     assert calls[0][1]["rows"] == calls[1][1]["rows"] == calls[2][1]["rows"]

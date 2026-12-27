@@ -2,38 +2,35 @@
 
 from datetime import timedelta
 
-from radar.backtest import run_history as log54
-from radar.backtest import walk_forward as learning57
+from radar.backtest import run_history, walk_forward
 from radar.base.job_policy import BLOCKING
-from radar.market import dataset as point52
-from radar.market import inputs as research50
-from radar.strategy import factors as factors53
-from radar.strategy import versions as strategy54
+from radar.market import dataset, inputs
+from radar.strategy import factors, versions
 
 JOB = "research52"
 JOBS = {JOB}
 OPERATIONS = {"research52", "runResearch52", "stopResearch52", "pageResearch52", "detailResearch52"}
-OPERATIONS |= log54.OPERATIONS
+OPERATIONS |= run_history.OPERATIONS
 OPERATIONS |= {"open57", "ledger57"}
 TASKS = {
-    "coverage": point52.coverage,
-    "factors": factors53.scan,
-    "custom": strategy54.scan,
-    "validate": log54.compute,
-    "learn": learning57.research,
+    "coverage": dataset.coverage,
+    "factors": factors.scan,
+    "custom": versions.scan,
+    "validate": run_history.compute,
+    "learn": walk_forward.research,
 }
-FOLLOW = {"remind": log54.reminder, "paper": log54.compute}
+FOLLOW = {"remind": run_history.reminder, "paper": run_history.compute}
 LIMIT = 20
 
 
 def compute(path, mode, kind, params, token, post):
     # Capture pool versions and clock up front. Do not keep a rollback-journal read
     # transaction open across ranking, model calls or an interactive pause.
-    with research50.read(path) as db:
-        data = point52.Dataset(db, mode, params, token, lambda s: post("progress", s))
-        point52.check(token)
+    with inputs.read(path) as db:
+        data = dataset.Dataset(db, mode, params, token, lambda s: post("progress", s))
+        dataset.check(token)
         result = (TASKS.get(kind) or FOLLOW[kind])(data, params)
-        point52.check(token)
+        dataset.check(token)
         return result
 
 
@@ -109,7 +106,7 @@ class Desk:
         if b.services.scanner_active():
             return
         try:
-            due = log54.due(b.core, t)
+            due = run_history.due(b.core, t)
             if due:
                 self.next_poll = t + timedelta(seconds=3)
                 self.start(*due)
@@ -135,8 +132,8 @@ class Desk:
 
     def request(self, op, x):
         b = self.b
-        if op in log54.OPERATIONS:
-            return log54.request(b.core, op, x)
+        if op in run_history.OPERATIONS:
+            return run_history.request(b.core, op, x)
         kind = x.get("task", "coverage")
         if not isinstance(kind, str) or kind not in TASKS:
             raise ValueError("请选择研究任务")
@@ -144,7 +141,7 @@ class Desk:
         if op == "open57" and kind == "learn":
             if self.active:
                 raise ValueError("请先等待当前任务结束")
-            raw = b.core.db.read(learning57.restore, x.get("id"))
+            raw = b.core.db.read(walk_forward.restore, x.get("id"))
             result = self.results[kind] = Result(raw)
             m = raw["meta"]
             self.params[kind] = dict(
@@ -162,13 +159,13 @@ class Desk:
             account = x.get("account")
             if account not in ("base", "ridge", "adaptive"):
                 raise ValueError("请核对账户")
-            return log54.table(
+            return run_history.table(
                 result.private["_books"][account], x.get("tab", "orders"), x.get("page", 0)
             )
         if op == "research52":
             return dict(
-                **(learning57.home(b.core) if kind == "learn" else point52.defaults(b.core)),
-                catalog=factors53.catalog() if kind == "factors" else None,
+                **(walk_forward.home(b.core) if kind == "learn" else dataset.defaults(b.core)),
+                catalog=factors.catalog() if kind == "factors" else None,
                 params=self.params.get(kind),
                 active=self.active,
                 progress=self.progress,
@@ -187,7 +184,7 @@ class Desk:
             if not isinstance(params, dict):
                 raise ValueError("请核对研究参数")
             if kind in ("custom", "validate"):
-                params = b.core.db.read(strategy54.prepare, params)
+                params = b.core.db.read(versions.prepare, params)
             return self.start(kind, params)
         if not result:
             raise ValueError("请先完成一次计算")
@@ -220,7 +217,7 @@ class Desk:
         if kind in FOLLOW:
             try:
                 alerts = b.core.db.run(
-                    log54.complete, self.params[kind], value, self.issues.get(kind, "")
+                    run_history.complete, self.params[kind], value, self.issues.get(kind, "")
                 )
                 if alerts:
                     b.notify(alerts[:1])
@@ -231,10 +228,10 @@ class Desk:
             try:
                 if kind == "validate":
                     with b.core.db.writing() as db:
-                        value["runId"] = log54.save(db, value, "history")
+                        value["runId"] = run_history.save(db, value, "history")
                     value.pop("_blob", None)
                 if kind == "learn":
-                    b.core.db.run(learning57.save, value)
+                    b.core.db.run(walk_forward.save, value)
                 self.results[kind] = Result(value)
             except Exception as exc:
                 self.issues[kind] = f"结果未保存 · {str(exc)[:180]}"

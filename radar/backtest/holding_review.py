@@ -1,7 +1,7 @@
 """Observations during a held position. This module never issues an order."""
 
 from radar.base import price_rules
-from radar.market import execution as execution16
+from radar.market import execution
 
 
 def _point(p, q):
@@ -50,7 +50,7 @@ def observe(s, quotes, phase):
                 and q["price"] <= q["limitDown"]
             ):
                 continue
-            result = execution16.match_tick(q, sell_qty=p["qty"], costs=s["config"]["costs"])
+            result = execution.match_tick(q, sell_qty=p["qty"], costs=s["config"]["costs"])
             if not result["ok"]:
                 continue
             after = round(result["cashFlow"] * 100) - p["cost"]

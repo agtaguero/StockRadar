@@ -6,14 +6,11 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from radar.base import sessions as trading
-from radar.market import execution as execution16
-from radar.market import snapshots as market50
-from radar.research import price_tape as tape64
-from radar.research import replay as replay64
-from radar.research import selection as recommend50
+from radar.market import execution, snapshots
+from radar.research import price_tape, replay, selection
 
 CODE = "600000"
-COSTS = dict(execution16.DEFAULT_COSTS)
+COSTS = dict(execution.DEFAULT_COSTS)
 
 
 def dates(n=48, first="2024-01-02"):
@@ -43,7 +40,7 @@ def bar(day, price=10, **more):
 
 def tape(*values, events=None, suspect=(), code=CODE):
     days = dates(len(values))
-    series = tape64.Tape(code, days)
+    series = price_tape.Tape(code, days)
     for i, v in enumerate(values):
         if v == "停":
             series.halt(i)
@@ -56,12 +53,12 @@ def tape(*values, events=None, suspect=(), code=CODE):
 
 
 def order(*values, costs=None, **kwargs):
-    return replay64.outcomes(tape(*values, **kwargs), 0, (1,), costs or COSTS)[1]
+    return replay.outcomes(tape(*values, **kwargs), 0, (1,), costs or COSTS)[1]
 
 
 class Trades(TestCase):
     def test_fen_hand_computation_and_cash_for_an_unfilled_order(self):
-        with patch.object(execution16, "match", wraps=execution16.match) as execute:
+        with patch.object(execution, "match", wraps=execution.match) as execute:
             done = order(10, 10, 10.5)
         self.assertEqual([c.args[1] for c in execute.call_args_list], ["buy", "sell"])
         # 1,900 shares, pay 19,019 + 5.19, receive 19,931 - 15.17, unused cash uninvested.
@@ -117,23 +114,23 @@ class Trades(TestCase):
             self.assertEqual(r.state, "gap")
             self.assertIsNone(r.net)
         series = tape(10, 10, 10, 10, None, 10, 10, 10)
-        items = replay64.outcomes(series, 0, (1, 3, 5), COSTS)
+        items = replay.outcomes(series, 0, (1, 3, 5), COSTS)
         self.assertEqual([row.state for row in items.values()], ["closed", "gap", "gap"])
         other = order(10, 10, 10.5, code="688001")
         self.assertEqual(other.qty, 1997)
         self.assertFalse(
-            execution16.match(
+            execution.match(
                 CODE, "sell", dates()[3], bar(dates()[3]), bar(dates()[1]), qty=100, available=100
             )["ok"]
         )
 
     def test_measured_turnover_gate(self):
-        historical = tape64.CALIBRATION
-        self.assertTrue(tape64.acceptable(historical))
+        historical = price_tape.CALIBRATION
+        self.assertTrue(price_tape.acceptable(historical))
         for bad in (dict(n=99), dict(median=2.01), dict(p95=5.01)):
-            self.assertFalse(tape64.acceptable(historical | bad))
-        self.assertEqual(tape64.estimate(bar("2023-01-03", 10, high=11, low=9, amount=0)), 800_000_000)
-        self.assertEqual(tape64.calibrate([bar("2022-01-04", 10)] * 102)["p95"], 0.0)
+            self.assertFalse(price_tape.acceptable(historical | bad))
+        self.assertEqual(price_tape.estimate(bar("2023-01-03", 10, high=11, low=9, amount=0)), 800_000_000)
+        self.assertEqual(price_tape.calibrate([bar("2022-01-04", 10)] * 102)["p95"], 0.0)
 
 
 def sample(book, code=CODE):
@@ -147,13 +144,13 @@ def sample(book, code=CODE):
 
 class Signals(TestCase):
     def test_only_frozen_rules_and_only_through_signal_day(self):
-        book = tape64.Book(dates())
+        book = price_tape.Book(dates())
         example = sample(book)
         with (
-            patch.object(recommend50, "universe", wraps=recommend50.universe) as u,
-            patch.object(recommend50, "select", wraps=recommend50.select) as s,
+            patch.object(selection, "universe", wraps=selection.universe) as u,
+            patch.object(selection, "select", wraps=selection.select) as s,
         ):
-            first = replay64.signals(book, 21, Event())
+            first = replay.signals(book, 21, Event())
         self.assertEqual((u.call_count, s.call_count), (1, 1))
         self.assertEqual(s.call_args.args[2:], ({}, {}))
         self.assertEqual(first.picks, {"short": [CODE], "swing": [CODE]})
@@ -161,13 +158,13 @@ class Signals(TestCase):
         for i in range(22, len(book.days)):
             example.put(i, bar(book.days[i], 5.0))
         example.prepare()
-        self.assertEqual(first, replay64.signals(book, 21, Event()))
+        self.assertEqual(first, replay.signals(book, 21, Event()))
         example.put(18, bar(book.days[18], 10.36, finalized=False))
         example.prepare()
-        self.assertFalse(replay64.signals(book, 21, Event()).picks["swing"])
+        self.assertFalse(replay.signals(book, 21, Event()).picks["swing"])
 
     def test_large_universe_bounds_temporary_scoring_without_changing_winners(self):
-        book = tape64.Book(dates())
+        book = price_tape.Book(dates())
         # Mixed ties and missing series across several batch boundaries. The
         # latest eligible code wins on price, identical grades resolve by code.
         for i in reversed(range(1180)):
@@ -175,9 +172,9 @@ class Signals(TestCase):
             price = round(10.7 + 0.02 * (i % 8), 2) if i < 1179 else 10.96
             line.put(21, bar(book.days[21], price, open=10.4, low=10.33, high=price + 0.01))
             if i % 6 == 2:
-                line.state[10] = tape64.INVALID
+                line.state[10] = price_tape.INVALID
             line.prepare()
-        choose = recommend50.select
+        choose = selection.select
         sizes = []
 
         def bounded(quotes, *args):
@@ -185,12 +182,12 @@ class Signals(TestCase):
             return choose(quotes, *args)
 
         with (
-            patch.object(recommend50, "universe", wraps=recommend50.universe) as universe,
-            patch.object(recommend50, "select", side_effect=bounded),
+            patch.object(selection, "universe", wraps=selection.universe) as universe,
+            patch.object(selection, "select", side_effect=bounded),
         ):
-            result = replay64.signals(book, 21, Event())
-        eligible, _ = recommend50.universe(*universe.call_args.args)
-        reference = choose(eligible, {c: replay64._series(book.stocks[c], 21) for c in eligible}, {}, {})
+            result = replay.signals(book, 21, Event())
+        eligible, _ = selection.universe(*universe.call_args.args)
+        reference = choose(eligible, {c: replay._series(book.stocks[c], 21) for c in eligible}, {}, {})
         self.assertEqual(result.eligible, sorted(eligible))
         self.assertEqual(len(eligible), 1180)
         for k in ("short", "swing"):
@@ -199,25 +196,25 @@ class Signals(TestCase):
         self.assertGreater(len(sizes), 2)
 
     def test_scope_board_flags_clock_and_cutoff(self):
-        book = tape64.Book(dates())
+        book = price_tape.Book(dates())
         a = sample(book)
         sample(book, "300001")
         sample(book, "688001")
-        sample(book, market50.INDEX)
+        sample(book, snapshots.INDEX)
         book.blocked.add(CODE)
-        self.assertFalse(replay64.signals(book, 21, Event()).eligible)
+        self.assertFalse(replay.signals(book, 21, Event()).eligible)
         book.blocked.clear()
         a.put(21, bar(book.days[21], 10.7, amount=0))
         a.prepare()
-        self.assertEqual(replay64.signals(book, 21, Event()).estimated, 1)
-        book.calibration = dict(tape64.CALIBRATION, n=1)
-        self.assertFalse(replay64.signals(book, 21, Event()).eligible)
-        book.calibration = dict(tape64.CALIBRATION, through=book.days[22])
-        self.assertFalse(replay64.signals(book, 21, Event()).eligible)
+        self.assertEqual(replay.signals(book, 21, Event()).estimated, 1)
+        book.calibration = dict(price_tape.CALIBRATION, n=1)
+        self.assertFalse(replay.signals(book, 21, Event()).eligible)
+        book.calibration = dict(price_tape.CALIBRATION, through=book.days[22])
+        self.assertFalse(replay.signals(book, 21, Event()).eligible)
         a.put(21, bar(book.days[21], 10.7, name="*ST 样本"))
         a.prepare()
-        self.assertFalse(replay64.signals(book, 21, Event()).eligible)
+        self.assertFalse(replay.signals(book, 21, Event()).eligible)
         stop = Event()
         stop.set()
         with self.assertRaises(InterruptedError):
-            replay64.signals(book, 21, stop)
+            replay.signals(book, 21, stop)

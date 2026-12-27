@@ -15,9 +15,8 @@ from tempfile import TemporaryDirectory
 
 from radar.base import channels as ch
 from radar.base import database as sql
-from radar.base import host as host45
+from radar.base import host, timing
 from radar.base import key_envelope as vault
-from radar.base import timing
 
 MAGIC = b"SR41B01\0"
 HEADER = struct.Struct(f">8s4s32s{vault.BOX_SIZE}s32sQ")
@@ -100,14 +99,14 @@ def _package(path, mode, source, who):
             f.write(mac.digest())
             f.flush()
             os.fsync(f.fileno())
-        host45.publish(out, path)
+        host.publish(out, path)
     return path
 
 
 def unpack(home, mode, path, password, output):
     private, _ = _types()
     source = _path(home, path)
-    with host45.reader(source) as f:
+    with host.reader(source) as f:
         statinfo = os.fstat(f.fileno())
         if not stat.S_ISREG(statinfo.st_mode):
             raise ValueError(INVALID)
@@ -144,7 +143,7 @@ def directory(home, path, password):
     ):
         raise ValueError("请使用应用目录以外的独立备份目录")
     folder = folder.resolve(strict=True)
-    host45.owned(folder, directory=True)
+    host.owned(folder, directory=True)
     if not os.access(folder, os.W_OK | os.X_OK):
         raise ValueError("当前目录不可写")
     record = dict(folder=str(folder), **recipient(password))
@@ -170,7 +169,7 @@ def mirror(home, mode, source):
         folder = Path(who["folder"])
         if folder.resolve(strict=True) != folder or not folder.is_absolute():
             raise ValueError
-        host45.owned(folder, directory=True)
+        host.owned(folder, directory=True)
         name = "观潮-" + source.stem + ".srb"
         out = _path(home, folder / name)
         # Reuse a previous success only for this exact local snapshot.

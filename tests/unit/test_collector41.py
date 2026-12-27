@@ -9,11 +9,9 @@ from unittest.mock import Mock, patch
 
 from radar.app import core
 from radar.base import channels as ch
-from radar.market import flow_reports as flowfeeds28
-from radar.market import refresh_schedule as schedule31
-from radar.market import watchlist_refresh as refresh30
+from radar.market import flow_reports, refresh_schedule, watchlist_refresh
 from radar.workers import collector as w
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import monitor_worker
 
 T = datetime(2026, 12, 11, 17)
 D = str(T.date())
@@ -171,17 +169,17 @@ class Collect(unittest.TestCase):
         )
 
     def test_schedule_exclusive(self):
-        schedule31.save(self.db, dict(schedule31.DEFAULT, enabled=True))
+        refresh_schedule.save(self.db, dict(refresh_schedule.DEFAULT, enabled=True))
         with self.assertRaisesRegex(ValueError, "自动更新"):
             self.desk.request("saveCollector41", dict(CFG, consent=True))
-        schedule31.save(self.db, schedule31.DEFAULT)
-        with patch.object(sentinel34, "start"):
+        refresh_schedule.save(self.db, refresh_schedule.DEFAULT)
+        with patch.object(monitor_worker, "start"):
             self.desk.request("saveCollector41", dict(CFG, consent=True))
         with self.assertRaisesRegex(ValueError, "后台积累"):
-            refresh30.Desk(self.b).request("saveSchedule31", dict(schedule31.DEFAULT, enabled=True))
+            watchlist_refresh.Desk(self.b).request("saveSchedule31", dict(refresh_schedule.DEFAULT, enabled=True))
         self.desk.detach(switch=True)
         self.assertFalse(w.current(self.home))
-        with patch.object(sentinel34, "start"):
+        with patch.object(monitor_worker, "start"):
             self.desk.attach()
         self.assertTrue(w.current(self.home))
         self.desk.detach()
@@ -241,7 +239,7 @@ class Collect(unittest.TestCase):
         writer = Mock()
 
         def enable_schedule(*args):
-            schedule31.save(self.db, dict(schedule31.DEFAULT, enabled=True))
+            refresh_schedule.save(self.db, dict(refresh_schedule.DEFAULT, enabled=True))
             return []
 
         self.assertFalse(self.work(item, enable_schedule, writer=writer))
@@ -250,7 +248,7 @@ class Collect(unittest.TestCase):
 
     def test_actual_write_path(self):
         self.prepare()
-        stock = flowfeeds28.record("stock", C, "临时证券", D, [1, 0, 0], "临时来源")
+        stock = flow_reports.record("stock", C, "临时证券", D, [1, 0, 0], "临时来源")
         bar = dict(date=D, close=9.8, open=10, high=10.2, low=9.8, volume=10000, amount=100000)
         quote = dict(
             code=C, name="临时证券", price=9.8, prev=10, time=D + " 15:00:00", source="临时来源", **bar
@@ -271,7 +269,7 @@ class Collect(unittest.TestCase):
 
     def test_real_child_reentry_no_targets(self):
         ch.write(self.cfg, CFG)
-        child = sentinel34.start(self.home, lock=w.LOCK, command_name="--archive")
+        child = monitor_worker.start(self.home, lock=w.LOCK, command_name="--archive")
         try:
             timeout = time.monotonic() + 9
             while time.monotonic() < timeout and not ch.read(self.home / w.HEART).get("beat"):
@@ -279,7 +277,7 @@ class Collect(unittest.TestCase):
                     break
                 time.sleep(0.05)
             self.assertTrue(w.running(self.home))
-            self.assertIsNone(sentinel34.start(self.home, lock=w.LOCK, command_name="--archive"))
+            self.assertIsNone(monitor_worker.start(self.home, lock=w.LOCK, command_name="--archive"))
             self.assertTrue(ch.read(self.home / w.HEART)["beat"])
         finally:
             ch.write(self.cfg, w.DEFAULT)

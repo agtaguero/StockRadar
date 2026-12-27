@@ -20,11 +20,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtCore import QObject
 
 from radar.app import deb_install as deb
-from radar.app import diagnostics as safety41
-from radar.app import native_dialogs as native41
-from radar.app import releases as update46
-from radar.app import update_controller as updater46
-from radar.base import channels as channels34
+from radar.app import diagnostics, native_dialogs, releases, update_controller
+from radar.base import channels
 from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture
 
@@ -140,12 +137,12 @@ class LinuxInstall(unittest.TestCase):
     def test_reopen_banner_requires_current_signed_manifest_and_is_consumed_once(self):
         win = QObject()
         for manifest, expected in (("", False), ("{}", False), (self.signed()[2], True)):
-            channels34.write(self.folder / update46.PREFS, {"manifest": manifest})
+            channels.write(self.folder / releases.PREFS, {"manifest": manifest})
             with (
                 patch.dict(os.environ, STOCKRADAR_UPDATED_TO=VERSION),
-                patch.object(safety41, "VERSION", VERSION),
+                patch.object(diagnostics, "VERSION", VERSION),
             ):
-                updater = updater46.Updater(win, self.folder)
+                updater = update_controller.Updater(win, self.folder)
                 self.assertNotIn("STOCKRADAR_UPDATED_TO", os.environ)
                 self.assertEqual(updater.request({"action": "status"})["installed"], expected)
                 self.assertFalse(updater.request({"action": "status"})["installed"])
@@ -154,14 +151,14 @@ class LinuxInstall(unittest.TestCase):
         win = QObject()
         win.bridge = Mock(ready=True, sensitive=False)
         win.guard = Mock(locked=False)
-        updater = updater46.Updater(win, self.folder)
+        updater = update_controller.Updater(win, self.folder)
         win.updater = updater
         updater.preferred = 0
         updater.index = 0
         raw = self.signed()[2]
         updater.save(manifest=raw)
-        updater.doc = update46.read_manifest(raw, False)
-        path, _, _ = update46.destination(self.folder, raw, False, 0, create=True)
+        updater.doc = releases.read_manifest(raw, False)
+        path, _, _ = releases.destination(self.folder, raw, False, 0, create=True)
         path.write_bytes(b"bad")
         calls = []
         with (
@@ -169,7 +166,7 @@ class LinuxInstall(unittest.TestCase):
                 updater, "launch", side_effect=lambda phase, action: calls.append((phase, action))
             ),
             patch.object(deb, "authorize") as auth,
-            patch.object(update46, "stream") as stream,
+            patch.object(releases, "stream") as stream,
         ):
             updater.request({"action": "status"})
             self.assertEqual(calls, [])
@@ -183,7 +180,7 @@ class LinuxInstall(unittest.TestCase):
             updater.phase = "ready"
             updater.index = 1
             with self.assertRaisesRegex(ValueError, "免安装版"):
-                native41.install_update(SimpleNamespace(window=win))
+                native_dialogs.install_update(SimpleNamespace(window=win))
             stream.assert_not_called()
             auth.assert_not_called()
 
@@ -347,11 +344,11 @@ class LinuxInstall(unittest.TestCase):
             with (
                 self.subTest(status=status),
                 patch.object(deb, "wait_for_gdebi", return_value=status),
-                patch.object(native41.QMessageBox, "information") as message,
-                patch.object(native41.QMessageBox, "warning") as warning,
+                patch.object(native_dialogs.QMessageBox, "information") as message,
+                patch.object(native_dialogs.QMessageBox, "warning") as warning,
                 patch.object(deb, "restart") as restart,
             ):
-                native41.finish_gdebi(Mock(), Mock())
+                native_dialogs.finish_gdebi(Mock(), Mock())
                 self.assertEqual(warning.called, status in (1, None))
                 self.assertEqual(message.called, status == 127)
                 if status == 127:
@@ -428,21 +425,21 @@ class LinuxInstall(unittest.TestCase):
         b.window.updater.index = 0
         b.window.updater.ready.return_value = self.path, VERSION, {}
         b.window.continuity.desk.auth = False
-        with patch.object(native41, "confirm") as confirm:
+        with patch.object(native_dialogs, "confirm") as confirm:
             with self.assertRaisesRegex(ValueError, "任务"):
-                native41.install_update(b)
+                native_dialogs.install_update(b)
             b.jobs = {}
             b.services.has_writer.return_value = True
             with self.assertRaisesRegex(ValueError, "任务"):
-                native41.install_update(b)
+                native_dialogs.install_update(b)
             b.services.has_writer.return_value = False
-            with patch.object(native41.sentinel34, "running", return_value=True):
+            with patch.object(native_dialogs.monitor_worker, "running", return_value=True):
                 with self.assertRaisesRegex(ValueError, "监测"):
-                    native41.install_update(b)
+                    native_dialogs.install_update(b)
             b.window.continuity.desk.auth = True
-            with patch.object(native41, "_quiescent"):
+            with patch.object(native_dialogs, "_quiescent"):
                 with self.assertRaisesRegex(ValueError, "云端"):
-                    native41.install_update(b)
+                    native_dialogs.install_update(b)
             confirm.assert_not_called()
 
     def test_failed_installation_or_incomplete_shutdown_never_restarts(self):
@@ -451,13 +448,13 @@ class LinuxInstall(unittest.TestCase):
         with (
             patch.object(deb, "abort") as abort,
             patch.object(deb, "restart") as restart,
-            patch.object(native41, "progress", side_effect=ValueError("failed")),
-            patch.object(native41.QMessageBox, "warning") as warning,
+            patch.object(native_dialogs, "progress", side_effect=ValueError("failed")),
+            patch.object(native_dialogs.QMessageBox, "warning") as warning,
         ):
-            self.assertEqual(native41.finish_install(updater, lock), 1)
+            self.assertEqual(native_dialogs.finish_install(updater, lock), 1)
             abort.assert_called_once_with(updater.pending_install)
             updater.install_ready = True
-            self.assertEqual(native41.finish_install(updater, lock), 1)
+            self.assertEqual(native_dialogs.finish_install(updater, lock), 1)
             warning.assert_called_once()
             lock.unlock.assert_not_called()
             restart.assert_not_called()

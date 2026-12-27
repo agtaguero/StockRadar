@@ -3,7 +3,7 @@
 from datetime import datetime
 from math import fsum
 
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 from radar.research import screen_inputs
 
 RULE = (
@@ -24,7 +24,7 @@ def freeze(session, packet, decision, t):
         if (
             r["code"] in held
             or when.date() != t.date()
-            or session47.window(when) != "live"
+            or five_sessions.window(when) != "live"
             or not session["since"] <= r["at"] <= packet["now"]
             or not 0 <= (t - when).total_seconds() <= screen_inputs.STALE_SECONDS
         ):

@@ -5,9 +5,7 @@ from itertools import chain
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import feed_policy as sources17
-from radar.market import snapshots as market50
+from radar.market import demo, feed_policy, snapshots
 
 _CENT = Decimal("0.01")
 _TIMELY = {timing.LIVE, timing.NOON, timing.PREVIOUS, timing.CLOSED, timing.DEMO}
@@ -45,7 +43,7 @@ def _status(q, t, mode, conflicts, labels):
         return "报价冲突"
     if q.get("suspended"):
         return "停牌待核对"
-    if not market50.valid(q) or q.get("adjusted"):
+    if not snapshots.valid(q) or q.get("adjusted"):
         return "报价待核对"
     quality = _quality(q, t, mode, labels)
     if quality not in _TIMELY:
@@ -54,7 +52,7 @@ def _status(q, t, mode, conflicts, labels):
         return "" if q.get("source") == demo.SOURCE else "来源待核对"
     if q.get("source") == "本地 CSV" and quality in (timing.CLOSED, timing.PREVIOUS):
         return ""
-    if q.get("source") not in sources17.NAMES:
+    if q.get("source") not in feed_policy.NAMES:
         return "来源待核对"
     return ""
 

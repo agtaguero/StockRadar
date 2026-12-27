@@ -5,10 +5,9 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar.app import deb_install as deb603
-from radar.app import native_dialogs as native41
+from radar.app import deb_install, native_dialogs
 from radar.app import releases as update
-from radar.base import host as host45
+from radar.base import host
 from radar.base import release_signature as sig
 from tests.support.desktop_kit import run
 from tests.unit.test_update46 import fixture
@@ -23,7 +22,7 @@ def stream(route, stop, size=None):
     requests.append(route.name)
     if size is None:
         route.version = "9.0.8"
-        yield [fixture(key, body, host45.WINDOWS).encode()]
+        yield [fixture(key, body, host.WINDOWS).encode()]
         return
 
     def blocks():
@@ -42,10 +41,10 @@ def schedule(win):
 
 with (
     patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
-    patch.object(deb603, "supported", return_value=True),
-    patch.object(deb603, "authorize", side_effect=deb603.InstallationError(deb603.MESSAGES[126])) as auth,
+    patch.object(deb_install, "supported", return_value=True),
+    patch.object(deb_install, "authorize", side_effect=deb_install.InstallationError(deb_install.MESSAGES[126])) as auth,
     patch.object(update, "stream", side_effect=stream),
-    patch.object(native41, "confirm", side_effect=[native41.Cancel, None, native41.Cancel]) as confirm,
+    patch.object(native_dialogs, "confirm", side_effect=[native_dialogs.Cancel, None, native_dialogs.Cancel]) as confirm,
 ):
     run(
         "update46",
@@ -114,6 +113,6 @@ await until(()=>!dialog());
 """,
         configure=schedule,
     )
-    assert confirm.call_count == (1 if host45.WINDOWS else 3)
-    assert auth.call_count == (0 if host45.WINDOWS else 1)
-    assert requests.count(update.CHANNELS[host45.WINDOWS]) == 3, requests
+    assert confirm.call_count == (1 if host.WINDOWS else 3)
+    assert auth.call_count == (0 if host.WINDOWS else 1)
+    assert requests.count(update.CHANNELS[host.WINDOWS]) == 3, requests

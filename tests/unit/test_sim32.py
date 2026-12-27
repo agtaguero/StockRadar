@@ -8,22 +8,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import historical_universe as replay32
-from radar.backtest import historical_universe_engine as sim32
-from radar.market import bar_versions as bars32
-from radar.market import capital_flows as funds28
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import statements as statements28
-from radar.market import universe_versions as pool32
-from radar.strategy import formulas as formula26
+from radar.backtest import historical_universe, historical_universe_engine
+from radar.market import (
+    bar_versions,
+    capital_flows,
+    demo,
+    execution,
+    flow_reports,
+    fundamentals,
+    statements,
+    universe_versions,
+)
+from radar.strategy import formulas
 
 A, B = "000001", "000063"
 INDEX = "sh000300"
 DAYS = [f"2025-04-{d:02d}" for d in (8, 9, 10, 11, 14, 15, 16, 17, 18, 21)]
-ZERO = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+ZERO = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 
 
 def _rule(metric="close", **kwargs):
@@ -66,12 +67,12 @@ class Simulation(unittest.TestCase):
 
     def flow(self, i, code=A, value=100, seen=None):
         day = DAYS[i]
-        row = flowfeeds28.record("stock", code, "示例", day, [value, 0, 0], "临时资金")
+        row = flow_reports.record("stock", code, "示例", day, [value, 0, 0], "临时资金")
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:30:00")):
-            funds28._save(self.db, [row], False)
+            capital_flows._save(self.db, [row], False)
 
     def save_pool(self, i, stamp="17:00:00"):
-        self.assertTrue(pool32.capture(self.c, datetime.fromisoformat(DAYS[i] + " " + stamp)))
+        self.assertTrue(universe_versions.capture(self.c, datetime.fromisoformat(DAYS[i] + " " + stamp)))
 
     def params(self, **kwargs):
         p = dict(
@@ -84,17 +85,17 @@ class Simulation(unittest.TestCase):
             strategy=_rule(),
             extra=[dict(metric="main", op=">", value=0)],
         )
-        return replay32.prepare(self.c, {**p, **kwargs})
+        return historical_universe.prepare(self.c, {**p, **kwargs})
 
     def compute(self, **kwargs):
-        return sim32.compute(self.path, self.params(**kwargs))
+        return historical_universe_engine.compute(self.path, self.params(**kwargs))
 
     def test_demo_corrected_signal_and_same_second_index(self):
         self.c.switch("demo")
         before = list(demo.history("600519"))
-        default = replay32.options(self.c, {})["defaults"]
-        p = replay32.prepare(self.c, default)
-        result = sim32.compute(self.c.home / "demo.sqlite3", p)
+        default = historical_universe.options(self.c, {})["defaults"]
+        p = historical_universe.prepare(self.c, default)
+        result = historical_universe_engine.compute(self.c.home / "demo.sqlite3", p)
         summary = result["summary"]
         self.assertEqual(summary["dayCount"], 120)
         self.assertEqual(summary["total"], 120 * summary["stockCount"])
@@ -335,17 +336,17 @@ class Simulation(unittest.TestCase):
             with patch("radar.base.timing.now", return_value=datetime.fromisoformat(b["date"] + " 16:00:00")):
                 self.store.save_bars(A, [b])
         for day in days:
-            pool32.capture(self.c, datetime.fromisoformat(day + " 17:00:00"))
+            universe_versions.capture(self.c, datetime.fromisoformat(day + " 17:00:00"))
         previous = bars[-10]
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(days[3] + " 16:10:00")):
             self.store.save_bars(A, [dict(previous, close=previous["low"])])
-        history = bars32.versions(self.db, "live", A, days[-1])
-        for rule in formula26.TEMPLATES[:2]:
+        history = bar_versions.versions(self.db, "live", A, days[-1])
+        for rule in formulas.TEMPLATES[:2]:
             result = self.compute(start=days[0], end=days[-1], strategy=rule)
             for row in result["rows"]:
-                values = [r["bar"] for r in bars32.as_of(history, row["day"]).values()]
+                values = [r["bar"] for r in bar_versions.as_of(history, row["day"]).values()]
                 for side, key in (("buy", "technical"), ("sell", "sellTechnical")):
-                    expected = formula26.evaluate(rule, values, row["day"], side)
+                    expected = formulas.evaluate(rule, values, row["day"], side)
                     self.assertEqual(row[key], expected["matched"] if expected["available"] else None)
 
     def test_latest_price_does_not_unlock_late_funds_or_disclosure(self):
@@ -355,11 +356,11 @@ class Simulation(unittest.TestCase):
             self.flow(i, seen=DAYS[3] + " 20:00:00" if i == 1 else None)
             self.save_pool(i)
         seen = DAYS[0] + " 18:30:00"
-        row = statements28._record(
+        row = statements._record(
             "report", A, "示例", "2025-03-31", DAYS[0], "临时财报", seen, dict(roe=9)
         )
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen)):
-            finance28._save(self.db, [row])
+            fundamentals._save(self.db, [row])
         self.bar(0, 11, seen=DAYS[3] + " 19:00:00")
         result = self.compute(extra=[dict(metric=k, op=">", value=0) for k in ("main", "roe")])
         self.assertIn("财报", _sample(result, 0)["reason"])
@@ -379,10 +380,10 @@ class Simulation(unittest.TestCase):
         for stage in ("核对股票池", "读取日线", "核对资金", "重放历史", "模拟成交"):
             token = threading.Event()
             with self.assertRaises(InterruptedError):
-                sim32.compute(self.path, p, token, lambda msg: token.set() if stage in msg else None)
-        with patch.object(sim32, "_MAX_ROWS", 2), self.assertRaisesRegex(ValueError, "3 万"):
+                historical_universe_engine.compute(self.path, p, token, lambda msg: token.set() if stage in msg else None)
+        with patch.object(historical_universe_engine, "_MAX_ROWS", 2), self.assertRaisesRegex(ValueError, "3 万"):
             self.compute()
-        with patch.object(sim32, "_MAX_VERSIONS", 2), self.assertRaisesRegex(ValueError, "40 万"):
+        with patch.object(historical_universe_engine, "_MAX_VERSIONS", 2), self.assertRaisesRegex(ValueError, "40 万"):
             self.compute()
         with self.db:
             self.db.executemany(

@@ -12,16 +12,18 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 from urllib.parse import unquote_plus
 
-from radar.app import data_hub as service17
+from radar.app import data_hub
 from radar.app.core import Core
 from radar.base import timing
-from radar.market import capital_flows as funds28
-from radar.market import feed_policy as sources17
-from radar.market import flow_reports as flowfeeds28
-from radar.market import minute_archive as archive25
+from radar.market import (
+    capital_flows,
+    feed_policy,
+    flow_reports,
+    minute_archive,
+    statements,
+    watchlist_refresh,
+)
 from radar.market import quotes as feeds
-from radar.market import statements as statements28
-from radar.market import watchlist_refresh as refresh30
 
 CODE = "600519"
 DAYS = [f"2026-03-{i}" for i in range(23, 28)]
@@ -55,7 +57,7 @@ def bar(day, **changes):
 
 
 def finance(kind, code=CODE):
-    return statements28._record(
+    return statements._record(
         kind,
         code,
         "样例",
@@ -63,7 +65,7 @@ def finance(kind, code=CODE):
         None if kind == "value" else "2025-10-24 18:06:00",
         "东方财富",
         timing.now().isoformat(" "),
-        {k: 2 for k in statements28.FIELDS[kind] if k != "industry"},
+        {k: 2 for k in statements.FIELDS[kind] if k != "industry"},
     )
 
 
@@ -74,7 +76,7 @@ def sample(code, kind, target, token):
         return [bar(day) for day in DAYS]
     if kind == "stock":
         return [
-            flowfeeds28.record(kind, code, "样例", day, [30, 20, 10], "东方财富")
+            flow_reports.record(kind, code, "样例", day, [30, 20, 10], "东方财富")
             for day in DAYS
             if day <= target
         ]
@@ -104,7 +106,7 @@ class Refresh30(TestCase):
             services=SimpleNamespace(thread_map={}),
         )
         self.bridge.hub.run.side_effect = self.submit
-        self.desk = refresh30.Desk(self.bridge)
+        self.desk = watchlist_refresh.Desk(self.bridge)
 
     def replace(self, key, value):
         p = patch(key, value)
@@ -119,14 +121,14 @@ class Refresh30(TestCase):
         self.work = work
 
     def send(self, kind, arg):
-        self.desk.receive(refresh30.JOB, kind, arg, self.token)
+        self.desk.receive(watchlist_refresh.JOB, kind, arg, self.token)
 
     def page(self, **args):
         return self.desk.request("quality30", args)
 
     def collect(self, fetch=sample, op="refresh30", **args):
         self.desk.request(op, args)
-        with patch.object(refresh30, "_fetch", side_effect=fetch):
+        with patch.object(watchlist_refresh, "_fetch", side_effect=fetch):
             self.work(self.token, self.send)
         self.send("done", None)
         return self.page()["run"]
@@ -284,9 +286,9 @@ class Refresh30(TestCase):
         items = zip(("quote", "bars", "stock", "report"), ("stale", "suspended", "ok", "partial"))
         row = dict(code=CODE, items=[dict(kind=k, status=v) for k, v in items])
         view = dict(scope="watch", target=DAY, reportTarget="2025-09-30", rows=[row])
-        tasks, key = refresh30._repair_plan(view)
+        tasks, key = watchlist_refresh._repair_plan(view)
         self.assertEqual(tasks, [(CODE, "quote"), (CODE, "report")])
-        self.assertNotEqual(key, refresh30._repair_plan(view | dict(target="2026-03-30"))[1])
+        self.assertNotEqual(key, watchlist_refresh._repair_plan(view | dict(target="2026-03-30"))[1])
 
     def test_public_queries_real_parsers_owner_thread_and_archives(self):
         self.core.db.watch(CODE, "重点关注", "本地样例备注")
@@ -321,7 +323,7 @@ class Refresh30(TestCase):
                 row.update(
                     REPORT_DATE="2025-09-30",
                     CURRENCY="CNY",
-                    **{n: 1 for _, n in statements28.FIELDS["report"].values()},
+                    **{n: 1 for _, n in statements.FIELDS["report"].values()},
                 )
                 result = [
                     dict(row, NOTICE_DATE="2025-10-24 18:06:00", ROEJQ=12.0),
@@ -333,12 +335,12 @@ class Refresh30(TestCase):
 
         queue = Queue()
         self.bridge.received = SimpleNamespace(emit=queue.put)
-        self.bridge.hub = service17.Hub(self.bridge, [])
+        self.bridge.hub = data_hub.Hub(self.bridge, [])
         with (
             patch.object(feeds, "get_text", side_effect=provider),
             patch.object(feeds, "providers", return_value=(0,)),
-            patch.object(sources17, "_paused", {}),
-            patch.object(sources17, "_health", {}),
+            patch.object(feed_policy, "_paused", {}),
+            patch.object(feed_policy, "_health", {}),
         ):
             self.desk.request("refresh30", {})
             self.assertTrue(self.page()["busy"])
@@ -436,7 +438,7 @@ class Refresh30(TestCase):
         self.assertTrue(self.token.is_set())
         self.assertEqual(self.page()["run"]["skipped"], 5)
         self.assertEqual(self.page()["run"]["state"], "stopped")
-        self.assertFalse(funds28.batch(self.core, [CODE]))
+        self.assertFalse(capital_flows.batch(self.core, [CODE]))
 
     def test_recheck_blacklist_before_request_and_commit(self):
         self.core.db.watch(CODE, "自选")
@@ -464,7 +466,7 @@ class Refresh30(TestCase):
         self.assertEqual(self.core.bars(CODE)[-1]["date"], DAYS[-2])
         self.assertEqual(run["items"][1]["status"], "missing")
         self.clock.return_value = NOW
-        archive25.change_state(self.core, dict(code=CODE, day=DAY, kind="停牌", source="样例"))
+        minute_archive.change_state(self.core, dict(code=CODE, day=DAY, kind="停牌", source="样例"))
         run = self.collect()
         self.assertIn("停牌", run["items"][1]["reason"])
         self.assertEqual(self.core.bars(CODE)[-1]["date"], DAYS[-2])
@@ -472,8 +474,8 @@ class Refresh30(TestCase):
     def test_today_requires_closing_tick_and_respects_imports(self):
         self.core.db.watch(CODE, "自选")
         self.clock.return_value = datetime(2026, 3, 27, 16)
-        manual = flowfeeds28.record("stock", CODE, "样例", DAY, [1, 1, 0], "CSV · 样例")
-        funds28._save(self.db, [manual], True)
+        manual = flow_reports.record("stock", CODE, "样例", DAY, [1, 1, 0], "CSV · 样例")
+        capital_flows._save(self.db, [manual], True)
 
         def stale(code, kind, target, token):
             if kind == "quote":
@@ -483,7 +485,7 @@ class Refresh30(TestCase):
         first = self.collect(stale)
         self.assertEqual([i["status"] for i in first["items"][:2]], ["missing", "missing"])
         self.assertEqual(self.core.bars(CODE)[-1]["date"], DAYS[-2])
-        self.assertEqual(funds28.batch(self.core, [CODE])[CODE]["main"], 1)
+        self.assertEqual(capital_flows.batch(self.core, [CODE])[CODE]["main"], 1)
         second = self.collect(
             lambda *args: [bar(DAY, close=9.5)] if args[1] == "bars" else sample(*args)
         )
@@ -539,8 +541,8 @@ class Refresh30(TestCase):
             return sample(code, kind, target, token)
 
         with (
-            patch.object(refresh30, "_fetch", side_effect=fail) as fetch,
-            patch.object(refresh30, "INTERVAL", 0.65),
+            patch.object(watchlist_refresh, "_fetch", side_effect=fail) as fetch,
+            patch.object(watchlist_refresh, "INTERVAL", 0.65),
             patch.object(self.token, "wait", return_value=False) as wait,
         ):
             self.work(self.token, self.send)

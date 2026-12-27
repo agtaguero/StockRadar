@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from unicodedata import normalize
 
-from radar.base import database as sqlite3
+from radar.base import database
 from radar.base.quote_fields import tick_bar
 from radar.base.sessions import is_session, previous_session
 from radar.base.symbols import STOCK
@@ -95,15 +95,15 @@ def summary(path) -> dict:
         path = Path(path).resolve()
         if not path.exists() or not path.stat().st_size:
             return _empty()
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-            db.row_factory = sqlite3.Row
+        with closing(database.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = database.Row
             db.execute("BEGIN")
             info = _summary(db)
         with _LOCK:
             if info["status"] == "running" and path not in _ACTIVE:
                 info.update(status="paused", stage="已暂停", message="上次扫描中断，可继续扫描")
         return info
-    except (OSError, sqlite3.Error, TypeError, ValueError) as exc:
+    except (OSError, database.Error, TypeError, ValueError) as exc:
         return _empty("error", "清单读取失败", str(exc))
 
 
@@ -113,9 +113,9 @@ def completed_codes(path) -> set[str]:
         path = Path(path).resolve()
         if not path.exists():
             return set()
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        with closing(database.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
             return {r[0] for r in db.execute("SELECT code FROM scan_items WHERE state='scored'")}
-    except (OSError, sqlite3.Error):
+    except (OSError, database.Error):
         return set()
 
 
@@ -123,7 +123,7 @@ def universe(path) -> dict[str, str]:
     """只读本轮完整清单中全部股票的处理状态，缺少或尚未列全时返回空字典。"""
     try:
         uri = Path(path).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as db:
+        with closing(database.connect(uri, uri=True)) as db:
             return dict(
                 db.execute(
                     """SELECT code,state FROM scan_items
@@ -131,7 +131,7 @@ def universe(path) -> dict[str, str]:
                    ORDER BY code"""
                 )
             )
-    except (OSError, sqlite3.Error):
+    except (OSError, database.Error):
         return {}
 
 
@@ -440,8 +440,8 @@ def run(
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         path.touch(mode=0o600, exist_ok=True)
-        with closing(sqlite3.connect(path)) as db:
-            db.row_factory = sqlite3.Row
+        with closing(database.connect(path)) as db:
+            db.row_factory = database.Row
             db.executescript(_SCHEMA)
             scan = _Scan(db, cancel, progress, simulate)
             try:
@@ -450,7 +450,7 @@ def run(
                 return scan.update("已暂停", "paused", str(exc) or "可继续上次扫描")
             except Exception as exc:
                 return scan.update("扫描失败", "error", str(exc) or "请稍后重试")
-    except (OSError, sqlite3.Error) as exc:
+    except (OSError, database.Error) as exc:
         return _empty("error", "清单写入失败", str(exc))
     finally:
         with _LOCK:

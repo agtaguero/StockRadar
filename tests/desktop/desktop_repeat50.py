@@ -4,11 +4,10 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import transport as transport29
+from radar.ai import audit, transport
 from radar.app import core, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_repeat50 import simulate
@@ -22,16 +21,16 @@ def prepare(path):
         c.switch("live")
         c.db.configure({"auto": False, "dailyBackup": False})
         db = c.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
-        audit50.setup(db)
+        data_center.write(db, "review50", dict(enabled=False, network=False))
+        audit.setup(db)
         cfg = dict(capital=123000, maxPct=40, requests=42, strictCoverage=1)
         for i in range(12):
             plan = simulate("2026-03-02", config=cfg, early=i > 0)
-            audit50.save(db, plan)
-        audit50.save(db, simulate("2026-03-09", config=cfg, wait=True))
-        audit50.save(db, simulate("2026-03-16", config=cfg))
-        audit50.save(db, simulate("2026-03-23", config=cfg, early=True))
-        audit50.save(db, simulate("2026-03-30", config=cfg))
+            audit.save(db, plan)
+        audit.save(db, simulate("2026-03-09", config=cfg, wait=True))
+        audit.save(db, simulate("2026-03-16", config=cfg))
+        audit.save(db, simulate("2026-03-23", config=cfg, early=True))
+        audit.save(db, simulate("2026-03-30", config=cfg))
     finally:
         c.db.close()
 
@@ -41,7 +40,7 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", return_value=NOW))
     network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     answer = stack.enter_context(
-        patch.object(transport29, "chat", side_effect=AssertionError("cloud call"))
+        patch.object(transport, "chat", side_effect=AssertionError("cloud call"))
     )
     run(
         "repeat50",

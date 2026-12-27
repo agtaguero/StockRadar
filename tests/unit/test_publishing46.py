@@ -15,8 +15,7 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar.app import diagnostics as safety41
-from radar.app import releases as update46
+from radar.app import diagnostics, releases
 from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture
 
@@ -153,24 +152,24 @@ class Publication(unittest.TestCase):
         # Once the release is cut, the changelog, build and download versions must agree.
         log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         version = re.search(r"(?m)^## (\d+\.\d+\.\d+) · ", log).group(1)
-        self.assertEqual(update46.CHANNELS, publish.ALIASES)
-        self.assertEqual(update46.RELEASES, f"https://github.com/{publish.REPO}/releases")
+        self.assertEqual(releases.CHANNELS, publish.ALIASES)
+        self.assertEqual(releases.RELEASES, f"https://github.com/{publish.REPO}/releases")
         page = (ROOT / "README.md").read_text(encoding="utf-8")
         if log.split("## ", 1)[1].startswith("开发中 · "):
-            self.assertIn(f"{safety41.VERSION} 开发版", page.splitlines()[0])
+            self.assertIn(f"{diagnostics.VERSION} 开发版", page.splitlines()[0])
             self.assertIn(f"当前正式版 {version}", page.splitlines()[0])
             self.assertGreater(
-                tuple(map(int, safety41.VERSION.split("."))), tuple(map(int, version.split(".")))
+                tuple(map(int, diagnostics.VERSION.split("."))), tuple(map(int, version.split(".")))
             )
         else:
-            self.assertEqual(version, safety41.VERSION)
+            self.assertEqual(version, diagnostics.VERSION)
             self.assertNotIn("开发版", page.splitlines()[0])
         self.assertEqual(set(re.findall(r"/releases/download/v([0-9.]+)/", page)), {version})
-        self.assertIn(update46.RELEASES + "/latest", page)
+        self.assertIn(releases.RELEASES + "/latest", page)
         self.assertNotIn("downloads-v", page)
         for windows in (False, True):
-            for name in update46.packages(version, windows):
-                self.assertIn(f"{update46.RELEASES}/download/v{version}/{name}", page)
+            for name in releases.packages(version, windows):
+                self.assertIn(f"{releases.RELEASES}/download/v{version}/{name}", page)
         for image in ("chart", "screener", "overview", "picker", "review", "ideas", "scorecard"):
             name = f"docs/images/{image}.png"
             self.assertIn(name, page)

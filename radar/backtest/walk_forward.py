@@ -9,14 +9,10 @@ import hashlib
 import json
 import statistics
 
-from radar.backtest import portfolio_book as book54
-from radar.backtest import ridge as learning47
-from radar.backtest import run_history as log54
+from radar.backtest import portfolio_book, ridge, run_history
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import execution as execution16
-from radar.strategy import factors as factors53
-from radar.strategy import versions as strategy54
+from radar.market import dataset, execution
+from radar.strategy import factors, versions
 
 VERSION = "5.7.0"
 BASE = ("ret20", "volatility", "amount")
@@ -54,7 +50,7 @@ def normalize(x):
     capital = x.get("capital", 100000)
     if type(capital) is not int or not 1000 <= capital <= 100000000:
         raise ValueError("初始虚拟资金应在一千至一亿元之间")
-    result.update(capital=capital, costs=execution16.validate_costs(x.get("costs")))
+    result.update(capital=capital, costs=execution.validate_costs(x.get("costs")))
     return result
 
 
@@ -89,7 +85,7 @@ def state(rows):
 def encode(rows, keys):
     eligible = {c: s.features for c, s in rows.items() if s.member and not s.reason}
     columns = [
-        factors53.ranks({c: f[k] for c, f in eligible.items() if factors53.valid_number(f.get(k))})
+        factors.ranks({c: f[k] for c, f in eligible.items() if factors.valid_number(f.get(k))})
         for k in keys
     ]
     per_code = {}
@@ -123,30 +119,30 @@ def future_label(c, days, j, rows, h, events):
         # the candidate roster on d0. Avoid rounding a gross label to net P&L.
         if pos in (0, h):
             try:
-                prior = book54.fen(before.bar["close"])
-                price = book54.fen(s.bar["open"])
-                if "prev" in s.bar and book54.fen(s.bar["prev"]) != prior:
+                prior = portfolio_book.fen(before.bar["close"])
+                price = portfolio_book.fen(s.bar["open"])
+                if "prev" in s.bar and portfolio_book.fen(s.bar["prev"]) != prior:
                     return
-                execution16._price(c, pos == h, price, prior, {"slippageBps": 0})
+                execution._price(c, pos == h, price, prior, {"slippageBps": 0})
             except (KeyError, ValueError):
                 return
             if not pos:
                 opening = s.bar["open"]
         before = s
-    return factors53.pct(before.bar["open"], opening)
+    return factors.pct(before.bar["open"], opening)
 
 
 def targets(data, rows, vectors, h, events, until):
     out = {}
     days = data.days
     for j, d in enumerate(days):
-        point52.check(data.token)
+        dataset.check(data.token)
         if j + h + 1 >= until:
             break
         samples = {}
         for i, c in enumerate(vectors[d]):
             if i % 256 == 0:
-                point52.check(data.token)
+                dataset.check(data.token)
             v = future_label(c, days, j, rows, h, events.get(c, {}))
             if v is not None:
                 samples[c] = v
@@ -175,8 +171,8 @@ def validate(beta, days, vectors, baseline, labels):
         truth = labels.get(d)
         if not truth:
             continue
-        score = {c: learning47._predict(beta, vectors[d][c]) for c in truth}
-        a, b = factors53.ranks(score), factors53.ranks(truth)
+        score = {c: ridge._predict(beta, vectors[d][c]) for c in truth}
+        a, b = factors.ranks(score), factors.ranks(truth)
         rho = _rho([a[c] for c in truth], [b[c] for c in truth])
         if rho is None:
             continue
@@ -220,12 +216,12 @@ def fold(days, first, stop, vectors, baseline, labels, params, token=None):
         return summary, None
     samples = []
     for d in available:
-        point52.check(token)
-        actual = factors53.ranks(labels[d])
+        dataset.check(token)
+        actual = factors.ranks(labels[d])
         # Deterministic date-specific subsampling bounds CPU, without preferring the best outcomes.
         keys = sorted(actual, key=lambda c: hashlib.sha256((d + c).encode()).digest())[:DAILY_LIMIT]
         samples.extend((d, days[days.index(d) + gap], vectors[d][c], actual[c] / 50 - 1) for c in keys)
-    beta = learning47._fit(samples)
+    beta = ridge._fit(samples)
     check = validate(beta, validation, vectors, baseline, labels)
     summary.update(training=len(samples), check=check, coefficients=[round(b, 8) for b in beta])
     if len(check) < CHECK_DAYS:
@@ -245,7 +241,7 @@ def fold(days, first, stop, vectors, baseline, labels, params, token=None):
 def select(style, base, vectors, beta, env, info):
     """Two transparent layers. First determine usable ML ranks, then the portfolio."""
     model = (
-        factors53.ranks({c: learning47._predict(beta, x) for c, x in vectors.items()}) if beta else {}
+        factors.ranks({c: ridge._predict(beta, x) for c, x in vectors.items()}) if beta else {}
     )
     reliable = bool(model) and len(model) >= MIN_PEERS and env["label"] != "资料不足"
     # A model covering too few tradable names cannot control the portfolio.
@@ -281,11 +277,11 @@ def orders(book, day, scores, limit, reason, rebalance):
     if rebalance and scores:
         for code in sorted(book.lots):
             if code not in selected:
-                pending.append(book54.order(code, "sell", "调仓日不再入围 · " + reason))
+                pending.append(portfolio_book.order(code, "sell", "调仓日不再入围 · " + reason))
         for i, code in enumerate(selected):
             if code not in book.lots:
                 pending.append(
-                    book54.order(code, "buy", f"{reason} · 第 {i + 1} · 相对分 {scores[code]:.2f}")
+                    portfolio_book.order(code, "buy", f"{reason} · 第 {i + 1} · 相对分 {scores[code]:.2f}")
                 )
     book.place(
         pending,
@@ -300,7 +296,7 @@ def _position_scores(day, row, keys, selected, vectors, base, env, betas, style,
     ordered = sorted(selected["rank"], key=lambda c: (-round(selected["rank"][c], 8), c))
     indices = {k: i + 1 for i, k in enumerate(ordered)}
     trial = (
-        factors53.ranks({c: learning47._predict(betas, v) for c, v in vectors.items()}) if betas else {}
+        factors.ranks({c: ridge._predict(betas, v) for c, v in vectors.items()}) if betas else {}
     )
     output = []
     for c, s in row.items():
@@ -369,23 +365,23 @@ def compute(data, params):
     if not data.codes:
         raise ValueError("没有可用的当时成员，请检查股票池和时段")
     keys = PRICE if p["pack"] == "price" else BROAD
-    events, _ = book54.events_for(data)
+    events, _ = portfolio_book.events_for(data)
     test = len(days) - p["holdout"]
     # Include only the requested slice and causal warm-up; no post-period reads.
     index = data.benchmark()
-    rows = dict(book54.stream(data, keys, events, materialize=True))
+    rows = dict(portfolio_book.stream(data, keys, events, materialize=True))
     vectors = {}
     baseline = {}
     counts = []
     evidence = hashlib.sha256()
     for count, (d, row) in enumerate(rows.items(), 1):
-        point52.check(data.token)
+        dataset.check(data.token)
         if count == 1 or count % 5 == 0:
             data.progress(f"计算同日百分位与样本摘要 · {count} / {len(rows)}")
         vectors[d], baseline[d] = encode(row, keys)
         counts.append(dict(day=d, eligible=len(baseline[d]), complete=len(vectors[d])))
         evidence.update(
-            strategy54.canonical(
+            versions.canonical(
                 [
                     d,
                     [
@@ -411,9 +407,9 @@ def compute(data, params):
         info, beta = fold(days, start, stop, vectors, baseline, labels, p, data.token)
         info["heldOut"] = start == test
         folds.append(info)
-        books = {k: book54.Book(spec, events) for k in ("base", "ridge", "adaptive")}
+        books = {k: portfolio_book.Book(spec, events) for k in ("base", "ridge", "adaptive")}
         for i in range(start, stop):
-            point52.check(data.token)
+            dataset.check(data.token)
             d = days[i]
             row = rows[d]
             env = state(row)
@@ -462,7 +458,7 @@ def compute(data, params):
         params=p,
         style=STYLES[p["style"]],
         pack=PACKS[p["pack"]],
-        fields={k: list(factors53.FIELDS[k]) for k in keys},
+        fields={k: list(factors.FIELDS[k]) for k in keys},
         keys=list(keys),
         fingerprint=evidence.hexdigest(),
         holdStart=days[test],
@@ -495,13 +491,13 @@ def restore(db, k):
     if type(k) is int:
         r = db.execute("SELECT body FROM runs57 WHERE id=?", (k,)).fetchone()
         if r:
-            return dict(log54.unpack(r[0]), runId=k)
+            return dict(run_history.unpack(r[0]), runId=k)
     raise ValueError("未找到这次滚动验证")
 
 
 def research(data, x):
     r = compute(data, x)
-    r["_blob"] = log54.pack(r)
+    r["_blob"] = run_history.pack(r)
     return r
 
 
@@ -524,7 +520,7 @@ def save(db, v):
             "INSERT INTO runs57(created,summary,body) VALUES(?,?,?)",
             (
                 timing.now().isoformat(" ", timespec="seconds"),
-                strategy54.canonical(summary),
+                versions.canonical(summary),
                 v.pop("_blob"),
             ),
         ).lastrowid
@@ -532,14 +528,14 @@ def save(db, v):
 
 
 def home(core):
-    d = point52.defaults(core)
+    d = dataset.defaults(core)
     p = d["form"]
-    p["start"] = max(d["bounds"][p["pool"]]["first"], point52.previous(p["end"], 54))
+    p["start"] = max(d["bounds"][p["pool"]]["first"], dataset.previous(p["end"], 54))
     p.update(pack="price", style="ridge", capital=100000, horizon=1, holdout=10, lookback=40)
     return dict(
         d,
         styles=STYLES,
         packs=PACKS,
-        costs=execution16.validate_costs(),
+        costs=execution.validate_costs(),
         recent=core.db.read(recent),
     )

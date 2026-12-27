@@ -9,15 +9,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.ai import anonymous_protocol as blind
-from radar.ai import historical_engine as trial55
+from radar.ai import historical_engine, providers
 from radar.ai import historical_trials as lab
-from radar.ai import providers as model29
 from radar.app import core
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import snapshots as market50
-from radar.strategy import formulas as formula26
-from radar.strategy import versions as strategy54
+from radar.market import dataset, snapshots
+from radar.strategy import formulas, versions
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 
 SECRET = "fixture-credential55"
@@ -49,10 +46,10 @@ def live(home, size=12, n=6):
             for x in range(1, 1000)
         )
         codes = codes[:size]
-    with db, patch.object(market50, "MIN_LIST", 1):
+    with db, patch.object(snapshots, "MIN_LIST", 1):
         for i, d in enumerate(DAYS[:n]):
             quotes = {}
-            for j, key in enumerate([*codes, market50.INDEX]):
+            for j, key in enumerate([*codes, snapshots.INDEX]):
                 prev = round(10 + ((j % 9) - 4) * (i - 1) / 100, 2)
                 price = round(10 + ((j % 9) - 4) * i / 100, 2)
                 quotes[key] = dict(
@@ -71,7 +68,7 @@ def live(home, size=12, n=6):
             frame = dict(
                 quotes=quotes, complete=True, phase=timing.CLOSED, observed=d + " 16:00:00", listed=size
             )
-            assert point52.capture(
+            assert dataset.capture(
                 db,
                 dict(day=d, names={k: quotes[k]["name"] for k in codes}, complete=True),
                 frame,
@@ -108,8 +105,8 @@ class Cases(unittest.TestCase):
         self.addCleanup(self.c.db.close)
         self.db = self.c.db.connection
         self.path = self.c.home / "live.sqlite3"
-        self.p = trial55.parameters(self.db, PARAMS)
-        self.world = trial55.prepare(self.path, "live", self.p, Event(), no)
+        self.p = historical_engine.parameters(self.db, PARAMS)
+        self.world = historical_engine.prepare(self.path, "live", self.p, Event(), no)
 
     def test_only_whitelisted_buckets_in_real_transport_payload(self):
         sent = []
@@ -135,10 +132,10 @@ class Cases(unittest.TestCase):
             sent.append(payload["messages"][1]["content"])
             return fake_response(address, secret, payload, token)
 
-        preview = trial55.preview(self.world, self.p)
+        preview = historical_engine.preview(self.world, self.p)
         with patch("radar.ai.transport.chat", side_effect=chat):
             report, blob = lab.run(
-                self.world, self.p, Event(), no, Event(), lab.Credential(PROFILE, model29._Limits())
+                self.world, self.p, Event(), no, Event(), lab.Credential(PROFILE, providers._Limits())
             )
         self.assertEqual(len(sent), 4)
         self.assertEqual(sent[0], preview["first"])
@@ -155,7 +152,7 @@ class Cases(unittest.TestCase):
         self.assertNotIn(SECRET, json.dumps(raw))
         self.assertEqual(lab.audit(raw, 0)["prompt"], sent[0])
         self.assertNotEqual(
-            self.world.ids.map, trial55.prepare(self.path, "live", self.p, Event(), no).ids.map
+            self.world.ids.map, historical_engine.prepare(self.path, "live", self.p, Event(), no).ids.map
         )
         self.assertTrue(all(o["signal"] < o["date"] for o in raw["ledger"]["orders"]))
 
@@ -163,7 +160,7 @@ class Cases(unittest.TestCase):
         from tests.support.planfixture662 import ACCESS, MODEL, REFRESH, Routes, connected, historical
 
         b = SimpleNamespace(core=self.c, jobs={})
-        models = model29.Desk(b)
+        models = providers.Desk(b)
         plan = models.access.plan = connected()
         profile = lab.Credential(
             dict(consent=True, provider="chatgpt", model=MODEL, session=plan.id),
@@ -172,9 +169,9 @@ class Cases(unittest.TestCase):
         )
         x = {k: v for k, v in PARAMS.items() if not k.startswith("rate")}
         with self.assertRaises(ValueError):
-            trial55.parameters(self.db, dict(x, plan=True))
-        params = trial55.parameters(self.db, x, plan=True)
-        preview = trial55.preview(self.world, params)
+            historical_engine.parameters(self.db, dict(x, plan=True))
+        params = historical_engine.parameters(self.db, x, plan=True)
+        preview = historical_engine.preview(self.world, params)
         self.assertIsNone(preview["estimate"])
         self.assertIsNone(preview["limit"])
         routes = Routes()
@@ -205,7 +202,7 @@ class Cases(unittest.TestCase):
             ):
                 self.assertNotIn(bad, outgoing)
         for secret in (ACCESS, REFRESH, plan.id, plan.identity):
-            self.assertNotIn(secret, str(lab.log54.unpack(blob)))
+            self.assertNotIn(secret, str(lab.run_history.unpack(blob)))
 
     def test_missing_usage_cap_and_bad_provider_text(self):
         count = 0
@@ -215,23 +212,23 @@ class Cases(unittest.TestCase):
             count += 1
             raise RuntimeError("不得保存 " + SECRET)
 
-        profile = lab.Credential(PROFILE, model29._Limits())
+        profile = lab.Credential(PROFILE, providers._Limits())
         with patch("radar.ai.transport.chat", side_effect=service):
             r, blob = lab.run(self.world, self.p, Event(), no, Event(), profile)
         self.assertEqual(count, 1)
         self.assertEqual(r["state"], "budget")
         self.assertNotIn(SECRET, str(r))
-        self.assertNotIn(SECRET, str(lab.log54.unpack(blob)))
+        self.assertNotIn(SECRET, str(lab.run_history.unpack(blob)))
         p = dict(self.p, tokens=1000)
         with patch("radar.ai.transport.chat", side_effect=fake_response):
             r, _ = lab.run(self.world, p, Event(), no, Event(), profile)
             self.assertEqual(r["state"], "budget")
             self.assertEqual(r["usage"]["attempted"], 2)
-        self.assertFalse(trial55.preview(self.world, dict(self.p, calls=1))["allowed"])
+        self.assertFalse(historical_engine.preview(self.world, dict(self.p, calls=1))["allowed"])
 
     def test_paused_stop_and_revoked(self):
         stop, paused = Event(), Event()
-        profile = lab.Credential(PROFILE, model29._Limits())
+        profile = lab.Credential(PROFILE, providers._Limits())
         ctrl = lab.Control(stop, paused, profile, no)
         self.assertTrue(ctrl.can_send())
         paused.set()
@@ -259,7 +256,7 @@ class Cases(unittest.TestCase):
             dict(provider="compatible", endpoint="http://127.0.0.1:11434/v1"),
         ):
             with self.assertRaises(ValueError):
-                lab.Credential(dict(PROFILE, **x), model29._Limits())
+                lab.Credential(dict(PROFILE, **x), providers._Limits())
         for x in (
             dict(pool="watch"),
             dict(pool="positions"),
@@ -269,26 +266,26 @@ class Cases(unittest.TestCase):
             dict(tokens=-1),
         ):
             with self.assertRaises(ValueError):
-                trial55.parameters(self.db, dict(PARAMS, **x))
+                historical_engine.parameters(self.db, dict(PARAMS, **x))
         with self.assertRaises(ValueError):
-            trial55.prepare(self.path, "live", dict(self.p, end=DAYS[7]), Event(), no)
+            historical_engine.prepare(self.path, "live", dict(self.p, end=DAYS[7]), Event(), no)
         with self.assertRaises(ValueError):
-            trial55.prepare(self.path, "live", dict(self.p, end=DAYS[1]), Event(), no)
+            historical_engine.prepare(self.path, "live", dict(self.p, end=DAYS[1]), Event(), no)
 
     def test_local_saved_rule_and_confirmed_formula_need_no_network(self):
-        v = strategy54.build("balance", "market")
+        v = versions.build("balance", "market")
         v.update(factors=[dict(key="price", weight=100, required=True, direction="high")], minScore=0)
-        key = strategy54.save(self.db, v)["id"]
-        rule = formula26._save(self.db, dict(_rule(), name="已确认的本地草稿"))
+        key = versions.save(self.db, v)["id"]
+        rule = formulas._save(self.db, dict(_rule(), name="已确认的本地草稿"))
         with patch("radar.ai.providers.generate", side_effect=AssertionError("cloud")) as send:
             for fixed in [f"saved-{key}", f"rule-{rule}"]:
-                p = trial55.parameters(
+                p = historical_engine.parameters(
                     self.db, dict(PARAMS, kind="fixed", fixed=fixed, useSaved=fixed.startswith("saved"))
                 )
-                world = trial55.prepare(self.path, "live", p, Event(), no)
+                world = historical_engine.prepare(self.path, "live", p, Event(), no)
                 report, blob = lab.run(world, p, Event(), no, Event(), None)
                 self.assertEqual(report["requests"], 0)
-                self.assertFalse(lab.log54.unpack(blob)["aliases"])
+                self.assertFalse(lab.run_history.unpack(blob)["aliases"])
                 self.assertEqual(report["state"], "done")
         send.assert_not_called()
 
@@ -309,7 +306,7 @@ class Cases(unittest.TestCase):
             hub=Hub(),
             send=lambda **x: None,
             services=SimpleNamespace(scanner_active=lambda: False),
-            plus=SimpleNamespace(desks={model29: SimpleNamespace(_limits=model29._Limits())}),
+            plus=SimpleNamespace(desks={providers: SimpleNamespace(_limits=providers._Limits())}),
         )
         d = lab.Desk(b)
         d.configure("profile55", PROFILE)
@@ -379,7 +376,7 @@ class Protocol(unittest.TestCase):
                 blind.request(1, "scout", [k], {k: [1] * len(blind.FEATURES)}, portfolio)
 
     def test_all_members_scouted_once_at_first_level(self):
-        from radar.backtest import portfolio_book as book54
+        from radar.backtest import portfolio_book
 
         ids = blind.Identifiers()
         data = {ids.alias(str(i)): [5] * len(blind.FEATURES) for i in range(5200)}
@@ -391,7 +388,7 @@ class Protocol(unittest.TestCase):
             return blind.demo_reply(p)
 
         agent = blind.Agent(dict(selection="all", sample=True, calls=100, tokens=50000), ids, ask)
-        book = book54.Book(strategy54.build())
+        book = portfolio_book.Book(versions.build())
         orders, _, n = agent.decide(data, 1, book)
         self.assertEqual(n, 5200)
         self.assertEqual(len(seen), blind.upper(5200, "all"))

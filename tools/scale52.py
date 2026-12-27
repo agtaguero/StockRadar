@@ -8,11 +8,9 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar.app import core
-from radar.app import research_desk as research52
-from radar.backtest import historical_universe as replay32
-from radar.market import capital_flows as funds28
-from radar.market import universe_versions as pool32
+from radar.app import core, research_desk
+from radar.backtest import historical_universe
+from radar.market import capital_flows, universe_versions
 from tests.unit.test_history30 import flow
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 
@@ -44,8 +42,8 @@ def seed(home, size=5200, n=5):
                     "INSERT INTO bars(code,date,close,data,finalized) VALUES(?,?,?,?,1)",
                     ((v, d, bar["close"], raw) for v in codes),
                 )
-            funds28._save(db, [flow(d, 2000, code=v) for v in codes[::17]], False)
-            assert pool32.capture(c, at)
+            capital_flows._save(db, [flow(d, 2000, code=v) for v in codes[::17]], False)
+            assert universe_versions.capture(c, at)
     return c, codes
 
 
@@ -65,16 +63,16 @@ def main():
                 maxPositions=5,
                 costs=ZERO,
             )
-            params = replay32.prepare(c, args)
+            params = historical_universe.prepare(c, args)
             times = {}
             t = time.perf_counter()
-            result = research52.compute(path, "live", "coverage", args, Event(), lambda *a: None)
+            result = research_desk.compute(path, "live", "coverage", args, Event(), lambda *a: None)
             times["coverage"] = time.perf_counter() - t
             assert result["meta"]["codes"] == len(codes) and result["usable"] == 5
             assert all(r["ready"] == len(codes) for r in result["daily"])
             t = time.perf_counter()
-            scan = research52.Result(
-                research52.compute(
+            scan = research_desk.Result(
+                research_desk.compute(
                     path,
                     "live",
                     "factors",
@@ -92,29 +90,29 @@ def main():
                 assert len(screen["rows"]) == 20 and "proof" not in screen["rows"][0]
             times["factor_page_ms"] = (time.perf_counter() - t) * 10
             t = time.perf_counter()
-            key = replay32._worker(path, params, Event(), lambda *a: None)
+            key = historical_universe._worker(path, params, Event(), lambda *a: None)
             times["replay"] = time.perf_counter() - t
             db = c.db.connection
-            report = replay32.report(db, key)
+            report = historical_universe.report(db, key)
             assert report["summary"]["total"] == len(codes) * 5
             assert report["summary"]["matched"] == len(codes[::17]) * 5
             assert report["run"]["metrics"]["filled"] > 0
             t = time.perf_counter()
             for page in range(1, 101):
-                rows = replay32.page(db, dict(id=key, page=page))
+                rows = historical_universe.page(db, dict(id=key, page=page))
                 assert rows["total"] == len(codes) * 5 and len(rows["rows"]) == 20
             times["page_ms"] = (time.perf_counter() - t) * 10
-            assert replay32.page(db, dict(id=key, code=codes[-1]))["total"] == 5
+            assert historical_universe.page(db, dict(id=key, code=codes[-1]))["total"] == 5
             token = Event()
             try:
-                replay32._worker(
+                historical_universe._worker(
                     path, params, token, lambda event, v: token.set() if "重放历史信号" in v else None
                 )
             except InterruptedError:
                 pass
             else:
                 raise AssertionError("cancel did not interrupt")
-            assert len(replay32.recent(db)) == 1
+            assert len(historical_universe.recent(db)) == 1
             print(
                 "history",
                 len(codes),

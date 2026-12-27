@@ -9,10 +9,8 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from radar.app import core
-from radar.base import database as sql41
-from radar.base import write_metrics as waits66
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.base import database, write_metrics
+from radar.workers import collector, monitor_worker
 from tests.unit.test_focus34 import quote
 from tests.unit.test_lab39 import minute
 
@@ -22,7 +20,7 @@ SPAWN = multiprocessing.get_context("spawn")
 
 
 def hold(path, lock, duration):
-    db = sql41.connect(path)
+    db = database.connect(path)
     try:
         db.execute("BEGIN IMMEDIATE")
         lock.set()
@@ -43,8 +41,8 @@ def controls(c):
             busy = False
             try:
                 c.db.watch("600036", "观察", str(sec))
-            except sql41.OperationalError as exc:
-                if exc.sqlite_errorcode != sql41.SQLITE_BUSY:
+            except database.OperationalError as exc:
+                if exc.sqlite_errorcode != database.SQLITE_BUSY:
                     raise
                 busy = True
             elapsed = time.monotonic() - start
@@ -58,18 +56,18 @@ def controls(c):
 
 
 def monitor(home, ready, stop, counts):
-    db = sql41.connect(home / "live.sqlite3", timeout=2)
+    db = database.connect(home / "live.sqlite3", timeout=2)
     try:
-        db.row_factory = sql41.Row
-        sentinel34.setup(db)
-        sentinel34.delivery43.recover(db)
+        db.row_factory = database.Row
+        monitor_worker.setup(db)
+        monitor_worker.outbox.recover(db)
         book = {}
         ready.set()
         sequence = 0
         while not stop.is_set():
             tick = STAMP + timedelta(seconds=sequence)
             rows = [dict(quote(code=str(600000 + number)), time=str(tick)) for number in range(96)]
-            sentinel34.process(db, book, rows, "", {}, tick)
+            monitor_worker.process(db, book, rows, "", {}, tick)
             sequence += 1
             stop.wait(0.015)
         counts.value = sequence
@@ -78,7 +76,7 @@ def monitor(home, ready, stop, counts):
 
 
 def archive(home, ready, stop, counts):
-    c = collector41.Context(home)
+    c = collector.Context(home)
     try:
         sequence = 0
         ready.set()
@@ -92,7 +90,7 @@ def archive(home, ready, stop, counts):
                     source="合成测试",
                     rows=[minute(i, size=size, day=DAY) for i in range(1, 241)],
                 )
-                state, _ = collector41.save(c, code, "minutes", [packet], DAY)
+                state, _ = collector.save(c, code, "minutes", [packet], DAY)
                 assert state == "ok"
                 sequence += 1
                 stop.wait(0.015)
@@ -189,12 +187,12 @@ if __name__ == "__main__":
         c.switch("live")
         try:
             sample(c, options.rounds)
-            before = waits66.snapshot(c.db.connection)
+            before = write_metrics.snapshot(c.db.connection)
             print("instrument", json.dumps(before), flush=True)
             assert before["calls"] >= 2 * options.rounds
             if options.long_locks:
                 controls(c)
-                after = waits66.snapshot(c.db.connection)
+                after = write_metrics.snapshot(c.db.connection)
                 print("with controls", json.dumps(after), flush=True)
                 assert after["busyErrors"] == before["busyErrors"] + 1
                 assert after["over200"] >= before["over200"] + 2

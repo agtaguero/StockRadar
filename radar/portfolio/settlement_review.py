@@ -1,6 +1,6 @@
 """Post-settlement attribution for a blind replay. This module only sees revealed bars."""
 
-from radar.market import execution as execution16
+from radar.market import execution
 
 
 def cents(value):
@@ -10,7 +10,7 @@ def cents(value):
 def _passive(snap, bars, initial):
     """A feasible alternative to the frictionless open-to-close benchmark."""
     first = bars[1]
-    fill = execution16.match(
+    fill = execution.match(
         snap["code"],
         "buy",
         first["date"],

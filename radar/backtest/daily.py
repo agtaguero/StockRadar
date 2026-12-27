@@ -13,15 +13,14 @@ from datetime import date
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from radar.backtest import daily_portfolio as portfolio16
-from radar.base import database as sqlite3
+from radar.backtest import daily_portfolio
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
 from radar.base.timing import now
-from radar.market import execution as execution16
-from radar.market import worker_scope
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import signals as signals16
+from radar.market import execution, worker_scope
+from radar.strategy import multi_strategy
+from radar.strategy import signals as strategy_signals
 from radar.strategy.classic import _excluded
 
 VERSION = "sr-1.6"
@@ -114,17 +113,17 @@ def options(core):
     archive = store.one("SELECT MIN(day),MAX(day),COUNT(*) FROM journal15_days")
     default = dict(
         _DEFAULT,
-        strategies=list(multi15.STRATEGIES),
+        strategies=list(multi_strategy.STRATEGIES),
         pool="local" if len(pools["local"]) <= 200 else "watch",
         start=start,
         end=last,
         codes=[],
-        costs=execution16.DEFAULT_COSTS,
+        costs=execution.DEFAULT_COSTS,
         minScore=max(75, core.config["minScore"]),
     )
     return dict(
         defaults=default,
-        allStrategies=list(multi15.STRATEGIES),
+        allStrategies=list(multi_strategy.STRATEGIES),
         first=first,
         last=last,
         poolCounts={k: len(v) for k, v in pools.items()},
@@ -181,7 +180,7 @@ def parameters(core, x):
     ):
         raise ValueError("区间内没有多策略档案，可改用历史重算或先完成盘后扫描")
     names = p.get("strategies")
-    if not isinstance(names, list) or not names or any(s not in multi15.STRATEGIES for s in names):
+    if not isinstance(names, list) or not names or any(s not in multi_strategy.STRATEGIES for s in names):
         raise ValueError("请至少选择一项有效策略")
     pool = p.get("pool", "archive" if journal else "local")
     if pool == "custom":
@@ -229,7 +228,7 @@ def parameters(core, x):
         pool=pool,
         poolName=_POOL_NAMES[pool],
         codes=codes,
-        strategies=[s for s in multi15.STRATEGIES if s in names],
+        strategies=[s for s in multi_strategy.STRATEGIES if s in names],
         split=p["split"],
         start=str(start),
         end=str(end),
@@ -241,7 +240,7 @@ def parameters(core, x):
         minScore=_number(p["minScore"], 75, 100, "信号最低分", integer=True),
         weights=core.weights15.copy() if not journal else {},
         pickedOnly=journal and p["pickedOnly"],
-        costs=execution16.validate_costs(p.get("costs")),
+        costs=execution.validate_costs(p.get("costs")),
     )
 
 
@@ -259,9 +258,9 @@ def compute(path, p, cancel, progress):
 
     check()
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=8)) as db:
-        db.row_factory = sqlite3.Row
-        data, signals, info = signals16.prepare(db, p, cancel=cancel, progress=progress)
+    with closing(database.connect(url, uri=True, timeout=8)) as db:
+        db.row_factory = database.Row
+        data, signals, info = strategy_signals.prepare(db, p, cancel=cancel, progress=progress)
     check()
     groups = [[s] for s in p["strategies"]] if p["split"] else [p["strategies"]]
     results = []
@@ -291,7 +290,7 @@ def compute(path, p, cancel, progress):
         if p["source"] == "journal":
             details["symbolCount"] = len({r["code"] for rows in selected.values() for r in rows})
             details["warnings"].append("仅在有原始归档的日期筛选，归档日期之外不补造信号。")
-        report = portfolio16.run(data, selected, curr, cancel=cancel)
+        report = daily_portfolio.run(data, selected, curr, cancel=cancel)
         check()
         curve = report["curve"]
         summary = dict(

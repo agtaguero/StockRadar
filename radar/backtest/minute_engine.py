@@ -3,9 +3,8 @@
 from collections import Counter, defaultdict
 
 from radar.base import price_rules
-from radar.market import corporate_actions as rights33
+from radar.market import corporate_actions, minute_bars
 from radar.market import execution as market
-from radar.market import minute_bars as metric18
 
 RULES = {
     "opening": ("早盘突破", "09:45 后至 10:45，收盘首次向上突破当日首 15 分钟高点。"),
@@ -18,11 +17,11 @@ RULES = {
 
 
 def slot(r):
-    return metric18.slot(r["time"])
+    return minute_bars.slot(r["time"])
 
 
 def grade(day, rows, period, prev):
-    missing, auction = metric18.coverage(r["time"] for r in rows)
+    missing, auction = minute_bars.coverage(r["time"] for r in rows)
     return dict(
         day=day,
         raw=len(rows),
@@ -32,7 +31,7 @@ def grade(day, rows, period, prev):
         gaps=[clock(s) for s in missing[:8]],
         noAmount=sum(r["amount"] is None for r in rows),
         prev=prev,
-        complete=sum(b["complete"] for _, b in metric18.candles(rows, period)),
+        complete=sum(b["complete"] for _, b in minute_bars.candles(rows, period)),
         auction=auction,
     )
 
@@ -163,7 +162,7 @@ class Engine:
         if sell and not self.available:
             return
         if not sell and (
-            pending["created"][:10] != m["time"][:10] or metric18.slot(pending["created"]) + 1 != slot(m)
+            pending["created"][:10] != m["time"][:10] or minute_bars.slot(pending["created"]) + 1 != slot(m)
         ):
             self.record(m, dict(market._reject("下一分钟缺失，当次信号失效"), partial=False))
             self.pending = None
@@ -204,13 +203,13 @@ class Engine:
         if action and not prior and self.qty:
             raise ValueError(day + " 缺少除权前一交易日有效收盘价，请先核对日线")
         if action and prior:
-            prior = rights33.reference(prior, action)
+            prior = corporate_actions.reference(prior, action)
             if self.qty:
-                extra, dividend = rights33.entitlement(self.qty, action)
-                self.ref = rights33.reference(self.ref, action, cost=True)
-                self.peak = rights33.reference(self.peak, action, cost=True)
+                extra, dividend = corporate_actions.entitlement(self.qty, action)
+                self.ref = corporate_actions.reference(self.ref, action, cost=True)
+                self.peak = corporate_actions.reference(self.peak, action, cost=True)
                 if self.last:
-                    self.last = rights33.reference(self.last, action)
+                    self.last = corporate_actions.reference(self.last, action)
                 self.frozen += extra
                 self.qty += extra
                 if extra:
@@ -257,7 +256,7 @@ class Engine:
         grade_row = grade(day, rows, p["period"], prior)
         if grade_row["missing"] and self.qty:
             self.warnings.append(day + " 持有期有分钟缺口，未推测缺失时段价格和止损触发")
-        bars = metric18.chart(rows, p["period"])
+        bars = minute_bars.chart(rows, p["period"])
         completed = {slot(b): b for b in bars if b["complete"]}
         first = []
         opening = noon = None

@@ -90,9 +90,9 @@ def exclusive(file):
 
         fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return
-    from radar.base import windows as win45
+    from radar.base import windows
 
-    win45.exclusive(file.fileno())
+    windows.exclusive(file.fileno())
 
 
 @contextmanager
@@ -118,20 +118,20 @@ def alive(pid):
     if not 0 < pid <= 0xFFFFFFFF:
         return False
     if WINDOWS:
-        from radar.base import windows as win45
+        from radar.base import windows
 
-        return win45.alive(pid)
+        return windows.alive(pid)
     return Path(f"/proc/{pid}").exists()
 
 
 def safe(path, info, *, private=False, fd=None):
     """Do not interpret Windows' synthetic POSIX mode bits as file permissions."""
     if WINDOWS:
-        from radar.base import windows as win45
+        from radar.base import windows
 
         if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             return False
-        return win45.owned(path, private=private, fd=fd)
+        return windows.owned(path, private=private, fd=fd)
     return info.st_uid == os.geteuid() and not info.st_mode & (0o077 if private else 0o022)
 
 
@@ -149,9 +149,9 @@ def owned(path, *, directory=False):
 
 def reader(path):
     if WINDOWS:
-        from radar.base import windows as win45
+        from radar.base import windows
 
-        return win45.reader(path)
+        return windows.reader(path)
     return os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb")
 
 
@@ -159,17 +159,17 @@ def single_link(path, info):
     if WINDOWS and info.st_nlink == 0:
         # Windows stat may return partial metadata for a shared SQLite -shm
         # file. Query the actual handle instead of assuming zero means one.
-        from radar.base import windows as win45
+        from radar.base import windows
 
-        return win45.single_link(path)
+        return windows.single_link(path)
     return info.st_nlink == 1
 
 
 def replace(source, dest):
     if WINDOWS:
-        from radar.base import windows as win45
+        from radar.base import windows
 
-        return win45.move(source, dest, replace=True)
+        return windows.move(source, dest, replace=True)
     os.replace(source, dest)
 
 
@@ -185,9 +185,9 @@ def sync_directory(folder):
 
 def publish(path, target):
     if WINDOWS:
-        from radar.base import windows as win45
+        from radar.base import windows
 
-        return win45.move(path, target)
+        return windows.move(path, target)
     os.link(path, target)  # An existing file, even a dangling symlink, is never replaced.
     path.unlink()
     sync_directory(target.parent)

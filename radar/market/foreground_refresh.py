@@ -5,7 +5,7 @@ from time import monotonic
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market.snapshots import stamp
 
 KEY = "visibleQuoteSeconds50"
@@ -62,14 +62,14 @@ class Rate:
         self.retry = None
 
     def load(self, db):
-        value = center17.read(db, KEY, 0)
+        value = data_center.read(db, KEY, 0)
         if type(value) is int and value in CHOICES:
             self.seconds = value
 
     def set(self, db, seconds):
         if type(seconds) is not int or seconds not in CHOICES:
             raise ValueError("请选择跟随设置、5 秒或 10 秒")
-        center17.write(db, KEY, seconds)
+        data_center.write(db, KEY, seconds)
         self.seconds = seconds
 
     def due(self, t, interval):
@@ -121,12 +121,12 @@ class OnOpen:
         self.recent = {}
 
     def load(self, db):
-        self.enabled = center17.read(db, self.key, False) is True
+        self.enabled = data_center.read(db, self.key, False) is True
 
     def set(self, db, enabled):
         if type(enabled) is not bool:
             raise ValueError("请确认是否在打开个股时更新所看栏目")
-        center17.write(db, self.key, enabled)
+        data_center.write(db, self.key, enabled)
         if self.enabled != enabled:
             self.enabled = enabled
             self.arm()

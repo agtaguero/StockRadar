@@ -14,23 +14,18 @@ from threading import Barrier
 from unittest.mock import patch
 
 import radar
-from radar.app import core
-from radar.app import migration_archive as portable41
-from radar.app import vault as vault41
-from radar.base import database as sql41
-from radar.base import host as host45
-from radar.base import schema
+from radar.app import core, migration_archive, vault
+from radar.base import database, host, schema
 from radar.market import backup_media, demo, maintenance
 from radar.market.store import Store
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import collector, monitor_worker
 
 
 def _crash_before_commit(home, proof):
     home = Path(home)
     if (home / ".fixture").read_text() != proof:
         raise ValueError("expected temporary fixture")
-    connect = sql41.connect
+    connect = database.connect
     stamped = False
 
     def trace(statement):
@@ -48,7 +43,7 @@ def _crash_before_commit(home, proof):
             db.set_trace_callback(trace)
         return db
 
-    with patch.object(sql41, "connect", interrupt):
+    with patch.object(database, "connect", interrupt):
         core.Core(home)
 
 
@@ -56,7 +51,7 @@ class LibraryVersions(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(sql41.activate, None)
+        self.addCleanup(database.activate, None)
         self.home = Path(tmp.name, "profile")
         self.home.mkdir(mode=0o700)
         (self.home / "mode").write_text("live")
@@ -90,7 +85,7 @@ class LibraryVersions(unittest.TestCase):
                 self.assertEqual(schema.version(app.db.connection), 2)
                 (copy,) = self.copies(mode)
                 self.assertTrue(maintenance._matches(copy))
-                with closing(sql41.connect(copy)) as saved:
+                with closing(database.connect(copy)) as saved:
                     self.assertEqual(schema.validate(saved, mode, restoring=True), 1)
                     self.assertFalse(
                         saved.execute("SELECT 1 FROM sqlite_schema WHERE name='conflicts42'").fetchone()
@@ -98,8 +93,8 @@ class LibraryVersions(unittest.TestCase):
 
     def wal_upgrade(self):
         self.old()
-        setup = sentinel34.setup
-        with closing(sql41.connect(self.path, timeout=0.01)) as writer:
+        setup = monitor_worker.setup
+        with closing(database.connect(self.path, timeout=0.01)) as writer:
             self.assertEqual(writer.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
             writer.execute("PRAGMA wal_autocheckpoint=0")
             with writer:
@@ -108,31 +103,31 @@ class LibraryVersions(unittest.TestCase):
 
             def check(db):
                 self.assertEqual(schema.version(db), 1)
-                self.assertTrue(sentinel34.running(self.home))
-                self.assertTrue(collector41.running(self.home))
-                with self.assertRaises(sql41.OperationalError):
+                self.assertTrue(monitor_worker.running(self.home))
+                self.assertTrue(collector.running(self.home))
+                with self.assertRaises(database.OperationalError):
                     writer.execute("BEGIN IMMEDIATE")
                 (copy,) = self.copies()
-                self.assertEqual(copy.read_bytes().startswith(b"SQLite format 3"), not sql41.active())
-                with closing(sql41.connect(copy)) as saved:
+                self.assertEqual(copy.read_bytes().startswith(b"SQLite format 3"), not database.active())
+                with closing(database.connect(copy)) as saved:
                     self.assertEqual(schema.validate(saved, "live", restoring=True), 1)
                     self.assertEqual(
                         saved.execute("SELECT note FROM watch").fetchone()[0], "已提交到 WAL"
                     )
-                    if sql41.active():
+                    if database.active():
                         self.assertFalse(saved.execute("PRAGMA cipher_integrity_check").fetchall())
                 setup(db)
 
-            with patch.object(sentinel34, "setup", check), closing(core.Core(self.home).db) as store:
+            with patch.object(monitor_worker, "setup", check), closing(core.Core(self.home).db) as store:
                 self.assertEqual(schema.version(store.connection), 2)
-            self.assertFalse(sentinel34.running(self.home))
-            self.assertFalse(collector41.running(self.home))
+            self.assertFalse(monitor_worker.running(self.home))
+            self.assertFalse(collector.running(self.home))
 
     def test_clear_backup_includes_uncheckpointed_pages_under_writer_reservation(self):
         self.wal_upgrade()
 
     def test_cipher_backup_includes_uncheckpointed_pages_and_keeps_key(self):
-        sql41.activate(secrets.token_bytes(32))
+        database.activate(secrets.token_bytes(32))
         self.wal_upgrade()
 
     def test_concurrent_first_opens_recheck_after_writer_lock(self):
@@ -142,7 +137,7 @@ class LibraryVersions(unittest.TestCase):
 
         def meet(db, **kwargs):
             value = version(db, **kwargs)
-            if value == 1 and db.row_factory is sql41.Row and not db.in_transaction:
+            if value == 1 and db.row_factory is database.Row and not db.in_transaction:
                 first_read.wait()
             return value
 
@@ -178,7 +173,7 @@ class LibraryVersions(unittest.TestCase):
             env=dict(os.environ, STOCKRADAR_HOME=str(self.home)),
         )
         self.assertEqual(process.returncode, 83, process.stderr)
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             self.assertEqual(schema.active_version(db), 1)
             self.assertFalse(
                 db.execute("SELECT 1 FROM sqlite_schema WHERE name='conflicts42'").fetchone()
@@ -211,7 +206,7 @@ class LibraryVersions(unittest.TestCase):
             self.assertFalse(self.copies())
 
     def test_legacy_persistent_trigger_is_rejected_before_it_can_run(self):
-        with closing(sql41.connect(self.path)) as db, db:
+        with closing(database.connect(self.path)) as db, db:
             db.execute("CREATE TABLE bars(code TEXT, date TEXT, close REAL, data TEXT)")
             db.execute("INSERT INTO bars VALUES('600519','2025-12-01',10,'{}')")
             db.execute(
@@ -226,7 +221,7 @@ class LibraryVersions(unittest.TestCase):
 
     def test_failure_to_write_final_marker_rolls_back_all_setup_and_allows_retry(self):
         original = self.old().read_bytes()
-        connect = sql41.connect
+        connect = database.connect
 
         def authorize(action, name, value, *ignored):
             if action == sqlite3.SQLITE_PRAGMA and name == "user_version" and value == "2":
@@ -239,7 +234,7 @@ class LibraryVersions(unittest.TestCase):
                 db.set_authorizer(authorize)
             return db
 
-        with patch.object(sql41, "connect", guarded), self.assertRaises(sqlite3.DatabaseError):
+        with patch.object(database, "connect", guarded), self.assertRaises(sqlite3.DatabaseError):
             core.Core(self.home)
         self.assertEqual(self.path.read_bytes(), original)
         self.assertEqual(len(self.copies()), 1)
@@ -249,7 +244,7 @@ class LibraryVersions(unittest.TestCase):
 
     def test_invalid_startup_preference_rolls_back_the_application_tables(self):
         self.old()
-        with closing(sql41.connect(self.path)) as db, db:
+        with closing(database.connect(self.path)) as db, db:
             db.execute("INSERT INTO settings VALUES('weights15','{}')")
         original = self.path.read_bytes()
         with self.assertRaisesRegex(ValueError, "权重"):
@@ -260,53 +255,53 @@ class LibraryVersions(unittest.TestCase):
     def test_existing_writer_prevents_upgrade_restore_and_protection_change(self):
         original = self.old().read_bytes()
         backup = maintenance.create_backup(self.home, "live")
-        for name in (collector41.LOCK, sentinel34.LOCK):
+        for name in (collector.LOCK, monitor_worker.LOCK):
             with self.subTest(name=name), (self.home / name).open("a+b") as running:
-                host45.exclusive(running)
+                host.exclusive(running)
                 with self.assertRaisesRegex(ValueError, "后台积累"):
                     core.Core(self.home)
                 with self.assertRaisesRegex(ValueError, "后台积累"):
                     maintenance.restore_backup(self.home, "live", backup.name)
                 with self.assertRaisesRegex(ValueError, "后台积累"):
-                    vault41.transition(self.home, None, enable=True)
+                    vault.transition(self.home, None, enable=True)
                 self.assertEqual(self.path.read_bytes(), original)
                 self.assertFalse(self.copies())
 
     def test_workers_never_create_or_repair_legacy_unknown_or_incomplete_tables(self):
         self.addCleanup(os.umask, os.umask(0o077))
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             db.execute("CREATE TABLE bars(code TEXT, date TEXT, close REAL, data TEXT)")
         for version in (0, 1, 2, 3, -1):
-            with closing(sql41.connect(self.path)) as db:
+            with closing(database.connect(self.path)) as db:
                 db.execute(f"PRAGMA user_version={version}")
             original = self.path.read_bytes()
             with (
                 self.subTest(version=version),
-                patch.object(sentinel34, "allowed", return_value=True),
-                patch.object(collector41, "current", return_value=True),
-                patch.object(sentinel34, "setup", side_effect=AssertionError),
-                patch.object(collector41, "setup", side_effect=AssertionError),
+                patch.object(monitor_worker, "allowed", return_value=True),
+                patch.object(collector, "current", return_value=True),
+                patch.object(monitor_worker, "setup", side_effect=AssertionError),
+                patch.object(collector, "setup", side_effect=AssertionError),
             ):
-                self.assertEqual(collector41.serve(self.home), 3)
-                self.assertEqual(sentinel34.serve(self.home), 3)
+                self.assertEqual(collector.serve(self.home), 3)
+                self.assertEqual(monitor_worker.serve(self.home), 3)
                 self.assertEqual(self.path.read_bytes(), original)
                 self.assertFalse(self.copies())
 
     def test_collector_opens_current_library_without_persistent_setup(self):
         core.Core(self.home).db.close()
         before = self.path.read_bytes()
-        with patch.object(collector41, "setup", side_effect=AssertionError):
-            collector41.Context(self.home).db.close()
+        with patch.object(collector, "setup", side_effect=AssertionError):
+            collector.Context(self.home).db.close()
         self.assertEqual(self.path.read_bytes(), before)
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             db.execute("DROP TABLE collect41")
         with self.assertRaises(schema.UnsupportedVersion):
-            collector41.Context(self.home)
+            collector.Context(self.home)
 
     def test_future_versions_refused_before_open_backup_conversion_and_restore(self):
         self.old()
         backup = maintenance.create_backup(self.home, "live")
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             db.execute("PRAGMA user_version=3")
         original = self.path.read_bytes()
         out = self.home / "converted"
@@ -317,12 +312,12 @@ class LibraryVersions(unittest.TestCase):
         with self.assertRaises(schema.UnsupportedVersion):
             maintenance.restore_backup(self.home, "live", backup.name)
         with (
-            patch.object(portable41, "unpack", side_effect=AssertionError),
+            patch.object(migration_archive, "unpack", side_effect=AssertionError),
             self.assertRaises(schema.UnsupportedVersion),
         ):
-            portable41.restore(self.home, "live", self.home.parent / "unused.srb", None)
+            migration_archive.restore(self.home, "live", self.home.parent / "unused.srb", None)
         with self.assertRaises(schema.UnsupportedVersion):
-            sql41.convert(self.path, out, None, secrets.token_bytes(32), mode="live")
+            database.convert(self.path, out, None, secrets.token_bytes(32), mode="live")
         self.assertFalse(out.exists())
         self.assertEqual(self.path.read_bytes(), original)
         self.assertFalse(self.copies())
@@ -332,10 +327,10 @@ class LibraryVersions(unittest.TestCase):
         backup = maintenance.create_backup(self.home, "live")
         core.Core(self.home).db.close()
         maintenance.restore_backup(self.home, "live", backup.name)
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             self.assertEqual(schema.active_version(db), 1)
         with self.assertRaises(schema.UnsupportedVersion):
-            collector41.Context(self.home)
+            collector.Context(self.home)
         with closing(core.Core(self.home).db) as store:
             self.assertEqual(schema.active_version(store.connection), 2)
             self.assertTrue(
@@ -343,7 +338,7 @@ class LibraryVersions(unittest.TestCase):
             )
 
     def test_v0_restore_checks_migration_before_replacing_library_or_scan(self):
-        with closing(sql41.connect(self.path)) as db, db:
+        with closing(database.connect(self.path)) as db, db:
             db.execute("CREATE TABLE bars(code TEXT, date TEXT, close REAL, data TEXT)")
             db.execute("""INSERT INTO bars VALUES('600519','2025-12-01',10,'{}')""")
         app = core.Core(self.home)
@@ -355,7 +350,7 @@ class LibraryVersions(unittest.TestCase):
         scan = self.home / "live.scan.sqlite3"
         scan.write_bytes(b"paused")
         with (
-            patch.object(sentinel34, "setup", side_effect=RuntimeError("interrupted")),
+            patch.object(monitor_worker, "setup", side_effect=RuntimeError("interrupted")),
             self.assertRaisesRegex(RuntimeError, "interrupted"),
         ):
             maintenance.restore_backup(self.home, "live", backup.name, prepare=app.prepare_restore)
@@ -364,36 +359,36 @@ class LibraryVersions(unittest.TestCase):
         self.assertEqual(self.copies(), [backup])
         safety = maintenance.restore_backup(self.home, "live", backup.name, prepare=app.prepare_restore)
         self.assertEqual(backup.read_bytes(), old)
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             self.assertEqual(schema.active_version(db), 2)
             self.assertEqual(db.execute("SELECT finalized FROM bars").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM watch").fetchone()[0], 0)
-        with closing(sql41.connect(safety)) as saved:
+        with closing(database.connect(safety)) as saved:
             self.assertEqual(saved.execute("SELECT note FROM watch").fetchone()[0], "保留")
 
     def test_legacy_portable_restore_into_cipher_library_preserves_old_archive(self):
         self.old()
         password = secrets.token_urlsafe(20)
         bundle = self.home.parent / "legacy.srb"
-        portable41.export(self.home, "live", bundle, password)
+        migration_archive.export(self.home, "live", bundle, password)
         original = bundle.read_bytes()
-        vault41.transition(self.home, password, enable=True)
+        vault.transition(self.home, password, enable=True)
         app = core.Core(self.home)
         app.db.watch("600519", "自选", "导入前")
         app.db.close()
-        safety = portable41.restore(self.home, "live", bundle, password, prepare=app.prepare_restore)
+        safety = migration_archive.restore(self.home, "live", bundle, password, prepare=app.prepare_restore)
         self.assertEqual(bundle.read_bytes(), original)
         self.assertFalse(self.path.read_bytes().startswith(b"SQLite format 3"))
-        with closing(sql41.connect(self.path)) as db:
+        with closing(database.connect(self.path)) as db:
             self.assertEqual(schema.active_version(db), 2)
             self.assertEqual(db.execute("SELECT note FROM watch").fetchone()[0], "升级前")
-        with closing(sql41.connect(safety)) as saved:
+        with closing(database.connect(safety)) as saved:
             self.assertEqual(saved.execute("SELECT note FROM watch").fetchone()[0], "导入前")
-        vault41.transition(self.home, password, enable=False)
+        vault.transition(self.home, password, enable=False)
         versions = []
         for row in maintenance.list_backups(self.home, "live"):
             path = self.home / "backups" / "live" / row["name"]
             self.assertTrue(maintenance._matches(path))
-            with closing(sql41.connect(path)) as db:
+            with closing(database.connect(path)) as db:
                 versions.append(schema.validate(db, "live", restoring=True))
         self.assertCountEqual(versions, [1, 1, 2])

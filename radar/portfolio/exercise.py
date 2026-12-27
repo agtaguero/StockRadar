@@ -4,20 +4,14 @@ from datetime import date, timedelta
 from random import SystemRandom
 from types import SimpleNamespace
 
-from radar.base import database as sql41
-from radar.base import price_rules, timing
+from radar.base import database, price_rules, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
-from radar.market import close_series as observations50
-from radar.market import execution as execution16
-from radar.market import feed_policy as sources17
-from radar.market import inputs as research50
+from radar.market import close_series, execution, feed_policy, inputs, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.bar_inputs import valid_bar
 from radar.market.snapshots import check, stamp, stock
-from radar.portfolio import basket as basket50
-from radar.portfolio import blind_replay as replay23
+from radar.portfolio import basket, blind_replay
 from radar.portfolio.blind_replay import NoWindow
 
 JOB = "practice50"
@@ -38,7 +32,7 @@ def interval(cfg, rng):
         start += timedelta(days=rng.randint(0, extra) if cfg["ranged"] else extra)
         end = start + timedelta(days=SPAN)
     day = start if trading.is_session(start) else trading.next_session(start)
-    for _ in range(replay23._WARMUP + cfg["days"] - 1):
+    for _ in range(blind_replay._WARMUP + cfg["days"] - 1):
         day = trading.next_session(day)
     if day > end:
         raise NoWindow("该区间的预热和交易日不足，请扩大起止范围或缩短训练天数")
@@ -48,7 +42,7 @@ def interval(cfg, rng):
 def _stocks(db, cfg, names, t, token, post, rng, cached=None):
     groups = dict(db.execute("SELECT code,group_name FROM watch"))
     today = str(t.date())
-    directory = cached if cached and cached["day"] == today else market50.stored(db, "directory")
+    directory = cached if cached and cached["day"] == today else snapshots.stored(db, "directory")
     listed = directory.get("names", {})
     if not directory.get("complete") or not "1990-01-01" <= directory.get("day", "") <= today:
         listed = {}
@@ -62,10 +56,10 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
         pool = list(groups)
         scope = "本地自选"
     else:
-        if len(listed) < market50.MIN_LIST:
-            directory = market50.discover({}, {}, token, lambda msg: post("progress", msg))
+        if len(listed) < snapshots.MIN_LIST:
+            directory = snapshots.discover({}, {}, token, lambda msg: post("progress", msg))
             listed = directory["names"]
-            if directory["day"] != today or not directory["complete"] or len(listed) < market50.MIN_LIST:
+            if directory["day"] != today or not directory["complete"] or len(listed) < snapshots.MIN_LIST:
                 raise NoWindow("沪深清单不完整，请指定股票或稍后再试")
             post("directory", dict(day=today, complete=True, names=listed))
         pool = list(listed)
@@ -116,7 +110,7 @@ def select(rows, q, c, start, end, cfg, t, rng):
             or not isinstance(day, str)
             or not start <= day <= end
             or day <= last
-            or row.get("source") not in sources17.NAMES
+            or row.get("source") not in feed_policy.NAMES
             or source
             and row["source"] != source
             or row.get("adjusted")
@@ -126,19 +120,19 @@ def select(rows, q, c, start, end, cfg, t, rng):
         last, source = day, row["source"]
     if (
         q.get("code") != c
-        or q.get("source") not in sources17.NAMES
+        or q.get("source") not in feed_policy.NAMES
         or q.get("adjusted")
         or q.get("priceConflict")
     ):
         q = {}
     completed = timing.finalize_series(rows, q, t)
     checked = (r if _verified_bar(c, r) else None for r in completed)
-    return replay23._window(c, checked, cfg["days"], rng, grouped=cfg["size"] > 1)
+    return blind_replay._window(c, checked, cfg["days"], rng, grouped=cfg["size"] > 1)
 
 
 def _agrees(db, c, bars):
     # Execution depends on the opening price and price limits, not only the frozen close.
-    if not observations50.agrees(db, c, bars):
+    if not close_series.agrees(db, c, bars):
         return False
     chosen = {r["date"]: r for r in bars}
     for day, raw in db.execute(
@@ -147,7 +141,7 @@ def _agrees(db, c, bars):
     ):
         if day not in chosen:
             continue
-        prior = research50.obj(raw)
+        prior = inputs.obj(raw)
         if (
             prior.get("adjusted")
             or prior.get("exRight")
@@ -169,7 +163,7 @@ def _download(db, cfg, names, t, token, post, cached):
     start, end = interval(cfg, rng)
     scope, options = _stocks(db, cfg, names, t, token, post, rng, cached)
     size = cfg["size"]
-    group = basket50.Common(size, replay23._WARMUP + cfg["days"], rng) if size > 1 else None
+    group = basket.Common(size, blind_replay._WARMUP + cfg["days"], rng) if size > 1 else None
     errors = 0
     for i, candidate in enumerate(options):
         if i and token.wait(feeds.HISTORY_DELAY):
@@ -188,7 +182,7 @@ def _download(db, cfg, names, t, token, post, cached):
                             q
                             for q in feeds.fetch_quotes([c])
                             if q.get("code") == c
-                            and q.get("source") in sources17.NAMES
+                            and q.get("source") in feed_policy.NAMES
                             and not q.get("adjusted")
                         ),
                         {},
@@ -234,7 +228,7 @@ def _download(db, cfg, names, t, token, post, cached):
         return dict(
             candidate,
             bars=selected,
-            costs=execution16.validate_costs(),
+            costs=execution.validate_costs(),
             download=dict(
                 source=raw[0]["source"],
                 asof=stamp(timing.now()),
@@ -258,12 +252,12 @@ def _local(db, names):
 def library(path, names, cutoff, before, token):
     """Read only the confirmed-bar index and cap each stock at the largest possible exercise."""
     check(token)
-    with research50.read(path) as db:
-        db.row_factory = sql41.Row
+    with inputs.read(path) as db:
+        db.row_factory = database.Row
         db.set_progress_handler(lambda: int(token.is_set()), 3000)
         db.execute("BEGIN")
-        home = replay23._home(_local(db, names), {"before": before}, cutoff)
-        bounds = replay23._WARMUP + 120
+        home = blind_replay._home(_local(db, names), {"before": before}, cutoff)
+        bounds = blind_replay._WARMUP + 120
         for row in home["stocks"]:
             check(token)
             row["count"] = db.execute(
@@ -276,13 +270,13 @@ def library(path, names, cutoff, before, token):
 
 def prepare(path, cfg, names, t, network, token, post, *, cached=None):
     check(token)
-    with research50.read(path) as db:
-        db.row_factory = sql41.Row
+    with inputs.read(path) as db:
+        db.row_factory = database.Row
         db.set_progress_handler(lambda: int(token.is_set()), 3000)
         if network:
             snap = _download(db, cfg, names, t, token, post, cached)
         else:
-            snap = replay23.local(_local(db, names), cfg, token)
+            snap = blind_replay.local(_local(db, names), cfg, token)
     check(token)
     return snap
 
@@ -301,8 +295,8 @@ def _commit(core, cfg, snap, t):
     with atomic(db):
         days = [b["date"] for b in assets[0]["bars"]]
         for asset in assets:
-            validate(asset, days, cfg, db, min(cfg["end"], replay23._cutoff(core, t)))
-        return replay23.open_exercise(core, cfg, snap, stamp(t))["id"]
+            validate(asset, days, cfg, db, min(cfg["end"], blind_replay._cutoff(core, t)))
+        return blind_replay.open_exercise(core, cfg, snap, stamp(t))["id"]
 
 
 def validate(snap, days, cfg, db, cutoff):
@@ -319,7 +313,7 @@ def validate(snap, days, cfg, db, cutoff):
         raise ValueError("训练范围已改变，请重新开始")
     bars = snap["bars"]
     if (
-        len(bars) != cfg["days"] + replay23._WARMUP
+        len(bars) != cfg["days"] + blind_replay._WARMUP
         or bars[-1]["date"] > cutoff
         or days != [b["date"] for b in bars]
         or bars[0]["date"] < cfg["first"]
@@ -365,7 +359,7 @@ class Desk:
             op != "startPractice50"
             or type(network) is not bool
             or not isinstance(p, dict)
-            or p.keys() - replay23._FIELDS["replayStart"]
+            or p.keys() - blind_replay._FIELDS["replayStart"]
             or p.get("code")
             and p.get("watch")
         ):
@@ -374,8 +368,8 @@ class Desk:
             raise ValueError("上一局还在准备，请先取消")
         t = timing.now()
         core = self.b.core
-        cutoff = replay23._cutoff(core, t)
-        cfg = None if loading else replay23.plan(core.db.connection, p, cutoff)
+        cutoff = blind_replay._cutoff(core, t)
+        cfg = None if loading else blind_replay.plan(core.db.connection, p, cutoff)
         before = x.get("before")
         path = core.home / "live.sqlite3"
         names = {code: q.get("name") for code, q in core.q.items()}

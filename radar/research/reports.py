@@ -4,14 +4,12 @@ from collections import defaultdict
 from datetime import date
 from statistics import mean, median, stdev
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.symbols import INDICES
-from radar.market import capital_flows as funds28
-from radar.market import demo
-from radar.market import fundamentals as finance28
-from radar.portfolio import risk as risk19
+from radar.market import capital_flows, demo, fundamentals
+from radar.portfolio import risk
 
 _TITLES = {
     "stock": "个股研究报告",
@@ -43,7 +41,7 @@ def _code(code):
 
 def _series(db, code, cutoff, limit=21):
     """Newest first. Missing sessions invalidate the window, even across suspensions."""
-    rows = risk19._bars(db, code, cutoff, limit)
+    rows = risk._bars(db, code, cutoff, limit)
     result = []
     day = max(rows, default="")
     while day in rows:
@@ -294,8 +292,8 @@ _GROUPS = (
 
 def _supplement(r, code):
 
-    funds = funds28.evidence(r.core, code)
-    finance = finance28.evidence(r.core, code)
+    funds = capital_flows.evidence(r.core, code)
+    finance = fundamentals.evidence(r.core, code)
     data = {**funds, **finance}
     rows = {}
     for label, key, src, fields in _GROUPS:
@@ -482,8 +480,8 @@ def _risk(r):
     if not aligned:
         return r.finish("等待持仓收盘数据")
     config = r.db.execute("SELECT data FROM risk19 WHERE account=0").fetchone()
-    defaults = dict(risk19.DEFAULTS, equity=500000 if r.demo else None)
-    settings = risk19.settings(json.loads(config[0]) if config else {}, defaults)
+    defaults = dict(risk.DEFAULTS, equity=500000 if r.demo else None)
+    settings = risk.settings(json.loads(config[0]) if config else {}, defaults)
     equity = settings["equity"]
     prices = {c: b[0]["close"] for c, b in aligned.items()}
     values = {c: price * positions[c][0] for c, price in prices.items()}
@@ -590,8 +588,8 @@ def _closed(r):
         (r.core.mode,),
     ):
         if (
-            not paper16._valid_session(buy)
-            or not paper16._valid_session(sell)
+            not daily_account._valid_session(buy)
+            or not daily_account._valid_session(sell)
             or not buy < sell <= r.today
             or not all(type(n) is int and n > 0 for n in (qty, start, end))
             or not all(type(n) is int and n >= 0 for n in (paid, received))
@@ -610,7 +608,7 @@ def _closed(r):
         (r.core.mode,),
     )
     for owner, day, cash, final, profit, paid in accounts:
-        if not paper16._valid_session(day) or day > r.today:
+        if not daily_account._valid_session(day) or day > r.today:
             skipped += 1
             continue
         rows = []
@@ -630,7 +628,7 @@ def _closed(r):
             if side == "sell":
                 rows.append((sell, realized, flow - realized, dev))
         if (cash, pnl, fees) != (final, profit, paid) or any(
-            cost <= 0 or not paper16._valid_session(s) for s, _, cost, _ in rows
+            cost <= 0 or not daily_account._valid_session(s) for s, _, cost, _ in rows
         ):
             skipped += 1
         else:

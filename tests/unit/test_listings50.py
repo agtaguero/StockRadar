@@ -11,14 +11,17 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from radar.app import library_actions, workspace_jobs
 from radar.base import quote_fields, symbols
-from radar.market import breadth as mood
-from radar.market import capital_flows as funds28
-from radar.market import daily_csv, listings
+from radar.market import (
+    breadth,
+    capital_flows,
+    daily_csv,
+    listings,
+    sector_rotation,
+    snapshots,
+    statements,
+)
 from radar.market import quotes as feeds
-from radar.market import sector_rotation as sectors
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
-from radar.strategy import session_factors as factors15
+from radar.strategy import session_factors
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, P, S, quote, snapshot
 
@@ -89,11 +92,11 @@ class Directory(unittest.TestCase):
         for exp in (
             daily_csv.STOCK,
             library_actions.STOCK,
-            statements28.STOCK,
-            funds28.STOCK,
-            sectors._STOCK,
-            factors15._STOCK,
-            mood._STOCK,
+            statements.STOCK,
+            capital_flows.STOCK,
+            sector_rotation._STOCK,
+            session_factors._STOCK,
+            breadth._STOCK,
         ):
             self.assertIs(exp, symbols.STOCK)
             for c in ("000001", "001001", "300999", "301000", GROWTH, S, "688010", CDR):
@@ -101,7 +104,7 @@ class Directory(unittest.TestCase):
             for c in ("302１２３", "123456", "920010", "510300", "00001", "3021321"):
                 self.assertFalse(exp.fullmatch(c))
         self.assertFalse(symbols.mainland_share(CDR))
-        self.assertEqual(market50.classify(GROWTH), "创业板")
+        self.assertEqual(snapshots.classify(GROWTH), "创业板")
         self.assertEqual(quote_fields.symbol(GROWTH), "sz" + GROWTH)
 
     def test_sse_history_cdr_and_broken_page(self):
@@ -275,13 +278,13 @@ class EarlyDocument(unittest.TestCase):
             patch.object(listings, "public", side_effect=listings.Unavailable),
             patch.object(feeds, "iter_market", return_value=[records]),
         ):
-            result = market50.discover({}, {}, Event(), lambda msg: None)
+            result = snapshots.discover({}, {}, Event(), lambda msg: None)
         self.assertEqual(result["source"], "新浪全 A 清单")
         self.assertTrue(result["complete"])
         self.assertIn(GROWTH, result["names"])
         self.assertNotIn(CDR, result["names"])
         with patch.object(listings, "public") as network:
-            self.assertIs(market50.discover(result, {}, Event(), lambda msg: None), result)
+            self.assertIs(snapshots.discover(result, {}, Event(), lambda msg: None), result)
             network.assert_not_called()
 
     def test_company_name_can_be_searched_while_prices_are_pending(self):
@@ -299,8 +302,8 @@ class EarlyDocument(unittest.TestCase):
 
         self.d.request("updateMarket50", {})
         with (
-            patch.object(market50, "discover", return_value=directory),
-            patch.object(market50, "fetch", side_effect=sweep),
+            patch.object(snapshots, "discover", return_value=directory),
+            patch.object(snapshots, "fetch", side_effect=sweep),
         ):
             self.finish(workspace_jobs.WIDE)
         got = self.d.request("profile50", dict(code=GROWTH))
@@ -308,7 +311,7 @@ class EarlyDocument(unittest.TestCase):
         self.assertEqual(got["company"]["listed"], "2010-08-27")
         self.assertEqual(got["industry"], "C 制造业")
         self.assertEqual(got["quote"]["price"], 10.3)
-        self.assertEqual(market50.stored(self.db, "directory"), directory)
+        self.assertEqual(snapshots.stored(self.db, "directory"), directory)
         self.d.request("adopt50", dict(code=GROWTH))
         self.core.db.watch(GROWTH, "自选", "私有")
         self.core.db.position(GROWTH, 10, 100)

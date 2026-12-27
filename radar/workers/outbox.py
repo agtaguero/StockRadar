@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 from radar.base import channels as ch
-from radar.market import quote_gaps as gaps43
+from radar.market import quote_gaps
 
 LABELS = dict(
     queued="等待发送",
@@ -98,7 +98,7 @@ def dispatch(db, phone, codes, clock, guard=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         rows = db.execute(f"SELECT * FROM delivery43 WHERE {PENDING} ORDER BY id").fetchall()
-        phase = gaps43.session(clock)
+        phase = quote_gaps.session(clock)
         for r in rows:
             created = datetime.fromisoformat(r["created"])
             state = None
@@ -106,7 +106,7 @@ def dispatch(db, phone, codes, clock, guard=None):
                 state = "cancelled"
             elif (
                 not phase
-                or phase != gaps43.session(created)
+                or phase != quote_gaps.session(created)
                 or not 0 <= (clock - created).total_seconds() <= WINDOW
             ):
                 state = "expired"

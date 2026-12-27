@@ -6,15 +6,9 @@ from math import fsum
 from radar.base import price_rules, timing
 from radar.base.symbols import INDICES, STOCK
 from radar.market import bar_quality as quality
-from radar.market import breadth as mood
-from radar.market import market_scan as scanner
-from radar.market import overview as panorama
-from radar.market import sector_rotation as sectors
-from radar.market import worker_scope
-from radar.portfolio import plans as plan19
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import session_factors as factors15
+from radar.market import breadth, market_scan, overview, sector_rotation, worker_scope
+from radar.portfolio import plans
+from radar.strategy import multi_strategy, ranking, session_factors
 
 _MARKET = (
     "up",
@@ -35,7 +29,7 @@ _UNKNOWN = ("", "-", "--", "—", "未知", "未分类", "未归类")
 
 
 def _valid(q, clock):
-    tick = factors15._tick(q.get("time"))
+    tick = session_factors._tick(q.get("time"))
     return (
         tick
         and tick <= clock
@@ -48,7 +42,7 @@ def _valid(q, clock):
 def _sample(core, clock):
     quotes = [q for c, q in core.q.items() if STOCK.fullmatch(c)]
     valid = [q for q in quotes if _valid(q, clock)]
-    return len(quotes), panorama.select_sample(valid, core.mode, clock)
+    return len(quotes), overview.select_sample(valid, core.mode, clock)
 
 
 def _excluded(core, stocks, day, clock):
@@ -56,7 +50,7 @@ def _excluded(core, stocks, day, clock):
     for code, q in core.q.items():
         if code in stocks or not STOCK.fullmatch(code):
             continue
-        tick = factors15._tick(q.get("time"))
+        tick = session_factors._tick(q.get("time"))
         if q.get("suspended"):
             reason = "停牌"
         elif not tick or tick > clock:
@@ -121,7 +115,7 @@ def _boards(rows, stocks, market):
     groups = defaultdict(list)
     for r in rows:  # 情绪模块已按涨幅降序排列
         code = r["code"]
-        label, _ = sectors.classify(code, r["name"], stocks[code].get("sector"), market)
+        label, _ = sector_rotation.classify(code, r["name"], stocks[code].get("sector"), market)
         if label not in _UNKNOWN:
             groups[label].append(r)
     strong, weak = [], []
@@ -160,7 +154,7 @@ def _picks(core, book, day, stocks):
     if (
         info["day"] != day
         or info["mode"] != core.mode
-        or info["version"] != multi15.VERSION
+        or info["version"] != multi_strategy.VERSION
         or info["weights"] != core.weights15
         or info["threshold"] != threshold
         or "stats" not in info
@@ -175,7 +169,7 @@ def _picks(core, book, day, stocks):
             not q
             or row["time"] != q["time"]
             or row["price"] != q["price"]
-            or scanner._excluded(q, core.config, blocked)
+            or market_scan._excluded(q, core.config, blocked)
         ):
             return outdated
     short = [r for r in rows if r["style"] == "短线"]
@@ -195,8 +189,8 @@ def build(core, book=None):
     clock = timing.now()
     total, sample = _sample(core, clock)
     history = core.db.read(_recent, sample)
-    _, stocks, _ = factors15._snapshot(sample, history.__getitem__)
-    pulse = mood.summarize(list(stocks.values()), history.__getitem__)
+    _, stocks, _ = session_factors._snapshot(sample, history.__getitem__)
+    pulse = breadth.summarize(list(stocks.values()), history.__getitem__)
     day, count = pulse["date"], pulse["count"]
     stamps = [q["time"] for q in stocks.values()]
     market = core.market_info if core.market_info.get("day") == day else None
@@ -340,10 +334,10 @@ def stock(core, code):
     clock, store = timing.now(), core.db
     blocked = store.one("SELECT 1 FROM watch WHERE group_name='黑名单' AND code=?", (code,))
     q = core.q.get(code, {})
-    stamp = q["time"] if factors15._tick(q.get("time")) else ""
+    stamp = q["time"] if session_factors._tick(q.get("time")) else ""
     day = stamp[:10]
     market = core.market_info if core.market_info.get("day") == day else None
-    industry, themes = sectors.classify(code, q.get("name"), q.get("sector"), market)
+    industry, themes = sector_rotation.classify(code, q.get("name"), q.get("sector"), market)
     label = (
         timing.quality(q, clock, core.mode)
         if stamp and price_rules.positive(q.get("volume"))
@@ -401,35 +395,35 @@ def stock(core, code):
     if not sample or sample[0]["time"][:10] != day:
         out["quality"] = timing.STALE
         return unavailable("报价与当前行情交易日不同，请先刷新")
-    bars = store.read(screen15._history, code, day)
-    window, problem = multi15._window(q, bars)
+    bars = store.read(ranking._history, code, day)
+    window, problem = multi_strategy._window(q, bars)
     ctx = {}
     if not problem:
         # 仅诊断目标股票。行业及昨板因子与 1.5 同口径，其他股票只查前两交易日。
         history = store.read(_recent, sample)
         index = _index(core, "sh000300", day, clock)
         if index:
-            history["sh000300"] = store.read(screen15._history, "sh000300", day)
+            history["sh000300"] = store.read(ranking._history, "sh000300", day)
         history[code] = bars
-        ctx = factors15.contexts(
+        ctx = session_factors.contexts(
             sample,
             history.__getitem__,
             benchmark=index,
             market=market,
-            auctions={code: store.read(factors15.auction_history, code).get(day)},
+            auctions={code: store.read(session_factors.auction_history, code).get(day)},
         ).get(code, {})
-    signals = multi15.evaluate(q, bars, ctx, core.weights15)
+    signals = multi_strategy.evaluate(q, bars, ctx, core.weights15)
     out["signals"] = signals
     for row in signals:
         row["threshold"] = max(75, core.config["minScore"])
     valid = [s for s in signals if s["available"]]
     if not valid:
         return unavailable(problem or signals[0]["missing"] or "当前没有可评估的策略")
-    best = min(valid, key=lambda s: (plan19._ORDER.index(s["status"]), -s["score"]))
+    best = min(valid, key=lambda s: (plans._ORDER.index(s["status"]), -s["score"]))
     out.update(price=q["price"], change=best["change"], scored=len(valid))
     metrics.update(_metrics(window, best), amount=price_rules.positive(q.get("amount")))
     out["gaps"].extend(f"{s['strategy']} · {s['missing']}" for s in signals if not s["available"])
-    if scanner._excluded(q, core.config, set()):
+    if market_scan._excluded(q, core.config, set()):
         out["gaps"].append("当前筛选设置未包含该股票所属市场，个股诊断独立计算")
     _evidence(out, best)
     return out

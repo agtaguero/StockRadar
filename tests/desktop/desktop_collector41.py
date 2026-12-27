@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from radar.app.core import Core
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from tests.support.desktop_kit import run
 
 
@@ -15,7 +15,7 @@ def prepare(folder):
     with db:
         db.execute(
             "INSERT INTO collect41(target,code,kind,seq,tries,state,note) VALUES(?, '600036','bars',1,1,'missing','测试缺项')",
-            (center17.latest(timing.now()),),
+            (data_center.latest(timing.now()),),
         )
     c.db.close()
 

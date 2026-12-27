@@ -5,13 +5,9 @@ import secrets
 import time
 import zlib
 
-from radar.base import database as sql41
-from radar.base import timing
-from radar.market import execution as execution16
-from radar.research import price_tape as tape64
-from radar.research import selection as recommend50
-from radar.research import study_inputs as history64
-from radar.research import study_results as evidence64
+from radar.base import database, timing
+from radar.market import execution
+from radar.research import price_tape, selection, study_inputs, study_results
 
 JOB = "audit64"
 OPERATIONS = {JOB, "startAudit64", "stopAudit64", "auditPage64"}
@@ -46,27 +42,27 @@ def _work(path, mode, cfg, options, costs, key, token, post):
 
     def progress(text):
         nonlocal last
-        tape64.check(token)
+        price_tape.check(token)
         now = time.monotonic()
         if now - last >= 0.25:
             post("progress", text)
             last = now
 
     try:
-        book = history64.load(path, mode, cfg, options, token, progress)
+        book = study_inputs.load(path, mode, cfg, options, token, progress)
         try:
-            summary = evidence64.evaluate(book, costs, token, progress)
+            summary = study_results.evaluate(book, costs, token, progress)
         finally:
             book.release()
         # Prepare every page off the GUI thread before opening the transaction.
         packed = []
         for duration, rows in summary.pop("details").items():
             for index in range(0, len(rows), PAGE):
-                tape64.check(token)
+                price_tape.check(token)
                 packed.append((int(duration), index // PAGE, _encode(rows[index : index + PAGE])))
         summary.update(created=timing.now().isoformat(" ", timespec="seconds"), id=key, options=options)
         packed.append((0, 0, _encode(summary)))
-        tape64.check(token)
+        price_tape.check(token)
         return packed
     except InterruptedError:
         if not token.is_set():
@@ -84,7 +80,7 @@ def _reports(db, damaged=None):
                 summary = _decode(raw)
                 if summary["id"] != key or not isinstance(summary["groups"], dict):
                     raise ValueError
-                if summary["version"] == recommend50.VERSION and category in ("replay", "published"):
+                if summary["version"] == selection.VERSION and category in ("replay", "published"):
                     reports[category] = summary
             except (KeyError, TypeError, ValueError):
                 if damaged is not None:
@@ -130,8 +126,8 @@ class Desk:
             progress=self.progress,
             note=self.note,
             mode=self.category,
-            defaults=execution16.DEFAULT_COSTS,
-            limits=evidence64.limits(),
+            defaults=execution.DEFAULT_COSTS,
+            limits=study_results.limits(),
             demo=b.core.mode == "demo",
         )
 
@@ -159,8 +155,8 @@ class Desk:
         cfg = {k: c.config[k] for k in ("growth", "tech")}
         mode = c.mode
         path = c.home / f"{mode}.sqlite3"
-        opts = history64.options(x)
-        costs = execution16.validate_costs(x.get("costs"))
+        opts = study_inputs.options(x)
+        costs = execution.validate_costs(x.get("costs"))
         actual = opts["basis"] == "published"
         if actual and mode == "demo":
             raise ValueError("示例库没有真实名单")
@@ -202,7 +198,7 @@ class Desk:
                         ((self.category, h, p, self.key, data) for h, p, data in arg),
                     )
                 self.note = "本机检验完成"
-            except sql41.Error:
+            except database.Error:
                 self.note = "检验结果未能保存，保留上次完整结果。请检查磁盘空间和写入权限。"
                 if hasattr(b.jobs, "received"):
                     b.jobs.received(JOB, "error")

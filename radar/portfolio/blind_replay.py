@@ -4,16 +4,12 @@ import json
 from datetime import date
 from random import SystemRandom
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.portfolio import basket as basket50
-from radar.portfolio import practice_origin
-from radar.portfolio import risk as risk19
-from radar.portfolio import settlement_review as lessons50
+from radar.market import demo, execution
+from radar.portfolio import basket, practice_origin, risk, settlement_review
 
 _WARMUP = 60
 _PAGE = 30
@@ -131,7 +127,7 @@ def _home(core, x, cutoff):
         first=first,
         last=last,
         warmup=_WARMUP,
-        costs=execution16.validate_costs(),
+        costs=execution.validate_costs(),
     )
 
 
@@ -156,7 +152,7 @@ def _sample(db, code, earliest, end, days, rng, following, *, grouped=False):
     expected, count = None, 0
     for (day,) in dates:
         if day not in following:
-            following[day] = paper16._next(day) if paper16._valid_session(day) else None
+            following[day] = daily_account._next(day) if daily_account._valid_session(day) else None
         count = count + 1 if day == expected else 1
         expected = following[day]
         if count >= size and expected:
@@ -169,7 +165,7 @@ def _sample(db, code, earliest, end, days, rng, following, *, grouped=False):
            AND finalized=1 ORDER BY date""",
         bounds,
     )
-    return _window(code, (paper16._usable(r) for r in rows), days, rng, grouped=grouped)
+    return _window(code, (daily_account._usable(r) for r in rows), days, rng, grouped=grouped)
 
 
 def _window(code, checked, days, rng, *, grouped=False):
@@ -188,7 +184,7 @@ def _window(code, checked, days, rng, *, grouped=False):
             previous = None
             continue
         day = bar["date"]
-        if previous is None or paper16._next(previous["date"]) != day:
+        if previous is None or daily_account._next(previous["date"]) != day:
             count = 0
         else:
             prev = price_rules.price_fen(previous["close"])
@@ -215,10 +211,10 @@ def _window(code, checked, days, rng, *, grouped=False):
 def parameters(x, cutoff):
     code, watch = x.get("code", ""), x.get("watch", False)
     if code != "":
-        execution16.minimum(code)
+        execution.minimum(code)
     if type(watch) is not bool:
         raise ValueError("自选范围参数无效")
-    size = _integer(x.get("size", 1), 1, basket50.LIMIT, "股票数量")
+    size = _integer(x.get("size", 1), 1, basket.LIMIT, "股票数量")
     codes = x.get("codes", [])
     if (
         not isinstance(codes, list)
@@ -227,11 +223,11 @@ def parameters(x, cutoff):
     ):
         raise ValueError("请按所选组合数量提供代码，或选择随机及自选范围")
     for symbol in codes:
-        execution16.minimum(symbol)
+        execution.minimum(symbol)
     if len(set(codes)) != len(codes):
         raise ValueError("组合中的股票代码不能重复")
     days = _integer(x.get("days", 20), 5, 120, "训练天数")
-    initial = risk19.cents(x.get("cash", 100000), "初始资金", 100000000)
+    initial = risk.cents(x.get("cash", 100000), "初始资金", 100000000)
     if initial < 100000:
         raise ValueError("初始资金至少 1000 元")
     start, end = x.get("start", ""), x.get("end", "")
@@ -279,7 +275,7 @@ def local(core, config, token=None):
         wanted = set(config["codes"])
         pool = [s for s in pool if s["code"] in wanted]
     rng.shuffle(pool)
-    group = basket50.Common(need, _WARMUP + days, rng) if need > 1 else None
+    group = basket.Common(need, _WARMUP + days, rng) if need > 1 else None
     sampled = 0
     db = core.db.connection
     for stock in pool:
@@ -293,7 +289,7 @@ def local(core, config, token=None):
                 if frozen := group.add(stock, bars):
                     return frozen
                 sampled += 1
-                if sampled >= basket50.LOCAL:
+                if sampled >= basket.LOCAL:
                     raise NoWindow("试过的 30 只有效股票缺少共同历史，请指定代码或缩短区间")
             continue
         if bars:
@@ -307,7 +303,7 @@ def local(core, config, token=None):
             f"未找到连续、有效的已收盘日线。需要此前 {_WARMUP} 根及区间内 {days} 根，"
             "请扩大区间、缩短天数、调整股票范围或补齐本地日线。"
         )
-    return dict(stock, bars=bars, costs=execution16.validate_costs())
+    return dict(stock, bars=bars, costs=execution.validate_costs())
 
 
 def plan(db, x, cutoff):
@@ -358,14 +354,14 @@ def _create(core, snap, days, initial, stamp, prefix=()):
     )
     if "basket" in snap:
         info.pop("shares")
-        info.update(basket50.opening(len(snap["basket"])))
+        info.update(basket.opening(len(snap["basket"])))
     if "reference" in snap:
         info.update(original=snap["reference"]["id"], restart=snap["reference"]["day"])
     if "download" in snap:
         info["online"] = True
     decisions = list(prefix)
     if prefix and "basket" in snap:
-        basket50.restore(info, prefix[-1])
+        basket.restore(info, prefix[-1])
     elif prefix:
         latest = prefix[-1]
         info.update(
@@ -381,7 +377,7 @@ def _create(core, snap, days, initial, stamp, prefix=()):
             )
     key = core.db.connection.execute(
         "INSERT INTO replay23_runs(mode, overview, snapshot, decisions) VALUES(?,?,?,?)",
-        (core.mode, paper16._dump(info), paper16._dump(snap), paper16._dump(decisions)),
+        (core.mode, daily_account._dump(info), daily_account._dump(snap), daily_account._dump(decisions)),
     ).lastrowid
     return _view(key, info, snap, decisions)
 
@@ -393,7 +389,7 @@ def _branch(core, key, info, snap, decisions, day, stamp):
     # Keep only prices the player has already seen, even for an early settlement.
     # Overwrite the previous reference so repeated practice never builds a chain of snapshots.
     frozen = (
-        basket50.branch(key, snap, decisions, day, _WARMUP)
+        basket.branch(key, snap, decisions, day, _WARMUP)
         if "basket" in snap
         else dict(
             snap,
@@ -432,7 +428,7 @@ def _step(x, info, snap, decisions):
     fill = None
     if action != "hold":
         # 每次决策只执行一笔。上一执行日买入的股票到本次开盘已过 T+1。
-        fill = execution16.match(
+        fill = execution.match(
             snap["code"],
             action,
             bar["date"],
@@ -503,10 +499,10 @@ def _view(key, info, snap, decisions):
         if "origin" in snap:
             result["origin"] = snap["origin"]
         if "basket" in snap:
-            result["lesson"] = basket50.review(info, snap, decisions, _WARMUP)
+            result["lesson"] = basket.review(info, snap, decisions, _WARMUP)
             return result
         observed = snap["bars"][_WARMUP - 1 : _WARMUP + len(decisions)]
-        result["lesson"] = lessons50.review(snap, info, decisions, observed)
+        result["lesson"] = settlement_review.review(snap, info, decisions, observed)
     return result
 
 
@@ -543,7 +539,7 @@ def request(core, op, x):
                 if (op == "replayOrders50") != ("basket" in snap):
                     raise ValueError("委托类型与当前训练不符，请重新读取")
                 if op == "replayOrders50":
-                    basket50.step(x.get("orders"), _reason(x), info, snap, decisions, _WARMUP)
+                    basket.step(x.get("orders"), _reason(x), info, snap, decisions, _WARMUP)
                 else:
                     _step(x, info, snap, decisions)
             elif not decisions or len(decisions) < info.get("restart", 1):
@@ -560,6 +556,6 @@ def request(core, op, x):
                 )
             db.execute(
                 "UPDATE replay23_runs SET overview=?, decisions=? WHERE id=?",
-                (paper16._dump(info), paper16._dump(decisions), key),
+                (daily_account._dump(info), daily_account._dump(decisions), key),
             )
         return _view(key, info, snap, decisions)

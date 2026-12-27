@@ -17,12 +17,11 @@ import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from radar.app.diagnostics import VERSION
-from radar.base import name_initials as initials50
-from radar.base import release_signature as signature45
+from radar.base import name_initials, release_signature
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ZIP, EXE = signature45.filenames(VERSION, windows=True)
+ZIP, EXE = release_signature.filenames(VERSION, windows=True)
 BASE = ZIP.removesuffix(".zip")
 NOTICE = {"LGPL-3", "GPL-3", "LGPL-2.1", "Apache-2.0", "OFL-1.1"}
 
@@ -187,7 +186,7 @@ def build(output, cache, guide, download):
         content(root, guide)
         launchers(root, tmp)
         system = runtime.stage(root, files)
-        initials50.build(root / "runtime/site-packages/pypinyin")
+        name_initials.build(root / "runtime/site-packages/pypinyin")
         known = set((HERE / "system.txt").read_text().splitlines())
         if system - known:
             raise ValueError(f"意外的 Windows DLL 依赖 {system - known}")

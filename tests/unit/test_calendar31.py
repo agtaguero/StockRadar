@@ -9,11 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import core
-from radar.app import dispatch as service27
-from radar.market import demo, history_versions
-from radar.market import flow_reports as flowfeeds28
-from radar.market import statements as statements28
+from radar.app import core, dispatch
+from radar.market import demo, flow_reports, history_versions, statements
 from radar.strategy import coverage_calendar as cal
 
 A, B, C = "000001", "000002", "300308"
@@ -48,12 +45,12 @@ class Calendar(unittest.TestCase):
         self.c.db.save_bars(code, [bar])
 
     def flow(self, day, seen=None):
-        row = flowfeeds28.record("stock", A, "样本", day, [0, -10, 10], "样本资金")
+        row = flow_reports.record("stock", A, "样本", day, [0, -10, 10], "样本资金")
         with self.db:
             history_versions.append(self.db, row, seen or day + " 16:00:00", False)
 
     def finance(self, kind, period, seen, notice=None, **fields):
-        row = statements28._record(kind, A, "样本", period, notice, "样本财报", seen, fields)
+        row = statements._record(kind, A, "样本", period, notice, "样本财报", seen, fields)
         with self.db:
             history_versions.append(self.db, row, seen, False)
 
@@ -213,9 +210,9 @@ class Calendar(unittest.TestCase):
     def test_desk_cache_paging_and_stale_events(self):
         self.c.db.watch(A, "自选")
         b = SimpleNamespace(core=self.c, jobs={}, hub=Mock(), send=Mock(), services=Mock())
-        desk = service27.Desk(b)
-        self.assertIn(cal.JOB, service27.JOBS)
-        self.assertLessEqual(cal.OPERATIONS, service27.OPERATIONS)
+        desk = dispatch.Desk(b)
+        self.assertIn(cal.JOB, dispatch.JOBS)
+        self.assertLessEqual(cal.OPERATIONS, dispatch.OPERATIONS)
         for action in ("done", "stop", "error", "switch"):
             desk.request("runCalendar31", {})
             name, work = b.hub.run.call_args.args

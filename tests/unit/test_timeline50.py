@@ -4,13 +4,11 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar.app import market_desk as work50
-from radar.app import workspace_jobs
+from radar.app import market_desk, workspace_jobs
 from radar.base import timing
-from radar.market import demo
-from radar.market import intraday as minute18
+from radar.market import demo, intraday
 from radar.market.snapshots import stamp
-from radar.research import intraday_timeline as timeline50
+from radar.research import intraday_timeline
 from radar.research.intraday_timeline import JOB
 from tests.unit import test_daily50 as fixture
 from tests.unit.test_daily50 import DATE, P, S, quote
@@ -45,7 +43,7 @@ def packet(*rows, code=S, **extra):
 
 class TimeAxis(unittest.TestCase):
     def shape(self, *rows, **extra):
-        return timeline50.shape(S, packet(*rows, **extra), at("15:10"))
+        return intraday_timeline.shape(S, packet(*rows, **extra), at("15:10"))
 
     def test_minute_slots_break_and_auction(self):
         rows = [bar(k, 10 + k / 100) for k in [*range(1, 238), 240]]
@@ -77,10 +75,10 @@ class TimeAxis(unittest.TestCase):
             packet(bar(1), time=stamp(at("09:32"))),
         ]:
             with self.assertRaises(ValueError):
-                timeline50.shape(S, raw, at("14:01"))
+                intraday_timeline.shape(S, raw, at("14:01"))
         data = self.shape(bar(1))
         now = at("09:32")
-        report = timeline50.describe(data, quote(t=now, prev=9.1), now, False)
+        report = intraday_timeline.describe(data, quote(t=now, prev=9.1), now, False)
         self.assertIsNone(report["prev"])
         self.assertIn("昨收", report["notice"])
         for q in (
@@ -89,21 +87,21 @@ class TimeAxis(unittest.TestCase):
             quote(t=now, prev=9.1, time=None),
             quote(t=now, prev=9.1, time="2026-12-14 09:31:00+08:00"),
         ):
-            self.assertEqual(timeline50.describe(data, q, now, False)["prev"], 10)
-        self.assertEqual(timeline50.describe(data, {}, at("09:34"), False)["quality"], timing.STALE)
+            self.assertEqual(intraday_timeline.describe(data, q, now, False)["prev"], 10)
+        self.assertEqual(intraday_timeline.describe(data, {}, at("09:34"), False)["quality"], timing.STALE)
         with self.assertRaises(ValueError):
-            timeline50.describe(data, {}, at("09:30"), False)
+            intraday_timeline.describe(data, {}, at("09:30"), False)
         data = self.shape(bar(240))
         self.assertIn(
-            "收盘价", timeline50.describe(data, quote(t=at("15:02")), at("15:02"), False)["notice"]
+            "收盘价", intraday_timeline.describe(data, quote(t=at("15:02")), at("15:02"), False)["notice"]
         )
 
     def test_minute_update_window(self):
         for clock in ("09:31", "11:32", "13:01", "14:59", "15:02"):
-            self.assertTrue(timeline50.due(at(clock)))
+            self.assertTrue(intraday_timeline.due(at(clock)))
         for clock in ("09:30", "11:33", "12:15", "13:00", "15:03"):
-            self.assertFalse(timeline50.due(at(clock)))
-        self.assertFalse(timeline50.due(at("10:30") - timedelta(days=1)))
+            self.assertFalse(intraday_timeline.due(at(clock)))
+        self.assertFalse(intraday_timeline.due(at("10:30") - timedelta(days=1)))
 
 
 class Timeline(unittest.TestCase):
@@ -135,7 +133,7 @@ class Timeline(unittest.TestCase):
         new = self.b.jobs[JOB]
         self.d.receive(JOB, "done", dict(code=S), old)
         self.assertIs(new, self.b.jobs[JOB])
-        with patch.object(minute18, "fetch", return_value=packet(bar(32), code=P)):
+        with patch.object(intraday, "fetch", return_value=packet(bar(32), code=P)):
             self.finish(JOB)
         self.assertEqual(self.get(c=P)["series"]["code"], P)
         self.assertNotIn(P, self.core.q)
@@ -150,12 +148,12 @@ class Timeline(unittest.TestCase):
         self.d.line.poll(self.now)
         self.assertNotIn(JOB, self.b.jobs)
         self.get("show")
-        with patch.object(minute18, "fetch", return_value=packet(bar(30))):
+        with patch.object(intraday, "fetch", return_value=packet(bar(30))):
             self.finish(JOB)
         self.assertEqual(self.get()["series"]["quality"], timing.LIVE)
         for row in (bar(29), bar(30, 10.10)):
             self.get("refresh")
-            with patch.object(minute18, "fetch", return_value=packet(row)):
+            with patch.object(intraday, "fetch", return_value=packet(row)):
                 self.finish(JOB)
             status = self.get()
             self.assertTrue(status["issue"])
@@ -178,7 +176,7 @@ class Timeline(unittest.TestCase):
         self.now = at("10:00")
         self.watch()
         self.d.line.poll(self.now)
-        with patch.object(minute18, "fetch", return_value=packet(bar(30))):
+        with patch.object(intraday, "fetch", return_value=packet(bar(30))):
             self.finish(JOB)
         self.d.line.poll(self.now + timedelta(seconds=59))
         self.assertNotIn(JOB, self.b.jobs)
@@ -195,7 +193,7 @@ class Timeline(unittest.TestCase):
         self.watch()
         self.now = at("15:00")
         self.d.line.poll(self.now)
-        with patch.object(minute18, "fetch", return_value=packet(bar(240))):
+        with patch.object(intraday, "fetch", return_value=packet(bar(240))):
             self.finish(JOB)
         self.d.line.poll(at("15:02"))
         self.assertFalse(self.b.jobs)
@@ -203,18 +201,18 @@ class Timeline(unittest.TestCase):
             c = f"600{i:03d}"
             self.watch(c)
             self.get("show", c)
-            with patch.object(minute18, "fetch", return_value=packet(bar(240), code=c)):
+            with patch.object(intraday, "fetch", return_value=packet(bar(240), code=c)):
                 self.finish(JOB)
-        self.assertEqual(len(self.d.line.cache), timeline50.CACHE)
+        self.assertEqual(len(self.d.line.cache), intraday_timeline.CACHE)
         self.assertNotIn(S, self.d.line.cache)
-        self.assertEqual(len(self.d.line.started), timeline50.CACHE)
+        self.assertEqual(len(self.d.line.started), intraday_timeline.CACHE)
 
     def test_pause_survives_hide_and_stale_or_conflicting_reference_updates(self):
         self.now = at("10:02")
         self.watch()
         self.d.prices[S] = quote(t=self.now)
         self.get("show")
-        with patch.object(minute18, "fetch", return_value=packet(bar(32), prev=None)):
+        with patch.object(intraday, "fetch", return_value=packet(bar(32), prev=None)):
             self.finish(JOB)
         self.assertEqual(self.get("stop")["series"]["prev"], 10)
         self.d.request("watchQuotes50", {"codes": []})
@@ -242,10 +240,10 @@ class Timeline(unittest.TestCase):
     def test_demo_is_offline(self):
         self.d.detach()
         self.core.switch("demo")
-        self.d = work50.Desk(self.b)
+        self.d = market_desk.Desk(self.b)
         self.d.attach()
         self.finish(workspace_jobs.CLOSE)
-        with patch.object(minute18, "_live", side_effect=AssertionError("network")):
+        with patch.object(intraday, "_live", side_effect=AssertionError("network")):
             d = self.get("show")
         self.assertEqual(d["series"]["source"], demo.SOURCE)
         self.assertEqual(d["series"]["quality"], timing.DEMO)

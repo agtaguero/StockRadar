@@ -6,13 +6,9 @@ from unittest.mock import patch
 
 from radar.app import core, web_bridge
 from radar.base import timing
-from radar.market import flow_evidence as flow50
-from radar.market import inputs as research50
-from radar.market import listings as listings50
-from radar.market import peer_valuation as value50
+from radar.market import flow_evidence, inputs, listings, peer_valuation, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
@@ -37,7 +33,7 @@ PUBLIC = dict(
     day=DATE,
     complete=True,
     warning="",
-    source=listings50.SOURCE,
+    source=listings.SOURCE,
     profiles={
         **{c: dict(industry="制造业", listed="2010-01-01") for c in SYMBOLS[10:25]},
         **{c: dict(industry="J 金融业", listed="2010-01-01") for c in SYMBOLS[30:80]},
@@ -51,7 +47,7 @@ def market(*args):
     return dict(
         snapshot(*(quote(c, name=n) for c, n in STOCKS.items())),
         complete=True,
-        source=listings50.SOURCE,
+        source=listings.SOURCE,
     )
 
 
@@ -111,10 +107,10 @@ with ExitStack() as stack:
     for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
-    stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
+    stack.enter_context(patch.object(flow_evidence, "_batch", return_value=[]))
     stack.enter_context(
         patch.object(
-            research50,
+            inputs,
             "period_reports",
             side_effect=lambda codes, period: [
                 report(c, period=period, notice=period[:4] + "-10-25", profitGrowth=2.3, **FIGURES)
@@ -123,19 +119,19 @@ with ExitStack() as stack:
         )
     )
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))
-    stack.enter_context(patch.object(market50, "discover", return_value=PUBLIC))
-    stack.enter_context(patch.object(market50, "fetch", side_effect=market))
-    stack.enter_context(patch.object(dossier50, "_part", side_effect=part))
+    stack.enter_context(patch.object(snapshots, "discover", return_value=PUBLIC))
+    stack.enter_context(patch.object(snapshots, "fetch", side_effect=market))
+    stack.enter_context(patch.object(company_profile, "_part", side_effect=part))
     value_rows = [
         valuation(c, PE_TTM=i + 9, SECURITY_NAME_ABBR=STOCKS[c])
         for i, c in enumerate((P, "600000", "600010", S))
     ]
     stack.enter_context(
-        patch.object(value50, "_read", return_value=dict(pages=1, count=4, data=value_rows))
+        patch.object(peer_valuation, "_read", return_value=dict(pages=1, count=4, data=value_rows))
     )
     stack.enter_context(
         patch.object(
-            research50,
+            inputs,
             "enrich",
             side_effect=lambda codes, *a, **kw: {c: report(c, **FIGURES) for c in codes},
         )

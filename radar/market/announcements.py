@@ -4,8 +4,7 @@ import re
 from datetime import datetime, timedelta
 
 from radar.base import timing
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
+from radar.market import snapshots, statements
 from radar.market.snapshots import stamp
 
 REFERENCE = re.compile(r"东方财富 · (AN[0-9]{12,25})")
@@ -28,7 +27,7 @@ def reference(code, r, clock):
 
 
 def link(core, code, ref, doc):
-    code = statements28.code_of(code)
+    code = statements.code_of(code)
     if (
         core.mode != "live"
         or not isinstance(ref, str)
@@ -36,7 +35,7 @@ def link(core, code, ref, doc):
         or doc not in ("detail", "pdf")
     ):
         raise ValueError("请选择联网资料中已核对的公告")
-    news = core.db.read(market50.stored, "news:" + code)
+    news = core.db.read(snapshots.stored, "news:" + code)
     if news.get("code") == code:
         now = timing.now()
         for item in news.get("rows", [])[:10]:

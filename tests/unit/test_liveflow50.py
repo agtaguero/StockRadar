@@ -5,13 +5,10 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_jobs, decision_protocol
-from radar.ai import decision_inputs as pilot50
-from radar.backtest import intraday_flows as liveflow50
+from radar.ai import audit, cloud_engine, cloud_jobs, decision_inputs, decision_protocol
+from radar.backtest import intraday_flows
 from radar.base import timing
-from radar.market import flow_evidence as flow50
+from radar.market import flow_evidence
 from radar.market import quotes as feeds
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as cloud
@@ -21,7 +18,7 @@ from tests.unit.test_daily50 import P, S
 from tests.unit.test_flow50 import wire
 
 TIME = at(hms="10:13:12")
-JOB = liveflow50.JOB
+JOB = intraday_flows.JOB
 
 
 def source(code=S, t=TIME, **kw):
@@ -31,7 +28,7 @@ def source(code=S, t=TIME, **kw):
 class TwoFeeds(unittest.TestCase):
     def setUp(self):
         self.q = quote(TIME, S)
-        self.obs = liveflow50.parse([source()], [S], TIME)[S]
+        self.obs = intraday_flows.parse([source()], [S], TIME)[S]
 
     def test_public_values_are_converted_once_and_only_for_the_same_quote(self):
         self.assertEqual(
@@ -84,9 +81,9 @@ class TwoFeeds(unittest.TestCase):
             {"f12": []},
         ]:
             with self.subTest(row=row):
-                self.assertFalse(liveflow50.parse([row], [S], TIME))
-        self.assertFalse(liveflow50.parse([source(), source()], [S], TIME))
-        self.assertEqual(set(liveflow50.parse([source(), source(P), source()], [S, P], TIME)), {P})
+                self.assertFalse(intraday_flows.parse([row], [S], TIME))
+        self.assertFalse(intraday_flows.parse([source(), source()], [S], TIME))
+        self.assertEqual(set(intraday_flows.parse([source(), source(P), source()], [S, P], TIME)), {P})
         for t in (
             at(hms="09:29:59"),
             at(hms="11:30:00"),
@@ -95,24 +92,24 @@ class TwoFeeds(unittest.TestCase):
             at(hms="15:02:00"),
             at("2026-12-13"),
         ):
-            self.assertFalse(liveflow50.parse([source(t=t)], [S], t))
+            self.assertFalse(intraday_flows.parse([source(t=t)], [S], t))
 
     def test_cancellation_and_cooldown(self):
         token = Event()
         with (
             patch.object(timing, "now", return_value=TIME),
-            patch.object(flow50, "_batch", side_effect=feeds.FeedError("HTTP 429")) as ask,
+            patch.object(flow_evidence, "_batch", side_effect=feeds.FeedError("HTTP 429")) as ask,
         ):
-            self.assertEqual(liveflow50.fetch([S, S, "junk"], token), ({}, True))
+            self.assertEqual(intraday_flows.fetch([S, S, "junk"], token), ({}, True))
             ask.assert_called_once_with([S])
-            self.assertEqual(liveflow50.fetch(cloud.SYMBOLS[:101], token), ({}, False))
+            self.assertEqual(intraday_flows.fetch(cloud.SYMBOLS[:101], token), ({}, False))
             ask.side_effect = lambda codes: token.set() or [source()]
             with self.assertRaises(InterruptedError):
-                liveflow50.fetch([S], token)
+                intraday_flows.fetch([S], token)
             with self.assertRaises(InterruptedError):
-                liveflow50.fetch([S], token)
+                intraday_flows.fetch([S], token)
             self.assertEqual(ask.call_count, 2)
-        cache = liveflow50.Cache()
+        cache = intraday_flows.Cache()
         self.assertTrue(cache.start(TIME))
         self.assertFalse(cache.start(TIME + timedelta(seconds=59)))
         cache.receive(({}, True), TIME)
@@ -131,11 +128,11 @@ class TwoFeeds(unittest.TestCase):
             with (
                 self.subTest(failure=failure),
                 patch.object(timing, "now", return_value=TIME),
-                patch.object(flow50, "_batch", side_effect=failure) as ask,
+                patch.object(flow_evidence, "_batch", side_effect=failure) as ask,
             ):
-                cache = liveflow50.Cache()
+                cache = intraday_flows.Cache()
                 self.assertTrue(cache.start(TIME))
-                cache.receive(liveflow50.fetch([S], Event()), TIME)
+                cache.receive(intraday_flows.fetch([S], Event()), TIME)
                 self.assertEqual(cache.issue(TIME), note)
                 self.assertFalse(cache.get(S, self.q, TIME))
                 self.assertFalse(cache.issue(TIME - timedelta(seconds=1)))
@@ -150,17 +147,17 @@ class TwoFeeds(unittest.TestCase):
 
 class Reasons(unittest.TestCase):
     def setUp(self):
-        self.s = paper50.new({"liveFlow": 1}, {}, TIME)
+        self.s = cloud_engine.new({"liveFlow": 1}, {}, TIME)
         self.q = quote(TIME, FIRST)
         self.inputs = {
             FIRST: dict(flowWan=-400, flowDay="2026-12-11", liveMainWan=34, liveFlowAt=stamp(TIME))
         }
-        self.cache = liveflow50.Cache()
-        self.cache.receive((liveflow50.parse([source(FIRST)], [FIRST], TIME), False), TIME)
+        self.cache = intraday_flows.Cache()
+        self.cache.receive((intraday_flows.parse([source(FIRST)], [FIRST], TIME), False), TIME)
         self.data = self.packet()
 
     def packet(self, t=TIME):
-        return pilot50.decision_message(self.s, {FIRST: self.q}, t, self.inputs, flows=self.cache)
+        return decision_inputs.decision_message(self.s, {FIRST: self.q}, t, self.inputs, flows=self.cache)
 
     def parse(self, text, field="liveMainWan"):
         action = decision(FIRST)
@@ -217,7 +214,7 @@ class Profile(unittest.TestCase):
         self.d.cfg["enabled"] = False
         self.now = TIME
         self.d.prices[S] = quote(TIME, S)
-        self.patch = patch.object(flow50, "_batch", return_value=[source()])
+        self.patch = patch.object(flow_evidence, "_batch", return_value=[source()])
         self.ask = self.patch.start()
         self.addCleanup(self.patch.stop)
 
@@ -320,18 +317,18 @@ class Pilot(unittest.TestCase):
         def unavailable(codes):
             raise feeds.FeedError("push2.eastmoney.com HTTP 502")
 
-        self.patch(flow50, "_batch", unavailable)
+        self.patch(flow_evidence, "_batch", unavailable)
         self.start(dict(config=dict(liveFlow=1)))
         self.b.drain()
         for _ in range(17):
             self.turn()
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         self.assertEqual(len(self.b.requests), 10)
         self.assertEqual(len(s["book"]["trades"]), 1)
         self.assertNotIn("HTTP 502", dump(self.b.requests))
         self.assertNotIn("liveFlowHint", dump(self.b.requests))
         self.assertNotIn("liveFlowAt", self.actions[0]["rows"][0])
-        item = audit50.detail(self.db, dict(id=s["id"], number=10))["item"]
+        item = audit.detail(self.db, dict(id=s["id"], number=10))["item"]
         self.assertEqual(item["kind"], "decision")
         self.assertEqual(item["liveFlowCount"], 0)
         self.assertIn("HTTP 502", item["liveFlowHint"])
@@ -347,7 +344,7 @@ class Pilot(unittest.TestCase):
             seen.append(codes)
             return [source(c, self.now) for c in codes]
 
-        self.patch(flow50, "_batch", money)
+        self.patch(flow_evidence, "_batch", money)
         self.start(dict(config=dict(liveFlow=1)))
         self.b.drain()
         for _ in range(17):
@@ -355,7 +352,7 @@ class Pilot(unittest.TestCase):
         self.assertTrue(self.actions)
         self.assertEqual(seen, [[LAST]])
         self.assertEqual(self.actions[0]["rows"][0]["liveMainWan"], 600)
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         n = len(self.b.requests)
         self.assertEqual(n, 10)
         self.assertEqual(s["today"]["callsLeft"], 36 - n)
@@ -376,9 +373,9 @@ class Pilot(unittest.TestCase):
                     self.b.finish(job)
         self.assertIn(cloud_jobs.MONEY, self.b.jobs)
         self.assertNotIn("liveFlowAt", self.actions[0]["rows"][0])
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         self.assertEqual(len(s["book"]["trades"]), 1)
-        details = audit50.detail(self.db, dict(id=s["id"], number=10))
+        details = audit.detail(self.db, dict(id=s["id"], number=10))
         self.assertIn("仍在查询", details["item"]["liveFlowHint"])
         token = self.b.jobs[cloud_jobs.MONEY]
         self.control("pause")

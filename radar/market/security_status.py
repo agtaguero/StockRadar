@@ -8,11 +8,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from radar.base.quote_fields import SECTORS
-from radar.market import demo
-from radar.market import disclosures as history30
-from radar.market import minute_archive as archive25
+from radar.market import demo, disclosures, minute_archive, universe_versions
 from radar.market import statements as fmt
-from radar.market import universe_versions as pool32
 
 JOBS = set()
 OPERATIONS = {"facts41", "stageFacts41", "writeFacts41", "voidFacts41", "legacyFacts41"}
@@ -303,7 +300,7 @@ def page(c, x):
 
 
 def _page(db, mode, x):
-    clock = history30._clock(mode)[0]
+    clock = disclosures._clock(mode)[0]
     day = fmt._day(x.get("day") or clock[:10])
     if day > clock[:10]:
         raise ValueError("查询日期晚于当前库时间")
@@ -328,7 +325,7 @@ def _page(db, mode, x):
             | ({s.code for s in demo._UNIVERSE} if mode == "demo" else set())
         )
     else:
-        values = pool32.unfiltered_members(db, scope)
+        values = universe_versions.unfiltered_members(db, scope)
         if mode == "demo" and scope == "local":
             values.update(s.code for s in demo._UNIVERSE)
         codes = sorted(values)
@@ -399,7 +396,7 @@ class Desk:
     def stage(self, rows):
         self.pending = None
         c = self.b.core
-        return c.db.read(self._stage, rows, history30._clock(c.mode)[0])
+        return c.db.read(self._stage, rows, disclosures._clock(c.mode)[0])
 
     def _stage(self, db, rows, clock):
         pending = []
@@ -433,9 +430,9 @@ class Desk:
             return self.stage([(1, x)])
         if op == "legacyFacts41":
             code = fmt.code_of(x.get("code"))
-            rows = store.read(archive25.states, code)[0]
+            rows = store.read(minute_archive.states, code)[0]
             # Old state files do not prove when the information became known.
-            day = history30._clock(c.mode)[0][:10]
+            day = disclosures._clock(c.mode)[0][:10]
             return self.stage(
                 [
                     (
@@ -454,7 +451,7 @@ class Desk:
             )
         if x.get("confirm") is not True:
             raise ValueError("请核对后确认变更")
-        clock = history30._clock(c.mode)[0]
+        clock = disclosures._clock(c.mode)[0]
         if op == "writeFacts41":
             if not self.pending or self.pending[0] != x.get("token"):
                 raise ValueError("预览已失效，请重新核对")

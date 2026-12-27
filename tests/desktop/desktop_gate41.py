@@ -10,11 +10,10 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMessageBox
 
-from radar.app import native_dialogs as native41
-from radar.app import vault as vault41
+from radar.app import native_dialogs, vault
 from radar.app.core import Core
 from radar.app.desktop_window import Window
-from radar.base import database as sql41
+from radar.base import database
 
 
 def run(home):
@@ -26,8 +25,8 @@ def run(home):
     c = Core(home)
     c.db.configure(dict(auto=False, dailyBackup=False))
     c.db.close()
-    vault41.transition(home, secret, enable=True)
-    sql41.activate(None)
+    vault.transition(home, secret, enable=True)
+    database.activate(None)
     errors = []
     expected = []
     dialogs = []
@@ -67,10 +66,10 @@ def run(home):
     timer.timeout.connect(respond)
     timer.start(50)
     expected.extend([secret + "x", None])
-    assert not native41.start(home) and not sql41.active()
+    assert not native_dialogs.start(home) and not database.active()
     assert not errors and dialogs == ["password", "refused", "cancelled"], (errors, dialogs)
     expected.append(secret)
-    assert native41.start(home) and sql41.active()
+    assert native_dialogs.start(home) and database.active()
     win = Window(home)
     win.resize(int(os.getenv("SR_TEST_WIDTH", "1440")), int(os.getenv("SR_TEST_HEIGHT", "960")))
     win.show()
@@ -100,7 +99,7 @@ def run(home):
     app.exec()
     timer.stop()
     assert completed and not errors, (dialogs, errors)
-    sql41.activate(None)
+    database.activate(None)
     print("gate41 OK", dialogs)
 
 

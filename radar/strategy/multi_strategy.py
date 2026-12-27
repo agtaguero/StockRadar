@@ -5,8 +5,7 @@ from functools import lru_cache
 from math import fsum, isfinite
 
 from radar.base import sessions as trading
-from radar.strategy import short_term as short15
-from radar.strategy import swing as swing15
+from radar.strategy import short_term, swing
 from radar.strategy.classic import _day, _excluded, _risk
 
 VERSION = "sr-1.5"
@@ -128,13 +127,13 @@ def evaluate(q, bars, ctx, weights=None):
         if all(type(x) in (float, int) and isfinite(x) and x > 0 for x in (price, prev))
         else None
     )
-    rules = short15.evaluate(q, window, ctx)
+    rules = short_term.evaluate(q, window, ctx)
     if not problem and not any(r["available"] for r in rules):
         # 昨收、涨跌停等行情校验同时适用于波段。
         problem = rules[0]["missing"]
     if change is None:
         problem = "缺少有效现价或昨收"
-    rules += swing15.evaluate(q, window if not problem else [], ctx)
+    rules += swing.evaluate(q, window if not problem else [], ctx)
     if not problem:
         trends, atr, risk, flags, support, resistance, source = _features(window, change)
     common = dict(

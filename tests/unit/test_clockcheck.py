@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from radar.base import clock_check as clock
 from radar.base import timing
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy
 from radar.market import quotes as feeds
 
 BASE = 1_798_077_600.0
@@ -115,7 +115,7 @@ class Hold(unittest.TestCase):
         self.clock = datetime(2026, 12, 24, 10, 0, 0)
         self.waits = []
         self.addCleanup(clock.reset)
-        self.addCleanup(sources17._health.clear)
+        self.addCleanup(feed_policy._health.clear)
 
         def wait(seconds):
             self.waits.append(seconds)
@@ -157,7 +157,7 @@ class Hold(unittest.TestCase):
 
     def test_waiting_is_not_reported_as_provider_latency(self):
         self.fetch(3)
-        self.assertLess(sources17.status()[0]["latency_ms"], 1000)
+        self.assertLess(feed_policy.status()[0]["latency_ms"], 1000)
 
     def test_cancelled_wait(self):
         token = MagicMock()

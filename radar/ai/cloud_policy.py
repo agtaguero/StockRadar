@@ -2,17 +2,13 @@
 
 from datetime import datetime, time, timedelta
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import price_checks as levels50
-from radar.ai import selection_review as score50
-from radar.backtest import five_sessions as session47
-from radar.base import usage as usage50
-from radar.market import snapshots as market50
-from radar.market import trading_events, worker_scope
+from radar.ai import cloud_engine, decision_inputs, price_checks, selection_review
+from radar.backtest import five_sessions
+from radar.base import usage
+from radar.market import snapshots, trading_events, worker_scope
 from radar.market.snapshots import INDEX, stamp
-from radar.portfolio import trade_impact as impact50
-from radar.research import company_profile as dossier50
+from radar.portfolio import trade_impact
+from radar.research import company_profile
 
 
 def elapsed(t, stamp):
@@ -34,7 +30,7 @@ def price_conflict(core, c, at, price):
 
 def _price_conflict(db, quotes, c, at, price):
     seen = quotes.get(c, {})
-    return bool(seen.get("time") == at and seen.get("price") != price) or dossier50.price_conflict(
+    return bool(seen.get("time") == at and seen.get("price") != price) or company_profile.price_conflict(
         db, c, at
     )
 
@@ -52,7 +48,7 @@ def _account_quotes(db, quotes, s, rows, t):
     rows = [
         q
         for q in rows
-        if isinstance(q, dict) and (market50.stock(q.get("code")) or q.get("code") == INDEX)
+        if isinstance(q, dict) and (snapshots.stock(q.get("code")) or q.get("code") == INDEX)
     ]
     codes = [q["code"] for q in rows]
     halted = trading_events.trading_halts(db, codes, t)
@@ -74,8 +70,8 @@ def _account_quotes(db, quotes, s, rows, t):
         hit = levels.get("hits", {}).get(str(i))
         if hit and conflict(c, hit["at"], hit["value"]):
             conflicts.add((c, hit["at"]))
-    if session47.window(t) == "close":
-        for trade in impact50.trades(s):
+    if five_sessions.window(t) == "close":
+        for trade in trade_impact.trades(s):
             c = trade["code"]
             for at, value in (
                 (trade["sample"], trade["proposal"]),
@@ -83,19 +79,19 @@ def _account_quotes(db, quotes, s, rows, t):
             ):
                 if conflict(c, at, value):
                     conflicts.add((c, at))
-        for c in impact50.needs(s) | set(s["book"]["holdings"]):
+        for c in trade_impact.needs(s) | set(s["book"]["holdings"]):
             row = s["observations"].get(c)
             if row and c in s["today"]["closes"] and conflict(c, row["time"], row["price"]):
                 conflicts.add((c, row["time"]))
         for c, row in s.get("sample", {}).get("rows", {}).items():
             if (c, row["at"]) in conflicts or conflict(c, row["at"], row["start"]):
                 row["issue"] = "判断前报价存在同秒冲突"
-    valid = paper50.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
+    valid = cloud_engine.mark(s, t, rows, halted=halted, conflicts=conflicts, blocked=blocked)
     return valid, conflicts
 
 
 def missing_close(s):
-    required = set(s["book"]["holdings"]) | {INDEX} | score50.needs(s) | impact50.needs(s)
+    required = set(s["book"]["holdings"]) | {INDEX} | selection_review.needs(s) | trade_impact.needs(s)
     return required - set(s["today"]["closes"])
 
 
@@ -107,7 +103,7 @@ def cancel_scan(s, t):
     scan = s["scan"]
     if scan_incomplete(scan):
         scan["abandoned"] = True
-        paper50.event(
+        cloud_engine.event(
             s,
             t,
             "expire",
@@ -121,11 +117,11 @@ def room_for_scan(s, t, minutes, *, before_final=False):
     remaining = s["today"]["callsLeft"] - int(before_final)
     scans = s["today"]["scans"] + int(before_final)
     batches = s["scan"]["parts"]
-    if scans >= s["config"]["scans"] or remaining < batches + 1 or usage50.stop(s):
+    if scans >= s["config"]["scans"] or remaining < batches + 1 or usage.stop(s):
         return False
     due = t + timedelta(minutes=minutes)
-    end = datetime.combine(t.date(), session47.CUTOFF)
-    return due + timedelta(seconds=batches * pilot50.gap(s["config"])) < end
+    end = datetime.combine(t.date(), five_sessions.CUTOFF)
+    return due + timedelta(seconds=batches * decision_inputs.gap(s["config"])) < end
 
 
 def empty_answer(s, t, answer):
@@ -141,12 +137,12 @@ def empty_answer(s, t, answer):
         note += "剩余时段或用量不足，无法执行重选"
     else:
         note += "今天继续跟踪指数，不再调用模型"
-    paper50.event(s, t, "empty", note, number=s["serial"])
+    cloud_engine.event(s, t, "empty", note, number=s["serial"])
 
 
 def next_check(retry):
     due = datetime.fromisoformat(retry).time()
-    if due >= session47.CUTOFF:
+    if due >= five_sessions.CUTOFF:
         return "今天只跟踪估值"
     if time(11, 30) <= due < time(13):
         return "13:00 后再检查"
@@ -161,7 +157,7 @@ def caption(s, t, throttle=0):
         return "本机时间倒退，已停止发送与成交"
     if day["day"] != str(t.date()):
         return f"等待 {day['day']} 开市"
-    if not session47.window(t):
+    if not five_sessions.window(t):
         return (
             "等待收盘报价"
             if t.hour >= 14
@@ -169,14 +165,14 @@ def caption(s, t, throttle=0):
             if t.time() >= time(11, 30)
             else "等待 09:30 开盘"
         )
-    if session47.window(t) == "close":
+    if five_sessions.window(t) == "close":
         pending = len(missing_close(s))
         if pending == 0:
             return "收盘价已核实，正在结算"
         return f"还有 {pending} 项收盘待核实，15:05 起或当天唤醒后最多再核对 45 秒"
     if s["pending"]:
         return f"{len(s['pending'])} 笔模拟委托等待决策后的新报价"
-    if issue := usage50.stop(s):
+    if issue := usage.stop(s):
         return issue + "，继续跟踪持仓估值"
     if day.get("modelStop"):
         return day["modelStop"]
@@ -197,11 +193,11 @@ def caption(s, t, throttle=0):
         caption = f"云端初选已完成 {scan['index']} / {scan['parts']} 批"
         if throttle:
             return caption + f" · 本机每分钟请求已满，约 {throttle} 秒后再检查"
-        if elapsed(t, s["lastCall"]) < pilot50.gap(s["config"]):
-            ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=pilot50.gap(s["config"]))
+        if elapsed(t, s["lastCall"]) < decision_inputs.gap(s["config"]):
+            ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=decision_inputs.gap(s["config"]))
             caption += " · 下一批最早 " + ceil_second(ready).strftime("%H:%M:%S")
         return caption
-    if levels50.requested(s, t):
+    if price_checks.requested(s, t):
         return "观察价位已触及，等待下一笔行情确认"
     if s.get("watchLevels"):
         return f"正在跟踪 {len(s['watchLevels']['items'])} 个观察价位 · {s['watchLevels']['stop'][11:]} 到期"
@@ -209,7 +205,7 @@ def caption(s, t, throttle=0):
         due = datetime.fromisoformat(s["decisionDue"]).time()
         if time(11, 30) <= due < time(13):
             return "模型安排的复查落在午休，13:00 后重新核价"
-        if due >= session47.CUTOFF:
+        if due >= five_sessions.CUTOFF:
             return "模型安排的复查已过委托截止时间，今天仅跟踪估值"
         return f"模型安排 {s['decisionDue'][11:]} 后复查，限连续交易时段"
     if scan.get("completed") and not s["candidates"] and not s["book"]["holdings"]:

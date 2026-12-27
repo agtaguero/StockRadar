@@ -5,16 +5,11 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar.app import market_desk as work50
-from radar.app import workspace_jobs
+from radar.app import market_desk, workspace_jobs
 from radar.app.market_desk import CLOSE, EXTRA
-from radar.market import inputs as research50
-from radar.market import peer_valuation as value50
+from radar.market import inputs, peer_valuation, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.research import close_downloads as expand50
-from radar.research import close_review as daily50
-from radar.research import price_downloads as supplement50
+from radar.research import close_downloads, close_review, price_downloads
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series, snapshot
 from tests.unit.test_value50 import value
@@ -35,9 +30,9 @@ class Schedule(unittest.TestCase):
         d = dict(names={P: "一", S: "二", ALT: "三"}, complete=True, day=DATE, source="交易所")
         f = dict(snapshot(quote(P), quote(S), quote(ALT)), complete=True)
         for k, v in [("directory", d), ("snapshot", f), ("closing", f)]:
-            market50.save(self.db, k, v)
-        self.enterContext(patch.object(market50, "MIN_LIST", 3))
-        self.enterContext(patch.object(supplement50, "DELAY", 0))
+            snapshots.save(self.db, k, v)
+        self.enterContext(patch.object(snapshots, "MIN_LIST", 3))
+        self.enterContext(patch.object(price_downloads, "DELAY", 0))
         self.d.directory = d
         self.d.frame = f
         self.d.request("schedule50", OPTS)
@@ -61,14 +56,14 @@ class Schedule(unittest.TestCase):
                 self.d.request("schedule50", OPTS | opt)
         self.assertFalse(self.d.cfg["expand"])
         done = dict(day=DATE, status="done")
-        self.assertTrue(expand50.eligible(OPTS, done, {}, DATE, D))
+        self.assertTrue(close_downloads.eligible(OPTS, done, {}, DATE, D))
         for h, m in ((9, 10), (10, 25), (12, 33), (14, 0), (15, 4), (15, 10)):
             t = D.replace(hour=h, minute=m) + timedelta(days=1)
-            self.assertFalse(expand50.eligible(OPTS, done, {}, DATE, t))
+            self.assertFalse(close_downloads.eligible(OPTS, done, {}, DATE, t))
         for f in ("failed", "cancelled", "retry", "running"):
-            self.assertFalse(expand50.eligible(OPTS, dict(done, status=f), {}, DATE, D))
-        self.assertFalse(expand50.eligible(dict(OPTS, expand=False), done, {}, DATE, D))
-        self.assertFalse(expand50.eligible(OPTS, done, dict(day=DATE), DATE, D))
+            self.assertFalse(close_downloads.eligible(OPTS, dict(done, status=f), {}, DATE, D))
+        self.assertFalse(close_downloads.eligible(dict(OPTS, expand=False), done, {}, DATE, D))
+        self.assertFalse(close_downloads.eligible(OPTS, done, dict(day=DATE), DATE, D))
 
     def test_stop_after_one_batch_or_disable_only_extra_prevents_late_publication(self):
         token = self.prepare()
@@ -98,7 +93,7 @@ class Schedule(unittest.TestCase):
         token = self.prepare()
         self.d.detach()
         self.assertTrue(token.is_set())
-        self.d = work50.Desk(self.b)
+        self.d = market_desk.Desk(self.b)
         self.d.attach()
         self.finish(workspace_jobs.CACHE)
         self.d.poll(self.now)
@@ -108,12 +103,12 @@ class Schedule(unittest.TestCase):
 
     def test_success_revises_without_overwriting_original_or_sending_positions(self):
         self.prepare()
-        first = daily50.page(self.db)["report"]
+        first = close_review.page(self.db)["report"]
         self.assertEqual(first["revision"], 1)
         with (
-            patch.object(value50, "fetch", return_value={c: value(c) for c in (S, P)}) as prices,
+            patch.object(peer_valuation, "fetch", return_value={c: value(c) for c in (S, P)}) as prices,
             patch.object(
-                research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+                inputs, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
             ) as reports,
             patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)) as history,
         ):
@@ -130,21 +125,21 @@ class Schedule(unittest.TestCase):
         self.assertEqual(state["needed"], dict(value=3, report=3, bars=2))
         self.assertEqual(list(self.b.jobs), [CLOSE])
         self.finish(CLOSE)
-        latest = daily50.page(self.db)["report"]
+        latest = close_review.page(self.db)["report"]
         self.assertEqual(latest["revision"], 2)
         self.assertEqual(latest["expanded"]["saved"], state["saved"])
         self.assertEqual(latest["coverage"]["series"], 2)
         self.assertEqual(latest["coverage"]["reports"], 2)
-        self.assertEqual(daily50.page(self.db, dict(day=DATE, revision=1))["report"], first)
+        self.assertEqual(close_review.page(self.db, dict(day=DATE, revision=1))["report"], first)
         self.d.poll(self.now)
         self.assertFalse(self.b.jobs)
 
     def test_stop_on_rate_limit_and_invalid_clock_without_advancing_revision(self):
         self.prepare()
         with (
-            patch.object(value50, "fetch", side_effect=feeds.FeedError("HTTP 429")),
+            patch.object(peer_valuation, "fetch", side_effect=feeds.FeedError("HTTP 429")),
             patch.object(feeds, "fetch_history") as history,
-            patch.object(research50, "enrich") as reports,
+            patch.object(inputs, "enrich") as reports,
         ):
             self.finish(EXTRA)
         history.assert_not_called()
@@ -153,8 +148,8 @@ class Schedule(unittest.TestCase):
         self.assertEqual(self.d.expansion.state["status"], "partial")
         self.assertTrue(any("限流" in x for x in self.d.expansion.state["issues"]))
         self.now = D.replace(hour=9, minute=11) + timedelta(days=1)
-        with patch.object(value50, "fetch") as fetch:
-            r = expand50.run(self.path, {}, DATE, Event(), lambda *a: None)
+        with patch.object(peer_valuation, "fetch") as fetch:
+            r = close_downloads.run(self.path, {}, DATE, Event(), lambda *a: None)
         fetch.assert_not_called()
         self.assertIn("时段", r["issues"][0])
 
@@ -166,17 +161,17 @@ class Schedule(unittest.TestCase):
             return {P: value(P)}
 
         with (
-            patch.object(value50, "fetch", side_effect=after),
-            patch.object(research50, "enrich") as reports,
+            patch.object(peer_valuation, "fetch", side_effect=after),
+            patch.object(inputs, "enrich") as reports,
         ):
             self.finish(EXTRA)
         reports.assert_not_called()
         self.assertFalse(self.d.expansion.changed())
         self.assertIn("时段", self.d.expansion.state["issues"][0])
         self.now = D
-        market50.save(self.db, "directory", dict(self.d.directory, day="2026-12-11"))
-        with patch.object(value50, "fetch") as fetch:
-            result = expand50.run(self.path, {}, DATE, Event(), lambda *a: None)
+        snapshots.save(self.db, "directory", dict(self.d.directory, day="2026-12-11"))
+        with patch.object(peer_valuation, "fetch") as fetch:
+            result = close_downloads.run(self.path, {}, DATE, Event(), lambda *a: None)
         fetch.assert_not_called()
         self.assertTrue(result["issues"])
 
@@ -191,23 +186,23 @@ class Schedule(unittest.TestCase):
 
         token = Event()
         with (
-            patch.object(research50, "enrich", side_effect=enrich),
+            patch.object(inputs, "enrich", side_effect=enrich),
             patch.object(token, "wait", return_value=False),
         ):
-            result = expand50.financials(self.path, codes, D, token, lambda *a: None, automatic=True)
+            result = close_downloads.financials(self.path, codes, D, token, lambda *a: None, automatic=True)
         self.assertEqual(len(set(seen)), 200)
         self.assertEqual(result["needed"]["report"], 200)
-        self.assertEqual(seen, sorted(codes, key=lambda c: supplement50.rotation(DATE, c))[:200])
+        self.assertEqual(seen, sorted(codes, key=lambda c: price_downloads.rotation(DATE, c))[:200])
         self.assertNotEqual(
-            seen, sorted(codes, key=lambda c: supplement50.rotation("2026-12-15", c))[:200]
+            seen, sorted(codes, key=lambda c: price_downloads.rotation("2026-12-15", c))[:200]
         )
         wanted = set(codes) - set(seen)
         seen.clear()
         with (
-            patch.object(research50, "enrich", side_effect=enrich),
+            patch.object(inputs, "enrich", side_effect=enrich),
             patch.object(token, "wait", return_value=False),
         ):
-            expand50.financials(
+            close_downloads.financials(
                 self.path, codes, D, token, lambda *a: None, automatic=True, preferred=wanted
             )
         self.assertEqual(len(seen), 200)

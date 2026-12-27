@@ -4,7 +4,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from radar.market import demo
-from radar.strategy import multi_strategy as multi15
+from radar.strategy import multi_strategy
 from radar.strategy.signal_history import research
 
 
@@ -18,10 +18,10 @@ class SameStrategyHistory(unittest.TestCase):
         current = dict(
             self.q, price=2, prev=4, volume=1, sector="今日行业", moodScore=99, sectorScore=98
         )
-        weights = dict.fromkeys(multi15.DEFAULT_WEIGHTS, 0)
+        weights = dict.fromkeys(multi_strategy.DEFAULT_WEIGHTS, 0)
         weights["技术形态"] = 100
         saved = deepcopy((bars, current, weights))
-        with patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate:
+        with patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate:
             result = research(current, bars, "多头排列", weights=weights)
         self.assertEqual((bars, current, weights), saved)
         self.assertEqual(len(result["rows"]), 4)
@@ -115,7 +115,7 @@ class SameStrategyHistory(unittest.TestCase):
         index = demo.history("sh000300")
         bars = self.bars[:82]
         index[60]["finalized"] = False
-        with patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate:
+        with patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate:
             result = research(self.q, bars, "相对强度", benchmark=index)
         self.assertEqual([r["date"] for r in result["rows"]], [bars[59]["date"], bars[81]["date"]])
         self.assertEqual(evaluate.call_count, 2)

@@ -6,11 +6,7 @@ from random import Random
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import capital_flows as funds28
-from radar.market import demo
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import statements as statements28
+from radar.market import capital_flows, demo, flow_reports, fundamentals, statements
 from radar.market.history_versions import KINDS, _available, _body
 
 OPERATIONS = {"history30"}
@@ -26,22 +22,22 @@ def _synthetic(row, seen, version=1):
 def _demo(code, kinds):
     """Offline fixtures use the same current observations as the V2.8 workspaces."""
     for kind in kinds:
-        if kind not in flowfeeds28.FIELDS:
+        if kind not in flow_reports.FIELDS:
             continue
         if kind == "amount":
             quote = next((q for q in demo.quotes() if q["code"] == code), None)
             if not quote:
                 continue
             rows = (
-                flowfeeds28.record(kind, code, quote["name"], b["date"], [b["amount"]], funds28.SAMPLE)
+                flow_reports.record(kind, code, quote["name"], b["date"], [b["amount"]], capital_flows.SAMPLE)
                 for b in demo.history(code)
             )
         else:
-            rows = funds28._sample(kind, code)
+            rows = capital_flows._sample(kind, code)
         for row in rows:
             yield _synthetic(row, row["day"] + " 15:00:00")
 
-    for row in finance28._samples():
+    for row in fundamentals._samples():
         if row["code"] != code or row["kind"] not in kinds:
             continue
         if row["kind"] == "value":
@@ -88,7 +84,7 @@ def _window(current, history_by_day, day, depth, previous):
         if len(history) >= 5 and streak < len(history):
             break
         if day not in previous:
-            previous[day] = flowfeeds28.previous(day)
+            previous[day] = flow_reports.previous(day)
         day = previous[day]
     return dict(
         current,
@@ -145,16 +141,16 @@ def snapshots_db(db, mode, codes, days, cancel=None, *, window=True, as_of=None,
     else:
         raise ValueError("资金回看窗口无效")
     clock, latest = as_of or _clock(mode)
-    dates = sorted({statements28._day(d) for d in days})
+    dates = sorted({statements._day(d) for d in days})
     eligible = {d for d in dates if d <= latest and trading.is_session(date.fromisoformat(d))}
     if eligible:
         start, end = min(eligible), max(eligible)
         warmup = start
         for _ in range(depth - 1):
-            warmup = flowfeeds28.previous(warmup)
+            warmup = flow_reports.previous(warmup)
     previous = {}
     result = {}
-    for code in dict.fromkeys(statements28.code_of(c) for c in codes):
+    for code in dict.fromkeys(statements.code_of(c) for c in codes):
         if cancel is not None and cancel.is_set():
             return {}
         out = result[code] = {day: {k: {} for k in _SIGNAL} for day in dates}
@@ -212,14 +208,14 @@ def _detail(row):
     kind = row["kind"]
     if row["reason"]:
         parts.append(row["reason"])
-    if kind in flowfeeds28.FIELDS:
-        for k in flowfeeds28.FIELDS[kind]:
-            label = funds28.LABELS[k]
+    if kind in flow_reports.FIELDS:
+        for k in flow_reports.FIELDS[kind]:
+            label = capital_flows.LABELS[k]
             parts.append(f"{label[:-1]} {row[k]:,}{label[-1]}")
     else:
-        fields = statements28.FIELDS[kind]
+        fields = statements.FIELDS[kind]
         if kind == "report":
-            fields = {**fields, **statements28.REPORT_EXTRA}
+            fields = {**fields, **statements.REPORT_EXTRA}
         for k, (label, _) in fields.items():
             value = row.get(k)
             if value is not None:
@@ -302,10 +298,10 @@ def request(core, op, x):
     kind = x.get("kind", "stock")
     if not isinstance(kind, str) or kind not in KINDS:
         raise ValueError("请选择资金或财务类别")
-    code = funds28._symbol(kind, x.get("code", funds28.DEFAULTS.get(kind, "600519")))
+    code = capital_flows._symbol(kind, x.get("code", capital_flows.DEFAULTS.get(kind, "600519")))
     mode = core.mode
     clock, latest = _clock(mode)
-    day = statements28._day(x.get("day") or latest)
+    day = statements._day(x.get("day") or latest)
     if day > clock[:10]:
         raise ValueError("查询日不能晚于今天")
     cutoff = _cutoff(day, clock)

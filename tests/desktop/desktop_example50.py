@@ -2,13 +2,13 @@
 
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import offline_libraries, run
 
 with (
     patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")) as quotes,
-    patch.object(transport29, "chat", side_effect=AssertionError("unexpected cloud call")) as chat,
+    patch.object(transport, "chat", side_effect=AssertionError("unexpected cloud call")) as chat,
 ):
     run(
         "example50",

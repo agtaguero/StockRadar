@@ -6,12 +6,7 @@ from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.quote_fields import tick_bar
 from radar.market import bar_quality as quality
-from radar.market import capital_flows as funds28
-from radar.market import data_center as center17
-from radar.market import demo
-from radar.market import fundamentals as finance28
-from radar.market import minute_archive as archive25
-from radar.market import statements as statements28
+from radar.market import capital_flows, data_center, demo, fundamentals, minute_archive, statements
 from radar.market.store import _time
 from radar.market.trading_events import documented
 from radar.market.trading_events import event_date as _date
@@ -22,7 +17,7 @@ KINDS = dict(quote="实时报价", bars="收盘日线", stock="个股资金", va
 _FIELDS = {
     "stock": dict(main="主力净额", big="大单净额", super="超大单净额"),
     "value": dict(pe="PE", pb="PB"),
-    "report": {k: v[0].split("(")[0] for k, v in statements28.FIELDS["report"].items()},
+    "report": {k: v[0].split("(")[0] for k, v in statements.FIELDS["report"].items()},
 }
 _WINDOW = 5
 _CHUNK = 400
@@ -35,7 +30,7 @@ def _members(core, scope):
     watch = dict(db.execute("SELECT code, group_name FROM watch"))
     held = {r[0] for r in db.execute("SELECT code FROM positions WHERE qty>0")}
     codes = watch.keys() | held if scope == "all" else watch.keys() if scope == "watch" else held
-    codes = {c for c in codes if isinstance(c, str) and statements28.STOCK.fullmatch(c)}
+    codes = {c for c in codes if isinstance(c, str) and statements.STOCK.fullmatch(c)}
     blocked = {c for c in codes if watch.get(c) == "黑名单"}
     return sorted(codes - blocked), watch, held, len(blocked)
 
@@ -65,7 +60,7 @@ def _clock(core, clock):
 
 
 def _quote_day(clock):
-    return center17.latest(clock) if timing.phase(clock) == timing.PREVIOUS else str(clock.date())
+    return data_center.latest(clock) if timing.phase(clock) == timing.PREVIOUS else str(clock.date())
 
 
 def _load(core, codes, days, checked):
@@ -109,9 +104,9 @@ def _load(core, codes, days, checked):
         # Same local fixtures as the funds and finance workspaces, never a live fallback.
         names = {q["code"] for q in demo.quotes()}
         for code in names.intersection(codes):
-            for r in funds28._sample("stock", code)[:_WINDOW]:
+            for r in capital_flows._sample("stock", code)[:_WINDOW]:
                 rows[code]["stock"][r["day"]] = dict(r, observed=demo.AS_OF)
-        for r in finance28._samples():
+        for r in fundamentals._samples():
             if r["code"] in rows and r["kind"] in ("value", "report"):
                 rows[r["code"]][r["kind"]][r["period"]] = r
         return rows
@@ -209,7 +204,7 @@ def _quote(q, code, clock, day, excluded, simulate):
 
 def check_quote(core, code, quote, *, clock=None):
     """Check an incoming tick before replacing a cached close in the GUI thread."""
-    code = archive25.ticker(code)
+    code = minute_archive.ticker(code)
     clock = _clock(core, clock)
     day = _quote_day(clock)
     q = quote if isinstance(quote, dict) else {}
@@ -247,7 +242,7 @@ def _issues(kind, code, day, r, simulate):
         bound = 1e16 if kind == "stock" else 1e17 if key == "cashflow" else 1e9
         if not _number(r.get(key), 0 if key == "debt" else -bound, bound):
             missing.append(title)
-    if not _text(r.get("source")) or (not simulate and r["source"] in (funds28.SAMPLE, "本地合成")):
+    if not _text(r.get("source")) or (not simulate and r["source"] in (capital_flows.SAMPLE, "本地合成")):
         missing.append("真实来源")
     observed = _time({"time": r.get("observed")})
     if (
@@ -256,7 +251,7 @@ def _issues(kind, code, day, r, simulate):
         or (kind != "report" and str(observed.date()) == day and observed.hour < 15)
     ):
         missing.append("采集时间")
-    if kind == "report" and day[5:] not in statements28.PERIOD_ENDS:
+    if kind == "report" and day[5:] not in statements.PERIOD_ENDS:
         missing.append("季末报告期")
     if kind == "report" or r.get("notice") or r.get("noticeAt"):
         notice = _date(r.get("notice"))
@@ -336,7 +331,7 @@ def _scan(core, codes, clock):
     simulate = core.mode == "demo"
     clock = _clock(core, clock)
     checked = clock.isoformat(" ", timespec="seconds")
-    target = center17.latest(clock)
+    target = data_center.latest(clock)
     quote_day = _quote_day(clock)
     report = report_target(clock.date())
     dates = [date.fromisoformat(target)]
@@ -395,7 +390,7 @@ def _scan(core, codes, clock):
 
 def inspect(core, code, *, clock=None):
     """Recheck a single symbol after a write without reloading the entire pool."""
-    return _scan(core, [archive25.ticker(code)], clock)["rows"][0]
+    return _scan(core, [minute_archive.ticker(code)], clock)["rows"][0]
 
 
 def snapshot(core, scope="all", *, clock=None):

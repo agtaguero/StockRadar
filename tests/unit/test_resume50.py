@@ -3,9 +3,8 @@
 import unittest
 from datetime import timedelta
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_jobs
-from radar.backtest import five_sessions as session47
+from radar.ai import audit, cloud_jobs
+from radar.backtest import five_sessions
 from radar.market.snapshots import INDEX
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, LAST, at, quote
@@ -25,10 +24,10 @@ class Resuming(unittest.TestCase):
         self.skip = ()
 
     def state(self):
-        return audit50.read(self.db)
+        return audit.read(self.db)
 
     def quotes(self, codes, **kw):
-        if session47.window(self.now) == "close":
+        if five_sessions.window(self.now) == "close":
             self.slices.append(set(codes))
             return [quote(self.now, c, price=10.2) for c in codes if c not in self.skip]
         return fixture.Integration.quotes(self, codes)
@@ -156,7 +155,7 @@ class Resuming(unittest.TestCase):
 
         # Day 1 closed at 10.2. Use its exact close as the day 2 comparison anchor.
         def day_two(codes, **kw):
-            if session47.window(self.now) == "close":
+            if five_sessions.window(self.now) == "close":
                 self.slices.append(set(codes))
             return [quote(self.now, code, 10.3, prev=10.2) for code in codes]
 

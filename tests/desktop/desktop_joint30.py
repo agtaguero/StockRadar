@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.backtest import joint as joint30
+from radar.backtest import joint
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -209,13 +209,13 @@ if __name__ == "__main__":
         try:
             assert raw == core.db.bars("600519")
             db = core.db.connection
-            first = joint30.report(db, 1)
+            first = joint.report(db, 1)
             m = first["run"]["metrics"]
             assert m["filled"] == 549 and m["trades"] == 272
             assert m["final"] == 87934.02 and m["fees"] == 4929.98
             assert m["final"] == round(m["initial"] + m["realizedPnl"] + m["unrealizedPnl"], 2)
-            assert joint30.report(db, 2)["params"]["costs"]["commissionBps"] == 3
-            assert not joint30.report(db, 3)["coverage"]["available"]
+            assert joint.report(db, 2)["params"]["costs"]["commissionBps"] == 3
+            assert not joint.report(db, 3)["coverage"]["available"]
         finally:
             core.db.close()
         print("desktop_joint30 OK")

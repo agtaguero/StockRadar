@@ -8,23 +8,23 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import historical_trials as experiment55
-from radar.ai import model_comparison as contest56
-from radar.ai import session_controller as cloud50
-from radar.ai import training_desk as study59
-from radar.app import core, workspace_jobs
-from radar.app import exchange as exchange60
-from radar.app import market_desk as work50
-from radar.app import merge as merge60
-from radar.app import native_dialogs as native41
-from radar.app import research_desk as research52
-from radar.app import tasks as runtime60
+from radar.ai import historical_trials, model_comparison, session_controller, training_desk
+from radar.app import (
+    core,
+    exchange,
+    market_desk,
+    merge,
+    native_dialogs,
+    research_desk,
+    tasks,
+    workspace_jobs,
+)
 from radar.base import timing
 
 
 class Registry(unittest.TestCase):
     def test_status_and_completion_are_bounded_and_do_not_capture_data(self):
-        jobs = runtime60.Jobs()
+        jobs = tasks.Jobs()
         for n in range(70):
             name = "refresh" if n % 2 else "sweep"
             token = Event()
@@ -44,7 +44,7 @@ class Registry(unittest.TestCase):
         self.assertFalse(jobs.recent())
 
     def test_jobs_are_opaque_and_an_old_button_never_cancels_a_new_run(self):
-        jobs = runtime60.Jobs()
+        jobs = tasks.Jobs()
         t = Event()
         jobs["panorama"] = jobs["panoramaWide"] = t
         self.assertEqual(len(jobs.items60), 1)
@@ -73,16 +73,16 @@ class Control(unittest.TestCase):
         self.work = SimpleNamespace(card={}, cfg={"enabled": False, "network": False}, plan={})
         self.study = SimpleNamespace(active="learn", detach=Mock())
         self.desks = {
-            cloud50: self.cloud,
-            work50: self.work,
-            research52: self.study,
-            experiment55: SimpleNamespace(paused=Event()),
-            contest56: SimpleNamespace(paused=Event()),
+            session_controller: self.cloud,
+            market_desk: self.work,
+            research_desk: self.study,
+            historical_trials: SimpleNamespace(paused=Event()),
+            model_comparison: SimpleNamespace(paused=Event()),
         }
         self.b = SimpleNamespace(
             core=self.c,
             send=Mock(),
-            jobs=runtime60.Jobs(),
+            jobs=tasks.Jobs(),
             scan={},
             hub=Mock(),
             plus=SimpleNamespace(desks=self.desks, request=Mock()),
@@ -90,7 +90,7 @@ class Control(unittest.TestCase):
             window=SimpleNamespace(continuity=SimpleNamespace(tray_available=Mock(return_value=False))),
             services=SimpleNamespace(backup_day="", has_writer=Mock(return_value=False)),
         )
-        self.run60 = runtime60.Desk(self.b)
+        self.run60 = tasks.Desk(self.b)
         self.b.console60 = self.run60
 
     def job(self, name):
@@ -98,7 +98,7 @@ class Control(unittest.TestCase):
         return next(r for r in self.run60.status()["active"] if r["name"] == name)
 
     def test_route_task_pause_only_by_current_token(self):
-        for name, op in [(experiment55.JOB, "pause55"), (contest56.JOB, "pause56")]:
+        for name, op in [(historical_trials.JOB, "pause55"), (model_comparison.JOB, "pause56")]:
             row = self.job(name)
             self.assertTrue(row["canPause"])
             self.run60.request("pauseTask60", dict(row, paused=True))
@@ -124,10 +124,10 @@ class Control(unittest.TestCase):
         self.assertFalse(self.b.jobs["backupLocal"].is_set())
         for name, op in [
             (workspace_jobs.CLOSE, "stopWork50"),
-            (contest56.JOB, "stop56"),
+            (model_comparison.JOB, "stop56"),
             ("habits59", "stop59"),
             ("refresh30", "stopRefresh30"),
-            (experiment55.JOB, "stop55"),
+            (historical_trials.JOB, "stop55"),
         ]:
             q = self.job(name)
             self.run60.request("stopTask60", dict(q, confirm=True))
@@ -168,7 +168,7 @@ class Control(unittest.TestCase):
 
     def test_recover_expire_and_clear_draft_in_either_library(self):
         t = timing.now()
-        v = merge60.Review(self.db, "demo", exchange60.package(self.db, "demo", ["watch"]))
+        v = merge.Review(self.db, "demo", exchange.package(self.db, "demo", ["watch"]))
         self.run60.preview = v
         self.run60.poll(t)
         self.run60.request("discard60", dict(token="stale"))
@@ -185,7 +185,7 @@ class Control(unittest.TestCase):
             self.run60.request("exchangePage60", dict(token=v.token))
 
     def test_detached_exercise_releases_blocker_and_ignores_last_reply(self):
-        desk = study59.Desk(self.b)
+        desk = training_desk.Desk(self.b)
         desk.active = "preparing59"
         self.b.jobs[desk.active] = token = Event()
         desk.token = token
@@ -197,9 +197,9 @@ class Control(unittest.TestCase):
         self.b.send.assert_not_called()
 
     def test_no_native_commit_before_second_quiescence_check(self):
-        data = exchange60.package(self.db, "demo", ["watch"])
+        data = exchange.package(self.db, "demo", ["watch"])
         self.c.db.watch("600036", "黑名单")
-        draft = self.run60.preview = merge60.Review(self.db, "demo", data)
+        draft = self.run60.preview = merge.Review(self.db, "demo", data)
         for v in draft.entries:
             if v["state"] == "conflict":
                 draft.change("toggle", dict(number=v["number"], checked=True))
@@ -208,11 +208,11 @@ class Control(unittest.TestCase):
             self.b.jobs["backupLocal"] = Event()
 
         with (
-            patch.object(native41, "confirm", side_effect=conflict),
-            patch.object(native41, "progress") as task,
+            patch.object(native_dialogs, "confirm", side_effect=conflict),
+            patch.object(native_dialogs, "progress") as task,
         ):
             with self.assertRaisesRegex(ValueError, "等待"):
-                native41._action(
+                native_dialogs._action(
                     self.b,
                     "applySync60",
                     dict(token=draft.token, confirm=True, selected=len(draft.selected)),

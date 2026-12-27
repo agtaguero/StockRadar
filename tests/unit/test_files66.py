@@ -9,21 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import quant_controller as quant47
-from radar.ai import report as report50
-from radar.ai import research_chat as assistant29
-from radar.ai import session_controller as cloud50
-from radar.app import dispatch as service27
-from radar.app import native_dialogs as native41
-from radar.app import web_bridge
-from radar.backtest import daily as lab16
-from radar.backtest import minute as lab39
-from radar.base import database as sql41
-from radar.market import maintenance
-from radar.market import security_status as facts41
-from radar.portfolio import account as account37
-from radar.portfolio import event_calendar as calendar38
-from radar.strategy import session_factors as factors15
+from radar.ai import quant_controller, research_chat, session_controller
+from radar.ai import report as research_report
+from radar.app import dispatch, native_dialogs, web_bridge
+from radar.backtest import daily, minute
+from radar.base import database
+from radar.market import maintenance, security_status
+from radar.portfolio import account, event_calendar
+from radar.strategy import session_factors
 
 OPEN = {
     "fileFacts41": ("预览证券沿革文件", "证券沿革 (*.csv)"),
@@ -70,8 +63,8 @@ class Dialogs(unittest.TestCase):
             return self.stack.enter_context(patch.object(obj, name, return_value=result))
 
         replace(web_bridge, "now", datetime(2026, 12, 12, 10, 20, 30))
-        self.active = replace(sql41, "active", False)
-        self.native = replace(native41, "request", {"native": True})
+        self.active = replace(database, "active", False)
+        self.native = replace(native_dialogs, "request", {"native": True})
         self.open = replace(web_bridge.QFileDialog, "getOpenFileName", ("", ""))
         self.save = replace(web_bridge.QFileDialog, "getSaveFileName", ("", ""))
         self.core = core = Mock(mode="live", home=self.folder / "profile", revision15=4)
@@ -85,32 +78,32 @@ class Dialogs(unittest.TestCase):
         self.desks = b.plus.desks = {
             m: Mock()
             for m in (
-                account37,
-                lab39,
-                facts41,
-                calendar38,
-                quant47,
-                cloud50,
-                assistant29,
+                account,
+                minute,
+                security_status,
+                event_calendar,
+                quant_controller,
+                session_controller,
+                research_chat,
             )
         }
         report = dict(day="2026-12-11")
-        self.desks[quant47].report.return_value = report
-        self.desks[assistant29].report = report
-        replace(report50, "report", report)
-        markdown = replace(assistant29, "write_file", None)
-        transfer = replace(service27, "transfer", {"saved": True})
+        self.desks[quant_controller].report.return_value = report
+        self.desks[research_chat].report = report
+        replace(research_report, "report", report)
+        markdown = replace(research_chat, "write_file", None)
+        transfer = replace(dispatch, "transfer", {"saved": True})
         self.outputs = {
             "exportQuant47": (markdown, 1),
             "exportCloud50": (markdown, 1),
             "exportResearch29": (markdown, 1),
-            "fileFacts41": (self.desks[facts41].stage_csv, 0),
-            "file39": (self.desks[lab39].stage_csv, 0),
-            "file38": (self.desks[calendar38].prepare, 0),
-            "file37": (self.desks[account37].read, 0),
-            "template37": (replace(account37, "template", {"saved": True}), 1),
-            "export16": (replace(lab16, "export_zip", None), 2),
-            "importAuction15": (replace(factors15, "import_auctions", 9), 1),
+            "fileFacts41": (self.desks[security_status].stage_csv, 0),
+            "file39": (self.desks[minute].stage_csv, 0),
+            "file38": (self.desks[event_calendar].prepare, 0),
+            "file37": (self.desks[account].read, 0),
+            "template37": (replace(account, "template", {"saved": True}), 1),
+            "export16": (replace(daily, "export_zip", None), 2),
+            "importAuction15": (replace(session_factors, "import_auctions", 9), 1),
             "import": (core.import_daily, 0),
             "backup": (replace(maintenance, "export_backup", None), 2),
             "exportStudy22": (b.workshop.export, 1),
@@ -221,7 +214,7 @@ class Dialogs(unittest.TestCase):
 
     def test_report_generation_and_encrypted_backup_paths(self):
         def replace(*args):
-            self.desks[assistant29].report = {"day": "2026-12-11"}
+            self.desks[research_chat].report = {"day": "2026-12-11"}
             return str(self.folder / "x.md"), ""
 
         self.save.side_effect = replace
@@ -233,12 +226,12 @@ class Dialogs(unittest.TestCase):
         self.save.assert_not_called()
 
     def test_file_groups_are_explicit(self):
-        from radar.app import file_actions as fileops66
+        from radar.app import file_actions
 
-        self.assertEqual(set(fileops66.ROUTES), set(OPEN) | set(SAVE))
-        self.assertTrue(all(callable(handler) for handler in fileops66.ROUTES.values()))
+        self.assertEqual(set(file_actions.ROUTES), set(OPEN) | set(SAVE))
+        self.assertTrue(all(callable(handler) for handler in file_actions.ROUTES.values()))
         with self.assertRaises(TypeError):
-            fileops66.ROUTES["backup"] = object()
+            file_actions.ROUTES["backup"] = object()
 
     def test_job_guards_still_apply_before_open(self):
         self.core.mode = "demo"

@@ -6,8 +6,7 @@ from collections import defaultdict
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import breadth as mood
-from radar.market import execution as execution16
+from radar.market import breadth, execution
 
 ORIGINS = {"daily": "关注行情收盘", "sweep": "全市场首轮", "multi": "多策略首轮"}
 
@@ -27,7 +26,7 @@ def payload(day, picks, quotes, params, *, legacy=False):
         and not r.get("suspended")
         and r.get("volume", 0) > 0
     ]
-    brief = mood.breadth(sample)
+    brief = breadth.breadth(sample)
     members = defaultdict(list)
     for q in sample:
         if q.get("sector") and len(q["code"]) == 6:
@@ -60,7 +59,7 @@ def payload(day, picks, quotes, params, *, legacy=False):
         regime=brief["state"] if not legacy else "未归档",
         breadth=brief["ratio"],
         count=brief["total"],
-        costs=execution16.validate_costs(),
+        costs=execution.validate_costs(),
         budget=20000,
     )
 

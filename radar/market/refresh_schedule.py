@@ -5,9 +5,7 @@ from datetime import datetime, timedelta
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.data_access import ReadAccess
-from radar.market import collection_settings
-from radar.market import data_center as center17
-from radar.market import watchlist_quality as quality30
+from radar.market import collection_settings, data_center, watchlist_quality
 from radar.market.collection_settings import WINDOW_DEFAULT as DEFAULT
 from radar.market.collection_settings import validate_window as _validate
 
@@ -33,7 +31,7 @@ def settings(db):
     if isinstance(db, ReadAccess):
         return db.read(settings)
     try:
-        return _validate(center17.read(db, "schedule31", DEFAULT))
+        return _validate(data_center.read(db, "schedule31", DEFAULT))
     except (ValueError, TypeError, RecursionError):
         # Malformed local preferences must never authorise a network request.
         return DEFAULT.copy()
@@ -48,7 +46,7 @@ def stage(db, x):
     prefs = _validate(x)
     if not prefs["autoRetry"] or prefs["scope"] != settings(db)["scope"]:
         db.execute("UPDATE schedule31 SET allow_retry=0, retry_at='' WHERE allow_retry=1")
-    center17.stage(db, "schedule31", prefs)
+    data_center.stage(db, "schedule31", prefs)
 
 
 def alert_count(db):
@@ -205,7 +203,7 @@ def _snapshot(db, desk):
     t = timing.now()
     day = t.date().isoformat()
     today = _today(db, day)
-    codes, watch, held, _ = quality30._members(core, "all")
+    codes, watch, held, _ = watchlist_quality._members(core, "all")
     counts = dict(
         all=len(codes), watch=len(watch.keys() & codes), positions=len(held.intersection(codes))
     )

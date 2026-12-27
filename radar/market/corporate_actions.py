@@ -7,8 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import chart_adjustments as adjust17
-from radar.market import demo
+from radar.market import chart_adjustments, demo
 from radar.market.statements import STOCK
 
 OPERATIONS = {"rights33", "saveRights33", "voidRights33"}
@@ -162,7 +161,7 @@ def request(core, op, x):
     code = _code(x["code"]) if x.get("code") else ""
     drafts = []
     if code:
-        for r in adjust17.records(db, code)["events"]:
+        for r in chart_adjustments.records(db, code)["events"]:
             if r["kind"] == "分红送转":
                 drafts.append(dict(r, ex=r["date"]))
     rows = records(db, core.mode, code)

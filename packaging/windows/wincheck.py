@@ -36,35 +36,33 @@ def tls():
 
 
 def security():
-    from radar.app import package_checks as check41
+    from radar.app import package_checks
 
-    check41.security()
+    package_checks.security()
     return "10 条样例交割记录"
 
 
 def guide():
-    from radar.app import manual as manual41
-    from radar.app import package_checks as check41
+    from radar.app import manual, package_checks
 
-    check41.guide()
-    return f"{len(manual41.guide()['chapters'])} 章"
+    package_checks.guide()
+    return f"{len(manual.guide()['chapters'])} 章"
 
 
 def locks(home):
-    from radar.base import channels as channels34
-    from radar.base import host as host45
-    from radar.workers import monitor_worker as sentinel34
+    from radar.base import channels, host
+    from radar.workers import monitor_worker
 
     home.mkdir(mode=0o700)
     config = home / ".test"
-    channels34.write(config, {"ok": "观潮"})
-    if channels34.read(config, strict=True) != {"ok": "观潮"} or not host45.alive(os.getpid()):
+    channels.write(config, {"ok": "观潮"})
+    if channels.read(config, strict=True) != {"ok": "观潮"} or not host.alive(os.getpid()):
         raise RuntimeError("profile permission check failed")
-    with (home / sentinel34.LOCK).open("a+b") as lock:
-        host45.exclusive(lock)
-        if not sentinel34.running(home):
+    with (home / monitor_worker.LOCK).open("a+b") as lock:
+        host.exclusive(lock)
+        if not monitor_worker.running(home):
             raise RuntimeError("missing lock")
-    if sentinel34.running(home):
+    if monitor_worker.running(home):
         raise RuntimeError("stale lock")
     return "中文路径、进程和文件锁"
 
@@ -131,9 +129,9 @@ def checks(root):
         yield "程序文件", lambda: files(root)
         yield "本机资料", lambda: locks(home)
         yield "HTTPS 校验配置", tls
-        from radar.app import package_checks as check41
+        from radar.app import package_checks
 
-        yield "拼音检索", check41.initials
+        yield "拼音检索", package_checks.initials
         yield "离线手册", guide
         yield "账本、加密与迁移", security
         yield "桌面显示", lambda: render(home)

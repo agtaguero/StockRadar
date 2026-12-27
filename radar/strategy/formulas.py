@@ -11,13 +11,12 @@ from operator import itemgetter
 from pathlib import Path
 from weakref import ref
 
-from radar.base import database as sqlite3
-from radar.base import price_rules
+from radar.base import database, price_rules
 from radar.base import sessions as trading
 from radar.market.bar_inputs import valid_bar
 from radar.strategy import indicators
-from radar.strategy import rules as rules21
-from radar.strategy import signals as signals16
+from radar.strategy import rules as screen_rules
+from radar.strategy import signals as strategy_signals
 
 OPERATIONS = {"formula26", "saveFormula26", "deleteFormula26", "screen26"}
 METRICS = indicators.METRICS
@@ -39,7 +38,7 @@ def _leaf(item):
         not isinstance(key, str)
         or key not in indicators.BY_KEY
         or not isinstance(op, str)
-        or op not in rules21._COMPARE
+        or op not in screen_rules._COMPARE
     ):
         raise ValueError("指标或比较符无效")
     meta = indicators.BY_KEY[key]
@@ -102,7 +101,7 @@ def normalize(rule):
         stopLoss=_number(rule.get("stopLoss", 0), 0, 100, "止损百分比"),
     )
     if "id" in rule:
-        result["id"] = rules21._id(rule["id"])
+        result["id"] = screen_rules._id(rule["id"])
     return result
 
 
@@ -257,7 +256,7 @@ class _Frame:
 
     def flags(self, item, start, end):
         """按周期递增计算连续满足次数与最近缺项，避免反复扫描连续条件窗口。"""
-        compare = rules21._COMPARE[item["op"]]
+        compare = screen_rules._COMPARE[item["op"]]
         threshold, streak = item["value"], item["streak"]
         positions = self.positions[start:end]
         if positions[-1] < 0:
@@ -296,7 +295,7 @@ class _Frame:
         elif None in values:
             reason = f"{meta['label']}数据缺失或无效"
         else:
-            ok = all(rules21._COMPARE[item["op"]](v, item["value"]) for v in values)
+            ok = all(screen_rules._COMPARE[item["op"]](v, item["value"]) for v in values)
         label = meta["label"] + (f"（{n}{unit}）" if n else f"（{unit}线）")
         return dict(
             item,
@@ -358,8 +357,8 @@ class _Segment:
             day=day,
             bars=index + 1,
             close=bars[-1]["close"] if bars else None,
-            change=rules21._actual("change", 1, bars) if len(bars) == 2 else None,
-            amount=rules21._actual("amount", 0, bars) if bars else None,
+            change=screen_rules._actual("change", 1, bars) if len(bars) == 2 else None,
+            amount=screen_rules._actual("amount", 0, bars) if bars else None,
             passed=sum(c["passed"] is True for c in checks),
             missing=sum(c["passed"] is None for c in checks),
             matched=flag is True,
@@ -409,9 +408,9 @@ class Series:
 
 def prepare_series(bars, day=None):
     """只采纳升序且已收盘的有效日线。缺口、无效行和昨收矛盾均断开递推。"""
-    limit = rules21._cutoff("live")
+    limit = screen_rules._cutoff("live")
     if day is not None:
-        if not rules21._session(day) or day > limit:
+        if not screen_rules._session(day) or day > limit:
             raise ValueError("请选择已经收盘的交易日")
         limit = day
     segments = []
@@ -422,7 +421,7 @@ def prepare_series(bars, day=None):
         if not isinstance(bar, dict):
             continue
         stamp = bar.get("date")
-        if not rules21._session(stamp) or stamp > limit or bar.get("finalized", True) is not True:
+        if not screen_rules._session(stamp) or stamp > limit or bar.get("finalized", True) is not True:
             continue
         if stamp <= last:
             raise ValueError("日线须按日期严格升序排列且不重复")
@@ -486,12 +485,12 @@ def _save(db, rule):
             ).rowcount:
                 raise ValueError("要更新的策略已不存在")
             return key
-    except sqlite3.IntegrityError as exc:
+    except database.IntegrityError as exc:
         raise ValueError("已有同名策略，请更换名称或编辑原策略") from exc
 
 
 def _options(core):
-    menu = rules21._options(core)
+    menu = screen_rules._options(core)
     legacy = [
         normalize(dict(name=r["name"], buy=dict(logic=r["logic"], conditions=r["conditions"])))
         for r in menu["rules"]
@@ -526,10 +525,10 @@ def _task(core, x):
     pool = x.get("pool", "local")
     day = x.get("day", "")
     if day == "":
-        day = rules21._bounds(core)[1]
+        day = screen_rules._bounds(core)[1]
         if not day:
             raise ValueError("本地暂无确认收盘日线，请先加载或导入个股日线")
-    elif not rules21._session(day) or day > rules21._cutoff(core.mode):
+    elif not screen_rules._session(day) or day > screen_rules._cutoff(core.mode):
         raise ValueError("请选择已经收盘的交易日")
     sort, desc = x.get("sort", "change"), x.get("desc", True)
     show, page = x.get("filter", "matched"), x.get("page", 1)
@@ -537,7 +536,7 @@ def _task(core, x):
         raise ValueError("排序方式无效")
     if show not in ("matched", "all", "missing", "unmatched") or type(page) is not int or page < 1:
         raise ValueError("筛选状态或页码无效")
-    codes, blocked, excluded = rules21._scope(core, pool, x.get("codes"))
+    codes, blocked, excluded = screen_rules._scope(core, pool, x.get("codes"))
     names = [(c, core.q.get(c, {}).get("name") or c) for c in codes]
     db = core.db.connection
     version = (
@@ -559,7 +558,7 @@ def _task(core, x):
         filter=show,
         page=page,
     )
-    return rules21._Task(args, version, rule, names, [day], blocked, excluded)
+    return screen_rules._Task(args, version, rule, names, [day], blocked, excluded)
 
 
 def _run(db, task, cancel=None, progress=lambda msg: None):
@@ -582,7 +581,7 @@ def _run(db, task, cancel=None, progress=lambda msg: None):
         for stamp, close, raw in records:
             if stamp != expected:
                 break
-            bar = signals16._bar(code, stamp, close, raw)
+            bar = strategy_signals._bar(code, stamp, close, raw)
             if not bar or (bars and bars[-1].get("prev", close) != close):
                 break
             bars.append(bar)
@@ -598,19 +597,19 @@ def _run(db, task, cancel=None, progress=lambda msg: None):
 def screen(core, rule, day="", pool="local", codes=None, side="buy"):
     """提醒与批处理使用的全量结果，返回名单过滤后的每只股票和逐项依据。"""
     db = core.db.connection
-    with signals16._snapshot(db):
+    with strategy_signals._snapshot(db):
         task = _task(core, dict(rule=rule, day=day, pool=pool, codes=codes, side=side))
         return _run(db, task)
 
 
 def _page(task, rows):
-    return dict(rules21._page(task, rows), side=task.args["side"])
+    return dict(screen_rules._page(task, rows), side=task.args["side"])
 
 
 def prepare(core, x, *, background=True):
     db = core.db.connection
     cache = not db.in_transaction
-    with signals16._snapshot(db):
+    with strategy_signals._snapshot(db):
         task = _task(core, x)
         previous, rows = getattr(core, "_screen26", (None, None))
         if not cache or task.key() != previous:
@@ -624,7 +623,7 @@ def prepare(core, x, *, background=True):
 
 def compute(path, task, cancel, progress):
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=10)) as db, signals16._snapshot(db):
+    with closing(database.connect(url, uri=True, timeout=10)) as db, strategy_signals._snapshot(db):
         return _run(db, task, cancel, progress)
 
 
@@ -632,7 +631,7 @@ def finish(core, task, rows):
     db = core.db.connection
     if db.in_transaction:
         raise ValueError("行情库正在更新，请稍后重新筛选")
-    with signals16._snapshot(db):
+    with strategy_signals._snapshot(db):
         current = _task(core, task.args)
         if current.key() != task.key() or len(rows) != len(task.names):
             raise ValueError("行情库或筛选范围已更新，请重新运行筛选")
@@ -651,7 +650,7 @@ def request(core, op, x):
         return dict(_options(core), saved=key, message="策略已保存")
     if op == "deleteFormula26":
         with db:
-            if not db.execute("DELETE FROM formulas26 WHERE id=?", (rules21._id(x.get("id")),)).rowcount:
+            if not db.execute("DELETE FROM formulas26 WHERE id=?", (screen_rules._id(x.get("id")),)).rowcount:
                 raise ValueError("要删除的策略已不存在")
         return dict(_options(core), message="策略已删除")
     if op == "screen26":

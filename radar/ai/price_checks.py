@@ -2,11 +2,9 @@
 
 from datetime import datetime, timedelta
 
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.backtest import five_sessions as session47
-from radar.base import price_rules
-from radar.base import usage as usage50
+from radar.ai import decision_inputs, decision_protocol
+from radar.backtest import five_sessions
+from radar.base import price_rules, usage
 from radar.market.snapshots import stamp
 
 
@@ -20,10 +18,10 @@ def register(s, decision, rows, t):
         raise ValueError("本轮未授权观察价位")
     if s["rescan"]:
         return "已安排重新初选，不提前复查"
-    if not s["today"]["callsLeft"] or usage50.stop(s):
+    if not s["today"]["callsLeft"] or usage.stop(s):
         return "无剩余用量，不提前复查"
     earliest = stamp(t + timedelta(minutes=decision_protocol.FREQUENCY[0]))
-    stop = min(s["decisionDue"], stamp(pilot50.session_end(t)))
+    stop = min(s["decisionDue"], stamp(decision_inputs.session_end(t)))
     if stop <= earliest:
         return "距复查或本段交易结束不足两分钟，不提前复查"
     items = []
@@ -52,11 +50,11 @@ def active(s, t):
         and s["status"] == "running"
         and not s["pending"]
         and s["today"]["callsLeft"]
-        and not usage50.stop(s)
+        and not usage.stop(s)
         and w["number"] == s["serial"]
         and w["start"] <= stamp(t) < w["stop"]
         and stamp(t) >= s["clock"]
-        and session47.window(t) == "live"
+        and five_sessions.window(t) == "live"
     )
 
 

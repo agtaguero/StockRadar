@@ -9,12 +9,7 @@ from radar.base import quote_fields, timing
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.symbols import STOCK
-from radar.market import chart_adjustments as adjust17
-from radar.market import data_center as center17
-from radar.market import demo
-from radar.market import feed_policy as sources17
-from radar.market import intraday as minute18
-from radar.market import minute_bars as metric18
+from radar.market import chart_adjustments, data_center, demo, feed_policy, intraday, minute_bars
 from radar.market import quotes as feeds
 from radar.market.bar_inputs import valid_bar
 from radar.market.trading_events import STATES
@@ -56,7 +51,7 @@ def record_minutes(core, packets):
         if not source or len(source) > 64:
             raise ValueError("分钟来源无效")
         # Recheck the packet at commit time, irrespective of its transport.
-        for item in minute18._normalize([dict(r, day=r["time"]) for r in packet["rows"]], cutoff):
+        for item in intraday._normalize([dict(r, day=r["time"]) for r in packet["rows"]], cutoff):
             t = item["time"]
             values.append(
                 (
@@ -102,7 +97,7 @@ def fetch_minutes(code):
         clock = timing.now()
         for day in sorted(grouped):
             try:
-                rows = minute18._normalize(grouped[day], clock)
+                rows = intraday._normalize(grouped[day], clock)
             except (KeyError, ValueError, TypeError):
                 continue
             packets.append(dict(code=code, mode="live", source="新浪财经", rows=rows))
@@ -111,16 +106,16 @@ def fetch_minutes(code):
         return packets
 
     try:
-        return sources17.observe(1, "分钟归档", collect, retry=True)
+        return feed_policy.observe(1, "分钟归档", collect, retry=True)
     except (OSError, ValueError, feeds.FeedError, TypeError, KeyError, IndexError, OverflowError):
         pass
-    return [minute18.fetch(code, {}, [], "live")]
+    return [intraday.fetch(code, {}, [], "live")]
 
 
 def minutes(core, x):
     c = ticker(x.get("code"))
     period = x.get("period", 5)
-    if type(period) is not int or period not in metric18.PERIODS:
+    if type(period) is not int or period not in minute_bars.PERIODS:
         raise ValueError("不支持的分钟周期")
     with core.db.reading() as db:
         dates = [
@@ -150,7 +145,7 @@ def minutes(core, x):
         and core.q.get(c, {}).get("source") == demo.SOURCE
         and day in ("", demo.AS_OF[:10])
     ):
-        p = minute18.fetch(c, {}, [], "demo")
+        p = intraday.fetch(c, {}, [], "demo")
         rows = p["rows"]
         day = demo.AS_OF[:10]
         sources = [p["source"]]
@@ -162,12 +157,12 @@ def minutes(core, x):
         sources=sources,
         count=len(rows),
         period=period,
-        rows=metric18.chart(rows, period),
+        rows=minute_bars.chart(rows, period),
     )
 
 
 def states(db, c):
-    old = adjust17.records(db, c)
+    old = chart_adjustments.records(db, c)
     records = []
     for item in old["events"]:
         if item["kind"] not in STATES:
@@ -220,7 +215,7 @@ def change_state(core, x):
 def bounds(core, years):
     if type(years) is not int or years not in (1, 3, 5, 10):
         raise ValueError("请选择 1、3、5 或 10 年")
-    end = date.fromisoformat(demo.AS_OF[:10] if core.mode == "demo" else center17.latest(timing.now()))
+    end = date.fromisoformat(demo.AS_OF[:10] if core.mode == "demo" else data_center.latest(timing.now()))
     try:
         start = end.replace(year=end.year - years)
     except ValueError:

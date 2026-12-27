@@ -7,15 +7,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.app import intraday_monitor as service18
-from radar.app import merge as merge60
+from radar.app import intraday_monitor, merge
 from radar.app.core import Core
-from radar.backtest import run_history as log54
+from radar.backtest import run_history
 from radar.base import timing
 from radar.market import alert_records
-from radar.portfolio import workspace as cockpit35
-from radar.strategy import strategy_alerts as alerts26
-from radar.workers import outbox as delivery43
+from radar.portfolio import workspace
+from radar.strategy import strategy_alerts
+from radar.workers import outbox
 from tests.unit.test_alerts26 import strategy
 from tests.unit.test_lifecycle import CODE, SHORT, quote, signal
 
@@ -38,10 +37,10 @@ class AlertRecords(unittest.TestCase):
         life.observe(quote(), [signal("等待确认")])
         self.core.db.rule(CODE, "above", 10, cooldown=0)
         event = dict(self.tick, eligible=True, kind="volume", label="放量", detail="分钟样本")
-        (minute,) = service18.notices(self.core, [event, event])
+        (minute,) = intraday_monitor.notices(self.core, [event, event])
         (confirmed,) = life.observe(self.tick, [signal("条件满足")])
         (price,) = self.core.db.evaluate([self.tick])
-        self.assertFalse(service18.notices(self.core, [event]))
+        self.assertFalse(intraday_monitor.notices(self.core, [event]))
         self.assertFalse(life.observe(self.tick, [signal("条件满足")]))
         self.assertFalse(self.core.db.evaluate([self.tick]))
 
@@ -58,7 +57,7 @@ class AlertRecords(unittest.TestCase):
         clock = datetime.fromisoformat(self.tick["time"])
         phone = dict(after=0, kind="test", channel_id="synthetic")
         for _ in range(2):
-            delivery43.enqueue(self.db, phone, [CODE], [], clock)
+            outbox.enqueue(self.db, phone, [CODE], [], clock)
         queued = self.db.execute("SELECT event,message FROM delivery43 ORDER BY id")
         self.assertEqual([tuple(r) for r in queued], [(f"price-{price['id']}", price["message"])])
 
@@ -101,14 +100,14 @@ class AlertRecords(unittest.TestCase):
                            WHEN NEW.code='000001' BEGIN SELECT RAISE(ABORT,'second'); END""")
         with patch.object(timing, "now", return_value=clock):
             with self.assertRaisesRegex(sqlite3.IntegrityError, "second"):
-                log54.complete(self.db, params, dict(picks=picks))
+                run_history.complete(self.db, params, dict(picks=picks))
             self.assertFalse(self.core.db.snapshot()["alerts"])
             self.assertEqual(
                 tuple(self.db.execute("SELECT last,active FROM follows54").fetchone()), ("", 1)
             )
             self.db.execute("DROP TRIGGER reject_second")
-            sent = log54.complete(self.db, params, dict(picks=picks))
-            self.assertFalse(log54.complete(self.db, params, dict(picks=picks)))
+            sent = run_history.complete(self.db, params, dict(picks=picks))
+            self.assertFalse(run_history.complete(self.db, params, dict(picks=picks)))
         self.assertEqual([item["code"] for item in sent], [CODE, "000001"])
         rows = self.core.db.snapshot()["alerts"][::-1]
         self.assertEqual(sent, [dict(code=r["code"], message=r["message"]) for r in rows])
@@ -116,7 +115,7 @@ class AlertRecords(unittest.TestCase):
 
     def seed_watch(self):
         self.core.db.watch(CODE, "自选", "原备注")
-        alerts26.request(self.core, "addAlert26", dict(code=CODE, side="buy", rule=strategy()))
+        strategy_alerts.request(self.core, "addAlert26", dict(code=CODE, side="buy", rule=strategy()))
         with self.db:
             self.db.execute("UPDATE alert_rules26 SET matched=1,last='2025-12-12',note='样本'")
 
@@ -143,15 +142,15 @@ class AlertRecords(unittest.TestCase):
         self.seed_watch()
         before = self.watch_state()
         box = [10, 20, 300, 450]
-        saved = cockpit35.save(self.db, dict(workspace51=dict(layout="daily", box=box)))
+        saved = workspace.save(self.db, dict(workspace51=dict(layout="daily", box=box)))
         self.db.execute("BEGIN IMMEDIATE")
         watch = dict(group="watch", key=CODE, value={"group": "黑名单"})
         layout = dict(group="layout", key="layout", value={"workspace51": {"layout": "trade"}})
-        merge60._write(self.db, watch, self.tick["time"])
-        merge60._write(self.db, layout, self.tick["time"])
+        merge._write(self.db, watch, self.tick["time"])
+        merge._write(self.db, layout, self.tick["time"])
         self.assertEqual(self.watch_state(), ("黑名单", "原备注", None, "", ""))
-        self.assertEqual(cockpit35.preferences(self.db)["workspace51"], dict(layout="trade", box=box))
+        self.assertEqual(workspace.preferences(self.db)["workspace51"], dict(layout="trade", box=box))
         self.assertTrue(self.db.in_transaction)
         self.db.rollback()
         self.assertEqual(self.watch_state(), before)
-        self.assertEqual(cockpit35.preferences(self.db), saved)
+        self.assertEqual(workspace.preferences(self.db), saved)

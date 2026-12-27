@@ -4,14 +4,13 @@ import json
 from contextlib import closing
 from pathlib import Path
 
-from radar.base import database as sqlite3
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.quote_fields import SECTORS
 from radar.base.symbols import STOCK
 from radar.base.timing import PREVIOUS, STALE, UNDATED, now, phase, quality
-from radar.market import breadth as mood
+from radar.market import breadth, sector_rotation
 from radar.market import quotes as feeds
-from radar.market import sector_rotation as sectors
 
 
 def select_sample(quotes, mode, clock):
@@ -107,7 +106,7 @@ def analyze(path, local, mode, cancel, progress, *, wide=False, clock=now):
 def compute(path, sample, day, cancel, progress, market=None):
     # Short individual reads avoid taking a long-lived read lock against the scan writer.
     url = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(url, uri=True, timeout=8)) as db:
+    with closing(database.connect(url, uri=True, timeout=8)) as db:
 
         def history(code):
             if cancel.is_set():
@@ -125,7 +124,7 @@ def compute(path, sample, day, cancel, progress, market=None):
                     continue
             return items[::-1]
 
-        pulse = mood.summarize(sample, history) if market is None else None
+        pulse = breadth.summarize(sample, history) if market is None else None
         progress("正在计算板块轮动和持续天数")
-        rotation = sectors.summarize(sample, history, market)
+        rotation = sector_rotation.summarize(sample, history, market)
     return pulse, rotation

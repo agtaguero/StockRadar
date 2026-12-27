@@ -13,13 +13,12 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from radar.app import vault as vault41
-from radar.base import database as sql41
-from radar.base import timing
+from radar.app import vault
+from radar.base import database, timing
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import STOCK
-from radar.portfolio import workspace as cockpit35
-from radar.strategy import versions as strategy54
+from radar.portfolio import workspace
+from radar.strategy import versions
 
 MAGIC = b"SR60SYNC\x01"
 SUFFIX = ".srsync"
@@ -52,11 +51,11 @@ def _location(home, path):
 def seal(password, payload):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    raw = strategy54.canonical(validate(payload)).encode("utf-8")
-    if len(raw) + vault41.BOX_SIZE + len(MAGIC) + 28 > MAX_BYTES:
+    raw = versions.canonical(validate(payload)).encode("utf-8")
+    if len(raw) + vault.BOX_SIZE + len(MAGIC) + 28 > MAX_BYTES:
         raise ValueError("所选资料超过 16 MiB，请分开导出")
     key = os.urandom(32)
-    header = MAGIC + vault41.wrap(password, key, context=MAGIC)
+    header = MAGIC + vault.wrap(password, key, context=MAGIC)
     nonce = os.urandom(12)
     return header + nonce + AESGCM(key).encrypt(nonce, raw, header)
 
@@ -65,7 +64,7 @@ def unseal(password, data, mode):
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    prefix = len(MAGIC) + vault41.BOX_SIZE
+    prefix = len(MAGIC) + vault.BOX_SIZE
     if (
         not isinstance(data, bytes)
         or not data.startswith(MAGIC)
@@ -73,14 +72,14 @@ def unseal(password, data, mode):
     ):
         raise ValueError("请选择有效的加密同步文件，整库迁移请使用备份与迁移")
     header = data[:prefix]
-    key = vault41.unwrap(password, header[len(MAGIC) :], context=MAGIC)
+    key = vault.unwrap(password, header[len(MAGIC) :], context=MAGIC)
     try:
         raw = AESGCM(key).decrypt(data[prefix : prefix + 12], data[prefix + 12 :], header)
     except InvalidTag:
         raise ValueError("同步文件校验失败，文件已被修改或损坏") from None
     try:
         obj = json.loads(raw.decode("utf-8"))
-        _require(strategy54.canonical(obj).encode("utf-8") == raw)
+        _require(versions.canonical(obj).encode("utf-8") == raw)
         validate(obj)
     except (ValueError, TypeError, OverflowError, RecursionError, KeyError, AttributeError, IndexError):
         raise ValueError(INVALID) from None
@@ -118,7 +117,7 @@ def _layout(p):
             all(isinstance(k, str) and (NAV.fullmatch(k) or (not k and name == "quick")) for k in a)
         )
     _require(len(set(p["pins"])) == len(p["pins"]))
-    spec = cockpit35.workspace(p["workspace51"])
+    spec = workspace.workspace(p["workspace51"])
     _require("box" not in spec and all(v is not None for v in spec.get("tabs", {}).values()))
 
 
@@ -153,8 +152,8 @@ def validate(payload):
         for code, value in group.items():
             _require(isinstance(code, str) and isinstance(value, dict))
             if k == "strategies":
-                spec = strategy54.validate(value)
-                _require(value == spec and strategy54.digest(spec) == code)
+                spec = versions.validate(value)
+                _require(value == spec and versions.digest(spec) == code)
                 continue
             _require(STOCK.fullmatch(code))
             if k == "watch":
@@ -180,7 +179,7 @@ def validate(payload):
 
 
 def layout(db):
-    p = cockpit35.preferences(db)
+    p = workspace.preferences(db)
     value = {k: p[k] for k in LAYOUT if k != "workspace51"}
     value["workspace51"] = {k: v for k, v in p.get("workspace51", {}).items() if k != "box"}
     return value
@@ -235,7 +234,7 @@ def export(home, mode, path, password, selected, notes=False):
     if mode not in ("live", "demo"):
         raise ValueError(INVALID)
     with closing(
-        sql41.connect((home / f"{mode}.sqlite3").resolve().as_uri() + "?mode=ro", uri=True, timeout=4)
+        database.connect((home / f"{mode}.sqlite3").resolve().as_uri() + "?mode=ro", uri=True, timeout=4)
     ) as db:
         db.execute("BEGIN")
         payload = package(db, mode, selected, notes)
@@ -249,7 +248,7 @@ def export(home, mode, path, password, selected, notes=False):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        vault41.sync(target.parent)
+        vault.sync(target.parent)
     except BaseException:
         target.unlink(missing_ok=True)
         raise

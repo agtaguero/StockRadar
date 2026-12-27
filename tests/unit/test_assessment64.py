@@ -6,12 +6,10 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from radar.ai import transport as transport29
-from radar.app import core
-from radar.app import tasks as runtime60
+from radar.ai import transport
+from radar.app import core, tasks
 from radar.market import quotes as feeds
-from radar.research import assessment as assessment64
-from radar.research import study_inputs as history64
+from radar.research import assessment, study_inputs
 from tests.unit.test_comparison64 import one_day
 
 
@@ -22,12 +20,12 @@ class Audit(TestCase):
         c = core.Core(folder.name)
         self.addCleanup(lambda: c.db.close())
         self.b = SimpleNamespace(
-            core=c, jobs=runtime60.Jobs(), hub=SimpleNamespace(run=self.submit), send=Mock()
+            core=c, jobs=tasks.Jobs(), hub=SimpleNamespace(run=self.submit), send=Mock()
         )
-        self.d = assessment64.Desk(self.b)
+        self.d = assessment.Desk(self.b)
         for method in (
             patch.object(feeds, "get_text", side_effect=AssertionError("network")),
-            patch.object(transport29, "chat", side_effect=AssertionError("model")),
+            patch.object(transport, "chat", side_effect=AssertionError("model")),
         ):
             net = method.start()
             self.addCleanup(method.stop)
@@ -88,7 +86,7 @@ class Audit(TestCase):
         self.assertEqual(r["costs"]["commissionBps"], 3.25)
         self.assertEqual(r["basis"], "demo")
         self.assertFalse(self.b.jobs)
-        self.d = assessment64.Desk(self.b)
+        self.d = assessment.Desk(self.b)
         self.assertEqual(self.req()["reports"]["replay"], r)
         args = dict(mode="replay", id=r["id"], h=1, page=0)
         data = self.req("auditPage64", **args)
@@ -145,9 +143,9 @@ class Audit(TestCase):
             self.launch()
             book = one_day()
             self.assertTrue(book.stocks)
-            with patch.object(history64, "load", return_value=book):
+            with patch.object(study_inputs, "load", return_value=book):
                 if interrupted:
-                    with patch.object(assessment64.evidence64, "evaluate", side_effect=InterruptedError):
+                    with patch.object(assessment.study_results, "evaluate", side_effect=InterruptedError):
                         self.token.set()
                         self.assertIsNone(self.result())
                     self.d.receive("done", None, self.token)
@@ -160,7 +158,7 @@ class Audit(TestCase):
         self.launch()
         old = self.finish()["replay"]["id"]
         db = self.b.core.db.connection
-        for malformed in (b"broken", assessment64._encode({"id": old}), assessment64._encode([])):
+        for malformed in (b"broken", assessment._encode({"id": old}), assessment._encode([])):
             with db:
                 db.execute("UPDATE audit64 SET body=? WHERE horizon=0", (malformed,))
             status = self.req()
@@ -174,7 +172,7 @@ class Audit(TestCase):
 
     def test_two_sources_never_overwrite_each_other_and_cancel_during_compute(self):
         self.b.core.switch("live")
-        with patch.object(history64, "load", return_value=one_day()):
+        with patch.object(study_inputs, "load", return_value=one_day()):
             self.launch(basis="published")
             self.finish()
         self.launch(days=10, basis="rebuild")

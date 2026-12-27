@@ -10,13 +10,11 @@ from pathlib import Path
 from threading import Event
 
 from radar.app import core
-from radar.research import price_tape as tape64
-from radar.research import study_inputs as history64
-from radar.research import study_results as evidence64
+from radar.research import price_tape, study_inputs, study_results
 
 
 def seed(home, size=5000, n=250):
-    days = history64._calendar("2025-12-31", n, "2025-12-31")
+    days = study_inputs._calendar("2025-12-31", n, "2025-12-31")
     codes = [
         f"{prefix}{i:03d}"
         for prefix in ("600", "601", "603", "605", "000", "001", "002", "003")
@@ -61,7 +59,7 @@ def seed(home, size=5000, n=250):
                 "INSERT INTO bars32 VALUES(?,?,1,?,'site','first',?,?)",
                 (
                     (c, d, seen, close, b)
-                    for j, c in enumerate([*codes, tape64.INDEX])
+                    for j, c in enumerate([*codes, price_tape.INDEX])
                     for d, seen, close, b in patterns[j % len(patterns)]
                 ),
             )
@@ -72,14 +70,14 @@ def seed(home, size=5000, n=250):
 
 def evaluate(path, token, post, n):
     start = time.monotonic()
-    book = history64.load(
+    book = study_inputs.load(
         path, "live", dict(tech=False, growth=False), dict(days=n, end="2025-12-31"), token, post
     )
     print(
         "load_seconds", round(time.monotonic() - start, 3), len(book.stocks), len(book.days), flush=True
     )
     try:
-        return evidence64.evaluate(book, None, token, post)
+        return study_results.evaluate(book, None, token, post)
     finally:
         post("释放逐股资料")
         start = time.monotonic()

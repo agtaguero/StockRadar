@@ -8,8 +8,7 @@ from datetime import date, datetime
 from statistics import median
 
 from radar.base import timing
-from radar.market import listings as listings50
-from radar.market import snapshots as market50
+from radar.market import listings, snapshots
 
 # Preserve the exchanges' broad categories. Never merge a vendor's narrower segments here.
 CATEGORIES = (
@@ -55,7 +54,7 @@ def _profiles(directory, frame):
     if not (
         frame.get("complete") is True
         and directory.get("complete") is True
-        and directory.get("source") == frame.get("source") == listings50.SOURCE
+        and directory.get("source") == frame.get("source") == listings.SOURCE
         and day == frame.get("date")
         and isinstance(directory.get("profiles"), dict)
     ):
@@ -71,7 +70,7 @@ def _profiles(directory, frame):
     if day == str(observed.date()) or (
         frame.get("phase") == timing.PREVIOUS
         and timing.phase(observed) == timing.PREVIOUS
-        and day == market50.asof(observed)
+        and day == snapshots.asof(observed)
     ):
         return directory["profiles"]
     return {}
@@ -108,16 +107,16 @@ class Snapshot:
         buckets = defaultdict(list)
         names = directory["names"]
         for code, q in frame.get("quotes", {}).items():
-            if not market50.stock(code) or code not in names or q.get("code") != code:
+            if not snapshots.stock(code) or code not in names or q.get("code") != code:
                 continue
             if eligible is not None and code not in eligible:
                 continue
-            if q.get("priceConflict") or q.get("preview") or not market50.current(q, now):
+            if q.get("priceConflict") or q.get("preview") or not snapshots.current(q, now):
                 continue
             group = industry(profiles.get(code), q["time"][:10])
             if group:
                 buckets[group[0]].append(
-                    dict(code=code, pct=market50.pct(q), at=q["time"], name=q["name"])
+                    dict(code=code, pct=snapshots.pct(q), at=q["time"], name=q["name"])
                 )
         for key, group in sorted(buckets.items()):
             group.sort(key=lambda x: (-x["pct"], x["code"]))
@@ -168,7 +167,7 @@ class Snapshot:
             directoryDay=self.day,
             summary=self.summary[key],
             examples=sample + tail[::-1],
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
         )
 
     def codes(self, key):

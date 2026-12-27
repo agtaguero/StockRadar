@@ -5,14 +5,16 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import capabilities as modelprofile50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import format_check as trial50
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import transport as transport29
+from radar.ai import (
+    audit,
+    capabilities,
+    decision_inputs,
+    decision_protocol,
+    format_check,
+    market_inputs,
+    providers,
+    transport,
+)
 from radar.market.snapshots import dump
 from tests.unit import test_cloud50 as fixtures
 from tests.unit.test_cloud50 import PRIVATE, SECRET, decision
@@ -28,7 +30,7 @@ def response(answer, reason="stop"):
 class Profile(unittest.TestCase):
     def test_supported_aliases_and_nonexistent_names(self):
         for name in ("gpt-6-luna", "gpt-5.4-mini-2026-03-17", "gpt-5.5", "gpt-6.2-sol", "gpt-6.3-astra"):
-            info = modelprofile50.hints(dict(provider="openai", model=name))
+            info = capabilities.hints(dict(provider="openai", model=name))
             self.assertTrue(decision_protocol.schema(name, "scout")["strict"])
             self.assertEqual(info["decide"], "low")
             self.assertEqual(info["scout"], "low" if name.startswith("gpt-6.") else "none")
@@ -38,24 +40,24 @@ class Profile(unittest.TestCase):
             "prefix/gpt-6-luna",
             "gpt-5.4-mini-2025-12-01",
         ):
-            info = modelprofile50.hints(dict(provider="openai", model=name))
+            info = capabilities.hints(dict(provider="openai", model=name))
             self.assertIsNone(decision_protocol.schema(name, "decide"))
             self.assertEqual(set(info.values()), {None})
         self.assertEqual(
-            modelprofile50.hints(dict(provider="openai", model="gpt-6-luna"))["rates"]["input"], 0.1
+            capabilities.hints(dict(provider="openai", model="gpt-6-luna"))["rates"]["input"], 0.1
         )
-        self.assertIsNone(modelprofile50.hints(dict(provider="compatible", model="gpt-6-luna"))["rates"])
+        self.assertIsNone(capabilities.hints(dict(provider="compatible", model="gpt-6-luna"))["rates"])
 
     def test_output_limit_is_integer_and_explicit(self):
-        self.assertEqual(pilot50.configuration({})["outputLimit"], 2048)
+        self.assertEqual(decision_inputs.configuration({})["outputLimit"], 2048)
         self.assertEqual(
-            pilot50.cost_hint(pilot50.configuration({"outputLimit": 8192}), 5200)["outputTokens"], 8192
+            decision_inputs.cost_hint(decision_inputs.configuration({"outputLimit": 8192}), 5200)["outputTokens"], 8192
         )
         for v in (True, 8193, 2047, 0, -1, "8192", 3000.0):
             with self.assertRaises(ValueError):
-                pilot50.configuration({"outputLimit": v})
+                decision_inputs.configuration({"outputLimit": v})
             with self.assertRaises(ValueError):
-                modelprofile50.output_limit(v)
+                capabilities.output_limit(v)
 
     def test_endpoint_isolation(self):
         for provider, name in (
@@ -63,18 +65,18 @@ class Profile(unittest.TestCase):
             ("openai", "sample"),
             ("openai", "gpt-6.3-astra"),
         ):
-            session = model29._Session()
+            session = providers._Session()
             session.secret = SECRET
-            cfg = model29._Config(
+            cfg = providers._Config(
                 provider,
                 name,
                 "https://example.org/v1/chat/completions",
                 "memory",
                 session,
-                model29._Limits(),
+                providers._Limits(),
             )
-            with patch.object(transport29, "chat", return_value=response(decision(orders=[]))) as f:
-                reply = scout50.generate(cfg, "decide", trial50.sample(), threading.Event(), limit=4096)
+            with patch.object(transport, "chat", return_value=response(decision(orders=[]))) as f:
+                reply = market_inputs.generate(cfg, "decide", format_check.sample(), threading.Event(), limit=4096)
                 self.assertFalse(reply.error)
                 self.assertEqual(reply.answer["orders"], [])
                 packet = f.call_args[0][2]
@@ -124,8 +126,8 @@ class Budgets(unittest.TestCase):
         self.configure()
         for form in ({"outputLimit": 8193}, {"priceReview": 1}, {"model": "arbitrary"}):
             with self.assertRaises(ValueError):
-                self.d.request(trial50.PREVIEW, form)
-        preview = self.d.request(trial50.PREVIEW, dict(priceReview=True, outputLimit=4096))
+                self.d.request(format_check.PREVIEW, form)
+        preview = self.d.request(format_check.PREVIEW, dict(priceReview=True, outputLimit=4096))
         self.assertIn("levels", preview["schema"]["schema"]["required"])
         self.assertTrue(preview["packet"]["priceReview"])
         self.assertEqual(preview["system"], decision_protocol.prompt("decide", levels=True))
@@ -133,7 +135,7 @@ class Budgets(unittest.TestCase):
         self.assertEqual(preview["outputLimit"], 4096)
         preview["outputLimit"] = 8192
         self.d.request(
-            trial50.JOB, dict(check=preview["check"], confirm=True, costs=True, outputLimit=8192)
+            format_check.JOB, dict(check=preview["check"], confirm=True, costs=True, outputLimit=8192)
         )
         self.b.drain()
         self.assertTrue(self.d.trial.state()["report"]["ok"])
@@ -143,7 +145,7 @@ class Budgets(unittest.TestCase):
         self.assertEqual(req["response_format"]["json_schema"], preview["schema"])
         self.assertEqual(req["messages"][0]["content"], preview["system"])
         self.assertEqual(req["messages"][1]["content"], dump(preview["packet"]))
-        self.assertIsNone(audit50.read(self.db))
+        self.assertIsNone(audit.read(self.db))
 
     def test_truncation_cannot_create_a_trade_or_escalate_output_limit(self):
         self.profile["model"] = "gpt-6-luna"
@@ -154,7 +156,7 @@ class Budgets(unittest.TestCase):
         self.assertEqual(self.actions[0]["reasoning_effort"], "none")
         self.assertEqual(self.actions[-1]["reasoning_effort"], "low")
         self.assertTrue(all(p["max_completion_tokens"] == 6144 for p in self.actions))
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         self.assertFalse(s["book"]["trades"])
         self.assertFalse(s["pending"])
         self.assertEqual(s["today"]["reports"], len(self.actions))

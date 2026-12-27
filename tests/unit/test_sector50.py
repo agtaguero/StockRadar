@@ -6,9 +6,7 @@ import unittest
 from datetime import timedelta
 
 from radar.app import workspace_jobs
-from radar.market import industry_groups as sector50
-from radar.market import listings as listings50
-from radar.market import snapshots as market50
+from radar.market import industry_groups, listings, snapshots
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, quote, snapshot
 
@@ -21,7 +19,7 @@ def specimen(prices, *, day=D):
     directory = dict(
         day=DATE,
         complete=True,
-        source=listings50.SOURCE,
+        source=listings.SOURCE,
         names=names,
         profiles={
             c: dict(industry="J 金融业" if i % 2 else "金融业", listed="2020-01-03")
@@ -30,7 +28,7 @@ def specimen(prices, *, day=D):
     )
     frame = dict(
         snapshot(*(quote(c, price=p, t=day, name=names[c]) for c, p in prices.items())),
-        source=listings50.SOURCE,
+        source=listings.SOURCE,
         complete=True,
     )
     return directory, frame
@@ -40,7 +38,7 @@ class Exchange(unittest.TestCase):
     def test_small_groups_even_and_odd_no_self_and_ties(self):
         for n in (3, 4, 5):
             d, f = specimen(dict(zip(CODES[:n], [10.5, 10.2, 10.2, 9.9, 9][:n], strict=True)))
-            g = sector50.Snapshot(d, f)
+            g = industry_groups.Snapshot(d, f)
             if n < 4:
                 self.assertFalse(g.members)
                 self.assertFalse(g.profile(A))
@@ -63,9 +61,9 @@ class Exchange(unittest.TestCase):
             dict(source="私人标签"),
             dict(profiles={}),
         ):
-            self.assertFalse(sector50.Snapshot(dict(d, **invalid), f).members)
-        self.assertFalse(sector50.Snapshot(d, dict(f, date="2026-12-15")).members)
-        self.assertFalse(sector50.Snapshot(d, dict(f, source="本地")).members)
+            self.assertFalse(industry_groups.Snapshot(dict(d, **invalid), f).members)
+        self.assertFalse(industry_groups.Snapshot(d, dict(f, date="2026-12-15")).members)
+        self.assertFalse(industry_groups.Snapshot(d, dict(f, source="本地")).members)
         d["profiles"][A]["industry"] = "自定义投资组合"
         d["profiles"][B]["listed"] = "2020-02-30"
         d["profiles"][C]["industry"] = ["金融业"]
@@ -76,7 +74,7 @@ class Exchange(unittest.TestCase):
         f["quotes"][CODES[7]]["suspended"] = True
         f["quotes"][CODES[8]]["code"] = A
         f["quotes"][CODES[9]]["time"] = "2026-12-14 15:05:10"
-        s = sector50.Snapshot(d, f, eligible=set(CODES[:-1]))
+        s = industry_groups.Snapshot(d, f, eligible=set(CODES[:-1]))
         self.assertEqual(s.codes("J"), set(CODES[10:-1]))
 
     def test_off_hours_separates_quote_day_from_directory_and_excludes_not_yet_listed(self):
@@ -84,7 +82,7 @@ class Exchange(unittest.TestCase):
         d["profiles"][A]["listed"] = "2026-12-15"
         d["day"] = f["date"] = "2026-12-15"
         f.update(observed="2026-12-15 08:00:00", phase="上次收盘")
-        s = sector50.Snapshot(d, f)
+        s = industry_groups.Snapshot(d, f)
         self.assertEqual(s.codes("J"), {B, C, D4, E})
         self.assertEqual(s.profile(C)["directoryDay"], "2026-12-15")
         self.assertEqual(s.profile(C)["at"][:10], DATE)
@@ -98,22 +96,22 @@ class Exchange(unittest.TestCase):
         for at in ("2026-12-12 14:01:00", "2026-12-13 16:20:00", "2026-12-14 09:29:59"):
             f["observed"] = at
             with self.subTest(observed=at):
-                self.assertEqual(sector50.Snapshot(d, f).codes("J"), {B, C, D4, E})
+                self.assertEqual(industry_groups.Snapshot(d, f).codes("J"), {B, C, D4, E})
         for at in ("2026-12-14 09:30:00", "2026-12-15 08:00:00", "bad", None):
-            self.assertFalse(sector50._profiles(d, dict(f, observed=at)))
-        self.assertFalse(sector50._profiles(d, dict(f, phase="盘中")))
-        self.assertFalse(sector50._profiles(dict(d, complete=False), f))
-        self.assertFalse(sector50._profiles(dict(d, source="用户标签"), f))
-        self.assertFalse(sector50._profiles(dict(d, day="2026-12-10"), dict(f, date="2026-12-10")))
+            self.assertFalse(industry_groups._profiles(d, dict(f, observed=at)))
+        self.assertFalse(industry_groups._profiles(d, dict(f, phase="盘中")))
+        self.assertFalse(industry_groups._profiles(dict(d, complete=False), f))
+        self.assertFalse(industry_groups._profiles(dict(d, source="用户标签"), f))
+        self.assertFalse(industry_groups._profiles(dict(d, day="2026-12-10"), dict(f, date="2026-12-10")))
 
     def test_exclusion_matches_brute_force_with_ties(self):
         rng = random.Random(500)
         for n in (4, 5, 6, 13, 14, 45, 96, 99, 100):
             d, f = specimen({c: rng.randrange(950, 1050) / 100 for c in CODES[:n]})
-            s = sector50.Snapshot(d, f)
+            s = industry_groups.Snapshot(d, f)
             for c in CODES[:n]:
-                values = [market50.pct(q) for code, q in f["quotes"].items() if code != c]
-                pct = market50.pct(f["quotes"][c])
+                values = [snapshots.pct(q) for code, q in f["quotes"].items() if code != c]
+                pct = snapshots.pct(f["quotes"][c])
                 r = s.comparison(c)
                 self.assertAlmostEqual(r["other"], statistics.median(values))
                 self.assertEqual(r["rank"], 1 + sum(v > pct for v in values))
@@ -155,11 +153,7 @@ class Eligible(unittest.TestCase):
         from threading import Event
         from unittest.mock import patch
 
-        from radar.ai import cloud_engine as paper50
-        from radar.ai import decision_inputs as pilot50
-        from radar.ai import decision_protocol
-        from radar.ai import market_inputs as scout50
-        from radar.ai import report as report50
+        from radar.ai import cloud_engine, decision_inputs, decision_protocol, market_inputs, report
         from radar.base import timing
         from tests.unit.test_cloud50 import SYMBOLS, at, decision, directory, frame
         from tests.unit.test_cloud50 import quote as tick
@@ -168,13 +162,13 @@ class Eligible(unittest.TestCase):
         hidden = "私人组合记录"
         d = dict(
             directory(t),
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
             profiles={
-                c: dict(industry=sector50.CATEGORIES[i % 19][1], full=hidden, listed="2000-01-01")
+                c: dict(industry=industry_groups.CATEGORIES[i % 19][1], full=hidden, listed="2000-01-01")
                 for i, c in enumerate(SYMBOLS)
             },
         )
-        f = dict(frame(t), source=listings50.SOURCE)
+        f = dict(frame(t), source=listings.SOURCE)
         target = SYMBOLS[0]
         # One otherwise valid peer is not eligible for the initial scan.
         f["quotes"][SYMBOLS[19]]["name"] = "ST样本"
@@ -182,9 +176,9 @@ class Eligible(unittest.TestCase):
         d["profiles"][SYMBOLS[12]]["industry"] = hidden
         with (
             patch.object(timing, "now", return_value=t),
-            patch.object(market50, "fetch", return_value=f),
+            patch.object(snapshots, "fetch", return_value=f),
         ):
-            _, scan, parts = scout50.sweep(d, 800, Event(), lambda *args: None)
+            _, scan, parts = market_inputs.sweep(d, 800, Event(), lambda *args: None)
         self.assertEqual(sum(x["count"] for x in scan["industries"].values()), len(SYMBOLS) - 2)
         self.assertEqual(scan["valid"], len(SYMBOLS) - 1)
         self.assertEqual(scan["industries"]["A"]["count"], len(SYMBOLS[::19]) - 1)
@@ -192,8 +186,8 @@ class Eligible(unittest.TestCase):
         scan["industries"][hidden] = dict(count=5)
         seen = set()
         for index, part in enumerate(parts):
-            packet = pilot50.scout_message(dict(scan, index=index), part)
-            out = market50.dump(dict(packet, emptyReview=True))
+            packet = decision_inputs.scout_message(dict(scan, index=index), part)
+            out = snapshots.dump(dict(packet, emptyReview=True))
             self.assertNotIn(hidden, out)
             self.assertLessEqual(len(out), 65536)
             for row in packet["rows"]:
@@ -206,30 +200,30 @@ class Eligible(unittest.TestCase):
                     self.assertEqual(row[-2:], ["A", 3.5])
         self.assertEqual(seen, set(SYMBOLS) - {SYMBOLS[19]})
         pick = dict(code=target, why="同行差值3.5个百分点，报价相对强", basis=["industryGap", "pct"])
-        chosen = decision_protocol.parse(market50.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
+        chosen = decision_protocol.parse(snapshots.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
             "picks"
         ][0]
         self.assertEqual(chosen["origin"]["price"], 10.35)
         self.assertIn("其他", chosen["evidence"][0]["reference"])
-        self.assertIn("A 农林牧渔", report50._proof(chosen))
+        self.assertIn("A 农林牧渔", report._proof(chosen))
         for bad in (dict(why="同行差值-1个百分点"), dict(basis=["industry", "price"])):
             with self.assertRaises(ValueError):
                 decision_protocol.parse(
-                    market50.dump(dict(view="待核实", picks=[dict(pick, **bad)])), "scout", original
+                    snapshots.dump(dict(view="待核实", picks=[dict(pick, **bad)])), "scout", original
                 )
         chosen["why"] = chosen["origin"]["category"] = hidden
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
         s["candidates"] = [chosen]
         n = t + timedelta(minutes=6)
 
         def current(clock, price, prev=10):
             q = tick(clock, target, price, prev)
-            return pilot50.decision_message(s, {target: q}, clock, {})
+            return decision_inputs.decision_message(s, {target: q}, clock, {})
 
         now = current(n, 10.8)
-        self.assertNotIn(hidden, market50.dump(now))
+        self.assertNotIn(hidden, snapshots.dump(now))
         r = now["rows"][0]
-        self.assertEqual(r["scanAt"], market50.stamp(t))
+        self.assertEqual(r["scanAt"], snapshots.stamp(t))
         self.assertEqual(r["scanPrice"], 10.35)
         self.assertEqual(r["sinceScanPct"], 4.348)
         self.assertEqual(r["industry"], "A 农林牧渔")
@@ -238,13 +232,13 @@ class Eligible(unittest.TestCase):
         ask["orders"][0].update(
             why="入围价10.35元，入围后涨幅4.35%", basis=["scanPrice", "sinceScanPct"]
         )
-        result = decision_protocol.parse(market50.dump(ask), "decide", now)["orders"][0]
-        self.assertEqual(result["evidence"][0]["asof"], market50.stamp(t))
-        self.assertEqual(result["evidence"][1]["asof"], market50.stamp(n))
-        self.assertIn("本次 10.8 元", report50._proof(result))
+        result = decision_protocol.parse(snapshots.dump(ask), "decide", now)["orders"][0]
+        self.assertEqual(result["evidence"][0]["asof"], snapshots.stamp(t))
+        self.assertEqual(result["evidence"][1]["asof"], snapshots.stamp(n))
+        self.assertIn("本次 10.8 元", report._proof(result))
         ask["orders"][0].update(why="入围价10.57元")
         with self.assertRaises(ValueError):
-            decision_protocol.parse(market50.dump(ask), "decide", now)
+            decision_protocol.parse(snapshots.dump(ask), "decide", now)
         for invalid in (
             current(t, 10.8),
             current(t - timedelta(seconds=3), 10.3),

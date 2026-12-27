@@ -4,12 +4,9 @@ from radar.base.quote_fields import tick_bar
 from radar.base.symbols import INDICES
 from radar.base.timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, phase, quality
 from radar.market.sector_rotation import classify
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import workspace
 from radar.strategy import classic as strategy
-from radar.strategy import classic_archive as archive
-from radar.strategy import forward_records
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import subscriptions as watch18
+from radar.strategy import classic_archive, forward_records, multi_strategy, subscriptions
 
 
 def quote_labels(quotes, clock, mode):
@@ -105,8 +102,8 @@ def state(core, record, *, prepare, clock):
         if a["id"] in evidence:
             a["evidence"] = evidence[a["id"]]
     data["subscriptions"] = core.lifecycle.subscriptions()
-    data["multiWatch"] = watch18.listing(core)
-    data["strategyNames"] = multi15.STRATEGIES
+    data["multiWatch"] = subscriptions.listing(core)
+    data["strategyNames"] = multi_strategy.STRATEGIES
     labels = quote_labels(core.q, t, core.mode)
     eligible = {c for c, label in labels.items() if label not in (STALE, UNDATED)}
     if phase(t) == PREVIOUS and core.mode == "live":
@@ -148,7 +145,7 @@ def state(core, record, *, prepare, clock):
                         growth=cfg["growth"],
                         tech=cfg["tech"],
                         blocked=sorted(excluded),
-                        version=archive.STRATEGY_VERSION,
+                        version=classic_archive.STRATEGY_VERSION,
                     ),
                     core.mode,
                     t,
@@ -196,7 +193,7 @@ def state(core, record, *, prepare, clock):
         **data,
         scoreStatus=progress,
         config=cfg,
-        preferences35=core.db.read(cockpit35.preferences),
+        preferences35=core.db.read(workspace.preferences),
         watchLines51=mini,
         mode=core.mode,
         quotes=[dict(q, quality=labels[c]) for c, q in core.q.items()],

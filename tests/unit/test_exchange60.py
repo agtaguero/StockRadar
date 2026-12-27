@@ -9,14 +9,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.app import core
+from radar.app import core, vault
 from radar.app import exchange as x
 from radar.app import merge as m
-from radar.app import vault as vault41
-from radar.base import database as sql41
+from radar.base import database
 from radar.market import maintenance
-from radar.portfolio import workspace as cockpit35
-from radar.strategy import versions as strategy54
+from radar.portfolio import workspace
+from radar.strategy import versions
 
 STAMP = "2026-12-14 15:05:00"
 C = "600036"
@@ -28,7 +27,7 @@ class Swap(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.addCleanup(sql41.activate, None)
+        self.addCleanup(database.activate, None)
         self.root = Path(temp.name)
         self.mode = "live"
         self.password = secrets.token_urlsafe(18)
@@ -52,15 +51,15 @@ class Swap(unittest.TestCase):
         self.dst.db.position(F, 18.93, 100)
         with self.left:
             self.left.execute("INSERT INTO note35(day,body) VALUES(?,?)", ("2025-12-19", "私人盘中日志"))
-        self.first = strategy54.save(self.left, strategy54.build())
-        self.second = strategy54.save(
+        self.first = versions.save(self.left, versions.build())
+        self.second = versions.save(
             self.left, dict(self.first["spec"], stopLoss=7), parent=self.first["id"]
         )
-        cockpit35.save(
+        workspace.save(
             self.left,
             dict(hideBalance=False, workspace51=dict(layout="trade", box=[100, 500, 100, 330])),
         )
-        cockpit35.save(
+        workspace.save(
             self.right, dict(hideBalance=True, workspace51=dict(layout="daily", box=[10, 20, 30, 40]))
         )
 
@@ -138,8 +137,8 @@ class Swap(unittest.TestCase):
         self.merge(r)
         again = self.prepare()
         self.assertEqual(again.counts, dict(same=6))
-        self.assertEqual(len(strategy54.saved(self.right)), 1)
-        prefs = cockpit35.preferences(self.right)
+        self.assertEqual(len(versions.saved(self.right)), 1)
+        prefs = workspace.preferences(self.right)
         self.assertTrue(prefs["hideBalance"])
         self.assertEqual(prefs["workspace51"], dict(layout="trade", box=[10, 20, 30, 40]))
         saved = self.dest()
@@ -154,7 +153,7 @@ class Swap(unittest.TestCase):
     def test_encrypted_database_preview_notes_and_backup_is_encrypted(self):
         self.export(notes=True)
         self.dst.db.close()
-        vault41.transition(self.dst.home, secrets.token_urlsafe(18), enable=True)
+        vault.transition(self.dst.home, secrets.token_urlsafe(18), enable=True)
         r = m.preview(self.dst.home, self.mode, self.path, self.password)
         summary = r.page("live", dict(token=r.token, group="positions"), hide=True)
         self.assertNotIn("42.75", str(summary))
@@ -168,16 +167,16 @@ class Swap(unittest.TestCase):
         self.assertNotIn(b"SQLite format", files[0].read_bytes()[:20])
 
     def test_equal_name_different_strategy_saved_as_copy_with_no_schedule(self):
-        original = strategy54.save(self.right, self.first["spec"])
+        original = versions.save(self.right, self.first["spec"])
         r = self.prepare(["strategies"])
         self.assertEqual(r.counts, dict(conflict=1))
         r.change("new", {})
         self.assertFalse(r.selected)
         self.all(r)
         self.merge(r)
-        old = strategy54.load(self.right, original["id"])
+        old = versions.load(self.right, original["id"])
         self.assertEqual(old, original)
-        latest = strategy54.saved(self.right)
+        latest = versions.saved(self.right)
         self.assertEqual(len(latest), 2)
         self.assertNotEqual(latest[0]["family"], latest[1]["family"])
         self.assertIsNone(latest[0]["parent"])

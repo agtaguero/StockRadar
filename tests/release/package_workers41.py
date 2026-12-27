@@ -15,19 +15,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.app import schedule_settings as updates63
-from radar.app import vault as vault41
+from radar.app import schedule_settings, vault
 from radar.app.core import Core
-from radar.base import channels as channels34
-from radar.base import database as sql41
-from radar.base import host as host45
-from radar.base import monitor_state, timing
-from radar.market import collection_settings
-from radar.market import data_center as center17
-from radar.market import refresh_schedule as schedule31
-from radar.portfolio import account as account37
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.base import channels, database, host, monitor_state, timing
+from radar.market import collection_settings, data_center, refresh_schedule
+from radar.portfolio import account
+from radar.workers import collector, monitor_worker
 from tests.release.verify_release import DEBIAN, DEFAULT, check
 
 
@@ -38,45 +31,45 @@ def child(exe, home, flag):
         stdin=subprocess.PIPE,
     )
     with proc.stdin as pipe:
-        pipe.write(sql41.key())
+        pipe.write(database.key())
     return proc
 
 
 def switch_worker(exe, home):
     """Exercise both editor transitions against the encrypted, empty package profile."""
     core = Core(home)
-    desk = collector41.Desk(SimpleNamespace(core=core, jobs={}))
+    desk = collector.Desk(SimpleNamespace(core=core, jobs={}))
 
     def apply(background, consent):
-        state = collection_settings.preview(core, schedule31.settings(core.db))
+        state = collection_settings.preview(core, refresh_schedule.settings(core.db))
         check(state["protected"], "未识别加密资料")
         request = dict(
             revision=state["revision"],
             selection=dict(state["selection"], enabled=True, background=background, time="18:42"),
             consent=consent,
         )
-        updates63.save(desk, request)
-        check(schedule31.settings(core.db)["enabled"] != background, "两种任务未正确切换")
+        schedule_settings.save(desk, request)
+        check(refresh_schedule.settings(core.db)["enabled"] != background, "两种任务未正确切换")
         check(collection_settings.configured(home) == background, "独立任务配置不符")
 
     try:
-        check(not collector41.pool(core, collector41.DEFAULT), "应当使用空范围离线检查")
-        with patch.object(host45, "command", return_value=[str(exe)]):
+        check(not collector.pool(core, collector.DEFAULT), "应当使用空范围离线检查")
+        with patch.object(host, "command", return_value=[str(exe)]):
             apply(True, True)
         proc = desk.proc
         check(proc is not None, "收盘更新未启动独立进程")
         until = time.monotonic() + 20
         while proc.poll() is None and time.monotonic() < until:
-            state = channels34.read(home / collector41.HEART)
-            if state.get("beat") and state["status"] != "已停止" and collector41.running(home):
+            state = channels.read(home / collector.HEART)
+            if state.get("beat") and state["status"] != "已停止" and collector.running(home):
                 break
             time.sleep(0.1)
         else:
             raise RuntimeError("切换到独立更新后未收到新心跳")
         apply(False, False)
-        check(proc.wait(timeout=15) == 0 and not collector41.running(home), "切回窗口后未停止")
-        check(schedule31.settings(core.db)["time"] == "18:42", "切换后丢失时间")
-        check(channels34.read(home / collector41.HEART)["status"] == "已停止", "暂停未写入")
+        check(proc.wait(timeout=15) == 0 and not collector.running(home), "切回窗口后未停止")
+        check(refresh_schedule.settings(core.db)["time"] == "18:42", "切换后丢失时间")
+        check(channels.read(home / collector.HEART)["status"] == "已停止", "暂停未写入")
         print("统一更新设置 · 已验证加密库授权、进程启动、切回窗口和独立任务停止")
     finally:
         if desk.proc and desk.proc.poll() is None:
@@ -93,18 +86,18 @@ def run(exe, home, sample, minutes=False):
         if sample:
             # The only source of the public code is an isolated synthetic opening balance.
             item = dict(side="opening", code="600036", date="2025-12-01", qty=100, price=10, fee=0)
-            preview, stage = account37.preview(core, {}, [(1, item)], "合成期初")
+            preview, stage = account.preview(core, {}, [(1, item)], "合成期初")
             check(not preview["errors"], "合成账本预览")
-            account37.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
-            check(not sentinel34.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测")
-            check(not collector41.pool(core, collector41.DEFAULT), "未授权的独立积累")
+            account.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
+            check(not monitor_worker.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测")
+            check(not collector.pool(core, collector.DEFAULT), "未授权的独立积累")
     finally:
         core.db.close()
-    vault41.transition(home, secrets.token_urlsafe(24), enable=True)
+    vault.transition(home, secrets.token_urlsafe(24), enable=True)
     now = timing.now()
-    target = center17.latest(now)
+    target = data_center.latest(now)
     settings = dict(
-        collector41.DEFAULT,
+        collector.DEFAULT,
         enabled=True,
         ledger=sample,
         minutes=minutes,
@@ -112,31 +105,31 @@ def run(exe, home, sample, minutes=False):
         manual=target,
         requested=str(now.date()),
     )
-    channels34.write(home / collector41.CONFIG, settings)
-    channels34.write(
-        home / sentinel34.CONFIG, dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample)
+    channels.write(home / collector.CONFIG, settings)
+    channels.write(
+        home / monitor_worker.CONFIG, dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample)
     )
     procs = []
     try:
-        for module, flag in ((sentinel34, "--monitor"), (collector41, "--archive")):
+        for module, flag in ((monitor_worker, "--monitor"), (collector, "--archive")):
             proc = child(exe, home, flag)
             procs.append((proc, module))
             until = time.monotonic() + 20
             while proc.poll() is None and time.monotonic() < until:
-                if channels34.read(home / module.HEART).get("beat"):
+                if channels.read(home / module.HEART).get("beat"):
                     break
                 time.sleep(0.1)
             check(module.running(home), "服务未能启动 " + flag)
-            check(channels34.read(home / module.HEART)["beat"], "未写入加密心跳")
+            check(channels.read(home / module.HEART)["beat"], "未写入加密心跳")
             check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
         check(
-            channels34.read(home / sentinel34.HEART).get("codes", []) == (["600036"] if sample else []),
+            channels.read(home / monitor_worker.HEART).get("codes", []) == (["600036"] if sample else []),
             "独立进程监测范围不符",
         )
         if sample:
             total = 6 if minutes else 5
             until = time.monotonic() + 180
-            with closing(sql41.connect(home / "live.sqlite3")) as db:
+            with closing(database.connect(home / "live.sqlite3")) as db:
                 while time.monotonic() < until:
                     rows = db.execute(
                         "SELECT kind,state,tries,note FROM collect41 WHERE target=? AND code='600036' ORDER BY seq",
@@ -170,7 +163,7 @@ def run(exe, home, sample, minutes=False):
                 check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "完整性")
     finally:
         for proc, module in procs:
-            channels34.write(home / module.CONFIG, module.DEFAULT)
+            channels.write(home / module.CONFIG, module.DEFAULT)
         for proc, _ in procs:
             try:
                 proc.wait(timeout=20)
@@ -179,13 +172,13 @@ def run(exe, home, sample, minutes=False):
                 proc.wait(timeout=10)
         for proc, module in procs:
             check(proc.returncode == 0 and not module.running(home), "服务未停止")
-            check(channels34.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
+            check(channels.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
             check(b"600036" not in (home / module.HEART).read_bytes(), "心跳披露代码")
         try:
             if not sample:
                 switch_worker(exe, home)
         finally:
-            sql41.activate(None)
+            database.activate(None)
     print("Windows" if os.name == "nt" else "DEB", "· 加密库独立监测、积累、心跳、防重入和暂停通过")
 
 

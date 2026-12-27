@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 from radar.app import core, desktop_window, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from radar.market.snapshots import dump
-from radar.strategy import rating_warmup as ratings50
+from radar.strategy import rating_warmup
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import D, quote, series
@@ -32,7 +32,7 @@ def prepare(path):
     try:
         c.db.configure(dict(auto=False, dailyBackup=False, growth=True, tech=True))
         db = c.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
+        data_center.write(db, "review50", dict(enabled=False, network=False))
         bars = [(b, dump(b)) for b in series(n=60)]
         with db:
             # Bulk fixture only. Exercise the Store's normal history triggers and a real reopen.
@@ -77,7 +77,7 @@ def event(page, level, message, *args):
     b = bridge[0]
     if op == "input":
         # Release a deliberately slow first chunk, independent of startup speed.
-        ratings50.INTERVAL_MS = 1
+        rating_warmup.INTERVAL_MS = 1
         b.ratings.timer.start(1)
         return
     if op == "partial":
@@ -96,7 +96,7 @@ def event(page, level, message, *args):
 with ExitStack() as stack:
     for module in (core, timing, feeds, web_bridge):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK[0]))
-    stack.enter_context(patch.object(ratings50, "INTERVAL_MS", 30000))
+    stack.enter_context(patch.object(rating_warmup, "INTERVAL_MS", 30000))
     stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
     run(

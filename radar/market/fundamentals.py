@@ -6,9 +6,7 @@ from functools import lru_cache
 from random import Random
 
 from radar.base import timing
-from radar.market import demo, history_versions
-from radar.market import peer_valuation as value50
-from radar.market import sector_rotation as sectors
+from radar.market import demo, history_versions, peer_valuation, sector_rotation
 from radar.market import statements as source
 
 JOB = "financeFetch28"
@@ -182,7 +180,7 @@ def _metrics(groups, industry):
 
 def _industry(core, code):
     q = core.q.get(code, {})
-    return sectors.classify(code, q.get("name"), q.get("sector"))[0]
+    return sector_rotation.classify(code, q.get("name"), q.get("sector"))[0]
 
 
 def metrics(core, codes):
@@ -196,18 +194,18 @@ def metrics(core, codes):
 
 def _peers(core, value):
     if not value or not value.get("industry"):
-        return value50.comparison(value, ())
+        return peer_valuation.comparison(value, ())
     if core.mode == "demo":
-        return value50.comparison(value, (r for r in _samples() if r["kind"] == "value"))
+        return peer_valuation.comparison(value, (r for r in _samples() if r["kind"] == "value"))
     with core.db.reading() as db:
-        rows = value50.industry_rows(
+        rows = peer_valuation.industry_rows(
             db,
             value["period"],
             timing.now().isoformat(" ", timespec="seconds"),
             value["source"],
             value["industry"],
         )
-        return value50.comparison(value, rows)
+        return peer_valuation.comparison(value, rows)
 
 
 def _alerts(m):

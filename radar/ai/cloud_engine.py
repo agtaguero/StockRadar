@@ -2,24 +2,22 @@
 
 from datetime import datetime, time, timedelta
 
-from radar.ai import decision_inputs as pilot50
-from radar.ai import equity_curve as trace50
-from radar.ai import evaluation as evaluate50
-from radar.ai import order_feedback as feedback50
-from radar.ai import price_checks as levels50
-from radar.ai import selection_review as score50
-from radar.ai import session_comparison as repeat50
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import five_sessions as session47
-from radar.backtest import holding_review as holding50
-from radar.backtest import lots as lots50
-from radar.base import price_rules
+from radar.ai import (
+    decision_inputs,
+    equity_curve,
+    evaluation,
+    order_feedback,
+    price_checks,
+    selection_review,
+    session_comparison,
+)
+from radar.backtest import execution_ledger, five_sessions, holding_review, lots
+from radar.base import price_rules, usage
 from radar.base import sessions as trading
-from radar.base import usage as usage50
-from radar.market import execution as execution16
+from radar.market import execution
 from radar.market.execution import amount_fen
 from radar.market.snapshots import INDEX, stamp, stock
-from radar.portfolio import trade_impact as impact50
+from radar.portfolio import trade_impact
 from radar.research import screen_inputs
 
 ACTIVE = ("running", "paused")
@@ -45,7 +43,7 @@ def _day(s, day):
         last="",
         closes=[],
         maxSeen=0,
-        **usage50.counts(),
+        **usage.counts(),
     )
 
 
@@ -59,7 +57,7 @@ def schedule(t, full=False):
     """A late start need not consume a day. Before opening, the current session is still full."""
     if type(full) is not bool:
         raise ValueError("请选择实验开始时间")
-    return session47.schedule(t.replace(hour=15) if full and t.time() >= time(9, 30) else t)
+    return five_sessions.schedule(t.replace(hour=15) if full and t.time() >= time(9, 30) else t)
 
 
 def partial(dates, t):
@@ -72,7 +70,7 @@ def planning_key(t):
     return (
         day,
         t.time() >= time(9, 30),
-        t.time() >= session47.LAST_ENTRY,
+        t.time() >= five_sessions.LAST_ENTRY,
         trading.verified(day),
         trading.verified(day.replace(month=1, day=1, year=day.year + 1)) if day.year < 9999 else False,
     )
@@ -98,15 +96,15 @@ def planning(t):
 
 
 def new(config, model, t, *, full=False):
-    cfg = pilot50.configuration(config)
-    cfg["costs"] = execution16.validate_costs()
+    cfg = decision_inputs.configuration(config)
+    cfg["costs"] = execution.validate_costs()
     dates = schedule(t, full)
     s = dict(
         config=cfg,
         model=model,
-        terms=repeat50.signature(model, cfg),
+        terms=session_comparison.signature(model, cfg),
         dates=dates,
-        book=ledger47.new(cfg["capital"] * 100),
+        book=execution_ledger.new(cfg["capital"] * 100),
         status="running",
         created=stamp(t),
         since=stamp(t),
@@ -130,23 +128,23 @@ def new(config, model, t, *, full=False):
         serial=0,
     )
     s["today"] = _day(s, dates[0])
-    s["morning"] = impact50.freeze(s["book"])
+    s["morning"] = trade_impact.freeze(s["book"])
     event(s, t, "start", "已启动五个交易日的独立虚拟账户")
     return s
 
 
 def summary(s):
-    out = ledger47.summary(s["book"], s["config"]["capital"] * 100)
+    out = execution_ledger.summary(s["book"], s["config"]["capital"] * 100)
     idx = s["index"]
     base = round(100 * (idx["mark"] / idx["start"] - 1), 4) if idx else None
     result = dict(out, benchmark=base, excess=round(out["rate"] - base, 4) if base is not None else None)
     if s["status"] not in ACTIVE:
-        return evaluate50.qualified(s, result, s["dates"][-1])
+        return evaluation.qualified(s, result, s["dates"][-1])
     return result
 
 
 def _reject(s, t, order, reason, *, result=None):
-    feedback50.outcome(s, order, result or feedback50.REJECTIONS.get(reason, feedback50.OTHER))
+    order_feedback.outcome(s, order, result or order_feedback.REJECTIONS.get(reason, order_feedback.OTHER))
     s["today"]["rejected"] += 1
     event(s, t, "reject", reason, order=order)
 
@@ -154,20 +152,20 @@ def _reject(s, t, order, reason, *, result=None):
 def expire(s, t, reason=""):
     remaining = []
     for order in s["pending"]:
-        if reason or stamp(t) > order["expires"] or session47.window(t) != "live":
+        if reason or stamp(t) > order["expires"] or five_sessions.window(t) != "live":
             _reject(
                 s,
                 t,
                 order,
                 reason or "委托已过期或连续交易时段已结束",
-                result=feedback50.CANCELLED if reason else feedback50.EXPIRED,
+                result=order_feedback.CANCELLED if reason else order_feedback.EXPIRED,
             )
         else:
             remaining.append(order)
     changed = len(remaining) != len(s["pending"])
     s["pending"] = remaining
     w = s.get("watchLevels")
-    if w and (reason or stamp(t) >= w["stop"] or session47.window(t) != "live"):
+    if w and (reason or stamp(t) >= w["stop"] or five_sessions.window(t) != "live"):
         s.pop("watchLevels")
         event(
             s,
@@ -187,7 +185,7 @@ def _closing(s, t):
     expire(s, t, "交易日结束，未补单")
     book = s["book"]
     trades = [r for r in book["trades"] if r["time"][:10] == day]
-    result = evaluate50.qualified(s, summary(s), day)
+    result = evaluation.qualified(s, summary(s), day)
     prev = s["daily"][-1]["pnl"] if s["daily"] else 0
     notes = []
     if not today["frames"]:
@@ -200,7 +198,7 @@ def _closing(s, t):
         notes.append("没有收到可执行的云端决策")
     if today.get("modelStop"):
         notes.append(today["modelStop"])
-    if usage_issue := usage50.stop(s):
+    if usage_issue := usage.stop(s):
         notes.append(usage_issue)
     if today["errors"]:
         notes.append(f"请求或校验异常 {today['errors']} 次")
@@ -213,7 +211,7 @@ def _closing(s, t):
         notes.append(f"本轮合格 {s['scan']['valid']:,} 只，未达到所选 5,000 只门槛")
     elif s["scan"] and s["scan"]["index"] < s["scan"]["parts"]:
         notes.append("本轮全市场初选未完成")
-    choice, comparisons = score50.score(s)
+    choice, comparisons = selection_review.score(s)
     if choice and comparisons:
         event(
             s,
@@ -236,7 +234,7 @@ def _closing(s, t):
         holdings=list(book["holdings"]),
         marketReview=s["scan"].copy(),
     )
-    result["impact"] = impact50.compare(s, result)
+    result["impact"] = trade_impact.compare(s, result)
     s["daily"].append(result)
     event(s, t, "close", f"{day} 已结算 · 当日 {result['change'] / 100:+,.2f} 元")
     if len(s["daily"]) == len(s["dates"]):
@@ -246,7 +244,7 @@ def _closing(s, t):
     else:
         s.update(
             scan={},
-            morning=impact50.freeze(book, day),
+            morning=trade_impact.freeze(book, day),
             today=_day(s, s["dates"][len(s["daily"])]),
             decisionDue="",
             rescan=False,
@@ -319,7 +317,7 @@ def review(s):
             "rejected",
             "errors",
             "gaps",
-            *usage50.KEYS,
+            *usage.KEYS,
         )
     }
     attribution = contributions(s)
@@ -338,13 +336,13 @@ def review(s):
             notes.append("扣除最大盈利标的后收益不再为正，注意单只股票的影响。")
     else:
         notes.append("本轮没有成交，无法用本轮检验交易收益。可核对观望、拒单和数据缺口。")
-    paths = holding50.summarize(s)
+    paths = holding_review.summarize(s)
     if paths:
         if s["config"].get("rebalance"):
             if sum(item["net"] for item in paths) != r["pnl"]:
-                raise ValueError(lots50.CORRUPT)
+                raise ValueError(lots.CORRUPT)
             notes.append("分批调仓按先买先卖核算，胜率按卖出笔数计算。拆分或合并的批次不比较最佳离场。")
-        notes.append(holding50.conclusion(paths))
+        notes.append(holding_review.conclusion(paths))
     if closed:
         notes.append(
             f"每笔卖出平均盈亏 {r['realized'] / len(closed) / 100:+,.2f} 元。对照盈亏贡献和原始假设，检查是否由单笔交易主导。"
@@ -363,9 +361,9 @@ def review(s):
     return dict(
         result=r,
         totals=counts,
-        checks=evaluate50.checks(s, r, counts, attribution),
+        checks=evaluation.checks(s, r, counts, attribution),
         attribution=attribution,
-        impact=impact50.summarize(s["daily"]),
+        impact=trade_impact.summarize(s["daily"]),
         paths=paths,
         notes=notes,
         best=closed[-1] if closed else None,
@@ -383,7 +381,7 @@ def roll(s, t, *, confirmed=False, defer_today=False):
         if (
             day > str(t.date())
             or day == str(t.date())
-            and (defer_today or not (t.time() >= session47.FINAL or (confirmed and t.hour >= 15)))
+            and (defer_today or not (t.time() >= five_sessions.FINAL or (confirmed and t.hour >= 15)))
         ):
             break
         _closing(s, t)
@@ -459,10 +457,10 @@ def accept(s, decision, packet, t, *, sources=None):
             not 0 <= (t - tick).total_seconds() <= screen_inputs.STALE_SECONDS
             or row["at"] < s["since"]
             or row["at"] > packet["now"]
-            or session47.window(tick) != "live"
+            or five_sessions.window(tick) != "live"
         ):
             raise ValueError("决策返回时行情已过期，需要重新观察")
-    score50.freeze(s, packet, decision, t)
+    selection_review.freeze(s, packet, decision, t)
     s["lastPrices"] = {c: dict(time=r["at"], price=r["price"]) for c, r in rows.items()}
     day["decisions"] += 1
     day["waits"] += int(not decision["orders"])
@@ -470,7 +468,7 @@ def accept(s, decision, packet, t, *, sources=None):
     s["decisionDue"] = stamp(t + timedelta(minutes=decision["next"]))
     s["rescan"] = decision.get("rescan", False) and day["scans"] < s["config"]["scans"]
     s["outcomes"] = {}
-    explanation = levels50.register(s, decision, rows, t)
+    explanation = price_checks.register(s, decision, rows, t)
     annotation = {}
     if explanation:
         annotation["levelStatus"] = explanation
@@ -511,7 +509,7 @@ def live(s, t):
         s["status"] == "running"
         and s["today"]["day"] == str(t.date())
         and stamp(t) >= s["clock"]
-        and session47.window(t) == "live"
+        and five_sessions.window(t) == "live"
     )
 
 
@@ -526,16 +524,16 @@ def _budget(s, o, t, blocked, *, price=None):
         if not pos:
             return "没有该股模拟持仓"
         if cfg.get("rebalance"):
-            return lots50.validate_sale(pos, o.get("sellQty"), str(t.date()))
+            return lots.validate_sale(pos, o.get("sellQty"), str(t.date()))
         if pos["opened"][:10] >= str(t.date()):
             return "当日买入，T+1 尚不可卖"
     else:
         if pos:
             if not cfg.get("rebalance"):
                 return "本轮不重复加仓"
-            cap = lots50.capacity(cfg, pos, price or price_rules.price_fen(o["proposal"]))
+            cap = lots.capacity(cfg, pos, price or price_rules.price_fen(o["proposal"]))
             if o["amount"] * 100 > cap:
-                return lots50.EXCEEDS
+                return lots.EXCEEDS
         if c in blocked:
             return "已在本地黑名单，禁止买入"
         if o["amount"] * 100 > cfg["capital"] * cfg["maxPct"]:
@@ -565,7 +563,7 @@ def _fill(s, o, q, t, blocked):
         return "触及跌停，禁止卖出"
     staged = cfg.get("rebalance")
     action = dict(budget=o["amount"]) if buy else dict(sell_qty=o["sellQty"] if staged else p["qty"])
-    fill = execution16.match_tick(q, **action, costs=cfg["costs"])
+    fill = execution.match_tick(q, **action, costs=cfg["costs"])
     if not fill["ok"]:
         return fill["reason"]
     if fill["qty"] * 100 > q["volume"]:
@@ -574,11 +572,11 @@ def _fill(s, o, q, t, blocked):
     if not buy:
         basis = p["cost"]
         if staged:
-            updated, allocations, basis, pnl = lots50.sell(
+            updated, allocations, basis, pnl = lots.sell(
                 p, fill["qty"], amount_fen(fill["price"]), amount_fen(fill["fees"]), str(t.date())
             )
             if pnl != amount_fen(fill["cashFlow"]) - basis:
-                raise ValueError(lots50.CORRUPT)
+                raise ValueError(lots.CORRUPT)
             if updated:
                 book["holdings"][code] = updated
             else:
@@ -586,7 +584,7 @@ def _fill(s, o, q, t, blocked):
         else:
             del book["holdings"][code]
             pnl = amount_fen(fill["cashFlow"]) - basis
-    trade = ledger47.record_trade(book, q, fill, o["why"], pnl=pnl)
+    trade = execution_ledger.record_trade(book, q, fill, o["why"], pnl=pnl)
     trade.update(
         decision=o["number"],
         decided=o["accepted"],
@@ -598,9 +596,9 @@ def _fill(s, o, q, t, blocked):
         budget=o["amount"],
     )
     if buy:
-        fresh = ledger47.new_holding(code, trade, number)
-        holding50.opening(fresh, q, o["number"])
-        book["holdings"][code] = lots50.add(p, fresh, o["number"]) if staged else fresh
+        fresh = execution_ledger.new_holding(code, trade, number)
+        holding_review.opening(fresh, q, o["number"])
+        book["holdings"][code] = lots.add(p, fresh, o["number"]) if staged else fresh
     else:
         trade.update(entryTime=p["opened"], invested=basis, age=number - p["entry"])
         if staged:
@@ -612,15 +610,15 @@ def _fill(s, o, q, t, blocked):
         trade.update(
             beforeQty=p["qty"] if p else 0,
             afterQty=current["qty"] if current else 0,
-            sellableAfter=lots50.available(current, str(t.date())) if current else 0,
+            sellableAfter=lots.available(current, str(t.date())) if current else 0,
         )
-    feedback50.outcome(s, o, feedback50.FILLED)
+    order_feedback.outcome(s, o, order_feedback.FILLED)
     event(s, t, "fill", f"{trade['side']} {trade['name']} {trade['qty']} 股", trade=trade)
     return ""
 
 
 def admissible(s, t, rows, *, halted=None, conflicts=()):
-    phase = session47.window(t)
+    phase = five_sessions.window(t)
     valid = {}
     reasons = {}
     for q in rows:
@@ -632,7 +630,7 @@ def admissible(s, t, rows, *, halted=None, conflicts=()):
         violation = (halted or {}).get(c) or s["frozen"].get(c)
         if not violation:
             try:
-                violation = session47._check(q, t, False, phase)
+                violation = five_sessions._check(q, t, False, phase)
             except (KeyError, ValueError, TypeError, OverflowError):
                 violation = "异常报价"
         held = s["book"]["holdings"].get(c, {})
@@ -681,7 +679,7 @@ def mark(s, t, rows, *, halted=None, conflicts=(), blocked=()):
     if stamp(t) < s["clock"] or str(t.date()) != s["today"]["day"] or s["status"] != "running":
         return {}
     expire(s, t)
-    phase = session47.window(t)
+    phase = five_sessions.window(t)
     if not phase:
         return {}
     quotes, missing = admissible(s, t, rows, halted=halted, conflicts=conflicts)
@@ -705,10 +703,10 @@ def _account_tick(s, t, phase, quotes, missing, halted, conflicts, blocked):
             s["index"] = dict(start=idx["price"], since=idx["time"])
         if s["index"] and idx["time"] > s["index"].get("asof", ""):
             s["index"].update(mark=idx["price"], asof=idx["time"], source=idx["source"])
-    ledger47.mark(book, quotes)
-    holding50.observe(s, quotes, phase)
+    execution_ledger.mark(book, quotes)
+    holding_review.observe(s, quotes, phase)
     if phase == "close":
-        impact50.watch(s, conflicts, missing)
+        trade_impact.watch(s, conflicts, missing)
         for c, p in book["holdings"].items():
             if c in quotes:
                 p["confirmed"] = dict(day=str(t.date()), price=p["mark"])
@@ -757,10 +755,10 @@ def _account_tick(s, t, phase, quotes, missing, halted, conflicts, blocked):
             if why := _fill(s, o, q, t, set(blocked)):
                 _reject(s, t, o, why)
         s["pending"] = left
-    ledger47.measure(book, s["config"]["capital"] * 100)
+    execution_ledger.measure(book, s["config"]["capital"] * 100)
     if quotes:
         point = summary(s)
         s["lastMark"] = stamp(t)
-        trace50.capture(s, quotes, point, previous, count)
+        equity_curve.capture(s, quotes, point, previous, count)
     s["clock"] = stamp(t)
     return quotes

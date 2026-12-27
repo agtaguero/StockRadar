@@ -11,19 +11,12 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import agent as agent662
-from radar.ai import analysis as analysis662
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import materials as material662
-from radar.ai import tool_protocol as protocol662
-from radar.ai import tools as tools662
+from radar.ai import agent, analysis, audit, cloud_engine, materials, tool_protocol
+from radar.ai import tools as research_tools
 from radar.app import core
 from radar.base import timing
-from radar.market import demo
-from radar.market import listings as listings50
-from radar.market import snapshots as market50
-from radar.strategy import formulas as formula26
+from radar.market import demo, listings, snapshots
+from radar.strategy import formulas
 from tests.unit import test_cloud50 as market
 
 SYMBOLS = ["600519", "002463"]
@@ -54,11 +47,11 @@ def conclusion(text="证据仅供比较。", ref="E1"):
 
 
 def control():
-    return agent662.Control(Event(), Event(), Event(), None)
+    return agent.Control(Event(), Event(), Event(), None)
 
 
 def step(tools, name, args, index=1):
-    parsed = protocol662.parse(raw(name, args), tools.seed.allowed())
+    parsed = tool_protocol.parse(raw(name, args), tools.seed.allowed())
     return tools.run(parsed, index)
 
 
@@ -68,7 +61,7 @@ class Protocol(unittest.TestCase):
         multi = ("quote", "technical", "fundamentals", "flow", "events", "risk", "backtest")
         for tool in (*multi, "candles"):
             with self.subTest(tool=tool):
-                step = protocol662.schema((tool,))["schema"]["properties"]["step"]
+                step = tool_protocol.schema((tool,))["schema"]["properties"]["step"]
                 args = step["properties"]["args"]["properties"]
                 if tool == "candles":
                     code = args["code"]
@@ -93,14 +86,14 @@ class Protocol(unittest.TestCase):
             ("candles", dict(code="600519 贵州茅台", period="D", count=3)),
             ("quote", dict(codes=["600519", "123456"])),
         ):
-            with self.assertRaisesRegex(ValueError, protocol662.INVALID):
-                protocol662.parse(raw(tool, params), (tool,))
+            with self.assertRaisesRegex(ValueError, tool_protocol.INVALID):
+                tool_protocol.parse(raw(tool, params), (tool,))
 
     def test_repeated_codes_can_only_skip_the_same_completed_query(self):
         previous = dict(tool="technical", args=dict(codes=SYMBOLS, period="D"), rows=[{"信号": "演示"}])
 
         def parse(codes, period="D", last=previous):
-            return protocol662.parse(
+            return tool_protocol.parse(
                 raw("technical", dict(codes=codes, period=period)), ("technical",), previous=last
             )
 
@@ -139,7 +132,7 @@ class Protocol(unittest.TestCase):
             ("finish", {}),
         ):
             with self.subTest(tool=tool, args=args), self.assertRaises(ValueError):
-                protocol662.parse(raw(tool, args), protocol662.TOOLS)
+                tool_protocol.parse(raw(tool, args), tool_protocol.TOOLS)
         for invalid in (
             '{ "step": {}, "step": {} }',
             raw("screen", SCREEN, "请立即买入"),
@@ -148,13 +141,13 @@ class Protocol(unittest.TestCase):
             '{"step":{"tool":"quote","args":{"codes":["600519"]},"reason":"ok"},"secret":"x"}',
         ):
             with self.assertRaises(ValueError):
-                protocol662.parse(invalid, ("screen", "quote"))
-        fmt = protocol662.schema(("quote", "risk"))
+                tool_protocol.parse(invalid, ("screen", "quote"))
+        fmt = tool_protocol.schema(("quote", "risk"))
         self.assertTrue(fmt["strict"])
         self.assertNotIn("holdings", str(fmt))
-        self.assertNotIn("paper", protocol662.system(("screen", "quote")))
+        self.assertNotIn("paper", tool_protocol.system(("screen", "quote")))
         self.assertTrue(fmt["schema"]["properties"]["step"]["anyOf"])
-        self.assertNotIn("anyOf", protocol662.schema(("finish",))["schema"]["properties"]["step"])
+        self.assertNotIn("anyOf", tool_protocol.schema(("finish",))["schema"]["properties"]["step"])
 
     def test_protect_secrets_and_exact_consent_types(self):
         app = SimpleNamespace(mode="live", db=None, home=Path(), q={})
@@ -171,7 +164,7 @@ class Protocol(unittest.TestCase):
             [],
         ):
             with self.assertRaises(ValueError):
-                tools662.capture(app, dict(question=item))
+                research_tools.capture(app, dict(question=item))
         for fields in (
             dict(steps=True),
             dict(steps=100),
@@ -182,7 +175,7 @@ class Protocol(unittest.TestCase):
             dict(fresh=None),
         ):
             with self.assertRaises(ValueError):
-                tools662.capture(app, dict(question="研究", **fields))
+                research_tools.capture(app, dict(question="研究", **fields))
 
     def test_transport_table_keeps_the_original_rows_and_excludes_free_form_arguments(self):
         rows = [
@@ -191,7 +184,7 @@ class Protocol(unittest.TestCase):
             {"股票": "600519", "周期": "日", "收": 24, "成交股数": 104},
         ]
         item = dict(tool="candles", id="E2", reason="omit", args="omit", rows=rows)
-        record = agent662._record(item)
+        record = agent._record(item)
         self.assertNotIn("omit", str(record))
         table = record["rows"]
         self.assertEqual(table["列名"], ["收", "成交股数"])
@@ -200,11 +193,11 @@ class Protocol(unittest.TestCase):
         )
         self.assertEqual(item["rows"], rows)
         rows[-1]["额外资料"] = "明细"
-        self.assertEqual(agent662._record(item)["rows"], rows)
+        self.assertEqual(agent._record(item)["rows"], rows)
 
     def test_decoder_can_only_reference_actual_evidence_in_this_request(self):
         def valid_refs(ids):
-            obj = protocol662.schema(("finish",), ids)["schema"]["properties"]["step"]
+            obj = tool_protocol.schema(("finish",), ids)["schema"]["properties"]["step"]
             fields = obj["properties"]["args"]["properties"]
             for section in ("findings", "risks"):
                 lines = fields[section]
@@ -221,11 +214,11 @@ class Protocol(unittest.TestCase):
     def test_placeholders_are_not_a_summary_even_if_the_evidence_exists(self):
         for text in ("结论", "局限与风险。", "Findings", "研究结论…"):
             with self.subTest(text=text), self.assertRaises(ValueError):
-                protocol662.findings(conclusion(text), [dict(id="E1", rows=[{"代码": "600519"}])])
+                tool_protocol.findings(conclusion(text), [dict(id="E1", rows=[{"代码": "600519"}])])
 
     def test_coverage_uses_stock_fields_in_cited_rows_only(self):
         self.assertEqual(
-            protocol662.targets(
+            tool_protocol.targets(
                 "６００５１９、002463、600519 成本 600001元，持有 600002 股。"
                 "日期 20261210 价格 0.600003，成交 600004.50 元"
             ),
@@ -236,7 +229,7 @@ class Protocol(unittest.TestCase):
             dict(id="E2", rows=[{"代码": "600001"}]),
         ]
         self.assertEqual(
-            protocol662.missing_targets([*SYMBOLS, "600001"], conclusion(), evidence), ["600001"]
+            tool_protocol.missing_targets([*SYMBOLS, "600001"], conclusion(), evidence), ["600001"]
         )
 
     def test_chinese_growth_words_bind_to_the_signed_field_and_stock(self):
@@ -246,7 +239,7 @@ class Protocol(unittest.TestCase):
         ]
         record = dict(id="E1", rows=rows, asOf="2025-12-17", gaps=[])
         isolated = dict(record, rows=[{"股票": "002463 沪电股份", "营收同比": "-3.66%"}])
-        self.assertTrue(protocol662.findings(conclusion("营收同比下降3.66%。"), [isolated]))
+        self.assertTrue(tool_protocol.findings(conclusion("营收同比下降3.66%。"), [isolated]))
         for text in (
             "002463 净利润同比增长3.79%，营收同比下降3.66%。",
             "002463 营业收入同比减少 3.66％。",
@@ -254,7 +247,7 @@ class Protocol(unittest.TestCase):
             "002463 营收同比为-3.66%。",
         ):
             with self.subTest(text=text):
-                result = protocol662.findings(conclusion(text), [record])
+                result = tool_protocol.findings(conclusion(text), [record])
                 self.assertEqual(result["findings"][0]["text"], text)
         for text in (
             "002463 营收同比增长3.66%",
@@ -268,7 +261,7 @@ class Protocol(unittest.TestCase):
             "002463 净利润率较低。",
         ):
             with self.subTest(text=text), self.assertRaises(ValueError):
-                protocol662.findings(conclusion(text), [record])
+                tool_protocol.findings(conclusion(text), [record])
 
     def test_citations_require_correct_symbol_numbers_units_and_known_id(self):
         evidence = [
@@ -279,34 +272,34 @@ class Protocol(unittest.TestCase):
                 gaps=[],
             )
         ]
-        self.assertTrue(protocol662.findings(conclusion("600519 报价 20元"), evidence))
+        self.assertTrue(tool_protocol.findings(conclusion("600519 报价 20元"), evidence))
         for text in ("600519 报价 99元", "杜撰 005555", "涨幅 20%", "稳赚", "伪造E2", "请立即加仓"):
             with self.assertRaises(ValueError):
-                protocol662.findings(conclusion(text), evidence)
+                tool_protocol.findings(conclusion(text), evidence)
         for refs in (["E0"], ["E2"], ["E1", "E1"], []):
             item = conclusion()
             item["risks"][0]["evidence"] = refs
             with self.assertRaises(ValueError):
-                protocol662.findings(item, evidence)
+                tool_protocol.findings(item, evidence)
 
 
 class Example(unittest.TestCase):
     def setUp(self):
         self.app = SimpleNamespace(mode="demo", db=None, home=Path(), q={})
-        self.seed = tools662.capture(self.app, dict(question="比较 600519 与沪电股份"))
-        self.tools = tools662.Tools(self.seed, control(), Mock())
+        self.seed = research_tools.capture(self.app, dict(question="比较 600519 与沪电股份"))
+        self.tools = research_tools.Tools(self.seed, control(), Mock())
         self.data = self.tools.data
 
     def test_standalone_exercise_never_contacts_a_provider_or_reads_user_database(self):
         self.app.mode = "live"
-        seed = tools662.capture(self.app, dict(exercise=True))
+        seed = research_tools.capture(self.app, dict(exercise=True))
         with (
             patch("radar.market.inputs.read", side_effect=AssertionError),
             patch("radar.ai.providers.generate", side_effect=AssertionError),
             patch("radar.ai.materials.supplement", side_effect=AssertionError),
         ):
             items = []
-            outcome = agent662.run(seed, None, control(), lambda e, r: items.append(r))
+            outcome = agent.run(seed, None, control(), lambda e, r: items.append(r))
         self.assertTrue(outcome.get("summary"), outcome)
         self.assertEqual(
             [r["evidence"]["tool"] for r in items if "evidence" in r],
@@ -358,11 +351,11 @@ class Example(unittest.TestCase):
         self.assertTrue(
             {"DIF", "DEA", "MACD", "K", "D", "J", "ATR14", "布林上轨", "RSI14"}.issubset(row)
         )
-        self.assertEqual(analysis662.technical(bars[:-5] + bars[-3:]), {})
+        self.assertEqual(analysis.technical(bars[:-5] + bars[-3:]), {})
         risk = step(self.tools, "risk", dict(codes=SYMBOLS))["rows"][0]
         self.assertEqual(risk["连续根数"], 61)
         self.assertEqual(risk["最大回撤"], "3.80%")
-        self.assertEqual(analysis662.risk(bars[-4:]), {})
+        self.assertEqual(analysis.risk(bars[-4:]), {})
 
     def test_strategy_is_a_bounded_value_and_historical_results_are_reproducible(self):
         params = dict(codes=["300308", "000063"], rule="draft", sessions=60)
@@ -380,9 +373,9 @@ class Example(unittest.TestCase):
             self.assertEqual(result["rows"][0]["期末权益"], expected)
             self.assertIn("选择偏差", str(result["gaps"]))
             self.assertEqual(result["rows"][0]["结算"], demo.AS_OF[:10])
-        rule = formula26.normalize(formula26.TEMPLATES[0])
-        bars = {k: [] for k in (*params["codes"], market50.INDEX)}
-        result, gaps = analysis662.replay(rule, bars, {}, params["codes"], "2025-12-17", 60, control())
+        rule = formulas.normalize(formulas.TEMPLATES[0])
+        bars = {k: [] for k in (*params["codes"], snapshots.INDEX)}
+        result, gaps = analysis.replay(rule, bars, {}, params["codes"], "2025-12-17", 60, control())
         self.assertEqual(result, [])
         self.assertIn("120", str(gaps))
 
@@ -414,8 +407,8 @@ class LocalDatabase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def tools(self, **kwargs):
-        seed = tools662.capture(self.app, dict(question="分析风险", **kwargs))
-        return tools662.Tools(seed, self.cancel, Mock())
+        seed = research_tools.capture(self.app, dict(question="分析风险", **kwargs))
+        return research_tools.Tools(seed, self.cancel, Mock())
 
     def test_empty_live_library_never_uses_demo_or_unapproved_personal_quotes(self):
         self.app.q["600519"] = market.quote(self.t, "600519", note=market.PRIVATE)
@@ -434,13 +427,13 @@ class LocalDatabase(unittest.TestCase):
             self.assertEqual(step(t, "quote", dict(codes=["600519"]))["rows"][0]["现价"], "10元")
 
     def test_personal_preview_frozen_excludes_quantities_costs_notes_and_stale_reasons(self):
-        seed = tools662.capture(self.app, dict(question="查看", watch=True, holdings=True))
+        seed = research_tools.capture(self.app, dict(question="查看", watch=True, holdings=True))
         self.assertAlmostEqual(sum(seed.weights.values()), 100)
         self.assertNotIn(market.PRIVATE, str(seed.scope()))
         self.assertEqual(seed.watch, ("600519",))
         self.app.db.position("600519", 999.97, 2)
         try:
-            t = tools662.Tools(seed, self.cancel, Mock())
+            t = research_tools.Tools(seed, self.cancel, Mock())
             rows = step(t, "holdings", {})["rows"]
             self.assertEqual(rows[0]["代码"], "600519")
             self.assertEqual(rows[0]["成本占比"], str(seed.weights["600519"]) + "%")
@@ -449,12 +442,12 @@ class LocalDatabase(unittest.TestCase):
             self.app.db.position("600519", 1234.56, 32)
 
     def test_paper_review_only_after_explicit_approval_does_not_retain_prompt(self):
-        s = paper50.new({}, {}, self.t)
+        s = cloud_engine.new({}, {}, self.t)
         market.accept(s, self.t)
         later = self.t + timedelta(seconds=5)
-        paper50.mark(s, later, [market.quote(later), market.quote(later, market.INDEX)])
+        cloud_engine.mark(s, later, [market.quote(later), market.quote(later, market.INDEX)])
         s["book"]["trades"][0].update(reason=market.PRIVATE)
-        audit50.save(self.db, s)
+        audit.save(self.db, s)
         a = self.tools()
         self.assertNotIn("paper", a.seed.allowed())
         self.assertFalse(a.seed.paper)
@@ -478,8 +471,8 @@ class LocalDatabase(unittest.TestCase):
         snapshot["quotes"]["000008"]["conflict"] = True
         snapshot["quotes"]["000009"]["preview"] = True
         with (
-            patch.object(market50, "for_quotes", return_value=directory),
-            patch.object(market50, "fetch", return_value=snapshot),
+            patch.object(snapshots, "for_quotes", return_value=directory),
+            patch.object(snapshots, "fetch", return_value=snapshot),
         ):
             t = self.tools(fresh=True)
         self.assertEqual(len(t.data.pool), len(market.SYMBOLS) - 8)
@@ -490,7 +483,7 @@ class LocalDatabase(unittest.TestCase):
         grouped = step(t, "sectors", {})
         self.assertFalse(grouped["rows"])
         self.assertTrue(grouped["gaps"])
-        self.assertFalse(market50.stored(self.db, "snapshot"))
+        self.assertFalse(snapshots.stored(self.db, "snapshot"))
         code = market.LAST
         announcement = dict(
             code=code,
@@ -505,7 +498,7 @@ class LocalDatabase(unittest.TestCase):
             ],
         )
         with patch.object(
-            material662, "supplement", side_effect=lambda c, k, *a: announcement if k == "news" else None
+            materials, "supplement", side_effect=lambda c, k, *a: announcement if k == "news" else None
         ) as m:
             item = step(t, "events", dict(codes=[code]))
             self.assertEqual(item["rows"][0]["风险关键词"], 1)
@@ -525,7 +518,7 @@ class LocalDatabase(unittest.TestCase):
             day="2026-12-11",
             names=names,
             complete=True,
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
             profiles={c: dict(industry="金融业", listed="2005-05-20") for c in codes},
         )
         frame = dict(
@@ -533,13 +526,13 @@ class LocalDatabase(unittest.TestCase):
             observed=market.stamp(observed),
             phase=timing.PREVIOUS,
             complete=True,
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
             quotes={c: market.quote(at, c) for c in codes},
         )
         with (
             patch.object(timing, "now", return_value=observed),
-            patch.object(market50, "for_quotes", return_value=d),
-            patch.object(market50, "fetch", return_value=frame),
+            patch.object(snapshots, "for_quotes", return_value=d),
+            patch.object(snapshots, "fetch", return_value=frame),
         ):
             t = self.tools(fresh=True)
         grouped = step(t, "sectors", {})
@@ -561,7 +554,7 @@ class LocalDatabase(unittest.TestCase):
                 dict(at=market.stamp(self.t - timedelta(days=1))[:16], title="诉讼相关" + market.PRIVATE)
             ],
         )
-        with patch.object(material662.press50, "load", return_value=cached):
+        with patch.object(materials.articles, "load", return_value=cached):
             self.assertNotIn("近七日资讯样本", data.events("600519"))
             cached["time"] = market.stamp(self.t)
             facts = data.events("600519")
@@ -571,8 +564,8 @@ class LocalDatabase(unittest.TestCase):
 
     def test_fresh_failure_and_cancel_never_fall_back_to_stub(self):
         with (
-            patch.object(market50, "for_quotes", return_value={}),
-            patch.object(market50, "fetch", return_value={}),
+            patch.object(snapshots, "for_quotes", return_value={}),
+            patch.object(snapshots, "fetch", return_value={}),
         ):
             with self.assertRaisesRegex(ValueError, "没有取得"):
                 self.tools(fresh=True)
@@ -584,7 +577,7 @@ class LocalDatabase(unittest.TestCase):
     def test_stale_live_snapshot_rejects_future_factors_and_notes_partial_coverage(self):
         old = market.at("2026-12-10", "15:00:00")
         c = "600519"
-        market50.save(self.db, "snapshot", dict(quotes={c: market.quote(old, c)}))
+        snapshots.save(self.db, "snapshot", dict(quotes={c: market.quote(old, c)}))
         t = self.tools()
         t.data._financial[c] = dict(
             pe=12,

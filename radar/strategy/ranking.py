@@ -6,15 +6,10 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from radar.base import database as sqlite3
-from radar.base import timing
+from radar.base import database, timing
 from radar.base.timing import STALE, UNDATED, quality
-from radar.market import market_scan as scanner
-from radar.market import overview as panorama
-from radar.strategy import forward_records
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import session_factors as factors15
+from radar.market import market_scan, overview
+from radar.strategy import forward_records, multi_strategy, ranking_archive, session_factors
 
 _STATUS = ("条件满足", "等待确认", "持续观察", "风险升高", "数据不足")
 _PAGE = 24
@@ -22,15 +17,15 @@ _PAGE = 24
 
 class Book:
     def __init__(self, mode, day, weights, config, auction_auto=False):
-        self.weights = multi15.validated(weights)
+        self.weights = multi_strategy.validated(weights)
         self.threshold = max(75, config["minScore"])
         self.info = dict(
             mode=mode,
             day=day,
-            version=multi15.VERSION,
+            version=multi_strategy.VERSION,
             weights=self.weights,
             threshold=self.threshold,
-            defaults=multi15.DEFAULT_WEIGHTS,
+            defaults=multi_strategy.DEFAULT_WEIGHTS,
             auctionAuto=auction_auto,
             stamp="",
             scored=0,
@@ -38,7 +33,7 @@ class Book:
         )
         self.catalog = [
             dict(style=("短线", "波段")[i // 6], strategy=name, picked=0, confirmed=0, available=0)
-            for i, name in enumerate(multi15.STRATEGIES)
+            for i, name in enumerate(multi_strategy.STRATEGIES)
         ]
         self.blocks = {}
         self.names = {}
@@ -188,15 +183,15 @@ def build(
         if {q["code"] for q in eligible} != wanted or len(eligible) != len(wanted):
             raise ValueError("收盘行情未覆盖扫描清单，未写入多策略档案")
     else:
-        sample = panorama.select_sample(quotes, mode, clock)
+        sample = overview.select_sample(quotes, mode, clock)
         day = sample[0]["time"][:10] if sample else ""
-        eligible = [q for q in sample if not scanner._excluded(q, config, blocked)]
+        eligible = [q for q in sample if not market_scan._excluded(q, config, blocked)]
     book = Book(mode, day, weights, config, auction_auto)
     index = next((q for q in quotes if q["code"] == "sh000300" and q.get("time", "")[:10] == day), None)
     if index and scope is None and quality(index, clock, mode) in (STALE, UNDATED):
         index = None
     url = Path(path).resolve().as_uri() + ("?mode=ro" if scope is None else "?mode=rw")
-    with closing(sqlite3.connect(url, uri=True, timeout=10, require_current=scope is not None)) as db:
+    with closing(database.connect(url, uri=True, timeout=10, require_current=scope is not None)) as db:
         db.execute("PRAGMA foreign_keys=ON")
 
         def history(code):
@@ -204,30 +199,30 @@ def build(
             return _history(db, code, day)
 
         progress(f"核对板块和市场情绪 · {len(sample)} 只")
-        ctx = factors15.contexts(
+        ctx = session_factors.contexts(
             sample,
             history,
             benchmark=index,
-            auctions=factors15.load_auctions(db, day) if day else {},
+            auctions=session_factors.load_auctions(db, day) if day else {},
             market=market,
         )
         for i, q in enumerate(eligible):
             if i % 250 == 0:
                 progress(f"多策略评分 · {i} / {len(eligible)} 只")
             code = q["code"]
-            signals = multi15.evaluate(q, history(code), ctx.get(code, {}), book.weights)
+            signals = multi_strategy.evaluate(q, history(code), ctx.get(code, {}), book.weights)
             book.add(q, signals)
         book.finish()
         check()
         if scope is not None:
             progress("保存多策略收盘档案")
             metadata = dict(
-                version=multi15.VERSION,
+                version=multi_strategy.VERSION,
                 complete=True,
                 universe=scope,
                 scored=len(eligible),
                 weights=book.weights,
-                strategies=list(multi15.STRATEGIES),
+                strategies=list(multi_strategy.STRATEGIES),
                 minScore=book.threshold,
                 growth=config["growth"],
                 tech=config["tech"],
@@ -249,7 +244,7 @@ def build(
                         timing.now(),
                     )
 
-            book.info["saved"] = journal15.freeze(
+            book.info["saved"] = ranking_archive.freeze(
                 db, day, book.all_signals(), metadata, on_publish=freeze_forward
             )
     return book

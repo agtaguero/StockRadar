@@ -6,15 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import agent as agent662
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import cloud_jobs
-from radar.ai import providers as model29
-from radar.ai import tool_protocol as protocol662
-from radar.ai import tools as tools662
-from radar.ai import transport as transport29
+from radar.ai import agent, chatgpt_responses, cloud_jobs, providers, tool_protocol, tools, transport
 from radar.base import timing
-from radar.strategy import formulas as formula26
+from radar.strategy import formulas
 from tests.support.planfixture662 import ACCESS, REFRESH, event, http, stream
 from tests.unit.test_subscription662 import DeskCase
 from tests.unit.test_tools662 import SCREEN, STRATEGY, SYMBOLS, conclusion, raw
@@ -25,10 +19,10 @@ class Research(DeskCase):
         super().setUp()
         self.b.core.mode = "demo"
         self.b.core.q = {}
-        self.agent = agent662.Desk(self.b)
-        self.b.plus = SimpleNamespace(desks={model29: self.desk, agent662: self.agent})
+        self.agent = agent.Desk(self.b)
+        self.b.plus = SimpleNamespace(desks={providers: self.desk, agent: self.agent})
         self.addCleanup(self.agent.detach)
-        formula26.setup(self.db)
+        formulas.setup(self.db)
         self.db.executescript("""
             CREATE TABLE positions (code TEXT, cost REAL, qty INTEGER);
             INSERT INTO positions VALUES('600519',1234.4567,500);
@@ -39,7 +33,7 @@ class Research(DeskCase):
         """)
 
     def op(self, action, **kw):
-        return self.agent.request(agent662.OP, dict(action=action, **kw))
+        return self.agent.request(agent.OP, dict(action=action, **kw))
 
     def preview(self, **kw):
         return self.op("preview", **dict(dict(question="核对近期行情并说明风险。", steps=5), **kw))[
@@ -52,7 +46,7 @@ class Research(DeskCase):
         return self.agent.task["id"]
 
     def perform(self):
-        job = agent662.JOB
+        job = agent.JOB
         token = self.b.jobs[job]
 
         def post(event, data):
@@ -91,7 +85,7 @@ class Research(DeskCase):
             raw("backtest", dict(codes=SYMBOLS, sessions=60, rule="draft")),
             raw("finish", conclusion("回测期末权益为 108508.77元。", "E3")),
         )
-        with patch.object(transport29, "chat", side_effect=AssertionError):
+        with patch.object(transport, "chat", side_effect=AssertionError):
             task = self.perform()
         self.assertEqual(task["status"], "done", task)
         self.assertEqual(task["turn"], 4)
@@ -100,7 +94,7 @@ class Research(DeskCase):
         self.assertIn("108508.77元", str(task["summary"]))
         self.assertEqual(task["usage"]["reports"], 4)
         self.assertEqual(plan.status()["usage"]["calls"], 4)
-        self.assertNotIn(agent662.JOB, self.b.jobs)
+        self.assertNotIn(agent.JOB, self.b.jobs)
         self.assertEqual(len(self.routes.sent), 4)
         for n in range(4):
             host, headers, payload = self.routes.packet(n)
@@ -127,7 +121,7 @@ class Research(DeskCase):
             self.assertEqual("finish" in str(payload["text"]), bool(n))
         self.assertNotIn(ACCESS, str(self.b.send.call_args_list))
         self.assertNotIn(REFRESH, str(self.b.send.call_args_list))
-        self.assertEqual(formula26.saved(self.db), [])
+        self.assertEqual(formulas.saved(self.db), [])
         for fields in (
             dict(id=action, evidence="E1", confirm=True),
             dict(id=action, evidence="E2", confirm=False),
@@ -136,13 +130,13 @@ class Research(DeskCase):
             with self.assertRaises(ValueError):
                 self.op("saveDraft", name="明示保存", **fields)
         self.op("saveDraft", id=action, evidence="E2", confirm=True, name="明示保存", rule={"id": 9})
-        stored = formula26.saved(self.db)
+        stored = formulas.saved(self.db)
         self.assertEqual(len(stored), 1)
         self.assertEqual(stored[0]["name"], "明示保存")
         self.assertEqual(stored[0]["stopLoss"], 6)
         with self.assertRaises(ValueError):
             self.op("saveDraft", id=action, evidence="E2", confirm=True, name="重复保存")
-        self.assertEqual(len(formula26.saved(self.db)), 1)
+        self.assertEqual(len(formulas.saved(self.db)), 1)
 
     def test_private_scope_requires_preview_and_is_frozen_not_requeried(self):
         self.connect()
@@ -204,7 +198,7 @@ class Research(DeskCase):
                 self.b.core.mode = "demo"
                 with self.assertRaises(ValueError):
                     self.op("start", ticket=ticket, confirm=True)
-                self.assertNotIn(agent662.JOB, self.b.jobs)
+                self.assertNotIn(agent.JOB, self.b.jobs)
                 self.assertFalse(self.routes.sent)
 
     def test_query_once_and_warn_if_only_one_of_the_named_stocks_has_cited_data(self):
@@ -224,7 +218,7 @@ class Research(DeskCase):
         self.assertEqual(json.loads(first["input"][0]["content"])["题中股票代码"], SYMBOLS)
         third = self.routes.packet(2)[2]
         self.assertEqual(
-            third["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+            third["text"]["format"]["schema"], tool_protocol.schema(("finish",), ("E1",))["schema"]
         )
         self.assertNotIn("同样的查询换个目的", str(third))
 
@@ -242,7 +236,7 @@ class Research(DeskCase):
         self.assertEqual(task["usage"]["reports"], 3)
         summary = self.routes.packet(2)[2]
         self.assertEqual(
-            summary["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+            summary["text"]["format"]["schema"], tool_protocol.schema(("finish",), ("E1",))["schema"]
         )
         self.assertEqual(len(json.loads(summary["input"][0]["content"])["研究记录"]), 1)
 
@@ -272,8 +266,8 @@ class Research(DeskCase):
         self.assertIn('"screen"', json.dumps(second["text"]["format"]))
 
     def test_ollama_only_receives_current_step_format_after_local_weight_check(self):
-        config = model29._Config("ollama", "local:1b", "", "none", model29._Session(), model29._Limits())
-        control = agent662.Control(threading.Event(), threading.Event(), threading.Event(), config)
+        config = providers._Config("ollama", "local:1b", "", "none", providers._Session(), providers._Limits())
+        control = agent.Control(threading.Event(), threading.Event(), threading.Event(), config)
         entry = dict(name=config.model, details=dict(format="gguf"))
         reply = raw("quote", dict(codes=SYMBOLS))
         with patch(
@@ -284,9 +278,9 @@ class Research(DeskCase):
                 dict(done=True, message=dict(role="assistant", content=reply)),
             ],
         ) as route:
-            self.assertEqual(agent662._ask(config, ("quote",), "核对报价", control, {}), reply)
+            self.assertEqual(agent._ask(config, ("quote",), "核对报价", control, {}), reply)
         request = route.call_args.args[2]
-        self.assertEqual(request["format"], protocol662.schema(("quote",))["schema"])
+        self.assertEqual(request["format"], tool_protocol.schema(("quote",))["schema"])
         self.assertNotIn("holdings", json.dumps(request))
         self.assertFalse(self.routes.sent)
 
@@ -303,7 +297,7 @@ class Research(DeskCase):
         third = self.routes.packet(2)[2]
         self.assertNotIn("123456.557", str(third))
         self.assertEqual(
-            third["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+            third["text"]["format"]["schema"], tool_protocol.schema(("finish",), ("E1",))["schema"]
         )
         self.assertEqual(len(self.routes.sent), 3)
         self.assertEqual(task["usage"]["inputTokens"], 42)
@@ -335,7 +329,7 @@ class Research(DeskCase):
         ):
             action = self.begin()
             self.queue(msg)
-            with patch.object(tools662.Tools, "run", side_effect=AssertionError) as tool:
+            with patch.object(tools.Tools, "run", side_effect=AssertionError) as tool:
                 result = self.perform()
                 tool.assert_not_called()
             self.assertEqual(result["status"], "error")
@@ -349,9 +343,9 @@ class Research(DeskCase):
         self.begin()
         self.queue(raw("quote", dict(codes=SYMBOLS)))
         self.routes.replies.append(
-            http(event("response.failed", dict(error=dict(code=responses662.LIMIT, message=REFRESH))))
+            http(event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH))))
         )
-        with patch.object(transport29, "chat", side_effect=AssertionError) as fallback:
+        with patch.object(transport, "chat", side_effect=AssertionError) as fallback:
             result = self.perform()
             fallback.assert_not_called()
         self.assertEqual(result["status"], "error")
@@ -364,27 +358,27 @@ class Research(DeskCase):
     def test_untrusted_local_error_not_displayed(self):
         self.connect()
         self.begin()
-        with patch.object(tools662, "Tools", side_effect=OSError("/home/path/" + REFRESH)):
+        with patch.object(tools, "Tools", side_effect=OSError("/home/path/" + REFRESH)):
             task = self.perform()
         self.assertEqual(task["status"], "error")
-        self.assertEqual(task["stage"], agent662.FAILED)
+        self.assertEqual(task["stage"], agent.FAILED)
         self.assertFalse(self.routes.sent)
 
     def test_interrupted_after_completion_never_accept_late_reply(self):
         self.connect()
         action = self.begin()
         self.queue(raw("quote", dict(codes=SYMBOLS)), raw("finish", conclusion()))
-        token = self.b.jobs[agent662.JOB]
-        job = self.work[agent662.JOB]
+        token = self.b.jobs[agent.JOB]
+        job = self.work[agent.JOB]
         result = job(token, Mock())
         self.assertTrue(result["summary"])
         self.op("stop", id=action)
-        self.agent.receive(agent662.JOB, "done", result, token)
+        self.agent.receive(agent.JOB, "done", result, token)
         self.assertEqual(self.agent.task["status"], "stopped")
         self.assertNotIn("summary", self.agent.task)
         self.agent.detach()
         self.begin(exercise=True)
-        self.agent.receive(agent662.JOB, "done", result, token)
+        self.agent.receive(agent.JOB, "done", result, token)
         self.assertNotIn("summary", self.agent.task)
         self.assertEqual(self.agent.task["status"], "running")
 
@@ -412,7 +406,7 @@ class Research(DeskCase):
         key = self.begin()
         ready, go, blocked = (threading.Event() for _ in range(3))
         self.queue(raw("quote", dict(codes=SYMBOLS)), raw("finish", conclusion()))
-        connect = transport29.HTTPSConnection.connect
+        connect = transport.HTTPSConnection.connect
 
         def delayed(conn):
             connect(conn)
@@ -422,7 +416,7 @@ class Research(DeskCase):
                 go.wait(3)
 
         with (
-            patch.object(transport29.HTTPSConnection, "connect", delayed),
+            patch.object(transport.HTTPSConnection, "connect", delayed),
             ThreadPoolExecutor(1) as pool,
         ):
             pending = pool.submit(self.perform)
@@ -441,7 +435,7 @@ class Research(DeskCase):
                 self.assertEqual(len(task["items"]), 1)
                 self.assertEqual(plan.status()["usage"]["calls"], 2)
             finally:
-                self.b.jobs.get(agent662.JOB, threading.Event()).set()
+                self.b.jobs.get(agent.JOB, threading.Event()).set()
                 go.set()
 
     def test_pause_during_stream_holds_local_step_until_resume(self):
@@ -461,13 +455,13 @@ class Research(DeskCase):
             return http(stream(second))
 
         self.routes.hook = server
-        actual = tools662.Tools.run
+        actual = tools.Tools.run
 
         def mark(*args):
             invoked.set()
             return actual(*args)
 
-        with patch.object(tools662.Tools, "run", mark), ThreadPoolExecutor(1) as pool:
+        with patch.object(tools.Tools, "run", mark), ThreadPoolExecutor(1) as pool:
             pending = pool.submit(self.perform)
             try:
                 self.assertTrue(reading.wait(3))
@@ -479,7 +473,7 @@ class Research(DeskCase):
                 self.assertEqual(pending.result(5)["status"], "done")
                 self.assertTrue(invoked.is_set())
             finally:
-                self.b.jobs.get(agent662.JOB, threading.Event()).set()
+                self.b.jobs.get(agent.JOB, threading.Event()).set()
                 unblock.set()
 
     def test_explicit_model_revocation_and_lock_invalidate_active_worker(self):
@@ -491,14 +485,14 @@ class Research(DeskCase):
         self.assertFalse(self.routes.sent)
         self.agent.detach()
         self.begin(exercise=True)
-        job = self.work[agent662.JOB]
-        token = self.b.jobs[agent662.JOB]
+        job = self.work[agent.JOB]
+        token = self.b.jobs[agent.JOB]
         self.agent.detach()
         self.assertTrue(token.is_set())
         result = job(token, Mock())
-        self.agent.receive(agent662.JOB, "done", result, token)
+        self.agent.receive(agent.JOB, "done", result, token)
         self.assertIsNone(self.agent.task)
-        self.assertNotIn(agent662.JOB, self.b.jobs)
+        self.assertNotIn(agent.JOB, self.b.jobs)
 
     def test_paper_scan_and_rate_limit_waits_are_interruptible(self):
         self.connect()

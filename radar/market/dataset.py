@@ -14,16 +14,18 @@ from datetime import date, datetime
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import bar_inputs
-from radar.market import bar_versions as bars32
-from radar.market import disclosures as history30
-from radar.market import security_status as facts41
-from radar.market import snapshots as market50
-from radar.market import universe_versions as pool32
+from radar.market import (
+    bar_inputs,
+    bar_versions,
+    disclosures,
+    security_status,
+    snapshots,
+    universe_versions,
+)
 
 POOLS = {"market": "沪深全市场留档", "local": "本地股票", "watch": "我的自选", "positions": "手动持仓"}
 BASES = {"strict": "当时可见", "latest": "当前资料重建"}
-INDEX = market50.INDEX
+INDEX = snapshots.INDEX
 LIMIT = 12_000
 MAX_CELLS = 360_000
 
@@ -49,19 +51,19 @@ def capture(db, directory, frame, body):
         or not frame.get("complete")
         or not directory.get("complete")
         or day != directory.get("day")
-        or not market50.MIN_LIST <= len(names) <= LIMIT
+        or not snapshots.MIN_LIST <= len(names) <= LIMIT
         or frame.get("listed") != len(names)
         or not body
     ):
         return False
     at = datetime.fromisoformat(seen)
-    if pool32._unavailable("live", at) or at > timing.now() or not all(map(market50.stock, names)):
+    if universe_versions._unavailable("live", at) or at > timing.now() or not all(map(snapshots.stock, names)):
         return False
-    listing = market50.dump(names)
+    listing = snapshots.dump(names)
     # Repeated identical closes need only one revision, even if the fetch stamp changed.
     h = hashlib.sha256(listing.encode())
-    h.update(market50.dump(frame.get("quotes", {})).encode())
-    h.update(market50.dump(frame.get("noTrades", {})).encode())
+    h.update(snapshots.dump(frame.get("quotes", {})).encode())
+    h.update(snapshots.dump(frame.get("noTrades", {})).encode())
     digest = h.hexdigest()
     prior = db.execute(
         "SELECT version,seen,digest FROM market52 WHERE day=? ORDER BY version DESC LIMIT 1", (day,)
@@ -100,8 +102,8 @@ def previous(day, n):
 
 
 def defaults(core):
-    _, last = history30._clock(core.mode)
-    bounds = pool32.bounds(core)
+    _, last = disclosures._clock(core.mode)
+    bounds = universe_versions.bounds(core)
     if core.mode == "demo":
         bounds["market"] = bounds["local"]
     else:
@@ -140,13 +142,13 @@ def _archive(db, day, at):
         return None
     v, seen, names, body = rec
     frame = json.loads(body)
-    if not pool32._visible(day, seen, at) or frame["observed"] != seen:
+    if not universe_versions._visible(day, seen, at) or frame["observed"] != seen:
         raise ValueError("历史行情时间不一致，请核对该日档案")
     return v, seen, json.loads(names), frame
 
 
 def _close(c, day, q, version, seen, at):
-    if not q or q.get("code") != c or not market50.valid(q) or q.get("adjusted") or q.get("exRight"):
+    if not q or q.get("code") != c or not snapshots.valid(q) or q.get("adjusted") or q.get("exRight"):
         return None
     if not day + " 15:00:00" <= q.get("time", "") <= min(seen, at) or q["time"][:10] != day:
         return None
@@ -217,7 +219,7 @@ class Dataset:
 
     def __init__(self, db, mode, x, token=None, progress=lambda text: None):
         self.db, self.mode, self.token, self.progress = db, mode, token, progress
-        self.clock, last = history30._clock(mode)
+        self.clock, last = disclosures._clock(mode)
         self.clock = datetime.fromisoformat(self.clock).isoformat(" ", timespec="microseconds")
         self.days = span(x.get("start"), x.get("end"), last)
         self.pool, self.basis = x.get("pool", "local"), x.get("basis", "strict")
@@ -281,7 +283,7 @@ class Dataset:
         if key == "market":
             current = None
             if not self.strict:
-                directory = market50.stored(db, "directory")
+                directory = snapshots.stored(db, "directory")
                 current = directory.get("names", {})
                 if not current or not directory.get("complete"):
                     raise ValueError("请先刷新沪深全市场清单，当前没有可重建的完整名单")
@@ -310,7 +312,7 @@ class Dataset:
         elif self.strict:
             for day in self.days:
                 check(self.token)
-                shot = pool32.snapshots_db(
+                shot = universe_versions.snapshots_db(
                     db, mode, key, [day], self.token, as_of=self.at[day], max_codes=LIMIT
                 )
                 self.snapshots.update(shot)
@@ -318,7 +320,7 @@ class Dataset:
                     self._limit(len(shot[day]["members"]))
         else:
             # Current holdings and current exclusion lists belong only to a clearly labelled reconstruction.
-            snapshot = pool32._current(db, key, True, True)
+            snapshot = universe_versions._current(db, key, True, True)
             snapshot.update(seen=self.clock, version=0)
             self._limit(len(snapshot["members"]))
             self.snapshots = {day: snapshot for day in self.days}
@@ -336,7 +338,7 @@ class Dataset:
         return rec or q or {}
 
     def benchmark(self):
-        hist = bars32.versions(self.db, self.mode, INDEX, self.days[-1], start=self.days[0])
+        hist = bar_versions.versions(self.db, self.mode, INDEX, self.days[-1], start=self.days[0])
         return {
             d: (self.bar_at(hist, INDEX, d, self.at[d]).get("bar") or {}).get("close") for d in self.days
         }
@@ -391,9 +393,9 @@ class Dataset:
             check(self.token)
             if i % 64 == 0 or i + 1 == len(codes):
                 self.progress(f"按时点核对成员与资料 · {i + 1} / {len(codes)} 只")
-            hist = bars32.versions(db, mode, c, days[-1], start=start)
+            hist = bar_versions.versions(db, mode, c, days[-1], start=start)
             older = prior.pop(c, {})
-            securities = facts41.records(db, mode, c, self.clock, execution=True)
+            securities = security_status.records(db, mode, c, self.clock, execution=True)
             data = self._history(c, flow_window)
             for day in days:
                 check(self.token)
@@ -401,8 +403,8 @@ class Dataset:
                 snapshot = self.snapshots.get(day, {})
                 member = c in snapshot.get("members", ())
                 allowed = c in snapshot.get("codes", ())
-                known = facts41.active(securities, day, at)
-                ok, why = facts41.restriction(known, self.method)
+                known = security_status.active(securities, day, at)
+                ok, why = security_status.restriction(known, self.method)
                 rec = self.bar_at(hist, c, day, at)
                 price = rec.get("bar") or {}
                 info = data.get(day, {})
@@ -451,8 +453,8 @@ class Dataset:
                     bars.reverse()
                 opening = ""
                 if execution:
-                    morning = facts41.active(securities, day, min(at, day + " 09:25:00.000000"))
-                    can, problem = facts41.restriction(morning, self.method)
+                    morning = security_status.active(securities, day, min(at, day + " 09:25:00.000000"))
+                    can, problem = security_status.restriction(morning, self.method)
                     if not can:
                         opening = problem
                     elif (c, day) in self.halts:
@@ -476,7 +478,7 @@ class Dataset:
 
     def _history(self, code, window):
         clock = (self.clock, self.days[-1])
-        return history30.snapshots_db(
+        return disclosures.snapshots_db(
             self.db,
             self.mode,
             [code],
@@ -493,7 +495,7 @@ def coverage(data, params):
     if type(needed) is not int or not 1 <= needed <= 251:
         raise ValueError("连续日线要求为 1 至 251 根")
     query = params.get("code", "")
-    if query and not market50.stock(query):
+    if query and not snapshots.stock(query):
         raise ValueError("请输入六位沪深 A 股代码")
     daily = {}
     for day in data.days:

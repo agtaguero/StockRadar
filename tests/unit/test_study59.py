@@ -9,13 +9,11 @@ from unittest.mock import patch
 
 from radar.ai import behavior as b
 from radar.ai import experiment_replay as d
-from radar.ai import historical_engine as trial55
+from radar.ai import historical_engine, training_desk
 from radar.ai import historical_trials as ep
-from radar.ai import training_desk as study59
 from radar.app import core, workspace_results
-from radar.market import dataset as point52
-from radar.portfolio import account as account37
-from radar.portfolio import personal_evidence as day59
+from radar.market import dataset
+from radar.portfolio import account, personal_evidence
 from tests.unit import test_daily50 as daily
 from tests.unit import test_diary20 as diary
 from tests.unit import test_strategy54 as strategy
@@ -26,7 +24,7 @@ def noop(*_):
 
 
 def statement(c):
-    a = account37
+    a = account
     _, s = a.preview(c, *a.fmt.mapped(a.sample()), "演示样例")
     a.commit(c, s, dict(token=s["token"], confirm=True))
 
@@ -34,8 +32,8 @@ def statement(c):
 def experiment(c, kind="sample"):
     db = c.db.connection
     token = threading.Event()
-    p = trial55.parameters(db, dict(point52.defaults(c)["form"], kind=kind))
-    world = trial55.prepare(c.home / "demo.sqlite3", "demo", p, token, noop)
+    p = historical_engine.parameters(db, dict(dataset.defaults(c)["form"], kind=kind))
+    world = historical_engine.prepare(c.home / "demo.sqlite3", "demo", p, token, noop)
     data = ep.summary(world, p, None)
     k = ep.begin(db, data)
     report, body = ep.run(world, p, token, noop, threading.Event(), None)
@@ -118,7 +116,7 @@ class Exercise(unittest.TestCase):
         self.assertEqual(different["step"], 0)
         self.assertTrue(d.home(self.db)["rounds"][-1]["score"])
         self.assertEqual(d.view(self.db, self.x), g)
-        with patch.object(trial55, "prepare", side_effect=AssertionError("recomputed")):
+        with patch.object(historical_engine, "prepare", side_effect=AssertionError("recomputed")):
             frozen = d.prepare(self.path, "demo", self.source, self.token, noop)
             self.assertNotIn("frames", frozen)
             self.assertGreater(d.begin(self.db, frozen), k)
@@ -156,7 +154,7 @@ class Exercise(unittest.TestCase):
         k = experiment(self.c)
         with self.assertRaisesRegex(ValueError, "当时"):
             d.prepare(self.path, "live", k, self.token, noop)
-        with patch.object(trial55, "prepare", return_value=SimpleNamespace(fingerprint="other")):
+        with patch.object(historical_engine, "prepare", return_value=SimpleNamespace(fingerprint="other")):
             with self.assertRaisesRegex(ValueError, "不一致"):
                 d.prepare(self.path, "demo", k, self.token, noop)
         self.token.set()
@@ -175,9 +173,9 @@ class Exercise(unittest.TestCase):
             )
             self.assertAlmostEqual(a["fees"], m["fees"], places=2)
             self.assertEqual(a["closed"], m["closed"])
-        before = account37.entries(self.db)
+        before = account.entries(self.db)
         a = b.worker(self.path, "demo", dict(source="personal"), self.token)
-        self.assertEqual(account37.entries(self.db), before)
+        self.assertEqual(account.entries(self.db), before)
         self.assertEqual((a["closed"], a["net"], a["open"]), (3, 591.42, 1))
         self.assertEqual(a["plan"], dict(planned=3, deviations=2, paired=3, difference=-229.24))
         self.assertAlmostEqual(sum(t["weight"] for t in a["weights"]), 100, 1)
@@ -199,26 +197,24 @@ class Exercise(unittest.TestCase):
     def test_realtime_ledgers_local_and_cloud(self):
         from datetime import timedelta
 
-        from radar.ai import audit as audit50
-        from radar.ai import cloud_engine as paper50
-        from radar.ai import quant_controller as quant47
-        from radar.backtest import execution_ledger as ledger47
+        from radar.ai import audit, cloud_engine, quant_controller
+        from radar.backtest import execution_ledger
         from tests.unit import test_cloud50 as cloud
         from tests.unit import test_quant47 as q
 
         s = q.account()
         q.observe(s)
         q.observe(s, 2, price=9.2)
-        quant47._save(self.db, s)
+        quant_controller._save(self.db, s)
         t = cloud.at()
-        c = paper50.new({}, {}, t)
+        c = cloud_engine.new({}, {}, t)
         cloud.accept(c, t)
         later = t + timedelta(seconds=5)
-        paper50.mark(c, later, [cloud.quote(later)])
-        audit50.save(self.db, c)
+        cloud_engine.mark(c, later, [cloud.quote(later)])
+        audit.save(self.db, c)
         for source, state, book in [("cloud", c, "book"), ("local", s, "ai")]:
             a = b.worker(self.path, "demo", dict(source=source, id=state["id"]), self.token)
-            z = ledger47.summary(state[book], state["config"]["capital"] * 100)
+            z = execution_ledger.summary(state[book], state["config"]["capital"] * 100)
             self.assertGreater(a["buys"], 0)
             self.assertEqual(a["fees"], z["fees"] / 100)
             self.assertEqual(a["net"] or 0, z["realized"] / 100)
@@ -259,7 +255,7 @@ class Exercise(unittest.TestCase):
         from radar.backtest import walk_forward as ml
 
         x = ml.home(self.c)["form"]
-        v = ml.research(point52.Dataset(self.db, "demo", x), x)
+        v = ml.research(dataset.Dataset(self.db, "demo", x), x)
         ml.save(self.db, v)
         info = b.worker(self.path, "demo", dict(source="learning", id=v["runId"]), self.token)
         metrics = v["metrics"][x["style"]]
@@ -286,7 +282,7 @@ class Archive(unittest.TestCase):
         day = r[0]["day"]
 
         def read(**v):
-            return day59.page(self.db, dict(dict(day=day, revision=1, tab="watch"), **v))
+            return personal_evidence.page(self.db, dict(dict(day=day, revision=1, tab="watch"), **v))
 
         first = read()
         self.assertEqual((first["total"], first["pages"]), (35, 3))
@@ -314,7 +310,7 @@ class Archive(unittest.TestCase):
         self.seed()
         with self.db:
             self.db.execute("INSERT INTO batches37 VALUES(1,'import',?,1,'')", (daily.stamp(daily.D),))
-            x = daily.broker37.normalize(
+            x = daily.broker_statements.normalize(
                 dict(
                     date=daily.DATE,
                     time="11:00:00",
@@ -333,7 +329,7 @@ class Archive(unittest.TestCase):
             )
         v = self.calculate()
         workspace_results.received_close(self.d, v)
-        row = day59.page(self.db, dict(day=daily.DATE, revision=1, tab="trades"))["rows"][0]
+        row = personal_evidence.page(self.db, dict(day=daily.DATE, revision=1, tab="trades"))["rows"][0]
         self.assertEqual((row["gross"], row["fees"], row["qty"]), (2020, 5, 200))
         self.assertNotIn("个人流水号", str(row))
         self.assertNotIn("私人策略", str(row))
@@ -349,7 +345,7 @@ class Archive(unittest.TestCase):
 
     def test_background_result_guarded_by_database_and_token(self):
         self.b.services.scanner_active = lambda: False
-        desk = study59.Desk(self.b)
+        desk = training_desk.Desk(self.b)
         desk.request("calc59", dict(source="manual"))
         with self.assertRaises(ValueError):
             desk.request("prepare59", dict(source=1))
@@ -413,14 +409,14 @@ class Strategy(unittest.TestCase):
     setUp = strategy.Forward.setUp
 
     def test_custom_ledger(self):
-        from radar.app import research_desk as research52
-        from radar.backtest import run_history as log54
+        from radar.app import research_desk
+        from radar.backtest import run_history
         from radar.strategy import versions as s
 
         p = s.prepare(self.db, dict(id=1, start=strategy.DAYS[0], end=strategy.DAYS[4]))
-        r = research52.compute(self.path, "live", "validate", p, threading.Event(), noop)
+        r = research_desk.compute(self.path, "live", "validate", p, threading.Event(), noop)
         with self.db:
-            k = log54.save(self.db, r, "history")
+            k = run_history.save(self.db, r, "history")
         a = b.worker(self.path, "live", dict(source="custom", id=k), None)
         self.assertEqual(a["ending"], r["metrics"]["ending"])
         self.assertEqual(a["open"], r["metrics"]["held"])

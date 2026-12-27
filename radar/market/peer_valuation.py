@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import statements as statements28
+from radar.market import statements
 from radar.market.snapshots import MAX_LIST, asof, check, stamp, stock
 
 PAGE = 500
@@ -24,7 +24,7 @@ def _read(day, page, only):
         names = ",".join(f'"{x}"' for x in sorted(only))
         query += f"(SECURITY_CODE in ({names}))"
     params = dict(
-        reportName=statements28.REPORTS["value"][0],
+        reportName=statements.REPORTS["value"][0],
         columns=FIELDS,
         sortColumns="SECURITY_CODE",
         sortTypes=1,
@@ -34,7 +34,7 @@ def _read(day, page, only):
         source="WEB",
         client="WEB",
     )
-    obj = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
+    obj = json.loads(feeds.get_text(statements.URL + urlencode(params)))
     if (
         not isinstance(obj, dict)
         or obj.get("success") is not True
@@ -94,7 +94,7 @@ def fetch(day, codes, token, post):
             if not isinstance(board, str) or not re.fullmatch(r"[0-9]{1,12}", board):
                 continue
             try:
-                row = statements28._public("value", raw, seen)
+                row = statements._public("value", raw, seen)
             except (ValueError, KeyError, TypeError, AttributeError, IndexError):
                 continue
             sector = row.get("industry")

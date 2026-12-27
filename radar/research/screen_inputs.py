@@ -1,6 +1,6 @@
 """Columns and sampling limits shared by live screens and historical comparisons."""
 
-from radar.market import snapshots as market50
+from radar.market import snapshots
 
 BATCH_SIZE = (200, 800)
 BASE = ("price", "pct", "openPct", "rangePct", "location", "amountYi", "turnoverPct", "peHint", "pbHint")
@@ -15,7 +15,7 @@ def features(q):
     hi, lo = q["high"], q["low"]
     return dict(
         price=q["price"],
-        pct=market50.pct(q),
+        pct=snapshots.pct(q),
         openPct=round((q["open"] / q["prev"] - 1) * 100, 2),
         rangePct=round((hi - lo) / q["prev"] * 100, 2),
         location=round((q["price"] - lo) / (hi - lo) * 100, 1) if hi != lo else None,

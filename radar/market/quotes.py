@@ -19,16 +19,14 @@ from radar.base.quote_fields import symbol as _symbol
 from radar.base.sessions import is_session, previous_session
 from radar.base.symbols import INDICES as _INDICES
 from radar.base.timing import CST, STALE, now, quality
-from radar.market import feed_policy as sources17
-from radar.market import opening as opening461
-from radar.market import quote_decoders
+from radar.market import feed_policy, opening, quote_decoders
 
 TENCENT = "https://web.ifzq.gtimg.cn/appstock/app/"
 SINA_LIST = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
 SINA_KLINE = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData"
 _SINA_RANGE_LIMIT = 1970
 _QUOTES = ("https://qt.gtimg.cn/q=", "https://hq.sinajs.cn/list=")
-_NAMES = sources17.NAMES
+_NAMES = feed_policy.NAMES
 EAST = "https://push2.eastmoney.com/api/qt/"
 EAST_HISTORY = "https://push2his.eastmoney.com/api/qt/stock/kline/get?"
 PAGE_SIZE = 80
@@ -89,9 +87,9 @@ def providers(kind):
     """Temporarily reverse priority after a transport failure and a successful fallback."""
     prefer_sina = _prefer_sina_until.get(kind, 0) > time.monotonic()
     if kind == "报价":
-        return sources17.quote_order(now().date(), prefer_sina)
+        return feed_policy.quote_order(now().date(), prefer_sina)
     order = (int(prefer_sina), int(not prefer_sina))
-    if kind == "日线" and sources17.enabled():
+    if kind == "日线" and feed_policy.enabled():
         return (*order, 2)
     return order
 
@@ -184,7 +182,7 @@ def usable(q, clock):
     if stamp > clock or not is_session(stamp.date()):
         return False
     if is_session(clock.date()) and (9, 15) <= (clock.hour, clock.minute) < (9, 30):
-        return stamp.date() == clock.date() and stamp.time() >= opening461.MATCH and q["volume"] > 0
+        return stamp.date() == clock.date() and stamp.time() >= opening.MATCH and q["volume"] > 0
     return q["volume"] > 0 and quality(q, clock, "live") != STALE
 
 
@@ -227,8 +225,8 @@ def quote_page(symbols, provider, *, clock=None, cancel=None):
         received = now()
         if any(usable(q, received) for q in rows.values()):
             return True
-        if opening461.stage(received) and (
-            any(opening461.visible(item, received) for item in rows.references.values())
+        if opening.stage(received) and (
+            any(opening.visible(item, received) for item in rows.references.values())
             or any(quality(q, received, "live") != STALE for q in rows.values())
         ):
             return "盘前参考"
@@ -236,7 +234,7 @@ def quote_page(symbols, provider, *, clock=None, cancel=None):
             return "时效不符"
         return False
 
-    return sources17.observe(
+    return feed_policy.observe(
         provider,
         "报价",
         load,
@@ -307,16 +305,16 @@ def fetch_quotes(
                 for symbol, item in getattr(rows, "references", {}).items():
                     if item["time"] <= ref_cutoffs.get(symbol, ""):
                         continue
-                    ref = opening461.visible(item, clock)
+                    ref = opening.visible(item, clock)
                     if not ref:
                         continue
-                    opening461.merge(preview, ref, clock)
-                    period = opening461.stage(clock)
+                    opening.merge(preview, ref, clock)
+                    period = opening.stage(clock)
                     if (
-                        period == opening461.BEFORE
+                        period == opening.BEFORE
                         or "matched" in ref
                         or "indicative" in ref
-                        or period == opening461.CALL
+                        or period == opening.CALL
                         and symbol in _INDICES
                     ):
                         covered.add(symbol)
@@ -328,10 +326,10 @@ def fetch_quotes(
                 if stamp > clock or not is_session(stamp.date()):
                     continue
                 # A desktop preview can only return confirmed previous closes to the quote store.
-                if preview is not None and opening461.stage(clock):
+                if preview is not None and opening.stage(clock):
                     if quality(q, clock, "live") == STALE:
                         continue
-                elif stamp.time() < opening461.OPEN and not opening461.stage(clock):
+                elif stamp.time() < opening.OPEN and not opening.stage(clock):
                     continue
                 wants_depth = q["code"] in book if isinstance(book, frozenset) else q["code"] == book
                 if wants_depth and symbol in getattr(rows, "books", {}):
@@ -356,7 +354,7 @@ def fetch_quotes(
     if codes and not result and not preview and not no_trades and not conflicts:
         if errors:
             raise FeedError("未能取得有效报价。" + "；".join(errors[: len(_NAMES)]))
-        if period := opening461.stage(now()):
+        if period := opening.stage(now()):
             raise FeedError(f"{period} · 暂无可用报价，请在开盘后再试或检查行情源。")
         raise FeedError("行情源已响应，但未返回有效报价。请核对代码、报价日期或数据完整性。")
     return result
@@ -379,7 +377,7 @@ def fetch_quote_pairs(codes: list[str]) -> tuple[list[dict], list[str]]:
             references = {
                 key: item
                 for key, page in zip(("tencent", "sina"), pages, strict=True)
-                if (item := opening461.visible(getattr(page, "references", {}).get(symbol), now()))
+                if (item := opening.visible(getattr(page, "references", {}).get(symbol), now()))
             }
             result.append(
                 dict(
@@ -412,7 +410,7 @@ def daily_bars(rows, sina, *, unit=100):
             raise ValueError("日线日期无效")
         if (
             day == today
-            and opening461.stage(clock)
+            and opening.stage(clock)
             and all(_number(x) == 0 for x in (op, high, low, close, volume))
         ):
             # Some history sources append an empty current day before the first match.
@@ -432,7 +430,7 @@ def _series(code, kind, urls, parse):
     failed = empty = False
     for provider in providers(kind):
         try:
-            rows = sources17.observe(
+            rows = feed_policy.observe(
                 provider, kind, lambda: parse(json.loads(get_text(urls[provider])), provider), retry=True
             )
             if not rows:
@@ -535,7 +533,7 @@ def fetch_history_range(
     if not is_session(end) and previous_session(end) < start:
         return []
     errors = []
-    for provider in (0, 1, 2) if sources17.enabled() else (0, 1):
+    for provider in (0, 1, 2) if feed_policy.enabled() else (0, 1):
         if cancel is not None and cancel.is_set():
             raise InterruptedError("历史下载已暂停")
         bars = []
@@ -549,7 +547,7 @@ def fetch_history_range(
                         time.sleep(0.5)
                     elif cancel.wait(0.5):
                         raise InterruptedError("历史下载已暂停")
-                batch = sources17.observe(
+                batch = feed_policy.observe(
                     provider,
                     "历史日线",
                     lambda: _range_page(symbol, provider, first, last),
@@ -655,7 +653,7 @@ def iter_market(*, listing_only=False) -> Iterator[list[dict]]:
             except quote_decoders.PARSE_ERRORS:
                 continue
         if not batch:
-            if period := opening461.stage(now()):
+            if period := opening.stage(now()):
                 raise FeedError(f"{period} · 沪深列表尚无完整成交报价，请先查看盘前行情，开盘后再试")
             raise FeedError(f"新浪全 A 第 {page} 页无有效新报价")
         yield batch

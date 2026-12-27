@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMessageBox, QSystemTrayIcon
 
-from radar.ai import session_controller as cloud50
+from radar.ai import session_controller
 
 TITLE = "观潮 · 云端模拟"
 _NOTICES = {
@@ -27,7 +27,7 @@ class Controls:
 
     @property
     def desk(self):
-        return self.win.bridge.plus.desks[cloud50]
+        return self.win.bridge.plus.desks[session_controller]
 
     def tray_available(self):
         # A Linux panel can go away after the window was constructed.

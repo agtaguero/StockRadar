@@ -2,8 +2,8 @@
 
 from statistics import median
 
-from radar.ai import decision_inputs as pilot50
-from radar.market import industry_groups as sector50
+from radar.ai import decision_inputs
+from radar.market import industry_groups
 from radar.market.snapshots import dump
 
 SIZE = 5300
@@ -14,7 +14,7 @@ def _universe():
     # The evidence verifier requires syntactically valid symbols. Codes may coincide with
     # real listings. The labels, values and associations below have no connection to them.
     prefixes = ("001", "002", "600", "603", "300", "688")
-    groups = {k: [] for k in sector50.TITLES}
+    groups = {k: [] for k in industry_groups.TITLES}
     letters = tuple(groups)
     rows = []
     for i in range(SIZE):
@@ -47,7 +47,7 @@ def _universe():
     for key, group in groups.items():
         group.sort(key=lambda r: r["pct"])
         for i, row in enumerate(group):
-            row["industryGap"] = round(row["pct"] - sector50._excluding(group, i), 4)
+            row["industryGap"] = round(row["pct"] - industry_groups._excluding(group, i), 4)
         stamps = [r["at"] for r in group]
         sectors[key] = dict(first=min(stamps), last=max(stamps), count=len(group))
     prices = [r["pct"] for r in rows]
@@ -69,11 +69,11 @@ def _universe():
 
 def sample(size):
     """Exercise one of the longest input batches. Always use the production partitioner."""
-    batch = pilot50.configuration({"batch": size})["batch"]
+    batch = decision_inputs.configuration({"batch": size})["batch"]
     rows, meta = _universe()
-    parts = pilot50.chunks(rows, batch)
+    parts = decision_inputs.chunks(rows, batch)
     i = max(range(len(parts)), key=lambda i: len(dump(parts[i])))
-    part = pilot50.scout_message(dict(meta, index=i, parts=len(parts)), parts[i])
+    part = decision_inputs.scout_message(dict(meta, index=i, parts=len(parts)), parts[i])
     return dict(
         sample="仅作批量格式测试。代码为占位符，名称、行情、行业分类和时间均为虚构，不能用于交易。",
         **part,

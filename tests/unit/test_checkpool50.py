@@ -5,14 +5,11 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar.ai import decision_inputs as pilot50
-from radar.ai import market_inputs as scout50
-from radar.ai import transport as transport29
+from radar.ai import decision_inputs, market_inputs, transport
 from radar.app import workspace_jobs
 from radar.base import timing
-from radar.market import listings as listings50
+from radar.market import listings, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.unit import test_cloud50 as sample
 from tests.unit import test_daily50 as app
 
@@ -29,15 +26,15 @@ class Check(unittest.TestCase):
         self.frame = sample.frame(self.t)
         self.enterContext(patch.object(timing, "now", side_effect=lambda: self.t))
         self.fetch = self.enterContext(
-            patch.object(market50, "fetch", side_effect=lambda *a: self.frame)
+            patch.object(snapshots, "fetch", side_effect=lambda *a: self.frame)
         )
         self.cloud = self.enterContext(
-            patch.object(transport29, "chat", side_effect=AssertionError("No model access"))
+            patch.object(transport, "chat", side_effect=AssertionError("No model access"))
         )
         self.addCleanup(self.cloud.assert_not_called)
 
     def check(self, batch=600):
-        return scout50.check_pool(self.directory, batch, self.token, self.post)
+        return market_inputs.check_pool(self.directory, batch, self.token, self.post)
 
     def test_same_universe_industry_batching_and_exceptions_as_scout(self):
         self.directory["profiles"] = {c: {"industry": "C 制造业"} for c in sample.SYMBOLS}
@@ -47,9 +44,9 @@ class Check(unittest.TestCase):
         del quotes[c], quotes[d]
         quotes[a]["name"] = "ST示例"
         quotes[b]["exRight"] = True
-        quotes[u]["time"] = market50.stamp(self.t - timedelta(minutes=3))
+        quotes[u]["time"] = snapshots.stamp(self.t - timedelta(minutes=3))
         result = self.check(300)
-        _, scan, groups = scout50.sweep(self.directory, 300, self.token, self.post)
+        _, scan, groups = market_inputs.sweep(self.directory, 300, self.token, self.post)
         for k in ("day", "listed", "quoted", "valid", "missing", "excluded", "providers", "parts"):
             self.assertEqual(result[k], scan[k])
         self.assertEqual(result["parts"], len(groups))
@@ -57,7 +54,7 @@ class Check(unittest.TestCase):
         self.assertEqual((result["noTrades"], result["missing"]), (1, 2))
         self.assertTrue(result["live"] and result["strict"] and result["enough"])
         self.assertEqual(result["providers"], {"腾讯证券": len(sample.SYMBOLS) - 2})
-        raw = market50.dump(result)
+        raw = snapshots.dump(result)
         for s in (sample.PRIVATE, "模拟甲", "制造业", "quotes", str(sample.LAST)):
             self.assertNotIn(s, raw)
 
@@ -72,8 +69,8 @@ class Check(unittest.TestCase):
             self.assertEqual(bool(r["parts"]), r["enough"])
             if not r["enough"]:
                 with self.assertRaisesRegex(ValueError, "八成"):
-                    pilot50.population(self.frame, self.t)
-        with patch.object(market50, "for_quotes", return_value=dict(self.directory, complete=False)):
+                    decision_inputs.population(self.frame, self.t)
+        with patch.object(snapshots, "for_quotes", return_value=dict(self.directory, complete=False)):
             with self.assertRaisesRegex(ValueError, "完整清单"):
                 self.check()
 
@@ -102,14 +99,14 @@ class Check(unittest.TestCase):
                 r = self.check()
                 self.assertFalse(r["live"])
                 self.assertEqual((r["day"], r["directoryDay"]), ("2026-12-11",) * 2)
-                self.assertEqual(r["checked"], market50.stamp(t))
+                self.assertEqual(r["checked"], snapshots.stamp(t))
                 self.assertEqual(r["valid"], len(sample.SYMBOLS) - 1)
                 self.assertEqual(r["excluded"], {"缺当日确认收盘": 1})
                 with self.assertRaisesRegex(ValueError, "盘中报价"):
-                    pilot50.population(self.frame, t)
+                    decision_inputs.population(self.frame, t)
 
     def test_bad_batch_auction_break_and_cancelled_do_not_start_network(self):
-        with patch.object(market50, "for_quotes") as discover:
+        with patch.object(snapshots, "for_quotes") as discover:
             for batch in (None, 600.0, True, "600", 199, 801):
                 with self.assertRaisesRegex(ValueError, "每批数量"):
                     self.check(batch)
@@ -129,7 +126,7 @@ class Check(unittest.TestCase):
             self.t = sample.at(hms="13:03:01")
             return self.directory
 
-        with patch.object(market50, "for_quotes", side_effect=collect):
+        with patch.object(snapshots, "for_quotes", side_effect=collect):
             with self.assertRaisesRegex(ValueError, "跨越"):
                 self.check()
             self.fetch.assert_not_called()
@@ -139,7 +136,7 @@ class Check(unittest.TestCase):
             self.t = sample.at(hms="13:03:01")
             return self.frame
 
-        with patch.object(market50, "fetch", side_effect=fetch):
+        with patch.object(snapshots, "fetch", side_effect=fetch):
             with self.assertRaises(ValueError):
                 self.check()
 
@@ -150,12 +147,12 @@ class Catalog(unittest.TestCase):
         self.t = EARLY
         self.enterContext(patch.object(timing, "now", side_effect=lambda: self.t))
         self.get = self.enterContext(
-            patch.object(listings50, "public", side_effect=listings50.Unavailable)
+            patch.object(listings, "public", side_effect=listings.Unavailable)
         )
         self.paging = self.enterContext(patch.object(feeds, "iter_market", return_value=[]))
 
     def read(self, directory):
-        return market50.for_quotes(directory, {}, self.token, Mock())
+        return snapshots.for_quotes(directory, {}, self.token, Mock())
 
     def test_cached_directory_restricted_until_open_and_not_eligible_for_scout(self):
         previous = sample.directory(PRIOR)
@@ -166,16 +163,16 @@ class Catalog(unittest.TestCase):
         self.get.assert_not_called()
         self.paging.assert_not_called()
         with self.assertRaisesRegex(ValueError, "今天的完整"):
-            scout50.collect(directory, self.token, Mock())
+            market_inputs.collect(directory, self.token, Mock())
         self.get.assert_called_once_with(sample.DAY, self.token)
         self.t = sample.at()
         with self.assertRaisesRegex(ValueError, "已过期"):
-            market50.fetch(directory, self.token)
+            snapshots.fetch(directory, self.token)
         current = sample.directory(self.t)
         self.get.side_effect = None
         self.get.return_value = current
         self.assertIs(self.read(directory), current)
-        self.assertIs(scout50.collect(current, self.token, Mock()), current)
+        self.assertIs(market_inputs.collect(current, self.token, Mock()), current)
         self.assertEqual(self.get.call_count, 2)
 
     def test_already_published_today_excludes_new_listings_for_previous_close_only(self):
@@ -190,12 +187,12 @@ class Catalog(unittest.TestCase):
         self.assertIn(sample.LAST, directory["names"])
         self.assertEqual(directory["day"], str(PRIOR.date()))
         self.assertIn(sample.FIRST, current["names"])
-        self.assertIs(scout50.collect(current, self.token, Mock()), current)
+        self.assertIs(market_inputs.collect(current, self.token, Mock()), current)
 
     def test_older_than_previous_or_network_spanning_open_rejected(self):
         older = sample.directory(PRIOR - timedelta(days=1))
         with self.assertRaisesRegex(ValueError, "完整清单"):
-            scout50.check_pool(older, 600, self.token, Mock())
+            market_inputs.check_pool(older, 600, self.token, Mock())
         self.get.assert_called_once_with(sample.DAY, self.token, for_close=True)
 
         def cross(*a, **kw):
@@ -217,7 +214,7 @@ class Desk(unittest.TestCase):
         self.d.directory = sample.directory(self.now)
         self.assertIsNone(self.d.badge()["poolCheck"])
         writes = self.db.total_changes
-        with patch.object(market50, "fetch", return_value=sample.frame(self.now)):
+        with patch.object(snapshots, "fetch", return_value=sample.frame(self.now)):
             self.d.request(workspace_jobs.POOL, {})
             with self.assertRaisesRegex(ValueError, "正在进行"):
                 self.d.request(workspace_jobs.POOL, {})
@@ -249,7 +246,7 @@ class Desk(unittest.TestCase):
         ):
             with self.subTest(before, after=after):
                 self.packets.clear()
-                self.d.pool_check = dict(checked=market50.stamp(before), live=live)
+                self.d.pool_check = dict(checked=snapshots.stamp(before), live=live)
                 self.d._expire_pool(before)
                 self.assertFalse(self.packets)
                 self.d._expire_pool(after)

@@ -8,14 +8,12 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from radar.app import core
-from radar.app import data_hub as service17
+from radar.app import core, data_hub
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.market import bar_quality as quality
-from radar.market import calendar_updates as calendar17
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.market import calendar_updates
+from radar.workers import collector, monitor_worker
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 
@@ -47,8 +45,8 @@ class Manual(unittest.TestCase):
         self.b = MagicMock(core=self.c, jobs={})
         self.b.services.has_writer.return_value = False
         self.b.snapshot.return_value = {}
-        self.hub = service17.Hub(self.b, [])
-        self.path = calendar17._cache(self.home, 2026)
+        self.hub = data_hub.Hub(self.b, [])
+        self.path = calendar_updates._cache(self.home, 2026)
 
     def preview(self, **overrides):
         data = dict(year=2026, periods=self.periods, workers=False)
@@ -61,7 +59,7 @@ class Manual(unittest.TestCase):
         return self.hub.request("center17", {})["manualCalendar"]
 
     def test_manual_is_not_verification_and_worker_choice_is_explicit(self):
-        worker = calendar17.Watcher(self.home)
+        worker = calendar_updates.Watcher(self.home)
         self.assertFalse(worker.refresh())
         t = datetime(2026, 1, 5, 10)
         self.assertEqual(trading.previous_session(t.date()), date(2026, 1, 2))
@@ -79,26 +77,26 @@ class Manual(unittest.TestCase):
         self.assertFalse(trading.describe(date(2025, 12, 31))["nextVerified"])
         self.assertFalse(trading.verified(t.date()))
         self.assertFalse(trading.automatic(t.date()))
-        self.assertEqual(sentinel34.interval(t, 5, 0), 0)
-        cfg = dict(collector41.DEFAULT, enabled=True)
-        self.assertEqual(collector41.target(cfg, t.replace(hour=18)), "")
+        self.assertEqual(monitor_worker.interval(t, 5, 0), 0)
+        cfg = dict(collector.DEFAULT, enabled=True)
+        self.assertEqual(collector.target(cfg, t.replace(hour=18)), "")
         self.confirm(self.preview(workers=True))
         self.assertTrue(worker.refresh())
         self.assertFalse(trading.verified(t.date()))
         self.assertFalse(trading.automatic(t.date()))
-        self.assertEqual(sentinel34.interval(t, 5, 0), 5)
-        self.assertEqual(collector41.target(cfg, t.replace(hour=18)), "2026-01-05")
+        self.assertEqual(monitor_worker.interval(t, 5, 0), 5)
+        self.assertEqual(collector.target(cfg, t.replace(hour=18)), "2026-01-05")
         closed = t.replace(day=2)
-        self.assertEqual(sentinel34.interval(closed, 5, 0), 0)
-        self.assertEqual(collector41.target(cfg, closed.replace(hour=18)), "")
-        self.assertEqual(calendar17.next_year(), 2026)
-        self.assertTrue(calendar17.wanted(t))
+        self.assertEqual(monitor_worker.interval(closed, 5, 0), 0)
+        self.assertEqual(collector.target(cfg, closed.replace(hour=18)), "")
+        self.assertEqual(calendar_updates.next_year(), 2026)
+        self.assertTrue(calendar_updates.wanted(t))
         self.assertTrue(self.hub._calendar_due(t))
         self.confirm(self.preview(withdraw=True))
         self.assertTrue(worker.refresh())
         self.assertTrue(trading.is_session(closed.date()))
-        self.assertEqual(sentinel34.interval(t, 5, 0), 0)
-        self.assertFalse(collector41.target(cfg, t.replace(hour=18)))
+        self.assertEqual(monitor_worker.interval(t, 5, 0), 0)
+        self.assertFalse(collector.target(cfg, t.replace(hour=18)))
 
     def test_dates_weekdays_validity_order_and_merging(self):
         p = self.periods
@@ -135,22 +133,22 @@ class Manual(unittest.TestCase):
         self.confirm(self.preview(workers=True))
         raw = self.path.read_bytes()
         self.assertTrue(trading.is_session(date(2026, 2, 23)))
-        watcher = calendar17.Watcher(self.home)
+        watcher = calendar_updates.Watcher(self.home)
         for responses in ([INDEX, ARTICLE.replace("上证公告", "其他")], OSError):
-            with patch.object(calendar17, "_fetch", side_effect=responses):
-                text = calendar17.update(self.home)
+            with patch.object(calendar_updates, "_fetch", side_effect=responses):
+                text = calendar_updates.update(self.home)
                 self.assertIn("手动", text)
                 self.assertNotIn("按周一至周五推算", text)
             self.assertEqual(raw, self.path.read_bytes())
         with (
-            patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]),
-            patch.object(calendar17.os, "replace", side_effect=OSError),
+            patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]),
+            patch.object(calendar_updates.os, "replace", side_effect=OSError),
         ):
-            self.assertIn("无法保存", calendar17.update(self.home))
+            self.assertIn("无法保存", calendar_updates.update(self.home))
         self.assertEqual(raw, self.path.read_bytes())
         old = self.preview()
-        with patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]):
-            text = calendar17.update(self.home)
+        with patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]):
+            text = calendar_updates.update(self.home)
         self.assertIn("手动", text)
         self.assertIn("春节", text)
         self.assertFalse(trading.verified(date(2026, 2, 23)))
@@ -161,8 +159,8 @@ class Manual(unittest.TestCase):
             self.confirm(old)
         with self.assertRaises(ValueError):
             self.preview()
-        calendar17.load(self.home)
-        self.assertEqual(calendar17.next_year(), 2027)
+        calendar_updates.load(self.home)
+        self.assertEqual(calendar_updates.next_year(), 2027)
         report = self.detail()["comparisons"][0]
         self.assertEqual(report["year"], 2026)
         self.assertEqual(len(report["changes"]), 1)
@@ -171,7 +169,7 @@ class Manual(unittest.TestCase):
         self.path.write_text("{}")
         self.assertTrue(watcher.refresh())
         self.assertFalse(trading.verified(date(2026, 2, 23)))
-        self.assertFalse(sentinel34.interval(datetime(2026, 2, 23, 10), 5, 0))
+        self.assertFalse(monitor_worker.interval(datetime(2026, 2, 23, 10), 5, 0))
 
     def test_official_notice_can_replace_calendar_open_for_reading(self):
         self.confirm(self.preview(workers=True))
@@ -191,15 +189,15 @@ class Manual(unittest.TestCase):
 
         with (
             self.path.open("rb") as reader,
-            patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
-            patch.object(calendar17.os, "replace", side_effect=replace),
+            patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
+            patch.object(calendar_updates.os, "replace", side_effect=replace),
         ):
             self.assertEqual(reader.read(), original)
-            self.assertIn("已替换", calendar17.update(self.home))
+            self.assertIn("已替换", calendar_updates.update(self.home))
         self.assertEqual(fetch.call_count, 2)
         self.assertEqual(len(set(attempts)), 1)
         self.assertEqual(set(self.home.iterdir()), directory)
-        self.assertTrue(calendar17._entry(self.home, 2026)["replacedManual"]["workers"])
+        self.assertTrue(calendar_updates._entry(self.home, 2026)["replacedManual"]["workers"])
         self.assertEqual(self.detail()["choices"][0]["year"], 2027)
 
     @staticmethod
@@ -215,11 +213,11 @@ class Manual(unittest.TestCase):
         for code in (5, 32, 33, 112, None):
             with (
                 self.subTest(code=code),
-                patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
-                patch.object(calendar17.os, "replace", side_effect=self._windows_error(code)) as replace,
+                patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
+                patch.object(calendar_updates.os, "replace", side_effect=self._windows_error(code)) as replace,
                 patch("time.sleep") as pause,
             ):
-                text = calendar17.update(self.home)
+                text = calendar_updates.update(self.home)
                 self.assertIn("无法保存", text)
                 self.assertIn("手动", text)
                 self.assertEqual(fetch.call_count, 2)
@@ -234,7 +232,7 @@ class Manual(unittest.TestCase):
         for withdraw in (False, True):
             draft = self.preview(withdraw=withdraw)
             with (
-                patch.object(calendar17.os, "replace", side_effect=self._windows_error(5)) as replace,
+                patch.object(calendar_updates.os, "replace", side_effect=self._windows_error(5)) as replace,
                 patch("time.sleep") as pause,
                 self.assertRaisesRegex(ValueError, "无法保存"),
             ):
@@ -250,11 +248,11 @@ class Manual(unittest.TestCase):
         self.assertTrue(manual["workers"])
         newer = json.dumps(dict(manual, workers=False)).encode()
         with (
-            patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]),
-            patch.object(calendar17.os, "replace", side_effect=self._windows_error(32)) as replace,
+            patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]),
+            patch.object(calendar_updates.os, "replace", side_effect=self._windows_error(32)) as replace,
             patch("time.sleep", side_effect=lambda _: self.path.write_bytes(newer)),
         ):
-            self.assertIn("已变化", calendar17.update(self.home))
+            self.assertIn("已变化", calendar_updates.update(self.home))
         self.assertEqual(replace.call_count, 1)
         self.assertEqual(self.path.read_bytes(), newer)
         self.assertEqual(set(self.home.iterdir()), directory)
@@ -268,30 +266,30 @@ class Manual(unittest.TestCase):
         revision = json.dumps(manual).encode()
 
         def fetch(path):
-            if path == calendar17._INDEX:
+            if path == calendar_updates._INDEX:
                 return INDEX
             self.path.write_bytes(revision)
             return ARTICLE
 
-        with patch.object(calendar17, "_fetch", side_effect=fetch):
-            self.assertIn("已变化", calendar17.update(self.home))
+        with patch.object(calendar_updates, "_fetch", side_effect=fetch):
+            self.assertIn("已变化", calendar_updates.update(self.home))
         self.assertEqual(self.path.read_bytes(), revision)
 
     def test_corrupt_input_invalidates_following_years_and_rechecks_official_first(self):
         self.confirm(self.preview())
         self.confirm(self.preview(year=2027, periods=self.following))
-        self.assertEqual(calendar17.next_year(), 2026)
+        self.assertEqual(calendar_updates.next_year(), 2026)
         self.assertFalse(trading.is_session(date(2027, 1, 1)))
         with self.assertRaises(ValueError):
             self.preview(withdraw=True)
-        with patch.object(calendar17, "_fetch", side_effect=[INDEX, ARTICLE]):
-            self.assertIn("一致", calendar17.update(self.home))
-        calendar17.load(self.home)
+        with patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]):
+            self.assertIn("一致", calendar_updates.update(self.home))
+        calendar_updates.load(self.home)
         self.assertTrue(trading.verified(date(2026, 1, 2)))
         self.assertFalse(trading.verified(date(2027, 1, 1)))
         self.assertFalse(trading.is_session(date(2027, 1, 1)))
         self.path.write_text("invalid")
-        calendar17.load(self.home)
+        calendar_updates.load(self.home)
         self.assertTrue(trading.is_session(date(2027, 1, 1)))
         self.assertFalse(trading.verified(date(2026, 1, 2)))
 
@@ -337,7 +335,7 @@ class Manual(unittest.TestCase):
             patch.object(trading, "_RANGES", {k: v for k, v in self.official.items() if k < 2027}),
             patch.object(trading, "BUILTIN_END", 2026),
         ):
-            calendar17.load(self.home)
+            calendar_updates.load(self.home)
             closed = date(2026, 2, 23)
             self.assertTrue(trading.verified(closed))
             self.assertFalse(trading.is_session(closed))
@@ -349,19 +347,19 @@ class Manual(unittest.TestCase):
     def test_editing_guarded_right_through_delivery(self):
         self.confirm(self.preview(workers=True))
         self.c.db.watch("600036", "自选")
-        observer = calendar17.Watcher(self.home)
-        cfg = dict(collector41.DEFAULT, enabled=True)
+        observer = calendar_updates.Watcher(self.home)
+        cfg = dict(collector.DEFAULT, enabled=True)
 
         def changed(*args):
-            proposal = calendar17.draft(self.home, dict(year=2026, periods=self.periods, workers=False))[1]
-            calendar17.apply_draft(self.home, proposal)
+            proposal = calendar_updates.draft(self.home, dict(year=2026, periods=self.periods, workers=False))[1]
+            calendar_updates.apply_draft(self.home, proposal)
             return []
 
         writer = MagicMock()
-        archive = collector41.Context(self.home)
+        archive = collector.Context(self.home)
         self.addCleanup(archive.db.close)
-        with patch.object(collector41, "current", return_value=cfg):
-            accepted = collector41.work(
+        with patch.object(collector, "current", return_value=cfg):
+            accepted = collector.work(
                 archive,
                 cfg,
                 "2026-01-05",
@@ -378,17 +376,17 @@ class Manual(unittest.TestCase):
         self.confirm(self.preview(workers=True))
         self.assertTrue(observer.refresh())
         config = dict(monitor_state.DEFAULT, enabled=True, codes=["600036"], background=True)
-        sentinel34.ch.write(self.home / sentinel34.CONFIG, config)
+        monitor_worker.ch.write(self.home / monitor_worker.CONFIG, config)
 
         def discard(*args):
             changed()
             return [], "test"
 
         with (
-            patch.object(sentinel34, "capture", side_effect=discard) as fetch,
-            patch.object(sentinel34, "process") as post,
+            patch.object(monitor_worker, "capture", side_effect=discard) as fetch,
+            patch.object(monitor_worker, "process") as post,
         ):
-            sentinel34.tick(
+            monitor_worker.tick(
                 self.home,
                 self.c.db.connection,
                 {},
@@ -410,12 +408,12 @@ class Manual(unittest.TestCase):
             state | {"source": "sse"},
         ):
             self.path.write_text(json.dumps(broken))
-            calendar17.load(self.home)
+            calendar_updates.load(self.home)
             self.assertFalse(trading.manual(date(2026, 1, 5)))
             self.assertFalse(trading.worker_allowed(date(2026, 1, 5)))
             self.assertFalse(trading.verified(date(2026, 1, 5)))
         self.path.write_text(json.dumps(state))
         draft = self.preview()
-        with patch.object(calendar17.os, "replace", side_effect=OSError), self.assertRaises(ValueError):
+        with patch.object(calendar_updates.os, "replace", side_effect=OSError), self.assertRaises(ValueError):
             self.confirm(draft)
         self.assertEqual(json.loads(self.path.read_bytes()), state)

@@ -9,13 +9,12 @@ from types import SimpleNamespace
 from radar.app import core
 from radar.backtest import minute as lab
 from radar.backtest import minute_engine as eng
-from radar.market import execution as execution16
-from radar.market import minute_bars as metric18
+from radar.market import execution, minute_bars
 
 A = "2026-12-07"
 B = "2026-12-08"
 C = "600036"
-PARAMS = dict(lab.DEFAULTS, code=C, period=1, costs=execution16.validate_costs(), mode="live")
+PARAMS = dict(lab.DEFAULTS, code=C, period=1, costs=execution.validate_costs(), mode="live")
 
 
 def minute(slot, price=10.0, size=100000, day=A):
@@ -88,7 +87,7 @@ class Engine(unittest.TestCase):
     def test_15min_complete_never_crosses_lunch(self):
         rows = [minute(i) for i in range(1, 241)]
         for size in [1, 5, 15]:
-            candles = metric18.chart(rows, size)
+            candles = minute_bars.chart(rows, size)
             self.assertEqual(candles[120 // size - 1]["time"], A + " 11:30:00")
             self.assertEqual(candles[120 // size]["time"], minute(120 + size)["time"])
             self.assertTrue(all(c["complete"] for c in candles))

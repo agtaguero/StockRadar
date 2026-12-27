@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from unittest.mock import Mock, patch
 
-from radar.ai import ollama as local20
+from radar.ai import ollama
 
 NAME = "qwen2.5:7b"
 ENTRY = dict(name=NAME, model=NAME, details={"format": "gguf"})
@@ -69,7 +69,7 @@ class LocalAssistant(unittest.TestCase):
         self.addCleanup(hook.stop)
 
     def explain(self, model=NAME, question=QUESTION, evidence=EVIDENCE):
-        return local20.explain(model, question, evidence, self.cancel)
+        return ollama.explain(model, question, evidence, self.cancel)
 
     def test_only_local_weights_and_exact_request(self):
         with patch.dict(
@@ -108,7 +108,7 @@ class LocalAssistant(unittest.TestCase):
             rows.append(dict(name="alias", details=ENTRY["details"], **flags))
         rows.append(dict(name="trusted/local:v1", details={"format": "safetensors"}))
         self.responses = [dict(models=rows)]
-        self.assertEqual(local20.models(self.cancel), [NAME, "trusted/local:v1"])
+        self.assertEqual(ollama.models(self.cancel), [NAME, "trusted/local:v1"])
 
     def test_chunked_response_still_checks_total_size(self):
         body = json.dumps(TAGS).encode()
@@ -116,12 +116,12 @@ class LocalAssistant(unittest.TestCase):
         raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
         raw += b"".join(f"{len(part):x}\r\n".encode() + part + b"\r\n" for part in chunks)
         self.responses = [raw + b"0\r\n\r\n"] * 2
-        self.assertEqual(local20.models(self.cancel), [NAME])
+        self.assertEqual(ollama.models(self.cancel), [NAME])
         with (
-            patch.object(local20, "_MAX_BYTES", len(body) - 2),
+            patch.object(ollama, "_MAX_BYTES", len(body) - 2),
             self.assertRaisesRegex(RuntimeError, "过大"),
         ):
-            local20.models(self.cancel)
+            ollama.models(self.cancel)
 
     def test_recheck_before_chat_rejects_alias_removed_and_embedding(self):
         for responses in (
@@ -167,12 +167,12 @@ class LocalAssistant(unittest.TestCase):
             dict(models=123),
         ):
             self.responses = [response]
-            with patch.object(local20, "_MAX_BYTES", 64), self.assertRaises(RuntimeError) as failure:
-                local20.models(self.cancel)
+            with patch.object(ollama, "_MAX_BYTES", 64), self.assertRaises(RuntimeError) as failure:
+                ollama.models(self.cancel)
             self.assertNotIn("secret", str(failure.exception))
         with patch.object(HTTPConnection, "connect", side_effect=ConnectionRefusedError()):
             with self.assertRaisesRegex(RuntimeError, "127.0.0.1"):
-                local20.models(self.cancel)
+                ollama.models(self.cancel)
 
     def test_refuses_unsafe_or_incomplete_answers(self):
         for response in (
@@ -217,8 +217,8 @@ class LocalAssistant(unittest.TestCase):
 
     def test_timeout_interrupts_slow_body_after_connection_close_header(self):
         self.responses = [b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 999\r\n\r\n{"]
-        with patch.object(local20, "_INFO_TIMEOUT", 0.1), self.assertRaisesRegex(RuntimeError, "超时"):
-            local20.models(self.cancel)
+        with patch.object(ollama, "_INFO_TIMEOUT", 0.1), self.assertRaisesRegex(RuntimeError, "超时"):
+            ollama.models(self.cancel)
         self.assertIn(b"/api/tags", self.peers[0].request)
         self.peers[0].shutdown.assert_called_once()
 

@@ -10,11 +10,8 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from radar.base import price_rules
-from radar.market import corporate_actions as rights33
-from radar.market import execution as execution16
-from radar.market import inputs as research50
-from radar.research import price_tape as tape64
-from radar.research import selection as recommend50
+from radar.market import corporate_actions, execution, inputs
+from radar.research import price_tape, selection
 from radar.research.price_tape import HALTED, PRICE
 
 BUDGET = 20_000
@@ -41,12 +38,12 @@ def _series(line, i):
         if line.state[j] != PRICE or (j > i - 20 and (j in line.events or j in line.uncertain)):
             return {}
         rows.append(dict(date=line.days[j], close=line.close[j], volume=line.volume[j]))
-    return research50.chart_data(rows, line.days[i])
+    return inputs.chart_data(rows, line.days[i])
 
 
 def signals(book, i, token):
     """Freeze the selection before reading the next opening price."""
-    tape64.check(token)
+    price_tape.check(token)
     day = book.days[i]
     if book.basis in ("local", "market") and i not in book.scopes:
         return Signal([], {"short": [], "swing": []}, 0, {"缺当日股票池": 1})
@@ -55,13 +52,13 @@ def signals(book, i, token):
     quotes = {}
     estimated = 0
     issues = Counter()
-    allowed = tape64.acceptable(book.calibration) and day > book.calibration["through"]
+    allowed = price_tape.acceptable(book.calibration) and day > book.calibration["through"]
     if i == 0:
         return Signal([], {"short": [], "swing": []}, 0, {"缺前收盘": 1})
     codes, settings, blocked = book.scopes.get(i, (book.stocks, book.cfg, book.blocked))
     for pos, c in enumerate(codes):
         if not pos % 128:
-            tape64.check(token)
+            price_tape.check(token)
         line = book.stocks[c]
         if line.state[i] == HALTED:
             issues["当日停牌"] += 1
@@ -77,7 +74,7 @@ def signals(book, i, token):
             if not allowed:
                 issues["无合格成交额校验"] += 1
                 continue
-            bar["amount"] = tape64.estimate(bar)
+            bar["amount"] = price_tape.estimate(bar)
             estimated += 1
         name = line.names[i]
         if not name:
@@ -91,7 +88,7 @@ def signals(book, i, token):
             time=day + " 15:00:00",
             source="本机确认日线",
         )
-    eligible, excluded = recommend50.universe(quotes, settings, blocked, set())
+    eligible, excluded = selection.universe(quotes, settings, blocked, set())
     # V2 ranks each stock independently, with a fixed cap and code tie-break.
     # A stock outside the top CAP of all preceding rows cannot enter a later
     # union's top CAP. Let the very same selector resolve both lists, including
@@ -99,12 +96,12 @@ def signals(book, i, token):
     symbols = list(eligible)
     picks = {"short": [], "swing": []}
     for first in range(0, len(symbols), 384):
-        tape64.check(token)
+        price_tape.check(token)
         candidates = dict.fromkeys(picks["short"] + picks["swing"] + symbols[first : first + 384])
         chunk = {c: eligible[c] for c in candidates}
         series = {c: _series(book.stocks[c], i) for c in candidates}
         # Do not supply today's reports, valuations or flows to a historical screen.
-        groups = recommend50.select(chunk, series, {}, {})
+        groups = selection.select(chunk, series, {}, {})
         picks = {k: [r["code"] for r in groups[k]["picks"]] for k in picks}
     issues.update(excluded)
     return Signal(sorted(eligible), picks, estimated, dict(issues))
@@ -139,8 +136,8 @@ def _issue(line, i):
 def _match(line, i, side, costs, **args):
     last = line.prior[i]
     action = line.events.get(i)
-    ref = rights33.reference(line.close[last], action) if action else None
-    return execution16.match(
+    ref = corporate_actions.reference(line.close[last], action) if action else None
+    return execution.match(
         line.code,
         side,
         line.days[i],
@@ -187,7 +184,7 @@ def _exit(line, due, entry, costs, first_change):
             cash += int(
                 (Decimal(str(event["cash"])) * qty * 10).to_integral_value(rounding=ROUND_HALF_UP)
             )
-            bonus = rights33.ratio(event) * qty
+            bonus = corporate_actions.ratio(event) * qty
             if bonus != int(bonus):
                 return Outcome("rights", j, "零碎股份待核", qty, buy=entry)
             if bonus:

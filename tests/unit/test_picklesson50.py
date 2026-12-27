@@ -6,21 +6,17 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import example as example50
-from radar.ai import providers as model29
-from radar.ai import selection_exercise as picklesson50
-from radar.ai import transport as transport29
+from radar.ai import audit, example, providers, selection_exercise, transport
 from radar.market import quotes as feeds
 from radar.market.store import Store
 from tests.unit.test_cloud50 import PRIVATE, Controlled
 
 
 def tape(db, *, mutate=None):
-    s, _ = example50._build()
+    s, _ = example._build()
     if mutate:
         mutate(s)
-    audit50.save(db, s)
+    audit.save(db, s)
     return s["id"]
 
 
@@ -32,9 +28,9 @@ class PickLesson(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        audit50.setup(self.db)
-        self.lesson = picklesson50.Lesson()
-        for module, name in [(feeds, "get_text"), (transport29, "chat")]:
+        audit.setup(self.db)
+        self.lesson = selection_exercise.Lesson()
+        for module, name in [(feeds, "get_text"), (transport, "chat")]:
             p = patch.object(module, name, side_effect=AssertionError("unexpected external request"))
             self.addCleanup(p.stop)
             self.addCleanup(p.start().assert_not_called)
@@ -46,10 +42,10 @@ class PickLesson(unittest.TestCase):
         self.assertEqual(set(q), {"ticket", "example", "step", "total", "skipped", "limit", "rows"})
         self.assertEqual(q["limit"], 5)
         for row in q["rows"]:
-            self.assertTrue(set(row) <= set(picklesson50.FIELDS) | {"time"})
+            self.assertTrue(set(row) <= set(selection_exercise.FIELDS) | {"time"})
             self.assertRegex(row["time"], r"^\d\d:\d\d:\d\d$")
             self.assertTrue(all(type(x) in (int, float) for k, x in row.items() if k != "time"))
-        for name in [PRIVATE, example50.A, example50.B, "教学甲", "教学乙", "2026-03", "买入", "意向"]:
+        for name in [PRIVATE, example.A, example.B, "教学甲", "教学乙", "2026-03", "买入", "意向"]:
             self.assertNotIn(name, str(q["rows"]))
 
     def test_question_reveal_archive_and_dates_after_reveal_only(self):
@@ -70,7 +66,7 @@ class PickLesson(unittest.TestCase):
             self.assertEqual([j for j, r in enumerate(a["rows"]) if r["chosen"]], [choice])
             score = a["scores"][-1]
             if not i:
-                self.assertEqual(a["rows"][choice]["code"], example50.A)
+                self.assertEqual(a["rows"][choice]["code"], example.A)
                 self.assertEqual(score["mine"]["mean"], 1.9608)
                 self.assertEqual((score["common"], score["delta"]), (1, 0))
                 self.assertIn("昨收", a["rows"][choice]["why"])
@@ -97,14 +93,14 @@ class PickLesson(unittest.TestCase):
         self.assertEqual(self.db.total_changes, changes)
 
     def test_example_never_reads_or_writes_and_strips_identifiers(self):
-        with patch.object(audit50, "read", side_effect=AssertionError("DB access")):
+        with patch.object(audit, "read", side_effect=AssertionError("DB access")):
             q = self.lesson.request(None, {"example": True})
             self.check_blind(q)
             self.assertTrue(q["example"])
             a = self.lesson.request(None, dict(ticket=q["ticket"], selected=[], skip=True))
             self.assertTrue(all(not row["code"] for row in a["rows"]))
-            self.assertNotIn(example50.A, str(a))
-            self.assertNotIn(example50.B, str(a))
+            self.assertNotIn(example.A, str(a))
+            self.assertNotIn(example.B, str(a))
             self.assertIsNone(a["scores"][0]["mine"]["mean"])
             self.assertEqual(a["comparable"], 0)
             self.assertIsNone(a["mean"])
@@ -202,7 +198,7 @@ class PickLesson(unittest.TestCase):
                 self.go(**kwargs)
         key = tape(self.db)
         for status in ("running", "paused", "ended"):
-            record = audit50.read(self.db, key)
+            record = audit.read(self.db, key)
             record["status"] = status
             self.db.execute("update experiments50 set status=?,body=?", (status, json.dumps(record)))
             if status == "ended":
@@ -234,23 +230,23 @@ class PickLesson(unittest.TestCase):
     def test_desk_detach_and_lock_remove_hidden_material(self):
         store = Store(":memory:", demo=True)
         self.addCleanup(store.close)
-        audit50.setup(store.connection)
-        model29.setup(store.connection)
+        audit.setup(store.connection)
+        providers.setup(store.connection)
         fake = SimpleNamespace(db=store, mode="demo", config={})
         b = Controlled(fake)
         b.d.auth = object()
-        a = b.d.request(picklesson50.OP, dict(example=True))
+        a = b.d.request(selection_exercise.OP, dict(example=True))
         self.assertTrue(b.d.auth)
         b.sensitive = True
         with self.assertRaisesRegex(ValueError, "解锁"):
-            b.d.request(picklesson50.OP, dict(ticket=a["ticket"], skip=True, selected=[]))
+            b.d.request(selection_exercise.OP, dict(ticket=a["ticket"], skip=True, selected=[]))
         self.assertFalse(b.d.lesson.rounds)
         b.sensitive = False
-        q = b.d.request(picklesson50.OP, dict(example=True))
+        q = b.d.request(selection_exercise.OP, dict(example=True))
         b.d.detach()
         self.assertFalse(b.d.lesson.rounds)
         self.assertFalse(b.d.lesson.ticket)
         b.d.attach()
         self.assertTrue(b.batches[-1]["cloudReset50"])
         with self.assertRaises(ValueError):
-            b.d.request(picklesson50.OP, dict(ticket=q["ticket"], skip=True, selected=[]))
+            b.d.request(selection_exercise.OP, dict(ticket=q["ticket"], skip=True, selected=[]))

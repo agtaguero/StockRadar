@@ -6,18 +6,16 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from radar.app import close_screen, dashboard, library_actions, library_setup
-from radar.base import database as sql41
+from radar.base import database
 from radar.base import sessions as trading
 from radar.base.preferences import DEFAULTS
 from radar.base.symbols import INDICES
 from radar.base.timing import confirmed, fresh, now
-from radar.market import calendar_updates as calendar17
-from radar.market import daily_csv, demo
+from radar.market import calendar_updates, daily_csv, demo
 from radar.market.quote_cache import QuoteCache
 from radar.market.store import Store
 from radar.strategy import classic as strategy
-from radar.strategy import classic_archive as archive
-from radar.strategy import multi_strategy as multi15
+from radar.strategy import classic_archive, multi_strategy
 from radar.strategy.signal_lifecycle import Lifecycle
 
 
@@ -25,11 +23,11 @@ class Core(QuoteCache):
     def __init__(self, home):
 
         self.home = Path(home)
-        if sql41.protected(self.home) and not sql41.active():
+        if database.protected(self.home) and not database.active():
             raise ValueError("资料已加密，请先解锁")
         self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
 
-        calendar17.load(self.home)
+        calendar_updates.load(self.home)
         self.pref = self.home / "mode"
         self.db = None
         self.switch(self.pref.read_text().strip() if self.pref.exists() else "demo")
@@ -102,7 +100,7 @@ class Core(QuoteCache):
         if mode == "demo":
             self.intra = {c: demo.intraday(c) for c in self.q}
         self.config = {**DEFAULTS, "growth": mode == "demo", **store.settings()}
-        self.weights15 = multi15.validated(self.config.pop("weights15", None))
+        self.weights15 = multi_strategy.validated(self.config.pop("weights15", None))
         self.bars_available = set(self.history)
         # A quote does not imply there are enough candles for screening.
         if not self.bars_available:
@@ -170,7 +168,7 @@ class Core(QuoteCache):
         return close_screen.publish(self, summary, codes, universe=universe, blocked=blocked, clock=now)
 
     def last_report(self):
-        return self.db.read(archive.last_report)
+        return self.db.read(classic_archive.last_report)
 
     def import_daily(self, path):
         if self.mode != "live":

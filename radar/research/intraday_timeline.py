@@ -5,12 +5,8 @@ from functools import partial
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import feed_policy as sources17
-from radar.market import intraday as minute18
-from radar.market import minute_bars as metric18
-from radar.market import snapshots as market50
-from radar.research import company_profile as dossier50
+from radar.market import demo, feed_policy, intraday, minute_bars, snapshots
+from radar.research import company_profile
 
 JOB = "timeline50"
 CACHE = 8
@@ -22,7 +18,7 @@ def shape(code, packet, t, simulated=False):
     source = packet["source"]
     if (
         packet["code"] != code
-        or not market50.stock(code)
+        or not snapshots.stock(code)
         or packet["mode"] != ("demo" if simulated else "live")
         or (source != demo.SOURCE if simulated else source not in ("新浪财经", "东方财富"))
         or not isinstance(rows, list)
@@ -30,17 +26,17 @@ def shape(code, packet, t, simulated=False):
     ):
         raise ValueError("请检查分时证券和来源")
     # Only accept the same complete, ordered observations as the minute service.
-    normal = minute18._normalize([dict(r, day=r["time"]) for r in rows], t)
+    normal = intraday._normalize([dict(r, day=r["time"]) for r in rows], t)
     if packet["time"] != normal[-1]["time"] or [r["time"] for r in normal] != [r["time"] for r in rows]:
         raise ValueError("分时跨日、时间无效或含有未来数据")
-    missing, auction = metric18.coverage(r["time"] for r in normal)
-    slots = metric18.slot(normal[-1]["time"])
+    missing, auction = minute_bars.coverage(r["time"] for r in normal)
+    slots = minute_bars.slot(normal[-1]["time"])
     gaps = [s for s in missing if s <= slots]
     # Only show the actual volume-weighted price while all turnover and volume is verifiable.
     turnover, total = 0.0, 0
     points = []
     for r in normal:
-        slot = metric18.slot(r["time"])
+        slot = minute_bars.slot(r["time"])
         amount, vol = r["amount"], r["volume"]
         if turnover is not None:
             if (
@@ -63,25 +59,25 @@ def shape(code, packet, t, simulated=False):
         points=points,
         auction=auction,
         gaps=len(gaps),
-        observed=market50.stamp(t),
+        observed=snapshots.stamp(t),
     )
 
 
 def download(code, token, post):
-    market50.check(token)
-    raw = minute18.fetch(code, {}, [], "live", timing.now())
-    market50.check(token)
+    snapshots.check(token)
+    raw = intraday.fetch(code, {}, [], "live", timing.now())
+    snapshots.check(token)
     return shape(code, raw, timing.now())
 
 
 def describe(data, q, t, simulated):
     """Identify old sessions and reference conflicts without altering any prices."""
     latest = data["time"]
-    if latest > market50.stamp(t):
+    if latest > snapshots.stamp(t):
         raise ValueError("本机时钟早于上次分时数据，请核对时间")
     row = data["points"][-1]
     last = dict(time=latest, volume=row[6])
-    quality = timing.DEMO if simulated else minute18._quality(last, t)
+    quality = timing.DEMO if simulated else intraday._quality(last, t)
     prev = data.get("prev")
     note = ""
     try:
@@ -89,7 +85,7 @@ def describe(data, q, t, simulated):
         same_day = (
             stamp.tzinfo is None
             and stamp <= t
-            and market50.stamp(stamp) == q["time"]
+            and snapshots.stamp(stamp) == q["time"]
             and q["time"][:10] == latest[:10]
         )
     except (KeyError, TypeError, ValueError):
@@ -99,8 +95,8 @@ def describe(data, q, t, simulated):
         and q.get("code") == data["code"]
         and not q.get("adjusted")
         and not q.get("priceConflict")
-        and q.get("source") in ((demo.SOURCE,) if simulated else sources17.NAMES)
-        and market50.valid(q)
+        and q.get("source") in ((demo.SOURCE,) if simulated else feed_policy.NAMES)
+        and snapshots.valid(q)
         and price_rules.price_fen(q["prev"])
     ):
         if prev and price_rules.price_fen(prev) != price_rules.price_fen(q["prev"]):
@@ -157,7 +153,7 @@ class Timeline:
             return
         data = self.cache.get(c)
         if data and not manual and data["time"][:10] == str(t.date()):
-            if data["time"][11:16] in ("15:00", "11:30") and data["time"][:13] == market50.stamp(t)[:13]:
+            if data["time"][11:16] in ("15:00", "11:30") and data["time"][:13] == snapshots.stamp(t)[:13]:
                 return
         self.started[c] = t
         self.issue.pop(c, None)
@@ -167,9 +163,9 @@ class Timeline:
     def _series(self, p, t, simulated):
         c = p["code"]
         q = self.desk.quote(c)
-        if not simulated and dossier50.price_conflict(self.desk.db, c, q.get("time")):
+        if not simulated and company_profile.price_conflict(self.desk.db, c, q.get("time")):
             q = {}
-        if p["time"] > market50.stamp(t):
+        if p["time"] > snapshots.stamp(t):
             return None, "本机时钟早于上次分时数据，请核对时间"
         return describe(p, q, t, simulated), ""
 
@@ -195,14 +191,14 @@ class Timeline:
     def request(self, x):
         c = x.get("code")
         action = x.get("action", "view")
-        if not market50.stock(c) or action not in ("view", "show", "refresh", "stop"):
+        if not snapshots.stock(c) or action not in ("view", "show", "refresh", "stop"):
             raise ValueError("请选择当前股票及分时操作")
         demo_mode = self.desk.simulated
         t = datetime.fromisoformat(demo.AS_OF) if demo_mode else timing.now()
         if demo_mode:
             if c not in self.desk.b.core.q:
                 raise ValueError("示例库没有这只股票")
-            p = shape(c, minute18.fetch(c, {}, [], "demo", t), t, True)
+            p = shape(c, intraday.fetch(c, {}, [], "demo", t), t, True)
         else:
             if not self.desk.attached or self.active != c or self.desk.visible()[1] != c:
                 raise ValueError("分时已切换，请重新打开")
@@ -237,7 +233,7 @@ class Timeline:
         previous = self.cache.get(c, {})
         if event == "error":
             self.issue[c] = "未取得有效分时，请核对网络和分钟行情源"
-        elif data.get("code") != c or data["time"] > market50.stamp(timing.now()):
+        elif data.get("code") != c or data["time"] > snapshots.stamp(timing.now()):
             self.issue[c] = "证券或时间不符，未采纳本次分时"
         elif previous.get("time", "") > data["time"]:
             self.issue[c] = "本次分时较旧，保留已有记录"

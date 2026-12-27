@@ -8,21 +8,17 @@ from unittest.mock import patch
 from radar.app import core
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import corporate_actions as rights33
-from radar.market import reference_adjustments as rights42
-from radar.market import store
-from radar.portfolio import account as account37
-from radar.portfolio import broker_statements as broker37
-from radar.portfolio import risk as risk19
-from radar.research import forward_tracking as forward36
+from radar.market import corporate_actions, reference_adjustments, store
+from radar.portfolio import account as portfolio_account
+from radar.portfolio import broker_statements, risk
+from radar.research import forward_tracking
 from radar.strategy import forward_records
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import collector, monitor_worker
 
 C = "600036"
 PEER = "000001"
 T = datetime(2026, 11, 2, 15, 5)
-D = forward36.sessions("2026-11-02")
+D = forward_tracking.sessions("2026-11-02")
 
 
 def tick(day, price, stamp="10:00:00", **kw):
@@ -69,7 +65,7 @@ class Cases(unittest.TestCase):
             code=code, notice=D[0], register=D[1], ex=D[2], listed=D[3], bonus=10, source="合成测试"
         )
         with patch.object(timing, "now", return_value=at):
-            rights33.request(self.c, "saveRights33", {**body, **kw})
+            corporate_actions.request(self.c, "saveRights33", {**body, **kw})
 
     def test_same_second_repair_survives_weekend_and_restart(self):
         q = tick("2026-12-11", 10, "15:00:00")
@@ -92,7 +88,7 @@ class Cases(unittest.TestCase):
             for _ in range(2):
                 self.assertFalse(self.c.accept([other]))
             book = {}
-            sentinel34.process(self.db, book, [other], "", {}, datetime.fromisoformat(q["time"]))
+            monitor_worker.process(self.db, book, [other], "", {}, datetime.fromisoformat(q["time"]))
             self.assertEqual(book["quotes"][C]["price"], 10)
         self.assertEqual(self.db.execute("SELECT count(*) FROM conflicts42").fetchone()[0], 1)
         self.assertFalse(self.c.db.snapshot()["alerts"])
@@ -100,7 +96,7 @@ class Cases(unittest.TestCase):
     def test_worker_repairs_invalid_without_backdating(self):
         q = tick(D[0], 10)
         self.c.accept([dict(q, volume=0)])
-        sentinel34.process(self.db, {}, [q], "", {}, datetime.fromisoformat(q["time"]))
+        monitor_worker.process(self.db, {}, [q], "", {}, datetime.fromisoformat(q["time"]))
         self.c.accept([dict(q, volume=0)])
         self.assertEqual(self.c.q[C]["volume"], 100000)
         self.assertFalse(store.advances(dict(q, volume=0), q))
@@ -138,7 +134,7 @@ class Cases(unittest.TestCase):
                 self.db,
                 patch.object(timing, "now", return_value=datetime.fromisoformat(day + " 10:00:00")),
             ):
-                account = risk19.Account(self.c, 0, self.db)
+                account = risk.Account(self.c, 0, self.db)
                 account._manual()
                 self.assertEqual(account.positions[C]["peak"], expected)
 
@@ -152,22 +148,22 @@ class Cases(unittest.TestCase):
             with patch.object(timing, "now", return_value=datetime.fromisoformat(D[5] + " 18:00:00")):
                 self.c.save_bars(code, [bar(d, 10 if d < D[2] else 5) for d in D[:6]])
         with patch.object(timing, "now", return_value=datetime.fromisoformat(D[5] + " 19:00:00")):
-            result = forward36.compute(self.c.home / "live.sqlite3", forward36.options({}, "live"))
+            result = forward_tracking.compute(self.c.home / "live.sqlite3", forward_tracking.options({}, "live"))
         h = result["rows"][0]["horizons"]["5"]
         self.assertEqual((h["peerN"], h["sector"], h["sectorAlpha"]), (1, 0, h["net"]))
         self.assertGreater(h["net"], -1)
 
     def test_missing_peer_and_unknown_split_do_not_enter_basket(self):
         series = {day: bar(day, 10 if day < D[2] else 5) for day in D[:4]}
-        self.assertIsNone(rights42.peer_return(C, series, D, 3, {}, set()))
+        self.assertIsNone(reference_adjustments.peer_return(C, series, D, 3, {}, set()))
         series[D[2]] = bar(D[2], 10)
         del series[D[2]]
-        self.assertIsNone(rights42.peer_return(C, series, D, 3, {}, set()))
+        self.assertIsNone(reference_adjustments.peer_return(C, series, D, 3, {}, set()))
 
     def test_cash_dividend_and_buy_on_ex_day(self):
         series = {day: bar(day, 10 if day < D[2] else 9.8) for day in D[:4]}
         a = dict(cash=2, transfer=0, bonus=0)
-        self.assertEqual(rights42.peer_return(C, series, D, 3, {D[1]: a, D[2]: a}, set()), 0)
+        self.assertEqual(reference_adjustments.peer_return(C, series, D, 3, {D[1]: a, D[2]: a}, set()), 0)
 
     def test_short_numbers_and_plans(self):
         plans = [dict(code=C, locked=D[0] + " 09:00:00", ended="")]
@@ -179,17 +175,17 @@ class Cases(unittest.TestCase):
             ("093001", "09:30:01"),
             ("9:31", "09:31:00"),
         ]:
-            row = broker37.normalize(
+            row = broker_statements.normalize(
                 dict(code=C, side="buy", date=D[0], time=tm, price=10, qty=100, fee=5), T
             )
             self.assertEqual(row["time"], want)
-            self.assertIsNotNone(account37._link(row, plans))
+            self.assertIsNotNone(portfolio_account._link(row, plans))
         for tm in ("9360", "2459", "09", "081288"):
             with self.assertRaises(ValueError):
-                broker37.when(dict(date=D[0], time=tm))
+                broker_statements.when(dict(date=D[0], time=tm))
 
     def test_unverified_year_inhibits_both_jobs(self):
         t = datetime(2028, 1, 3, 10)
-        self.assertFalse(sentinel34.interval(t, 5, 0))
-        self.assertFalse(collector41.target(collector41.DEFAULT, t.replace(hour=17)))
+        self.assertFalse(monitor_worker.interval(t, 5, 0))
+        self.assertFalse(collector.target(collector.DEFAULT, t.replace(hour=17)))
         self.assertIn("2028", trading.describe(date(2027, 12, 13))["notice"])

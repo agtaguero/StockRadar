@@ -12,7 +12,7 @@ from radar.base import timing
 from radar.base.preferences import POOLS
 from radar.base.symbols import STOCK
 from radar.market import store
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import workspace
 
 COLUMNS = {
     "code": {"股票代码", "证券代码", "代码", "股票编号", "证券编号", "code", "symbol"},
@@ -250,7 +250,7 @@ class Batch:
             if ticket[3] != _digest(data):
                 raise ValueError(_REVIEW)
             t = timing.now()
-            stamp = cockpit35.day_of(c, t) + " " + str(t.time())[:8]
+            stamp = workspace.day_of(c, t) + " " + str(t.time())[:8]
             added = _save(db, data, x.get("selected"), x.get("verified", []), stamp)
         if data["kind"] == "watch":
             c.revision15 += 1

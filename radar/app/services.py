@@ -7,16 +7,14 @@ from datetime import date, timedelta
 from radar.app import routes, workspace_jobs
 from radar.app.backtest_service import Service
 from radar.backtest.screening_service import Workbench
-from radar.base import error_log as errorlog
+from radar.base import error_log
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES
 from radar.base.timing import now
 from radar.market import bar_quality as quality
-from radar.market import feed_health, maintenance
-from radar.market import overview as panorama
-from radar.market import sector_rotation as sectors
-from radar.strategy import classic_archive as archive
+from radar.market import feed_health, maintenance, overview, sector_rotation
+from radar.strategy import classic_archive
 from radar.workers import collector, monitor_worker
 
 
@@ -36,7 +34,7 @@ class DesktopServices:
         self.wake = ""
 
     def record_error(self, detail):
-        errorlog.record(sys.exc_info()[1])
+        error_log.record(sys.exc_info()[1])
         text = str(detail)[:320]
         repeated = bool(self.faults and self.faults[0]["detail"] == text)
         if repeated:
@@ -104,7 +102,7 @@ class DesktopServices:
         return handle(self, op, x)
 
     def _archive(self, op, x):
-        return self.bridge.core.db.read(archive.query, x)
+        return self.bridge.core.db.read(classic_archive.query, x)
 
     def _start_login(self, op, x):
         if type(x.get("enabled")) is not bool:
@@ -182,7 +180,7 @@ class DesktopServices:
             for q in sorted(
                 sample,
                 key=lambda q: (
-                    bool(sectors.classify(q["code"], q["name"], q.get("sector"))[0]),
+                    bool(sector_rotation.classify(q["code"], q["name"], q.get("sector"))[0]),
                     -(q.get("amount") or 0),
                 ),
             )
@@ -194,10 +192,10 @@ class DesktopServices:
 
         def work(token, post, commit):
             if x.get("all"):
-                market = sectors.fetch_all(day, codes, token, lambda value: post("progress", value))
+                market = sector_rotation.fetch_all(day, codes, token, lambda value: post("progress", value))
             else:
-                market = sectors.fetch_flows(day, codes)
-            _, rotation = panorama.compute(path, sample, day, token, lambda s: None, market)
+                market = sector_rotation.fetch_flows(day, codes)
+            _, rotation = overview.compute(path, sample, day, token, lambda s: None, market)
             return dict(market=market, sector=rotation)
 
         return work, None
@@ -212,7 +210,7 @@ class DesktopServices:
         self._check_analysis_idle()
 
         def work(token, post, commit):
-            return panorama.analyze(path, quotes, mode, token, lambda s: post("progress", s), wide=wide)
+            return overview.analyze(path, quotes, mode, token, lambda s: post("progress", s), wide=wide)
 
         return work, "panoramaWide" if wide else None
 
@@ -270,7 +268,7 @@ class DesktopServices:
             try:
                 result = work(token, post, commit)
             except Exception as exc:
-                errorlog.record(exc)
+                error_log.record(exc)
                 result = dict(error=str(exc) or "任务失败，请稍后再试")
             post("finished", result)
 

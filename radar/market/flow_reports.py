@@ -10,9 +10,8 @@ from urllib.request import Request, urlopen
 
 from radar.base import quote_fields, timing
 from radar.base import sessions as trading
-from radar.market import quote_decoders
+from radar.market import quote_decoders, statements
 from radar.market import quotes as feeds
-from radar.market import statements as statements28
 
 BOARDS = ("BK0420", "BK0428", "BK0438", "BK0475", "BK0478", "BK0737")
 NAMES = dict(
@@ -82,7 +81,7 @@ def record(kind, code, name, day, values, source, reason="", *, notice=None):
     if kind == "shares" and numbers["nav"] > 1e5:
         raise ValueError("请检查净值单位")
     if notice:
-        disclosed, exact = statements28.disclosure(notice)
+        disclosed, exact = statements.disclosure(notice)
         if disclosed < day or (exact or disclosed) > timing.now().isoformat(" "):
             raise ValueError("请检查披露时间与统计日期")
         numbers.update(notice=disclosed, noticeAt=exact)
@@ -197,7 +196,7 @@ def _reports(kind, code, day):
                 [item[f] for f in fields],
                 "东方财富数据中心",
                 item.get("EXPLANATION", ""),
-                notice=statements28.announcement(item),
+                notice=statements.announcement(item),
             )
         )
     return rows

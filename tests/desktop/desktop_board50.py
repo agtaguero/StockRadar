@@ -4,12 +4,10 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar.app import core, desktop_window, web_bridge
-from radar.app import market_desk as work50
+from radar.app import core, desktop_window, market_desk, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import at, directory, frame, quote
 
@@ -23,7 +21,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
     finally:
         c.db.close()
 
@@ -41,7 +39,7 @@ def event(page, level, message, *args):
     if message != "cycle50":
         return original(page, level, message, *args)
     CLOCK += timedelta(minutes=5)
-    BRIDGE[0].plus.desks[work50].poll(CLOCK)
+    BRIDGE[0].plus.desks[market_desk].poll(CLOCK)
 
 
 def fetch(catalog, token, progress):
@@ -49,7 +47,7 @@ def fetch(catalog, token, progress):
     if len(TOKENS) > 2:
         progress("定时核对中")
         token.wait(15)
-        market50.check(token)
+        snapshots.check(token)
     data = frame(CLOCK)
     if len(TOKENS) == 2:
         data["quotes"]["000002"]["amount"] += 1000
@@ -66,8 +64,8 @@ with ExitStack() as stack:
             feeds, "fetch_quotes", side_effect=lambda codes, **_: [quote(CLOCK, c) for c in codes]
         )
     )
-    stack.enter_context(patch.object(market50, "discover", side_effect=lambda *_: directory(CLOCK)))
-    stack.enter_context(patch.object(market50, "fetch", side_effect=fetch))
+    stack.enter_context(patch.object(snapshots, "discover", side_effect=lambda *_: directory(CLOCK)))
+    stack.enter_context(patch.object(snapshots, "fetch", side_effect=fetch))
     stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
     run(
         "board50",

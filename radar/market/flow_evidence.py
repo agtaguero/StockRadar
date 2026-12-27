@@ -7,10 +7,8 @@ from datetime import datetime, timedelta, timezone
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import flow_reports as flowfeeds28
-from radar.market import quote_decoders
+from radar.market import flow_reports, quote_decoders, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 
 _CHINA = timezone(timedelta(hours=8))
 FIELDS = "f12,f13,f14,f2,f6,f62,f66,f72,f124,f297"
@@ -41,7 +39,7 @@ def _parse(raw, wanted, day, now):
     for row in raw:
         try:
             c = row["f12"]
-            if c not in wanted or duplicates[c] != 1 or not market50.stock(c):
+            if c not in wanted or duplicates[c] != 1 or not snapshots.stock(c):
                 continue
             if (
                 type(row["f13"]) is not int
@@ -72,7 +70,7 @@ def _parse(raw, wanted, day, now):
                 or not timing.confirmed(q, now, today=False)
             ):
                 continue
-            r = flowfeeds28.record(
+            r = flow_reports.record(
                 "stock", c, row["f14"], day, [row["f62"], row["f72"], row["f66"]], "东方财富"
             )
             if not _consistent(r) or any(abs(r[k]) > amount * 1.001 for k in ("main", "big", "super")):
@@ -105,9 +103,9 @@ class Closing(dict):
 
 
 def closing(groups, quotes, flows, day, token, progress):
-    market50.check(token)
+    snapshots.check(token)
     wanted = {
-        c: quotes[c] for c in candidates(groups) if c in quotes and market50.stock(c) and c not in flows
+        c: quotes[c] for c in candidates(groups) if c in quotes and snapshots.stock(c) and c not in flows
     }
     if not wanted:
         return {}
@@ -115,19 +113,19 @@ def closing(groups, quotes, flows, day, token, progress):
     progress(f"核对 {len(codes)} 只候选的收盘资金")
     try:
         raw = _batch(codes)
-        market50.check(token)
+        snapshots.check(token)
         now = timing.now()
-        if day != market50.asof(now):
+        if day != snapshots.asof(now):
             return Closing(gap="day")
         rows = _parse(raw, {c: wanted[c] for c in codes}, day, now)
         return Closing(rows, gap="unconfirmed" if len(rows) < len(codes) else "")
     except feeds.FeedError as exc:
-        market50.check(token)
+        snapshots.check(token)
         # Never persist error messages, request URLs or other untrusted strings.
         match = re.search(r"\bHTTP ([45]\d\d)\b", str(exc), flags=re.ASCII)
         return Closing(gap="http" + match[1] if match else "network")
     except quote_decoders.PARSE_ERRORS:
-        market50.check(token)
+        snapshots.check(token)
         return Closing(gap="format")
 
 
@@ -154,12 +152,12 @@ def previous(codes, day, token, post):
     for i, c in enumerate(codes[:MAX_PUBLIC]):
         if token.is_set() or (i and token.wait(1.25)):
             return
-        if not market50.stock(c):
+        if not snapshots.stock(c):
             continue
         try:
-            rows = flowfeeds28._series("stock", c)
+            rows = flow_reports._series("stock", c)
             selected = [r for r in rows if r.get("code") == c and r.get("day") == day]
-            market50.check(token)
+            snapshots.check(token)
             if len(selected) == 1 and evidence(selected[0], c, day):
                 post("fund", (c, selected[0]))
                 missed = 0

@@ -4,23 +4,19 @@ import secrets
 import time
 from collections import deque
 
-from radar.ai import agent as agent662
-from radar.ai import cloud_jobs
-from radar.ai import historical_trials as experiment55
-from radar.ai import model_comparison as contest56
-from radar.ai import session_controller as cloud50
-from radar.ai import training_desk as study59
-from radar.app import exchange as exchange60
-from radar.app import market_desk as work50
-from radar.app import merge as merge60
-from radar.app import research_desk as research52
-from radar.app import workspace_jobs
-from radar.base import database as sql41
-from radar.base import timing
-from radar.portfolio import workspace as cockpit35
-from radar.research import close_schedule as closeplan50
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.ai import (
+    agent,
+    cloud_jobs,
+    historical_trials,
+    model_comparison,
+    session_controller,
+    training_desk,
+)
+from radar.app import exchange, market_desk, merge, research_desk, workspace_jobs
+from radar.base import database, timing
+from radar.portfolio import workspace
+from radar.research import close_schedule
+from radar.workers import collector, monitor_worker
 
 OPERATIONS = {
     "runtime60",
@@ -78,7 +74,7 @@ TITLES = {
     "minutes18": ("盘中异动", "minute18"),
     "study22": ("信号检验", "study22"),
     "research52": ("策略研究", "factor53"),
-    agent662.JOB: ("助手 · 自主研究", ""),
+    agent.JOB: ("助手 · 自主研究", ""),
     "planLogin662": ("ChatGPT 登录", "model29"),
     "planCheck662": ("检查 ChatGPT 登录网络", "model29"),
     "planModels662": ("刷新订阅模型", "model29"),
@@ -104,12 +100,12 @@ RESEARCH = {
 STOP = (
     {"sweep", "history17", "research52", "refresh30", "audit64", workspace_jobs.DETAIL, workspace_jobs.TRACK}
     | workspace_jobs.BULK
-    | experiment55.JOBS
-    | contest56.JOBS
-    | study59.JOBS
-    | agent662.JOBS
+    | historical_trials.JOBS
+    | model_comparison.JOBS
+    | training_desk.JOBS
+    | agent.JOBS
 )
-PAUSE = {experiment55.JOB, contest56.JOB, agent662.JOB}
+PAUSE = {historical_trials.JOB, model_comparison.JOB, agent.JOB}
 
 
 def timestamp():
@@ -221,15 +217,15 @@ class Desk:
         for name, v in b.jobs.items60.items():
             desc = TITLES.get(name, ("后台计算", ""))
             if name == "research52":
-                desc = RESEARCH.get(b.plus.desks[research52].active, desc)
+                desc = RESEARCH.get(b.plus.desks[research_desk].active, desc)
             v["info"] = desc
             stop = b.jobs[name].is_set()
             paused = False
             if name in PAUSE:
                 module = {
-                    contest56.JOB: contest56,
-                    experiment55.JOB: experiment55,
-                    agent662.JOB: agent662,
+                    model_comparison.JOB: model_comparison,
+                    historical_trials.JOB: historical_trials,
+                    agent.JOB: agent,
                 }[name]
                 paused = b.plus.desks[module].paused.is_set()
             rows.append(
@@ -253,9 +249,9 @@ class Desk:
         c = b.core
         store = c.db
         planes = b.plus.desks
-        cloud = planes[cloud50]
-        work = planes[work50]
-        plan = closeplan50.badge(work.plan, work.cfg, timing.now()) if c.mode == "live" else {}
+        cloud = planes[session_controller]
+        work = planes[market_desk]
+        plan = close_schedule.badge(work.plan, work.cfg, timing.now()) if c.mode == "live" else {}
         row = (
             store.one("SELECT id,status FROM simulations47 ORDER BY id DESC LIMIT 1")
             if c.mode == "live"
@@ -284,10 +280,10 @@ class Desk:
             tray=c.config["tray"],
             backup=c.config["dailyBackup"],
             lastBackup=b.services.backup_day,
-            protected=sql41.active(),
-            independent=dict(collector=collector41.running(c.home), monitor=sentinel34.running(c.home)),
-            inventory=store.read(exchange60.inventory),
-            labels=exchange60.LABELS,
+            protected=database.active(),
+            independent=dict(collector=collector.running(c.home), monitor=monitor_worker.running(c.home)),
+            inventory=store.read(exchange.inventory),
+            labels=exchange.LABELS,
         )
 
     def _control(self, op, x):
@@ -297,24 +293,24 @@ class Desk:
         if op == "pauseTask60":
             if name not in PAUSE or type(x.get("paused")) is not bool:
                 raise ValueError("这项任务不支持暂停")
-            if name == agent662.JOB:
-                b.plus.desks[agent662].control("pause" if x["paused"] else "resume")
+            if name == agent.JOB:
+                b.plus.desks[agent].control("pause" if x["paused"] else "resume")
             else:
                 b.plus.request(
-                    "pause55" if name == experiment55.JOB else "pause56", dict(paused=x["paused"])
+                    "pause55" if name == historical_trials.JOB else "pause56", dict(paused=x["paused"])
                 )
         elif name not in STOP or x.get("confirm") is not True:
             raise ValueError("请确认停止当前任务")
-        elif name == agent662.JOB:
-            b.plus.desks[agent662].control("stop")
-        elif name in experiment55.JOBS:
+        elif name == agent.JOB:
+            b.plus.desks[agent].control("stop")
+        elif name in historical_trials.JOBS:
             b.plus.request("stop55", {})
-        elif name in contest56.JOBS:
+        elif name in model_comparison.JOBS:
             b.plus.request("stop56", {})
-        elif name in study59.JOBS:
+        elif name in training_desk.JOBS:
             b.plus.request("stop59", dict(job=name))
         elif name == "research52":
-            b.plus.desks[research52].detach()
+            b.plus.desks[research_desk].detach()
         elif name == "refresh30":
             b.plus.request("stopRefresh30", {})
         elif name == "audit64":
@@ -334,8 +330,8 @@ class Desk:
         c = b.core
         if op == "exchangePage60":
             if not self.preview:
-                raise ValueError(merge60.EXPIRED)
-            hidden = c.db.read(cockpit35.preferences).get("hideBalance", False)
+                raise ValueError(merge.EXPIRED)
+            hidden = c.db.read(workspace.preferences).get("hideBalance", False)
             return self.preview.page(c.mode, x, hide=hidden)
         if op == "discard60":
             if self.preview and self.preview.token == x.get("token"):
@@ -360,7 +356,7 @@ class Desk:
                 raise ValueError("请选择运行中的模拟账户并确认")
             is_cloud = x["source"] == "cloud"
             if is_cloud:
-                cloud = b.plus.desks[cloud50]
+                cloud = b.plus.desks[session_controller]
                 if not cloud.auth or cloud.active != x["id"]:
                     raise ValueError("本轮授权已结束")
             else:

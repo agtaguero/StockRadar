@@ -11,14 +11,12 @@ from unittest.mock import patch
 from radar.app import core
 from radar.app import migration_archive as p
 from radar.app import vault as v
-from radar.backtest import historical_universe as replay32
-from radar.backtest import historical_universe_engine as sim32
+from radar.backtest import historical_universe, historical_universe_engine
 from radar.base import channels as ch
 from radar.base import database as driver
 from radar.market import backup_media
 from radar.market import maintenance as m
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import collector, monitor_worker
 from tests.support.file_permissions45 import assert_private, symbolic
 
 PASS = "testing-密码-012"
@@ -120,14 +118,14 @@ class Vault(unittest.TestCase):
 
     def test_rollback_between_replacements(self):
         original = self.db.read_bytes()
-        replace = v.host45.replace
+        replace = v.host.replace
 
         def fault(a, b):
             if str(a).endswith(".new") and Path(b) == self.db:
                 raise OSError("interrupted")
             return replace(a, b)
 
-        with patch.object(v.host45, "replace", side_effect=fault), self.assertRaises(OSError):
+        with patch.object(v.host, "replace", side_effect=fault), self.assertRaises(OSError):
             v.transition(self.home, PASS, enable=True)
         self.assertFalse(driver.active())
         self.assertEqual(original, self.db.read_bytes())
@@ -145,7 +143,7 @@ class Vault(unittest.TestCase):
                     raise InterruptedError("offline")
                 return actual(home)
 
-            replace = v.host45.replace
+            replace = v.host.replace
 
             def fault(src, dst):
                 if dst == self.box and not after:
@@ -154,7 +152,7 @@ class Vault(unittest.TestCase):
 
             with (
                 patch.object(v, "recover", side_effect=interrupted),
-                patch.object(v.host45, "replace", side_effect=fault),
+                patch.object(v.host, "replace", side_effect=fault),
                 self.assertRaises(InterruptedError),
             ):
                 v.transition(self.home, PASS, enable=True)
@@ -201,8 +199,8 @@ class Vault(unittest.TestCase):
         c = core.Core(self.home)
         try:
             c.switch("demo")
-            params = replay32.prepare(c, replay32.options(c, {})["defaults"])
-            result = sim32.compute(self.home / "demo.sqlite3", params)
+            params = historical_universe.prepare(c, historical_universe.options(c, {})["defaults"])
+            result = historical_universe_engine.compute(self.home / "demo.sqlite3", params)
             self.assertGreater(result["summary"]["matched"], 0)
             self.assertEqual(len(c.q), 52)
         finally:
@@ -274,18 +272,18 @@ class Vault(unittest.TestCase):
         self.c = core.Core(self.home)
         self.c.db.watch(C, "")
         self.c.db.close()
-        ch.write(self.home / collector41.CONFIG, dict(collector41.DEFAULT, enabled=True))
+        ch.write(self.home / collector.CONFIG, dict(collector.DEFAULT, enabled=True))
         v.transition(self.home, PASS, enable=True)
-        child = sentinel34.start(self.home, lock=collector41.LOCK, command_name="--archive")
+        child = monitor_worker.start(self.home, lock=collector.LOCK, command_name="--archive")
         try:
             limit = time.monotonic() + 8
-            while time.monotonic() < limit and not ch.read(self.home / collector41.HEART).get("beat"):
+            while time.monotonic() < limit and not ch.read(self.home / collector.HEART).get("beat"):
                 if child.poll() is not None:
                     break
                 time.sleep(0.05)
             self.assertNotIn(driver.key().hex(), repr(child.args))
-            self.assertTrue(collector41.running(self.home))
-            self.assertTrue(ch.read(self.home / collector41.HEART)["beat"])
+            self.assertTrue(collector.running(self.home))
+            self.assertTrue(ch.read(self.home / collector.HEART)["beat"])
         finally:
-            ch.write(self.home / collector41.CONFIG, collector41.DEFAULT)
+            ch.write(self.home / collector.CONFIG, collector.DEFAULT)
             self.assertEqual(child.wait(timeout=6), 0)

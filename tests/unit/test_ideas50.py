@@ -5,10 +5,8 @@ import unittest
 from datetime import datetime, timedelta
 
 from radar.base import timing
-from radar.portfolio import blind_replay as replay23
-from radar.portfolio import exercise as practice50
-from radar.research import close_review as daily50
-from radar.research import published_ideas as ideas50
+from radar.portfolio import blind_replay, exercise
+from radar.research import close_review, published_ideas
 from tests.unit import test_daily50 as fixtures
 from tests.unit.test_daily50 import P, S, quote
 from tests.unit.test_practice50 import DAYS, raw
@@ -36,7 +34,7 @@ class Tape(unittest.TestCase):
             created=at or day + " 15:06:30",
             method=version,
         )
-        daily50.record(self.db, report, {})
+        close_review.record(self.db, report, {})
 
     def page(self, **extra):
         return self.d.request("ideaTape50", dict(REF, **extra))
@@ -76,7 +74,7 @@ class Tape(unittest.TestCase):
         ref = dict(REF, kind="swing")
 
         def read(ref=ref, at=T):
-            return ideas50.reminder(self.d, ref, S, at)
+            return published_ideas.reminder(self.d, ref, S, at)
 
         for q in [quote(S, 10.30, T), quote(S, 9.92, T)]:
             self.d.prices[S] = q
@@ -194,15 +192,15 @@ class Tape(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 self.page(**bad)
-        self.assertIn("时间异常", ideas50._publication(DAY, DAY + " 14:59:59")[1])
-        self.assertIn("时间异常", ideas50._publication(DAY, DAY + " 19:90:30")[1])
-        self.assertIn("未核验", ideas50._publication("2099-01-05", "2099-01-05 15:01:00")[1])
+        self.assertIn("时间异常", published_ideas._publication(DAY, DAY + " 14:59:59")[1])
+        self.assertIn("时间异常", published_ideas._publication(DAY, DAY + " 19:90:30")[1])
+        self.assertIn("未核验", published_ideas._publication("2099-01-05", "2099-01-05 15:01:00")[1])
         self.now = datetime.fromisoformat(DAY + " 16:00:00")
         self.assertIn("时钟", self.page()["issue"])
 
     def practice(self, **extra):
         plan = dict(origin=TRAIN, start=DAYS[60], days=5, size=2, codes=[S, P], fixed=True)
-        return replay23.request(self.core, "replayStart", dict(plan, **extra))
+        return blind_replay.request(self.core, "replayStart", dict(plan, **extra))
 
     def test_disputed_selection_and_later_price_do_not_enter_comparisons_or_practice(self):
         def contest(day):
@@ -214,9 +212,9 @@ class Tape(unittest.TestCase):
         self.publish(level=9.89)
         self.publish(DAYS[59])
         self.d.prices = {S: quote(S, 10.2, T)}
-        self.assertEqual(ideas50.reminder(self.d, REF, S, T)["value"], "9.89")
+        self.assertEqual(published_ideas.reminder(self.d, REF, S, T)["value"], "9.89")
         contest(DAY)
-        self.assertIn("issue", ideas50.reminder(self.d, REF, S, T))
+        self.assertIn("issue", published_ideas.reminder(self.d, REF, S, T))
         self.assertIn("收盘记录冲突", self.page()["issue"])
         for c in (S, P):
             self.core.save_bars(c, raw(c))
@@ -240,24 +238,24 @@ class Tape(unittest.TestCase):
         snap = json.loads(self.db.execute("SELECT snapshot FROM replay23_runs").fetchone()[0])
         self.assertEqual(snap["origin"], TRAIN)
         for i in range(5):
-            g = replay23.request(self.core, "replayOrders50", dict(id=g["id"], step=i, orders=[]))
+            g = blind_replay.request(self.core, "replayOrders50", dict(id=g["id"], step=i, orders=[]))
         self.assertEqual(g["origin"], TRAIN)
         self.assertEqual(g["start"], DAYS[60])
-        r = replay23.request(self.core, "replayBranch50", dict(id=g["id"], day=5))
+        r = blind_replay.request(self.core, "replayBranch50", dict(id=g["id"], day=5))
         self.assertNotIn("origin", r)
-        r = replay23.request(self.core, "replayOrders50", dict(id=r["id"], step=4, orders=[]))
+        r = blind_replay.request(self.core, "replayOrders50", dict(id=r["id"], step=4, orders=[]))
         self.assertEqual(r["origin"], TRAIN)
         one = self.practice(origin=dict(TRAIN, revision=2), size=1, codes=[], code=P)
         self.assertNotIn("origin", one)
-        replay23.request(self.core, "replayStep", dict(id=one["id"], step=0, action="hold"))
-        r = replay23.request(self.core, "replayFinish", dict(id=one["id"], step=1))
+        blind_replay.request(self.core, "replayStep", dict(id=one["id"], step=0, action="hold"))
+        r = blind_replay.request(self.core, "replayFinish", dict(id=one["id"], step=1))
         self.assertEqual(r["origin"], dict(TRAIN, revision=2))
         self.assertEqual(before, list(map(tuple, self.read())))
 
     def test_reject_swaps_before_network_and_disagreeing_prices_before_commit(self):
         self.publish(DAYS[59], price=10.05)
         self.publish(DAYS[59], at=DAYS[60] + " 11:00:00", version=2)
-        desk = practice50.Desk(self.b)
+        desk = exercise.Desk(self.b)
         for extra in (
             dict(start=DAYS[61]),
             dict(fixed=False),

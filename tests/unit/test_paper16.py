@@ -6,14 +6,13 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.backtest import daily_account as paper16
-from radar.market import demo
-from radar.market import execution as execution16
+from radar.backtest import daily_account
+from radar.market import demo, execution
 from radar.market.store import Store
 
 D0, D1, D2, D3, D4, D5 = (f"2025-12-{d}" for d in (11, 12, 15, 16, 17, 18))
 A, B = "000001", "600000"
-ZERO = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+ZERO = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 
 
 def bar(day, opening=10, close=None, **extra):
@@ -43,10 +42,10 @@ class PaperAccount(unittest.TestCase):
         self.store = Store(self.path)
         self.addCleanup(self.store.close)
         self.db = self.store.connection
-        paper16.setup(self.db)
+        daily_account.setup(self.db)
 
     def call(self, op="paper16", **data):
-        result = paper16.request(self.db, self.mode, op, data, today=self.now)
+        result = daily_account.request(self.db, self.mode, op, data, today=self.now)
         json.dumps(result, allow_nan=False)
         return result
 
@@ -75,7 +74,7 @@ class PaperAccount(unittest.TestCase):
         self.assertEqual(len(s["starts"]), 160)
         self.assertEqual(s["defaultStart"], "2025-10-22")
         self.assertEqual(s["accounts"], [])
-        self.assertEqual(s["defaultCosts"], execution16.DEFAULT_COSTS)
+        self.assertEqual(s["defaultCosts"], execution.DEFAULT_COSTS)
         opened = self.create()
         self.assertEqual(
             opened["symbols"],
@@ -457,26 +456,26 @@ class PaperAccount(unittest.TestCase):
         self.save(D0, D1, D2, code=B)
         self.create()
         self.order()
-        self.assertEqual(paper16.follow_codes(self.db), [])
+        self.assertEqual(daily_account.follow_codes(self.db), [])
         self.mode = "live"
         self.create()
         self.create(name="第二账户")
         self.order(account=2, code=B)
         self.order(account=3)
         self.order(account=3, code=B)
-        self.assertEqual(paper16.follow_codes(self.db), [A, B])
+        self.assertEqual(daily_account.follow_codes(self.db), [A, B])
         self.cancel(3, account=3)
-        self.assertEqual(paper16.follow_codes(self.db), [B])
+        self.assertEqual(daily_account.follow_codes(self.db), [B])
         self.cancel(4, account=3)
-        self.assertEqual(paper16.follow_codes(self.db), [B])
+        self.assertEqual(daily_account.follow_codes(self.db), [B])
         self.now = D1
         self.step(account=2)
-        self.assertEqual(paper16.follow_codes(self.db), [B])
+        self.assertEqual(daily_account.follow_codes(self.db), [B])
         self.order(account=2, code=B, side="sell")
-        self.assertEqual(paper16.follow_codes(self.db), [B])
+        self.assertEqual(daily_account.follow_codes(self.db), [B])
         self.now = D2
         self.step(account=2)
-        self.assertEqual(paper16.follow_codes(self.db), [])
+        self.assertEqual(daily_account.follow_codes(self.db), [])
 
     def test_unverified_calendar_warns_without_inventing_data(self):
         self.mode = "live"
@@ -493,7 +492,7 @@ class PaperAccount(unittest.TestCase):
         before = self.order()
         self.db.execute("BEGIN")
         self.db.execute("INSERT INTO settings VALUES ('test','true')")
-        with patch.object(paper16, "_snapshot", side_effect=sqlite3.OperationalError("disk full")):
+        with patch.object(daily_account, "_snapshot", side_effect=sqlite3.OperationalError("disk full")):
             with self.assertRaises(sqlite3.OperationalError):
                 self.step()
         self.assertTrue(self.db.in_transaction)

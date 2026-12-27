@@ -7,10 +7,9 @@ from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.base.transactions import atomic
 from radar.market.breadth import breadth as market
-from radar.portfolio import attribution as attribution20
-from radar.portfolio import event_calendar as calendar38
-from radar.portfolio import plans as plan19
-from radar.portfolio import risk as risk19
+from radar.portfolio import attribution, event_calendar
+from radar.portfolio import plans as trade_plans
+from radar.portfolio import risk as portfolio_risk
 
 OPERATIONS = {"cockpit35", "pref35", "note35"}
 PINS = ["star", "focus34", "plan19", "review20"]
@@ -210,8 +209,8 @@ def request(c, op, x):
         flag(1, "行情缺口", f"{state['stale']} 只报价过期或没有日期，已排除出市场统计。", "quality30")
     try:
         with atomic(db):
-            account = risk19.Account(c, 0, db)
-            plans = [p for p in plan19._plans(account) if p["status"] != "已结束"]
+            account = portfolio_risk.Account(c, 0, db)
+            plans = [p for p in trade_plans._plans(account) if p["status"] != "已结束"]
             risk = account.evaluate(plans, detailed=False)
         for text in risk["warnings"]:
             flag(1 if "等待" in text or "区间" in text else 0, "手工持仓与计划", text, "plan19")
@@ -249,7 +248,7 @@ def request(c, op, x):
         flag(2, "暂无候选", "请核对日线、时间和筛选条件。无需为了入选而降低标准。", "select")
     manual = []
     try:
-        for row in attribution20.manual(db, c.mode):
+        for row in attribution.manual(db, c.mode):
             for key, label in (("buyDate", "买入"), ("sellDate", "卖出")):
                 if row[key] == day:
                     manual.append(
@@ -336,7 +335,7 @@ def request(c, op, x):
         )
     from datetime import date
 
-    alerts = calendar38.agenda(db, date.fromisoformat(day))
+    alerts = event_calendar.agenda(db, date.fromisoformat(day))
     for item in [r for r in alerts if r["near"] or (r["high"] and r["held"] and not r["seen"])][:6]:
         flag(
             0 if item["high"] and item["held"] else 1,

@@ -7,10 +7,9 @@ from unittest.mock import ANY, patch
 from radar.app.market_desk import CACHE, DETAIL, VIEW
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
+from radar.market import snapshots, statements
 from radar.market.snapshots import stamp
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, P, S, quote, snapshot
 
@@ -44,7 +43,7 @@ class Visible(unittest.TestCase):
         def codes(**params):
             return [r["code"] for r in self.d.request("market50", params)["rows"]]
 
-        with patch.object(market50, "initials", side_effect=AssertionError("cold pinyin on UI")):
+        with patch.object(snapshots, "initials", side_effect=AssertionError("cold pinyin on UI")):
             self.assertEqual(codes(by="code"), sorted(self.core.q))
             self.assertEqual(codes(by="pct", order="asc", page=2), sorted(self.core.q))
             self.assertEqual(codes(term="０００００１"), [P])
@@ -55,7 +54,7 @@ class Visible(unittest.TestCase):
 
     def test_opening_legacy_quotes_requests_only_the_dictionary_once(self):
         self.core.q = {P: quote(P, name="平安银行", initials="PAYH")}
-        with patch.object(market50.initials50, "warm") as warm:
+        with patch.object(snapshots.name_initials, "warm") as warm:
             self.d.detach()
             self.d.attach()
             warm.assert_not_called()
@@ -78,7 +77,7 @@ class Visible(unittest.TestCase):
 
         def check_terms():
             eager = {
-                c: market50.entry(q["name"], q, market50.normal(q.get("initials")) or None)
+                c: snapshots.entry(q["name"], q, snapshots.normal(q.get("initials")) or None)
                 for c, q in self.core.q.items()
             }
             for term in (
@@ -103,7 +102,7 @@ class Visible(unittest.TestCase):
             ):
                 with self.subTest(term=term):
                     query = dict(term=term, by="code")
-                    expected = market50.page(eager, query, self.now, latest=self.core.q.get)
+                    expected = snapshots.page(eager, query, self.now, latest=self.core.q.get)
                     got = self.d.request("market50", query)
                     self.assertEqual(
                         [r["code"] for r in got["rows"]], [r["code"] for r in expected["rows"]]
@@ -219,7 +218,7 @@ class Visible(unittest.TestCase):
         def one(k, *args):
             return {"quote": quote(), "bars": example.series()}[k]
 
-        with patch.object(dossier50, "_part", side_effect=one) as call:
+        with patch.object(company_profile, "_part", side_effect=one) as call:
             self.d.request("updateProfile50", dict(code=S, group="trend"))
             self.finish(DETAIL)
             self.assertCountEqual([a.args[0] for a in call.call_args_list], ["quote", "bars"])
@@ -227,7 +226,7 @@ class Visible(unittest.TestCase):
             self.assertEqual(len(self.core.bars(S)), 61)
             self.assertFalse(self.db.execute("SELECT 1 FROM bars32 WHERE version>1 LIMIT 1").fetchone())
         with patch.object(
-            dossier50, "_part", return_value={"rows": [example.report()], "partial": []}
+            company_profile, "_part", return_value={"rows": [example.report()], "partial": []}
         ) as call:
             self.d.request("updateProfile50", dict(code=S, group="report"))
             self.finish(DETAIL)
@@ -280,8 +279,8 @@ class Visible(unittest.TestCase):
                 self.assertEqual(page["sections"]["finance"], "请求中")
 
         with (
-            patch.object(statements28, "_read", side_effect=payloads),
-            patch.object(dossier50.finance28, "_save", wraps=dossier50.finance28._save) as save,
+            patch.object(statements, "_read", side_effect=payloads),
+            patch.object(company_profile.fundamentals, "_save", wraps=company_profile.fundamentals._save) as save,
         ):
             self.d.request("updateProfile50", dict(code=S, group="report"))
             token = self.b.jobs[DETAIL]
@@ -309,7 +308,7 @@ class Visible(unittest.TestCase):
         bars = example.series()
         changed = dict(bars[10], close=bars[10]["close"] + 0.01, source="本地 CSV")
         self.core.save_bars(S, [changed])
-        self.assertIn("冲突", dossier50.save(self.core, S, "bars", bars))
+        self.assertIn("冲突", company_profile.save(self.core, S, "bars", bars))
         self.assertEqual(self.core.bars(S), [changed])
         for broken in (
             [dict(bars[2], code=S)],
@@ -317,9 +316,9 @@ class Visible(unittest.TestCase):
             list(reversed(bars)),
             [bars[2], bars[2]],
         ):
-            self.assertIn("未通过", dossier50.save(self.core, P, "bars", broken))
+            self.assertIn("未通过", company_profile.save(self.core, P, "bars", broken))
             self.assertFalse(self.core.bars(P))
-        self.assertIn("待确认", dossier50.save(self.core, P, "bars", bars))
+        self.assertIn("待确认", company_profile.save(self.core, P, "bars", bars))
         self.assertEqual(len(self.core.bars(P)), 60)
 
     def test_same_second_conflict_is_visible_and_not_used_for_depth_or_closing_bar(self):
@@ -332,17 +331,17 @@ class Visible(unittest.TestCase):
             self.d.request("adopt50", dict(code=S))
         self.now = example.D
         a["time"] = b["time"] = stamp(self.now)
-        dossier50.save(self.core, S, "quote", a)
-        self.assertIn("冲突", dossier50.save(self.core, S, "quote", b))
+        company_profile.save(self.core, S, "quote", a)
+        self.assertIn("冲突", company_profile.save(self.core, S, "quote", b))
         self.d.prices.clear()
         d = self.d.request("profile50", dict(code=S))
         self.assertNotIn("depth", d["quote"])
         self.assertEqual(d["quote"]["quality"], "报价冲突")
         self.assertTrue(any("冲突" in flag for flag in d["flags"]))
-        self.assertIn("待确认", dossier50.save(self.core, S, "bars", example.series()))
+        self.assertIn("待确认", company_profile.save(self.core, S, "bars", example.series()))
         self.assertEqual(len(self.core.bars(S)), 60)
         with self.assertRaises(ValueError):
-            dossier50.save(self.core, S, "quote", quote(t=self.now + timedelta(seconds=2)))
+            company_profile.save(self.core, S, "quote", quote(t=self.now + timedelta(seconds=2)))
 
     def test_detail_keeps_following_prices_while_other_sections_wait(self):
         self.start()
@@ -382,7 +381,7 @@ class Visible(unittest.TestCase):
         self.d.cache_prices({S: quote(S, 10.50, t=self.now, depth=dict(asks=[], bids=[]))})
         whole = self.d.request("profile50", dict(code=S))
         with patch.object(
-            dossier50.finance28, "_peers", side_effect=AssertionError("unneeded peer table")
+            company_profile.fundamentals, "_peers", side_effect=AssertionError("unneeded peer table")
         ):
             group = self.d.request("compare50", dict(codes=[S, P]))["items"][0]
             for key in ("name", "tech", "industry", "board", "flags"):
@@ -393,7 +392,7 @@ class Visible(unittest.TestCase):
             self.assertNotIn("depth", group["quote"])
         self.assertIn("depth", whole["quote"])
         self.assertTrue(whole["tech"])
-        with patch.object(dossier50, "page", side_effect=AssertionError("unneeded whole page")):
+        with patch.object(company_profile, "page", side_effect=AssertionError("unneeded whole page")):
             tick = self.d.request("profileTicks50", dict(codes=[P, S]))
             self.assertEqual([r["code"] for r in tick["items"]], [P, S])
             self.assertEqual(tick["items"][1]["quote"]["price"], 10.50)
@@ -448,8 +447,8 @@ class SortedQuotes(unittest.TestCase):
         self.directory = dict(names={c: "示例" for c in self.codes})
 
     def query(self, **opts):
-        return market50.page(
-            market50.index(self.directory, self.rows), opts, self.now, latest=self.rows.get
+        return snapshots.page(
+            snapshots.index(self.directory, self.rows), opts, self.now, latest=self.rows.get
         )
 
     def order(self, **opts):
@@ -501,8 +500,8 @@ class SortedQuotes(unittest.TestCase):
             amount=30_000_000,
         )
         revised.pop("peHint")
-        result = market50.page(
-            market50.index(self.directory, self.rows),
+        result = snapshots.page(
+            snapshots.index(self.directory, self.rows),
             dict(by="volume", order="asc"),
             self.now + timedelta(seconds=4),
             latest=lambda c: revised if c == first else self.rows[c],

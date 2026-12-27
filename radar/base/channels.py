@@ -14,9 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from radar.base import database as sql41
-from radar.base import host as host45
-from radar.base import quote_fields
+from radar.base import database, host, quote_fields
 
 PRIVATE = ".channels34.json"
 MAX_SIZE = 1024 * 1024
@@ -24,7 +22,7 @@ MAX_SIZE = 1024 * 1024
 
 def write(path, data):
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    raw = sql41.private(raw, path.name, sql41.key())
+    raw = database.private(raw, path.name, database.key())
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=".sr-")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -35,10 +33,10 @@ def write(path, data):
         # open during a restart. Keep the same private file and atomic rename.
         for delay in (0.01, 0.03, 0.06, 0):
             try:
-                host45.replace(name, path)
+                host.replace(name, path)
                 break
             except PermissionError as exc:
-                if not (delay and host45.WINDOWS and getattr(exc, "winerror", None) in (5, 32, 33)):
+                if not (delay and host.WINDOWS and getattr(exc, "winerror", None) in (5, 32, 33)):
                     raise
                 time.sleep(delay)
     finally:
@@ -47,16 +45,16 @@ def write(path, data):
 
 def read(path, *, strict=False):
     try:
-        with host45.reader(path) as f:
+        with host.reader(path) as f:
             st = os.fstat(f.fileno())
             if (
                 not stat.S_ISREG(st.st_mode)
                 or st.st_size > MAX_SIZE
                 or st.st_nlink != 1
-                or not host45.safe(path, st, private=True, fd=f.fileno())
+                or not host.safe(path, st, private=True, fd=f.fileno())
             ):
                 raise ValueError
-            data = json.loads(sql41.private(f.read(MAX_SIZE + 1), path.name, sql41.key(), decrypt=True))
+            data = json.loads(database.private(f.read(MAX_SIZE + 1), path.name, database.key(), decrypt=True))
         if not isinstance(data, dict):
             raise ValueError
         return data
@@ -64,7 +62,7 @@ def read(path, *, strict=False):
         return {}
     except (ValueError, RecursionError, OSError):
         if strict:
-            if host45.WINDOWS:
+            if host.WINDOWS:
                 raise ValueError("本机配置损坏或权限不安全，请检查当前用户的资料目录权限") from None
             raise ValueError("本机配置损坏或权限不安全，请检查文件归属及 0600 权限") from None
         return {}

@@ -9,10 +9,8 @@ from unittest.mock import patch
 
 from radar.app.core import Core
 from radar.base import timing
-from radar.market import fundamentals as finance28
-from radar.market import minute_archive as archive25
+from radar.market import fundamentals, minute_archive, watchlist_refresh
 from radar.market import quotes as feeds
-from radar.market import watchlist_refresh as refresh30
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -220,15 +218,15 @@ def more_samples(core):
     stale = fetch("600001", "value", "2026-12-10", None)[0]
     partial = fetch("600002", "value", "2026-12-11", None)[0]
     partial["pb"] = None
-    finance28._save(core.db.connection, [stale, partial])
-    archive25.change_state(core, dict(code="600003", day="2026-12-11", kind="停牌", source="测试停牌"))
+    fundamentals._save(core.db.connection, [stale, partial])
+    minute_archive.change_state(core, dict(code="600003", day="2026-12-11", kind="停牌", source="测试停牌"))
 
 
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch.object(refresh30, "_fetch", side_effect=fetch) as provider,
-        patch.object(refresh30, "INTERVAL", 0),
+        patch.object(watchlist_refresh, "_fetch", side_effect=fetch) as provider,
+        patch.object(watchlist_refresh, "INTERVAL", 0),
         patch.object(timing, "now", return_value=datetime(2026, 12, 13, 12)),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as network,
     ):

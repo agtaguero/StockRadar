@@ -7,8 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.backtest import historical_universe as replay32
-from radar.market import universe_versions as pool32
+from radar.backtest import historical_universe
+from radar.market import universe_versions
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -167,7 +167,7 @@ SCRIPT = r"""
 });
 """
 
-snapshots = pool32.snapshots_db
+snapshots = universe_versions.snapshots_db
 
 
 def snapshots_with_gap(db, mode, pool, days, *args, **kwargs):
@@ -231,16 +231,16 @@ if __name__ == "__main__":
         try:
             assert raw == core.db.bars("600519")
             db = core.db.connection
-            first = replay32.report(db, 1)
+            first = historical_universe.report(db, 1)
             m = first["run"]["metrics"]
             assert m["filled"] == 204 and m["trades"] == 100
             assert m["final"] == 100974.55 and m["fees"] == 1911.45
             assert m["final"] == round(m["initial"] + m["realizedPnl"] + m["unrealizedPnl"], 2)
             assert first["summary"]["signalChanged"] == 59
-            second = replay32.report(db, 2)
+            second = historical_universe.report(db, 2)
             assert second["params"]["costs"]["commissionBps"] == 3
             assert second["summary"]["missingDays"] == 1
-            assert len(replay32.recent(db)) == 2
+            assert len(historical_universe.recent(db)) == 2
         finally:
             core.db.close()
         print("desktop_replay32 OK")

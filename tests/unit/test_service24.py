@@ -7,9 +7,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from radar.app import strategy_workshop as service24
+from radar.app import strategy_workshop
 from radar.app.core import Core
-from radar.backtest import event_study as study22
+from radar.backtest import event_study
 
 
 class Workshop(unittest.TestCase):
@@ -26,7 +26,7 @@ class Workshop(unittest.TestCase):
             services=SimpleNamespace(scanner_active=lambda: False, record_error=Mock()),
             hub=Mock(),
         )
-        self.workshop = service24.Workshop(self.b)
+        self.workshop = strategy_workshop.Workshop(self.b)
         self.ask = self.workshop.request
         self.config = self.ask("study22", {})["defaults"]
         self.db = c.db.connection
@@ -67,10 +67,10 @@ class Workshop(unittest.TestCase):
         data = work(active, Mock())
         self.workshop.receive("done", data, Event())
         self.assertTrue(self.ask("study22", {})["busy"])
-        self.assertFalse(study22.recent(self.db))
+        self.assertFalse(event_study.recent(self.db))
         self.workshop.receive("done", dict(data, rows=data["rows"][:-1]), active)
         self.assertIn("studyError22", self.b.send.call_args.kwargs)
-        self.assertFalse(study22.recent(self.db))
+        self.assertFalse(event_study.recent(self.db))
 
     def test_frozen_report_export_and_mode_separation(self):
         work, token = self.begin("runStudy22", self.config)

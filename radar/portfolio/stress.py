@@ -4,11 +4,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from statistics import StatisticsError, correlation
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import price_rules
 from radar.base import sessions as trading
-from radar.market import sector_rotation as sectors
-from radar.portfolio import risk as risk19
+from radar.market import sector_rotation
+from radar.portfolio import risk
 from radar.portfolio.risk import _amount, _pct
 
 OPERATIONS = {"stress24"}
@@ -49,12 +49,12 @@ def _holdings(a, notes):
     rows = []
     cash = equity = None
     if a.paper:
-        book = paper16._book(a.db, a.paper)
+        book = daily_account._book(a.db, a.paper)
         cash = book["cash"]
         for code, p in sorted(book["positions"].items()):
             # 不用最新报价、名称、板块快照或后来补齐的收盘价替换历史账本。
             price = p["price"] if p["day"] == a.day else None
-            sector = sectors.classify(code, p["name"], None)[0]
+            sector = sector_rotation.classify(code, p["name"], None)[0]
             rows.append(dict(code=code, name=p["name"], sector=sector, qty=p["qty"], price=price))
         if any(p["price"] is None for p in rows):
             notes.append("模拟账本有沿用旧价的持仓，暂停账户合计，缺价行显示为 —。")
@@ -82,7 +82,7 @@ def _holdings(a, notes):
             )
         elif all(p["price"] is not None for p in rows):
             total = sum(p["qty"] * p["price"] for p in rows)
-            amount = risk19.cents(configured, "总资产", 10**10)
+            amount = risk.cents(configured, "总资产", 10**10)
             if amount < total:
                 notes.append("总资产小于持仓市值，请核对风控设置。暂停估算现金、仓位和账户收益率。")
             else:
@@ -148,7 +148,7 @@ def _scenario(x, rows, cash, equity):
 
 def _series(db, code, days):
     """Return on a session exists only when both adjacent market closes are usable."""
-    bars = risk19._bars(db, code, days[0], len(days))
+    bars = risk._bars(db, code, days[0], len(days))
     rate = 20 if code.startswith(("30", "68")) else 10
     result = {}
     for day, previous in zip(days, days[1:]):
@@ -244,7 +244,7 @@ def request(core, op, x):
 
 
 def _evaluate(db, core, x, window):
-    a = risk19.Account(core, x.get("account", 0), db)
+    a = risk.Account(core, x.get("account", 0), db)
     notes = []
     accounts = [dict(id=0, name="手动持仓")]
     accounts.extend(

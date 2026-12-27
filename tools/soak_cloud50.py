@@ -16,23 +16,22 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import transport as transport29
+from radar.ai import (
+    audit,
+    cloud_engine,
+    decision_inputs,
+    decision_protocol,
+    market_inputs,
+    providers,
+    transport,
+)
 from radar.app import core
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 from radar.base import timing
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
-from radar.market import listings as listings50
+from radar.market import industry_groups, inputs, listings, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.snapshots import dump, stamp
-from radar.research import close_review as daily50
+from radar.research import close_review as market_review
 from radar.research import screen_inputs
 from tests.unit.test_cloud50 import (
     DAY,
@@ -62,17 +61,17 @@ class Week:
     def directory(self, *args):
         return dict(
             directory(self.t),
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
             profiles={
                 c: dict(
-                    industry=sector50.CATEGORIES[i % len(sector50.CATEGORIES)][1], listed="2010-01-04"
+                    industry=industry_groups.CATEGORIES[i % len(industry_groups.CATEGORIES)][1], listed="2010-01-04"
                 )
                 for i, c in enumerate(SYMBOLS)
             },
         )
 
     def sweep(self, *args):
-        data = dict(frame(self.t), source=listings50.SOURCE)
+        data = dict(frame(self.t), source=listings.SOURCE)
         data["started"] = stamp(max(at(str(self.t.date()), "09:30:00"), self.t - timedelta(seconds=40)))
         return data
 
@@ -103,13 +102,13 @@ class Week:
 
     def reply(self, address, key, payload, cancel):
         assert key == SECRET and SECRET not in dump(payload)
-        assert session47.window(self.t) == "live"
+        assert five_sessions.window(self.t) == "live"
         system, user = payload["messages"]
         data = json.loads(user["content"])
         self.largest = max(self.largest, len(user["content"]))
         self.calls += 1
         if system["content"] == decision_protocol.SCOUT:
-            assert len(data["industries"]) == len(sector50.CATEGORIES)
+            assert len(data["industries"]) == len(industry_groups.CATEGORIES)
             assert sum(g["count"] for g in data["industries"].values()) == len(SYMBOLS)
             assert all(v[-1] == 0 and v[-2] in data["industries"] for v in data["rows"])
             self.scanned += len(data["rows"])
@@ -142,11 +141,11 @@ class Week:
         done = at(day, "15:00:10")
         snapshot = dict(frame(done), phase=timing.CLOSED)
         start = time.perf_counter()
-        r, got, extra = daily50.calculate(
+        r, got, extra = market_review.calculate(
             path / "live.sqlite3", snapshot, core.config, self.t, False, False, Event(), lambda msg: None
         )
         write = time.perf_counter()
-        daily50.record(core.db.connection, r, got, contrasts=extra["contrasts"])
+        market_review.record(core.db.connection, r, got, contrasts=extra["contrasts"])
         after = time.perf_counter()
         item = desk.page()["contrasts"]["rows"][-1]
         assert item["total"] == item["matched"] == len(SYMBOLS)
@@ -165,17 +164,17 @@ class Week:
 
     def fixtures(self, ctx):
         for mod, k, v in (
-            (model29, "time", SimpleNamespace(monotonic=lambda: self.t.timestamp())),
+            (providers, "time", SimpleNamespace(monotonic=lambda: self.t.timestamp())),
             (timing, "now", lambda: self.t),
-            (market50, "discover", self.directory),
-            (market50, "fetch", self.sweep),
+            (snapshots, "discover", self.directory),
+            (snapshots, "fetch", self.sweep),
             (feeds, "fetch_quotes", lambda codes, **kw: list(self.quotes(codes))),
             (feeds, "get_text", self.fail_network),
-            (scout50, "supplement", self.extras),
-            (scout50, "prepare", lambda *args: []),
-            (scout50, "histories", self.fail_network),
-            (research50, "enrich", self.fail_network),
-            (transport29, "chat", self.reply),
+            (market_inputs, "supplement", self.extras),
+            (market_inputs, "prepare", lambda *args: []),
+            (market_inputs, "histories", self.fail_network),
+            (inputs, "enrich", self.fail_network),
+            (transport, "chat", self.reply),
         ):
             ctx.enter_context(patch.object(mod, k, v))
 
@@ -210,7 +209,7 @@ class Week:
                         self.pagesize.append(len(dump(view).encode()))
                         self.pagetime.append(1000 * (time.perf_counter() - started))
                     self.t += timedelta(seconds=5)
-                s = audit50.read(a.db.connection)
+                s = audit.read(a.db.connection)
                 daily = s["daily"][-1]
                 self.close_review(a, d, path, day)
                 print(
@@ -233,7 +232,7 @@ class Week:
                 )
                 assert daily["day"] == day and daily["maxSeen"] == len(SYMBOLS)
                 assert not daily["notes"] and not daily["gaps"] and not daily["errors"]
-                assert not daily["rejected"] and daily["calls"] <= pilot50.DEFAULTS["requests"]
+                assert not daily["rejected"] and daily["calls"] <= decision_inputs.DEFAULTS["requests"]
                 assert daily["reports"] == daily["calls"]
                 impact = daily["impact"]
                 assert not impact["issue"] and not impact["estimate"]
@@ -247,7 +246,7 @@ class Week:
                     not daily["choice"]["other"]["count"]
                     or daily["choice"]["other"]["total"] == daily["choice"]["other"]["count"]
                 )
-            stmt = paper50.summary(s)
+            stmt = cloud_engine.summary(s)
             summary = d.page()["session"]["impact"]
             assert summary == s["weekly"]["impact"]
             assert summary["valid"] == summary["active"] == 5
@@ -290,7 +289,7 @@ class Week:
                 cash + sum(h["qty"] * h["mark"] for h in s["book"]["holdings"].values())
                 == stmt["equity"]
             )
-            assert audit50.journal(a.db.connection, 1, category="calls")["total"] == self.calls
+            assert audit.journal(a.db.connection, 1, category="calls")["total"] == self.calls
             for r in a.db.connection.execute("SELECT body FROM evidence50"):
                 assert SECRET not in r[0]
             print(

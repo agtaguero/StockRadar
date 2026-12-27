@@ -5,9 +5,8 @@ from datetime import datetime
 from unittest.mock import patch
 
 from radar.app import core
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.portfolio import blind_replay as replay23
+from radar.market import demo, execution
+from radar.portfolio import blind_replay
 
 CODE = "600000"
 DAYS = [b["date"] for b in demo.history(CODE)[-65:]]
@@ -39,7 +38,7 @@ class Replay(unittest.TestCase):
         self.switch("live")
         self.bars = series()
         self.core.q[CODE] = dict(code=CODE, name="测试股票")
-        clock = patch.object(replay23.timing, "now", return_value=datetime(2026, 1, 5, 12))
+        clock = patch.object(blind_replay.timing, "now", return_value=datetime(2026, 1, 5, 12))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
         # 首版与后续更正都使用同一模拟时钟，避免首版落在更正之后。
@@ -48,10 +47,10 @@ class Replay(unittest.TestCase):
     def switch(self, mode):
         self.core.switch(mode)
         self.db = self.core.db.connection
-        replay23.setup(self.db)
+        blind_replay.setup(self.db)
 
     def call(self, op, **params):
-        result = replay23.request(self.core, op, params)
+        result = blind_replay.request(self.core, op, params)
         json.dumps(result, allow_nan=False)
         return result
 
@@ -170,7 +169,7 @@ class Replay(unittest.TestCase):
             self.call("replayGet", id=run["id"])
         self.switch("live")
         self.assertEqual(self.call("replayGet", id=run["id"]), run)
-        with patch.dict(execution16.DEFAULT_COSTS, minCommission=1000):
+        with patch.dict(execution.DEFAULT_COSTS, minCommission=1000):
             run = self.step(run, "sell", qty=100)
         self.assertEqual(run["pnl"], -12.52)
         run = self.call("replayFinish", id=run["id"], step=2)

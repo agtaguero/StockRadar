@@ -3,7 +3,7 @@
 import threading
 
 from radar.market import crosscheck as _pairs
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy
 from radar.market import quotes as feeds
 
 _lock = threading.Lock()
@@ -23,8 +23,8 @@ def snapshot() -> dict:
     """No network or local database access. Each call returns an independent JSON-safe value."""
     with _lock:
         cross = dict(_cross)
-    order = [sources17.NAMES[i] for i in feeds.providers("报价")]
-    return dict(rows=sources17.status(), order=order, cross=cross)
+    order = [feed_policy.NAMES[i] for i in feeds.providers("报价")]
+    return dict(rows=feed_policy.status(), order=order, cross=cross)
 
 
 def _value(number, unit=""):

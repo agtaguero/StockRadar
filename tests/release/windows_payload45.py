@@ -62,23 +62,22 @@ def flow(home, close):
 def login(exe):
     import winreg
 
-    from radar.base import host as host45
-    from radar.base import windows as win45
+    from radar.base import host, windows
     from radar.market import maintenance
 
     # Test the exact registry operations but *never* use the real Run key here.
     key = r"Software\StockRadarTest-" + secrets.token_hex(10)
-    with patch.object(win45, "RUN", key), patch.object(sys, "executable", str(exe)):
+    with patch.object(windows, "RUN", key), patch.object(sys, "executable", str(exe)):
         check(not maintenance.autostart_enabled(), "unexpected autostart")
         try:
             check(maintenance.set_autostart(True), "login enable")
             check(maintenance.autostart_enabled(), "registry read")
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as reg:
-                value, kind = winreg.QueryValueEx(reg, win45.ENTRY)
-                check(kind == winreg.REG_SZ and value == win45._login(host45.profile()), "login value")
+                value, kind = winreg.QueryValueEx(reg, windows.ENTRY)
+                check(kind == winreg.REG_SZ and value == windows._login(host.profile()), "login value")
             check(not maintenance.set_autostart(False), "login disable")
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as reg:
-                winreg.SetValueEx(reg, win45.ENTRY, 0, winreg.REG_SZ, "foreign")
+                winreg.SetValueEx(reg, windows.ENTRY, 0, winreg.REG_SZ, "foreign")
             check(not maintenance.autostart_enabled(), "foreign login")
             for state in (True, False):
                 try:

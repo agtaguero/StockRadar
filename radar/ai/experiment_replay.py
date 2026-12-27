@@ -11,18 +11,14 @@ import json
 import secrets
 from types import SimpleNamespace
 
-from radar.ai import anonymous_protocol as blind55
-from radar.ai import historical_engine as trial55
-from radar.ai import historical_trials as experiment55
-from radar.backtest import portfolio_book as book54
-from radar.backtest import run_history as log54
+from radar.ai import anonymous_protocol, historical_engine, historical_trials
+from radar.backtest import portfolio_book, run_history
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import inputs as research50
-from radar.strategy import versions as strategy54
+from radar.market import dataset, inputs
+from radar.strategy import versions
 
 PAGE = 16
-SORT = tuple(blind55.LABELS)
+SORT = tuple(anonymous_protocol.LABELS)
 REASONS = {
     "trend": "跟随趋势",
     "strength": "观察短期强弱",
@@ -60,14 +56,14 @@ def home(db):
     sources = [
         dict(
             id=r["id"],
-            kind=trial55.CHOICES[r["kind"]],
+            kind=historical_engine.CHOICES[r["kind"]],
             first=r["first"],
             last=r["last"],
             scope=r["scope"],
             name=r["name"],
         )
-        for r in experiment55.recent(db, 200)
-        if r["state"] == "done" and r["kind"] in trial55.CHOICES
+        for r in historical_trials.recent(db, 200)
+        if r["state"] == "done" and r["kind"] in historical_engine.CHOICES
     ]
     query = "SELECT id,source,parent,updated,step,count,score FROM drills59 ORDER BY id DESC LIMIT 100"
     rounds = [
@@ -75,19 +71,19 @@ def home(db):
         for i, k, p, t, a, b, s in db.execute(query)
     ]
     return dict(
-        sources=sources, rounds=rounds, labels=blind55.LABELS, fields=list(SORT), reasons=REASONS
+        sources=sources, rounds=rounds, labels=anonymous_protocol.LABELS, fields=list(SORT), reasons=REASONS
     )
 
 
 def _selection(original, world, d, lookup):
     available = {world.ids.map[k]: v for k, v in world.bins[d].items()}
-    if original.get("selection") == "short" and len(available) > blind55.SHORT:
+    if original.get("selection") == "short" and len(available) > anonymous_protocol.SHORT:
         # The protocol breaks level ties by its original, randomly assigned IDs.
         # Re-assigning those IDs today would create a slightly different universe.
         if not all(c in lookup for c in available):
             raise ValueError("旧对照缺少原始预筛编号，不能复原同一名单。请选完整实验")
         mapped = {lookup[c]: values for c, values in available.items()}
-        eligible = {original["aliases"][k] for k in blind55.bins(mapped, "short", {})}
+        eligible = {original["aliases"][k] for k in anonymous_protocol.bins(mapped, "short", {})}
         return {c: r for c, r in available.items() if c in eligible}
     return available
 
@@ -95,11 +91,11 @@ def _selection(original, world, d, lookup):
 def prepare(path, mode, source, token, post):
     """Worker only. Verify the original common-data digest before freezing local frames."""
     source = ident(source)
-    with research50.read(path) as db:
+    with inputs.read(path) as db:
         row = db.execute("SELECT state FROM experiments55 WHERE id=?", (source,)).fetchone()
         if not row or row[0] != "done":
             raise ValueError("只能从已完整结算的实验开始")
-        r = experiment55.archived(db, source)
+        r = historical_trials.archived(db, source)
         meta = r["meta"]
         if r["state"] != "done" or not r["ledger"] or meta["mode"] != mode or meta["basis"] != "strict":
             raise ValueError("原记录缺少完整的当时行情和账本")
@@ -110,7 +106,7 @@ def prepare(path, mode, source, token, post):
     p = r["parameters"]
     # Build the common public view without re-running a private strategy or model.
     data = {k: p[k] for k in ("start", "end", "basis", "pool", "cutoff", "status")}
-    world = trial55.prepare(path, mode, data, token, post)
+    world = historical_engine.prepare(path, mode, data, token, post)
     if world.fingerprint != r["fingerprint"]:
         raise ValueError("现有历史资料与原实验摘要不一致，不能按相同条件练习。请另开一轮实验")
     if r["kind"] == "fixed":
@@ -134,7 +130,7 @@ def prepare(path, mode, source, token, post):
     mapping = {v: k for k, v in r["aliases"].items()}
     frames = []
     for n, d in enumerate(world.days):
-        point52.check(token)
+        dataset.check(token)
         post("progress", f"校验匿名练习资料 · {n + 1} / {len(world.days)}")
         choices = _selection(r, world, d, mapping) if n < len(world.days) - 1 else {}
         # Retain non-members too for any positions which leave the next day's pool.
@@ -149,15 +145,15 @@ def prepare(path, mode, source, token, post):
                 item.bar,
                 choices.get(c),
             ]
-        frames.append(log54.pack(frame))
-    return dict(source=source, fingerprint=r["fingerprint"], meta=log54.pack(archive), frames=frames)
+        frames.append(run_history.pack(frame))
+    return dict(source=source, fingerprint=r["fingerprint"], meta=run_history.pack(archive), frames=frames)
 
 
 def _new(db, source, count, parent=None):
     return db.execute(
         """INSERT INTO drills59(source,parent,updated,step,count,seed,path)
             VALUES(?,?,?,0,?,?,?)""",
-        (source, parent, stamp(), count, secrets.token_hex(16), log54.pack([])),
+        (source, parent, stamp(), count, secrets.token_hex(16), run_history.pack([])),
     ).lastrowid
 
 
@@ -179,14 +175,14 @@ def _scenario(db, source):
     row = db.execute("SELECT body FROM scenarios59 WHERE source=?", (source,)).fetchone()
     if not row:
         raise ValueError("找不到原练习资料")
-    return log54.unpack(row[0])
+    return run_history.unpack(row[0])
 
 
 def _frame(db, k, step):
     row = db.execute("SELECT body FROM frames59 WHERE source=? AND step=?", (k, step)).fetchone()
     if not row:
         raise ValueError("原练习缺少交易日，已停止")
-    return log54.unpack(row[0])
+    return run_history.unpack(row[0])
 
 
 def _alias(seed, c):
@@ -203,7 +199,7 @@ def _load(db, key):
         raise ValueError("找不到练习，请检查资料库")
     source, parent, step, count, seed, path = row
     meta = _scenario(db, source)
-    moves = log54.unpack(path)
+    moves = run_history.unpack(path)
     if len(moves) != step or step > count or len(meta["days"]) != count + 1:
         raise ValueError("练习进度和历史记录不一致")
     return SimpleNamespace(
@@ -239,7 +235,7 @@ def _subset(frame, codes):
 
 def _restore(game):
     meta = game.meta
-    book = book54.Book(meta["rules"], meta["events"])
+    book = portfolio_book.Book(meta["rules"], meta["events"])
     for j, turn in enumerate(game.moves):
         _apply(book, meta, j, turn["used"])
         book.place(turn["orders"], note=turn["reason"])
@@ -305,9 +301,9 @@ def _anonymous(game, book):
     held = [
         dict(
             row(c),
-            weight=book54.percent(lot.value, book.equity),
+            weight=portfolio_book.percent(lot.value, book.equity),
             days=lot.age,
-            change=book54.percent(lot.value + lot.dividends - lot.cost, lot.cost),
+            change=portfolio_book.percent(lot.value + lot.dividends - lot.cost, lot.cost),
             missing=lot.price_date != book.day,
         )
         for c, lot in book.lots.items()
@@ -327,7 +323,7 @@ def _anonymous(game, book):
         held=held,
         updates=updates,
         nav=book.curve[-1]["returnPct"],
-        cash=book54.percent(book.cash, book.equity),
+        cash=portfolio_book.percent(book.cash, book.equity),
         rules=game.meta["rules"],
     )
     return dict(summary=summary, candidates=candidates)
@@ -336,7 +332,7 @@ def _anonymous(game, book):
 def _settled(db, game, book, x):
     book.place([], note="末日结算")
     result = book.result()
-    other = experiment55.archived(db, game.source)
+    other = historical_trials.archived(db, game.source)
     if other["fingerprint"] != game.meta["fingerprint"]:
         raise ValueError("原实验记录已变更")
     reference = other["ledger"]
@@ -373,7 +369,7 @@ def _settled(db, game, book, x):
         count=game.count,
         done=True,
         source=game.source,
-        kind=trial55.CHOICES[other["kind"]],
+        kind=historical_engine.CHOICES[other["kind"]],
         first=game.meta["days"][0],
         last=game.meta["days"][-1],
         fingerprint=game.meta["fingerprint"],
@@ -384,7 +380,7 @@ def _settled(db, game, book, x):
         comparable=ok,
         gap=round(mine["returnPct"] - theirs["returnPct"], 6) if ok else None,
         names={_alias(game.seed, c): c for c in {o["code"] for o in result["orders"]}},
-        ledger=log54.table(result, x.get("tab", "orders"), x.get("page", 0)),
+        ledger=run_history.table(result, x.get("tab", "orders"), x.get("page", 0)),
     )
 
 
@@ -445,12 +441,12 @@ def advance(db, x, cache=None):
         chosen.add(code)
         side = entry.get("side")
         if side == "sell" and code in book.lots:
-            orders.append(book54.order(code, "sell", reason))
+            orders.append(portfolio_book.order(code, "sell", reason))
         elif side == "buy" and code not in book.lots and game.frame[code][6]:
             size = entry.get("size")
             if type(size) is not int or not 1 <= size <= game.meta["rules"]["maxWeight"]:
                 raise ValueError("拟买入比例超出原实验限制")
-            orders.append(book54.order(code, "buy", reason, size=size))
+            orders.append(portfolio_book.order(code, "buy", reason, size=size))
         else:
             raise ValueError("只能买候选或卖出已有持仓")
     game.moves.append(dict(orders=orders, reason=reason, used=_subset(game.frame, before | chosen)))
@@ -460,11 +456,11 @@ def advance(db, x, cache=None):
         game.frame = _frame(db, game.source, new_step)
         game.step = new_step
         final, _ = _restore(game)
-        score = strategy54.canonical(final.result()["metrics"])
+        score = versions.canonical(final.result()["metrics"])
     with db:
         updated = db.execute(
             """UPDATE drills59 SET step=?,updated=?,path=?,score=? WHERE id=? AND step=?""",
-            (new_step, stamp(), log54.pack(game.moves), score, game.id, x["step"]),
+            (new_step, stamp(), run_history.pack(game.moves), score, game.id, x["step"]),
         )
         if updated.rowcount != 1:
             raise ValueError("练习进度已更新")

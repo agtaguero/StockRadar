@@ -7,8 +7,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from radar.base import host as host45
-from radar.base import schema
+from radar.base import host, schema
 
 _key = None
 _parent = None
@@ -93,7 +92,7 @@ def convert(source, target, old, new, *, mode="", mark=None, validate_source=Fal
     """SQLCipher's documented conversion, preserving identity and checking the result."""
     if source.resolve() == target.resolve() or target.exists() and target.stat().st_size:
         raise ValueError("必须使用空的独立目标文件")
-    host45.owned(source)
+    host.owned(source)
     try:
         with closing(opening(source.resolve().as_uri() + "?mode=ro", old, uri=True, timeout=4)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
@@ -176,5 +175,5 @@ def child_unlock(home):
 
 def parent_alive():
     return _parent is None or (
-        os.getppid() == _parent and (not host45.WINDOWS or host45.alive(_parent))
+        os.getppid() == _parent and (not host.WINDOWS or host.alive(_parent))
     )

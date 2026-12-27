@@ -13,9 +13,7 @@ from unittest.mock import patch
 from radar.app import core
 from radar.base import sessions as trading
 from radar.market import demo
-from radar.strategy import formulas as formula26
-from radar.strategy import indicators as indicators26
-from radar.strategy import rules as rules21
+from radar.strategy import formulas, indicators, rules
 
 
 def term(key="close", n=0, op=">", value=0, period="D", streak=1):
@@ -70,22 +68,22 @@ class Indicators(unittest.TestCase):
             ("ma", 2, 12.5),
             ("change", 2, 18.18181818),
         ]
-        hit = formula26.evaluate(rule(*(term(k, n, "=", v) for k, n, v in expected)), history)
+        hit = formulas.evaluate(rule(*(term(k, n, "=", v) for k, n, v in expected)), history)
         self.assertEqual([c["actual"] for c in hit["checks"]], [x[2] for x in expected])
         self.assertTrue(hit["matched"])
         self.assertEqual(hit["passed"], len(expected))
         kdj = rule(*(term("kdj" + key, 2) for key in "KDJ"))
         self.assertEqual(
-            [x["actual"] for x in formula26.evaluate(kdj, history[:2])["checks"]],
+            [x["actual"] for x in formulas.evaluate(kdj, history[:2])["checks"]],
             [55.55555556, 51.85185185, 62.96296296],
         )
-        self.assertEqual(len(formula26.METRICS), len(indicators26.BY_KEY))
-        self.assertIn("非真实", indicators26.BY_KEY["chipCost"]["description"])
-        self.assertIn("估算", indicators26.BY_KEY["chipProfit"]["label"])
+        self.assertEqual(len(formulas.METRICS), len(indicators.BY_KEY))
+        self.assertIn("非真实", indicators.BY_KEY["chipCost"]["description"])
+        self.assertIn("估算", indicators.BY_KEY["chipProfit"]["label"])
 
     def test_events_and_zero_ranges(self):
         def actual(item, history):
-            return formula26.evaluate(rule(item), history)["checks"][0]["actual"]
+            return formulas.evaluate(rule(item), history)["checks"][0]["actual"]
 
         self.assertIsNone(actual(term("macdGold"), bars([10] * 33 + [11])))
         self.assertEqual(actual(term("macdGold"), bars([10] * 34 + [11])), 1)
@@ -108,13 +106,13 @@ class Indicators(unittest.TestCase):
         history = bars([10 + i % 6 for i in range(90)])
         cutoff = history[67]["date"]
         shock = [*history[:68], *(dict(b, close=800, high=810) for b in history[68:])]
-        series = formula26.prepare_series(shock)
-        for meta in formula26.METRICS:
+        series = formulas.prepare_series(shock)
+        for meta in formulas.METRICS:
             with self.subTest(key=meta["key"]):
                 r = rule(term(meta["key"], meta["days"], streak=3))
                 flags = series.signals(r)
                 hit = series.evaluate(r, cutoff)
-                self.assertEqual(hit, formula26.evaluate(r, history[:68]))
+                self.assertEqual(hit, formulas.evaluate(r, history[:68]))
                 self.assertEqual(flags[cutoff], (hit["matched"] if hit["available"] else None, False))
                 self.assertEqual(series.signals(r, cutoff, cutoff), {cutoff: flags[cutoff]})
                 json.dumps(hit, allow_nan=False)
@@ -126,7 +124,7 @@ class Expressions(unittest.TestCase):
         history = bars(range(10, 38), "2025-09-01")
         days = {b["date"]: b for b in history}
         r = rule(term(), term(period="W", streak=2), term(period="M"))
-        series = formula26.prepare_series(history)
+        series = formulas.prepare_series(history)
         early = series.evaluate(r, "2025-09-29")
         self.assertEqual([c["asOf"] for c in early["checks"]], ["2025-09-29", "2025-09-26", ""])
         self.assertFalse(early["available"])
@@ -140,11 +138,11 @@ class Expressions(unittest.TestCase):
         signals = series.signals(r, "2025-09-29", "2025-10-09")
         self.assertEqual([x[0] for x in signals.values()], [None, True, True])
         self.assertEqual(series.signals(r, "2025-10-09", "2025-10-09"), {"2025-10-09": (True, False)})
-        self.assertFalse(formula26.evaluate(r, history[1:], "2025-09-30")["available"])
+        self.assertFalse(formulas.evaluate(r, history[1:], "2025-09-30")["available"])
         broken = history[:16] + history[17:]
-        self.assertFalse(formula26.evaluate(r, broken, "2025-09-30")["available"])
+        self.assertFalse(formulas.evaluate(r, broken, "2025-09-30")["available"])
         incomplete = bars([10, 11, 12], "2025-12-03")
-        self.assertFalse(formula26.evaluate(rule(term(period="W")), incomplete)["available"])
+        self.assertFalse(formulas.evaluate(rule(term(period="W")), incomplete)["available"])
 
     def test_nested_streak_partial_and_sell(self):
         history = bars([10, 11, 12, 13, 14], "2025-12-01")
@@ -154,29 +152,29 @@ class Expressions(unittest.TestCase):
             group(term("amount", period="W"), term(), logic="any"),
             sell=group(term("change", 1, "<", 0)),
         )
-        hit = formula26.evaluate(r, history)
+        hit = formulas.evaluate(r, history)
         self.assertTrue(hit["matched"])
         self.assertEqual(hit["missing"], 1)
         self.assertEqual(hit["checks"][0]["values"], [9.09090909, 8.33333333, 7.69230769])
         self.assertIn("任一", hit["checks"][1]["path"])
         self.assertIn("成交额", hit["checks"][1]["reason"])
-        self.assertFalse(formula26.evaluate(r, history, side="sell")["matched"])
+        self.assertFalse(formulas.evaluate(r, history, side="sell")["matched"])
         self.assertEqual(
-            list(formula26.prepare_series(history).signals(r).values()),
+            list(formulas.prepare_series(history).signals(r).values()),
             [(None, None), (None, False), (None, False), (True, False), (True, False)],
         )
         r["buy"]["conditions"][1]["logic"] = "all"
-        self.assertFalse(formula26.evaluate(r, history)["available"])
+        self.assertFalse(formulas.evaluate(r, history)["available"])
         with self.assertRaises(ValueError):
-            formula26.evaluate(rule(term()), history, side="sell")
+            formulas.evaluate(rule(term()), history, side="sell")
 
     def test_invalid_rows_gaps_and_unconfirmed_close(self):
         history = bars([10, 11, 12])
         r = rule(term("change", 1))
         with self.assertRaises(ValueError):
-            formula26.evaluate(r, history + history)
+            formulas.evaluate(r, history + history)
         with self.assertRaises(ValueError):
-            formula26.evaluate(r, [dict(history[0], code="000001"), dict(history[1], code="000002")])
+            formulas.evaluate(r, [dict(history[0], code="000001"), dict(history[1], code="000002")])
         for changes in (
             dict(prev=9),
             dict(suspended=True),
@@ -189,18 +187,18 @@ class Expressions(unittest.TestCase):
         ):
             with self.subTest(changes=changes):
                 changed = [*history[:-1], dict(history[-1], **changes)]
-                result = formula26.evaluate(r, changed, history[-1]["date"])
+                result = formulas.evaluate(r, changed, history[-1]["date"])
                 self.assertFalse(result["available"])
-        self.assertFalse(formula26.evaluate(r, history[::2])["available"])
-        with patch.object(rules21.timing, "now", return_value=datetime(2025, 1, 6, 14, 59)):
-            self.assertEqual(formula26.evaluate(r, history)["day"], "2025-01-03")
+        self.assertFalse(formulas.evaluate(r, history[::2])["available"])
+        with patch.object(rules.timing, "now", return_value=datetime(2025, 1, 6, 14, 59)):
+            self.assertEqual(formulas.evaluate(r, history)["day"], "2025-01-03")
             with self.assertRaises(ValueError):
-                formula26.evaluate(r, history, "2025-01-06")
+                formulas.evaluate(r, history, "2025-01-06")
 
     def test_json_round_trip_and_validation(self):
         r = rule(term())
-        raw = formula26.export_json(dict(r, id=9))
-        self.assertEqual(formula26.import_json(raw.encode("utf-8-sig")), r)
+        raw = formulas.export_json(dict(r, id=9))
+        self.assertEqual(formulas.import_json(raw.encode("utf-8-sig")), r)
         self.assertNotIn("id", json.loads(raw)["rule"])
         for invalid in (
             "[]",
@@ -215,7 +213,7 @@ class Expressions(unittest.TestCase):
             raw.replace('"stopLoss": 5', '"stopLoss": 5, "script": "x"'),
         ):
             with self.assertRaises(ValueError):
-                formula26.import_json(invalid)
+                formulas.import_json(invalid)
         for bad in (
             None,
             [],
@@ -230,7 +228,7 @@ class Expressions(unittest.TestCase):
             rule(dict(term(), expression="close > 10")),
         ):
             with self.assertRaises(ValueError):
-                formula26.normalize(bad)
+                formulas.normalize(bad)
         for invalid in (
             dict(metric=[]),
             dict(days=True),
@@ -245,7 +243,7 @@ class Expressions(unittest.TestCase):
             dict(op=[]),
         ):
             with self.assertRaises(ValueError):
-                formula26.normalize(rule(dict(term(), **invalid)))
+                formulas.normalize(rule(dict(term(), **invalid)))
 
 
 class Workshop(unittest.TestCase):
@@ -261,11 +259,11 @@ class Workshop(unittest.TestCase):
         self.c.db.save_bars("600519", self.history[:-1])
 
     def ask(self, op="screen26", **x):
-        return formula26.request(self.c, op, x)
+        return formulas.request(self.c, op, x)
 
     def test_storage_legacy_and_demo_templates(self):
         legacy = dict(name="策略甲", logic="all", conditions=[dict(metric="close", op=">", value=0)])
-        rules21.request(self.c, "saveRule21", dict(rule=legacy))
+        rules.request(self.c, "saveRule21", dict(rule=legacy))
         r = rule(term())
         saved = self.ask("saveFormula26", rule=r)
         self.assertEqual(saved["rules"], [dict(r, id=saved["saved"])])
@@ -286,11 +284,11 @@ class Workshop(unittest.TestCase):
                 self.assertEqual(page["missing"], 0)
                 row = page["rows"][0]
                 bars = self.c.db.bars(row["code"])
-                self.assertEqual(row["checks"], formula26.evaluate(template, bars, side=side)["checks"])
+                self.assertEqual(row["checks"], formulas.evaluate(template, bars, side=side)["checks"])
         self.c.switch("live")
         self.assertEqual(self.ask("formula26")["rules"], [edited])
         self.assertEqual(self.ask("deleteFormula26", id=edited["id"])["rules"], [])
-        self.assertEqual(len(rules21.request(self.c, "rules21", {})["rules"]), 1)
+        self.assertEqual(len(rules.request(self.c, "rules21", {})["rules"]), 1)
 
     def test_calendar_screen_blacklist_and_changed_data(self):
         r = rule(term("change", 1), sell=group(term("change", 1, "<", 0)))
@@ -298,7 +296,7 @@ class Workshop(unittest.TestCase):
         self.assertEqual((page["day"], page["matched"], page["missing"]), ("2025-12-05", 1, 1))
         self.assertEqual(self.ask(rule=r, day="2025-12-04")["matched"], 2)
         self.assertEqual(self.ask(rule=r, side="sell")["matched"], 0)
-        self.assertEqual(len(formula26.screen(self.c, r)), 2)
+        self.assertEqual(len(formulas.screen(self.c, r)), 2)
         self.c.db.watch("000001", "黑名单")
         page = self.ask(rule=r, pool="custom", codes="000001,600519")
         self.assertEqual((page["blocked"], page["universe"], page["matched"]), (1, 1, 0))
@@ -320,24 +318,24 @@ class Workshop(unittest.TestCase):
         args = dict(
             rule=rule(term()), filter="all", pool="custom", codes=[f"{i:06}" for i in range(1, 151)]
         )
-        page, task = formula26.prepare(self.c, args)
+        page, task = formulas.prepare(self.c, args)
         self.assertIsNone(page)
         cancel = threading.Event()
         cancel.set()
         with self.assertRaises(InterruptedError):
-            formula26.compute(self.path, task, cancel, lambda message: None)
+            formulas.compute(self.path, task, cancel, lambda message: None)
         progress = []
         cancel.clear()
         with ThreadPoolExecutor(max_workers=1) as thread:
-            rows = thread.submit(formula26.compute, self.path, task, cancel, progress.append).result()
+            rows = thread.submit(formulas.compute, self.path, task, cancel, progress.append).result()
         self.assertTrue(progress)
-        self.assertEqual(formula26.finish(self.c, task, rows)["pages"], 7)
-        second, next_task = formula26.prepare(self.c, dict(deepcopy(args), page=2))
+        self.assertEqual(formulas.finish(self.c, task, rows)["pages"], 7)
+        second, next_task = formulas.prepare(self.c, dict(deepcopy(args), page=2))
         self.assertIsNone(next_task)
         self.assertEqual(second["page"], 2)
         self.c.db.watch("000001", "黑名单")
         with self.assertRaisesRegex(ValueError, "已更新"):
-            formula26.finish(self.c, task, rows)
+            formulas.finish(self.c, task, rows)
 
 
 if __name__ == "__main__":

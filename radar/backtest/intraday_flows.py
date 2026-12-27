@@ -10,13 +10,10 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 from radar.base import price_rules, timing
-from radar.market import flow_evidence as flow50
-from radar.market import foreground_refresh as viewport50
-from radar.market import quote_decoders
+from radar.market import flow_evidence, foreground_refresh, quote_decoders, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 
 MAX_BATCH = 100
 FRESH = 90
@@ -25,7 +22,7 @@ INTERVAL = 60
 
 
 def open_now(t):
-    return session47.window(t) == "live"
+    return five_sessions.window(t) == "live"
 
 
 def _fresh(tick, now):
@@ -51,7 +48,7 @@ class Reading:
     def matches(self, q, t):
         if not (
             _fresh(self.at, t)
-            and market50.current(q, t)
+            and snapshots.current(q, t)
             and q["source"] in ("腾讯证券", "新浪财经")
             and not q.get("priceConflict")
             and q.get("quality") != "报价冲突"
@@ -68,7 +65,7 @@ class Reading:
         if not self.matches(q, t):
             return {}
         return dict(
-            liveFlowAt=market50.stamp(self.at),
+            liveFlowAt=snapshots.stamp(self.at),
             liveMainWan=round(self.main / 10000, 2),
             liveBigWan=round(self.big / 10000, 2),
             liveSuperWan=round(self.largest / 10000, 2),
@@ -84,7 +81,7 @@ def parse(raw, codes, t):
         try:
             c = row["f12"]
             if (
-                not market50.stock(c)
+                not snapshots.stock(c)
                 or c not in codes
                 or duplicates[c] != 1
                 or type(row["f13"]) is not int
@@ -96,7 +93,7 @@ def parse(raw, codes, t):
                 or str(row["f297"]) != t.strftime("%Y%m%d")
             ):
                 continue
-            tick = datetime.fromtimestamp(row["f124"], flow50._CHINA).replace(tzinfo=None)
+            tick = datetime.fromtimestamp(row["f124"], flow_evidence._CHINA).replace(tzinfo=None)
             cents = price_rules.price_fen(row["f2"])
             amount = price_rules.positive(row["f6"])
             parts = dict(main=row["f62"], big=row["f72"], super=row["f66"])
@@ -105,7 +102,7 @@ def parse(raw, codes, t):
                 or not cents
                 or not amount
                 or amount < 10000
-                or not flow50._consistent(parts)
+                or not flow_evidence._consistent(parts)
                 or any(abs(v) > amount * 1.001 for v in parts.values())
             ):
                 continue
@@ -132,16 +129,16 @@ class _Unavailable(dict):
 
 def fetch(codes, token):
     """One public request. Never retry or block unrelated work on errors."""
-    market50.check(token)
-    wanted = sorted({c for c in codes if market50.stock(c)})
+    snapshots.check(token)
+    wanted = sorted({c for c in codes if snapshots.stock(c)})
     if not 0 < len(wanted) <= MAX_BATCH or not open_now(timing.now()):
         return {}, False
     try:
-        raw = flow50._batch(wanted)
+        raw = flow_evidence._batch(wanted)
     except (feeds.FeedError, *quote_decoders.PARSE_ERRORS) as exc:
-        market50.check(token)
+        snapshots.check(token)
         return _Unavailable(exc), any(s in str(exc) for s in ("401", "403", "429", "503", "限流"))
-    market50.check(token)
+    snapshots.check(token)
     return parse(raw, wanted, timing.now()), False
 
 
@@ -220,7 +217,7 @@ class Panel:
             and self.d.attached
             and not self.d.simulated
             and self.d.visible()[1] == self.focused
-            and viewport50.foreground(self.d.b)
+            and foreground_refresh.foreground(self.d.b)
         )
 
     def poll(self, t, *, manual=False):
@@ -273,5 +270,5 @@ class Panel:
             pending=active and JOB in self.d.b.jobs,
             auto=bool(self.d.b.core.config["auto"]),
             mismatch=active and c in self.cache.rows and not values,
-            retry=market50.stamp(retry) if retry and retry > t and open_now(retry) else "",
+            retry=snapshots.stamp(retry) if retry and retry > t and open_now(retry) else "",
         )

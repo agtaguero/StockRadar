@@ -17,20 +17,11 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
-from radar.app import companion as companion51
-from radar.app import diagnostics as safety41
-from radar.app import exchange as exchange60
-from radar.app import merge as merge60
-from radar.app import migration_archive as portable41
-from radar.app import releases as update46
-from radar.app import vault as vault41
-from radar.base import database as sql41
-from radar.base import host as host45
-from radar.base import timing
+from radar.app import companion, diagnostics, exchange, merge, migration_archive, releases, vault
+from radar.base import database, host, timing
 from radar.market import backup_media
-from radar.portfolio import workspace as cockpit35
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.portfolio import workspace
+from radar.workers import collector, monitor_worker
 
 OPS = {
     "vault41",
@@ -103,15 +94,15 @@ def confirm(win, title, text, accept=""):
 
 
 def gate(home, parent=None):
-    if not sql41.protected(home):
+    if not database.protected(home):
         return True
     while True:
         try:
             password = answer(parent, "输入启动密码以打开观潮。取消将退出软件。")
             if parent is None:
-                vault41.unlock(home, password)
+                vault.unlock(home, password)
             else:
-                vault41.authenticate(home, password)
+                vault.authenticate(home, password)
             return True
         except Cancel:
             return False
@@ -124,7 +115,7 @@ def gate(home, parent=None):
 
 def start(home):
     try:
-        vault41.recover(home)
+        vault.recover(home)
         return gate(home)
     except Exception:
         QMessageBox.critical(
@@ -174,7 +165,7 @@ def progress(win, title, task, hint="完成前请勿中断电源。"):
 def _quiescent(b):
     if b.jobs or b.services.has_writer():
         raise ValueError("请等待备份、行情或计算任务完成后再操作")
-    if sentinel34.running(b.core.home) or collector41.running(b.core.home):
+    if monitor_worker.running(b.core.home) or collector.running(b.core.home):
         raise ValueError("请先暂停重点监测和后台积累，等待独立进程退出")
 
 
@@ -214,13 +205,13 @@ def _invalid(updater):
 
 
 def _direct_deb(b, path, version, item):
-    from radar.app import deb_install as deb603
+    from radar.app import deb_install
 
     win = b.window
     updater = win.updater
     _can_install(b)
-    if not deb603.supported():
-        raise ValueError(deb603.UNAVAILABLE)
+    if not deb_install.supported():
+        raise ValueError(deb_install.UNAVAILABLE)
     confirm(
         win,
         "安装观潮 " + version + " 并重启",
@@ -233,16 +224,16 @@ def _direct_deb(b, path, version, item):
         proc = progress(
             win,
             "正在核对安装条件，请在系统窗口授权",
-            lambda: deb603.prepare(path, item, updater.prefs["manifest"], version),
+            lambda: deb_install.prepare(path, item, updater.prefs["manifest"], version),
             "取消授权后，观潮会保留已下载的文件。",
         )
-    except deb603.InvalidDownload:
+    except deb_install.InvalidDownload:
         _invalid(updater)
         raise
     try:
         _can_install(b)
     except Exception:
-        deb603.abort(proc)
+        deb_install.abort(proc)
         raise
     updater.pending_install = proc
     _close_after_reply(b)
@@ -260,17 +251,17 @@ def _close_after_reply(b):
 
 def finish_install(updater, lock):
     """The profile remains exclusively locked until dpkg has finished."""
-    from radar.app import deb_install as deb603
+    from radar.app import deb_install
 
     proc = updater.pending_install
     if not updater.install_ready:
-        deb603.abort(proc)
+        deb_install.abort(proc)
         return 1
     try:
         progress(
             None,
             "正在安装观潮 " + updater.doc["version"] + " · 完成后自动重新打开",
-            lambda: deb603.commit(proc),
+            lambda: deb_install.commit(proc),
         )
     except (OSError, ValueError) as exc:
         detail = str(exc) if isinstance(exc, ValueError) else "无法确认系统安装结果。"
@@ -280,7 +271,7 @@ def finish_install(updater, lock):
         return 1
     lock.unlock()
     try:
-        deb603.restart(updater.doc["version"])
+        deb_install.restart(updater.doc["version"])
     except OSError:
         QMessageBox.information(None, "观潮 · 更新已安装", "请从应用菜单重新打开观潮。")
     return 0
@@ -288,9 +279,9 @@ def finish_install(updater, lock):
 
 def finish_gdebi(process, lock):
     """The ordinary caller outlives GDebi. The window and database are already closed."""
-    from radar.app import deb_install as deb603
+    from radar.app import deb_install
 
-    status = deb603.wait_for_gdebi(process, lock)
+    status = deb_install.wait_for_gdebi(process, lock)
     if status == 127:
         # Some PolicyKit agents report Esc as "not authorized" instead of cancellation.
         QMessageBox.information(
@@ -313,12 +304,12 @@ def install_update(b, *, copy_command=False, external=False):
     path, version, item = updater.ready()
     if updater.index != 0:
         raise ValueError("免安装版请打开下载目录，解压至新文件夹")
-    if external and host45.WINDOWS:
+    if external and host.WINDOWS:
         raise ValueError("仅 Linux 安装版可使用系统软件安装器")
     if copy_command:
-        if host45.WINDOWS or not path.name.endswith(".deb") or not str(path).isprintable():
+        if host.WINDOWS or not path.name.endswith(".deb") or not str(path).isprintable():
             raise ValueError("当前路径无法安全复制为安装命令")
-    elif not host45.WINDOWS and not external:
+    elif not host.WINDOWS and not external:
         return _direct_deb(b, path, version, item)
     else:
         _can_install(b)
@@ -328,21 +319,21 @@ def install_update(b, *, copy_command=False, external=False):
             "请先备份所需资料。确认后将再次核验文件，打开系统安装程序并退出观潮。\n"
             + (
                 "Windows 可能显示未知发布者，请确认文件来源。"
-                if host45.WINDOWS
+                if host.WINDOWS
                 else "这是备用方式。请在软件安装器内确认安装，完成后从应用菜单打开观潮。"
             )
             + "\n\n"
             + path.name,
         )
     guard = nullcontext()
-    if host45.WINDOWS:
-        from radar.base import windows as win45
+    if host.WINDOWS:
+        from radar.base import windows
 
         # Deny writes and renames until CreateProcess has loaded the verified executable.
-        guard = win45.reader(path, deny_rename=True)
+        guard = windows.reader(path, deny_rename=True)
     with guard:
         try:
-            progress(win, "正在重新验证安装包", lambda: update46.verify_file(path, item))
+            progress(win, "正在重新验证安装包", lambda: releases.verify_file(path, item))
         except (ValueError, OSError):
             _invalid(updater)
             raise ValueError(updater.problem) from None
@@ -350,12 +341,12 @@ def install_update(b, *, copy_command=False, external=False):
             QApplication.clipboard().setText("sudo apt install " + shlex.quote(str(path)))
             return {}
         _can_install(b)
-        if host45.WINDOWS:
+        if host.WINDOWS:
             subprocess.Popen([str(path), "/WAITFORSTOCKRADAR"], cwd=path.parent, close_fds=True)
         else:
-            from radar.app import deb_install as deb603
+            from radar.app import deb_install
 
-            updater.gdebi = deb603.open_installer(path)
+            updater.gdebi = deb_install.open_installer(path)
             if updater.gdebi is not None:
                 _close_after_reply(b)
                 return {}
@@ -372,24 +363,24 @@ def _action(b, op, x):
     if op in ("exportSync60", "previewSync60", "applySync60"):
         return _sync(b, op, x, label)
     if op == "vault41":
-        return safety41.summary(b)
+        return diagnostics.summary(b)
     if op in ("install46", "copyApt46", "openDeb46"):
         return install_update(b, copy_command=op == "copyApt46", external=op == "openDeb46")
     if op == "lock41":
-        if not sql41.active():
+        if not database.active():
             raise ValueError("请先启用启动密码和加密")
         QTimer.singleShot(60, win.guard.lock)
         return {}
     if op == "idle41":
-        if not sql41.active():
+        if not database.active():
             raise ValueError("请先开启密码保护")
-        safety41.idle(home, x.get("minutes"))
+        diagnostics.idle(home, x.get("minutes"))
         win.guard.refresh()
         return dict(message="自动锁定设置已更新")
     if op in ("protect41", "unprotect41"):
         _quiescent(b)
         enable = op == "protect41"
-        if sql41.active() == enable:
+        if database.active() == enable:
             raise ValueError("本机保护状态已变化")
         if enable:
             password = new_password(win, "设置启动密码")
@@ -405,18 +396,18 @@ def _action(b, op, x):
                 "确认关闭保护",
                 "所有本机数据库、内置备份及已保存的私有渠道设置将恢复为明文。确认继续？",
             )
-        _reopen(b, "正在转换并校验本机文件", lambda: vault41.transition(home, password, enable=enable))
+        _reopen(b, "正在转换并校验本机文件", lambda: vault.transition(home, password, enable=enable))
         win.guard.refresh()
         return dict(message="已开启启动密码和数据库加密" if enable else "本机保护已关闭")
     if op == "rotate41":
         current = answer(win, "输入当前启动密码。")
         new = new_password(win, "设置新启动密码")
-        vault41.rotate(home, current, new)
+        vault.rotate(home, current, new)
         return dict(message="启动密码已更换，迁移包仍使用自己的密码")
     if op == "portable41":
         path = file_name(win, "加密迁移包", f"StockRadar-{mode}.srb", ".srb")
         password = new_password(win, "为本次迁移包设置独立密码")
-        progress(win, "正在导出" + label + "库", lambda: portable41.export(home, mode, path, password))
+        progress(win, "正在导出" + label + "库", lambda: migration_archive.export(home, mode, path, password))
         return dict(message="已保存" + label + "库的加密迁移包")
     if op == "restore41":
         _quiescent(b)
@@ -434,7 +425,7 @@ def _action(b, op, x):
         _reopen(
             b,
             "正在验证迁移包并恢复资料",
-            lambda: portable41.restore(home, mode, path, password, prepare=c.prepare_restore),
+            lambda: migration_archive.restore(home, mode, path, password, prepare=c.prepare_restore),
         )
         return dict(message="迁移完成，原库已保存为安全副本", restored=True)
     if op in ("directory41", "forget41"):
@@ -452,11 +443,11 @@ def _action(b, op, x):
         return dict(message="已停用额外目录")
     if op == "inspect41":
         return dict(
-            checks=progress(win, "正在校验数据页和最新本机备份", lambda: safety41.inspect(home, mode))
+            checks=progress(win, "正在校验数据页和最新本机备份", lambda: diagnostics.inspect(home, mode))
         )
     if op == "logs41":
         path = file_name(win, "导出脱敏诊断", "StockRadar-诊断.json", ".json")
-        progress(win, "正在生成本机诊断", lambda: safety41.export(path, home, safety41.reduced(b)))
+        progress(win, "正在生成本机诊断", lambda: diagnostics.export(path, home, diagnostics.reduced(b)))
         return dict(message="已保存脱敏诊断，仅写入所选本地文件")
     if op == "update41":
         path, _ = QFileDialog.getOpenFileName(
@@ -464,16 +455,16 @@ def _action(b, op, x):
             "选择观潮安装包或版本清单",
             "",
             "Windows 发行文件 (*.exe *.zip *.json)"
-            if host45.WINDOWS
+            if host.WINDOWS
             else "观潮发行文件 (*.deb *.json *.zip *.exe)",
         )
         if not path:
             raise Cancel
-        return progress(win, "正在检查版本和文件校验值", lambda: safety41.local(path))
+        return progress(win, "正在检查版本和文件校验值", lambda: diagnostics.local(path))
     if op == "checkUrl41":
         if x.get("consent") is not True:
             raise ValueError("请确认访问所填地址")
-        return progress(win, "正在读取指定的版本清单", lambda: safety41.remote(x.get("url")))
+        return progress(win, "正在读取指定的版本清单", lambda: diagnostics.remote(x.get("url")))
     raise ValueError("未知维护操作")
 
 
@@ -487,7 +478,7 @@ def request(b, op, x):
         return _action(b, op, x)
     except Cancel:
         return dict(cancelled=True)
-    except (OSError, sql41.Error):
+    except (OSError, database.Error):
         raise ValueError("本机读写失败，请检查文件、磁盘空间和目录权限") from None
     finally:
         b.sensitive = (op == "install46" and b.window.updater.pending_install is not None) or (
@@ -515,11 +506,11 @@ class Guard(QObject):
 
     def refresh(self):
         self.touch()
-        self.timeout = safety41.timeout(self.win.bridge.core.home)
+        self.timeout = diagnostics.timeout(self.win.bridge.core.home)
 
     def check(self):
         if (
-            sql41.active()
+            database.active()
             and self.timeout > 0
             and time.monotonic() - self.last >= 60 * self.timeout
             and not QApplication.activeModalWidget()
@@ -529,11 +520,11 @@ class Guard(QObject):
     def lock(self):
         win = self.win
         b = win.bridge
-        if self.locked or not sql41.active() or getattr(b, "sensitive", False):
+        if self.locked or not database.active() or getattr(b, "sensitive", False):
             return
         self.locked = True
 
-        companion51.clear(win)
+        companion.clear(win)
         if getattr(b, "console60", None) and b.console60.preview is not None:
             b.console60.clear()
             b.send(discarded60=True)
@@ -559,8 +550,8 @@ def _sync(b, op, x, label):
     if op == "exportSync60":
         selected = x.get("selected")
         notes = x.get("notes", False)
-        items = exchange60._chosen(selected, notes)
-        labels = "、".join(exchange60.LABELS[i] for i in items)
+        items = exchange._chosen(selected, notes)
+        labels = "、".join(exchange.LABELS[i] for i in items)
         if notes:
             labels += "（含自选备注）"
         confirm(
@@ -569,10 +560,10 @@ def _sync(b, op, x, label):
             f"从{label}库导出{labels}。\n文件只应交给自己的设备。请妥善保管独立密码。",
         )
         name = f"StockRadar-{mode}-{timing.now():%Y%m%d-%H%M%S}.srsync"
-        path = file_name(win, "另存加密同步文件", name, exchange60.SUFFIX)
+        path = file_name(win, "另存加密同步文件", name, exchange.SUFFIX)
         password = new_password(win, "设置同步文件密码")
         return progress(
-            win, "正在加密所选资料", lambda: exchange60.export(home, mode, path, password, items, notes)
+            win, "正在加密所选资料", lambda: exchange.export(home, mode, path, password, items, notes)
         )
     if op == "previewSync60":
         path, _ = QFileDialog.getOpenFileName(
@@ -582,13 +573,13 @@ def _sync(b, op, x, label):
             raise Cancel
         password = answer(win, "请输入同步文件的独立密码。")
         draft = progress(
-            win, "正在解密并核对差异，不修改本机", lambda: merge60.preview(home, mode, path, password)
+            win, "正在解密并核对差异，不修改本机", lambda: merge.preview(home, mode, path, password)
         )
         desk.clear()
         desk.preview = draft
         return desk.request("exchangePage60", dict(token=draft.token))
     if not desk.preview:
-        raise ValueError(merge60.EXPIRED)
+        raise ValueError(merge.EXPIRED)
     preview = desk.preview
     preview.verify(mode, x.get("token"))
     summary = preview.summary()
@@ -599,7 +590,7 @@ def _sync(b, op, x, label):
     ):
         raise ValueError("请核对所选资料的数量")
     _quiescent(b)
-    lines = "、".join(f"{exchange60.LABELS[k]} {n} 项" for k, n in summary["parts"].items())
+    lines = "、".join(f"{exchange.LABELS[k]} {n} 项" for k, n in summary["parts"].items())
     confirm(
         win,
         "将所选资料合并到" + label + "库",
@@ -608,7 +599,7 @@ def _sync(b, op, x, label):
     )
     _quiescent(b)
     now = timing.now()
-    stamp = cockpit35.day_of(c, now) + " " + str(now.time())[:8]
+    stamp = workspace.day_of(c, now) + " " + str(now.time())[:8]
     saved = progress(
         win, "正在备份，复核差异并合并", lambda: preview.apply(home, mode, x.get("token"), stamp)
     )

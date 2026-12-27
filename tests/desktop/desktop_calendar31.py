@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from radar.app.core import Core
 from radar.base import timing
-from radar.strategy import coverage_calendar as calendar31
+from radar.strategy import coverage_calendar
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -117,7 +117,7 @@ SCRIPT = r"""
 
 
 if __name__ == "__main__":
-    compute = calendar31.compute
+    compute = coverage_calendar.compute
 
     def timed_compute(path, params, cancel, progress):
         if params["code"] == "600022":
@@ -126,7 +126,7 @@ if __name__ == "__main__":
 
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch.object(calendar31, "compute", side_effect=timed_compute),
+        patch.object(coverage_calendar, "compute", side_effect=timed_compute),
         patch.object(timing, "now", return_value=datetime(2026, 12, 13, 12)),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as network,
     ):

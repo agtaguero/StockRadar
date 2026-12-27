@@ -3,14 +3,10 @@
 import math
 import re
 
-from radar.ai import capabilities as modelprofile50
-from radar.ai import fact_checks as proof50
-from radar.ai import position_evidence as thesis50
-from radar.ai import transport as transport29
-from radar.backtest import order_book as depth50
+from radar.ai import capabilities, fact_checks, position_evidence, transport
+from radar.backtest import order_book
 from radar.base import price_rules
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
+from radar.market import industry_groups, inputs
 from radar.market import snapshots as market
 from radar.market.snapshots import dump
 from radar.research.screen_inputs import EXTENDED_COLUMNS, SHORTLIST
@@ -53,15 +49,15 @@ UNITS = {
     "pnlPct": "模拟浮盈亏（%）",
     "revenueGrowth": "营收同比（%）",
     "operatingCashYi": "经营现金流净额（亿元）",
-    **research50.DISCLOSURE_UNITS,
+    **inputs.DISCLOSURE_UNITS,
     "margin": "毛利率（%）",
     "notices7": "近 10 份公告中 7 日内样本数",
     "caution7": "上述样本风险相关词命中数",
     "earnings7": "上述样本业绩相关词命中数",
     "lot": "最小买入股数",
     "minBuy": "最小含费买入预算参考（元）",
-    **depth50.UNITS,
-    **thesis50.UNITS,
+    **order_book.UNITS,
+    **position_evidence.UNITS,
     "vwap": "当日成交均价估算（元）",
     "vwapGapPct": "现价较当日成交均价（%）",
     "volumeShares": "累计成交量（股）",
@@ -170,7 +166,7 @@ def prompt(kind, *, levels=False, rebalance=False):
 
 def schema(model, kind, *, empty_review=False, levels=False, rebalance=False):
     """Constrain supported OpenAI models at generation time. Still run independent local checks."""
-    if not modelprofile50.structured(model):
+    if not capabilities.structured(model):
         return None
 
     def obj(**properties):
@@ -227,8 +223,8 @@ def parse(raw, kind, message):
     if s.startswith("\x60\x60\x60json\n") and s.endswith("\x60\x60\x60"):
         s = s[7:-3].strip()
     try:
-        a = transport29.strict_json(s)
-    except transport29.DocumentError as exc:
+        a = transport.strict_json(s)
+    except transport.DocumentError as exc:
         raise ValueError("模型回答的" + str(exc)) from None
     except (ValueError, RecursionError, OverflowError) as exc:
         raise ValueError("模型返回的 JSON 不完整或格式有误") from exc
@@ -284,13 +280,13 @@ def parse(raw, kind, message):
             origin = dict(at=message["day"] + " " + r["at"], price=r["price"], pct=r["pct"])
             key = r.get("industry")
             group = message.get("industries", {}).get(key)
-            if group and key in sector50.TITLES and r.get("industryGap") is not None:
-                origin.update(industry=key, category=sector50.TITLES[key], gap=r["industryGap"])
+            if group and key in industry_groups.TITLES and r.get("industryGap") is not None:
+                origin.update(industry=key, category=industry_groups.TITLES[key], gap=r["industryGap"])
                 for entry in item["evidence"]:
                     if entry["field"] == "industryGap":
                         median = round(r["pct"] - r["industryGap"], 4)
                         entry["reference"] = (
-                            f"{sector50.TITLES[key]} · 本股 {r['pct']}% · 其他 {group['count'] - 1} 家"
+                            f"{industry_groups.TITLES[key]} · 本股 {r['pct']}% · 其他 {group['count'] - 1} 家"
                             f"中位数 {median}% · {group['first']}–{group['last']}"
                         )
             item["origin"] = origin
@@ -333,12 +329,12 @@ def _evidence(items, rows, kind, day=None, *, rebalance=False):
             or len(set(fields)) != len(fields)
         ):
             raise ValueError(f"{c} 引用的证据不存在、为空或重复")
-        if all(k in depth50.UNITS for k in fields):
+        if all(k in order_book.UNITS for k in fields):
             raise ValueError(f"{c} 使用挂单数据时请同时引用非盘口证据")
         # The verifier also needs labels for claims outside this stage to explain a rejection.
-        proof50.verify(item["why"], r, fields, UNITS)
+        fact_checks.verify(item["why"], r, fields, UNITS)
         item["name"] = r.get("name", "")
-        item["evidence"] = [proof50.describe(k, units[k], r, rows, kind, day) for k in fields]
+        item["evidence"] = [fact_checks.describe(k, units[k], r, rows, kind, day) for k in fields]
         if kind == "level":
             price, base = price_rules.price_fen(item["price"]), price_rules.price_fen(r.get("price"))
             if (

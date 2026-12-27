@@ -10,9 +10,9 @@ from datetime import datetime
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import event_study as study22
+from radar.backtest import event_study
 from radar.market import demo
-from radar.strategy import rules as rules21
+from radar.strategy import rules
 
 CODES = ["000001", "000063", "600036", "600519", "601899"]
 INDEX = "sh000300"
@@ -34,10 +34,10 @@ class Study(unittest.TestCase):
 
     def params(self, **options):
         args = dict(pool="custom", codes=CODES[0], start=DAYS[1], end=DAYS[1], rule=RULE, dedupe=False)
-        return study22.prepare(self.c, {**args, **options})
+        return event_study.prepare(self.c, {**args, **options})
 
     def compute(self, p):
-        return study22.compute(self.path, p, self.cancel, self.messages.append)
+        return event_study.compute(self.path, p, self.cancel, self.messages.append)
 
     def prices(self, code, values, days=DAYS):
         self.c.db.save_bars(
@@ -49,16 +49,16 @@ class Study(unittest.TestCase):
         )
 
     def test_demo_defaults_and_current_screen_share_rule(self):
-        menu = study22.options(self.c)
+        menu = event_study.options(self.c)
         self.assertTrue(menu["templates"])
         self.assertTrue(menu["metrics"])
         self.assertEqual(menu["runs"], [])
-        p = study22.prepare(self.c, menu["defaults"])
+        p = event_study.prepare(self.c, menu["defaults"])
         result = self.compute(p)
         self.assertTrue(result["rows"])
         self.assertEqual(result["metrics"], menu["metrics"])
         for row in result["rows"][:10]:
-            match = rules21.evaluate(p["rule"], demo.history(row["code"]), row["date"])
+            match = rules.evaluate(p["rule"], demo.history(row["code"]), row["date"])
             self.assertTrue(match["matched"])
             self.assertEqual(row["close"], match["close"])
             for check in match["checks"]:
@@ -87,7 +87,7 @@ class Study(unittest.TestCase):
     def test_future_revisions_change_measurement_only_and_gaps_do_not_move_dates(self):
         self.prices(CODES[0], [97, 100, 110, 109, 101])
         p = self.params()
-        with patch.object(rules21, "evaluate_window", wraps=rules21.evaluate_window) as evaluate:
+        with patch.object(rules, "evaluate_window", wraps=rules.evaluate_window) as evaluate:
             original = self.compute(p)["rows"][0]
         self.assertEqual(evaluate.call_count, 1)
         self.assertEqual([b["date"] for b in evaluate.call_args.args[1]], DAYS[:2])
@@ -147,7 +147,7 @@ class Study(unittest.TestCase):
         self.assertTrue(all("缺失" in row["reason"] for row in r["rows"]))
         self.assertEqual(r["info"]["missing"], 1)
         for day in DAYS[1:4]:
-            screen = rules21.request(
+            screen = rules.request(
                 self.c, "screen21", dict(rule=rule, pool=p["pool"], codes=p["codes"], day=day)
             )
             self.assertEqual(screen["matched"], sum(row["date"] == day for row in r["rows"]))
@@ -165,9 +165,9 @@ class Study(unittest.TestCase):
         self.assertEqual(sum(m["count"] for m in r["months"]), 4)
         full = self.compute(dict(p, dedupe=False))
         self.assertEqual(len(full["rows"]), 46)
-        with patch.object(study22, "_MAX_ROWS", 3), self.assertRaisesRegex(ValueError, "超过"):
+        with patch.object(event_study, "_MAX_ROWS", 3), self.assertRaisesRegex(ValueError, "超过"):
             self.compute(p)
-        self.assertEqual(study22.recent(self.db), [])
+        self.assertEqual(event_study.recent(self.db), [])
 
     def test_bounds_invalid_options_and_intraday(self):
         for kw in (
@@ -197,7 +197,7 @@ class Study(unittest.TestCase):
         for phase in ("核对收盘", "逐日检验", "统计收盘"):
             self.cancel.clear()
             with self.assertRaises(InterruptedError):
-                study22.compute(
+                event_study.compute(
                     self.path, p, self.cancel, lambda msg: self.cancel.set() if phase in msg else None
                 )
         self.cancel.clear()
@@ -215,30 +215,30 @@ class Study(unittest.TestCase):
             dict(r, months=[]),
         ]:
             with self.assertRaises(ValueError):
-                study22.save(self.db, p, partial)
-        self.assertEqual(study22.recent(self.db), [])
+                event_study.save(self.db, p, partial)
+        self.assertEqual(event_study.recent(self.db), [])
 
     def test_report_snapshot_export_atomicity_and_mode_isolation(self):
         self.prices(CODES[0], [97, 100, 110])
-        rule_id = rules21.request(self.c, "saveRule21", dict(rule=RULE))["saved"]
-        rule = study22.options(self.c)["rules"][0]
+        rule_id = rules.request(self.c, "saveRule21", dict(rule=RULE))["saved"]
+        rule = event_study.options(self.c)["rules"][0]
         p = self.params(rule=rule)
         quote = dict(self.c.q[CODES[0]], name="=3+4")
         with self.db:
             self.db.execute("UPDATE quotes SET data=? WHERE code=?", (json.dumps(quote), CODES[0]))
-        key = study22.save(self.db, p, self.compute(p))
-        saved = study22.report(self.db, str(key))
-        rules21.request(self.c, "deleteRule21", dict(id=rule_id))
-        self.assertEqual(study22.options(self.c)["rules"], [])
+        key = event_study.save(self.db, p, self.compute(p))
+        saved = event_study.report(self.db, str(key))
+        rules.request(self.c, "deleteRule21", dict(id=rule_id))
+        self.assertEqual(event_study.options(self.c)["rules"], [])
         self.assertEqual(saved["params"]["rule"], rule)
         self.prices(CODES[0], [97, 99, 90])
-        self.assertEqual(study22.report(self.db, key), saved)
-        self.assertEqual(study22.recent(self.db)[0]["signalCount"], 1)
+        self.assertEqual(event_study.report(self.db, key), saved)
+        self.assertEqual(event_study.recent(self.db)[0]["signalCount"], 1)
         for missing in (None, True, 0, -1, "1a", 2**63, 111):
             with self.assertRaises(ValueError):
-                study22.report(self.db, missing)
+                event_study.report(self.db, missing)
         path = self.path.with_name("信号明细.csv")
-        study22.export_csv(self.db, key, path)
+        event_study.export_csv(self.db, key, path)
         with path.open(encoding="utf-8-sig", newline="") as f:
             (row,) = list(csv.DictReader(f))
         self.assertEqual(row["代码"], CODES[0])
@@ -248,14 +248,14 @@ class Study(unittest.TestCase):
         self.assertEqual(row["入选依据"], saved["rows"][0]["reason"])
         old = path.read_bytes()
         with patch("radar.backtest.event_study.os.replace", side_effect=OSError), self.assertRaises(OSError):
-            study22.export_csv(self.db, key, path)
+            event_study.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):
-            study22.export_csv(self.db, key, self.path)
+            event_study.export_csv(self.db, key, self.path)
         self.c.switch("live")
-        self.assertEqual(study22.recent(self.c.db.connection), [])
+        self.assertEqual(event_study.recent(self.c.db.connection), [])
         with self.assertRaises(ValueError):
-            study22.report(self.c.db.connection, key)
+            event_study.report(self.c.db.connection, key)
 
 
 if __name__ == "__main__":

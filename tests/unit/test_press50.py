@@ -7,12 +7,9 @@ from unittest.mock import patch
 
 from radar.app import workspace_jobs
 from radar.base import quote_fields
-from radar.market import articles as press50
-from radar.market import event_review as events29
-from radar.market import inputs as research50
+from radar.market import articles, event_review, inputs, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S
 
@@ -56,14 +53,14 @@ class Validate(unittest.TestCase):
         for code in (S, P):
             with (
                 patch.object(feeds, "get_text", return_value=sample(row(), code=code)) as ask,
-                patch.object(press50.timing, "now", return_value=D),
+                patch.object(articles.timing, "now", return_value=D),
             ):
-                value = press50.fetch(code)
+                value = articles.fetch(code)
                 self.assertEqual(value["code"], code)
-                ask.assert_called_once_with(press50.URL.format(quote_fields.symbol(code)))
+                ask.assert_called_once_with(articles.URL.format(quote_fields.symbol(code)))
         for wrong in (None, "0000010", "sh600519", "920100", S + "/"):
             with patch.object(feeds, "get_text") as ask, self.assertRaises(ValueError):
-                press50.fetch(wrong)
+                articles.fetch(wrong)
             ask.assert_not_called()
         page = fixture()
         for invalid in (
@@ -74,19 +71,19 @@ class Validate(unittest.TestCase):
             page * 2,
         ):
             with self.assertRaises(ValueError):
-                press50.parse(S, invalid, D)
+                articles.parse(S, invalid, D)
 
     def test_text_only_recent_unique_and_sorted(self):
-        news = press50.parse(S, fixture(), D)
+        news = articles.parse(S, fixture(), D)
         self.assertEqual(len(news["rows"]), 5)
         self.assertEqual(
             [r["at"][11:] for r in news["rows"]], ["14:23", "13:58", "13:00", "12:00", "10:20"]
         )
         self.assertIn(" & ", news["rows"][1]["title"])
-        self.assertNotIn("https", market50.dump(news))
+        self.assertNotIn("https", snapshots.dump(news))
         many = [row(f"样本 {i}", FLASH + str(i)) for i in range(65)]
-        self.assertEqual(len(press50.parse(S, sample(*many), D)["rows"]), 40)
-        self.assertFalse(press50.parse(S, sample(), D)["rows"])
+        self.assertEqual(len(articles.parse(S, sample(*many), D)["rows"]), 40)
+        self.assertFalse(articles.parse(S, sample(), D)["rows"])
 
     def test_skip_bad_sources_script_text_and_future_headlines(self):
         invalid = [
@@ -117,8 +114,8 @@ class Validate(unittest.TestCase):
             ]
         )
         with self.assertRaises(ValueError):
-            press50.parse(S, sample(*invalid), D)
-        self.assertEqual(len(press50.parse(S, sample(row(), *invalid), D)["rows"]), 1)
+            articles.parse(S, sample(*invalid), D)
+        self.assertEqual(len(articles.parse(S, sample(row(), *invalid), D)["rows"]), 1)
 
 
 class Cache(unittest.TestCase):
@@ -138,27 +135,27 @@ class Cache(unittest.TestCase):
         self.assertEqual(sum(r["mentions"] for r in view["rows"]), 2)
         ref = view["rows"][0]["ref"]
         self.assertNotIn("key", view["rows"][0])
-        self.assertEqual(press50.select(self.core, S, ref), DOC)
-        self.assertEqual(press50.select(self.core, S, view["rows"][-1]["ref"]), STORY)
-        material = press50.select(self.core, S, ref, material=True)
+        self.assertEqual(articles.select(self.core, S, ref), DOC)
+        self.assertEqual(articles.select(self.core, S, view["rows"][-1]["ref"]), STORY)
+        material = articles.select(self.core, S, ref, material=True)
         self.assertEqual(material["kind"], "新闻")
-        self.assertEqual(events29.analyze(material)["material"], material)
+        self.assertEqual(event_review.analyze(material)["material"], material)
         self.assertFalse(material["body"])
         for code, val in ((P, ref), (S, ref[1:]), (S, None), (S, DOC)):
             with self.assertRaises(ValueError):
-                press50.select(self.core, code, val)
-        newer = press50.parse(S, sample(row("标题变更")), D)
-        press50.save(self.db, S, newer)
+                articles.select(self.core, code, val)
+        newer = articles.parse(S, sample(row("标题变更")), D)
+        articles.save(self.db, S, newer)
         with self.assertRaises(ValueError):
-            press50.select(self.core, S, ref)
+            articles.select(self.core, S, ref)
 
     def test_old_and_empty_do_not_wipe_good_coverage_and_bad_cache_never_opens(self):
         view = self.populate()
         ref = view["rows"][0]["ref"]
         with self.assertRaises(ValueError):
-            press50.save(self.db, P, press50.parse(S, fixture(), D))
-        press50.save(self.db, S, press50.parse(S, sample(row("旧数据")), D - timedelta(seconds=1)))
-        press50.save(self.db, S, press50.parse(S, sample(), D))
+            articles.save(self.db, P, articles.parse(S, fixture(), D))
+        articles.save(self.db, S, articles.parse(S, sample(row("旧数据")), D - timedelta(seconds=1)))
+        articles.save(self.db, S, articles.parse(S, sample(), D))
         with patch.object(feeds, "get_text", side_effect=feeds.FeedError("来源不可用")):
             self.d.request("updateProfile50", dict(code=S, group="press"))
             self.finish(workspace_jobs.DETAIL)
@@ -166,7 +163,7 @@ class Cache(unittest.TestCase):
         self.assertEqual(record["sections"]["press"], "来源不可用")
         self.assertEqual(view, record["press"])
         self.now = D - timedelta(seconds=1)
-        self.assertFalse(press50.view(self.db, S, self.now))
+        self.assertFalse(articles.view(self.db, S, self.now))
         self.now = D
         for broken in (
             ["bad"],
@@ -178,22 +175,22 @@ class Cache(unittest.TestCase):
                 rows=[dict(key="../unsafe", site="c", title="不应打开", at=DATE + " 14:23", ref=ref)],
             ),
         ):
-            market50.save(self.db, "press:" + S, broken)
+            snapshots.save(self.db, "press:" + S, broken)
             with self.assertRaises(ValueError):
-                press50.select(self.core, S, ref)
-            self.assertFalse(press50.view(self.db, S, D))
+                articles.select(self.core, S, ref)
+            self.assertFalse(articles.view(self.db, S, D))
 
     def test_no_media_in_automatic_cloud_research_quotes_or_formal_notices(self):
         self.populate()
-        self.assertNotIn("press", dossier50.sections("news", D))
-        self.assertNotIn("press", dossier50.sections("quick", D))
-        self.assertIn("press", dossier50.sections("all", D))
+        self.assertNotIn("press", company_profile.sections("news", D))
+        self.assertNotIn("press", company_profile.sections("quick", D))
+        self.assertIn("press", company_profile.sections("all", D))
         self.assertFalse(self.d.request("profile50", dict(code=S))["news"])
-        self.assertNotIn("云桥科技", market50.dump(research50.cloud_inputs(self.path, [S], D, Event())))
-        with patch.object(press50, "view", side_effect=AssertionError("press list not needed")):
+        self.assertNotIn("云桥科技", snapshots.dump(inputs.cloud_inputs(self.path, [S], D, Event())))
+        with patch.object(articles, "view", side_effect=AssertionError("press list not needed")):
             self.d.request("compare50", dict(codes=[S, P]))
-        ref = press50.view(self.db, S, D)["rows"][0]["ref"]
+        ref = articles.view(self.db, S, D)["rows"][0]["ref"]
         self.d.detach()
         self.core.switch("demo")
         with self.assertRaises(ValueError):
-            press50.select(self.core, S, ref)
+            articles.select(self.core, S, ref)

@@ -8,15 +8,15 @@ from statistics import stdev
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-from radar.market import execution as execution16
+from radar.market import execution
 from radar.market.bar_inputs import valid_bar
 from radar.market.execution import amount_fen as _fen
-from radar.strategy import multi_strategy as multi15
+from radar.strategy import multi_strategy
 
 _INDEX = "sh000300"
 _YEAR = 250
 _REGIMES = ("上涨", "震荡", "下跌", "样本不足")
-_STRATEGIES = {name: i for i, name in enumerate(multi15.STRATEGIES)}
+_STRATEGIES = {name: i for i, name in enumerate(multi_strategy.STRATEGIES)}
 _COSTS = ("fees", "commission", "stamp", "transfer", "slippage")
 
 
@@ -179,7 +179,7 @@ class _Book:
         self.duration = params.get("holdingDays", 5)
         self.loss = params.get("stopLoss", 5)
         self.profit = params.get("takeProfit", 10)
-        self.costs = execution16.validate_costs(params.get("costs"))
+        self.costs = execution.validate_costs(params.get("costs"))
         capital = params.get("capital", 100_000)
         _validate(data["days"], capital, self.limit, self.duration, self.loss, self.profit)
         self.cash = self.equity = self.peak = _fen(capital)
@@ -197,9 +197,9 @@ class _Book:
             limits["reference"] = self.rights.price(code, day, series.get(previous))
         blocked = self.unavailable.get((code, day))
         fill = (
-            execution16._reject(blocked)
+            execution._reject(blocked)
             if blocked
-            else execution16.match(
+            else execution.match(
                 code,
                 side,
                 day,

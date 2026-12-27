@@ -8,7 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.ai import providers as model29
+from radar.ai import providers
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -114,8 +114,8 @@ if __name__ == "__main__":
         local.assert_not_called()
         chat.assert_called_once()
         assert chat.call_args.args[2]["messages"] == [
-            dict(role="system", content=model29._TEST_SYSTEM),
-            dict(role="user", content=model29._TEST_USER),
+            dict(role="system", content=providers._TEST_SYSTEM),
+            dict(role="user", content=providers._TEST_USER),
         ]
         with closing(sqlite3.connect(Path(folder) / "demo.sqlite3")) as db:
             assert "offline-test-credential" not in " ".join(db.iterdump())

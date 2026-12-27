@@ -14,11 +14,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar.ai import audit as audit50
+from radar.ai import audit
 from radar.app import core
-from radar.base import database as sql41
-from radar.base import usage as usage50
-from radar.market import snapshots as market50
+from radar.base import database, usage
+from radar.market import snapshots
 from tests.unit.test_cloud50 import SECRET, Controlled, at
 from tools.soak_cloud50 import Week
 
@@ -52,8 +51,8 @@ def setup(stack, home, key):
     stack.enter_context(patch.object(socket, "create_connection", sim.fail_network))
     sim.fixtures(stack)
     if key:
-        sql41.activate(key)
-        stack.callback(sql41.activate, None)
+        database.activate(key)
+        stack.callback(database.activate, None)
     app = core.Core(home)
     stack.callback(app.db.close)
     app.db.configure({"dailyBackup": False, "auto": False})
@@ -80,14 +79,14 @@ def child(temp, proof, boundary, encrypted):
         b = Controlled(app)
         if boundary == "network":
             # As if the remote side received a request, but no answer reached the ledger.
-            from radar.ai import transport as transport29
+            from radar.ai import transport
 
             def interrupt(address, secret, payload, cancel):
                 if not json.loads(payload["messages"][1]["content"]).get("columns"):
                     os._exit(STOP)
                 return sim.reply(address, secret, payload, cancel)
 
-            stack.enter_context(patch.object(transport29, "chat", interrupt))
+            stack.enter_context(patch.object(transport, "chat", interrupt))
         elif boundary == "writing":
             # Spill dirty pages; exit after inserting one fill but before SQLite COMMIT.
             db.execute("PRAGMA cache_size=3")
@@ -98,7 +97,7 @@ def child(temp, proof, boundary, encrypted):
         authorize(b.d, {"config": {"strictCoverage": 1, "tokenLimit": 1_000_000}})
         for _ in range(45):
             b.drain()
-            s = audit50.read(db)
+            s = audit.read(db)
             if boundary == "pending" and len(s["pending"]) == 5:
                 os._exit(STOP)
             if boundary == "committed" and len(s["book"]["trades"]) == 5:
@@ -142,7 +141,7 @@ class Restart(unittest.TestCase):
             db = app.db.connection
             self.assertEqual([r[0] for r in db.execute("PRAGMA integrity_check")], ["ok"])
             self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
-            before = audit50.read(db)
+            before = audit.read(db)
             self.assertEqual(before["status"], "running")
             self.assertEqual(before["serial"], 10)
             self.assertEqual(before["today"]["calls"], 10)
@@ -156,7 +155,7 @@ class Restart(unittest.TestCase):
                 sim.t += timedelta(seconds=15)
                 b.d.poll(sim.t)
                 b.drain()
-            s = audit50.read(db)
+            s = audit.read(db)
             self.assertIsNone(b.d.auth)
             self.assertEqual(sim.calls, 0)
             self.assertEqual(s["status"], "paused")
@@ -174,12 +173,12 @@ class Restart(unittest.TestCase):
             self.assertEqual(kinds.get("fill", 0), filled)
             self.assertEqual(kinds.get("reject", 0), pending)
             self.assertEqual(kinds["request"], 10)
-            self.assertEqual(bool(usage50.stop(s)), boundary == "network")
-            self.assertNotIn(SECRET, market50.dump(s))
+            self.assertEqual(bool(usage.stop(s)), boundary == "network")
+            self.assertNotIn(SECRET, snapshots.dump(s))
             authorize(b.d, {"id": s["id"]})
             for _ in range(18):
                 b.drain()
-                s = audit50.read(db)
+                s = audit.read(db)
                 if sim.calls:
                     break
                 sim.t += timedelta(seconds=15)
@@ -206,7 +205,7 @@ class Restart(unittest.TestCase):
 
     def test_sqlcipher(self):
         try:
-            sql41.cipher()
+            database.cipher()
         except ValueError:
             self.skipTest("SQLCipher is unavailable in this interpreter")
         self.run_boundaries(True)

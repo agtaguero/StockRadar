@@ -2,10 +2,7 @@
 
 import threading
 
-from radar.ai import chatgpt_proxy as route662
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import chatgpt_session as subscription662
-from radar.ai import chatgpt_signin as signin662
+from radar.ai import chatgpt_proxy, chatgpt_responses, chatgpt_session, chatgpt_signin
 
 OP = "account662"
 LOGIN = "planLogin662"
@@ -19,7 +16,7 @@ def _open(url):
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
 
-    if not (url == responses662.USAGE or url.startswith(responses662.AUTHORIZE + "?")):
+    if not (url == chatgpt_responses.USAGE or url.startswith(chatgpt_responses.AUTHORIZE + "?")):
         raise ValueError("无法识别 ChatGPT 官方页面")
     if not QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii"))):
         raise ValueError("请检查系统默认浏览器能否打开网页")
@@ -28,7 +25,7 @@ def _open(url):
 def _revoke_in_background(client, refresh, route):
     if refresh:
         threading.Thread(
-            target=subscription662.revoke,
+            target=chatgpt_session.revoke,
             args=(client, refresh, threading.Event(), route),
             daemon=True,
         ).start()
@@ -58,7 +55,7 @@ class Control:
 
     def _device(self):
         if not self.device:
-            self.device = signin662.Device(self.b.core.home)
+            self.device = chatgpt_signin.Device(self.b.core.home)
         return self.device
 
     def state(self):
@@ -96,7 +93,7 @@ class Control:
     def request(self, x):
         action = x.get("action", "state")
         if action == "usage":
-            _open(responses662.USAGE)
+            _open(chatgpt_responses.USAGE)
             return {}
         if action == "state":
             return self.state()
@@ -111,15 +108,15 @@ class Control:
         if action == "check":
             if x.get("confirm") is not True:
                 raise ValueError("请确认检查 OpenAI 登录网络")
-            route = route662.select(x.get("systemProxy", False))
+            route = chatgpt_proxy.select(x.get("systemProxy", False))
             self.note = ""
-            self.b.hub.run(CHECK, lambda cancel, post: signin662.check_network(cancel, route))
+            self.b.hub.run(CHECK, lambda cancel, post: chatgpt_signin.check_network(cancel, route))
         elif action == "login":
             key = x.get("id", "")
             if not isinstance(key, str) or x.get("confirm") is not True:
                 raise ValueError("请先确认使用系统浏览器登录 ChatGPT")
-            route = route662.select(x.get("systemProxy", False))
-            attempt = signin662.Attempt(
+            route = chatgpt_proxy.select(x.get("systemProxy", False))
+            attempt = chatgpt_signin.Attempt(
                 self._device(), key, consent=x.get("consent") is True, route=route
             )
             self.note = ""
@@ -127,7 +124,7 @@ class Control:
                 _open(attempt.url)
 
                 def work(cancel, post):
-                    session = subscription662.authorize(attempt, cancel)
+                    session = chatgpt_session.authorize(attempt, cancel)
                     if cancel.is_set():
                         _discard(session)
                         raise InterruptedError("已取消登录")
@@ -146,7 +143,7 @@ class Control:
             else:
                 client, refresh, route = self._change()
                 self.b.hub.run(
-                    LOGOUT, lambda cancel, post: subscription662.revoke(client, refresh, cancel, route)
+                    LOGOUT, lambda cancel, post: chatgpt_session.revoke(client, refresh, cancel, route)
                 )
                 self.changed(force=True)
         else:
@@ -159,7 +156,7 @@ class Control:
         del self.b.jobs[name]
         welcome = False
         if token.is_set():
-            if name == LOGIN and isinstance(data, subscription662.Session):
+            if name == LOGIN and isinstance(data, chatgpt_session.Session):
                 _discard(data)
             self.note = "已取消本次操作"
         elif event != "done":

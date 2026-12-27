@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 
 QUOTE_INTERVAL = 45
 FLOW_LEAD = 15
@@ -22,7 +22,7 @@ class Wake:
             version == self.version
             and self.checked <= t < self.until
             and t.date() == self.checked.date()
-            and session47.window(t) == self.period
+            and five_sessions.window(t) == self.period
         )
 
 
@@ -34,7 +34,7 @@ def next_check(s, t, version, *, listed, last_tick):
     """
     if not version or s["pending"] or s.get("watchLevels") or t.time() >= time(15):
         return None
-    period = session47.window(t)
+    period = five_sessions.window(t)
     until = t + timedelta(minutes=1)
     if s["status"] == "running" and s["today"]["day"] == str(t.date()):
         if not listed:
@@ -42,7 +42,7 @@ def next_check(s, t, version, *, listed, last_tick):
                 return None
             until = min(until, datetime.combine(t.date(), DIRECTORY_START, t.tzinfo))
         if period == "live":
-            if not last_tick or last_tick > t or session47.window(last_tick) != period:
+            if not last_tick or last_tick > t or five_sessions.window(last_tick) != period:
                 return None
             until = min(until, last_tick + timedelta(seconds=QUOTE_INTERVAL))
             wait = datetime.fromisoformat(s["serviceWait"]) if s.get("serviceWait") else None

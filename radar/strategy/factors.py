@@ -12,9 +12,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from radar.market import corporate_actions as rights33
-from radar.market import dataset as point52
-from radar.strategy import indicators as indicators26
+from radar.market import corporate_actions, dataset
+from radar.strategy import indicators
 
 VERSION = "5.3.0"
 # title, unit, group, minimum uninterrupted bar count, explanation
@@ -268,7 +267,7 @@ def pct(a, b):
 def adjusted(p, events):
     if not p.bars or not events or not any(p.bars[0]["date"] <= d <= p.day for d in events):
         return p.bars
-    window = rights33.project({b["date"]: dict(bar=b) for b in p.bars}, events, p.day)
+    window = corporate_actions.project({b["date"]: dict(bar=b) for b in p.bars}, events, p.day)
     return [window[d]["bar"] for d in sorted(window)]
 
 
@@ -280,7 +279,7 @@ def cash_yield(events, day, price):
     for d in sorted(events):
         if after < d <= day:
             x = events[d]
-            cash = (cash + x["cash"] / 10) / (1 + float(rights33.ratio(x)))
+            cash = (cash + x["cash"] / 10) / (1 + float(corporate_actions.ratio(x)))
     # No cash events means unknown coverage, not a zero yield.
     if cash > 0:
         return cash / price * 100
@@ -349,7 +348,7 @@ def values(p, bars, events, fields):
             f[k] = pct(price, sum(b["close"] for b in bars[-n:]) / n)
         elif k.startswith("cross"):
             n = int(k[5:])
-            f[k] = indicators26._rolling("priceCross", n, bars[-n - 1 :])
+            f[k] = indicators._rolling("priceCross", n, bars[-n - 1 :])
         elif k == "reversal":
             f[k] = -pct(price, bars[-6]["close"])
         elif k == "peak":
@@ -410,7 +409,7 @@ def observations(data, fields, *, detail=False, events=None, custom=None, execut
     fields = expand(fields)
     first = str(date.fromisoformat(data.days[0]) - timedelta(days=420))
     if events is None:
-        events, _ = rights33.schedule(
+        events, _ = corporate_actions.schedule(
             data.db,
             data.mode,
             data.codes,
@@ -426,7 +425,7 @@ def observations(data, fields, *, detail=False, events=None, custom=None, execut
         s = observation(p, events.get(p.code, {}), fields, detail)
         rows[p.day][p.code] = s
     for day, row in rows.items():
-        point52.check(data.token)
+        dataset.check(data.token)
         cross_section(row)
         if custom:
             for s in row.values():
@@ -510,14 +509,14 @@ def rank(rows, spec, *, fields=FIELDS, detail=False, token=None):
     peers = {s.code: s for s in rows.values() if not s.reason and s.member}
     distributions = {}
     for f in spec["factors"]:
-        point52.check(token)
+        dataset.check(token)
         k = f["key"]
         series = {c: s.features[k] for c, s in peers.items() if valid_number(s.features.get(k))}
         distributions[k] = (len(series), ranks(series))
     result = []
     for i, r in enumerate(rows.values()):
         if i % 128 == 0:
-            point52.check(token)
+            dataset.check(token)
         if not r.member:
             continue
         facts = r.features

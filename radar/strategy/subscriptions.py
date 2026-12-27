@@ -6,11 +6,9 @@ from collections import defaultdict
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.timing import now
-from radar.market import demo
-from radar.market import feed_policy as sources17
+from radar.market import demo, feed_policy
 from radar.market.store import _dump, _time
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import session_factors as factors15
+from radar.strategy import multi_strategy, session_factors
 from radar.strategy import signal_lifecycle as lifecycle
 
 _MATCH = "条件满足"
@@ -72,7 +70,7 @@ def save(core, x):
     code, strategy = x.get("code"), x.get("strategy")
     if not isinstance(code, str) or not symbols.STOCK.fullmatch(code):
         raise ValueError("请选择沪深 A 股")
-    if strategy not in multi15.STRATEGIES:
+    if strategy not in multi_strategy.STRATEGIES:
         raise ValueError("请选择有效的多策略名称")
     if any(type(x[k]) is not bool for k in ("enabled", "closeOnly", "remove") if k in x):
         raise ValueError("订阅开关无效")
@@ -124,7 +122,7 @@ def _qualified(q, clock, mode):
         return True if q.get("source") == demo.SOURCE and q["time"] == demo.AS_OF else None
     if (
         mode != "live"
-        or q.get("source") not in sources17.NAMES
+        or q.get("source") not in feed_policy.NAMES
         or ts > clock
         or ts.date() != clock.date()
         or not trading.verified(ts.date())
@@ -160,11 +158,11 @@ def _contexts(core, clock, blocked, history, final):
         return core.db.bars(code, limit=21 if code == _BENCHMARK else 3)
 
     day = sample[0]["time"][:10] if sample else ""
-    return factors15.contexts(
+    return session_factors.contexts(
         sample,
         bars,
         benchmark=benchmark,
-        auctions=core.db.read(factors15.load_auctions, day) if day else {},
+        auctions=core.db.read(session_factors.load_auctions, day) if day else {},
         market=core.market_info,
     )
 
@@ -277,7 +275,7 @@ def _observe(db, core, wanted, baseline=""):
     for code, bars in history.items():
         q = core.q[code]
         signals = {
-            s["strategy"]: s for s in multi15.evaluate(q, bars, ctx.get(code, {}), core.weights15)
+            s["strategy"]: s for s in multi_strategy.evaluate(q, bars, ctx.get(code, {}), core.weights15)
         }
         for row in pending[code]:
             signal = signals.get(row["strategy"])

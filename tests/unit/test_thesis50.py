@@ -5,14 +5,16 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import fact_checks as proof50
-from radar.ai import position_evidence as thesis50
-from radar.ai import report as report50
-from radar.ai import research_chat as assistant29
+from radar.ai import audit as trade_audit
+from radar.ai import (
+    cloud_engine,
+    decision_inputs,
+    decision_protocol,
+    fact_checks,
+    position_evidence,
+    report,
+    research_chat,
+)
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_lots50
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SYMBOLS, accept, at, decision, packet, quote
@@ -21,31 +23,31 @@ from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SYMBOLS, accept, at, d
 class Thesis(unittest.TestCase):
     def setUp(self):
         self.t = at()
-        self.s = paper50.new({}, {}, self.t)
+        self.s = cloud_engine.new({}, {}, self.t)
         self.s["serial"] = 1
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        audit50.setup(self.db)
+        trade_audit.setup(self.db)
 
     def purchase(self, code=FIRST):
         t = self.t
         extra = {code: dict(roe=12.2, reportDay="2026-09-30", reportPublished="2026-10-31")}
-        data = pilot50.decision_message(self.s, {code: quote(t, code, note=PRIVATE)}, t, extra)
+        data = decision_inputs.decision_message(self.s, {code: quote(t, code, note=PRIVATE)}, t, extra)
         msg = decision(code)
         msg["orders"][0].update(basis=["price", "pct", "roe"], why=PRIVATE, risk=PRIVATE)
         accept(self.s, t, msg=msg, data=data)
         now = t + timedelta(seconds=10)
-        paper50.mark(self.s, now, [quote(now, code)])
+        cloud_engine.mark(self.s, now, [quote(now, code)])
         self.assertEqual(len(self.s["book"]["trades"]), 1)
         return self.s["book"]["holdings"][code]
 
     def test_bought_evidence_is_distinct_and_cannot_replace_missing_current_data(self):
         lot = self.purchase()
         later = at(hms="09:47:00")
-        paper50.mark(self.s, at(hms="09:41:00"), [quote(at(hms="09:41:00"), price=10.8)])
-        rows = paper50.mark(self.s, later, [quote(later, price=10.26), quote(later, LAST)])
+        cloud_engine.mark(self.s, at(hms="09:41:00"), [quote(at(hms="09:41:00"), price=10.8)])
+        rows = cloud_engine.mark(self.s, later, [quote(later, price=10.26), quote(later, LAST)])
         before = deepcopy(self.s)
-        p = pilot50.decision_message(self.s, rows, later, {})
+        p = decision_inputs.decision_message(self.s, rows, later, {})
         self.assertEqual(self.s, before)
         self.assertNotIn(PRIVATE, dump(p))
         self.assertNotIn("path", dump(p))
@@ -66,7 +68,7 @@ class Thesis(unittest.TestCase):
         self.assertEqual(row["heldPeakAt"], stamp(at(hms="09:41:00")))
         self.assertEqual(row["heldTroughAt"], check["opened"])
         self.assertNotIn("roe", row)
-        item = thesis50.compare(p, decision_protocol.DECISION_UNITS)[0]
+        item = position_evidence.compare(p, decision_protocol.DECISION_UNITS)[0]
         self.assertEqual(item["pairs"][0]["current"], 10.26)
         self.assertNotIn("current", item["pairs"][2])
 
@@ -104,7 +106,7 @@ class Thesis(unittest.TestCase):
         self.assertNotIn("entryChecks", packet(self.s, t, code=LAST))
         for seconds in (-2, 121):
             ticks = {FIRST: quote(t - timedelta(seconds=seconds))}
-            self.assertNotIn("entryChecks", pilot50.decision_message(self.s, ticks, t, {}))
+            self.assertNotIn("entryChecks", decision_inputs.decision_message(self.s, ticks, t, {}))
         self.s["frozen"][FIRST] = PRIVATE
         p = packet(self.s, t)
         self.assertNotIn("entryChecks", p)
@@ -163,13 +165,13 @@ class Thesis(unittest.TestCase):
     def test_old_broken_samples_neither_crash_nor_invent_a_range(self):
         pos = self.purchase()
         row = dict(price=10, heldPeak=11, heldPeakAt=stamp(self.t))
-        fact = proof50.describe("heldPeak", "高点", row, {}, "decide", None)
+        fact = fact_checks.describe("heldPeak", "高点", row, {}, "decide", None)
         self.assertNotIn("reference", fact)
         for path in (None, {"high": None}, {"last": 1}, {}, []):
             with self.subTest(path=path):
                 rows = [dict(code=FIRST, at=pos["asof"], price=10)]
                 pos["path"] = path
-                thesis50.attach(self.s, rows, decision_protocol.DECISION_UNITS, at(hms="09:32:00"), 120)
+                position_evidence.attach(self.s, rows, decision_protocol.DECISION_UNITS, at(hms="09:32:00"), 120)
                 self.assertNotIn("heldPeak", rows[0])
 
     def test_clipping_first_omits_whole_context_but_preserves_cash_and_quotes(self):
@@ -178,7 +180,7 @@ class Thesis(unittest.TestCase):
         p = packet(self.s, t)
         before = deepcopy(p)
         p["padding"] = "x" * (65720 - len(dump(p)))
-        out = pilot50._fit(p)
+        out = decision_inputs._fit(p)
         self.assertIn("entryChecks", out["omitted"])
         self.assertNotIn("entryChecks", out)
         self.assertLessEqual(len(dump(out)), 65536)
@@ -189,17 +191,17 @@ class Thesis(unittest.TestCase):
         s = self.s
         self.purchase(LAST)
         later = at(hms="10:00:00")
-        ticks = paper50.mark(s, later, [quote(later, c, price=10.2) for c in [*SYMBOLS[:27], LAST]])
+        ticks = cloud_engine.mark(s, later, [quote(later, c, price=10.2) for c in [*SYMBOLS[:27], LAST]])
         extra = {LAST: dict(roe=14.8, reportDay="2026-09-30", reportPublished="2026-12-10")}
-        p = pilot50.decision_message(s, ticks, later, extra)
+        p = decision_inputs.decision_message(s, ticks, later, extra)
         s["serial"] = 2
         accept(s, later, msg=decision(LAST, "sell", 0), data=p)
         self.assertEqual(s["today"]["rejected"], 1)  # T+1 remains independent
-        paper50.control(s, "end", later + timedelta(seconds=40))
-        audit50.save(self.db, s)
+        cloud_engine.control(s, "end", later + timedelta(seconds=40))
+        trade_audit.save(self.db, s)
 
         def audit(number=2, page=1):
-            return audit50.detail(self.db, dict(id=s["id"], number=number, page=page))
+            return trade_audit.detail(self.db, dict(id=s["id"], number=number, page=page))
 
         self.assertEqual(audit(1)["entries"], [])
         first = audit()
@@ -209,7 +211,7 @@ class Thesis(unittest.TestCase):
         pair = first["entries"][0]["pairs"][2]
         self.assertEqual((pair["current"], pair["publication"]), (14.8, "2026-12-10"))
         self.assertEqual(pair["published"], "2026-10-31")
-        text = assistant29.markdown(report50.report(self.db, s["id"]))
+        text = research_chat.markdown(report.report(self.db, s["id"]))
         for label in ("回看买入判断 #1", "买入时 12.2", "本次 14.8", "2026-12-10"):
             self.assertIn(label, text)
 
@@ -219,14 +221,14 @@ class Thesis(unittest.TestCase):
             test.setUp()
             a = test.execute("09:35:00", 6100)
             spike = test.when("09:42:00")
-            paper50.mark(test.s, spike, [quote(spike, price=10.95)])
+            cloud_engine.mark(test.s, spike, [quote(spike, price=10.95)])
             b = test.execute("10:00:00", 6100)
             c = test.execute("10:20:00", 6100)
 
             def at_time(hms):
                 now = test.when(hms)
-                ticks = paper50.mark(test.s, now, [quote(now)])
-                return pilot50.decision_message(test.s, ticks, now, {})
+                ticks = cloud_engine.mark(test.s, now, [quote(now)])
+                return decision_inputs.decision_message(test.s, ticks, now, {})
 
             mid = at_time("10:31:00")
             self.assertEqual(mid["entryChecks"][0]["lotCount"], 3)

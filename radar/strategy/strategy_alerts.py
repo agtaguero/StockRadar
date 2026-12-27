@@ -5,8 +5,7 @@ import json
 from radar.base import timing
 from radar.base.symbols import STOCK
 from radar.market import alert_records
-from radar.strategy import formulas as formula26
-from radar.strategy import subscriptions as watch18
+from radar.strategy import formulas, subscriptions
 
 OPERATIONS = {"alerts26", "addAlert26", "toggleAlert26", "removeAlert26"}
 SIDES = {"buy": "买入条件", "sell": "卖出条件"}
@@ -31,7 +30,7 @@ def reset_blocked(db, code):
 
 def codes(core):
     with core.db.reading() as db:
-        blocked = watch18._blocked(db)
+        blocked = subscriptions._blocked(db)
         return [
             r[0]
             for r in db.execute("SELECT DISTINCT code FROM alert_rules26 WHERE enabled=1")
@@ -41,7 +40,7 @@ def codes(core):
 
 def panel(core):
     with core.db.reading() as db:
-        blocked = watch18._blocked(db)
+        blocked = subscriptions._blocked(db)
         rows = []
         for r in db.execute("SELECT * FROM alert_rules26 ORDER BY id DESC"):
             item = dict(r)
@@ -59,15 +58,15 @@ def panel(core):
         return dict(
             rows=rows,
             events=events,
-            rules=formula26.saved(db),
-            templates=formula26.TEMPLATES,
+            rules=formulas.saved(db),
+            templates=formulas.TEMPLATES,
             limit=LIMIT,
         )
 
 
 def observe(core, wanted, baseline=None):
     clock = timing.now()
-    blocked = core.db.read(watch18._blocked)
+    blocked = core.db.read(subscriptions._blocked)
     output = []
     if not wanted:
         return []
@@ -77,7 +76,7 @@ def observe(core, wanted, baseline=None):
             if c not in wanted or c in blocked or (baseline is not None and row["id"] != baseline):
                 continue
             q = core.q.get(c)
-            if not q or q.get("code") != c or watch18._qualified(q, clock, core.mode) is not True:
+            if not q or q.get("code") != c or subscriptions._qualified(q, clock, core.mode) is not True:
                 continue
             day = q["time"][:10]
             if row["last"] >= day:
@@ -91,7 +90,7 @@ def observe(core, wanted, baseline=None):
             ):
                 continue
             rule = json.loads(row["rule"])
-            result = formula26.evaluate(rule, bars, day, row["side"])
+            result = formulas.evaluate(rule, bars, day, row["side"])
             if not result["available"]:
                 db.execute(
                     "UPDATE alert_rules26 SET note=? WHERE id=?",
@@ -134,10 +133,10 @@ def request(core, op, x):
                 or not c.isascii()
                 or not STOCK.fullmatch(c)
                 or c not in core.q
-                or c in watch18._blocked(db)
+                or c in subscriptions._blocked(db)
             ):
                 raise ValueError("请先加载对应沪深 A 股报价，并核对黑名单")
-            rule = formula26.normalize(x.get("rule"))
+            rule = formulas.normalize(x.get("rule"))
             rule.pop("id", None)
             if side not in ("buy", "sell") or not rule.get(side):
                 raise ValueError("该策略未设置对应条件")

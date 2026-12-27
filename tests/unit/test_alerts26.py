@@ -8,12 +8,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.app import dispatch as service27
+from radar.app import dispatch
 from radar.app.core import Core
 from radar.base import timing
 from radar.market import demo
-from radar.strategy import formulas as formula26
-from radar.strategy import strategy_alerts as alerts26
+from radar.strategy import formulas, strategy_alerts
 
 CODE = "600276"
 
@@ -22,7 +21,7 @@ def strategy(metric="close", threshold=10):
     def group(op):
         return dict(logic="all", conditions=[dict(metric=metric, op=op, value=threshold)])
 
-    return formula26.normalize(dict(name="收盘观察", buy=group(">"), sell=group("<")))
+    return formulas.normalize(dict(name="收盘观察", buy=group(">"), sell=group("<")))
 
 
 class LocalDB(unittest.TestCase):
@@ -77,13 +76,13 @@ class Alerts(LocalDB):
 
     def add(self, **changes):
         payload = dict(code=CODE, rule=strategy(), side="buy")
-        return alerts26.request(self.c, "addAlert26", dict(payload, **changes))["rows"][0]
+        return strategy_alerts.request(self.c, "addAlert26", dict(payload, **changes))["rows"][0]
 
     def observe(self):
-        return alerts26.observe(self.c, [CODE, CODE])
+        return strategy_alerts.observe(self.c, [CODE, CODE])
 
     def panel(self):
-        return alerts26.request(self.c, "alerts26", {})
+        return strategy_alerts.request(self.c, "alerts26", {})
 
     def state(self):
         return self.panel()["rows"][0]
@@ -95,7 +94,7 @@ class Alerts(LocalDB):
         self.assertNotIn("id", baseline["rule"])
         draft["buy"]["conditions"][0]["value"] = 100
         self.close(16, 10.5)
-        self.assertFalse(alerts26.observe(self.c, {"600519"}))
+        self.assertFalse(strategy_alerts.observe(self.c, {"600519"}))
         (notice,) = self.observe()
         self.assertIn("买入条件", notice["message"])
         self.assertEqual(self.c.db.snapshot()["alerts"][0]["message"], notice["message"])
@@ -120,7 +119,7 @@ class Alerts(LocalDB):
         self.close(15, 10.5)
         self.assertEqual(self.add()["matched"], 1)
         self.assertEqual(self.add(side="sell")["matched"], 0)
-        self.assertEqual(alerts26.codes(self.c), [CODE])
+        self.assertEqual(strategy_alerts.codes(self.c), [CODE])
         self.assertFalse(self.panel()["events"])
         self.assertFalse(self.c.db.snapshot()["alerts"])
         self.close(16, 9.8)
@@ -188,7 +187,7 @@ class Alerts(LocalDB):
     def test_blacklist_pause_resume_remove(self):
         key = self.add()["id"]
         self.c.db.watch(CODE, "黑名单")
-        self.assertFalse(alerts26.codes(self.c))
+        self.assertFalse(strategy_alerts.codes(self.c))
         self.assertTrue(self.state()["blocked"])
         with self.assertRaises(ValueError):
             self.add(side="sell")
@@ -196,10 +195,10 @@ class Alerts(LocalDB):
         self.assertFalse(self.observe())
         self.assertEqual(self.state()["last"], "2025-12-15")
         self.c.db.watch(CODE, "自选")
-        alerts26.request(self.c, "toggleAlert26", dict(id=key, enabled=False))
-        self.assertFalse(alerts26.codes(self.c))
+        strategy_alerts.request(self.c, "toggleAlert26", dict(id=key, enabled=False))
+        self.assertFalse(strategy_alerts.codes(self.c))
         self.assertFalse(self.observe())
-        alerts26.request(self.c, "toggleAlert26", dict(id=key, enabled=True))
+        strategy_alerts.request(self.c, "toggleAlert26", dict(id=key, enabled=True))
         self.assertEqual(self.state()["last"], "2025-12-16")
         self.assertEqual(self.state()["matched"], 1)
         self.assertFalse(self.panel()["events"])
@@ -207,9 +206,9 @@ class Alerts(LocalDB):
         self.assertFalse(self.observe())
         self.close(18, 10.4)
         self.assertEqual(len(self.observe()), 1)
-        result = alerts26.request(self.c, "removeAlert26", dict(id=key))
+        result = strategy_alerts.request(self.c, "removeAlert26", dict(id=key))
         self.assertFalse(result["rows"])
-        self.assertFalse(alerts26.codes(self.c))
+        self.assertFalse(strategy_alerts.codes(self.c))
         self.assertEqual(len(result["events"]), 1)
 
     def test_reject_duplicate_invalid_and_excess_subscriptions(self):
@@ -230,8 +229,8 @@ class Alerts(LocalDB):
             ("removeAlert26", dict(id=key + 1)),
         ):
             with self.assertRaises(ValueError):
-                alerts26.request(self.c, cmd, args)
-        with patch.object(alerts26, "LIMIT", 1), self.assertRaisesRegex(ValueError, "最多"):
+                strategy_alerts.request(self.c, cmd, args)
+        with patch.object(strategy_alerts, "LIMIT", 1), self.assertRaisesRegex(ValueError, "最多"):
             self.add(side="sell")
         self.assertEqual(len(self.panel()["rows"]), 1)
 
@@ -268,48 +267,48 @@ class Alerts(LocalDB):
 class Exchange(LocalDB):
     def test_utf8_file_round_trip_as_unsaved_draft(self):
         target = self.folder / "观察模板.JSON"
-        original = formula26.TEMPLATES[0]
-        exported = service27.transfer(
+        original = formulas.TEMPLATES[0]
+        exported = dispatch.transfer(
             self.c, "exportFormula26", dict(rule=dict(original, id=99)), target
         )
         self.assertEqual(exported["path"], str(target))
         text = target.read_text("utf-8")
         self.assertIn(original["name"], text)
         self.assertNotIn("id", json.loads(text)["rule"])
-        result = service27.transfer(self.c, "importFormula26", {}, target)
+        result = dispatch.transfer(self.c, "importFormula26", {}, target)
         self.assertEqual(result, dict(rule=original))
-        self.assertFalse(formula26.saved(self.c.db.connection))
+        self.assertFalse(formulas.saved(self.c.db.connection))
 
     def test_protect_home_and_reject_malformed_or_large_files(self):
         for path in (self.folder / "模板.txt", self.c.home / "模板.json"):
             for op in ("importFormula26", "exportFormula26"):
                 with self.assertRaises(ValueError):
-                    service27.transfer(self.c, op, dict(rule=strategy()), path)
+                    dispatch.transfer(self.c, op, dict(rule=strategy()), path)
             self.assertFalse(path.exists())
         target = self.folder / "test.json"
         with self.assertRaises(ValueError):
-            service27.transfer(self.c, "importFormula26", {}, target)
+            dispatch.transfer(self.c, "importFormula26", {}, target)
         for raw in (
             b"{",
             b"[]",
             b" " * 65537,
             b"\xff",
-            formula26.export_json(strategy()).replace('"close"', '"unknown"').encode(),
+            formulas.export_json(strategy()).replace('"close"', '"unknown"').encode(),
         ):
             target.write_bytes(raw)
             with self.assertRaises(ValueError):
-                service27.transfer(self.c, "importFormula26", {}, target)
-        self.assertFalse(formula26.saved(self.c.db.connection))
+                dispatch.transfer(self.c, "importFormula26", {}, target)
+        self.assertFalse(formulas.saved(self.c.db.connection))
 
     def test_failed_export_preserves_original_file(self):
         target = self.folder / "手稿.json"
         target.write_text("original")
         existing = set(self.folder.iterdir())
         with self.assertRaises(ValueError):
-            service27.transfer(self.c, "exportFormula26", dict(rule={}), target)
-        with patch.object(service27.os, "replace", side_effect=OSError("write error")):
+            dispatch.transfer(self.c, "exportFormula26", dict(rule={}), target)
+        with patch.object(dispatch.os, "replace", side_effect=OSError("write error")):
             with self.assertRaises(OSError):
-                service27.transfer(self.c, "exportFormula26", dict(rule=strategy()), target)
+                dispatch.transfer(self.c, "exportFormula26", dict(rule=strategy()), target)
         self.assertEqual(target.read_text(), "original")
         self.assertEqual(set(self.folder.iterdir()), existing)
 

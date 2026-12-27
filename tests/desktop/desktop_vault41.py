@@ -5,9 +5,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.app import diagnostics as safety41
-from radar.app import native_dialogs as native41
-from radar.base import database as sql41
+from radar.app import diagnostics, native_dialogs
+from radar.base import database
 from tests.support.desktop_kit import run
 
 
@@ -25,7 +24,7 @@ with tempfile.TemporaryDirectory() as h, ExitStack() as stack:
     folder.mkdir()
     pack = base / "one.srb"
     log = base / "diagnostics.json"
-    future = f"{int(safety41.VERSION.split('.')[0]) + 1}.0.0"
+    future = f"{int(diagnostics.VERSION.split('.')[0]) + 1}.0.0"
     if os.name == "nt":
         # Windows must reject Linux metadata, including the old unsigned
         # manifest used to test the Linux upgrade notice below.
@@ -49,11 +48,11 @@ with tempfile.TemporaryDirectory() as h, ExitStack() as stack:
         return str(pack if "迁移" in title else latest), ""
 
     with (
-        patch.object(native41, "answer", return_value="dummy-protection-411"),
-        patch.object(native41, "confirm"),
-        patch.object(native41, "file_name", side_effect=save),
-        patch.object(native41.QFileDialog, "getOpenFileName", side_effect=choose),
-        patch.object(native41.QFileDialog, "getExistingDirectory", return_value=str(folder)),
+        patch.object(native_dialogs, "answer", return_value="dummy-protection-411"),
+        patch.object(native_dialogs, "confirm"),
+        patch.object(native_dialogs, "file_name", side_effect=save),
+        patch.object(native_dialogs.QFileDialog, "getOpenFileName", side_effect=choose),
+        patch.object(native_dialogs.QFileDialog, "getExistingDirectory", return_value=str(folder)),
     ):
         run(
             "vault41",
@@ -81,7 +80,7 @@ await act('tab','guard');await act('unprotect41');check(visible().includes('未�
             prepare=prepare,
             timeout=100000,
         )
-    assert not sql41.active()
+    assert not database.active()
     assert pack.exists() and log.is_file() and list(folder.glob("*.srb"))
     assert json.loads(log.read_text())["writeWait"]["calls"] > 0
     assert "dummy-protection" not in log.read_text() and "600036" not in log.read_text()

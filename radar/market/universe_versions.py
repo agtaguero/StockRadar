@@ -4,8 +4,7 @@ from datetime import datetime
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import demo
-from radar.market import statements as statements28
+from radar.market import demo, statements
 
 OPERATIONS = {"pool32", "capturePool32"}
 _POOLS = ("local", "watch", "positions")
@@ -59,7 +58,7 @@ def _unavailable(mode, t):
 
 
 def _stock(code):
-    return isinstance(code, str) and statements28.STOCK.fullmatch(code)
+    return isinstance(code, str) and statements.STOCK.fullmatch(code)
 
 
 def _watch(db):
@@ -293,7 +292,7 @@ def _versions(db, mode, pool, days, clock, cancel=None, *, latest_only=False):
 def snapshots_db(db, mode, pool, days, cancel=None, *, as_of=None, max_codes=None):
     """按日取该日已知的最后一版。缺档无键，确已留档的空池保留空集合。"""
     clock = str(_time(mode, as_of))
-    dates = {statements28._day(d) for d in days}
+    dates = {statements._day(d) for d in days}
     result = {}
     for row in _versions(db, mode, pool, dates, clock, cancel, latest_only=True):
         if max_codes is not None and len(row["codes"]) > max_codes:
@@ -374,7 +373,7 @@ def request(core, op, x):
     mode, db = core.mode, core.db.connection
     t = _time(mode)
     today = str(t.date())
-    if day != "" and statements28._day(day) > today:
+    if day != "" and statements._day(day) > today:
         raise ValueError("查询日不能晚于今天")
     hint = _unavailable(mode, t)
     if not hint and db.execute("PRAGMA query_only").fetchone()[0]:

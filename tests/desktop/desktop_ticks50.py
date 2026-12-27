@@ -4,12 +4,9 @@ from contextlib import ExitStack
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar.app import core, desktop_window, web_bridge
-from radar.app import market_desk as work50
+from radar.app import core, desktop_window, market_desk, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import flow_evidence as flow50
-from radar.market import intraday as minute18
+from radar.market import data_center, flow_evidence, intraday
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import DATE, quote, series
@@ -54,7 +51,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False, interval=15))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
         c.db.save_quotes([quote(k, 10, CLOCK, name=name) for k, name in NAMES.items()])
         c.db.save_bars(CODES[0], series(CODES[0]))
     finally:
@@ -74,7 +71,7 @@ def event(page, level, message, *args):
     if message == "flow-outage50":
         CLOCK += timedelta(seconds=60)
         money.side_effect = feeds.FeedError("push2.eastmoney.com HTTP 502")
-        BRIDGE[0].plus.desks[work50].money.poll(CLOCK)
+        BRIDGE[0].plus.desks[market_desk].money.poll(CLOCK)
         return
     if message != "tick50":
         return original(page, level, message, *args)
@@ -82,7 +79,7 @@ def event(page, level, message, *args):
     CLOCK += timedelta(seconds=135 if TICK == 4 else 5 if TICK >= 12 else 20)
     b = BRIDGE[0]
     b.core.config["auto"] = True
-    b.plus.desks[work50].poll(CLOCK)
+    b.plus.desks[market_desk].poll(CLOCK)
 
 
 with ExitStack() as stack:
@@ -90,10 +87,10 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline test")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
-    stack.enter_context(patch.object(minute18, "fetch", side_effect=minutes))
+    stack.enter_context(patch.object(intraday, "fetch", side_effect=minutes))
     money = stack.enter_context(
         patch.object(
-            flow50,
+            flow_evidence,
             "_batch",
             side_effect=lambda codes: [wire(c, CLOCK, f2=10 + TICK / 100, f14=NAMES[c]) for c in codes],
         )

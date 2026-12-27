@@ -17,15 +17,17 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar.ai import chatgpt_account as access662
-from radar.ai import chatgpt_proxy as route662
+from radar.ai import (
+    chatgpt_account,
+    chatgpt_proxy,
+    chatgpt_session,
+    chatgpt_signin,
+    decision_protocol,
+    historical_trials,
+    providers,
+    transport,
+)
 from radar.ai import chatgpt_responses as wire
-from radar.ai import chatgpt_session as subscription662
-from radar.ai import chatgpt_signin as signin662
-from radar.ai import decision_protocol
-from radar.ai import historical_trials as experiment55
-from radar.ai import providers as model29
-from radar.ai import transport as transport29
 from radar.base.data_access import LibraryAccess
 from tests.support.planfixture662 import (
     ACCESS,
@@ -51,14 +53,14 @@ class DeskCase(unittest.TestCase):
         self.home = Path(home.name)
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        model29.setup(self.db)
+        providers.setup(self.db)
         self.b = SimpleNamespace(
             core=SimpleNamespace(home=self.home, mode="live", db=LibraryAccess(self.db)),
             jobs={},
             send=Mock(),
             hub=SimpleNamespace(run=self.submit),
         )
-        self.desk = model29.Desk(self.b)
+        self.desk = providers.Desk(self.b)
         self.call = self.desk.request
         self.cancel = threading.Event()
         self.routes = Routes()
@@ -111,7 +113,7 @@ class Login(DeskCase):
         cls.issuer = Issuer()
 
     def start(self, **fields):
-        with patch.object(access662, "_open") as browser:
+        with patch.object(chatgpt_account, "_open") as browser:
             self.action("login", confirm=True, **fields)
             url = browser.call_args[0][0]
         self.assertTrue(url.startswith(wire.AUTHORIZE + "?"))
@@ -128,25 +130,25 @@ class Login(DeskCase):
             self.routes.replies.append(http(CATALOG) if reply is None else reply)
         with ThreadPoolExecutor() as pool:
             response = pool.submit(callback, url)
-            self.finish(access662.LOGIN)
+            self.finish(chatgpt_account.LOGIN)
             self.assertNotIn(b"fixture-grant", response.result())
         return params
 
     def test_network_check_is_opt_in_public_and_has_no_login_side_effects(self):
         with (
-            patch.object(route662, "getproxies", side_effect=AssertionError),
-            patch.object(access662, "_open") as browser,
+            patch.object(chatgpt_proxy, "getproxies", side_effect=AssertionError),
+            patch.object(chatgpt_account, "_open") as browser,
         ):
             with self.assertRaises(ValueError):
                 self.action("check")
             self.routes.replies.append(http(self.issuer.keys))
             self.action("check", confirm=True)
-            self.assertEqual(self.action("state")["busy"], access662.CHECK)
-            self.finish(access662.CHECK)
+            self.assertEqual(self.action("state")["busy"], chatgpt_account.CHECK)
+            self.finish(chatgpt_account.CHECK)
             state = self.action("state")
             self.assertIn("直连可读取", state["note"])
             self.assertEqual(state["accounts"], [])
-            self.assertFalse((self.home / signin662.FILE).exists())
+            self.assertFalse((self.home / chatgpt_signin.FILE).exists())
             self.assertIsNone(self.desk.access.plan)
             self.assertEqual(len(self.routes.sent), 1)
             host, headers, body = self.routes.packet(0)
@@ -160,7 +162,7 @@ class Login(DeskCase):
         plan = self.connect()
         self.action("check", confirm=True)
         self.action("cancel")
-        self.finish(access662.CHECK)
+        self.finish(chatgpt_account.CHECK)
         self.assertIn("取消", self.action("state")["note"])
         self.assertFalse(self.routes.sent)
         for response in (
@@ -170,7 +172,7 @@ class Login(DeskCase):
         ):
             self.routes.replies.append(response)
             self.action("check", confirm=True)
-            self.finish(access662.CHECK)
+            self.finish(chatgpt_account.CHECK)
             note = self.action("state")["note"]
             self.assertIn("公钥", note)
             self.assertNotIn(ACCESS, note)
@@ -180,7 +182,7 @@ class Login(DeskCase):
         self.assertEqual(plan.status()["usage"]["calls"], 0)
 
     def test_proxy_uses_only_local_config_and_rejects_unsupported_settings(self):
-        with patch.object(access662, "_open") as browser:
+        with patch.object(chatgpt_account, "_open") as browser:
             for x in ("http://private.invalid", 1, {}, None):
                 with self.assertRaises(ValueError):
                     self.action("login", confirm=True, systemProxy=x)
@@ -199,7 +201,7 @@ class Login(DeskCase):
                 {"https": "private.invalid", "no": "api.openai.com:443"},
             ):
                 with (
-                    patch.object(route662, "getproxies", return_value=settings),
+                    patch.object(chatgpt_proxy, "getproxies", return_value=settings),
                     self.assertRaises(ValueError) as invalid,
                 ):
                     self.action("login", confirm=True, systemProxy=True)
@@ -211,12 +213,12 @@ class Login(DeskCase):
     def test_proxy_failure_does_not_send_authentication_or_retry_direct(self):
         leaked = "confidential-fixture.invalid"
         with (
-            patch.object(route662, "getproxies", return_value={"https": leaked + ":8080"}),
-            patch.object(route662, "proxy_bypass", return_value=False),
-            patch.object(route662.HTTPSConnection, "connect", side_effect=OSError(leaked)) as connect,
+            patch.object(chatgpt_proxy, "getproxies", return_value={"https": leaked + ":8080"}),
+            patch.object(chatgpt_proxy, "proxy_bypass", return_value=False),
+            patch.object(chatgpt_proxy.HTTPSConnection, "connect", side_effect=OSError(leaked)) as connect,
         ):
             self.action("check", systemProxy=True, confirm=True)
-            self.finish(access662.CHECK)
+            self.finish(chatgpt_account.CHECK)
             connect.assert_called_once()
             state = self.action("state")
             self.assertIn("系统代理未能", state["note"])
@@ -228,11 +230,11 @@ class Login(DeskCase):
         import ssl
 
         with patch.object(
-            route662, "getproxies", return_value={"https": "http://example.invalid:8182/"}
+            chatgpt_proxy, "getproxies", return_value={"https": "http://example.invalid:8182/"}
         ) as read:
-            self.assertIsNone(route662.select())
+            self.assertIsNone(chatgpt_proxy.select())
             read.assert_not_called()
-            route = route662.select(True)
+            route = chatgpt_proxy.select(True)
             self.assertNotIn("example", repr(route))
             with self.assertRaises(TypeError):
                 pickle.dumps(route)
@@ -242,9 +244,9 @@ class Login(DeskCase):
             "https://other.invalid/v1",
             "https://api.openai.com:8443",
         ):
-            with self.assertRaises(transport29._Failure):
+            with self.assertRaises(transport._Failure):
                 route.https(urlsplit(address), context)
-        with patch.object(route662, "proxy_bypass", return_value=False):
+        with patch.object(chatgpt_proxy, "proxy_bypass", return_value=False):
             for host in ("auth.openai.com", "api.openai.com"):
                 conn = route.https(urlsplit("https://" + host), context)
                 self.assertEqual((conn.host, conn.port), ("example.invalid", 8182))
@@ -258,8 +260,8 @@ class Login(DeskCase):
     def test_explicit_proxy_is_bound_to_session_across_rotation_and_logout(self):
         settings = {"https": "office.invalid:8452"}
         with (
-            patch.object(route662, "getproxies", return_value=settings),
-            patch.object(route662, "proxy_bypass", return_value=False),
+            patch.object(chatgpt_proxy, "getproxies", return_value=settings),
+            patch.object(chatgpt_proxy, "proxy_bypass", return_value=False),
         ):
             self.exchange(settings={"systemProxy": True})
             plan = self.desk.access.plan
@@ -271,7 +273,7 @@ class Login(DeskCase):
             )
             plan.generate(MODEL, [dict(content="示例"), dict(content="连接检查")], self.cancel)
             self.action("logout", session=plan.id, confirm=True)
-            self.finish(access662.LOGOUT)
+            self.finish(chatgpt_account.LOGOUT)
             self.assertIsNone(self.desk.access.plan)
             self.assertEqual(len(self.routes.sent), 6)
             for i, target in enumerate(("auth", "auth", "api", "auth", "api", "auth")):
@@ -279,18 +281,18 @@ class Login(DeskCase):
                 self.assertEqual(host, "office.invalid")
                 self.assertIn(f"Host: {target}.openai.com", headers)
             self.assertEqual(self.routes.packet(-1)[2]["token"], "rotated-example")
-        text = str(self.b.send.mock_calls) + (self.home / signin662.FILE).read_text()
+        text = str(self.b.send.mock_calls) + (self.home / chatgpt_signin.FILE).read_text()
         for value in ("office.invalid", "different.invalid", "rotated-example", ACCESS, REFRESH):
             self.assertNotIn(value, text)
 
     def test_login_full_flow_retains_only_installation_and_account_binding(self):
         self.assertEqual(self.action("state")["accounts"], [])
-        self.assertFalse((self.home / signin662.FILE).exists())
+        self.assertFalse((self.home / chatgpt_signin.FILE).exists())
         params = self.exchange()
-        self.assertEqual(params["client_id"], signin662.DYNAMIC)
+        self.assertEqual(params["client_id"], chatgpt_signin.DYNAMIC)
         self.assertEqual(params["agent_name_hint"], "StockRadar")
         self.assertEqual(params["resource"], wire.RESOURCE)
-        self.assertEqual(params["scope"], signin662.SCOPES)
+        self.assertEqual(params["scope"], chatgpt_signin.SCOPES)
         self.assertEqual(params["code_challenge_method"], "S256")
         self.assertTrue(params["ext_agent_host_id"].startswith("urn:uuid:"))
         self.assertRegex(params["redirect_uri"], r"^http://127\.0\.0\.1:\d+/auth/callback$")
@@ -303,7 +305,7 @@ class Login(DeskCase):
         self.assertEqual(exchange["code"], "fixture-grant")
         self.assertEqual(exchange["resource"], wire.RESOURCE)
         digest = hashlib.sha256(exchange["code_verifier"].encode()).digest()
-        self.assertEqual(params["code_challenge"], signin662._encode(digest))
+        self.assertEqual(params["code_challenge"], chatgpt_signin._encode(digest))
         self.assertNotIn("client_secret", exchange)
         self.assertEqual(self.routes.packet(1)[1][0], "GET /.well-known/jwks.json HTTP/1.1")
         self.assertEqual(self.routes.packet(2)[0], "api.openai.com")
@@ -321,7 +323,7 @@ class Login(DeskCase):
         self.desk.detach()
         self.assertIsNone(plan._grant)
         self.assertFalse(self.desk.snapshot()["ready"])
-        contents = (self.home / signin662.FILE).read_text()
+        contents = (self.home / chatgpt_signin.FILE).read_text()
         all_text = (
             contents + str(self.b.send.mock_calls) + json.dumps(state) + "\n".join(self.db.iterdump())
         )
@@ -339,7 +341,7 @@ class Login(DeskCase):
         self.assertNotIn(CLIENT, str(state))
         self.assertNotIn(params["ext_agent_host_id"], str(state))
         self.assertNotIn(CLIENT, "\n".join(self.db.iterdump()))
-        self.desk = model29.Desk(self.b)
+        self.desk = providers.Desk(self.b)
         self.call = self.desk.request
         self.assertEqual(self.action("state")["accounts"], state["accounts"])
         self.assertFalse(self.desk.snapshot()["ready"])
@@ -379,7 +381,7 @@ class Login(DeskCase):
         self.call("saveModel29", self.options())
         self.call("saveModel29", self.options(purpose="cloud50"))
         config, paper = self.desk.prepare(), self.desk.paper.prepare()
-        lab = experiment55.Credential(self.options(), self.desk._limits, self.desk.access)
+        lab = historical_trials.Credential(self.options(), self.desk._limits, self.desk.access)
         self.routes.replies.append(http(b""))
         self.action("logout", session=plan.id, confirm=True)
         self.assertTrue(plan.closed.is_set())
@@ -387,7 +389,7 @@ class Login(DeskCase):
         self.assertFalse(self.desk.current(config))
         self.assertFalse(self.desk.paper.current(paper))
         self.assertFalse(self.desk.paper.snapshot()["ready"])
-        self.finish(access662.LOGOUT)
+        self.finish(chatgpt_account.LOGOUT)
         self.assertIn("撤销", self.action("state")["note"])
         self.assertEqual(len(self.action("state")["accounts"]), 1)
         host, headers, revoke = self.routes.packet(-1)
@@ -402,11 +404,11 @@ class Login(DeskCase):
         plan = self.desk.access.plan
         self.routes.replies.append(http(CATALOG))
         self.action("refresh", session=plan.id, confirm=True)
-        self.finish(access662.MODELS)
+        self.finish(chatgpt_account.MODELS)
         self.assertFalse(self.action("state")["problem"])
         self.routes.replies.extend([http({}, 503), http({}, 502)])
         self.action("logout", session=plan.id, confirm=True)
-        self.finish(access662.LOGOUT)
+        self.finish(chatgpt_account.LOGOUT)
         self.assertIn("未能确认", self.action("state")["note"])
         self.assertIsNone(self.desk.access.plan)
         self.assertNotIn(REFRESH, str(self.b.send.mock_calls))
@@ -425,18 +427,18 @@ class Login(DeskCase):
         ):
             token = self.issuer.sign("once", **changes)
             with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "身份"):
-                signin662.identity(token, self.issuer.keys, CLIENT, "once")
+                chatgpt_signin.identity(token, self.issuer.keys, CLIENT, "once")
         raw = self.issuer.sign("once")
         with self.assertRaisesRegex(ValueError, "身份"):
-            signin662.identity(raw, Issuer().keys, CLIENT, "once")
+            chatgpt_signin.identity(raw, Issuer().keys, CLIENT, "once")
         with self.assertRaisesRegex(ValueError, "身份"):
-            signin662.identity(raw, dict(keys=[]), CLIENT, "once")
+            chatgpt_signin.identity(raw, dict(keys=[]), CLIENT, "once")
         with self.assertRaisesRegex(ValueError, "身份"):
-            signin662.identity("not-signed", self.issuer.keys, CLIENT, "once")
+            chatgpt_signin.identity("not-signed", self.issuer.keys, CLIENT, "once")
 
     def test_callback_origin_duplicates_denial_short_timeout_and_cancel(self):
-        device = signin662.Device(self.home)
-        attempt = signin662.Attempt(device)
+        device = chatgpt_signin.Device(self.home)
+        attempt = chatgpt_signin.Attempt(device)
         self.addCleanup(attempt.close)
 
         def parse(query, host=attempt.host):
@@ -457,14 +459,14 @@ class Login(DeskCase):
             attempt.exchange(self.cancel)
         self.start()
         self.action("cancel")
-        self.finish(access662.LOGIN)
+        self.finish(chatgpt_account.LOGIN)
         self.assertIn("取消", self.action("state")["note"])
         self.assertFalse(self.routes.sent)
 
     def test_idle_browser_socket_does_not_block_callback_and_changed_client_rejected(self):
-        device = signin662.Device(self.home)
+        device = chatgpt_signin.Device(self.home)
         key, _ = device.bind(CLIENT, "a" * 64, True)
-        attempt = signin662.Attempt(device, key)
+        attempt = chatgpt_signin.Attempt(device, key)
         self.addCleanup(attempt.close)
         self.assertEqual(
             attempt._callback(
@@ -483,7 +485,7 @@ class Login(DeskCase):
         self.assertFalse(self.routes.sent)
 
     def test_untrusted_registration_is_refused_without_redirecting(self):
-        (self.home / signin662.FILE).write_text('{"accounts": null}')
+        (self.home / chatgpt_signin.FILE).write_text('{"accounts": null}')
         with self.assertRaisesRegex(ValueError, "登记"):
             self.start()
         self.assertFalse(self.routes.sent)
@@ -495,8 +497,8 @@ class Inference(DeskCase):
         self.routes.replies.append(http(stream('{"ok":true}')))
         schema = decision_protocol.schema(MODEL, "scout")
         config, counts = self.desk.prepare(), {}
-        with patch.object(transport29, "chat", side_effect=AssertionError("unexpected API")):
-            answer = model29.generate(
+        with patch.object(transport, "chat", side_effect=AssertionError("unexpected API")):
+            answer = providers.generate(
                 config,
                 "只回答 JSON",
                 "测试",
@@ -552,12 +554,12 @@ class Inference(DeskCase):
         ]
         for value in variants:
             with self.subTest(n=len(value)):
-                self.desk = model29.Desk(self.b)
+                self.desk = providers.Desk(self.b)
                 self.call = self.desk.request
                 self.connect()
                 self.routes.replies.append(http(value))
                 with self.assertRaises((ValueError, RuntimeError)) as cm:
-                    model29.generate(self.desk.prepare(), "短答", "测试", self.cancel)
+                    providers.generate(self.desk.prepare(), "短答", "测试", self.cancel)
                 self.assertNotIn(REFRESH, str(cm.exception))
                 self.assertNotIn(ACCESS, str(cm.exception))
                 self.assertNotIn("untrusted", str(cm.exception))
@@ -567,7 +569,7 @@ class Inference(DeskCase):
         for status in (302, 503, 403):
             self.routes.replies.append(http({"detail": ACCESS}, status, headers="Retry-After: 10\r\n"))
             with self.assertRaises(wire.PlanError) as cm:
-                model29.generate(self.desk.prepare(), "试", "好", self.cancel)
+                providers.generate(self.desk.prepare(), "试", "好", self.cancel)
             self.assertEqual(cm.exception.status, status)
             self.assertNotIn(ACCESS, str(cm.exception))
             self.assertEqual(cm.exception.delay, 10 if status == 503 else 0)
@@ -578,7 +580,7 @@ class Inference(DeskCase):
     def test_usage_failure_after_deltas_blocks_every_purpose_until_explicit_refresh(self):
         plan = self.connect()
         self.call("saveModel29", self.options(purpose="cloud50"))
-        lab = experiment55.Credential(self.options(), self.desk._limits, self.desk.access)
+        lab = historical_trials.Credential(self.options(), self.desk._limits, self.desk.access)
         config = self.desk.prepare()
         self.routes.replies.append(
             http(
@@ -587,9 +589,9 @@ class Inference(DeskCase):
                 headers="x-request-id: req_0123456789abcdef\r\n",
             )
         )
-        with patch.object(transport29, "chat", side_effect=AssertionError("API fallback")):
+        with patch.object(transport, "chat", side_effect=AssertionError("API fallback")):
             with self.assertRaisesRegex(wire.PlanError, "用量限制") as cm:
-                model29.generate(config, "试", "好", self.cancel)
+                providers.generate(config, "试", "好", self.cancel)
             self.assertEqual(cm.exception.code, wire.LIMIT)
             self.assertEqual(cm.exception.status, 200)
             self.assertFalse(self.desk.current(config))
@@ -597,11 +599,11 @@ class Inference(DeskCase):
             self.assertFalse(self.desk.paper.snapshot()["ready"])
             self.assertIn("req_0123456789abcdef", plan.status()["diagnostic"])
             with self.assertRaisesRegex(ValueError, "用量限制"):
-                model29.generate(config, "试", "好", self.cancel)
+                providers.generate(config, "试", "好", self.cancel)
         self.assertEqual(len(self.routes.sent), 1)
         self.routes.replies.append(http(CATALOG))
         self.action("refresh", session=plan.id, confirm=True)
-        self.finish(access662.MODELS)
+        self.finish(chatgpt_account.MODELS)
         self.assertTrue(self.desk.snapshot()["ready"])
 
     def test_bad_settings_and_cloud_purposes_do_not_cross(self):
@@ -620,15 +622,15 @@ class Inference(DeskCase):
                 self.call("saveModel29", self.options(**options))
         for options in (dict(auth="env"), dict(key="bad"), dict(model="hidden"), dict(consent=False)):
             with self.assertRaises(ValueError):
-                experiment55.Credential(self.options(**options), self.desk._limits, self.desk.access)
+                historical_trials.Credential(self.options(**options), self.desk._limits, self.desk.access)
         self.assertTrue(self.desk.snapshot()["ready"])
         config = self.desk.prepare()
         with self.assertRaises(ValueError):
-            model29.generate(
+            providers.generate(
                 replace(config, endpoint="https://example.invalid/"), "问", "问题", self.cancel
             )
         with self.assertRaisesRegex(ValueError, "凭据"):
-            model29.generate(config, "问题", REFRESH, self.cancel)
+            providers.generate(config, "问题", REFRESH, self.cancel)
         self.assertFalse(self.routes.sent)
 
     def test_single_refresh_for_concurrent_consumers_and_atomic_rotation(self):
@@ -669,7 +671,7 @@ class Inference(DeskCase):
             datetime.fromtimestamp(earliest, timezone.utc).isoformat(),
         ):
             with self.subTest(field=field):
-                plan = subscription662.Session(CLIENT, "f" * 64, tokens(earliest_refresh_at=field))
+                plan = chatgpt_session.Session(CLIENT, "f" * 64, tokens(earliest_refresh_at=field))
                 clock = SimpleNamespace(monotonic=time.monotonic, time=lambda: start + 3650)
                 with (
                     patch("radar.ai.chatgpt_session.time", clock),
@@ -716,12 +718,12 @@ class Inference(DeskCase):
         plan = self.connect()
         self.cancel.set()
         with self.assertRaises(InterruptedError):
-            model29.generate(self.desk.prepare(), "问", "题", self.cancel)
+            providers.generate(self.desk.prepare(), "问", "题", self.cancel)
         self.assertFalse(self.routes.sent)
         self.cancel.clear()
         self.cancel.can_send = lambda: False
         with self.assertRaisesRegex(RuntimeError, "交易时段"):
-            model29.generate(self.desk.prepare(), "问", "题", self.cancel)
+            providers.generate(self.desk.prepare(), "问", "题", self.cancel)
         self.assertEqual(self.routes.sent[0][1], b"")
         self.cancel.can_send = lambda: True
         buf = bytearray()
@@ -732,10 +734,10 @@ class Inference(DeskCase):
             plan.close()
 
         with (
-            patch.object(transport29.HTTPSConnection, "connect", late),
+            patch.object(transport.HTTPSConnection, "connect", late),
             self.assertRaises(InterruptedError),
         ):
-            model29.generate(self.desk.prepare(), "问", "题", self.cancel)
+            providers.generate(self.desk.prepare(), "问", "题", self.cancel)
         self.assertEqual(buf, b"")
 
     def test_wrong_usage_ignored_and_unlisted_model_removed_after_refresh(self):
@@ -748,12 +750,12 @@ class Inference(DeskCase):
             ]
         )
         config = self.desk.prepare()
-        model29.generate(config, "问", "题", self.cancel, usage=counts)
+        providers.generate(config, "问", "题", self.cancel, usage=counts)
         self.assertEqual(counts, {})
         plan.catalog(self.cancel)
         self.assertFalse(self.desk.current(config))
         with self.assertRaisesRegex(ValueError, "所选模型"):
-            model29.generate(config, "问", "题", self.cancel)
+            providers.generate(config, "问", "题", self.cancel)
         self.assertEqual(len(self.routes.sent), 2)
 
     def test_locked_settings_and_old_tickets_do_not_reactivate(self):
@@ -766,5 +768,5 @@ class Inference(DeskCase):
         self.assertFalse(self.desk.current(config))
         self.assertIsNone(self.desk.access.plan)
         with self.assertRaises(InterruptedError):
-            model29.generate(config, "问", "题", self.cancel)
+            providers.generate(config, "问", "题", self.cancel)
         self.assertFalse(self.routes.sent)

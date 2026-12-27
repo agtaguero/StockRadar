@@ -8,13 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import historical_trials as experiment55
-from radar.ai import providers as model29
+from radar.ai import historical_trials, providers, session_controller
 from radar.ai import research_chat as ai
-from radar.ai import session_controller as cloud50
-from radar.app import core
-from radar.app import dispatch as service27
-from radar.app import market_desk as work50
+from radar.app import core, dispatch, market_desk
 
 
 class Assistant(unittest.TestCase):
@@ -26,7 +22,7 @@ class Assistant(unittest.TestCase):
         self.addCleanup(lambda: c.db.close())
         self.b = b = SimpleNamespace(core=c, jobs={}, send=Mock(), hub=Mock())
         b.hub.run.side_effect = self.capture
-        b.plus = service27.Desk(b)
+        b.plus = dispatch.Desk(b)
         self.d = b.plus.desks[ai]
         self.call = b.plus.request
         self.config = dict(provider="ollama", enabled=True, model="qwen3:8b")
@@ -36,17 +32,17 @@ class Assistant(unittest.TestCase):
     def test_review_mode_tracks_replaced_settings(self):
         desks = self.b.plus.desks
         for enabled, network, mode in ((False, True, "off"), (True, False, "local"), (True, True, "full")):
-            desks[work50].cfg = dict(enabled=enabled, network=network)
-            self.assertEqual(desks[cloud50].runtime()["review"], mode)
+            desks[market_desk].cfg = dict(enabled=enabled, network=network)
+            self.assertEqual(desks[session_controller].runtime()["review"], mode)
 
     def test_disconnect_releases_only_subscription_profiles(self):
         desks = self.b.plus.desks
-        models = desks[model29]
+        models = desks[providers]
         expired = Mock(config=SimpleNamespace(provider="chatgpt"))
         separate = Mock(config=SimpleNamespace(provider="openai"))
-        lab = desks[experiment55]
+        lab = desks[historical_trials]
         lab.profiles = {"first": expired, "second": separate}
-        with patch.object(desks[cloud50], "invalidated") as invalidated:
+        with patch.object(desks[session_controller], "invalidated") as invalidated:
             models.disconnect_plan()
             self.assertEqual(lab.profiles, {"second": separate})
             expired.revoke.assert_called_once_with()
@@ -78,7 +74,7 @@ class Assistant(unittest.TestCase):
         self.payload = self.call("previewAI29", self.query)
         return dict(ticket=self.payload["ticket"], approved=True)
 
-    @patch.object(model29, "generate", return_value="[E1] 注意资料日期。")
+    @patch.object(providers, "generate", return_value="[E1] 注意资料日期。")
     def test_send_only_after_approval_once(self, generate):
         self.assertFalse(self.call("ai29", {})["settings"]["enabled"])
         with self.assertRaises(ValueError):
@@ -177,7 +173,7 @@ class Assistant(unittest.TestCase):
         self.preview()
         self.assertNotIn(secret, json.dumps(self.payload))
         self.assertNotIn(secret, "\n".join(self.b.core.db.connection.iterdump()))
-        self.assertFalse(model29.Desk(self.b).snapshot()["ready"])
+        self.assertFalse(providers.Desk(self.b).snapshot()["ready"])
 
     def test_snapshots(self):
         state = self.call("saveResearch29", {})

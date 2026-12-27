@@ -9,8 +9,7 @@ from unittest.mock import patch
 
 from radar.app.core import Core
 from radar.market import demo
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import subscriptions as watch18
+from radar.strategy import multi_strategy, subscriptions
 
 CODE = "600276"
 RULE = "放量突破"
@@ -25,7 +24,7 @@ class Watch(unittest.TestCase):
         Path(tmp.name, "mode").write_text("live")
         self.c = Core(tmp.name)
         self.addCleanup(lambda: self.c.db.close())
-        watch18.setup(self.c.db.connection)
+        subscriptions.setup(self.c.db.connection)
         self.c.db.save_bars(CODE, demo.history(CODE)[:-1])
         fake = patch("radar.strategy.subscriptions.now")
         self.clock = fake.start()
@@ -41,13 +40,13 @@ class Watch(unittest.TestCase):
         return q
 
     def save(self, strategy=RULE, **changes):
-        return watch18.save(self.c, dict(code=CODE, strategy=strategy, **changes))
+        return subscriptions.save(self.c, dict(code=CODE, strategy=strategy, **changes))
 
     def state(self):
-        return watch18.listing(self.c)[0]
+        return subscriptions.listing(self.c)[0]
 
     def check(self):
-        return watch18.observe(self.c, [CODE, CODE])
+        return subscriptions.observe(self.c, [CODE, CODE])
 
     def test_real_score_lock_and_history_survive_restart(self):
         self.assertEqual(self.save()[0]["state"], "等待确认")
@@ -61,7 +60,7 @@ class Watch(unittest.TestCase):
         self.assertLess(stop, q["price"])
         self.assertEqual(self.save()[0]["stop"], stop)
         self.c.switch("live")
-        watch18.setup(self.c.db.connection)
+        subscriptions.setup(self.c.db.connection)
         self.assertEqual(self.state()["stop"], stop)
         self.tick(2, price=Q["prev"])
         self.assertFalse(self.check())
@@ -97,8 +96,8 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.save()[0]["last"], "")
         self.save("平台突破")
         self.c.db.save_bars(CODE, demo.history(CODE)[:-1])
-        with patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate:
-            self.assertFalse(watch18.observe(self.c, ["600000"]))
+        with patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate:
+            self.assertFalse(subscriptions.observe(self.c, ["600000"]))
             self.assertFalse(evaluate.called)
             self.assertFalse(self.check())
             self.assertEqual(evaluate.call_count, 1)
@@ -171,7 +170,7 @@ class Watch(unittest.TestCase):
             dict(code=CODE, strategy=RULE, enabled=1),
         ):
             with self.assertRaises(ValueError):
-                watch18.save(self.c, changes)
+                subscriptions.save(self.c, changes)
         self.save()
         self.c.db.watch(CODE, "黑名单")
         self.tick(1)
@@ -223,11 +222,11 @@ class Watch(unittest.TestCase):
 
     def test_demo_can_preview_every_rule_without_live_alerts(self):
         self.c.switch("demo")
-        watch18.setup(self.c.db.connection)
+        subscriptions.setup(self.c.db.connection)
         before = self.c.db.snapshot()["alerts"]
-        for strategy in multi15.STRATEGIES:
+        for strategy in multi_strategy.STRATEGIES:
             self.save(strategy)
-        rows = watch18.listing(self.c)
+        rows = subscriptions.listing(self.c)
         self.assertEqual(len(rows), 12)
         self.assertEqual(next(s["state"] for s in rows if s["strategy"] == "竞价异动"), "等待数据")
         self.assertEqual(next(s["state"] for s in rows if s["strategy"] == "相对强度"), "条件满足")

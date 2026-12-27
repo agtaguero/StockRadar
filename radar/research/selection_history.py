@@ -5,9 +5,8 @@ import json
 import zlib
 from collections import Counter
 
-from radar.market import inputs as research50
-from radar.market import snapshots as market50
-from radar.research import selection as recommend50
+from radar.market import inputs, snapshots
+from radar.research import selection
 
 PAGE = 15
 MAX_BYTES = 16 * 1024 * 1024
@@ -20,7 +19,7 @@ STAGES = {
     "outside": "范围或交易限制",
     "unpriced": "无有效收盘",
 }
-KINDS = tuple(recommend50.METHODS)
+KINDS = tuple(selection.METHODS)
 
 
 def setup(db):
@@ -31,7 +30,7 @@ def setup(db):
 
 
 def _pack(rows):
-    body = market50.dump(rows).encode()
+    body = snapshots.dump(rows).encode()
     if len(body) > MAX_BYTES:
         raise ValueError("逐股筛选记录过大，请核对股票名称与代码")
     return hashlib.sha256(body).hexdigest(), zlib.compress(body, 3)
@@ -55,7 +54,7 @@ def freeze(report, frame, quotes, declined, traces, token):
     omitted = {}
     day = report["day"]
     for c, q in frame.get("noTrades", {}).items():
-        if c not in quotes and market50.stock(c) and (q.get("time") or "")[:10] == day:
+        if c not in quotes and snapshots.stock(c) and (q.get("time") or "")[:10] == day:
             omitted[c] = [
                 c,
                 q.get("name") or c,
@@ -67,7 +66,7 @@ def freeze(report, frame, quotes, declined, traces, token):
             ]
     scope = report["coverage"]
     for c in set(scope.get("disputes", [])) | set(scope.get("conflictCodes", [])):
-        if market50.stock(c) and c not in quotes:
+        if snapshots.stock(c) and c not in quotes:
             q = frame.get("quotes", {}).get(c, {})
             omitted[c] = [c, q.get("name") or c, "unpriced", "当日收盘记录有冲突", None, None, ""]
     for c, reason in declined.items():
@@ -75,7 +74,7 @@ def freeze(report, frame, quotes, declined, traces, token):
         omitted[c] = [c, q["name"], "outside", reason, None, None, q["source"]]
     packed = {}
     for kind, checks in traces.items():
-        market50.check(token)
+        snapshots.check(token)
         rows = list(omitted.values())
         rows.extend([c, quotes[c]["name"], *v, quotes[c]["source"]] for c, v in checks.items())
         order = {k: i for i, k in enumerate(STAGES)}
@@ -147,7 +146,7 @@ def page(db, x):
     term, stage, offset = x.get("term", ""), x.get("stage", "all"), x.get("page", 0)
     if (
         not isinstance(d, str)
-        or not research50._day(d)
+        or not inputs._day(d)
         or type(rev) is not int
         or not 1 <= rev <= 10**8
         or k not in KINDS

@@ -6,10 +6,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.app import core
-from radar.app import exchange as exchange60
-from radar.app import native_dialogs as native41
-from radar.strategy import versions as strategy54
+from radar.app import core, exchange, native_dialogs
+from radar.strategy import versions
 from tests.support.desktop_kit import run
 
 with tempfile.TemporaryDirectory() as root, ExitStack() as stack:
@@ -22,16 +20,16 @@ with tempfile.TemporaryDirectory() as root, ExitStack() as stack:
         src.db.watch("600036", "黑名单", "本机模拟笔记")
         for i in range(34):
             src.db.watch(f"601{i:03}", "自选")
-        strategy54.save(src.db.connection, strategy54.build())
-        exchange60.export(src.home, "demo", inbound, key, list(exchange60.ORDER), notes=True)
+        versions.save(src.db.connection, versions.build())
+        exchange.export(src.home, "demo", inbound, key, list(exchange.ORDER), notes=True)
     finally:
         src.db.close()
-    stack.enter_context(patch.object(native41, "confirm"))
-    stack.enter_context(patch.object(native41, "new_password", return_value=key))
-    stack.enter_context(patch.object(native41, "answer", return_value=key))
-    stack.enter_context(patch.object(native41, "file_name", return_value=str(outbound)))
+    stack.enter_context(patch.object(native_dialogs, "confirm"))
+    stack.enter_context(patch.object(native_dialogs, "new_password", return_value=key))
+    stack.enter_context(patch.object(native_dialogs, "answer", return_value=key))
+    stack.enter_context(patch.object(native_dialogs, "file_name", return_value=str(outbound)))
     stack.enter_context(
-        patch.object(native41.QFileDialog, "getOpenFileName", return_value=(str(inbound), ""))
+        patch.object(native_dialogs.QFileDialog, "getOpenFileName", return_value=(str(inbound), ""))
     )
 
     def configure(win):
@@ -82,5 +80,5 @@ await act('drop60');await act('tab60','tasks');await shot('returned');
 """,
         configure=configure,
     )
-    saved = exchange60.load(root / "second", "demo", outbound, key)
+    saved = exchange.load(root / "second", "demo", outbound, key)
     assert set(saved["items"]) == {"positions"}

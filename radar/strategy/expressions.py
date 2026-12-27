@@ -8,7 +8,7 @@ objects, loops, recursion, I/O, mutable state or general function calls.
 import ast
 import operator
 
-from radar.strategy import factors as factors53
+from radar.strategy import factors
 
 _BINARY = {
     ast.Add: operator.add,
@@ -52,10 +52,10 @@ def _compile(node, inputs, depth=0):
     def child(n):
         return _compile(n, inputs, depth + 1)
 
-    if isinstance(node, ast.Constant) and factors53.valid_number(node.value) and abs(node.value) <= 1e12:
+    if isinstance(node, ast.Constant) and factors.valid_number(node.value) and abs(node.value) <= 1e12:
         return ("number", float(node.value))
     if isinstance(node, ast.Name):
-        if node.id not in factors53.FIELDS:
+        if node.id not in factors.FIELDS:
             raise ValueError("不可用或未知的基础因子 · " + node.id[:32])
         inputs.add(node.id)
         return ("read", node.id)
@@ -85,13 +85,13 @@ def _value(tree, features):
         return tree[1]
     if op == "read":
         val = features.get(tree[1])
-        if not factors53.valid_number(val):
+        if not factors.valid_number(val):
             raise ArithmeticError
         return float(val)
     if op == "choose":
         return _value(tree[2] if _value(tree[1], features) else tree[3], features)
     result = float(op(*(_value(node, features) for node in tree[1:])))
-    if not factors53.valid_number(result):
+    if not factors.valid_number(result):
         raise ArithmeticError
     return result
 
@@ -100,7 +100,7 @@ class Program:
     def __init__(self, definitions):
         if not isinstance(definitions, list) or len(definitions) > LIMIT:
             raise ValueError("最多使用 5 个本地定制因子")
-        self.fields = dict(factors53.FIELDS)
+        self.fields = dict(factors.FIELDS)
         self.trees = {}
         self.inputs = set()
         normalized = set()

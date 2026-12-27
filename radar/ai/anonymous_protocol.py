@@ -10,11 +10,9 @@ import math
 import secrets
 import string
 
-from radar.backtest import portfolio_book as book54
-from radar.base import usage as usage50
-from radar.strategy import factors as factors53
-from radar.strategy import formulas as formula26
-from radar.strategy import versions as strategy54
+from radar.backtest import portfolio_book
+from radar.base import usage as model_usage
+from radar.strategy import factors, formulas, versions
 
 BATCH = 80
 SHORT = 40
@@ -122,11 +120,11 @@ def features(samples, ids):
     usable = {k: s for k, s in samples.items() if s.member and not s.reason}
     out = {ids.alias(k): [] for k in usable}
     for field, k in FEATURES.items():
-        ranks = factors53.ranks(
+        ranks = factors.ranks(
             {
                 code: s.features[k]
                 for code, s in usable.items()
-                if factors53.valid_number(s.features.get(k))
+                if factors.valid_number(s.features.get(k))
             }
         )
         for c in usable:
@@ -234,7 +232,7 @@ def parse(raw, payload):
     if not isinstance(raw, str) or len(raw) > 12000:
         raise Rejected("回答超出长度限制")
     try:
-        data = json.loads(raw, object_pairs_hook=formula26._unique)
+        data = json.loads(raw, object_pairs_hook=formulas._unique)
     except (ValueError, RecursionError) as exc:
         raise Rejected("未收到唯一、完整的结构化回答") from exc
     scout = payload["stage"] == "scout"
@@ -292,7 +290,7 @@ def demo_reply(payload):
         )
         if len(orders) >= 2:
             break
-    return strategy54.canonical(dict(hold="trade" if orders else "uncertain", orders=orders))
+    return versions.canonical(dict(hold="trade" if orders else "uncertain", orders=orders))
 
 
 def bins(day, mode, held):
@@ -322,7 +320,7 @@ def upper(size, mode):
 
 
 def totals():
-    return dict(attempted=0, accepted=0, errors=0, estimated=0, versions=[], **usage50.counts())
+    return dict(attempted=0, accepted=0, errors=0, estimated=0, versions=[], **model_usage.counts())
 
 
 def price(stats, params):
@@ -350,11 +348,11 @@ class Agent:
                 raise Budget("服务未报告完整用量，已停止后续请求")
             if stats["inputTokens"] + stats["outputTokens"] >= self.params["tokens"]:
                 raise Budget("达到已报告的令牌停止线")
-        user = strategy54.canonical(payload)
+        user = versions.canonical(payload)
         record = dict(
             number=stats["attempted"] + 1,
             request=payload,
-            hash=strategy54.digest(payload),
+            hash=versions.digest(payload),
             accepted=False,
         )
         self.audit.append(record)
@@ -378,8 +376,8 @@ class Agent:
             record["error"] = "服务未返回可核对的答复，未采用操作"
             raise Rejected(record["error"]) from exc
         finally:
-            usage50.record(stats, usage)
-            record["usage"] = {k: usage[k] for k in usage50.KEYS if k in usage}
+            model_usage.record(stats, usage)
+            record["usage"] = {k: usage[k] for k in model_usage.KEYS if k in usage}
             if usage.get("model") and usage["model"] not in stats["versions"]:
                 stats["versions"].append(usage["model"])
             stats["estimated"] = price(stats, self.params)
@@ -403,7 +401,7 @@ class Agent:
         orders = []
         for o in answer["orders"]:
             orders.append(
-                book54.order(
+                portfolio_book.order(
                     self.ids.map[o["id"]],
                     o["side"],
                     explain(o),

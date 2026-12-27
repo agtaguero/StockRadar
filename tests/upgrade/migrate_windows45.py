@@ -9,11 +9,9 @@ from tempfile import TemporaryDirectory
 
 if os.name != "nt":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from radar.app import migration_archive as portable41
-from radar.app import vault as vault41
+from radar.app import migration_archive, vault
 from radar.app.core import Core
-from radar.base import channels as channels34
-from radar.base import database as sql41
+from radar.base import channels, database
 from radar.market import maintenance
 
 SYMBOL = "600036"
@@ -32,12 +30,12 @@ def profile(home, mode, note):
         core.db.watch(SYMBOL, "自选", note)
     finally:
         core.db.close()
-    channels34.write(home / channels34.PRIVATE, {"local": note})
+    channels.write(home / channels.PRIVATE, {"local": note})
     maintenance.create_backup(home, mode)
     password = secrets.token_urlsafe(28)
-    vault41.transition(home, password, enable=True)
-    sql41.activate(None)
-    vault41.unlock(home, password)
+    vault.transition(home, password, enable=True)
+    database.activate(None)
+    vault.unlock(home, password)
     return password
 
 
@@ -51,14 +49,14 @@ def transfer(folder, leg, mode, token):
         if leg != "send":
             src = first if leg == "exchange" else back
             try:
-                portable41.restore(home, mode, src, token + "-wrong")
+                migration_archive.restore(home, mode, src, token + "-wrong")
             except ValueError:
                 pass
             else:
                 raise AssertionError("不应接受错误口令")
-            safety = portable41.restore(home, mode, src, token)
+            safety = migration_archive.restore(home, mode, src, token)
             check(safety.is_file(), "未创建恢复前的安全副本")
-            check(channels34.read(home / channels34.PRIVATE) == {"local": note}, "本机设置被覆盖")
+            check(channels.read(home / channels.PRIVATE) == {"local": note}, "本机设置被覆盖")
             core = Core(home)
             try:
                 before = "来自 Linux" if leg == "exchange" else "来自 Windows"
@@ -71,9 +69,9 @@ def transfer(folder, leg, mode, token):
                 core.db.close()
         if leg != "receive":
             target = first if leg == "send" else back
-            portable41.export(home, mode, target, token)
+            migration_archive.export(home, mode, target, token)
             check(b"SQLite format 3" not in target.read_bytes(), "明文载荷")
-        vault41.transition(home, password, enable=False)
+        vault.transition(home, password, enable=False)
         check(len(maintenance.list_backups(home, mode)) >= 1, "备份未保留")
         print(sys.platform, mode, leg, "OK", flush=True)
 
@@ -93,4 +91,4 @@ if __name__ == "__main__":
                 args.folder, args.leg, mode, (args.folder / "test-only").read_text(encoding="ascii")
             )
         finally:
-            sql41.activate(None)
+            database.activate(None)

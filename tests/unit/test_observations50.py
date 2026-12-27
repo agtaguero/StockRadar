@@ -8,11 +8,9 @@ from datetime import date, datetime
 from threading import Event
 
 from radar.base import sessions as trading
-from radar.market import close_series as observations50
-from radar.market import inputs as research50
+from radar.market import close_series, inputs
 from radar.market.snapshots import INDEX
-from radar.research import close_review as daily50
-from radar.research import follow_up as track50
+from radar.research import close_review, follow_up
 from tests.unit.test_daily50 import P, S, quote
 
 START = date(2024, 12, 31)
@@ -27,7 +25,7 @@ def following(start, count):
 class Observations(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
-        daily50.setup(self.db)
+        close_review.setup(self.db)
         self.addCleanup(self.db.close)
         self.db.execute("""CREATE TABLE bars(code TEXT,date TEXT,finalized INTEGER,data TEXT)""")
 
@@ -68,10 +66,10 @@ class Observations(unittest.TestCase):
         )
         if method is not None:
             report["method"] = method
-        daily50.record(self.db, report, data)
+        close_review.record(self.db, report, data)
 
     def view(self, revision=1):
-        return daily50.page(self.db, dict(day=str(START), revision=revision))["report"]
+        return close_review.page(self.db, dict(day=str(START), revision=revision))["report"]
 
     def pick(self):
         return self.view()["groups"]["short"]["picks"][0]
@@ -81,8 +79,8 @@ class Observations(unittest.TestCase):
         self.assertEqual({c[1]: c[5] for c in order if c[5]}, {"day": 1, "code": 2})
         self.assertFalse(any(r[3] == "c" for r in self.db.execute("PRAGMA index_list(observations50)")))
         for sql, args in (
-            (observations50._RECENT, (S, str(START), 61)),
-            (observations50._RANGE, (S, str(START), "2025-09-09")),
+            (close_series._RECENT, (S, str(START), 61)),
+            (close_series._RANGE, (S, str(START), "2025-09-09")),
         ):
             with self.subTest(query=sql):
                 plan = [r[-1] for r in self.db.execute("EXPLAIN QUERY PLAN " + sql, args)]
@@ -101,7 +99,7 @@ class Observations(unittest.TestCase):
             PRIMARY KEY(code,day)) WITHOUT ROWID;
             CREATE INDEX obsDay50 ON observations50(day);
             CREATE TABLE bars(code TEXT,date TEXT,finalized INTEGER,data TEXT);""")
-        daily50.setup(previous)
+        close_review.setup(previous)
         following_days = list(following(START, 10))
         expected = [str(following_days[i]) for i in (2, 5, 7)]
 
@@ -112,11 +110,11 @@ class Observations(unittest.TestCase):
                 price = 10 if i in (0, 2, 5, 7, 9) else None
                 self.publish(day, price)
                 self.publish(day, price, revision=1)
-            daily50.setup(db)
+            close_review.setup(db)
             stop = str(following_days[8])
-            tape = list(observations50.window(db, S, expected[0], stop))
+            tape = list(close_series.window(db, S, expected[0], stop))
             self.assertEqual([r[0] for r in tape], expected)
-            hist = research50.history(db, S, stop, 3)
+            hist = inputs.history(db, S, stop, 3)
             self.assertEqual([r["date"] for r in hist], expected)
             return hist, tape, self.pick()
 
@@ -149,10 +147,10 @@ class Observations(unittest.TestCase):
         self.assertNotIn(
             "follow", self.db.execute("SELECT body FROM closes50 ORDER BY day LIMIT 1").fetchone()[0]
         )
-        self.assertEqual(len(research50.history(self.db, S, str(d), 300)), 251)
-        self.assertEqual(len(research50.history(self.db, P, str(d), 300)), observations50.KEEP)
+        self.assertEqual(len(inputs.history(self.db, S, str(d), 300)), 251)
+        self.assertEqual(len(inputs.history(self.db, P, str(d), 300)), close_series.KEEP)
         self.assertEqual(
-            research50.chart_data(research50.history(self.db, S, str(d)), str(d))["depth"], 61
+            inputs.chart_data(inputs.history(self.db, S, str(d)), str(d))["depth"], 61
         )
 
     def test_market_batch_and_stock_by_stock_are_identical_across_discontinuities(self):
@@ -184,10 +182,10 @@ class Observations(unittest.TestCase):
             for c in codes[::-1]
             if c not in {codes[0], codes[132]}
         }
-        bulk = daily50._series(self.db, qs, days[-1], Event())
+        bulk = close_review._series(self.db, qs, days[-1], Event())
         reference = {}
         for c, q in qs.items():
-            reference.update(daily50._series(self.db, {c: q}, days[-1], Event()))
+            reference.update(close_review._series(self.db, {c: q}, days[-1], Event()))
         self.assertEqual(len(bulk), 501)
         self.assertEqual(bulk, reference)
         self.assertEqual(bulk[codes[1]]["depth"], 61)
@@ -199,7 +197,7 @@ class Observations(unittest.TestCase):
         stop = Event()
         stop.set()
         with self.assertRaises(InterruptedError):
-            daily50._series(self.db, qs, days[-1], stop)
+            close_review._series(self.db, qs, days[-1], stop)
 
     def test_close_read_pages_release_before_decode_and_keep_outer_writes(self):
         from unittest.mock import patch
@@ -210,7 +208,7 @@ class Observations(unittest.TestCase):
         with self.db:
             self.db.executemany("INSERT INTO bars VALUES(?,?,1,?)", ((c, day, raw) for c in qs))
         calls = []
-        original = research50.obj
+        original = inputs.obj
 
         def decode(row):
             self.assertFalse(self.db.in_transaction)
@@ -218,19 +216,19 @@ class Observations(unittest.TestCase):
 
         self.db.set_trace_callback(calls.append)
         try:
-            with patch.object(research50, "obj", decode):
-                daily50._series(self.db, qs, day, Event())
+            with patch.object(inputs, "obj", decode):
+                close_review._series(self.db, qs, day, Event())
         finally:
             self.db.set_trace_callback(None)
         self.assertEqual(calls.count("BEGIN"), 7)
         self.assertEqual(calls.count("COMMIT"), 7)
         self.assertFalse(self.db.in_transaction)
-        with patch.object(research50, "_suffix", side_effect=RuntimeError("interrupted")):
+        with patch.object(inputs, "_suffix", side_effect=RuntimeError("interrupted")):
             with self.assertRaises(RuntimeError):
-                daily50._series(self.db, qs, day, Event())
+                close_review._series(self.db, qs, day, Event())
         self.assertFalse(self.db.in_transaction)
         self.db.execute("DELETE FROM bars")
-        daily50._series(self.db, qs, day, Event())
+        close_review._series(self.db, qs, day, Event())
         self.assertTrue(self.db.in_transaction)
         self.db.rollback()
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM bars").fetchone()[0], len(qs))
@@ -242,17 +240,17 @@ class Observations(unittest.TestCase):
             self.publish(d, revision=2)
         data = self.view()
         data["groups"]["long"] = dict(picks=[dict(code=S, price=11)])
-        observations50.attach(self.db, data)
+        close_series.attach(self.db, data)
         self.assertEqual(data["groups"]["short"]["picks"][0]["windows"][0]["change"], 0)
         self.assertIsNone(data["groups"]["long"]["picks"][0]["windows"][0]["change"])
-        tape = observations50.tapes(self.db, data, str(d))[S]
+        tape = close_series.tapes(self.db, data, str(d))[S]
         self.assertEqual(len(tape), 22)
         ordered = sorted(tape)
         for broken in (False, True):
             if broken:
                 tape.pop(ordered[7])
-            full = observations50._changes(tape, ordered[1:], str(START), 10, str(d), False)
-            final = observations50._changes(
+            full = close_series._changes(tape, ordered[1:], str(START), 10, str(d), False)
+            final = close_series._changes(
                 tape, ordered[1:], str(START), 10, str(d), False, final_only=True
             )
             self.assertEqual(final, {str(d): full[str(d)]})
@@ -274,8 +272,8 @@ class Observations(unittest.TestCase):
         self.assertIn(str(days[2]), five["issue"])
         self.assertIsNone(five["change"])
         self.assertIsNone(five["excess"])
-        rows = research50.history(self.db, S, str(days[4]))
-        self.assertEqual(research50.chart_data(rows, str(days[4]))["depth"], 2)
+        rows = inputs.history(self.db, S, str(days[4]))
+        self.assertEqual(inputs.chart_data(rows, str(days[4]))["depth"], 2)
 
     def test_announced_late_or_revised_late(self):
         self.publish(created="2025-01-02 09:29:59")
@@ -295,23 +293,23 @@ class Observations(unittest.TestCase):
         self.publish(d, 9, revision=1)
         self.assertIn("冲突", self.pick()["follow"]["issue"])
         self.assertIsNone(self.pick()["follow"]["price"])
-        self.assertEqual([r["date"] for r in research50.history(self.db, S, str(d))], [str(START)])
+        self.assertEqual([r["date"] for r in inputs.history(self.db, S, str(d))], [str(START)])
 
     def test_discontinuity_and_unverified_holiday(self):
         self.publish()
         self.publish(date(2025, 1, 2), 9.1, prev=9)
         self.assertIn("昨收", self.pick()["follow"]["issue"])
-        r = research50.history(self.db, S, "2025-01-02")
-        self.assertEqual(research50.chart_data(r, "2025-01-02")["depth"], 1)
+        r = inputs.history(self.db, S, "2025-01-02")
+        self.assertEqual(inputs.chart_data(r, "2025-01-02")["depth"], 1)
         snap = copy.deepcopy(self.view())
         snap["day"] = f"{trading.BUILTIN_END + 3}-12-31"
-        observations50.attach(self.db, snap)
+        close_series.attach(self.db, snap)
         self.assertFalse(any(a["day"] for a in snap["tracking"]["targets"]))
 
     def test_imported_prices_never_become_cloud_material(self):
         self.publish(extra={"source": "本地 CSV"})
-        self.assertFalse(research50.history(self.db, S, str(START), public=True))
-        self.assertEqual(len(research50.history(self.db, P, str(START), public=True)), 1)
+        self.assertFalse(inputs.history(self.db, S, str(START), public=True))
+        self.assertEqual(len(inputs.history(self.db, P, str(START), public=True)), 1)
 
     def test_mixed_scores_keep_the_version_on_each_preopen_list(self):
         a, b = list(following(START, 2))
@@ -319,7 +317,7 @@ class Observations(unittest.TestCase):
         self.publish(a, method=2, picks=[dict(code=S, price=10)])
         self.publish(a, method=3, created=f"{b} 11:00:00")
         self.publish(b, method=3)
-        data = track50.analyze(self.db, 1, Event())
+        data = follow_up.analyze(self.db, 1, Event())
         self.assertEqual(data["methods"], [1, 2])
         self.assertEqual([r["method"] for r in data["rows"]], [2, 1])
 
@@ -339,7 +337,7 @@ class Observations(unittest.TestCase):
             picks=[dict(code=S, price=10.29)],
         )
         self.publish(d, 10.29, prev=10.29, index=4060, previous=4040)
-        x = track50.analyze(self.db, 1, Event())
+        x = follow_up.analyze(self.db, 1, Event())
         self.assertEqual(x["unavailable"], 2)
         self.assertEqual(x["pending"], dict(n=1, start=str(d), end=str(trading.next_session(d))))
         rows = x["rows"]
@@ -362,7 +360,7 @@ class Observations(unittest.TestCase):
         self.publish(picks=[dict(code=P, price=7), dict(code=S, price=10)])
         self.publish(a, None, index=4200, picks=[dict(code=P, price=7)])
         self.publish(b, index=None)
-        x = track50.analyze(self.db, 1, Event())
+        x = follow_up.analyze(self.db, 1, Event())
         g = x["groups"]["short"]
         self.assertEqual((g["days"], g["complete"], g["paired"]), (2, 1, 0))
         self.assertIsNone(g["excess"])
@@ -371,36 +369,36 @@ class Observations(unittest.TestCase):
         self.assertIsNone(first["change"])
         self.assertIn("缺收盘", first["issue"])
         self.assertIn("缺收盘", x["rows"][0]["benchmarkIssue"])
-        self.assertIsNone(track50.analyze(self.db, 5, Event())["groups"]["short"]["average"])
+        self.assertIsNone(follow_up.analyze(self.db, 5, Event())["groups"]["short"]["average"])
 
     def test_rolling_verified_window_and_link_to_older_publication(self):
         self.publish()
         for k, d in enumerate(following(START, 309)):
             self.publish(d, 10, picks=[dict(code=S, price=10)])
-        d = track50.analyze(self.db, 250, Event())
+        d = follow_up.analyze(self.db, 250, Event())
         self.assertEqual(
             (len(d["rows"]), d["pending"]["n"], d["groups"]["short"]["complete"]), (60, 250, 60)
         )
         target = d["rows"][-1]
-        archive = daily50.page(self.db, dict(day=target["day"], revision=target["revision"]))
+        archive = close_review.page(self.db, dict(day=target["day"], revision=target["revision"]))
         self.assertEqual(archive["days"][-1]["day"], str(START))
         self.assertEqual(archive["report"]["revision"], 1)
         self.assertEqual(d["groups"]["short"]["above"], 0)
         self.assertEqual(d["groups"]["short"]["codes"], 1)
-        recent = track50.analyze(self.db, 1, Event())
+        recent = follow_up.analyze(self.db, 1, Event())
         self.assertEqual(len(recent["rows"]), 60)
         self.assertGreater(recent["rows"][-1]["day"], str(START))
 
     def test_rollup_requires_verified_duration_and_supports_cancel(self):
         for n in (None, True, 0, 4, 9999, "5", [5]):
             with self.assertRaises(ValueError):
-                track50.duration(dict(n=n))
+                follow_up.duration(dict(n=n))
         with self.assertRaisesRegex(ValueError, "复盘"):
-            track50.analyze(self.db, 5, Event())
+            follow_up.analyze(self.db, 5, Event())
         token = Event()
         token.set()
         with self.assertRaises(InterruptedError):
-            track50.analyze(self.db, 5, token)
+            follow_up.analyze(self.db, 5, token)
         self.publish(date(trading.BUILTIN_END + 4, 12, 30))
         with self.assertRaisesRegex(ValueError, "日历"):
-            track50.analyze(self.db, 1, Event())
+            follow_up.analyze(self.db, 1, Event())

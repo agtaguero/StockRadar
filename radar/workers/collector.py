@@ -7,23 +7,23 @@ from datetime import timedelta
 from threading import Event
 
 from radar.base import channels as ch
-from radar.base import database as sqlite3
-from radar.base import host as host45
-from radar.base import schema, timing
+from radar.base import database, host, schema, timing
 from radar.base import sessions as trading
 from radar.base.preferences import DEFAULTS
-from radar.market import calendar_updates as calendar17
-from radar.market import data_center as center17
-from radar.market import minute_archive as archive25
-from radar.market import minute_bars as metric18
-from radar.market import refresh_schedule as schedule31
-from radar.market import universe_versions as pool32
-from radar.market import watchlist_refresh as refresh30
+from radar.market import (
+    calendar_updates,
+    data_center,
+    minute_archive,
+    minute_bars,
+    refresh_schedule,
+    universe_versions,
+    watchlist_refresh,
+)
 from radar.market.collection_settings import CONFIG, DEFAULT, HEART, LIMIT, LOCK, validate
 from radar.market.quote_cache import QuoteCache
 from radar.market.store import Store, advances
 from radar.market.worker_scope import includes, pool
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import monitor_worker
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}
 JOBS = set()
@@ -42,11 +42,11 @@ def setup(db):
 
 
 def running(home):
-    return sentinel34.running(home, LOCK)
+    return monitor_worker.running(home, LOCK)
 
 
 def current(home):
-    if not sqlite3.parent_alive():
+    if not database.parent_alive():
         return {}
     cfg = ch.read(home / CONFIG)
     try:
@@ -65,7 +65,7 @@ def current(home):
 def target(cfg, t):
     if not trading.worker_allowed(t.date()):
         return ""
-    if cfg.get("manual") == center17.latest(t) and cfg.get("requested") == str(t.date()):
+    if cfg.get("manual") == data_center.latest(t) and cfg.get("requested") == str(t.date()):
         return cfg["manual"]
     if trading.is_session(t.date()) and t.strftime("%H:%M") >= cfg["time"]:
         return str(t.date())
@@ -95,19 +95,19 @@ class Context(QuoteCache):
 
 
 def member(db, cfg, code):
-    return refresh30._member(db, cfg["scope"], code) or includes(db, cfg, code)
+    return watchlist_refresh._member(db, cfg["scope"], code) or includes(db, cfg, code)
 
 
 def prepare(c, cfg, day, t):
-    if c.db.read(schedule31.settings)["enabled"]:
+    if c.db.read(refresh_schedule.settings)["enabled"]:
         raise ValueError("收盘自动更新已启用")
     codes = pool(c, cfg)
     if len(codes) > LIMIT:
         raise ValueError("核查范围超过上限")
     c.config.update(c.db.settings())
     if str(t.date()) == day and t.hour >= 15:
-        pool32.capture(c, t)
-    kinds = list(KINDS) if cfg["minutes"] else list(refresh30._ORDER)
+        universe_versions.capture(c, t)
+    kinds = list(KINDS) if cfg["minutes"] else list(watchlist_refresh._ORDER)
     with c.db.writing() as db:
         db.executemany(
             "INSERT OR IGNORE INTO collect41(target,code,kind,seq) VALUES(?,?,?,?)",
@@ -118,7 +118,7 @@ def prepare(c, cfg, day, t):
 
 def next_item(db, day, cfg, scope, t):
     codes, kinds = scope
-    stamp = sentinel34.stamp(t)
+    stamp = monitor_worker.stamp(t)
     q = """SELECT code,kind,tries FROM collect41 WHERE target=? AND (state='pending' OR
         (? AND state IN ('missing','failed') AND tries<3 AND due<>'' AND due<=?))
         ORDER BY tries,seq,code"""
@@ -130,8 +130,8 @@ def next_item(db, day, cfg, scope, t):
 
 def read(code, kind, day):
     if kind == "minutes":
-        return archive25.fetch_minutes(code)
-    return refresh30._fetch(code, kind, day, Event())
+        return minute_archive.fetch_minutes(code)
+    return watchlist_refresh._fetch(code, kind, day, Event())
 
 
 def save(c, code, kind, rows, day):
@@ -141,7 +141,7 @@ def save(c, code, kind, rows, day):
             for p in rows
             if p.get("code") == code and p.get("rows") and all(r["time"][:10] <= day for r in p["rows"])
         ]
-        count = archive25.record_minutes(c, valid)
+        count = minute_archive.record_minutes(c, valid)
         with c.db.reading() as db:
             stamps = [
                 stamp
@@ -150,14 +150,14 @@ def save(c, code, kind, rows, day):
                 )
                 if stamp[:10] == day
             ]
-        missing, auction = metric18.coverage(stamps)
+        missing, auction = minute_bars.coverage(stamps)
         note = f"归档 {count} 条，目标日 {len(stamps)} 分钟"
         if auction:
             note += "，收盘集合竞价合并记录"
         if missing:
             return "missing", note + f"，仍缺 {len(missing)} 分钟"
         return "ok", note
-    state, last, source, note = refresh30._save(c, code, kind, rows, day)
+    state, last, source, note = watchlist_refresh._save(c, code, kind, rows, day)
     return state, " · ".join(filter(None, (last, source, note)))
 
 
@@ -171,7 +171,7 @@ def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calen
             and current(c.home) == cfg
             and target(cfg, clock()) == day
             and store.read(member, cfg, code)
-            and not store.read(schedule31.settings)["enabled"]
+            and not store.read(refresh_schedule.settings)["enabled"]
         )
 
     if not same():
@@ -181,7 +181,7 @@ def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calen
         if not same():
             return False
         state, note = writer(c, code, kind, rows, day)
-    except sqlite3.Error:
+    except database.Error:
         raise
     except Exception:
         if not same():
@@ -189,12 +189,12 @@ def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calen
         state, note = "failed", "来源不可用或返回格式异常，保留原缓存"
     stamp = clock()
     retry = cfg["retry"] and state in ("missing", "failed") and tries < 2
-    due = sentinel34.stamp(stamp + timedelta(minutes=(15, 45)[tries])) if retry else ""
+    due = monitor_worker.stamp(stamp + timedelta(minutes=(15, 45)[tries])) if retry else ""
     with store.writing() as db:
         db.execute(
             """UPDATE collect41 SET state=?,tries=tries+1,stamp=?,due=?,note=?
             WHERE target=? AND code=? AND kind=?""",
-            (state, sentinel34.stamp(stamp), due, note[:220], day, code, kind),
+            (state, monitor_worker.stamp(stamp), due, note[:220], day, code, kind),
         )
     return True
 
@@ -205,12 +205,12 @@ def serve(home):
         return 0
     with (home / LOCK).open("a+b") as lock:
         try:
-            host45.exclusive(lock)
+            host.exclusive(lock)
         except BlockingIOError:
             return 2
         if not current(home):
             return 0
-        calendar = calendar17.Watcher(home)
+        calendar = calendar_updates.Watcher(home)
         try:
             c = Context(home)
         except schema.UnsupportedVersion:
@@ -239,18 +239,18 @@ def serve(home):
                             last_refresh = time.monotonic()
                         item = c.db.read(next_item, day, cfg, scope, t)
                         if item:
-                            book.update(status="积累中 · " + KINDS[item[1]], beat=sentinel34.stamp(t))
+                            book.update(status="积累中 · " + KINDS[item[1]], beat=monitor_worker.stamp(t))
                             ch.write(home / HEART, book)
                             if work(c, cfg, day, item, calendar=calendar):
                                 book["version"] += 1
                             delay = 1
                         else:
                             book["status"] = "已检查，等待新任务" if scope[0] else "等待添加证券"
-                except (OSError, sqlite3.Error, KeyError, ValueError, TypeError):
+                except (OSError, database.Error, KeyError, ValueError, TypeError):
                     book["status"] = "等待重试，请检查范围、自动更新和本地存储"
                     serial = None
                 if book["status"] != before or delay == 1 or time.monotonic() - last_beat >= 15:
-                    book["beat"] = sentinel34.stamp(timing.now())
+                    book["beat"] = monitor_worker.stamp(timing.now())
                     ch.write(home / HEART, book)
                     last_beat = time.monotonic()
                 for _ in range(delay * 2):
@@ -259,7 +259,7 @@ def serve(home):
                         break
         finally:
             c.db.close()
-            ch.write(home / HEART, dict(book, status="已停止", beat=sentinel34.stamp(timing.now())))
+            ch.write(home / HEART, dict(book, status="已停止", beat=monitor_worker.stamp(timing.now())))
     return 0
 
 
@@ -270,7 +270,7 @@ def snapshot(c, x):
     dates = [
         r[0] for r in c.db.rows("SELECT DISTINCT target FROM collect41 ORDER BY target DESC LIMIT 90")
     ]
-    last = center17.latest(t)
+    last = data_center.latest(t)
     day = x.get("day") or (dates[0] if dates else last)
     if day not in dates + [last]:
         raise ValueError("请选择已有积累日期")
@@ -302,12 +302,12 @@ def snapshot(c, x):
         verified=trading.verified(t.date()),
         workerAllowed=trading.worker_allowed(t.date()),
         manualNotice=trading.describe(t.date())["notice"] if live and trading.manual(t.date()) else "",
-        other=c.db.read(schedule31.settings)["enabled"],
+        other=c.db.read(refresh_schedule.settings)["enabled"],
         running=active,
         beat=book.get("beat", ""),
         kinds=KINDS,
         items=items,
-        protected=sqlite3.active(),
+        protected=database.active(),
         count=len(pool(c, cfg)),
         limit=LIMIT,
     )
@@ -346,7 +346,7 @@ class Desk:
             return
         home = self.b.core.home
         if current(home):
-            self.proc = sentinel34.start(home, lock=LOCK, command_name="--archive")
+            self.proc = monitor_worker.start(home, lock=LOCK, command_name="--archive")
 
     def poll(self, t):
         if not self.active:
@@ -386,7 +386,7 @@ class Desk:
             if prefs["enabled"]:
                 if x.get("consent") is not True:
                     raise ValueError("请确认允许独立进程联网并在退出后继续")
-                if c.db.read(schedule31.settings)["enabled"]:
+                if c.db.read(refresh_schedule.settings)["enabled"]:
                     raise ValueError("请先关闭「自动更新」中的收盘后更新，避免重复请求")
                 if len(pool(c, prefs)) > LIMIT:
                     raise ValueError("请选择较小的自选或持仓范围")
@@ -396,7 +396,7 @@ class Desk:
             if not current(c.home):
                 raise ValueError("请先启用后台积累")
             t = timing.now()
-            day = center17.latest(t)
+            day = data_center.latest(t)
             if not trading.worker_allowed(t.date()):
                 raise ValueError("请先核验今年的交易日历")
             ch.write(path, dict(cfg, manual=day, requested=str(t.date()), serial=secrets.token_hex(8)))

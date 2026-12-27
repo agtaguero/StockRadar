@@ -1,32 +1,23 @@
 """Apply workspace results and persist complete snapshots on the owner thread."""
 
 from radar.app.workspace_jobs import BARS, CACHE, CLOSE, DEEP, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
-from radar.backtest import intraday_flows as liveflow50
+from radar.backtest import intraday_flows
 from radar.base import timing
-from radar.market import capital_flows as funds28
-from radar.market import dataset as point52
-from radar.market import foreground_refresh as viewport50
-from radar.market import fundamentals as finance28
-from radar.market import rankings as board50
-from radar.market import snapshots as market50
-from radar.research import close_review as daily50
-from radar.research import close_schedule as closeplan50
-from radar.research import follow_up as track50
-from radar.research import intraday_timeline as timeline50
-from radar.research import price_downloads as supplement50
+from radar.market import capital_flows, dataset, foreground_refresh, fundamentals, rankings, snapshots
+from radar.research import close_review, close_schedule, follow_up, intraday_timeline, price_downloads
 
 
 def _save_frame(db, frame, body, listing="", *, directory=None):
     with db:
         if listing:
-            market50.write_payload(db, "directory", frame["observed"], listing)
+            snapshots.write_payload(db, "directory", frame["observed"], listing)
         names = ["snapshot"]
         if frame["phase"] in (timing.CLOSED, timing.PREVIOUS):
             names.append("closing")
         for k in names:
-            market50.write_payload(db, k, frame["observed"], body)
+            snapshots.write_payload(db, k, frame["observed"], body)
         if directory:
-            point52.capture(db, directory, frame, body)
+            dataset.capture(db, directory, frame, body)
 
 
 def _received_frame(desk, arg, *, listing=""):
@@ -38,7 +29,7 @@ def _received_frame(desk, arg, *, listing=""):
             frame.get("phase") in (timing.LIVE, timing.NOON)
             and frame.get("phase") == desk.frame.get("phase")
             and summary.get("count", 0) < desk.summary.get("count", 0) * 0.8
-            and market50.headline(desk.summary, timing.now()).get("quality") == frame["phase"]
+            and snapshots.headline(desk.summary, timing.now()).get("quality") == frame["phase"]
         ):
             desk.issues[WIDE] = f"本次只核实 {summary.get('count', 0):,} 只，保留上一次仍有效的行情快照"
             desk.cache_prices({c: q for c, q in frame["quotes"].items() if c in desk.focussed})
@@ -64,14 +55,14 @@ def _received_frame(desk, arg, *, listing=""):
 
 def received_close(desk, arg):
     report, got, extra = arg
-    if not desk.simulated and report["day"] != market50.asof(timing.now()):
+    if not desk.simulated and report["day"] != snapshots.asof(timing.now()):
         desk.requested = ""
         raise ValueError("跨过收盘日，已忽略旧结果。请重新生成")
     if extra["reports"]:
-        finance28._save(desk.db, extra["reports"])
+        fundamentals._save(desk.db, extra["reports"])
     if extra.get("flows"):
-        funds28._save(desk.db, extra["flows"], False)
-    saved, note = daily50.record(
+        capital_flows._save(desk.db, extra["flows"], False)
+    saved, note = close_review.record(
         desk.db,
         report,
         got,
@@ -82,9 +73,9 @@ def received_close(desk, arg):
     # Conflicts can invalidate observations even when a smaller new report is discarded.
     desk.cancel(TRACK)
     desk.tracking.clear()
-    desk.card = daily50.digest(saved)
+    desk.card = close_review.digest(saved)
     if report["online"] and desk.cfg["network"]:
-        desk.set_plan(closeplan50.after(desk.plan, saved, timing.now()))
+        desk.set_plan(close_schedule.after(desk.plan, saved, timing.now()))
     return f"{saved['day']} · {note} · {saved['market']['n']:,} 只收盘样本"
 
 
@@ -95,17 +86,17 @@ def receive(desk, name, event, arg, token):
         if name == DETAIL and desk.reader.automatic and not desk.readable():
             desk.stop_reading()
             return
-        if name == board50.JOB:
+        if name == rankings.JOB:
             desk.board.receive(event, arg, timing.now(), _received_frame)
             return
         if event == "progress":
             desk.progress[name] = str(arg)[:120]
             desk.b.send(workProgress50=desk.progress.copy())
             return
-        if name == liveflow50.JOB:
+        if name == intraday_flows.JOB:
             desk.money.receive(event, arg)
             return
-        if name == timeline50.JOB:
+        if name == intraday_timeline.JOB:
             desk.line.receive(event, arg)
             return
         if name == DETAIL and event == "financeBatch":
@@ -116,7 +107,7 @@ def receive(desk, name, event, arg, token):
             return
         if name == WIDE and event == "previews":
             phase, updates = arg
-            if not desk.names_only and phase == market50.phase_key(timing.now()):
+            if not desk.names_only and phase == snapshots.phase_key(timing.now()):
                 desk.preview_phase = phase
                 for c, q in updates.items():
                     if q:
@@ -130,7 +121,7 @@ def receive(desk, name, event, arg, token):
         if name == WIDE and event == "listing":
             directory, indexed, body = arg
             with desk.db:
-                market50.write_payload(desk.db, "directory", market50.stamp(timing.now()), body)
+                snapshots.write_payload(desk.db, "directory", snapshots.stamp(timing.now()), body)
             desk.directory, desk.indexed = directory, indexed
             desk.send(workChanged50="listing")
             return
@@ -138,13 +129,13 @@ def receive(desk, name, event, arg, token):
             desk.expansion.write(desk.b.core, event, arg)
             return
         if name == CLOSE and event == "bars":
-            supplement50.save(desk.b.core, *arg)
+            price_downloads.save(desk.b.core, *arg)
             return
         if name == BARS and event == "bars":
-            desk.added += int(bool(supplement50.save(desk.b.core, *arg)))
+            desk.added += int(bool(price_downloads.save(desk.b.core, *arg)))
             return
         if name == DEEP and event == "reports":
-            desk.saved[arg[0]["kind"]] += finance28._save(desk.db, arg)
+            desk.saved[arg[0]["kind"]] += fundamentals._save(desk.db, arg)
             return
         if event not in ("done", "error"):
             return
@@ -182,11 +173,11 @@ def receive(desk, name, event, arg, token):
             desk.expansion.finish(
                 desk.db, "partial" if arg["issues"] else "done", arg["issues"], arg.get("needed")
             )
-            if desk.expansion.changed() and desk.expansion.state["day"] == market50.asof(timing.now()):
+            if desk.expansion.changed() and desk.expansion.state["day"] == snapshots.asof(timing.now()):
                 desk.start_review(False, expansion=desk.expansion.state)
         elif name == TRACK:
             version, result = arg
-            if version != track50.revision(desk.db):
+            if version != follow_up.revision(desk.db):
                 raise ValueError("复盘刚刚更新，请重新统计")
             desk.tracking[version, result["n"]] = result
             extra["past50"] = result
@@ -218,9 +209,9 @@ def receive(desk, name, event, arg, token):
         elif name == VIEW:
             t = timing.now()
             wanted = set(desk.visible()[0])
-            if not viewport50.active(desk.b, t) or not wanted:
+            if not foreground_refresh.active(desk.b, t) or not wanted:
                 return
-            fresh = {q["code"]: q for q in arg if market50.current(q, t) and q["code"] in wanted}
+            fresh = {q["code"]: q for q in arg if snapshots.current(q, t) and q["code"] in wanted}
             desk.issues.pop(VIEW, None)
             if len(fresh) < len(wanted):
                 desk.issues[VIEW] = (

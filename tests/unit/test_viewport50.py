@@ -6,8 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.app.market_desk import DETAIL, VIEW
-from radar.market import data_center as center17
-from radar.market import foreground_refresh as viewport50
+from radar.market import data_center, foreground_refresh
 from radar.market import quotes as feeds
 from radar.market.snapshots import stamp
 from tests.unit import test_daily50 as f
@@ -138,7 +137,7 @@ class Focused(unittest.TestCase):
         self.assertEqual(self.d.rate.seconds, 10)
         self.assertFalse(self.b.jobs)
         self.set_rate(0)
-        self.assertEqual(center17.read(self.db, viewport50.KEY, None), 0)
+        self.assertEqual(data_center.read(self.db, foreground_refresh.KEY, None), 0)
 
     def test_fast_enter_cancel_stale_and_enforce_all_page_floor(self):
         self.set_rate()
@@ -254,7 +253,7 @@ class OnOpen(unittest.TestCase):
         self.d.cfg["enabled"] = False
         self.core.config["auto"] = False
         self.clock = 50.0
-        self.enterContext(patch.object(viewport50, "monotonic", side_effect=lambda: self.clock))
+        self.enterContext(patch.object(foreground_refresh, "monotonic", side_effect=lambda: self.clock))
         self.b.window = SimpleNamespace(
             guard=SimpleNamespace(locked=False),
             isVisible=lambda: True,

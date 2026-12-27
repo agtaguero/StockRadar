@@ -4,25 +4,27 @@ import re
 import secrets
 from threading import Event
 
-from radar.base import database as sqlite3
-from radar.base import timing
+from radar.base import database, timing
 from radar.base.job_policy import BLOCKING
 from radar.base.quote_fields import tick_bar
-from radar.market import capital_flows as funds28
-from radar.market import collection_settings, quote_decoders
-from radar.market import data_center as center17
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import minute_archive as archive25
+from radar.market import (
+    capital_flows,
+    collection_settings,
+    data_center,
+    flow_reports,
+    fundamentals,
+    minute_archive,
+    quote_decoders,
+    refresh_schedule,
+    statements,
+    watchlist_quality,
+)
 from radar.market import quotes as feeds
-from radar.market import refresh_schedule as schedule31
-from radar.market import statements as statements28
-from radar.market import watchlist_quality as quality30
 from radar.market.bar_inputs import close_day, valid_bar
 
 JOB = "refresh30"
 JOBS = {JOB}
-OPERATIONS = {"quality30", JOB, "repair63", "retryRefresh30", "stopRefresh30"} | schedule31.OPERATIONS
+OPERATIONS = {"quality30", JOB, "repair63", "retryRefresh30", "stopRefresh30"} | refresh_schedule.OPERATIONS
 INTERVAL = 0.65
 _WRITE_ERROR = "更新中断，记录未能完整保存，请检查磁盘空间和写入权限后重新打开行情库"
 _ORDER = ("quote", "bars", "stock", "value", "report")
@@ -52,7 +54,7 @@ def setup(db):
             date TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
             reason TEXT NOT NULL DEFAULT '', checked TEXT NOT NULL DEFAULT '',
             PRIMARY KEY(run,code,kind))""")
-        schedule31.setup(db)
+        refresh_schedule.setup(db)
         # Interrupted batches must not resume automatically after a restart.
         for (key,) in db.execute("SELECT id FROM refresh30_runs WHERE state='running'").fetchall():
             _finish(db, key, "stopped", "上次更新中断")
@@ -77,7 +79,7 @@ def _finish(db, key, state, reason):
             "UPDATE refresh30_runs SET state=?,note=?,ended=? WHERE id=? AND state='running'",
             (state, note, now, key),
         )
-        schedule31.finish(db, key, state, counts, now)
+        refresh_schedule.finish(db, key, state, counts, now)
     return note
 
 
@@ -118,7 +120,7 @@ def _history(db, key):
     if not chosen:
         return runs, None
     items = [
-        dict(row, label=quality30.KINDS[row["kind"]])
+        dict(row, label=watchlist_quality.KINDS[row["kind"]])
         for row in db.execute(
             """SELECT code,kind,status,date,source,reason,checked FROM refresh30_items
                WHERE run=? ORDER BY rowid""",
@@ -152,7 +154,7 @@ def _plan(core, scope, retry):
         }
     tasks = [
         (code, kind)
-        for code in quality30.pool(core, scope)
+        for code in watchlist_quality.pool(core, scope)
         for kind in _ORDER
         if wanted is None or (code, kind) in wanted
     ]
@@ -189,13 +191,13 @@ def _member(db, scope, code):
 
 def _fetch(code, kind, target, token):
     """Fetch a single instrument through the existing public, typed adapters."""
-    code = statements28.code_of(code)
+    code = statements.code_of(code)
     if kind == "quote":
         return feeds.fetch_quotes([code])
     if kind == "bars":
         return feeds.fetch_history(code, 151, include_source=True)
     if kind == "stock":
-        rows, issue = flowfeeds28.fetch(kind, code, target, token, lambda *_: None)
+        rows, issue = flow_reports.fetch(kind, code, target, token, lambda *_: None)
         if issue and "没有可用收盘记录" not in issue:
             raise feeds.FeedError(issue)
         return rows
@@ -203,18 +205,18 @@ def _fetch(code, kind, target, token):
         raise ValueError("未知更新项目")
     # One code and one dataset only. Keep the exact source announcement and
     # record when the response arrived, never an inferred release timestamp.
-    raw = statements28._read(kind, f'(SECURITY_CODE="{code}")', 12 if kind == "report" else 128)
+    raw = statements._read(kind, f'(SECURITY_CODE="{code}")', 12 if kind == "report" else 128)
     observed = _now()
     accepted = []
     for item in raw:
         try:
-            row = statements28._public(kind, item, observed)
+            row = statements._public(kind, item, observed)
         except quote_decoders.PARSE_ERRORS:
             continue
         if row["code"] != code or (kind == "value" and row["period"] > target):
             continue
         accepted.append(row)
-    return statements28.versions(accepted)
+    return statements.versions(accepted)
 
 
 def _failure(exc):
@@ -244,7 +246,7 @@ def _work(tasks, target, token, post):
         # The bridge rechecks membership on the SQLite owner thread before
         # authorising each query. Cancellation also releases a detached worker.
         ready, allowed = Event(), Event()
-        progress = f"{number} / {len(tasks)} · {code} · {quality30.KINDS[kind]}"
+        progress = f"{number} / {len(tasks)} · {code} · {watchlist_quality.KINDS[kind]}"
         post("check", (code, progress, ready, allowed))
         while not ready.wait(0.1):
             if token.is_set():
@@ -302,7 +304,7 @@ def _bars(core, code, rows, target, clock):
     if not clean:
         return "", "", 0
     days = sorted(clean)[-150:]
-    _, gaps = archive25.coverage(core, code, days)
+    _, gaps = minute_archive.coverage(core, code, days)
     new = [clean[d] for d in gaps]
     if new:
         core.save_bars(code, new)
@@ -319,7 +321,7 @@ def _save(core, code, kind, rows, target):
     due = target
     if kind == "quote":
         q = rows[0]
-        result = quality30.check_quote(core, code, q, clock=clock)
+        result = watchlist_quality.check_quote(core, code, q, clock=clock)
         if result["status"] != "ok":
             return (
                 "missing",
@@ -330,7 +332,7 @@ def _save(core, code, kind, rows, target):
         previous = core.q.get(code)
         core.accept([q], evaluate=False)
         if core.q.get(code) is previous:
-            local = quality30.check_quote(core, code, previous, clock=clock)
+            local = watchlist_quality.check_quote(core, code, previous, clock=clock)
             if local["status"] != "ok":
                 return "missing", result["date"], result["source"], "本地同刻或更新报价仍需核对"
             return "ok", result["date"], result["source"], "保留本地同刻或更新报价"
@@ -343,21 +345,21 @@ def _save(core, code, kind, rows, target):
     else:
         field = "day" if kind == "stock" else "period"
         if kind == "report":
-            due = quality30.report_target(clock.date())
+            due = watchlist_quality.report_target(clock.date())
         end = str(clock.date()) if kind == "report" else target
         if any(r["code"] != code or r["kind"] != kind or r[field] > end for r in rows):
             raise ValueError("证券、类型或日期不符")
         last = max(rows, key=lambda r: r[field])
         day, source = last[field], last["source"]
         if kind == "stock":
-            count = funds28._save(db, rows, False)
+            count = capital_flows._save(db, rows, False)
         else:
-            count = finance28._save(db, rows)
+            count = fundamentals._save(db, rows)
         note = f"写入 {count} / {len(rows)} 条"
         if count < len(rows):
             note += "，其余沿用本地记录"
     # The page and journal use the same rules for gaps, partial fields and stale records.
-    items = quality30.inspect(core, code)["items"]
+    items = watchlist_quality.inspect(core, code)["items"]
     result = next(item for item in items if item["kind"] == kind)
     if result["status"] != "ok":
         return "missing", day, source, f"{note} · {result['reason']}"
@@ -400,7 +402,7 @@ class Desk:
         try:
             if self.owner is self.b.core.db and self.key is not None:
                 return _finish(self.owner.connection, self.key, state, reason)
-        except sqlite3.Error:
+        except database.Error:
             # Even a full or read-only disk must not strand the UI in a busy
             # state or prevent the application from closing the current store.
             return _WRITE_ERROR
@@ -417,7 +419,7 @@ class Desk:
         self._close("stopped", "退出或切库，更新已停止")
 
     def _changed(self):
-        return dict(scheduleChanged31=True, scheduleAlerts31=schedule31.alert_count(self.b.core.db))
+        return dict(scheduleChanged31=True, scheduleAlerts31=refresh_schedule.alert_count(self.b.core.db))
 
     def _outside_session(self, t):
         return self.automatic and (self.target != str(t.date()) or t.hour < 15)
@@ -430,11 +432,11 @@ class Desk:
             t = t.astimezone(timing.CST).replace(tzinfo=None)
         if self._outside_session(t) and JOB in b.jobs:
             b.jobs[JOB].set()
-        if schedule31.busy(b):
+        if refresh_schedule.busy(b):
             return
         db = b.core.db.connection
         try:
-            plan = schedule31.due(db, t)
+            plan = refresh_schedule.due(db, t)
             if not plan:
                 return
             scope, retry, allow_retry = plan
@@ -444,11 +446,11 @@ class Desk:
                 if retry is not None:
                     # All failed items have left the eligible pool. Keep the
                     # reminder but do not silently query them if they return.
-                    schedule31.cancel_retry(db, retry)
+                    refresh_schedule.cancel_retry(db, retry)
                     b.send(**self._changed())
                 return
             self.poll_error = None
-        except (sqlite3.Error, ValueError):
+        except (database.Error, ValueError):
             # Never propagate exception text from a worker, proxy or local
             # file to the timer, toasts or persisted application logs.
             if self.poll_error != t.date():
@@ -462,23 +464,23 @@ class Desk:
         core = b.core
         db = core.db.connection
         scope = x.get("scope", "all")
-        if op in schedule31.OPERATIONS:
+        if op in refresh_schedule.OPERATIONS:
             if op != "schedule31" and core.mode != "live":
                 raise ValueError("请切换到联网行情库后操作")
             if op == "saveSchedule31":
                 if x.get("enabled") and collection_settings.configured(core.home):
                     raise ValueError("后台积累已启用，请先暂停该独立任务，避免重复更新")
-                schedule31.save(db, x)
+                refresh_schedule.save(db, x)
                 b.send(**self._changed())
             elif op == "dismissSchedule31":
-                schedule31.dismiss(db, _id(x.get("id")))
+                refresh_schedule.dismiss(db, _id(x.get("id")))
                 b.send(**self._changed())
             elif op == "retrySchedule31":
                 retry = _id(x.get("id"))
-                if not schedule31.alert(db, retry):
+                if not refresh_schedule.alert(db, retry):
                     raise ValueError("该提醒已处理，请重新检查")
                 self._start(scope, retry, timing.now())
-            return schedule31.snapshot(self)
+            return refresh_schedule.snapshot(self)
         if op == "quality30":
             # Older callers still receive the complete result. A collapsed page
             # needs the same repair plan, but no per-stock payload or journal.
@@ -488,7 +490,7 @@ class Desk:
             if part == "log":
                 result = dict(scope=scope, demo=core.mode == "demo")
             else:
-                result = quality30.snapshot(core, scope)
+                result = watchlist_quality.snapshot(core, scope)
                 tasks, plan = _repair_plan(result)
                 result.update(repairCount=len(tasks), repairPlan=self._remember(plan))
                 if part == "status":
@@ -527,8 +529,8 @@ class Desk:
             BLOCKING
             | {
                 JOB,
-                funds28.JOB,
-                finance28.JOB,
+                capital_flows.JOB,
+                fundamentals.JOB,
                 "joint30",
                 "backtest16",
                 "tick",
@@ -541,18 +543,18 @@ class Desk:
         if repair is None:
             scope, tasks = _plan(core, scope, retry)
         else:
-            tasks, plan = _repair_plan(quality30.snapshot(core, scope, clock=clock))
+            tasks, plan = _repair_plan(watchlist_quality.snapshot(core, scope, clock=clock))
             if not self._approved(repair, plan):
                 raise ValueError("待修复的项目已变化，请重新检查后再修复")
             if not tasks:
                 raise _EmptyPlan("当前范围内没有需要修复的项目")
-        target = center17.latest(clock)
+        target = data_center.latest(clock)
         with db:
             key = db.execute(
                 "INSERT INTO refresh30_runs(scope,target,started,retry) VALUES(?,?,?,?)",
                 (scope, target, clock.isoformat(" ", timespec="seconds"), retry),
             ).lastrowid
-            tracked = schedule31.claim(db, key, target, retry, automatic, allow_retry)
+            tracked = refresh_schedule.claim(db, key, target, retry, automatic, allow_retry)
             db.executemany(
                 "INSERT INTO refresh30_items(run,code,kind) VALUES(?,?,?)",
                 ((key, code, kind) for code, kind in tasks),
@@ -586,7 +588,7 @@ class Desk:
         else:
             try:
                 record = _save(self.b.core, code, kind, rows, self.target)
-            except (sqlite3.Error, *quote_decoders.PARSE_ERRORS):
+            except (database.Error, *quote_decoders.PARSE_ERRORS):
                 record = "failed", "", _SOURCES[kind], "校验或写入失败，请检查本地缓存"
         with db:
             db.execute(
@@ -623,7 +625,7 @@ class Desk:
                 if not token.is_set():
                     self._item(arg)
                 return
-        except sqlite3.Error:
+        except database.Error:
             token.set()
             event = "error"
         del b.jobs[name]
@@ -638,7 +640,7 @@ class Desk:
         extra = {}
         if tracked:
             extra = self._changed()
-            if state != "stopped" and schedule31.alert(b.core.db.connection, key):
+            if state != "stopped" and refresh_schedule.alert(b.core.db.connection, key):
                 extra["message"] = f"收盘归档有未成功项，请查看更新提醒 · {note}"
             elif note == _WRITE_ERROR:
                 extra["message"] = note

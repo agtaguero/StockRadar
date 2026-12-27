@@ -7,16 +7,11 @@ from datetime import date
 from math import isfinite
 from pathlib import Path
 
-from radar.backtest import daily as lab16
-from radar.backtest import daily_portfolio as portfolio16
-from radar.backtest import signal_coverage as range31
-from radar.base import database as sqlite3
+from radar.backtest import daily, daily_portfolio, signal_coverage
+from radar.base import database
 from radar.base import sessions as trading
-from radar.market import demo
-from radar.market import disclosures as history30
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
-from radar.strategy import signals as signals16
+from radar.market import demo, disclosures
+from radar.strategy import formulas, rules, signals
 from radar.strategy.metric_catalog import BACKTEST_METRICS as METRICS
 
 BLOCK_SIZE = 32
@@ -32,7 +27,7 @@ def normalize(extra):
         key, op, value = item["metric"], item["op"], item["value"]
         if not isinstance(key, str) or key not in METRICS:
             raise ValueError(f"第 {i} 条附加指标没有可验证的历史版本")
-        if not isinstance(op, str) or op not in rules21._COMPARE:
+        if not isinstance(op, str) or op not in rules._COMPARE:
             raise ValueError(f"第 {i} 条附加条件比较符无效")
         if key == "industry":
             if (
@@ -53,7 +48,7 @@ def _compare(value, item, floor):
     if value is None:
         return None
     op, limit = item["op"], item["value"]
-    passed = rules21._COMPARE[op](value, limit)
+    passed = rules._COMPARE[op](value, limit)
     # 连续流入前有缺日时只知道下限。所有更长的连续期都同意，才能给出结论。
     if floor:
         if op in (">", ">="):
@@ -155,12 +150,12 @@ def _bars(db, p, days, info, check, progress):
         before.append(day.isoformat())
     if not all(trading.verified(date.fromisoformat(d)) for d in days + before):
         info["warnings"].append("部分日期超出已核对的交易所日历，按工作日推算。")
-    return signals16._load(db, p["codes"], {}, before[::-1], days, info, check, progress)
+    return signals._load(db, p["codes"], {}, before[::-1], days, info, check, progress)
 
 
 def _stock(code, name, bars, days, history, p, coverage, buys, sells, check, *, check_range):
     strategy = p["strategy"]
-    series = formula26.prepare_series(list(bars.values()))
+    series = formulas.prepare_series(list(bars.values()))
     flags = series.signals(strategy, days[0], days[-1])
     # 使用与 signals 同一组已计算的指标值。按日索引，长预热区间无需逐日重扫。
     if not check_range:
@@ -170,7 +165,7 @@ def _stock(code, name, bars, days, history, p, coverage, buys, sells, check, *, 
             for i, bar in enumerate(segment.bars)
             if bar["date"] >= days[0]
         }
-        absent = formula26._Segment([]), -1
+        absent = formulas._Segment([]), -1
     stats = _summary(len(days), code=code, name=name)
     states, blocks, rows = [], [], []
     for day in days:
@@ -226,7 +221,7 @@ def _stock(code, name, bars, days, history, p, coverage, buys, sells, check, *, 
         )
         # 按股分块压缩，保留全部缺项/未入选依据，不让桌面一次展开几十万行。
         if len(rows) == BLOCK_SIZE or day == days[-1]:
-            blocks.append(zlib.compress(lab16._json(rows).encode(), 3))
+            blocks.append(zlib.compress(daily._json(rows).encode(), 3))
             rows = []
     _finish(stats)
     coverage["stocks"].append(stats)
@@ -242,7 +237,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
 
     check()
     p = params
-    _, days = signals16._calendar(p["start"], p["end"])
+    _, days = signals._calendar(p["start"], p["end"])
     if len(days) != p["dayCount"]:
         raise ValueError("交易日历已改变，请重新选择回测区间")
     warnings = [
@@ -260,12 +255,12 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
     names = {s.code: s.name for s in demo._UNIVERSE} if p["mode"] == "demo" else {}
     codes = p["codes"]
     uri = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=8)) as db, signals16._snapshot(db):
+    with closing(database.connect(uri, uri=True, timeout=8)) as db, signals._snapshot(db):
         bars = _bars(db, p, days, info, check, progress)
         progress(f"核对披露和首次采集时间 · {len(codes)} 只")
         factors = {item["metric"] for item in p["extra"]}
         window = True if "streak" in factors else 5 if "net5" in factors else False
-        snapshots = history30.snapshots_db(db, p["mode"], codes, days, cancel=cancel, window=window)
+        snapshots = disclosures.snapshots_db(db, p["mode"], codes, days, cancel=cancel, window=window)
     # 立即释放 SQLite 读事务，避免指标计算、压缩和撮合期间阻塞主线程写入。
     for n, code in enumerate(codes, 1):
         check()
@@ -294,7 +289,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
         )
     if check_range:
         states = [evidence[code][0] for code in codes]
-        return range31.summarize(p, info, coverage, days, states)
+        return signal_coverage.summarize(p, info, coverage, days, states)
     progress("按下一交易日开盘价模拟成交")
     book = dict(
         p,
@@ -302,7 +297,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
         takeProfit=p["strategy"]["takeProfit"],
         stopLoss=p["strategy"]["stopLoss"],
     )
-    run = portfolio16.run(dict(bars=bars, days=days), buys, book, cancel=cancel, sell_signals=sells)
+    run = daily_portfolio.run(dict(bars=bars, days=days), buys, book, cancel=cancel, sell_signals=sells)
     run.update(start=days[0], end=days[-1], signals=coverage["matched"])
     if not run["metrics"]["filled"]:
         warnings.append("区间内没有成交，请检查历史覆盖、入场条件、可用资金和拒单原因。")
@@ -314,7 +309,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, check_range
         info=info,
         coverage=coverage,
         run=run,
-        metrics=formula26.METRICS,
+        metrics=formulas.METRICS,
         extraMetrics=list(METRICS.values()),
         evidence=evidence,
     )

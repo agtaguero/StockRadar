@@ -5,13 +5,10 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from radar.base import database as sqlite3
-from radar.base import price_rules, symbols
+from radar.base import database, price_rules, symbols
 from radar.base import sessions as trading
-from radar.market import breadth as mood
-from radar.market import demo
-from radar.strategy import limit_ladder as ladder27
-from radar.strategy import rules as rules21
+from radar.market import breadth, demo
+from radar.strategy import limit_ladder, rules
 from radar.strategy.limit_ladder import mean, ratio
 
 OPERATIONS = {"cycle27"}
@@ -64,7 +61,7 @@ def _summary(day, rows, earlier, total, score_before):
     first = sum(r["streak"] == 1 and not r["floor"] for r in pool)
     uncertain = sum(r["streak"] == 1 and r["floor"] for r in pool)
     yesterday = [rows[c] for c, r in earlier.items() if r["streak"] and c in rows]
-    mood_score, parts = mood.breadth_score(items, up, flat, len(pool), lower, touched, yesterday)
+    mood_score, parts = breadth.breadth_score(items, up, flat, len(pool), lower, touched, yesterday)
     score = mood_score if valid else None
     height = max((r["streak"] for r in pool), default=0)
     rate = ratio(broken, touched)
@@ -165,8 +162,8 @@ def _options(mode, op, x):
     ):
         raise ValueError("周期查询参数无效")
     day = x.get("date", "")
-    cutoff = rules21._cutoff(mode)
-    if day != "" and (not rules21._session(day) or day > cutoff):
+    cutoff = rules._cutoff(mode)
+    if day != "" and (not rules._session(day) or day > cutoff):
         raise ValueError("请选择已收盘的沪深交易日")
     example = x.get("example", False)
     if example and mode != "demo":
@@ -190,14 +187,14 @@ def _bounds(db, end, blocked):
     for code, first, latest in rows:
         if not isinstance(code, str) or not symbols.STOCK.fullmatch(code) or not first or code in blocked:
             continue
-        if not rules21._session(first) or not rules21._session(latest):
+        if not rules._session(first) or not rules._session(latest):
             valid = [
                 d
                 for (d,) in db.execute(
                     "SELECT date FROM bars WHERE code=? AND date<=? AND finalized=1 ORDER BY date",
                     (code, end),
                 )
-                if rules21._session(d)
+                if rules._session(d)
             ]
             if not valid:
                 continue
@@ -212,7 +209,7 @@ def _snapshot(db, p, blocked, cancel, progress):
     end = p["date"] or last
     if not end:
         return dict(**p, available=False, reason="没有可用的沪深收盘日线。请先在数据中心补齐日线。")
-    dates = list(reversed(rules21._dates(end, 41)))
+    dates = list(reversed(rules._dates(end, 41)))
     quotes = {}
     for c, stamp, raw in db.execute(
         "SELECT code,time,data FROM quotes WHERE time<=?", (end + " 23:59:59",)
@@ -222,7 +219,7 @@ def _snapshot(db, p, blocked, cancel, progress):
             or not symbols.STOCK.fullmatch(c)
             or c in blocked
             or not isinstance(stamp, str)
-            or not rules21._session(stamp[:10])
+            or not rules._session(stamp[:10])
         ):
             continue
         try:
@@ -251,8 +248,8 @@ def _snapshot(db, p, blocked, cancel, progress):
             if cancel and cancel.is_set():
                 raise InterruptedError("已停止周期分析")
             progress(f"核对连续交易日 · {i} / {len(starts)} 只")
-        omitted = ladder27.blocked_days(db, code, dates) if code in registered else set()
-        ladder27.collect(db, code, dates, quotes.get(code, {}), samples, omitted)
+        omitted = limit_ladder.blocked_days(db, code, dates) if code in registered else set()
+        limit_ladder.collect(db, code, dates, quotes.get(code, {}), samples, omitted)
     history = []
     prior = {}
     for day, rows in samples.items():
@@ -261,9 +258,9 @@ def _snapshot(db, p, blocked, cancel, progress):
         prior = rows
     today = history[-1]
     current = samples[end]
-    stats = ladder27.ladder(current, samples[dates[-2]])
-    times = ladder27.times(db, end, stats["pool"], stats["brokenPool"])
-    groups = ladder27.leaders(list(samples.values())[-5:])
+    stats = limit_ladder.ladder(current, samples[dates[-2]])
+    times = limit_ladder.times(db, end, stats["pool"], stats["brokenPool"])
+    groups = limit_ladder.leaders(list(samples.values())[-5:])
     warnings = []
     if not today["phase"]:
         warnings.append(today["reason"])
@@ -300,7 +297,7 @@ def _example(db):
     db.executescript("""CREATE TABLE bars(code,date,close,data,finalized,PRIMARY KEY(code,date));
         CREATE TABLE quotes(code,time,data);
         CREATE TABLE minute25(code,day,stamp,open,high,low,close,volume);""")
-    dates = rules21._dates(demo.AS_OF[:10], 60)
+    dates = rules._dates(demo.AS_OF[:10], 60)
     for i in range(30):
         code = f"6009{i:02d}"
         sector = ("光电", "储能", "材料", "软件", "交通")[i // 6]
@@ -336,14 +333,14 @@ def _example(db):
 
 
 def _compute(path, p, cancel=None, progress=lambda msg: None):
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=8)) as db:
-        db.row_factory = sqlite3.Row
+    with closing(database.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=8)) as db:
+        db.row_factory = database.Row
         db.execute("BEGIN")
         blocked = {r[0] for r in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
         if not p["example"]:
             return _snapshot(db, p, blocked, cancel, progress)
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.row_factory = sqlite3.Row
+    with closing(database.connect(":memory:")) as db:
+        db.row_factory = database.Row
         _example(db)
         return _snapshot(db, p, blocked, cancel, progress)
 

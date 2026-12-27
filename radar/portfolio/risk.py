@@ -7,12 +7,10 @@ from decimal import Decimal
 from itertools import combinations
 from statistics import StatisticsError, correlation
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import execution as execution16
-from radar.market import reference_adjustments as rights42
-from radar.market import sector_rotation as sectors
+from radar.market import execution, reference_adjustments, sector_rotation
 from radar.market.bar_inputs import valid_bar
 
 DEFAULTS = dict(
@@ -71,9 +69,9 @@ def _amount(fen):
 
 
 def _trade(price, qty, costs, sell):
-    slip = execution16._charge(price, costs["slippageBps"])
+    slip = execution._charge(price, costs["slippageBps"])
     gross = (price - slip if sell else price + slip) * qty
-    fees = sum(execution16._fees(gross, sell, costs))
+    fees = sum(execution._fees(gross, sell, costs))
     return (gross - fees if sell else gross + fees), fees, slip * qty
 
 
@@ -84,7 +82,7 @@ def _bars(db, code, day, limit):
            ORDER BY date DESC LIMIT ?""",
         (code, day, limit),
     ):
-        b = paper16._object(raw)
+        b = daily_account._object(raw)
         if (
             b.get("date") == stamp
             and b.get("close") == price
@@ -150,9 +148,9 @@ class Account:
         self.key, self.clock = key, timing.now()
         if type(key) is not int or not 0 <= key < 2**63:
             raise ValueError("请选择有效账户")
-        self.paper = paper16._account(self.db, core.mode, key) if key else None
+        self.paper = daily_account._account(self.db, core.mode, key) if key else None
         self.day = self.paper["day"] if key else _manual_day(core, self.clock)
-        self.costs = execution16.validate_costs(json.loads(self.paper["costs"]) if key else None)
+        self.costs = execution.validate_costs(json.loads(self.paper["costs"]) if key else None)
         base = dict(DEFAULTS, equity=500000 if not key and core.mode == "demo" else None)
         row = self.db.execute("SELECT data FROM risk19 WHERE account=?", (key,)).fetchone()
         self.settings = settings(json.loads(row[0]) if row else {}, base)
@@ -197,7 +195,7 @@ class Account:
     def industry(self, code):
         q = self.core.q.get(code, {})
         market = self.core.market_info if self.core.market_info.get("day") == self.day else None
-        label = sectors.classify(code, q.get("name"), q.get("sector"), market)[0]
+        label = sector_rotation.classify(code, q.get("name"), q.get("sector"), market)[0]
         if label in ("-", "--", "—", "未知", "未分类", "未归类"):
             return ""
         return label
@@ -211,11 +209,11 @@ class Account:
             peak = peaks.get(code)
             if price and self.core.mode == "live":
                 peak = price_rules.price_fen(
-                    rights42.peak(self.db, "position:" + code, q, _amount(peak))
+                    reference_adjustments.peak(self.db, "position:" + code, q, _amount(peak))
                 )
             if price and (price > (peak or 0) or peak != peaks.get(code)):
                 peak = max(price, peak or 0)
-                rights42.save_position_peak(self.db, code, peak)
+                reference_adjustments.save_position_peak(self.db, code, peak)
             if price is None:
                 self.notes.append(f"{code} 缺有效同日报价，暂停合计市值及可用资金测算")
                 total = None
@@ -244,9 +242,9 @@ class Account:
         self.notes.append("手动持仓峰值始于首次有效观察，修改数量或成本后重新记录。")
 
     def _simulated(self):
-        book = paper16._book(self.db, self.paper)
+        book = daily_account._book(self.db, self.paper)
         self.pending = defaultdict(int)
-        for o in paper16._pending(self.db, self.key):
+        for o in daily_account._pending(self.db, self.key):
             if o["side"] == "buy":
                 self.pending[o["code"]] += o["reserved"]
         self.cash = book["cash"] - sum(self.pending.values())
@@ -510,7 +508,7 @@ class Account:
 
     def size(self, x, plans):
         code = x.get("code")
-        lot, step = execution16.minimum(code), execution16.step(code)
+        lot, step = execution.minimum(code), execution.step(code)
         entry, stop, target = [
             cents(x.get(k), title)
             for k, title in (("entry", "计划价"), ("stop", "失效价"), ("target", "目标价"))

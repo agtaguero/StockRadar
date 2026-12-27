@@ -4,14 +4,14 @@ import os
 import unittest
 from unittest.mock import patch
 
-from radar.base import host as host45
+from radar.base import host
 
 
 class InputMethods(unittest.TestCase):
     def check_modules(self, expected=None, platform="linux", **settings):
         with patch.dict(os.environ, settings, clear=True), patch("sys.platform", platform):
-            host45.configure_input_method()
-            host45.configure_input_method()
+            host.configure_input_method()
+            host.configure_input_method()
             self.assertEqual(os.environ.get("QT_IM_MODULES"), expected)
             self.assertEqual(os.environ.get("QT_IM_MODULE"), settings.get("QT_IM_MODULE"))
             self.assertNotIn("QT_PLUGIN_PATH", os.environ)
@@ -50,7 +50,7 @@ class InputMethods(unittest.TestCase):
                 patch("sys.platform", "linux"),
                 patch("shutil.which", return_value=None) as which,
             ):
-                with host45.qt_input_setup():
+                with host.qt_input_setup():
                     self.assertEqual(
                         os.environ["QT_IM_MODULES"], settings.get("QT_IM_MODULES", "fcitx;ibus")
                     )
@@ -78,7 +78,7 @@ class InputMethods(unittest.TestCase):
                 patch("shutil.which", return_value=installed),
             ):
                 with self.assertRaisesRegex(RuntimeError, "startup"):
-                    with host45.qt_input_setup():
+                    with host.qt_input_setup():
                         self.assertEqual(os.environ.get("IBUS_USE_PORTAL"), env.get("IBUS_USE_PORTAL"))
                         raise RuntimeError("startup")
                 self.assertEqual(dict(os.environ), env)

@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from radar.backtest import execution_ledger as ledger47
+from radar.backtest import execution_ledger
 
 MODELS = {"blend": "机器学习 + 多因子", "ridge": "岭回归"}
 POOLS = {"sample": "内置样本", "watch": "自选股", "manual": "指定代码"}
@@ -19,7 +19,7 @@ def benchmark(state):
 
 def snapshot(state):
     capital = state["config"]["capital"] * 100
-    return {k: ledger47.summary(state[k], capital) for k in ledger47.BOOKS}
+    return {k: execution_ledger.summary(state[k], capital) for k in execution_ledger.BOOKS}
 
 
 def daily(state, day):
@@ -215,7 +215,7 @@ def report(state, *, detailed=False):
     )
     section("收益与风险")
     for key, label in (("ai", "主组合"), ("factor", "多因子对照")):
-        book = ledger47.summary(state[key], cfg["capital"] * 100)
+        book = execution_ledger.summary(state[key], cfg["capital"] * 100)
         item(
             label,
             f"权益 {money(book['equity'])}，净盈亏 {money(book['pnl'])}，收益率 {book['rate']:+.2f}%，最大回撤 {book['drawdown']:.2f}%",

@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
-from radar.app import data_hub as service17
+from radar.app import data_hub
 from radar.app.core import Core
 from radar.app.services import BLOCKING
 from radar.base import sessions as trading
@@ -246,7 +246,7 @@ class Automatic(unittest.TestCase):
             patch.object(trading, "BUILTIN_END", 2025),
             patch.object(trading, "_RANGES", {year: trading._RANGES[year] for year in (2024, 2025)}),
             patch.object(trading, "_calendar", trading._calendar),
-            patch.object(service17, "calendar17", calendar),
+            patch.object(data_hub, "calendar_updates", calendar),
         ):
             mock.start()
             self.addCleanup(mock.stop)
@@ -257,7 +257,7 @@ class Automatic(unittest.TestCase):
         self.b.services.has_writer.return_value = False
         self.b.services.thread_map = {}
         self.b.snapshot.return_value = {}
-        self.hub = service17.Hub(self.b, [])
+        self.hub = data_hub.Hub(self.b, [])
         self.runs = []
         run = patch.object(self.hub, "run", lambda name, work: self.runs.append((name, work)))
         run.start()
@@ -281,7 +281,7 @@ class Automatic(unittest.TestCase):
 
     def test_restart_keeps_the_interval(self):
         self.assertEqual(self.poll("2025-12-01 10:00:00"), 1)
-        again = service17.Hub(self.b, [])
+        again = data_hub.Hub(self.b, [])
         with patch.object(again, "run") as run:
             again.poll(datetime(2025, 12, 1, 11))
         run.assert_not_called()
@@ -292,8 +292,8 @@ class Automatic(unittest.TestCase):
         self.assertEqual(self.poll("2025-12-01 17:00:00"), 0)
 
     def test_unusable_calendar_timestamp_is_replaced_by_local_time(self):
-        service17.center17.write(
-            self.core.db.connection, service17.CALENDAR_KEY, "2025-12-01T08:00:00+08:00"
+        data_hub.data_center.write(
+            self.core.db.connection, data_hub.CALENDAR_KEY, "2025-12-01T08:00:00+08:00"
         )
         self.assertEqual(self.poll("2025-12-01 10:00:00"), 1)
         self.assertEqual(self.poll("2025-12-01 10:01:00"), 0)
@@ -311,11 +311,11 @@ class Automatic(unittest.TestCase):
         self.assertEqual(self.poll("2025-12-01 10:00:15"), 1)
 
     def test_pages_cannot_request_the_quiet_job_and_it_blocks_nothing(self):
-        self.assertNotIn(service17.AUTO_CALENDAR, service17.OPERATIONS)
-        self.assertIn(service17.AUTO_CALENDAR, service17.JOBS)
-        self.assertNotIn(service17.AUTO_CALENDAR, BLOCKING)
+        self.assertNotIn(data_hub.AUTO_CALENDAR, data_hub.OPERATIONS)
+        self.assertIn(data_hub.AUTO_CALENDAR, data_hub.JOBS)
+        self.assertNotIn(data_hub.AUTO_CALENDAR, BLOCKING)
         with self.assertRaises(ValueError):
-            self.hub.request(service17.AUTO_CALENDAR, {})
+            self.hub.request(data_hub.AUTO_CALENDAR, {})
 
     def finish(self):
         name, work = self.runs[-1]

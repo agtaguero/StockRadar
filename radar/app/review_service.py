@@ -3,15 +3,12 @@
 from pathlib import Path
 from secrets import token_hex
 
-from radar.ai import ollama as local20
-from radar.app import routes as routes66
-from radar.backtest import daily as lab16
-from radar.backtest import validation as validation20
+from radar.ai import ollama
+from radar.app import routes
+from radar.backtest import daily, validation
 from radar.base import timing
-from radar.portfolio import journal as diary20
-from radar.portfolio import plans as plan19
-from radar.research import daily_brief as brief20
-from radar.research import review_archive as review20
+from radar.portfolio import journal, plans
+from radar.research import daily_brief, review_archive
 
 CHECK = "validation20"
 MODEL = "local20"
@@ -23,7 +20,7 @@ def _manual_overview(core):
     db = core.db.connection
     db.execute("SAVEPOINT overview20")
     try:
-        return plan19.request(core, "plan19", {"account": 0})
+        return plans.request(core, "plan19", {"account": 0})
     finally:
         db.execute("ROLLBACK TO overview20")
         db.execute("RELEASE overview20")
@@ -54,13 +51,13 @@ class Desk:
         b = self.b
         core = b.core
         query = x.get("query", "每日复盘")
-        codes, topic = review20.resolve(core, query)
+        codes, topic = review_archive.resolve(core, query)
         if codes:
-            report = review20.stocks(core, [brief20.stock(core, c) for c in codes])
+            report = review_archive.stocks(core, [daily_brief.stock(core, c) for c in codes])
             return self._remember(report, topic)
         multi = b.services.multi
         book = multi.book if multi.stamp == multi._stamp(timing.now()) else None
-        brief = brief20.build(core, book)
+        brief = daily_brief.build(core, book)
         busy = False
         wait = ""
         if brief["day"] and book is None and not x.get("noRank"):
@@ -68,11 +65,11 @@ class Desk:
             busy = pending.get("busy", False)
             wait = pending.get("progress", "")
             if not busy:
-                brief = brief20.build(core, multi.book)
-        ledger = diary20.summary(core, 0)
+                brief = daily_brief.build(core, multi.book)
+        ledger = journal.summary(core, 0)
         account = _manual_overview(core)
-        report = review20.daily(core, brief, ledger, account)
-        recent = validation20.recent(core.db.connection)
+        report = review_archive.daily(core, brief, ledger, account)
+        recent = validation.recent(core.db.connection)
         report["validation"] = recent[0] if recent else None
         return self._remember(report, topic, busy=busy, progress=wait)
 
@@ -84,21 +81,21 @@ class Desk:
 
     def _history(self, op, x):
         db = self.b.core.db.connection
-        return review20.archive(db, x.get("before"))
+        return review_archive.archive(db, x.get("before"))
 
     def _read_review(self, op, x):
         db = self.b.core.db.connection
-        return self._remember(review20.read(db, x.get("id")), "history", saved=x["id"])
+        return self._remember(review_archive.read(db, x.get("id")), "history", saved=x["id"])
 
     def _delete_review(self, op, x):
         db = self.b.core.db.connection
-        review20.remove(db, x.get("id"))
+        review_archive.remove(db, x.get("id"))
         return dict(message="复盘记录已删除")
 
     def _save_review(self, op, x):
         db = self.b.core.db.connection
-        report = review20.annotated(self._snapshot(x), x.get("note", ""))
-        key = review20.save(db, report)
+        report = review_archive.annotated(self._snapshot(x), x.get("note", ""))
+        key = review_archive.save(db, report)
         return dict(saved=key, message="已保存本次复盘与笔记")
 
     def _stop(self, op, x):
@@ -112,14 +109,14 @@ class Desk:
         b = self.b
         c = b.core
         db = c.db.connection
-        opts = lab16.options(c)
-        opts.update(runs=validation20.recent(db), busy=CHECK in b.jobs, progress=self.progress)
+        opts = daily.options(c)
+        opts.update(runs=validation.recent(db), busy=CHECK in b.jobs, progress=self.progress)
         opts["defaults"].update(trainPct=60, folds=2, split=True)
         return opts
 
     def _validation_report(self, op, x):
         db = self.b.core.db.connection
-        return validation20.report(db, x.get("id"))
+        return validation.report(db, x.get("id"))
 
     def _validate(self, op, x):
         b = self.b
@@ -139,13 +136,13 @@ class Desk:
             "rank15",
         }.intersection(b.jobs):
             raise ValueError("已有计算或日线更新任务，请在完成后开始验证")
-        params = validation20.prepare(c, x)
+        params = validation.prepare(c, x)
         self.params = params
         path = c.home / f"{c.mode}.sqlite3"
         self.progress = "准备按交易日切分数据"
         return b.hub.run(
             CHECK,
-            lambda cancel, post: validation20.compute(
+            lambda cancel, post: validation.compute(
                 path, params, cancel, lambda msg: post("progress", msg)
             ),
         )
@@ -156,19 +153,19 @@ class Desk:
             raise ValueError("请等待本机模型完成或停止当前任务")
         if op == "models20":
             self.models = []
-            return b.hub.run(MODEL, lambda cancel, post: dict(models20=local20.models(cancel)))
+            return b.hub.run(MODEL, lambda cancel, post: dict(models20=ollama.models(cancel)))
         model = x.get("model")
         if model not in self.models:
             raise ValueError("请先连接本机 Ollama 并选择已安装的模型")
         report = self._snapshot(x)
         if not report.get("day"):
             raise ValueError("没有可供解读的有效行情")
-        evidence = review20.evidence(report)[:6000]
+        evidence = review_archive.evidence(report)[:6000]
         question = x.get("question", "")
         ticket = x["ticket"]
 
         def work(cancel, post):
-            reply = local20.explain(model, question, evidence, cancel)
+            reply = ollama.explain(model, question, evidence, cancel)
             return dict(explanation20=reply, model20=model, ticket20=ticket)
 
         return b.hub.run(MODEL, work)
@@ -178,16 +175,16 @@ class Desk:
         if Path(path).resolve().is_relative_to(core.home.resolve()):
             raise ValueError("请选择应用数据库目录以外的导出位置")
         if op == "exportReview20":
-            report = review20.annotated(self._snapshot(x), x.get("note", ""))
-            review20.export(report, path)
+            report = review_archive.annotated(self._snapshot(x), x.get("note", ""))
+            review_archive.export(report, path)
             return dict(message="复盘与笔记已导出到 Markdown 文件")
         if Path(path).suffix.lower() != ".csv":
             raise ValueError("请选择 CSV 文件")
         if op == "exportDiary20":
-            count = diary20.export_csv(core, x, path)
+            count = journal.export_csv(core, x, path)
             return dict(message=f"已导出 {count} 条交易日志")
         if op == "exportValidation20":
-            validation20.export_csv(core.db.connection, x.get("id"), path)
+            validation.export_csv(core.db.connection, x.get("id"), path)
             return dict(message="样本外验证明细已导出")
         raise ValueError("未知的导出类型")
 
@@ -214,7 +211,7 @@ class Desk:
                 b.services.record_error(arg)
         elif name == CHECK:
             try:
-                packet["validationId"] = validation20.save(b.core.db.connection, params, arg)
+                packet["validationId"] = validation.save(b.core.db.connection, params, arg)
                 packet["message"] = "样本外验证完成，已保存报告"
             except Exception as exc:
                 packet["message"] = f"验证报告未保存 · {exc}"
@@ -226,8 +223,8 @@ class Desk:
         b.send(**packet)
 
 
-REQUESTS = routes66.build(
-    (diary20.OPERATIONS, routes66.core_request(diary20)),
+REQUESTS = routes.build(
+    (journal.OPERATIONS, routes.core_request(journal)),
     (("review20",), lambda desk, op, x: desk.review(x)),
     (("history20",), Desk._history),
     (("readReview20",), Desk._read_review),

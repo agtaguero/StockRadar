@@ -7,14 +7,10 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar.app import research_desk as research52
-from radar.backtest import historical_universe as replay32
-from radar.backtest import historical_universe_engine as sim32
+from radar.app import research_desk
+from radar.backtest import historical_universe, historical_universe_engine
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import fundamentals as finance28
-from radar.market import security_status as facts41
-from radar.market import snapshots as market50
+from radar.market import dataset, fundamentals, security_status, snapshots
 from tests.unit.test_history30 import report
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 from tools.scale52 import seed
@@ -31,7 +27,7 @@ class Evidence(unittest.TestCase):
         self.params = dict(pool="local", start=DAYS[0], end=DAYS[4])
 
     def data(self, **kw):
-        return point52.Dataset(self.db, "live", dict(self.params, **kw))
+        return dataset.Dataset(self.db, "live", dict(self.params, **kw))
 
     def rows(self, **kw):
         return list(self.data(**kw).points(selected=self.codes[:1]))
@@ -60,7 +56,7 @@ class Evidence(unittest.TestCase):
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(t)):
             x = dict(date=DAYS[0], open=10, high=12, low=9, close=11, volume=400000)
             self.core.db.save_bars(c, [x], source="修订")
-            finance28._save(self.db, [report(DAYS[0], roe=7, code=c)])
+            fundamentals._save(self.db, [report(DAYS[0], roe=7, code=c)])
         with self.db:
             for kind, value, day, seen in (
                 ("industry", "新行业", DAYS[0], t),
@@ -75,7 +71,7 @@ class Evidence(unittest.TestCase):
                     value=value,
                     source="合成样本",
                 )
-                facts41._put(self.db, dict(facts41.normalize(item, seen), base=0), seen)
+                security_status._put(self.db, dict(security_status.normalize(item, seen), base=0), seen)
         rows = self.rows()
         self.assertEqual(rows[0].price["bar"]["close"], 10)
         self.assertNotIn("roe", rows[1].info["report"])
@@ -107,10 +103,10 @@ class Evidence(unittest.TestCase):
         )
 
         def capture(d, f):
-            return point52.capture(self.db, d, f, json.dumps(f))
+            return dataset.capture(self.db, d, f, json.dumps(f))
 
         self.assertFalse(capture(directory, frame))
-        with self.db, patch.object(market50, "MIN_LIST", 1):
+        with self.db, patch.object(snapshots, "MIN_LIST", 1):
             self.assertFalse(capture(dict(directory, day=DAYS[1]), frame))
             self.assertFalse(capture(dict(directory, complete=False), frame))
             self.assertFalse(capture(directory, dict(frame, phase=timing.PREVIOUS)))
@@ -137,12 +133,12 @@ class Evidence(unittest.TestCase):
             strategy=_rule(),
             extra=[dict(metric="main", op=">", value=0)],
         )
-        p = replay32.prepare(self.core, x)
-        old = sim32.compute(self.path, p)
-        expected = replay32.save(self.db, p, replay32.archive(p, old))
-        p = replay32.prepare(self.core, dict(x, scale="batch"))
-        new = replay32._worker(self.path, p, Event(), lambda *_: None)
-        self.assertEqual(replay32.report(self.db, new)["run"], old["run"])
+        p = historical_universe.prepare(self.core, x)
+        old = historical_universe_engine.compute(self.path, p)
+        expected = historical_universe.save(self.db, p, historical_universe.archive(p, old))
+        p = historical_universe.prepare(self.core, dict(x, scale="batch"))
+        new = historical_universe._worker(self.path, p, Event(), lambda *_: None)
+        self.assertEqual(historical_universe.report(self.db, new)["run"], old["run"])
         for query in (
             dict(page=7),
             dict(page=3, filter="missing"),
@@ -150,8 +146,8 @@ class Evidence(unittest.TestCase):
             dict(day=DAYS[2], filter="matched"),
         ):
             self.assertEqual(
-                replay32.page(self.db, dict(query, id=expected)),
-                replay32.page(self.db, dict(query, id=new)),
+                historical_universe.page(self.db, dict(query, id=expected)),
+                historical_universe.page(self.db, dict(query, id=new)),
             )
         token = Event()
 
@@ -160,15 +156,15 @@ class Evidence(unittest.TestCase):
                 token.set()
 
         with self.assertRaises(InterruptedError):
-            replay32._worker(self.path, p, token, cancel)
-        self.assertEqual(len(replay32.recent(self.db)), 2)
+            historical_universe._worker(self.path, p, token, cancel)
+        self.assertEqual(len(historical_universe.recent(self.db)), 2)
 
     def test_coverage_keeps_missing_separate(self):
-        rows = point52.coverage(self.data(), dict(warmup=3))
+        rows = dataset.coverage(self.data(), dict(warmup=3))
         self.assertEqual(rows["usable"], 3)
         self.assertGreater(rows["reasons"]["连续日线不足"], 0)
         self.assertEqual(rows["daily"][-1]["complete"], 0)
-        result = research52.Result(rows)
+        result = research_desk.Result(rows)
         self.assertEqual(result.page({"term": self.codes[0]})["total"], 1)
         self.assertEqual(len(result.page({})["rows"]), 20)
         with self.assertRaises(ValueError):
@@ -184,5 +180,5 @@ class Evidence(unittest.TestCase):
                     self.db.execute("INSERT INTO note35 VALUES(?,?)", (DAYS[0], "test"))
                 seen.append(msg)
 
-        research52.compute(self.path, "live", "coverage", self.params, Event(), post)
+        research_desk.compute(self.path, "live", "coverage", self.params, Event(), post)
         self.assertTrue(seen)

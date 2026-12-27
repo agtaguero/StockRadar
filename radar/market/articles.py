@@ -7,8 +7,7 @@ from datetime import datetime
 
 from radar.base import quote_fields, timing
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
+from radar.market import snapshots, statements
 
 URL = "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllNewsStock/symbol/{}.phtml"
 LIMIT = 40
@@ -43,7 +42,7 @@ def _valid(instant, end, *, minute=False):
         return False
     try:
         tick = datetime.fromisoformat(instant)
-        return not tick.tzinfo and tick <= end and market50.stamp(tick).startswith(instant)
+        return not tick.tzinfo and tick <= end and snapshots.stamp(tick).startswith(instant)
     except ValueError:
         return False
 
@@ -59,7 +58,7 @@ def _article(site, key, at):
 
 
 def parse(code, page, t):
-    c = statements28.code_of(code)
+    c = statements.code_of(code)
     names = TITLE.findall(page)
     marker = '<div class="datelist"><ul>'
     if len(names) != 1 or names[0][1] != c or SYMBOL.findall(page) != [quote_fields.symbol(c)]:
@@ -86,12 +85,12 @@ def parse(code, page, t):
                 break
     if block.strip() and not rows:
         raise ValueError("无可核对的资讯")
-    value = dict(code=c, name=name, time=market50.stamp(t), rows=rows)
+    value = dict(code=c, name=name, time=snapshots.stamp(t), rows=rows)
     return _clean(value, c, t)
 
 
 def fetch(code):
-    c = statements28.code_of(code)
+    c = statements.code_of(code)
     page = feeds.get_text(URL.format(quote_fields.symbol(c)))
     return parse(c, page, timing.now())
 
@@ -123,7 +122,7 @@ def _clean(value, code, t):
 
 
 def load(db, code, t):
-    return _clean(market50.stored(db, "press:" + code), code, t)
+    return _clean(snapshots.stored(db, "press:" + code), code, t)
 
 
 def save(db, code, data):
@@ -136,12 +135,12 @@ def save(db, code, data):
         return "已有更新的资讯"
     if previous.get("rows") and not data["rows"]:
         return "未取得资讯，保留上次结果"
-    market50.save(db, "press:" + code, data)
+    snapshots.save(db, "press:" + code, data)
     return f"近 {len(data['rows'])} 条" if data["rows"] else "未检索到资讯"
 
 
 def _ref(code, r):
-    digest = market50.dump([code, r["site"], r["key"], r["at"], r["title"]])
+    digest = snapshots.dump([code, r["site"], r["key"], r["at"], r["title"]])
     return hashlib.sha256(digest.encode()).hexdigest()[:24]
 
 
@@ -160,7 +159,7 @@ def view(db, code, t):
 
 
 def select(core, code, ref, *, material=False):
-    code = statements28.code_of(code)
+    code = statements.code_of(code)
     if core.mode == "live" and isinstance(ref, str) and re.fullmatch("[0-9a-f]{24}", ref):
         for r in core.db.read(load, code, timing.now()).get("rows", []):
             if _ref(code, r) == ref:

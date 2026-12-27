@@ -8,14 +8,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_policy
-from radar.ai import market_inputs as scout50
+from radar.ai import cloud_engine, cloud_policy, market_inputs
 from radar.base import quote_fields, timing
 from radar.base.data_access import ReadAccess
-from radar.market import quote_decoders
+from radar.market import quote_decoders, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.opening_samples461 import at, wire
 from tests.unit.test_cloud50 import FIRST, accept
 
@@ -78,8 +75,8 @@ def ladder(clock, *, quantity="20", pe="13", with_depth=True):
 
 class PriceIntegrity(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.object(feeds.sources17, "_paused", {}))
-        self.enterContext(patch.object(feeds.sources17, "_record"))
+        self.enterContext(patch.object(feeds.feed_policy, "_paused", {}))
+        self.enterContext(patch.object(feeds.feed_policy, "_record"))
 
     def test_three_providers_and_all_orders(self):
         for source in (0, 1, 2):
@@ -207,7 +204,7 @@ class PriceIntegrity(unittest.TestCase):
                 patch.object(feeds, "now", return_value=NOW),
                 patch.object(timing, "now", return_value=NOW),
             ):
-                snapshot = market50.fetch(
+                snapshot = snapshots.fetch(
                     listing, Event(), preview=lambda k, d: changes.append(d), spacing=0
                 )
             self.assertEqual(get.call_count, 2)
@@ -230,7 +227,7 @@ class PriceIntegrity(unittest.TestCase):
         db.execute("CREATE TABLE watch (code,group_name)")
         core = SimpleNamespace(db=ReadAccess(db), q={})
         for body in (disputed, disputed + clean, clean + disputed, clean):
-            s = paper50.new({}, {}, t)
+            s = cloud_engine.new({}, {}, t)
             accept(s, t)
             self.assertEqual(len(s["pending"]), 1)
             with (
@@ -238,9 +235,9 @@ class PriceIntegrity(unittest.TestCase):
                 patch.object(feeds, "get_text", return_value=body),
                 patch.object(feeds, "now", return_value=NOW),
                 patch.object(cloud_policy.trading_events, "trading_halts", return_value={}),
-                patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
+                patch.object(cloud_policy.company_profile, "price_conflict", return_value=False),
             ):
-                ticks = scout50.quotes([FIRST], Event(), None)
+                ticks = market_inputs.quotes([FIRST], Event(), None)
                 accepted, conflicts = cloud_policy.account_quotes(core, s, ticks, NOW)
             self.assertEqual(FIRST in accepted, clean in body)
             self.assertEqual((FIRST, STAMP) in conflicts, disputed in body)

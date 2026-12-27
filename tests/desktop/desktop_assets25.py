@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.market import etfs_and_bse as assets25
+from radar.market import etfs_and_bse
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -93,7 +93,7 @@ if __name__ == "__main__":
         http.assert_not_called()
         c = Core(folder)
         try:
-            view = assets25.request(c, "assets25", {"tab": "watch"})
+            view = etfs_and_bse.request(c, "assets25", {"tab": "watch"})
             assert [r["code"] for r in view["rows"]] == ["159915"]
         finally:
             c.db.close()

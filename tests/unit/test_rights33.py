@@ -7,15 +7,12 @@ from datetime import datetime
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily_portfolio as portfolio16
-from radar.backtest import historical_universe as replay32
-from radar.backtest import historical_universe_engine as sim32
-from radar.market import corporate_actions as rights33
-from radar.market import execution as execution16
+from radar.backtest import daily_portfolio, historical_universe, historical_universe_engine
+from radar.market import corporate_actions, execution
 
 CODE = "600036"
 DAYS = ["2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02"]
-FEE = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+FEE = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 EVENT = dict(
     code=CODE,
     notice="2025-11-15",
@@ -45,8 +42,8 @@ class Settlement(unittest.TestCase):
             capital=10000, maxPositions=1, holdingDays=10, takeProfit=0, stopLoss=stop, costs=FEE
         )
         signals = {days[signal]: [dict(code=CODE, name="示例", score=80, strategy="测试")]}
-        rights = rights33.Settlement({CODE: {days[2]: action}})
-        result = portfolio16.run(
+        rights = corporate_actions.Settlement({CODE: {days[2]: action}})
+        result = daily_portfolio.run(
             dict(data, rights=rights),
             signals,
             book,
@@ -98,14 +95,14 @@ class Settlement(unittest.TestCase):
         raw = {d: dict(bar=bar(d, 10 if i < 2 else 5)) for i, d in enumerate(DAYS)}
         old = copy.deepcopy(raw)
         events = {DAYS[2]: EVENT}
-        self.assertEqual(rights33.project(raw, events, DAYS[1]), old)
-        projected = rights33.project(raw, events, DAYS[3])
+        self.assertEqual(corporate_actions.project(raw, events, DAYS[1]), old)
+        projected = corporate_actions.project(raw, events, DAYS[3])
         self.assertNotIn(DAYS[4], projected)
         self.assertEqual([x["bar"]["close"] for x in projected.values()], [5] * 4)
         self.assertEqual(raw, old)
-        self.assertEqual(rights33.reference(1, EVENT, cost=True), 0.01)
+        self.assertEqual(corporate_actions.reference(1, EVENT, cost=True), 0.01)
         with self.assertRaises(ValueError):
-            rights33.reference(1, EVENT)
+            corporate_actions.reference(1, EVENT)
 
 
 class Versions(unittest.TestCase):
@@ -119,7 +116,7 @@ class Versions(unittest.TestCase):
 
     def save(self, stamp, op="saveRights33", **params):
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
-            return rights33.request(self.c, op, dict(EVENT, **params))
+            return corporate_actions.request(self.c, op, dict(EVENT, **params))
 
     def test_errors_never_save_and_cannot_forge_observation(self):
         for change in [
@@ -149,7 +146,7 @@ class Versions(unittest.TestCase):
         self.save(DAYS[2] + " 09:25:01", version=2, cash=14)
 
         def chosen(policy, when=DAYS[-1]):
-            return rights33.schedule(self.db, "live", [CODE], DAYS[0], DAYS[-1], when, policy)[0]
+            return corporate_actions.schedule(self.db, "live", [CODE], DAYS[0], DAYS[-1], when, policy)[0]
 
         self.assertEqual(chosen("known")[CODE][DAYS[2]]["cash"], 12)
         self.assertEqual(chosen("published")[CODE][DAYS[2]]["cash"], 14)
@@ -162,13 +159,13 @@ class Versions(unittest.TestCase):
 
     def test_demo_and_saved_replay(self):
         self.c.switch("demo")
-        p = replay32.prepare(self.c, dict(replay32.options(self.c, {})["defaults"], rights="known"))
-        data = sim32.compute(self.c.home / "demo.sqlite3", p)
+        p = historical_universe.prepare(self.c, dict(historical_universe.options(self.c, {})["defaults"], rights="known"))
+        data = historical_universe_engine.compute(self.c.home / "demo.sqlite3", p)
         z = data["run"]["rights"]
         self.assertEqual(z["added"], 15)
         self.assertEqual(z["credited"], 150)
         self.assertEqual(z["rawMetrics"]["final"], 100974.55)
         self.assertEqual(z["rawSignals"], 189)
-        key = replay32.save(self.c.db.connection, p, replay32.archive(p, data))
-        self.assertEqual(replay32.report(self.c.db.connection, key)["run"]["rights"], z)
+        key = historical_universe.save(self.c.db.connection, p, historical_universe.archive(p, data))
+        self.assertEqual(historical_universe.report(self.c.db.connection, key)["run"]["rights"], z)
         self.assertFalse(self.db is self.c.db.connection)

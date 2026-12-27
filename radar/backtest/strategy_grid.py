@@ -5,15 +5,13 @@ import zlib
 from copy import deepcopy
 from datetime import date
 
-from radar.backtest import daily as lab16
-from radar.backtest import strategy_engine as sim26
+from radar.backtest import daily, strategy_engine
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.timing import now
-from radar.market import execution as execution16
+from radar.market import execution
 from radar.market.bar_inputs import calendar
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
+from radar.strategy import formulas, rules
 
 JOB = "tester26"
 JOBS = {JOB}
@@ -29,8 +27,8 @@ def setup(db):
 
 
 def options(core):
-    menu = rules21.request(core, "rules21", {})
-    last = min(menu["last"], lab16._last_close().isoformat())
+    menu = rules.request(core, "rules21", {})
+    last = min(menu["last"], daily._last_close().isoformat())
     start = ""
     if last:
         day = date.fromisoformat(last)
@@ -40,12 +38,12 @@ def options(core):
     defaults = dict(
         start=start,
         end=last,
-        strategy=deepcopy(formula26.TEMPLATES[0]),
+        strategy=deepcopy(formulas.TEMPLATES[0]),
         pool="local" if menu["poolCounts"]["local"] <= 200 else "watch",
         codes=[],
         capital=100000,
         maxPositions=5,
-        costs=execution16.validate_costs(),
+        costs=execution.validate_costs(),
         grid=[],
         trainPct=70,
         objective="risk",
@@ -55,9 +53,9 @@ def options(core):
         first=menu["first"],
         last=last,
         poolCounts=menu["poolCounts"],
-        templates=formula26.TEMPLATES,
-        strategies=core.db.read(formula26.saved),
-        metrics=formula26.METRICS,
+        templates=formulas.TEMPLATES,
+        strategies=core.db.read(formulas.saved),
+        metrics=formulas.METRICS,
         runs=core.db.read(recent),
     )
 
@@ -65,9 +63,9 @@ def options(core):
 def prepare(core, x):
     if not isinstance(x, dict):
         raise ValueError("请检查回测参数")
-    strategy = formula26.normalize(x.get("strategy"))
+    strategy = formulas.normalize(x.get("strategy"))
     grid = x.get("grid", [])
-    count = sim26.validate_grid(strategy, grid)
+    count = strategy_engine.validate_grid(strategy, grid)
     train, objective = x.get("trainPct", 70), x.get("objective", "risk")
     if type(train) is not int or not 50 <= train <= 90 or objective not in ("risk", "return"):
         raise ValueError("请选择训练目标和 50% 至 90% 的整数训练比例")
@@ -76,16 +74,16 @@ def prepare(core, x):
         raise ValueError("初始资金应为 1 元至 10 亿元，最多两位小数")
     if type(limit) is not int or not 1 <= limit <= 50:
         raise ValueError("同时持仓上限须为 1 至 50 的整数")
-    costs = execution16.validate_costs(x.get("costs"))
+    costs = execution.validate_costs(x.get("costs"))
     pool = x.get("pool", "local")
-    codes = rules21.universe(core, pool, x.get("codes"))
+    codes = rules.universe(core, pool, x.get("codes"))
     if not 1 <= len(codes) <= 200:
         raise ValueError("请选择 1 至 200 只可用股票，或核对黑名单和板块设置")
-    first, last = rules21._bounds(core)
-    last = min(last, lab16._last_close().isoformat())
+    first, last = rules._bounds(core)
+    last = min(last, daily._last_close().isoformat())
     if not last:
         raise ValueError("没有已确认的收盘日线，请前往数据中心导入或更新")
-    start, end = lab16._day(x.get("start")), lab16._day(x.get("end"))
+    start, end = daily._day(x.get("start")), daily._day(x.get("end"))
     if not first <= str(start) < str(end) <= last:
         raise ValueError(f"回测起止日须在 {first} 至 {last} 内，结束日晚于开始日")
     if not trading.is_session(start) or not trading.is_session(end):
@@ -152,7 +150,7 @@ def _complete(result):
             and len(result["sensitivity"]) == len(p["grid"])
             and result["rows"][0]["totalReturn"] == training["metrics"]["totalReturn"]
             and result["selected"]
-            == sim26.variant(p["strategy"], p["grid"], result["rows"][0]["values"])
+            == strategy_engine.variant(p["strategy"], p["grid"], result["rows"][0]["values"])
         )
     except (KeyError, TypeError, IndexError, ValueError):
         return False
@@ -163,14 +161,14 @@ def save(db, params, result):
         raise ValueError("回测尚未完成，未写入部分报告")
     overview = {key: params[key] for key in ("start", "end", "poolName", "count")}
     overview.update(totalReturn=result["run"]["metrics"]["totalReturn"])
-    payload = zlib.compress(lab16._json(result).encode(), 3)
+    payload = zlib.compress(daily._json(result).encode(), 3)
     with db:
         return db.execute(
             "INSERT INTO tester26_runs(created,title,overview,payload) VALUES(?,?,?,?)",
             (
                 now().isoformat(" ", timespec="seconds"),
                 params["strategy"]["name"],
-                lab16._json(overview),
+                daily._json(overview),
                 payload,
             ),
         ).lastrowid
@@ -231,7 +229,7 @@ class Desk:
         self.params, self.progress = params, "正在读取已确认日线"
         return b.hub.run(
             JOB,
-            lambda cancel, post: sim26.compute(path, params, cancel, lambda msg: post("progress", msg)),
+            lambda cancel, post: strategy_engine.compute(path, params, cancel, lambda msg: post("progress", msg)),
         )
 
     def receive(self, name, event, data, token):

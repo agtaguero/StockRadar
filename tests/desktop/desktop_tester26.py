@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import strategy_grid as tester26
+from radar.backtest import strategy_grid
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -114,7 +114,7 @@ if __name__ == "__main__":
         calendar.assert_not_called()
         c = core.Core(folder)
         try:
-            r = tester26.report(c.db.connection, 2)
+            r = strategy_grid.report(c.db.connection, 2)
             assert r["training"]["end"] < r["run"]["start"]
             assert len(r["rows"]) == 9
         finally:

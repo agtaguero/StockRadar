@@ -9,30 +9,34 @@ from statistics import median
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import close_series as observations50
-from radar.market import demo, trading_events
-from radar.market import feed_policy as sources17
-from radar.market import flow_evidence as flow50
-from radar.market import fundamentals as finance28
-from radar.market import inputs as research50
-from radar.market import peer_valuation as value50
-from radar.market import quarter_comparison as annual50
+from radar.market import (
+    close_series,
+    demo,
+    feed_policy,
+    flow_evidence,
+    fundamentals,
+    inputs,
+    peer_valuation,
+    quarter_comparison,
+    snapshots,
+    trading_events,
+    watchlist_quality,
+)
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import watchlist_quality as quality30
 from radar.market.inputs import chart_data, history, number
 from radar.market.inputs import close_quote as _close
 from radar.market.inputs import closing_quotes as _eod
 from radar.market.inputs import score_order as _score_order
 from radar.market.snapshots import BENCHMARKS, check, dump, pct, stamp, stock
-from radar.portfolio import personal_evidence as day59
-from radar.portfolio import valuation as personal50
-from radar.research import market_recap as recap50
-from radar.research import price_downloads as supplement50
-from radar.research import screen_comparison as contrast50
-from radar.research import selection as recommend50
-from radar.research import selection_evidence as evidence58
-from radar.research import selection_history as shortlist58
+from radar.portfolio import personal_evidence, valuation
+from radar.research import (
+    market_recap,
+    price_downloads,
+    screen_comparison,
+    selection,
+    selection_evidence,
+    selection_history,
+)
 
 CLOSE = time(15, 5)
 COLD_BARS = 18
@@ -44,9 +48,9 @@ def setup(db):
         db.execute("""CREATE TABLE IF NOT EXISTS closes50(
             day TEXT NOT NULL, revision INTEGER NOT NULL, created TEXT NOT NULL, n INTEGER NOT NULL,
             digest TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(day,revision))""")
-        observations50.setup(db)
-        shortlist58.setup(db)
-        day59.setup(db)
+        close_series.setup(db)
+        selection_history.setup(db)
+        personal_evidence.setup(db)
 
 
 def due(t):
@@ -121,7 +125,7 @@ def portfolio(db, qs, watch, day, detail=None):
             missing.append(c)
             continue
         holdings.append(
-            dict(_snapshot(q), qty=qty, cost=cost, **personal50.mark(q, cost, qty, c in changed))
+            dict(_snapshot(q), qty=qty, cost=cost, **valuation.mark(q, cost, qty, c in changed))
         )
     missing = sorted(set(missing) | (later - {r["code"] for r in holdings}))
     known = sum(x["value"] for x in holdings)
@@ -179,7 +183,7 @@ def _series(db, eligible, day, token):
         if not n % 80:
             check(token)
             if bulk:
-                page = research50.history_page(db, ordered[n : n + 80], start, day)
+                page = inputs.history_page(db, ordered[n : n + 80], start, day)
         q = eligible[c]
         rows = page[c] if bulk else history(db, c, day)
         if not rows:
@@ -203,7 +207,7 @@ def _recent_bars(path, quotes, series, day, token, progress, on_bars):
     todo = [
         q
         for c, q in quotes.items()
-        if "pct20" not in series.get(c, {}) and q["source"] in sources17.NAMES
+        if "pct20" not in series.get(c, {}) and q["source"] in feed_policy.NAMES
     ]
     todo = sorted(todo, key=_score_order)[:COLD_BARS]
     bad = 0
@@ -215,10 +219,10 @@ def _recent_bars(path, quotes, series, day, token, progress, on_bars):
         progress(f"核对波段日线 · {i + 1} / {len(todo)}")
         try:
             rows = feeds.fetch_history(c, 100, include_source=True)
-            rows = supplement50.checked(c, rows, day, q)
+            rows = price_downloads.checked(c, rows, day, q)
             if rows:
-                with research50.read(path) as db:
-                    if not supplement50.agrees(db, c, rows):
+                with inputs.read(path) as db:
+                    if not price_downloads.agrees(db, c, rows):
                         rows = []
         except (feeds.FeedError, ValueError, OSError):
             rows = []
@@ -244,25 +248,25 @@ def _local(db, frame, t, day, simulated, cfg, token):
         watch = dict(db.execute("SELECT code,group_name FROM watch"))
         detail = {}
         user = portfolio(db, got, watch, day, detail)
-        user["activity"] = recap50.activity(db, got, day, detail)
-    archive = day59.pack(detail)
+        user["activity"] = market_recap.activity(db, got, day, detail)
+    archive = personal_evidence.pack(detail)
     user["detail59"] = archive["digest"]
     blocked = {c for c, v in watch.items() if v == "黑名单"}
     clock = datetime.fromisoformat(day + " 15:00:00")
     halted = trading_events.trading_halts(db, list(got), clock)
     declined = {}
-    eligible, excluded = recommend50.universe(got, cfg, blocked, halted, declined=declined)
+    eligible, excluded = selection.universe(got, cfg, blocked, halted, declined=declined)
     finance = {}
     if simulated:
-        for r in finance28._samples():
+        for r in fundamentals._samples():
             if r["kind"] in ("report", "value") and r["period"] <= day:
                 finance.setdefault(r["code"], {})[r["kind"]] = r
     else:
         # A weekend download can complete a Friday report. The new revision
         # keeps its true creation time and cannot include a later disclosure.
-        finance = research50.financials(db, list(eligible), t, close_only=True)
+        finance = inputs.financials(db, list(eligible), t, close_only=True)
     series = _series(db, eligible, day, token)
-    flows = research50.flows(db, list(eligible), day)
+    flows = inputs.flows(db, list(eligible), day)
     return got, checks, eligible, excluded, user, finance, series, flows, declined, archive
 
 
@@ -289,28 +293,28 @@ def _lessons(r):
         first = p["holdings"][0]
         if (first["weight"] or 0) >= 35:
             text.append(f"{first['name']} 占已定价持仓 {first['weight']:.1f}%，可复查集中度和仓位计划。")
-    for kind in recommend50.METHODS:
+    for kind in selection.METHODS:
         picks = r["groups"][kind]["picks"]
         if picks:
             leader = picks[0]
-            text.append(f"{recommend50.METHODS[kind]['name']}观察 {leader['name']}。{leader['watch']}。")
+            text.append(f"{selection.METHODS[kind]['name']}观察 {leader['name']}。{leader['watch']}。")
     if not c["series"] or not c["reports"]:
         text.append("波段需连续日线，长线需带披露日期的近期财报。补齐资料后可重新生成。")
     return text
 
 
 def _paired(q, financials):
-    pe, pb, _ = recommend50.valuation(q, financials)
+    pe, pb, _ = selection.valuation(q, financials)
     return number(pe) and number(pb)
 
 
 def _missing_values(frame, eligible, finance, day, t):
     """Limit a new library's first close to one small public valuation request."""
-    if frame.get("listed", 0) < market50.MIN_LIST:
+    if frame.get("listed", 0) < snapshots.MIN_LIST:
         return []
-    target = quality30.report_target(date.fromisoformat(day))
+    target = watchlist_quality.report_target(date.fromisoformat(day))
     priority = []
-    remaining = value50.SMALL
+    remaining = peer_valuation.SMALL
     for c, q in eligible.items():
         group = finance.get(c, {})
         if _paired(q, group):
@@ -321,10 +325,10 @@ def _missing_values(frame, eligible, finance, day, t):
         raw = frame.get("quotes", {}).get(c)
         if (
             group.get("value", {}).get("period") == day
-            or q.get("source") not in sources17.NAMES
+            or q.get("source") not in feed_policy.NAMES
             or not raw
             or raw.get("code") != c
-            or raw.get("source") not in sources17.NAMES
+            or raw.get("source") not in feed_policy.NAMES
             or raw.get("priceConflict")
             or not _close(raw, day, t, False)
         ):
@@ -342,7 +346,7 @@ def _supplement(frame, eligible, finance, day, t, token, progress):
         check(token)
         progress(f"报价估值不足 · 核对 {day} 同日 PE、PB · 最多 {len(codes)} 只")
         try:
-            values = value50.fetch(day, codes, token, lambda _, info: progress(info))
+            values = peer_valuation.fetch(day, codes, token, lambda _, info: progress(info))
         except InterruptedError:
             raise
         except (feeds.FeedError, ValueError, OSError) as exc:
@@ -357,15 +361,15 @@ def _supplement(frame, eligible, finance, day, t, token, progress):
                     and v.get("code") == c
                     and v.get("kind") == "value"
                     and v.get("period") == day
-                    and v.get("source") == value50.PROVIDER
+                    and v.get("source") == peer_valuation.PROVIDER
                 ):
                     finance.setdefault(c, {})["value"] = v
                     added.append(v)
     check(token)
-    todo = recommend50.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
+    todo = selection.shortlist(eligible, finance, date.fromisoformat(day), limit=COLD_REPORTS)
     if codes and todo and token.wait(0.60):
         raise InterruptedError
-    updated = research50.enrich(todo, t, token, progress=progress)
+    updated = inputs.enrich(todo, t, token, progress=progress)
     for c, r in updated.items():
         if r.get("notice") and r["notice"] <= day and r["period"] <= day:
             finance.setdefault(c, {})["report"] = r
@@ -377,15 +381,15 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     """An explicit online run may fetch a bounded supplement. All data must match the close date."""
     if simulated:
         t = datetime.fromisoformat(demo.AS_OF)
-    day = market50.asof(t)
+    day = snapshots.asof(t)
     online = online and not simulated
     progress("核对收盘日期、持仓与选股范围")
-    with research50.read(path) as db:
+    with inputs.read(path) as db:
         got, checks, eligible, excluded, user, finance, series, flows, declined, archive = _local(
             db, frame, t, day, simulated, cfg, token
         )
-        segments = recap50.segments(db, got, day, simulated)
-        contrasts = {} if simulated else contrast50.calculate(db, day, got, token, clock=t)
+        segments = market_recap.segments(db, got, day, simulated)
+        contrasts = {} if simulated else screen_comparison.calculate(db, day, got, token, clock=t)
     check(token)
     coverage = breadth(got)
     supplemental = []
@@ -398,29 +402,29 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
             series.update(fresh)
     check(token)
     progress("计算三个周期的候选及风险")
-    traces = {k: {} for k in recommend50.METHODS}
-    groups = recommend50.select(eligible, series, finance, flows, trace=traces)
+    traces = {k: {} for k in selection.METHODS}
+    groups = selection.select(eligible, series, finance, flows, trace=traces)
     if online:
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="sr-fund") as pool:
-            funding = pool.submit(flow50.closing, groups, eligible, flows, day, token, progress)
+            funding = pool.submit(flow_evidence.closing, groups, eligible, flows, day, token, progress)
             supplemental.extend(
-                annual50.compare(
+                quarter_comparison.compare(
                     path, groups, finance, t, day, False, True, token, progress, limited=limited
                 )
             )
             collected = funding.result()
     else:
         collected = {}
-        annual50.compare(path, groups, finance, t, day, simulated, False, token, progress)
+        quarter_comparison.compare(path, groups, finance, t, day, simulated, False, token, progress)
     check(token)
     if collected:
         flows.update(collected)
         for group in groups.values():
             for pick in group["picks"]:
                 if pick["code"] in collected:
-                    recommend50.add_flow(pick, collected[pick["code"]])
-    candidates = set(flow50.candidates(groups))
-    target = quality30.report_target(date.fromisoformat(day))
+                    selection.add_flow(pick, collected[pick["code"]])
+    candidates = set(flow_evidence.candidates(groups))
+    target = watchlist_quality.report_target(date.fromisoformat(day))
     frame_day = (frame.get("observed") or "")[:10]
     same = bool(
         frame_day and any(r.get("time", "")[:10] == day for r in frame.get("quotes", {}).values())
@@ -456,12 +460,12 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
         segments=segments,
         groups=groups,
         coverage=scope,
-        method=recommend50.VERSION,
-        rules=recommend50.METHODS,
+        method=selection.VERSION,
+        rules=selection.METHODS,
     )
     progress("保存判断依据与落选原因")
-    with research50.read(path) as db:
-        evidence58.attach(
+    with inputs.read(path) as db:
+        selection_evidence.attach(
             db,
             r,
             finance,
@@ -470,7 +474,7 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
             eligible,
             datetime.fromisoformat(r["created"]) if online else t,
         )
-    trail = shortlist58.freeze(r, frame, got, declined, traces, token)
+    trail = selection_history.freeze(r, frame, got, declined, traces, token)
     r["notes"] = _lessons(r)
     if contrasts:
         # Different evidence must not be discarded as an unchanged closing report.
@@ -501,7 +505,7 @@ def record(db, report, quotes, *, contrasts=None, trail=None, archive59=None):
         if row:
             checks = report.get("coverage", {})
             if checks.get("disputes"):
-                observations50.flag(db, day, checks["disputes"])
+                close_series.flag(db, day, checks["disputes"])
             previous = dict(json.loads(row[3]), revision=row[0])
             width = previous.get("coverage", {}).get("received", row[1])
             if width > checks.get("received", n):
@@ -513,20 +517,20 @@ def record(db, report, quotes, *, contrasts=None, trail=None, archive59=None):
             "INSERT INTO closes50 VALUES(?,?,?,?,?,?)",
             (day, rev, report["created"], n, digest, dump(report)),
         )
-        observations50.store(db, report, quotes)
+        close_series.store(db, report, quotes)
         if archive59:
-            day59.store(db, report, rev, archive59)
+            personal_evidence.store(db, report, rev, archive59)
         if trail:
-            shortlist58.record(db, report, rev, trail)
+            selection_history.record(db, report, rev, trail)
         if contrasts:
-            contrast50.record(db, day, rev, contrasts)
+            screen_comparison.record(db, day, rev, contrasts)
     return dict(report, revision=rev), "已保存复盘" if not row else f"已保留原版并保存第 {rev} 版"
 
 
 def page(db, x=None):
     x = x or {}
     day = x.get("day")
-    if day is not None and not research50._day(day):
+    if day is not None and not inputs._day(day):
         raise ValueError("请选择复盘日期")
     rev = x.get("revision")
     if rev is not None and (type(rev) is not int or not 1 <= rev <= 10**8):
@@ -562,15 +566,15 @@ def page(db, x=None):
                     versions.append(
                         dict(revision=rev, created=selected["created"], count=selected["market"]["n"])
                     )
-                observations50.attach(db, selected)
-                selected["changes58"] = shortlist58.changes(db, selected)
+                close_series.attach(db, selected)
+                selected["changes58"] = selection_history.changes(db, selected)
         if selected is None:
             raise ValueError("还没有这份收盘复盘")
     return dict(
         report=selected,
         days=rows,
         versions=versions,
-        methods=selected.get("rules", recommend50.ORIGINAL) if selected else recommend50.METHODS,
+        methods=selected.get("rules", selection.ORIGINAL) if selected else selection.METHODS,
     )
 
 

@@ -7,13 +7,12 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import execution as execution16
-from radar.portfolio import attribution as attribution20
-from radar.portfolio import risk as risk19
-from radar.strategy import multi_strategy as multi15
+from radar.market import execution
+from radar.portfolio import attribution, risk
+from radar.strategy import multi_strategy
 
 _FIELDS = {"diary20": set(), "saveDiary20": {"entry"}, "deleteDiary20": {"id"}}
 OPERATIONS = set(_FIELDS)
@@ -56,20 +55,20 @@ def setup(db):
 def _account(db, mode, key):
     if mode not in ("live", "demo") or type(key) is not int or not 0 <= key < 2**63:
         raise ValueError("请选择有效的日志账户")
-    return paper16._account(db, mode, key) if key else None
+    return daily_account._account(db, mode, key) if key else None
 
 
 def _rows(db, mode, account):
     if account:
-        return attribution20.paper(db, mode, account)
-    return attribution20.manual(db, mode)
+        return attribution.paper(db, mode, account)
+    return attribution.manual(db, mode)
 
 
 def summary(core, account=0):
     """首页概览。只读当前账户，所有比率均基于已卖出交易。"""
     with core.db.savepoint() as db:
         rows = _rows(db, core.mode, _account(db, core.mode, account))
-        return attribution20.analyze(rows, details=False)[0]
+        return attribution.analyze(rows, details=False)[0]
 
 
 def _text(value, size, title, *, multiline=False):
@@ -99,7 +98,7 @@ def _annotations(entry, old, plans, code, clock):
     ref = entry.get("planId", original)
     if ref is None:
         snapshot = None
-    elif paper16._id(ref, "交易计划") != original:
+    elif daily_account._id(ref, "交易计划") != original:
         plan = next((p for p in plans if p["id"] == ref), None)
         if not plan:
             raise ValueError("当前账户中没有此计划")
@@ -112,21 +111,21 @@ def _annotations(entry, old, plans, code, clock):
 
 def _manual(entry, clock):
     code = entry.get("code")
-    execution16.minimum(code)
+    execution.minimum(code)
     qty = entry.get("qty")
     if type(qty) is not int or not 1 <= qty <= 10**9:
         raise ValueError("股数须为 1 至 10 亿的整数")
     start, end = entry.get("buyDate"), entry.get("sellDate")
-    if not paper16._valid_session(start) or not paper16._valid_session(end):
+    if not daily_account._valid_session(start) or not daily_account._valid_session(end):
         raise ValueError("买卖日期须为 YYYY-MM-DD 格式的沪深交易日")
     if not start < end <= str(clock.date()):
         raise ValueError("卖出日须晚于买入日（T+1），且不能晚于今天")
-    buy = risk19.cents(entry.get("buyPrice"), "买入价")
-    sell = risk19.cents(entry.get("sellPrice"), "卖出价")
+    buy = risk.cents(entry.get("buyPrice"), "买入价")
+    sell = risk.cents(entry.get("sellPrice"), "卖出价")
     fees = []
     for key, title in (("buyFees", "买入费用"), ("sellFees", "卖出费用")):
         value = entry.get(key, 0)
-        fees.append(0 if type(value) in (int, float) and value == 0 else risk19.cents(value, title))
+        fees.append(0 if type(value) in (int, float) and value == 0 else risk.cents(value, title))
     if sell * qty <= fees[1]:
         raise ValueError("卖出金额须大于卖出费用")
     if max(buy * qty + fees[0], sell * qty) > 10**15:
@@ -155,7 +154,7 @@ def _save(db, mode, account, entry, plans, clock):
             """SELECT o.code,n.data FROM paper16_orders o JOIN paper16_trades t ON t.id=o.id
                LEFT JOIN diary20_notes n ON n.trade=t.id AND n.account=o.account AND n.mode=?
                WHERE o.account=? AND o.id=? AND o.status='filled' AND o.target<=?""",
-            (mode, owner, paper16._id(key, "模拟成交"), account["day"]),
+            (mode, owner, daily_account._id(key, "模拟成交"), account["day"]),
         ).fetchone()
         if not trade:
             raise ValueError("当前账户中没有此笔成交")
@@ -163,20 +162,20 @@ def _save(db, mode, account, entry, plans, clock):
         db.execute(
             """INSERT INTO diary20_notes(mode,account,trade,data) VALUES(?,?,?,?)
                ON CONFLICT(mode,account,trade) DO UPDATE SET data=excluded.data""",
-            (mode, owner, key, paper16._dump(notes)),
+            (mode, owner, key, daily_account._dump(notes)),
         )
         return key
     data, old = _manual(entry, clock), {}
     if key is not None:
         row = db.execute(
             "SELECT data FROM diary20_manual WHERE mode=? AND id=?",
-            (mode, paper16._id(key, "手工日志")),
+            (mode, daily_account._id(key, "手工日志")),
         ).fetchone()
         if not row:
             raise ValueError("当前账户中没有此笔手工日志")
         old = json.loads(row[0])
     data.update(_annotations(entry, old, plans, data["code"], clock))
-    raw = paper16._dump(data)
+    raw = daily_account._dump(data)
     if key is None:
         return db.execute("INSERT INTO diary20_manual(mode,data) VALUES(?,?)", (mode, raw)).lastrowid
     db.execute("UPDATE diary20_manual SET data=? WHERE mode=? AND id=?", (raw, mode, key))
@@ -188,7 +187,7 @@ def _filters(raw):
         raise ValueError("日志筛选字段无效")
     f = {k: _text(v, 100, "筛选条件") for k, v in raw.items() if k != "planId" and v is not None}
     if raw.get("planId") not in (None, ""):
-        f["planId"] = paper16._id(raw["planId"], "交易计划")
+        f["planId"] = daily_account._id(raw["planId"], "交易计划")
     if f.get("month"):
         try:
             d = date.fromisoformat(f["month"] + "-01")
@@ -196,7 +195,7 @@ def _filters(raw):
                 raise ValueError()
         except ValueError:
             raise ValueError("月份须为 YYYY-MM 格式") from None
-    if f.get("holding") and f["holding"] not in attribution20.HOLDING:
+    if f.get("holding") and f["holding"] not in attribution.HOLDING:
         raise ValueError("持有天数筛选无效")
     if f.get("deviation") and f["deviation"] not in ("未标注", *_DEVIATIONS):
         raise ValueError("执行偏差筛选无效")
@@ -250,7 +249,7 @@ def request(core, op, x):
                 raise ValueError("模拟成交只读，不可删除")
             if not db.execute(
                 "DELETE FROM diary20_manual WHERE mode=? AND id=?",
-                (core.mode, paper16._id(x.get("id"), "手工日志")),
+                (core.mode, daily_account._id(x.get("id"), "手工日志")),
             ).rowcount:
                 raise ValueError("当前账户中没有此笔手工日志")
             message = "已删除手工交易"
@@ -266,7 +265,7 @@ def request(core, op, x):
         )
         rows = _rows(db, core.mode, account)
         selected = [r for r in rows if _matches(r, filters)]
-        stats, groups = attribution20.analyze(selected)
+        stats, groups = attribution.analyze(selected)
         strategies = sorted({r["strategy"] or "未分类" for r in rows})
         return dict(
             mode=core.mode,
@@ -276,12 +275,12 @@ def request(core, op, x):
             today=str(clock.date()),
             day=str(day),
             prevDay=str(trading.previous_session(day)),
-            entries=[attribution20.display(r) for r in reversed(selected)],
+            entries=[attribution.display(r) for r in reversed(selected)],
             summary=stats,
             groups=groups,
             deviations=list(_DEVIATIONS),
             strategies=strategies,
-            allStrategies=list(dict.fromkeys([*multi15.STRATEGIES, *strategies])),
+            allStrategies=list(dict.fromkeys([*multi_strategy.STRATEGIES, *strategies])),
             months=sorted({r["month"] for r in rows}, reverse=True),
             message=message,
             savedId=saved,
@@ -362,7 +361,7 @@ def export_csv(core, x, path):
                     side="买入" if row["side"] == "buy" else "卖出",
                     tags="、".join(row["tags"]),
                     linkedAt=plan["linkedAt"] if plan else "",
-                    plan=paper16._dump(plan) if plan else "",
+                    plan=daily_account._dump(plan) if plan else "",
                 )
                 writer.writerow([_cell(row.get(k)) for k in _COLUMNS])
         temp.replace(path)

@@ -4,12 +4,9 @@ from datetime import date
 
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
-from radar.market import close_series as observations50
-from radar.market import demo
-from radar.market import inputs as research50
-from radar.market import snapshots as market50
+from radar.market import close_series, demo, inputs, snapshots
 from radar.portfolio.practice_origin import _contested, _publication, edition
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 
 
 def _exercise(start, cutoff):
@@ -28,7 +25,7 @@ def _quote(desk, p, t, day):
     row = dict(code=code, selected=p["price"])
     if not isinstance(q.get("time", ""), str):
         return dict(row, issue="报价时间无效")
-    tick = dossier50.ticker(desk.b.core, code, q, t)
+    tick = company_profile.ticker(desk.b.core, code, q, t)
     desk.with_activity(tick, t)
     info = tick["quote"]
     if tick.get("noTrade"):
@@ -38,7 +35,7 @@ def _quote(desk, p, t, day):
         return dict(row, issue="同秒报价冲突")
     if not info.get("time") or info["time"][:10] != day:
         return dict(row, issue="等候当日报价")
-    if len(info["time"]) != 19 or not market50.current(q, t):
+    if len(info["time"]) != 19 or not snapshots.current(q, t):
         return dict(row, issue="报价过期或无效")
     proof = dict(time=q["time"], source=q["source"])
     if tick["priceFlags"]:
@@ -80,11 +77,11 @@ def reminder(desk, ref, code, t):
         return stale
     q = desk.quote(code)
     tick = q.get("time")
-    if not isinstance(tick, str) or len(tick) != 19 or not market50.valid(q):
+    if not isinstance(tick, str) or len(tick) != 19 or not snapshots.valid(q):
         return invalid
     if not desk.simulated:
         first, issue = _publication(day, created)
-        if issue or created > market50.stamp(t) or day > str(t.date()):
+        if issue or created > snapshots.stamp(t) or day > str(t.date()):
             return invalid
         if str(t.date()) > first or str(t.date()) == first and timing.phase(t) == timing.CLOSED:
             return stale
@@ -101,7 +98,7 @@ def reminder(desk, ref, code, t):
     ):
         return invalid
     level = pick.get("threshold")
-    if not research50.number(level) or not 0.01 <= level <= 1e6:
+    if not inputs.number(level) or not 0.01 <= level <= 1e6:
         return invalid
     return dict(
         label="当日高低价中点" if kind == "short" else "当日 20 日均线",
@@ -121,7 +118,7 @@ def page(desk, ref, t):
         return dict(base, issue=issue)
     if desk.simulated:
         return dict(base, days=_exercise(first, demo.AS_OF[:10]))
-    if created > market50.stamp(t):
+    if created > snapshots.stamp(t):
         return dict(base, issue="版本生成时间晚于当前时钟")
     phase = timing.phase(t)
     today = str(t.date())
@@ -132,7 +129,7 @@ def page(desk, ref, t):
     # At the next open the archived return takes over. Do not mix another session into this row.
     if first != today and (phase != timing.PREVIOUS or cutoff != first):
         return base
-    bad = set(observations50.disputed(desk.db, first)) if first <= cutoff else set()
+    bad = set(close_series.disputed(desk.db, first)) if first <= cutoff else set()
     rows = [
         dict(code=p["code"], selected=p["price"], issue="次日收盘记录冲突")
         if p["code"] in bad

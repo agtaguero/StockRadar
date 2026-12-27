@@ -10,7 +10,7 @@ import threading
 from statistics import median
 from unittest.mock import patch
 
-from radar.ai import agent as agent662
+from radar.ai import agent
 from radar.app.desktop_window import LocalPage
 from tests.support.desktop_kit import offline_libraries, run
 from tools.input_performance471 import configure
@@ -82,7 +82,7 @@ def main():
     results = []
     typed = threading.Event()
     original = LocalPage.javaScriptConsoleMessage
-    worker = agent662.run
+    worker = agent.run
 
     def receive(page, level, message, *args):
         if message == "typed662":

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.portfolio import journal as diary20
+from radar.portfolio import journal
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -243,10 +243,10 @@ if __name__ == "__main__":
         assert exported[0]["复盘笔记"] == "复查 <成交量> & 支撑位"
         restored = Core(folder)
         try:
-            manual = diary20.request(restored, "diary20", {})
+            manual = journal.request(restored, "diary20", {})
             assert len(manual["entries"]) == 5
             assert manual["entries"][0]["plan"]["entry"] == 10
-            paper = diary20.request(restored, "diary20", {"account": manual["accounts"][1]["id"]})
+            paper = journal.request(restored, "diary20", {"account": manual["accounts"][1]["id"]})
             assert paper["summary"]["count"] == 1
             assert paper["entries"][0]["note"] == "按模拟账户结算日回看"
         finally:

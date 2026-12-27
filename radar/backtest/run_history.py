@@ -8,11 +8,11 @@ import json
 import zlib
 from datetime import date, timedelta
 
-from radar.backtest import portfolio_book as book54
+from radar.backtest import portfolio_book
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import alert_records
-from radar.strategy import versions as strategy54
+from radar.strategy import versions
 
 OPERATIONS = {"runs54", "inspectRun54", "follow54", "stopFollow54"}
 LIMIT = 24 * 1024 * 1024
@@ -29,7 +29,7 @@ def setup(db):
 
 
 def pack(value):
-    raw = strategy54.canonical(value).encode()
+    raw = versions.canonical(value).encode()
     if len(raw) > LIMIT:
         raise ValueError("结果超过 24 MB，请缩短区间或减少调仓次数")
     return zlib.compress(raw, 3)
@@ -94,7 +94,7 @@ def overview(v):
 
 
 def prefix(raw, until):
-    return strategy54.digest(
+    return versions.digest(
         {
             k: [r for r in raw[k] if r[field] <= until]
             for k, field in (
@@ -108,7 +108,7 @@ def prefix(raw, until):
 
 
 def compute(data, x):
-    run = book54.validate_run(data, x)
+    run = portfolio_book.validate_run(data, x)
     if x.get("older"):
         old = load(data.db, x["older"])
         last = old["meta"]["last"]
@@ -135,7 +135,7 @@ def save(db, raw, kind):
             raw["identity"]["id"],
             kind,
             timing.now().isoformat(" ", timespec="seconds"),
-            strategy54.canonical(summary),
+            versions.canonical(summary),
             raw["_blob"],
         ),
     ).lastrowid
@@ -151,7 +151,7 @@ def follows(db):
 
 
 def subscribe(db, x, t):
-    r = strategy54.load(db, x.get("id"))
+    r = versions.load(db, x.get("id"))
     kind = x.get("kind")
     if kind not in ("paper", "remind") or x.get("confirm") is not True:
         raise ValueError("请确认仅在本机启用收盘提醒或模拟账户")
@@ -204,7 +204,7 @@ def due(core, t):
         if target > item["finish"]:
             continue
         params = core.db.read(
-            strategy54.prepare,
+            versions.prepare,
             dict(
                 id=item["strategy"],
                 start=item["start"] if item["kind"] == "paper" else target,
@@ -219,7 +219,7 @@ def due(core, t):
 
 
 def reminder(data, x):
-    r = strategy54.scan(data, x)
+    r = versions.scan(data, x)
     if not r["members"] or not any(
         v["score"] is not None and v["coverage"] >= r["spec"]["minCoverage"] for v in r["rows"]
     ):
@@ -263,7 +263,7 @@ def complete(db, x, raw, error=""):
                 int(x["end"] < record["finish"]),
                 run,
                 note,
-                strategy54.canonical(x["stamps"]),
+                versions.canonical(x["stamps"]),
                 x["follow"],
             ),
         )

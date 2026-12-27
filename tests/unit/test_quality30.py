@@ -8,14 +8,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.market import capital_flows as funds28
-from radar.market import chart_adjustments as adjust17
-from radar.market import demo
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import minute_archive as archive25
-from radar.market import statements as statements28
-from radar.market import watchlist_quality as quality30
+from radar.market import (
+    capital_flows,
+    chart_adjustments,
+    demo,
+    flow_reports,
+    fundamentals,
+    minute_archive,
+    statements,
+    watchlist_quality,
+)
 
 CODE = "600519"
 DAYS = [f"2026-12-{d:02}" for d in range(7, 12)]
@@ -55,7 +57,7 @@ def financial(kind="report", period="2026-09-30", notice="2026-10-30", **changes
         if kind == "value"
         else dict(roe=0, revenueGrowth=-20, profitGrowth=0, debt=0, cashflow=0, margin=0)
     )
-    return statements28._record(
+    return statements._record(
         kind, CODE, "样本", period, notice, "公告样本", "2026-12-11 16:00:00", dict(fields, **changes)
     )
 
@@ -80,17 +82,17 @@ class Checklist(unittest.TestCase):
         self.network.assert_not_called()
 
     def items(self, clock=None):
-        row = quality30.inspect(self.c, CODE, clock=clock)
+        row = watchlist_quality.inspect(self.c, CODE, clock=clock)
         json.dumps(row, allow_nan=False)
-        self.assertEqual([i["kind"] for i in row["items"]], list(quality30.KINDS))
+        self.assertEqual([i["kind"] for i in row["items"]], list(watchlist_quality.KINDS))
         return {i["kind"]: i for i in row["items"]}
 
     def flows(self, days):
-        rows = [flowfeeds28.record("stock", CODE, "样本", d, [0, 3, -3], "资金样本") for d in days]
-        funds28._save(self.db, rows, True)
+        rows = [flow_reports.record("stock", CODE, "样本", d, [0, 3, -3], "资金样本") for d in days]
+        capital_flows._save(self.db, rows, True)
 
     def test_empty_scopes_deduplication_blacklist_and_privacy(self):
-        empty = quality30.snapshot(self.c)
+        empty = watchlist_quality.snapshot(self.c)
         self.assertEqual((empty["rows"], empty["total"], empty["issues"]), ([], 0, 0))
         self.assertEqual(sum(empty["counts"].values()), 0)
         for code in ("000001", CODE, "510300", "920001", "600５１９", "sh000001"):
@@ -98,10 +100,10 @@ class Checklist(unittest.TestCase):
         self.c.db.watch("300001", "黑名单")
         for code in (CODE, "688001", "300001", "920002"):
             self.c.db.position(code, 432.1, 12300)
-        self.assertEqual(quality30.pool(self.c), ["000001", CODE, "688001"])
-        self.assertEqual(quality30.pool(self.c, "watch"), ["000001", CODE])
-        self.assertEqual(quality30.pool(self.c, "positions"), [CODE, "688001"])
-        s = quality30.snapshot(self.c)
+        self.assertEqual(watchlist_quality.pool(self.c), ["000001", CODE, "688001"])
+        self.assertEqual(watchlist_quality.pool(self.c, "watch"), ["000001", CODE])
+        self.assertEqual(watchlist_quality.pool(self.c, "positions"), [CODE, "688001"])
+        s = watchlist_quality.snapshot(self.c)
         self.assertEqual((s["blocked"], s["total"], s["issues"], s["counts"]["missing"]), (1, 3, 3, 15))
         self.assertEqual(
             [(r["watch"], r["position"]) for r in s["rows"]],
@@ -111,18 +113,18 @@ class Checklist(unittest.TestCase):
             self.assertNotIn(word, str(s))
         for bad in ("local", [], None, "positions "):
             with self.assertRaises(ValueError):
-                quality30.snapshot(self.c, bad)
+                watchlist_quality.snapshot(self.c, bad)
         with self.assertRaises(ValueError):
-            quality30.inspect(self.c, "sh000001")
+            watchlist_quality.inspect(self.c, "sh000001")
 
     def test_weekend_complete_read_only_zeroes_and_negative_numbers(self):
         self.c.db.position(CODE, 10, 100)
         self.c.db.save_quotes([tick()])
         self.c.save_bars(CODE, [bar(d) for d in DAYS])
         self.flows(DAYS)
-        finance28._save(self.db, [financial(), financial("value", FRIDAY, None)])
+        fundamentals._save(self.db, [financial(), financial("value", FRIDAY, None)])
         self.db.execute("PRAGMA query_only=1")
-        s = quality30.snapshot(self.c)
+        s = watchlist_quality.snapshot(self.c)
         self.assertEqual((s["target"], s["verified"], s["reportTarget"]), (FRIDAY, True, "2026-09-30"))
         self.assertEqual((s["counts"]["ok"], s["issues"]), (5, 0))
         data = self.items()
@@ -137,7 +139,7 @@ class Checklist(unittest.TestCase):
     def test_quote_windows_lunch_close_and_bad_payloads(self):
         def result(now, stamp, **extra):
             q = tick(FRIDAY + " " + stamp, **extra)
-            return quality30.check_quote(
+            return watchlist_quality.check_quote(
                 self.c, CODE, q, clock=datetime.fromisoformat(FRIDAY + " " + now)
             )
 
@@ -164,13 +166,13 @@ class Checklist(unittest.TestCase):
             dict(amount=float("nan")),
         ]:
             self.assertEqual(result("16:00:00", "15:00:00", **changes)["status"], "partial")
-        self.assertEqual(quality30.check_quote(self.c, CODE, None)["status"], "missing")
+        self.assertEqual(watchlist_quality.check_quote(self.c, CODE, None)["status"], "missing")
 
     def test_spring_festival_intraday_and_utc_conversion(self):
         self.c.db.watch(CODE, "自选")
         self.c.q[CODE] = tick("2026-02-13 15:00:00")
         for clock in [datetime(2026, 2, 21, 12), datetime(2026, 2, 24, 9, 29)]:
-            self.assertEqual(quality30.snapshot(self.c, clock=clock)["target"], "2026-02-13")
+            self.assertEqual(watchlist_quality.snapshot(self.c, clock=clock)["target"], "2026-02-13")
             self.assertEqual(self.items(clock)["quote"]["status"], "ok")
         utc = datetime(2026, 2, 24, 1, 30, tzinfo=timezone.utc)
         self.assertEqual(self.items(utc)["quote"]["status"], "stale")
@@ -184,12 +186,12 @@ class Checklist(unittest.TestCase):
         self.assertIn("尚未确认", after["bars"]["reason"])
         self.assertEqual(after["bars"]["date"], "2026-02-13")
         self.assertIn("2026-02-24", after["bars"]["gaps"])
-        self.assertFalse(quality30.snapshot(self.c, clock=datetime(2070, 1, 10))["verified"])
+        self.assertFalse(watchlist_quality.snapshot(self.c, clock=datetime(2070, 1, 10))["verified"])
 
     def test_internal_gaps_and_stale_latest_record(self):
         self.c.save_bars(CODE, [bar(d) for d in DAYS if d != DAYS[1]])
         self.flows(DAYS[:-1])
-        finance28._save(self.db, [financial("value", DAYS[-2], None), financial(period="2026-06-30")])
+        fundamentals._save(self.db, [financial("value", DAYS[-2], None), financial(period="2026-06-30")])
         items = self.items()
         self.assertEqual((items["bars"]["status"], items["bars"]["gaps"]), ("partial", [DAYS[1]]))
         self.assertEqual((items["stock"]["status"], items["stock"]["gaps"]), ("stale", [FRIDAY]))
@@ -202,7 +204,7 @@ class Checklist(unittest.TestCase):
         self.c.q[CODE] = tick("2026-12-14 14:59:59")
         self.c.save_bars(CODE, [bar(d) for d in DAYS])
         self.flows(DAYS)
-        finance28._save(self.db, [financial("value", FRIDAY, None), financial()])
+        fundamentals._save(self.db, [financial("value", FRIDAY, None), financial()])
         before = self.items(datetime(2026, 12, 14, 14, 59, 59))
         self.assertTrue(all(i["status"] == "ok" for i in before.values()))
         after = self.items(datetime(2026, 12, 14, 15))
@@ -234,18 +236,18 @@ class Checklist(unittest.TestCase):
         self.assertEqual(monday["stock"]["gaps"], ["2026-12-14"])
 
     def test_unavailable_gross_margin_explains_industry_limit(self):
-        finance28._save(self.db, [financial(margin=None)])
+        fundamentals._save(self.db, [financial(margin=None)])
         report = self.items()["report"]
         self.assertEqual(report["status"], "partial")
         self.assertIn("毛利率未提供，部分行业不适用", report["reason"])
-        finance28._save(self.db, [financial(margin=None, debt=None)])
+        fundamentals._save(self.db, [financial(margin=None, debt=None)])
         reason = self.items()["report"]["reason"]
         self.assertIn("毛利率", reason)
         self.assertIn("资产负债率", reason)
         self.assertNotIn("部分行业", reason)
 
     def test_listing_halt_and_resume_exclude_only_nontrading_dates(self):
-        adjust17.import_actions(
+        chart_adjustments.import_actions(
             self.db,
             CODE,
             "kind,date,cash,bonus,transfer,resume,source\n"
@@ -255,7 +257,7 @@ class Checklist(unittest.TestCase):
         self.flows(["2026-12-08", FRIDAY])
         for kind in ("bars", "stock"):
             self.assertEqual(self.items()[kind]["status"], "ok")
-        archive25.change_state(self.c, dict(code=CODE, day=FRIDAY, kind="停牌", source="临时公告样本"))
+        minute_archive.change_state(self.c, dict(code=CODE, day=FRIDAY, kind="停牌", source="临时公告样本"))
         stopped = self.items()
         for kind in ("quote", "bars", "stock", "value"):
             self.assertEqual(stopped[kind]["status"], "suspended")
@@ -273,7 +275,7 @@ class Checklist(unittest.TestCase):
         self.assertNotIn(FRIDAY, items["stock"]["gaps"])
         self.assertNotIn(FRIDAY, items["bars"]["gaps"])
         self.assertEqual(
-            quality30.check_quote(
+            watchlist_quality.check_quote(
                 self.c, CODE, tick("2026-12-11 09:30:00", volume=0), clock=datetime(2026, 12, 11, 9, 30)
             )["status"],
             "partial",
@@ -289,24 +291,24 @@ class Checklist(unittest.TestCase):
             ("2026-10-31", "2026-06-30"),
             ("2026-11-01", "2026-09-30"),
         ]:
-            self.assertEqual(quality30.report_target(date.fromisoformat(day)), target)
-        finance28._save(self.db, [financial(notice=None), financial("value", FRIDAY, None, pb=None)])
+            self.assertEqual(watchlist_quality.report_target(date.fromisoformat(day)), target)
+        fundamentals._save(self.db, [financial(notice=None), financial("value", FRIDAY, None, pb=None)])
         records = self.items()
         self.assertIn("公告日", records["report"]["reason"])
         self.assertIn("PB", records["value"]["reason"])
         when = "2026-10-30 18:02:15.125000"
-        finance28._save(self.db, [financial(notice=when, cashflow=None)])
+        fundamentals._save(self.db, [financial(notice=when, cashflow=None)])
         report = self.items()["report"]
         self.assertEqual((report["notice"], report["status"]), (when, "partial"))
         self.assertIn("经营现金流", report["reason"])
         self.assertNotIn("披露时刻", report["reason"])
-        finance28._save(self.db, [financial(notice=when)])
+        fundamentals._save(self.db, [financial(notice=when)])
         self.assertEqual(self.items()["report"]["status"], "ok")
 
     def test_future_samples_and_broken_records_are_not_reported_as_fresh(self):
         self.flows(DAYS)
         self.c.save_bars(CODE, [bar(d) for d in DAYS])
-        finance28._save(self.db, [financial(), financial("value", FRIDAY, None)])
+        fundamentals._save(self.db, [financial(), financial("value", FRIDAY, None)])
         early = self.items(datetime(2026, 12, 11, 15, 45))
         self.assertEqual(early["stock"]["status"], "missing")
         self.assertEqual(early["value"]["status"], "missing")
@@ -325,12 +327,12 @@ class Checklist(unittest.TestCase):
     def test_switch_resets_clock_and_never_uses_demo_as_live_fallback(self):
         self.c.db.watch(CODE, "自选")
         self.c.switch("demo")
-        s = quality30.snapshot(self.c, clock=NOW)
+        s = watchlist_quality.snapshot(self.c, clock=NOW)
         self.assertEqual((s["checked"], s["target"], s["issues"]), (demo.AS_OF, demo.AS_OF[:10], 0))
         self.assertGreater(s["counts"]["ok"], 0)
-        self.assertEqual(self.items()["stock"]["source"], funds28.SAMPLE)
+        self.assertEqual(self.items()["stock"]["source"], capital_flows.SAMPLE)
         self.c.switch("live")
-        s = quality30.snapshot(self.c)
+        s = watchlist_quality.snapshot(self.c)
         self.assertEqual((s["checked"], s["target"], s["counts"]["missing"]), (str(NOW), FRIDAY, 5))
 
     def test_large_pool_bounded_sql_no_full_snapshot(self):
@@ -343,7 +345,7 @@ class Checklist(unittest.TestCase):
         self.db.set_trace_callback(queries.append)
         self.addCleanup(self.db.set_trace_callback, None)
         with patch.object(self.c.db, "snapshot", side_effect=AssertionError("full state")):
-            result = quality30.snapshot(self.c)
+            result = watchlist_quality.snapshot(self.c)
         self.assertEqual(result["counts"]["missing"], len(codes) * 4 - 1)
         self.assertEqual(result["counts"]["ok"], len(codes) + 1)
         self.assertEqual(result["rows"][-1]["issues"], 3)

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from radar.app import releases as update46
+from radar.app import releases
 
 PROGRAM = Path("/opt/stockradar/StockRadar")
 PKEXEC = Path("/usr/bin/pkexec")
@@ -93,17 +93,17 @@ def prepare(path, item, raw, version):
     if not supported():
         raise ValueError(UNAVAILABLE)
     try:
-        signed = update46.read_manifest(raw, False)
+        signed = releases.read_manifest(raw, False)
         if not (
             signed["version"] == version
-            and update46.newer(version)
-            and path.name == update46.packages(version, False)[0]
+            and releases.newer(version)
+            and path.name == releases.packages(version, False)[0]
             and signed["files"][path.name] == item
-            and 0 < item["bytes"] <= update46.LIMIT
+            and 0 < item["bytes"] <= releases.LIMIT
         ):
             failed(20)
         data = raw.encode("utf-8")
-        with update46.verified_file(path, item) as file:
+        with releases.verified_file(path, item) as file:
             return authorize(file, data, version, item["bytes"])
     except InstallationError:
         raise
@@ -128,7 +128,7 @@ def authorize(file, manifest, version, size):
         expect(proc, b"SEND\n")
         proc.stdin.write(len(manifest).to_bytes(4, "big") + manifest)
         while size:
-            data = file.read(min(size, update46.CHUNK))
+            data = file.read(min(size, releases.CHUNK))
             if not data:
                 failed(20)
             proc.stdin.write(data)

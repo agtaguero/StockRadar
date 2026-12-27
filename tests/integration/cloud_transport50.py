@@ -20,12 +20,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import transport as transport29
+from radar.ai import (
+    cloud_engine,
+    decision_inputs,
+    decision_protocol,
+    market_inputs,
+    providers,
+    transport,
+)
 from radar.market.snapshots import dump
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 
@@ -104,9 +106,9 @@ class Connection(unittest.TestCase):
     def test_wait_headers_do_not_become_unbounded_delays_or_remote_strings(self):
         stamp = "Wed, 16 Dec 2026 02:10:00 GMT"
         now = datetime(2026, 12, 16, 2, 5, 59, 600000, tzinfo=timezone.utc).timestamp()
-        with patch.object(transport29.time, "time", return_value=now):
-            self.assertEqual(transport29._retry_after(stamp), 241)
-            self.assertEqual(transport29._retry_after("Wed, 16 Dec 2026 02:05:00 GMT"), 0)
+        with patch.object(transport.time, "time", return_value=now):
+            self.assertEqual(transport._retry_after(stamp), 241)
+            self.assertEqual(transport._retry_after("Wed, 16 Dec 2026 02:05:00 GMT"), 0)
         for raw, expected in [
             (None, 0),
             (" 0150 ", 150),
@@ -121,7 +123,7 @@ class Connection(unittest.TestCase):
             ("-17", 0),
             (stamp + "; other", 0),
         ]:
-            self.assertEqual(transport29._retry_after(raw), expected)
+            self.assertEqual(transport._retry_after(raw), expected)
 
     def check_errors(self, server, session, url, trade):
         normal = dump(success(decision())[1])
@@ -137,9 +139,9 @@ class Connection(unittest.TestCase):
         for raw in issues:
             self.assertNotEqual(raw, normal)
             server.response = 200, raw.encode("utf-8")
-            auth = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+            auth = providers._Config("openai", "gpt-4o-mini", url, "memory", session, providers._Limits())
             count = len(server.calls)
-            r = scout50.generate(auth, "decide", trade, threading.Event())
+            r = market_inputs.generate(auth, "decide", trade, threading.Event())
             self.assertEqual(len(server.calls), count + 1)
             self.assertIn("模型响应格式", r.error)
             self.assertNotIn(PRIVATE, r.error)
@@ -153,11 +155,11 @@ class Connection(unittest.TestCase):
             (302, "60", 0),
             (429, SECRET, 0),
         ):
-            auth = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+            auth = providers._Config("openai", "gpt-4o-mini", url, "memory", session, providers._Limits())
             server.response = status, dict(error=SECRET + PRIVATE)
             server.retry = header
             count = len(server.calls)
-            r = scout50.generate(auth, "decide", trade, threading.Event())
+            r = market_inputs.generate(auth, "decide", trade, threading.Event())
             self.assertEqual(len(server.calls), count + 1)
             self.assertEqual((r.status, r.retry_after), (status, wait))
             self.assertIsNone(r.answer)
@@ -182,19 +184,19 @@ class Connection(unittest.TestCase):
 
     def check_protocol(self, server, cert):
         t = at()
-        rows, _ = pilot50.population(frame(t), t)
+        rows, _ = decision_inputs.population(frame(t), t)
         for r in rows:
             r.update(industry="C", industryGap=0)
-        groups = pilot50.chunks(rows, 600)
-        scout = pilot50.scout_message(dict(day=str(t.date()), parts=len(groups), index=0), groups[0])
-        trade = packet(paper50.new({}, {}, t), t)
-        session = model29._Session()
+        groups = decision_inputs.chunks(rows, 600)
+        scout = decision_inputs.scout_message(dict(day=str(t.date()), parts=len(groups), index=0), groups[0])
+        trade = packet(cloud_engine.new({}, {}, t), t)
+        session = providers._Session()
         session.secret = SECRET
         url = f"https://{HOST}:{server.server_port}{PATH}"
-        cfg = model29._Config("openai", "gpt-4o-mini", url, "memory", session, model29._Limits())
+        cfg = providers._Config("openai", "gpt-4o-mini", url, "memory", session, providers._Limits())
 
         def send(kind, data):
-            return scout50.generate(cfg, kind, data, threading.Event())
+            return market_inputs.generate(cfg, kind, data, threading.Event())
 
         first_code = scout["rows"][0][0]
         server.response = success(
@@ -270,8 +272,8 @@ class Connection(unittest.TestCase):
                 ("openai", "gpt-6.3-astra", "low"),
                 ("compatible", "gpt-6-luna", None),
             ):
-                updated = model29._Config(provider, name, url, "memory", session, model29._Limits())
-                reply = scout50.generate(
+                updated = providers._Config(provider, name, url, "memory", session, providers._Limits())
+                reply = market_inputs.generate(
                     updated, "decide", dict(trade, priceReview=True), threading.Event(), limit=4096
                 )
                 self.assertEqual(reply.error, "")

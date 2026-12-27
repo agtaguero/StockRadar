@@ -9,12 +9,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.app.core import Core
-from radar.market import breadth as mood
-from radar.market import chart_adjustments as adjust17
-from radar.market import demo
-from radar.market import minute_archive as archive25
+from radar.market import breadth, chart_adjustments, demo, minute_archive
 from radar.market.store import Store
-from radar.strategy import sentiment_cycle as cycle27
+from radar.strategy import sentiment_cycle
 
 DAYS = ("2025-09-26", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10")
 END = DAYS[3]
@@ -30,8 +27,8 @@ class CycleTests(unittest.TestCase):
         self.c = SimpleNamespace(mode="live", home=home, db=Store(home / "live.sqlite3"))
         self.addCleanup(self.c.db.close)
         self.db = self.c.db.connection
-        archive25.setup(self.db)
-        adjust17.setup(self.db)
+        minute_archive.setup(self.db)
+        chart_adjustments.setup(self.db)
 
     def bars(self, code, values, **today):
         bars = []
@@ -54,12 +51,12 @@ class CycleTests(unittest.TestCase):
         self.c.db.save_bars(code, bars)
 
     def report(self, **kwargs):
-        r = cycle27.request(self.c, "cycle27", dict(date=END, **kwargs))
+        r = sentiment_cycle.request(self.c, "cycle27", dict(date=END, **kwargs))
         json.dumps(r, allow_nan=False)
         return r
 
     def test_empty_small_coverage_and_invalid_inputs(self):
-        self.assertFalse(cycle27.request(self.c, "cycle27", {})["available"])
+        self.assertFalse(sentiment_cycle.request(self.c, "cycle27", {})["available"])
         r = self.report()
         self.assertIsNone(r["today"]["limitUp"])
         self.assertIsNone(r["today"]["score"])
@@ -75,7 +72,7 @@ class CycleTests(unittest.TestCase):
             {"mode": "demo"},
         ):
             with self.assertRaises(ValueError):
-                cycle27.request(self.c, "cycle27", x)
+                sentiment_cycle.request(self.c, "cycle27", x)
         for i in range(20):
             self.bars(f"6001{i:02d}", [10, 10, 10, 10 if i < 11 else None])
         r = self.report()
@@ -149,9 +146,9 @@ class CycleTests(unittest.TestCase):
         )
         self.assertEqual(self.report(), before)
         with patch("radar.strategy.rules.timing.now", return_value=datetime(2025, 10, 10, 14, 59)):
-            self.assertEqual(cycle27.request(self.c, "cycle27", {}), dict(before, cutoff=END))
+            self.assertEqual(sentiment_cycle.request(self.c, "cycle27", {}), dict(before, cutoff=END))
             with self.assertRaises(ValueError):
-                cycle27.request(self.c, "cycle27", {"date": DAYS[4]})
+                sentiment_cycle.request(self.c, "cycle27", {"date": DAYS[4]})
 
     def test_registered_status_and_actions(self):
         for i in range(5):
@@ -224,19 +221,19 @@ class CycleTests(unittest.TestCase):
 
     def test_seven_phases_and_missing_prior(self):
         values = [(20, 40), (48, 34), (62, 60), (72, 60), (88, 75), (58, 73), (40, 55)]
-        self.assertEqual([cycle27._phase(s, p, None, 0, 0)[0] for s, p in values], list(cycle27.PHASES))
-        self.assertIsNone(cycle27._phase(80, None, None, 0, 0)[0])
-        self.assertEqual(cycle27._phase(60, 57, 50, 4, 0)[0], "分歧")
+        self.assertEqual([sentiment_cycle._phase(s, p, None, 0, 0)[0] for s, p in values], list(sentiment_cycle.PHASES))
+        self.assertIsNone(sentiment_cycle._phase(80, None, None, 0, 0)[0])
+        self.assertEqual(sentiment_cycle._phase(60, 57, 50, 4, 0)[0], "分歧")
 
     def test_demo_and_isolated_example_match_local_mood(self):
         c = Core(self.c.home)
         self.addCleanup(c.db.close)
 
         def sample(**x):
-            return cycle27.request(c, "cycle27", x)
+            return sentiment_cycle.request(c, "cycle27", x)
 
         r = sample()
-        self.assertEqual(r["today"]["score"], mood.summarize(demo.quotes(), demo.history)["score"])
+        self.assertEqual(r["today"]["score"], breadth.summarize(demo.quotes(), demo.history)["score"])
         self.assertEqual([s["name"] for s in r["strategies"]], ["放量突破", "MA20 回踩"])
         self.assertEqual(r["today"]["count"], 48)
         self.assertEqual(len(r["history"]), 20)
@@ -252,7 +249,7 @@ class CycleTests(unittest.TestCase):
     def test_job_ignores_old_tokens_and_cancellation(self):
         t = threading.Event()
         b = SimpleNamespace(core=self.c, jobs={"cycle27": t}, send=Mock())
-        desk = cycle27.Desk(b)
+        desk = sentiment_cycle.Desk(b)
         desk.receive("cycle27", "done", {}, threading.Event())
         b.send.assert_not_called()
         t.set()

@@ -23,12 +23,8 @@ from http.server import HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import capabilities as modelprofile50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import transport as transport29
-from radar.market import snapshots as market50
+from radar.ai import audit, capabilities, decision_inputs, decision_protocol, transport
+from radar.market import snapshots
 from tests.integration.cloud_transport50 import HOST, PATH, Reply, temporary_server_cert
 from tests.unit.test_cloud50 import PRIVATE, SECRET, SYMBOLS, decision
 from tools.soak_desktop50 import Trial
@@ -45,7 +41,7 @@ class Stub(Reply):
         return True
 
     def pack(self, answer):
-        return market50.dump(answer).encode()
+        return snapshots.dump(answer).encode()
 
     def do_POST(self):
         trial = self.server.trial
@@ -176,7 +172,7 @@ class Wired(Trial):
             return True, dict(
                 choices=[
                     dict(
-                        finish_reason="stop", message=dict(role="assistant", content=market50.dump(obj))
+                        finish_reason="stop", message=dict(role="assistant", content=snapshots.dump(obj))
                     )
                 ],
                 usage=dict(prompt_tokens=30000, completion_tokens=500),
@@ -185,7 +181,7 @@ class Wired(Trial):
             record["corrected"] = (self.now() - record["invalid"]).total_seconds()
             print("measured decision retry", day, record["corrected"], flush=True)
             assert record["corrected"] >= 90 and data["rows"][0]["at"] > record["old"]
-            assert data["formatReminder"] == pilot50.REMINDERS["proof"]
+            assert data["formatReminder"] == decision_inputs.REMINDERS["proof"]
         else:
             assert "formatReminder" not in data
         return False, None
@@ -219,7 +215,7 @@ class Wired(Trial):
     def answer(self, payload):
         system, user = payload["messages"]
         assert system["role"] == "system" and user["role"] == "user"
-        assert payload["model"] == modelprofile50.DEFAULT
+        assert payload["model"] == capabilities.DEFAULT
         assert payload.get("max_completion_tokens") == 2048 and not payload["stream"]
         data = json.loads(user["content"])
         stage = "scout" if "part" in data else "decide"
@@ -251,7 +247,7 @@ class Wired(Trial):
             self.verify_entries(data)
         response = super().reply(self.url, SECRET, payload, threading.Event())
         if staged:
-            response["choices"][0]["message"]["content"] = market50.dump(self.staged(data))
+            response["choices"][0]["message"]["content"] = snapshots.dump(self.staged(data))
         if stage == "decide":
             rows = {row["code"]: row for row in data["rows"]}
             for order in json.loads(response["choices"][0]["message"]["content"])["orders"]:
@@ -290,11 +286,11 @@ class Wired(Trial):
         return self.wire(self.url, SECRET, payload, cancel)
 
     def fake_services(self, stack):
-        connect, self.wire = socket.create_connection, transport29.chat
+        connect, self.wire = socket.create_connection, transport.chat
         super().fake_services(stack)
         if self.slow and self.speed != 1:
             # Simulated time and wall-clock HTTP deadlines must progress together.
-            stack.enter_context(patch.object(transport29, "_TIMEOUT", transport29._TIMEOUT / self.speed))
+            stack.enter_context(patch.object(transport, "_TIMEOUT", transport._TIMEOUT / self.speed))
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         server = stack.enter_context(HTTPServer((HOST, 0), self.handler))
         server.trial = self
@@ -348,7 +344,7 @@ class Wired(Trial):
     def check(self):
         assert not self.problem, self.problem
         if self.now() >= self.end:
-            session = audit50.read(self.desk.db)
+            session = audit.read(self.desk.db)
             assert len(self.counts) == self.days and len(self.responses_by_kind) == 2
             assert self.checked["anchors"] > 0 and self.checked["overnight"] >= 5 * (self.days - 1)
             assert self.checked["partial"] == (2 * (self.days - 1) if self.rebalance else 0)
@@ -381,7 +377,7 @@ class Wired(Trial):
                 assert sum(t["afterQty"] > 0 for t in sales) == 2 * (self.days - 1)
                 assert all(t["sellableAfter"] == 0 for t in trades if t["side"] == "买入")
                 if self.days == 5:
-                    study = audit50.same_plan(self.desk.db, session["id"])
+                    study = audit.same_plan(self.desk.db, session["id"])
                     assert study["totals"]["included"] == 1, study["rows"]
                     assert all(d["impact"]["net"] is not None for d in session["daily"])
                 print("staged order checks passed", len(sales), "sales", flush=True)

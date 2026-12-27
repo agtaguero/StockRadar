@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.market import close_series as observations50
+from radar.market import close_series
 from radar.market.snapshots import INDEX, stamp
-from radar.research import close_review as daily50
+from radar.research import close_review
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import P, S, quote, snapshot
 
@@ -49,7 +49,7 @@ def library(folder):
                 )
             if i != 4:
                 prices.append(quote(INDEX, 4000 + i, t, prev=3999 + i))
-            report, quotes, _ = daily50.calculate(
+            report, quotes, _ = close_review.calculate(
                 folder / "live.sqlite3",
                 snapshot(*prices),
                 c.config,
@@ -60,14 +60,14 @@ def library(folder):
                 lambda _: None,
             )
             report["created"] = stamp(t)
-            daily50.record(db, report, quotes)
+            close_review.record(db, report, quotes)
             if i == 18:
                 with db:
-                    observations50.flag(db, str(d), [S])
+                    close_series.flag(db, str(d), [S])
             if i in (1, 14):
                 report["created"] = stamp(NOW)
                 report["groups"]["short"].update(total=0, picks=[])
-                daily50.record(db, report, quotes)
+                close_review.record(db, report, quotes)
     finally:
         c.db.close()
 

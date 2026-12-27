@@ -12,9 +12,8 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar.app import diagnostics as safety41
-from radar.base import host as host45
-from radar.base import release_signature as signature45
+from radar.app import diagnostics
+from radar.base import host, release_signature
 
 ROOT = Path(__file__).resolve().parents[2]
 WIN = ROOT / "packaging/windows"
@@ -60,43 +59,43 @@ class WindowsHost(unittest.TestCase):
 
     def test_profiles_keep_linux_and_windows_separate(self):
         with patch.dict(os.environ, {"LOCALAPPDATA": "/first", "XDG_DATA_HOME": "/second"}, clear=True):
-            with patch.object(host45, "WINDOWS", True):
-                self.assertEqual(host45.profile(), Path("/first/StockRadar"))
+            with patch.object(host, "WINDOWS", True):
+                self.assertEqual(host.profile(), Path("/first/StockRadar"))
                 os.environ["STOCKRADAR_HOME"] = "/override/中文 路径"
-                self.assertEqual(host45.profile(), Path("/override/中文 路径").absolute())
+                self.assertEqual(host.profile(), Path("/override/中文 路径").absolute())
                 os.environ.pop("STOCKRADAR_HOME")
-            with patch.object(host45, "WINDOWS", False):
-                self.assertEqual(host45.profile(), Path("/second/stockradar"))
+            with patch.object(host, "WINDOWS", False):
+                self.assertEqual(host.profile(), Path("/second/stockradar"))
 
     def test_worker_command_uses_one_entry_point(self):
         with (
-            patch.object(host45, "WINDOWS", True),
+            patch.object(host, "WINDOWS", True),
             patch.object(sys, "executable", "A B/StockRadar.exe"),
         ):
-            self.assertEqual(host45.command(), [sys.executable])
+            self.assertEqual(host.command(), [sys.executable])
         with patch.object(sys, "executable", "python.exe"):
-            script = Path(host45.__file__).resolve().parents[2] / "main.py"
-            self.assertEqual(host45.command(), ["python.exe", "-B", str(script)])
-        self.assertTrue(host45.alive(os.getpid()))
+            script = Path(host.__file__).resolve().parents[2] / "main.py"
+            self.assertEqual(host.command(), ["python.exe", "-B", str(script)])
+        self.assertTrue(host.alive(os.getpid()))
         for pid in (-1, 0, 2**32):
-            self.assertFalse(host45.alive(pid))
+            self.assertFalse(host.alive(pid))
 
     def test_conflicting_lock_and_release(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "测试.lock"
             with path.open("a+b") as writer, path.open("rb") as other:
-                host45.exclusive(writer)
+                host.exclusive(writer)
                 with self.assertRaises(BlockingIOError):
-                    host45.exclusive(other)
+                    host.exclusive(other)
             with path.open("rb") as other:
-                host45.exclusive(other)
+                host.exclusive(other)
             # CPython can return partial stat data for a memory-mapped WAL
             # sidecar. The Windows fallback must inspect the real link count.
             partial = SimpleNamespace(st_nlink=0)
-            self.assertEqual(host45.single_link(path, partial), host45.WINDOWS)
+            self.assertEqual(host.single_link(path, partial), host.WINDOWS)
             path.with_suffix(".second").hardlink_to(path)
-            self.assertFalse(host45.single_link(path, partial))
-            self.assertFalse(host45.single_link(path, path.stat()))
+            self.assertFalse(host.single_link(path, partial))
+            self.assertFalse(host.single_link(path, path.stat()))
 
     def test_pinned_inputs_do_not_mix_host_architectures(self):
         rows = json.loads((WIN / "lock.json").read_bytes())
@@ -110,10 +109,10 @@ class WindowsHost(unittest.TestCase):
             self.assertTrue(row["name"].endswith(("win_amd64.whl", "none-any.whl", "amd64.zip")))
 
     def test_launcher_and_installer_properties(self):
-        version = safety41.VERSION
+        version = diagnostics.VERSION
         self.assertIn(version + ".0", (WIN / "StockRadar.manifest").read_text())
         self.assertIn(version, (WIN / "StockRadar.rc").read_text())
-        self.assertIn(signature45.fingerprint(), (WIN / "README.txt").read_text())
+        self.assertIn(release_signature.fingerprint(), (WIN / "README.txt").read_text())
         setup = (WIN / "setup.nsi").read_text()
         self.assertIn("Target amd64-unicode", setup)
         self.assertIn("RequestExecutionLevel user", setup)
@@ -124,17 +123,17 @@ class WindowsHost(unittest.TestCase):
 
 
 class WindowsRelease(unittest.TestCase):
-    version = safety41.VERSION
+    version = diagnostics.VERSION
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
         key = Ed25519PrivateKey.generate()
-        mocked = patch.object(signature45, "PUBLIC_KEY", key.public_key().public_bytes_raw())
+        mocked = patch.object(release_signature, "PUBLIC_KEY", key.public_key().public_bytes_raw())
         mocked.start()
         self.addCleanup(mocked.stop)
-        self.files = [self.folder / n for n in signature45.filenames(self.version, windows=True)]
+        self.files = [self.folder / n for n in release_signature.filenames(self.version, windows=True)]
         for i, f in enumerate(self.files):
             f.write_bytes(b"fake" + bytes([i]))
         self.manifest = self.files[0].with_suffix(".json")
@@ -146,12 +145,12 @@ class WindowsRelease(unittest.TestCase):
 
     def test_verifies_both_artifacts_without_execution(self):
         with patch("subprocess.run", side_effect=AssertionError("never execute downloaded files")):
-            result = safety41.local(self.manifest)
+            result = diagnostics.local(self.manifest)
             self.assertEqual(result["platform"], "windows")
             self.assertTrue(result["signed"])
             self.assertFalse(result["verified"])
             for path in self.files:
-                result = safety41.local(path)
+                result = diagnostics.local(path)
                 self.assertTrue(result["signed"] and result["verified"])
                 self.assertEqual(result["commit"], self.commit)
                 self.assertEqual(result["artifact"], path.suffix[1:])
@@ -161,38 +160,38 @@ class WindowsRelease(unittest.TestCase):
         for path in self.files:
             path.write_bytes(b"other")
             with self.assertRaises(ValueError):
-                safety41.local(path)
+                diagnostics.local(path)
         for field in ("platform", "sha256", "version", "signature", "files"):
             obj = json.loads(self.raw)
             obj.pop(field)
             with self.assertRaises(ValueError):
-                safety41.manifest(json.dumps(obj))
+                diagnostics.manifest(json.dumps(obj))
 
     def test_requires_signed_matching_version_and_original_name(self):
         self.manifest.unlink()
         for path in self.files:
             with self.assertRaisesRegex(ValueError, "签名清单"):
-                safety41.local(path)
+                diagnostics.local(path)
         name = self.folder / "other.exe"
         name.write_bytes(self.files[1].read_bytes())
         with self.assertRaises(ValueError):
-            safety41.local(name)
+            diagnostics.local(name)
         self.manifest.write_text(json.dumps(dict(platform="windows", sha256="b" * 64)))
         with self.assertRaises(ValueError):
-            safety41.local(self.files[0])
+            diagnostics.local(self.files[0])
 
     def test_conflicting_detached_signature_is_not_ignored(self):
         path = self.files[1]
         sidecar = path.with_name(path.name + ".sig")
         sidecar.write_bytes(self.key.sign(path.read_bytes()))
-        self.assertTrue(safety41.local(path)["signed"])
+        self.assertTrue(diagnostics.local(path)["signed"])
         sidecar.write_bytes(self.key.sign(b"different"))
         with self.assertRaises(ValueError):
-            safety41.local(path)
+            diagnostics.local(path)
 
     def test_windows_avoids_recommending_linux_packages(self):
         legacy = json.dumps(dict(product="StockRadar", version="5.0.0", arch="amd64", sha256="b" * 64))
-        with patch.object(host45, "WINDOWS", True):
+        with patch.object(host, "WINDOWS", True):
             with self.assertRaisesRegex(ValueError, "Windows"):
-                safety41.manifest(legacy)
-            self.assertTrue(safety41.manifest(self.raw)["signed"])
+                diagnostics.manifest(legacy)
+            self.assertTrue(diagnostics.manifest(self.raw)["signed"])

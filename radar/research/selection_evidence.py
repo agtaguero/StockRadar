@@ -7,12 +7,9 @@ read-only explanations never become an input to ranking or a cloud prompt.
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from radar.market import announcements as notice50
-from radar.market import peer_valuation as value50
-from radar.market import snapshots as market50
-from radar.market import watchlist_quality as quality30
+from radar.market import announcements, peer_valuation, snapshots, watchlist_quality
 from radar.market.inputs import number
-from radar.research import selection as recommend50
+from radar.research import selection
 
 
 def _num(value, suffix="", scale=1, sign=False):
@@ -54,7 +51,7 @@ def _provenance(v):
 
 def _events(news, c, t):
     when = news.get("time") or ""
-    if news.get("code") != c or not when or when > market50.stamp(t):
+    if news.get("code") != c or not when or when > snapshots.stamp(t):
         return [], ""
     try:
         fetched = datetime.fromisoformat(when)
@@ -64,7 +61,7 @@ def _events(news, c, t):
         return [], ""
     known = []
     for r in news.get("rows", [])[:10]:
-        if notice50.reference(c, r, fetched):
+        if announcements.reference(c, r, fetched):
             known.append(r)
     known.sort(key=lambda x: x.get("at") or x.get("date", ""), reverse=True)
     return known, when
@@ -89,7 +86,7 @@ def summary(
     scope="同源同行",
     issued=None,
 ):
-    current = market50.stamp(clock)
+    current = snapshots.stamp(clock)
     known = issued or current
     items = []
     support = []
@@ -125,7 +122,7 @@ def summary(
     )
 
     r = report if _noticed(report, day, current, known) else {}
-    fresh = bool(r and r["period"] >= quality30.report_target(date.fromisoformat(day)))
+    fresh = bool(r and r["period"] >= watchlist_quality.report_target(date.fromisoformat(day)))
     growth, profit, roe = (r.get(k) for k in ("revenueGrowth", "profitGrowth", "roe"))
 
     def filing_gap(values):
@@ -187,7 +184,7 @@ def summary(
     provenance = _provenance(v)
     hint = False
     if quote and (quote.get("time") or "")[:10] == day and not (same and number(pe) and number(pb)):
-        a, b, source = recommend50.valuation(quote, {})
+        a, b, source = selection.valuation(quote, {})
         if number(a) or number(b):
             pe, pb, provenance, same, hint = a, b, source + " · " + day, True, True
     rank = peers.get("rank", {}).get("pe") if not hint and same else None
@@ -276,7 +273,7 @@ def summary(
     events, when = _events(news, code, clock)
     cutoff = str(clock.date() - timedelta(days=6))
     recent = [r for r in events if (r.get("at") or r["date"])[:10] >= cutoff]
-    caution = next((r for r in recent if notice50.CAUTION.search(r["title"])), None)
+    caution = next((r for r in recent if announcements.CAUTION.search(r["title"])), None)
     headline = caution or (events[0] if events else None)
     if caution:
         counter.append("近 7 日公告标题含风险词，请核对原文")
@@ -345,7 +342,7 @@ def attach(db, closing, finance, series, flows, quotes, t):
             and v.get("industry")
             and v.get("period") == day
             and v.get("code") == c
-            and (v.get("observed") or "") <= market50.stamp(t)
+            and (v.get("observed") or "") <= snapshots.stamp(t)
         ):
             sources[(v["source"], v["industry"])].append(v)
     done = {}
@@ -357,12 +354,12 @@ def attach(db, closing, finance, series, flows, quotes, t):
                 info = finance.get(c, {})
                 v = info.get("value", {})
                 peers = (
-                    value50.comparison(v, sources[(v["source"], v["industry"])])
+                    peer_valuation.comparison(v, sources[(v["source"], v["industry"])])
                     if v.get("industry") and v.get("code") == c
                     else {}
                 )
-                company = market50.stored(db, "company:" + c)
-                news = market50.stored(db, "news:" + c)
+                company = snapshots.stored(db, "company:" + c)
+                news = snapshots.stored(db, "news:" + c)
                 done[c] = summary(
                     code=c,
                     day=day,
@@ -379,6 +376,6 @@ def attach(db, closing, finance, series, flows, quotes, t):
                     news=news,
                     quote=q,
                     scope="同源同业入池样本",
-                    issued=market50.stamp(t),
+                    issued=snapshots.stamp(t),
                 )
             pick["evidence58"] = done[c]

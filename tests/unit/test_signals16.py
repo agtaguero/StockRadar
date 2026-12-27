@@ -9,11 +9,8 @@ from unittest.mock import patch
 
 from radar.market import demo
 from radar.market.store import Store
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import session_factors as factors15
-from radar.strategy import signals as signals16
+from radar.strategy import multi_strategy, ranking, ranking_archive, session_factors
+from radar.strategy import signals as strategy_signals
 
 STOCK = "300308"
 INDEX = "sh000300"
@@ -36,14 +33,14 @@ class BacktestSignals(unittest.TestCase):
             end=DAY,
             codes=[STOCK],
             source="history",
-            strategies=list(multi15.STRATEGIES),
-            weights=multi15.DEFAULT_WEIGHTS.copy(),
+            strategies=list(multi_strategy.STRATEGIES),
+            weights=multi_strategy.DEFAULT_WEIGHTS.copy(),
             minScore=0,
             pickedOnly=False,
         )
 
     def prepare(self, **kwargs):
-        return signals16.prepare(self.db, dict(self.params, **kwargs))
+        return strategy_signals.prepare(self.db, dict(self.params, **kwargs))
 
     def test_no_later_quotes_bars_or_index_can_reach_scoring(self):
         # 最新报价故意与历史收盘严重不符，只允许使用它的标签。
@@ -65,10 +62,10 @@ class BacktestSignals(unittest.TestCase):
         states = []
         self.db.execute("PRAGMA query_only=1")
         with (
-            patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate,
-            patch.object(factors15, "contexts", wraps=factors15.contexts) as contexts,
+            patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate,
+            patch.object(session_factors, "contexts", wraps=session_factors.contexts) as contexts,
         ):
-            data, signals, info = signals16.prepare(
+            data, signals, info = strategy_signals.prepare(
                 self.db, params, progress=lambda msg: states.append((msg, self.db.in_transaction))
             )
         self.assertEqual(params, before)
@@ -101,15 +98,15 @@ class BacktestSignals(unittest.TestCase):
         for q in stocks[1:]:
             self.store.save_bars(q["code"], demo.history(q["code"])[-3:])
         codes = [q["code"] for q in stocks]
-        ctx = factors15.contexts(stocks, demo.history, benchmark=self.quotes[INDEX])[STOCK]
+        ctx = session_factors.contexts(stocks, demo.history, benchmark=self.quotes[INDEX])[STOCK]
         self.assertEqual((ctx["moodCount"], ctx["sectorCount"], ctx["sectorRank"]), (20, 4, 1))
-        with patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate:
+        with patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate:
             _, signals, info = self.prepare(codes=codes, minScore=90)
         self.assertEqual(evaluate.call_count, 1)
         self.assertEqual(evaluate.call_args.args[2], ctx)
         expected = [
             r
-            for r in multi15.evaluate(self.quotes[STOCK], self.bars, ctx)
+            for r in multi_strategy.evaluate(self.quotes[STOCK], self.bars, ctx)
             if r["status"] == "条件满足" and r["score"] >= 90
         ]
         self.assertGreater(len(expected), 1)
@@ -134,7 +131,7 @@ class BacktestSignals(unittest.TestCase):
                 "UPDATE bars SET finalized=0 WHERE code=? AND date=?", (STOCK, self.days[60])
             )
             self.db.execute("DELETE FROM bars WHERE code=? AND date=?", (STOCK, self.days[121]))
-        with patch.object(multi15, "evaluate", wraps=multi15.evaluate) as evaluate:
+        with patch.object(multi_strategy, "evaluate", wraps=multi_strategy.evaluate) as evaluate:
             data, _, info = self.prepare(start=self.days[59])
         self.assertEqual(data["days"], self.days[59:])
         self.assertEqual(info["unconfirmedBars"], 1)
@@ -147,11 +144,11 @@ class BacktestSignals(unittest.TestCase):
             self.assertNotIn(self.days[i], data["bars"][STOCK])
 
     def test_replay_uses_supplied_weights_and_preserves_confirmation_gate(self):
-        weights = dict.fromkeys(multi15.DEFAULT_WEIGHTS, 0)
+        weights = dict.fromkeys(multi_strategy.DEFAULT_WEIGHTS, 0)
         weights["技术形态"] = 100
         q = self.quotes[STOCK]
-        ctx = factors15.contexts([q], demo.history, benchmark=self.quotes[INDEX])[STOCK]
-        expected = multi15.evaluate(q, self.bars, ctx, weights)
+        ctx = session_factors.contexts([q], demo.history, benchmark=self.quotes[INDEX])[STOCK]
+        expected = multi_strategy.evaluate(q, self.bars, ctx, weights)
         _, signals, _ = self.prepare(weights=weights, minScore=0)
         self.assertTrue(any(s["status"] != "条件满足" and s["available"] for s in expected))
         self.assertEqual(
@@ -192,7 +189,7 @@ class BacktestSignals(unittest.TestCase):
         self.assertEqual(info["available"], {"竞价异动": 0, "相对强度": 1})
         self.assertEqual([s["strategy"] for s in signals[DAY]], ["相对强度"])
         self.db.execute("UPDATE bars SET finalized=0 WHERE code=? AND date=?", (INDEX, self.days[-21]))
-        factors15.setup(self.db)
+        session_factors.setup(self.db)
         opening = self.bars[-1]["open"]
         sql = "INSERT OR REPLACE INTO auctions15 VALUES(?,?,?,?,?,?)"
         for stamp, price, count in (
@@ -207,7 +204,7 @@ class BacktestSignals(unittest.TestCase):
                 self.assertEqual(info["available"], {"竞价异动": count, "相对强度": 0})
 
     def freeze(self, day, reverse=False, codes=None):
-        journal15.setup(self.db)
+        ranking_archive.setup(self.db)
         codes = codes or ["000001", STOCK, "600519"]
         names = ["多头排列", "放量突破"]
         meta = dict(
@@ -247,7 +244,7 @@ class BacktestSignals(unittest.TestCase):
                         risks=[],
                     )
                 )
-        return journal15.freeze(self.db, day, rows, meta)
+        return ranking_archive.freeze(self.db, day, rows, meta)
 
     def test_archive_uses_original_labels_picks_and_values_and_never_invents_dates(self):
         first = self.days[-3]
@@ -268,8 +265,8 @@ class BacktestSignals(unittest.TestCase):
         sql = []
         self.db.set_trace_callback(sql.append)
         with (
-            patch.object(multi15, "evaluate", side_effect=AssertionError),
-            patch.object(factors15, "contexts", side_effect=AssertionError),
+            patch.object(multi_strategy, "evaluate", side_effect=AssertionError),
+            patch.object(session_factors, "contexts", side_effect=AssertionError),
         ):
             data, signals, info = self.prepare(**params)
         self.db.set_trace_callback(None)
@@ -318,27 +315,27 @@ class BacktestSignals(unittest.TestCase):
     def test_same_day_and_universe_reproduce_the_screened_demo_book(self):
         stocks = [q for c, q in self.quotes.items() if len(c) == 6]
         codes = [q["code"] for q in stocks]
-        ctx = factors15.contexts(stocks, demo.history, benchmark=self.quotes[INDEX])
-        book = screen15.Book("demo", DAY, multi15.DEFAULT_WEIGHTS, dict(minScore=75))
+        ctx = session_factors.contexts(stocks, demo.history, benchmark=self.quotes[INDEX])
+        book = ranking.Book("demo", DAY, multi_strategy.DEFAULT_WEIGHTS, dict(minScore=75))
         for q in stocks:
             code = q["code"]
             series = demo.history(code)
             self.store.save_bars(code, series)
-            book.add(q, multi15.evaluate(q, series, ctx[code]))
+            book.add(q, multi_strategy.evaluate(q, series, ctx[code]))
         book.finish()
-        journal15.setup(self.db)
+        ranking_archive.setup(self.db)
         meta = dict(
-            version=multi15.VERSION,
+            version=multi_strategy.VERSION,
             complete=True,
             universe=dict.fromkeys(codes, "scored"),
             scored=len(codes),
             weights=book.weights,
-            strategies=list(multi15.STRATEGIES),
+            strategies=list(multi_strategy.STRATEGIES),
             minScore=book.threshold,
             growth=True,
             tech=True,
         )
-        journal15.freeze(self.db, DAY, book.all_signals(), meta)
+        ranking_archive.freeze(self.db, DAY, book.all_signals(), meta)
         _, history, hi = self.prepare(codes=codes, minScore=75)
         _, archive, ai = self.prepare(source="journal", codes=[], minScore=75)
         self.assertEqual([dict(s, picked=False) for s in archive[DAY]], history[DAY])
@@ -350,7 +347,7 @@ class BacktestSignals(unittest.TestCase):
     def test_only_referenced_evidence_blocks_are_expanded_one_at_a_time(self):
         codes = [f"000{i + 1:03d}" for i in range(120)]
         self.freeze(DAY, codes=codes)
-        with patch.object(journal15, "_evidence", wraps=journal15._evidence) as evidence:
+        with patch.object(ranking_archive, "_evidence", wraps=ranking_archive._evidence) as evidence:
             _, _, info = self.prepare(source="journal", codes=[], minScore=90)
             self.assertEqual(info["signalCount"], len(codes))
             self.assertGreater(evidence.call_count, 1)
@@ -368,7 +365,7 @@ class BacktestSignals(unittest.TestCase):
         self.assertEqual(info["journalDays"], 0)
         self.assertIn("没有多策略档案", "".join(info["warnings"]))
         self.freeze(DAY)
-        with patch.object(signals16, "_MAX_SIGNALS", 1), self.assertRaisesRegex(ValueError, "档案信号"):
+        with patch.object(strategy_signals, "_MAX_SIGNALS", 1), self.assertRaisesRegex(ValueError, "档案信号"):
             self.prepare(source="journal", codes=[])
         self.db.execute("UPDATE journal15_blocks SET evidence=X'79'")
         with self.assertRaisesRegex(ValueError, "原始依据"):
@@ -379,7 +376,7 @@ class BacktestSignals(unittest.TestCase):
         for stage in ("收盘日线", "逐日重算"):
             event.clear()
             with self.assertRaises(InterruptedError):
-                signals16.prepare(
+                strategy_signals.prepare(
                     self.db,
                     self.params,
                     cancel=event,
@@ -387,7 +384,7 @@ class BacktestSignals(unittest.TestCase):
                 )
             self.assertFalse(self.db.in_transaction)
         with self.assertRaises(InterruptedError):
-            signals16.prepare(self.db, self.params, cancel=event)
+            strategy_signals.prepare(self.db, self.params, cancel=event)
         self.db.execute("INSERT INTO watch VALUES ('000001','自选','未提交')")
         self.prepare()
         self.assertTrue(self.db.in_transaction)
@@ -411,12 +408,12 @@ class BacktestSignals(unittest.TestCase):
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 self.prepare(**changes)
-        with patch.object(signals16, "_MAX_BARS", 2), self.assertRaisesRegex(ValueError, "日线"):
+        with patch.object(strategy_signals, "_MAX_BARS", 2), self.assertRaisesRegex(ValueError, "日线"):
             self.prepare()
         empty = sqlite3.connect(":memory:")
         self.addCleanup(empty.close)
         with self.assertRaisesRegex(ValueError, "日线表"):
-            signals16.prepare(empty, self.params)
+            strategy_signals.prepare(empty, self.params)
         self.assertFalse(empty.in_transaction)
 
 

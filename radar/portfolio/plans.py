@@ -2,14 +2,10 @@
 
 import json
 
-from radar.backtest import daily_account as paper16
-from radar.market import alert_records
-from radar.market import execution as execution16
-from radar.market import overview as panorama
-from radar.portfolio import risk as risk19
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import session_factors as factors15
+from radar.backtest import daily_account
+from radar.market import alert_records, execution, overview
+from radar.portfolio import risk
+from radar.strategy import multi_strategy, ranking, session_factors
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
 _STATES = ("观察中", "已确认", "持有中", "已结束")
@@ -39,21 +35,21 @@ def _plans(account):
 def _signals(account, code, q):
 
     core, db, day = account.core, account.db, account.day
-    auctions = factors15.load_auctions(db, day)
+    auctions = session_factors.load_auctions(db, day)
     if account.paper:
-        series = risk19._bars(db, code, day, 60)
+        series = risk._bars(db, code, day, 60)
         bars = [series[d] for d in sorted(series)]
-        index = risk19._bars(db, "sh000300", day, 21)
+        index = risk._bars(db, "sh000300", day, 21)
         ctx = dict(
-            benchmark20=factors15.benchmark20(account.quote("sh000300"), index.values()),
-            auction=factors15.auction_for(q, auctions.get(code)),
+            benchmark20=session_factors.benchmark20(account.quote("sh000300"), index.values()),
+            auction=session_factors.auction_for(q, auctions.get(code)),
         )
     else:
-        sample = panorama.select_sample(core.q.values(), core.mode, account.clock)
+        sample = overview.select_sample(core.q.values(), core.mode, account.clock)
 
         def history(c):
             if c in (code, "sh000300"):
-                return screen15._history(db, c, day)
+                return ranking._history(db, c, day)
             # 其他个股仅为情绪评分提供昨板依据。连续板高度不参与评分。
             result = []
             for stamp, raw, final in db.execute(
@@ -61,13 +57,13 @@ def _signals(account, code, q):
                    ORDER BY date DESC LIMIT 2""",
                 (c, day),
             ):
-                bar = paper16._object(raw)
+                bar = daily_account._object(raw)
                 if bar.get("date") == stamp:
                     result.append(dict(bar, finalized=bool(final)))
             return result[::-1]
 
         bars = history(code)
-        contexts = factors15.contexts(
+        contexts = session_factors.contexts(
             sample,
             history,
             benchmark=account.quote("sh000300"),
@@ -75,11 +71,11 @@ def _signals(account, code, q):
             market=core.market_info,
         )
         ctx = contexts.get(code, {})
-    return multi15.evaluate(q, bars, ctx, core.weights15)
+    return multi_strategy.evaluate(q, bars, ctx, core.weights15)
 
 
 def _draft(account, code, strategy):
-    execution16.minimum(code)
+    execution.minimum(code)
     q = account.quote(code)
     obj = dict(
         id=None,
@@ -108,7 +104,7 @@ def _draft(account, code, strategy):
             signalStatus="",
             score=None,
         )
-    if strategy and strategy not in multi15.STRATEGIES:
+    if strategy and strategy not in multi_strategy.STRATEGIES:
         raise ValueError("请选择已有策略或自定义计划")
     if not q or not q.get("prev"):
         raise ValueError("缺同日有效报价或相邻昨收，请刷新、补齐日线或使用自定义计划")
@@ -192,7 +188,7 @@ def _save(account, plan):
         if saved["strategy"] != "自定义" and plan.get("time", saved["time"]) != saved["time"]:
             raise ValueError("行情日期或时间已变化，请重新生成计划")
     keys = ("stop", "zoneLow", "entry", "zoneHigh", "target")
-    stop, low, entry, high, target = [risk19.cents(plan.get(k), "各项价格") for k in keys]
+    stop, low, entry, high, target = [risk.cents(plan.get(k), "各项价格") for k in keys]
     if not stop < low <= entry <= high < target:
         raise ValueError("须满足失效价 < 区间下限 ≤ 计划价 ≤ 区间上限 < 目标价")
     for k, price in zip(keys, (stop, low, entry, high, target)):
@@ -216,7 +212,7 @@ def _save(account, plan):
         rr=round((target - entry) / (entry - stop), 2),
         updated=account.clock.isoformat(" ", timespec="seconds"),
     )
-    raw = paper16._dump(saved)
+    raw = daily_account._dump(saved)
     if key is None:
         return account.db.execute(
             "INSERT INTO plans19(account,data) VALUES(?,?)", (account.key, raw)
@@ -229,7 +225,7 @@ def request(core, op, x):
     if op not in OPERATIONS or not isinstance(x, dict):
         raise ValueError("未知的交易计划操作或参数无效")
     with core.db.savepoint() as db:
-        a = risk19.Account(core, x.get("account", 0), db)
+        a = risk.Account(core, x.get("account", 0), db)
         message, saved_id = "", None
         if op == "draft19":
             plan = _draft(a, x.get("code"), x.get("strategy", ""))
@@ -250,13 +246,13 @@ def request(core, op, x):
                 raise ValueError("该账户中没有此计划")
             message = "交易计划已删除"
         elif op == "saveRisk19":
-            a.settings = risk19.settings(x.get("settings"), a.settings)
+            a.settings = risk.settings(x.get("settings"), a.settings)
             if a.key:
                 a.settings["equity"] = None
-            db.execute("INSERT OR REPLACE INTO risk19 VALUES(?,?)", (a.key, paper16._dump(a.settings)))
+            db.execute("INSERT OR REPLACE INTO risk19 VALUES(?,?)", (a.key, daily_account._dump(a.settings)))
             message = "已保存当前账户的风险设置"
         plans = _plans(a)
-        accounts = [dict(id=0, name="手动持仓", day=risk19._manual_day(core, a.clock))]
+        accounts = [dict(id=0, name="手动持仓", day=risk._manual_day(core, a.clock))]
         accounts.extend(
             dict(r)
             for r in db.execute(
@@ -277,7 +273,7 @@ def request(core, op, x):
             settings=a.settings,
             risk=a.evaluate(plans),
             costs=a.costs,
-            strategies=list(multi15.STRATEGIES),
+            strategies=list(multi_strategy.STRATEGIES),
             message=message,
             savedId=saved_id,
         )
@@ -285,7 +281,7 @@ def request(core, op, x):
 
 def follow_codes(core):
     with core.db.reading() as db:
-        a = risk19.Account(core, 0, db)
+        a = risk.Account(core, 0, db)
         if not a.settings["enabled"]:
             return []
         return sorted({p["code"] for p in _plans(a) if p["status"] != "已结束"})
@@ -302,7 +298,7 @@ def alerts(core):
         ):
             if not json.loads(raw).get("enabled"):
                 continue
-            a = risk19.Account(core, key, db)
+            a = risk.Account(core, key, db)
             a.evaluate(_plans(a))
             label = "模拟账户 " + a.paper["name"] if key else "手动持仓"
             for event, text, code in a.events:

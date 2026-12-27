@@ -9,15 +9,9 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
 
-from radar.app import companion as companion51
-from radar.app import diagnostics as safety41
-from radar.app import native_dialogs as native41
-from radar.app import tray as tray50
-from radar.app import update_controller as updater46
+from radar.app import companion, diagnostics, native_dialogs, tray, update_controller
 from radar.app.web_bridge import Bridge, library_error
-from radar.base import database as sql41
-from radar.base import error_log as errorlog
-from radar.base import host as host45
+from radar.base import database, error_log, host
 from radar.base.launch_paths import APP_ROOT
 
 ASSETS = APP_ROOT / "ui"
@@ -59,9 +53,9 @@ class Window(QMainWindow):
         page.setWebChannel(self.channel)
         self.view.load(QUrl.fromLocalFile(str(ASSETS / "index.html")))
         self.quitting = False
-        self.guard = native41.Guard(self)
-        self.updater = updater46.Updater(self, home)
-        self.continuity = tray50.Controls(self)
+        self.guard = native_dialogs.Guard(self)
+        self.updater = update_controller.Updater(self, home)
+        self.continuity = tray.Controls(self)
         if self.has_tray:
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
             self.tray.setToolTip("观潮 StockRadar")
@@ -120,7 +114,7 @@ class Window(QMainWindow):
             event.ignore()
             return
         if self.bridge.core.config["tray"] and not self.quitting and self.continuity.tray_available():
-            companion51.clear(self)
+            companion.clear(self)
             self.hide()
             self.continuity.hidden()
             event.ignore()
@@ -135,7 +129,7 @@ class Window(QMainWindow):
             self.continuity.invalidate()
             self.bridge.timer.stop()
             self.guard.timer.stop()
-            self.bridge.stop(switching=sql41.active())
+            self.bridge.stop(switching=database.active())
             writers = self.bridge.services.finishing()
             if pending := self.updater.close():
                 writers.append(pending)
@@ -150,7 +144,7 @@ class Window(QMainWindow):
                 label = "正在安全结束写入，随后退出"
                 if self.bridge.services.thread_map.get("backupLocal") in writers:
                     label = "正在完成本地备份等写入，随后退出"
-                native41.progress(self, label, finish)
+                native_dialogs.progress(self, label, finish)
             self.bridge.core.db.close()
             if self.updater.pending_install is not None:
                 if self.has_tray:
@@ -160,11 +154,11 @@ class Window(QMainWindow):
 
 
 def start(home, argv):
-    with host45.qt_input_setup():
+    with host.qt_input_setup():
         app = QApplication(argv[:1])
     app.setApplicationName("StockRadar")
     app.setDesktopFileName("stockradar")
-    if host45.WINDOWS:
+    if host.WINDOWS:
         from PySide6.QtCore import QLibraryInfo, QTranslator
 
         # Keep native Qt buttons consistent with the Chinese desktop, including
@@ -179,13 +173,13 @@ def start(home, argv):
 
         QMessageBox.information(None, "观潮", "数据目录正在使用，请检查正在运行的窗口或托盘。")
         return 1
-    errorlog.install(home, "app", safety41.VERSION)
-    if not native41.start(home):
+    error_log.install(home, "app", diagnostics.VERSION)
+    if not native_dialogs.start(home):
         return 1
     try:
         window = Window(home)
     except Exception as exc:
-        errorlog.record(exc, fatal=True)
+        error_log.record(exc, fatal=True)
         from PySide6.QtWidgets import QMessageBox
 
         QMessageBox.critical(
@@ -198,7 +192,7 @@ def start(home, argv):
     window.updater.start()
     result = app.exec()
     if window.updater.pending_install is not None:
-        return native41.finish_install(window.updater, lock)
+        return native_dialogs.finish_install(window.updater, lock)
     if window.updater.gdebi is not None:
-        native41.finish_gdebi(window.updater.gdebi, lock)
+        native_dialogs.finish_gdebi(window.updater.gdebi, lock)
     return result

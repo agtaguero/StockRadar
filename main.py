@@ -5,72 +5,70 @@ import sys
 import threading
 from pathlib import Path
 
-from radar.app import diagnostics as safety41
-from radar.base import database as sql41
-from radar.base import error_log as errorlog
-from radar.base import host as host45
+from radar.app import diagnostics
+from radar.base import database, error_log, host
 
-HOME = host45.profile()
+HOME = host.profile()
 
 
 def run():
     global HOME
-    if host45.WINDOWS and sys.argv[1:3] == ["--login", "--profile"]:
+    if host.WINDOWS and sys.argv[1:3] == ["--login", "--profile"]:
         if len(sys.argv) != 4 or not Path(sys.argv[3]).is_absolute():
             return 1
         os.environ["STOCKRADAR_HOME"] = sys.argv[3]
-        HOME = host45.profile()
+        HOME = host.profile()
     if sys.argv[1:] == ["--check-updates"]:
-        from radar.app import releases as update46
+        from radar.app import releases
 
         try:
-            raw = update46.latest(host45.WINDOWS, threading.Event())
-            signed = update46.read_manifest(raw, host45.WINDOWS)
+            raw = releases.latest(host.WINDOWS, threading.Event())
+            signed = releases.read_manifest(raw, host.WINDOWS)
             print(
                 "StockRadar",
-                safety41.VERSION,
+                diagnostics.VERSION,
                 "GitHub",
                 signed["version"],
                 signed["commit"],
                 "Ed25519 OK",
-                "有新版本" if update46.newer(signed["version"]) else "无更高版本",
+                "有新版本" if releases.newer(signed["version"]) else "无更高版本",
             )
             return 0
         except (ValueError, OSError) as err:
             print("检查未完成", err, file=sys.stderr)
             return 1
     if sys.argv[1:2] == ["--verify-release"]:
-        from radar.base import release_signature as signature45
+        from radar.base import release_signature
 
         try:
             if len(sys.argv) != 3:
                 raise ValueError("用法　stockradar --verify-release 安装包或版本清单")
-            result = safety41.local(sys.argv[2])
+            result = diagnostics.local(sys.argv[2])
             if not result["signed"]:
                 raise ValueError("未找到受信任的签名，不能确认发布者")
             print("StockRadar", result["version"], result["artifact"], "Ed25519 OK", result["result"])
-            print("SPKI SHA-256", signature45.fingerprint())
+            print("SPKI SHA-256", release_signature.fingerprint())
             return 0
         except (ValueError, OSError) as err:
             print("核验未通过", err, file=sys.stderr)
             return 1
     if sys.argv[1:] == ["--check-initials"]:
-        from radar.app import package_checks as check41
+        from radar.app import package_checks
 
-        print("INITIALS OK", check41.initials())
+        print("INITIALS OK", package_checks.initials())
         return 0
     if sys.argv[1:] in (["--check-security"], ["--check-guide"]):
-        from radar.app import package_checks as check41
+        from radar.app import package_checks
 
         if sys.argv[1] == "--check-guide":
-            check41.guide()
+            package_checks.guide()
         else:
-            check41.security()
+            package_checks.security()
         return 0
-    if sys.argv[1:] in (["--archive"], ["--monitor"]) and not sql41.child_unlock(HOME):
+    if sys.argv[1:] in (["--archive"], ["--monitor"]) and not database.child_unlock(HOME):
         return 1
     if sys.argv[1:] in (["--archive"], ["--monitor"]):
-        errorlog.install(HOME, sys.argv[1][2:], safety41.VERSION)
+        error_log.install(HOME, sys.argv[1][2:], diagnostics.VERSION)
     if sys.argv[1:] == ["--archive"]:
         from radar.workers.collector import serve
 

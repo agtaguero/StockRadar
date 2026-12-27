@@ -7,11 +7,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import review_service as service20
+from radar.app import review_service
 from radar.app.core import Core
-from radar.backtest import screening_service as workbench15
-from radar.backtest import validation as validation20
-from radar.research import review_archive as review20
+from radar.backtest import screening_service, validation
+from radar.research import review_archive
 from tests.support.file_permissions45 import assert_private
 
 
@@ -26,8 +25,8 @@ class Review(unittest.TestCase):
         self.b = SimpleNamespace(
             core=self.c, services=SimpleNamespace(record_error=Mock()), hub=Mock(), send=Mock(), jobs={}
         )
-        self.multi = self.b.services.multi = workbench15.Workbench(self.b)
-        self.desk = service20.Desk(self.b)
+        self.multi = self.b.services.multi = screening_service.Workbench(self.b)
+        self.desk = review_service.Desk(self.b)
         self.ask = self.desk.request
 
     def test_query_topic_ambiguity_and_limit(self):
@@ -37,14 +36,14 @@ class Review(unittest.TestCase):
             ("板块轮动", "sectors"),
             ("波段", "swing"),
         ]:
-            self.assertEqual(review20.resolve(self.c, query), ([], topic))
+            self.assertEqual(review_archive.resolve(self.c, query), ([], topic))
         x, y = self.c.q["600519"], self.c.q["000001"]
         text = "比较" + x["name"] + " 和 000001 600519"
-        self.assertEqual(review20.resolve(self.c, text), (["600519", "000001"], "stocks"))
+        self.assertEqual(review_archive.resolve(self.c, text), (["600519", "000001"], "stocks"))
         x["initials"] = y["initials"] = "ZZTEST"
         for q in ("ZZtest", None, "", "000001 600519 601899", "000000", "?", "x" * 161):
             with self.subTest(q=q), self.assertRaises(ValueError):
-                review20.resolve(self.c, q)
+                review_archive.resolve(self.c, q)
 
     def test_report_pending_without_advancing_account_or_alerts(self):
         self.multi.request = Mock(return_value=dict(busy=True, progress="排队"))
@@ -87,19 +86,19 @@ class Review(unittest.TestCase):
     def test_archive_page_delete_and_integrity(self):
         r = self.ask("review20", {"query": "600519 000001"})["report"]
         self.assertTrue(r["comparable"])
-        self.assertIn("600519", review20.markdown(r))
-        ids = [review20.save(self.db, dict(r, note=str(i))) for i in range(33)]
-        page = review20.archive(self.db)
+        self.assertIn("600519", review_archive.markdown(r))
+        ids = [review_archive.save(self.db, dict(r, note=str(i))) for i in range(33)]
+        page = review_archive.archive(self.db)
         self.assertTrue(page["more"])
-        page2 = review20.archive(self.db, page["items"][-1]["id"])
+        page2 = review_archive.archive(self.db, page["items"][-1]["id"])
         self.assertFalse(page2["more"])
         self.assertEqual([item["id"] for item in page["items"] + page2["items"]], ids[::-1])
         self.ask("deleteReview20", dict(id=ids[-1]))
-        self.assertGreater(review20.save(self.db, r), ids[-1])
+        self.assertGreater(review_archive.save(self.db, r), ids[-1])
         self.db.execute("UPDATE reviews20 SET payload='{}' WHERE id=?", (ids[0],))
         for k in (ids[0], ids[-1], True, -1, 2**63, "0 OR 1"):
             with self.subTest(k=k), self.assertRaises(ValueError):
-                review20.read(self.db, k)
+                review_archive.read(self.db, k)
 
     def test_live_empty_and_mode_isolated(self):
         t = self.ask("review20", dict(query="600519"))["ticket"]
@@ -124,7 +123,7 @@ class Review(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ask("explain20", params)
         self.b.hub.run.assert_not_called()
-        self.desk.receive(service20.MODEL, "ready", dict(models20=["local"]), Event())
+        self.desk.receive(review_service.MODEL, "ready", dict(models20=["local"]), Event())
         self.ask("explain20", params)
         with patch("radar.ai.ollama.explain", return_value="回答") as explain:
             work = self.b.hub.run.call_args.args[1]
@@ -133,7 +132,7 @@ class Review(unittest.TestCase):
             self.assertIn("有效样本", explain.call_args.args[2])
 
     def test_validation_job_cancel_error_and_persist(self):
-        name = service20.CHECK
+        name = review_service.CHECK
         params = self.ask("validation20", {})["defaults"]
         self.assertEqual((params["trainPct"], params["folds"]), (60, 2))
         params.update(pool="custom", codes=["300308"], strategies=["放量突破"])
@@ -153,6 +152,6 @@ class Review(unittest.TestCase):
                 result = work(token, Mock())
             self.desk.receive(name, event, result, token)
             self.assertNotIn(name, self.b.jobs)
-            self.assertEqual(len(validation20.recent(self.db)), int(event == "ready"))
+            self.assertEqual(len(validation.recent(self.db)), int(event == "ready"))
         self.b.services.record_error.assert_called_once_with("失败")
         self.assertIn("validationId", self.b.send.call_args.kwargs)

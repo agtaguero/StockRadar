@@ -6,17 +6,12 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
+from radar.ai import cloud_engine, decision_inputs
 from radar.app import workspace_jobs
 from radar.base import timing
-from radar.market import fundamentals as finance28
-from radar.market import inputs as research50
-from radar.market import peer_valuation as value50
+from radar.market import fundamentals, inputs, peer_valuation, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.research import close_review as daily50
-from radar.research import company_profile as dossier50
+from radar.research import close_review, company_profile
 from tests.unit import test_daily50 as example
 from tests.unit.test_cloud50 import SYMBOLS, at
 from tests.unit.test_cloud50 import quote as tick
@@ -44,11 +39,11 @@ def value(c, pe=13.5, pb=1.2, **kw):
             code=c,
             name="示例" + c,
             kind="value",
-            source=value50.PROVIDER,
+            source=peer_valuation.PROVIDER,
             period=DATE,
             notice=None,
             noticeAt=None,
-            observed=market50.stamp(D),
+            observed=snapshots.stamp(D),
             industry="测试行业",
             pe=pe,
             pb=pb,
@@ -75,14 +70,14 @@ class Paging(unittest.TestCase):
         self.token = Mock(is_set=lambda: False, wait=lambda n: False)
 
     def fetch(self, pages, codes=(P, S)):
-        with patch.object(value50, "_read", side_effect=pages):
-            return value50.fetch(DATE, codes, self.token, lambda *a: None)
+        with patch.object(peer_valuation, "_read", side_effect=pages):
+            return peer_valuation.fetch(DATE, codes, self.token, lambda *a: None)
 
     def test_no_mixing_pages_sources_or_sessions(self):
         c = SYMBOLS[1]
         one = dict(count=3, pages=2, data=[valuation(P), valuation(c)])
         two = dict(count=3, pages=2, data=[valuation(S)])
-        with patch.object(value50, "PAGE", 2):
+        with patch.object(peer_valuation, "PAGE", 2):
             self.assertEqual(set(self.fetch([one, two], [P, S, c])), {P, S, c})
             for change in (
                 dict(count=4),
@@ -111,7 +106,7 @@ class Paging(unittest.TestCase):
             self.fetch([dict(count=1, pages=1, data=[valuation("600000")])], [P])
         payload = json.dumps(dict(success=True, result=dict(count=2, pages=1, data=rows)))
         with patch.object(feeds, "get_text", return_value=payload) as call:
-            self.assertEqual(set(value50.fetch(DATE, [S, P], self.token, lambda *a: None)), {P})
+            self.assertEqual(set(peer_valuation.fetch(DATE, [S, P], self.token, lambda *a: None)), {P})
         self.assertIn("RPT_VALUEANALYSIS_DET", call.call_args.args[0])
         self.assertIn("600519", call.call_args.args[0])
         self.assertNotIn("个人", call.call_args.args[0])
@@ -130,19 +125,19 @@ class Paging(unittest.TestCase):
         with patch.object(
             feeds, "get_text", side_effect=[response(codes, 1), response(codes[:20]), response(codes[20:])]
         ) as call:
-            rows = research50.enrich(codes, D, self.token, group=40)
+            rows = inputs.enrich(codes, D, self.token, group=40)
             self.assertEqual(set(codes), set(rows))
             self.assertEqual(call.call_count, 3)
             for c in call.call_args_list:
                 self.assertIn("pageSize=40", c.args[0])
         with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as call:
-            self.assertEqual(research50.enrich(codes, D, self.token), {})
+            self.assertEqual(inputs.enrich(codes, D, self.token), {})
             self.assertEqual(call.call_count, 1)
         with self.assertRaises(ValueError):
-            research50.latest_reports(SYMBOLS[:41], D)
+            inputs.latest_reports(SYMBOLS[:41], D)
 
     def test_bounded_values_and_midrank(self):
-        info = value50.comparison(
+        info = peer_valuation.comparison(
             value(S, 10, 1),
             [
                 value(S, 10, 1),
@@ -172,26 +167,26 @@ class Local(unittest.TestCase):
         self.d.frame = snapshot(quote(), quote(P))
         self.d.directory = dict(complete=True, names={P: "一", S: "二"}, day=DATE)
         original = value(S, 33, source="CSV · 本机资料")
-        finance28._save(self.db, [original])
+        fundamentals._save(self.db, [original])
         with (
-            patch.object(value50, "fetch", return_value={P: value(P)}) as call,
+            patch.object(peer_valuation, "fetch", return_value={P: value(P)}) as call,
             patch.object(
-                research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+                inputs, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
             ) as files,
         ):
             self.run_scope("all")
             self.assertEqual(call.call_args.args[1], [P])
             self.assertEqual(files.call_args.args[0], [P, S])
             self.finish(workspace_jobs.CLOSE)
-            r = daily50.page(self.db)["report"]["coverage"]
+            r = close_review.page(self.db)["report"]["coverage"]
             self.assertEqual((r["valuations"], r["reports"]), (2, 2))
         with patch.object(feeds, "get_text", side_effect=AssertionError("unexpected request")):
             self.run_scope("reports")
             self.run_scope("values")
             self.assertFalse(self.b.jobs)
-        self.assertEqual(finance28._save(self.db, [value(S)]), 0)
-        self.assertEqual(finance28._view(self.core, S)["metrics"]["pe"], 33)
-        self.assertNotIn("value", research50.financials(self.db, [S], D, public=True)[S])
+        self.assertEqual(fundamentals._save(self.db, [value(S)]), 0)
+        self.assertEqual(fundamentals._view(self.core, S)["metrics"]["pe"], 33)
+        self.assertNotIn("value", inputs.financials(self.db, [S], D, public=True)[S])
         self.assertEqual(
             self.db.execute(
                 "SELECT COUNT(*) FROM history30 WHERE code=? AND kind='value'", (S,)
@@ -213,7 +208,7 @@ class Local(unittest.TestCase):
         token = self.b.jobs[workspace_jobs.DEEP]
         self.d.request("stopWork50", dict(name=workspace_jobs.DEEP))
         self.d.receive(workspace_jobs.DEEP, "reports", [value(P)], token)
-        self.assertFalse(research50.financials(self.db, [P], D))
+        self.assertFalse(inputs.financials(self.db, [P], D))
 
     def test_industry_and_cloud_consume_only_visible_and_comparable_numbers(self):
         rows = [
@@ -225,20 +220,20 @@ class Local(unittest.TestCase):
             value("600060", 44, 22, source="CSV · 私人来源"),
             value("600020", 11, 2, period="2026-12-11"),
         ]
-        finance28._save(self.db, rows)
-        view = dossier50.page(self.core, S, quote(), {})["finance"]["peers"]
+        fundamentals._save(self.db, rows)
+        view = company_profile.page(self.core, S, quote(), {})["finance"]["peers"]
         self.assertEqual(view["pe"], dict(median=15, n=3))
         self.assertEqual(view["rank"]["pe"], 33.3)
         t = at("2026-12-15")
-        enriched = research50.cloud_inputs(self.path, [S], t, Event())
-        p = pilot50.decision_message(paper50.new({}, {}, t), {S: tick(t, S)}, t, enriched)
+        enriched = inputs.cloud_inputs(self.path, [S], t, Event())
+        p = decision_inputs.decision_message(cloud_engine.new({}, {}, t), {S: tick(t, S)}, t, enriched)
         r = p["rows"][0]
         self.assertEqual((r["pePeerCount"], r["pePeerMedian"], r["pePercentile"]), (3, 15, 33.3))
         self.assertEqual(r["pbPercentile"], 33.3)
         self.assertNotIn("私人", json.dumps(p, ensure_ascii=False))
         self.assertNotIn("测试行业", json.dumps(p, ensure_ascii=False))
         self.assertNotIn(
-            "pe", research50.cloud_inputs(self.path, [S], t + timedelta(days=1), Event())[S]
+            "pe", inputs.cloud_inputs(self.path, [S], t + timedelta(days=1), Event())[S]
         )
 
     def test_weekend_can_fill_friday_but_a_saturday_disclosure_does_not_leak(self):
@@ -247,8 +242,8 @@ class Local(unittest.TestCase):
         day = str(friday.date())
         snapshot_at_close = snapshot(quote(t=friday), quote(P, t=friday))
         self.now += timedelta(days=1)
-        saturday = market50.stamp(self.now)
-        finance28._save(
+        saturday = snapshots.stamp(self.now)
+        fundamentals._save(
             self.db,
             [
                 value(S, period=day, observed=saturday),
@@ -258,7 +253,7 @@ class Local(unittest.TestCase):
         )
 
         def generate():
-            return daily50.calculate(
+            return close_review.calculate(
                 self.path,
                 snapshot_at_close,
                 self.core.config,
@@ -282,19 +277,19 @@ class Local(unittest.TestCase):
         f["listed"] = 5210
 
         def create(online):
-            return daily50.calculate(
+            return close_review.calculate(
                 self.path, f, self.core.config, self.now, False, online, Event(), lambda _: None
             )
 
         data = [valuation(P), valuation(S)]
         with (
-            patch.object(value50, "_read", return_value=dict(count=2, pages=1, data=data)) as get,
-            patch.object(daily50, "_recent_bars", return_value={}),
+            patch.object(peer_valuation, "_read", return_value=dict(count=2, pages=1, data=data)) as get,
+            patch.object(close_review, "_recent_bars", return_value={}),
             patch.object(
-                research50, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
+                inputs, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
             ) as reports,
-            patch.object(daily50.annual50, "compare", return_value=[]),
-            patch.object(daily50.flow50, "closing", return_value={}),
+            patch.object(close_review.quarter_comparison, "compare", return_value=[]),
+            patch.object(close_review.flow_evidence, "closing", return_value={}),
             patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")),
         ):
             local = create(False)[0]
@@ -307,10 +302,10 @@ class Local(unittest.TestCase):
             self.assertEqual(online["coverage"]["valuations"], 2)
             self.assertEqual(online["groups"]["long"]["total"], 2)
             self.assertEqual(set(reports.call_args.args[0]), {P, S})
-            self.assertEqual(finance28._save(self.db, extra["reports"]), 4)
+            self.assertEqual(fundamentals._save(self.db, extra["reports"]), 4)
             repeat, _, cached = create(True)
             self.assertFalse(cached["reports"])
-            self.assertEqual(daily50._digest(online), daily50._digest(repeat))
+            self.assertEqual(close_review._digest(online), close_review._digest(repeat))
             self.assertEqual(create(False)[0]["groups"], online["groups"])
             get.assert_called_once_with(DATE, 1, {P, S})
             self.assertIsNone(f["quotes"][P]["peHint"])
@@ -330,7 +325,7 @@ class Local(unittest.TestCase):
         }
 
         def plan():
-            return daily50._missing_values(f, candidates, finance, DATE, D)
+            return close_review._missing_values(f, candidates, finance, DATE, D)
 
         self.assertEqual(plan(), [])
         f["listed"] = 5210
@@ -350,12 +345,12 @@ class Local(unittest.TestCase):
         for failure in (feeds.FeedError("HTTP 429"), ValueError("unexpected date"), InterruptedError()):
             finance = {}
             with (
-                patch.object(value50, "fetch", side_effect=failure),
-                patch.object(research50, "enrich", return_value={}) as report_page,
+                patch.object(peer_valuation, "fetch", side_effect=failure),
+                patch.object(inputs, "enrich", return_value={}) as report_page,
             ):
 
                 def fetch():
-                    return daily50._supplement(f, f["quotes"], finance, DATE, D, Event(), lambda _: None)
+                    return close_review._supplement(f, f["quotes"], finance, DATE, D, Event(), lambda _: None)
 
                 if isinstance(failure, InterruptedError):
                     self.assertRaises(InterruptedError, fetch)
@@ -365,8 +360,8 @@ class Local(unittest.TestCase):
                     report_page.assert_not_called()
                 self.assertFalse(finance)
         with (
-            patch.object(value50, "fetch", return_value={P: value(P), S: value(S, period="2026-12-11")}),
-            patch.object(research50, "enrich", return_value={}) as report_page,
+            patch.object(peer_valuation, "fetch", return_value={P: value(P), S: value(S, period="2026-12-11")}),
+            patch.object(inputs, "enrich", return_value={}) as report_page,
         ):
             self.assertEqual(fetch(), ([], False))
             self.assertFalse(finance)

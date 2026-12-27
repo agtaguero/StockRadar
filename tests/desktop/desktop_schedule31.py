@@ -11,7 +11,7 @@ from unittest.mock import patch
 from radar.app.core import Core
 from radar.base import timing
 from radar.market import quotes as feeds
-from radar.market import watchlist_refresh as refresh30
+from radar.market import watchlist_refresh
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -157,8 +157,8 @@ def fetch(code, kind, target, token):
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch.object(refresh30, "_fetch", side_effect=fetch) as provider,
-        patch.object(refresh30, "INTERVAL", 0),
+        patch.object(watchlist_refresh, "_fetch", side_effect=fetch) as provider,
+        patch.object(watchlist_refresh, "INTERVAL", 0),
         patch.object(timing, "now", return_value=datetime(2026, 12, 11, 16, 29)) as clock,
         patch("radar.app.web_bridge.now", clock),
         patch("radar.app.core.now", clock),
@@ -192,7 +192,7 @@ if __name__ == "__main__":
             elif name in ("due", "later"):
                 hour, minute = (16, 31) if name == "due" else (17, 1)
                 clock.return_value = datetime(2026, 12, 11, hour, minute)
-                win.bridge.plus.desks[refresh30].poll(clock())
+                win.bridge.plus.desks[watchlist_refresh].poll(clock())
             elif name == "finish":
                 gate.set()
             elif name == "block":

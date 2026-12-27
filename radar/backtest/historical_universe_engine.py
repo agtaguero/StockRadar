@@ -6,19 +6,18 @@ from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
-from radar.backtest import daily_portfolio as portfolio16
-from radar.backtest import joint_engine as sim30
-from radar.base import database as sqlite3
+from radar.backtest import daily_portfolio, joint_engine
+from radar.base import database
 from radar.base import sessions as trading
-from radar.market import bar_versions as bars32
-from radar.market import corporate_actions as rights33
-from radar.market import demo
-from radar.market import disclosures as history30
-from radar.market import security_status as facts41
-from radar.market import universe_versions as pool32
-from radar.strategy import formulas as formula26
-from radar.strategy import indicators as indicators26
-from radar.strategy import signals as signals16
+from radar.market import (
+    bar_versions,
+    corporate_actions,
+    demo,
+    disclosures,
+    security_status,
+    universe_versions,
+)
+from radar.strategy import formulas, indicators, signals
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000
@@ -40,7 +39,7 @@ _STATE = {True: "满足", False: "未满足", None: "不可判定"}
 
 
 def _start(strategy, first):
-    lengths = [formula26._max_daily(strategy[k]) for k in ("buy", "sell") if strategy[k]]
+    lengths = [formulas._max_daily(strategy[k]) for k in ("buy", "sell") if strategy[k]]
     if None in lengths:
         return ""  # 递推指标从可见连续段起点预热，不能按当前库的最早日期裁剪。
     day = date.fromisoformat(first)
@@ -51,12 +50,12 @@ def _start(strategy, first):
 
 def _inputs(db, p, before, days, cancel, progress, check):
     pool, mode = p["pool"], p["mode"]
-    clock = history30._clock(mode)
+    clock = disclosures._clock(mode)
     if days[-1] > clock[1]:
         raise ValueError("结束日晚于当前行情库最近收盘日")
     progress("核对股票池快照和当时的过滤条件")
     check()
-    current = pool32.current_db(db, pool, p["growth"], p["tech"])
+    current = universe_versions.current_db(db, pool, p["growth"], p["tech"])
     wide = p.get("scale") == "wide"
     max_codes, max_rows, max_versions = (
         (600, 120_000, 600_000) if wide else (200, _MAX_ROWS, _MAX_VERSIONS)
@@ -64,7 +63,7 @@ def _inputs(db, p, before, days, cancel, progress, check):
     stream = p.get("scale") == "batch"
     if stream:
         max_codes, max_rows = 12_000, 240_000
-    snapshots = pool32.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes)
+    snapshots = universe_versions.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes)
     check()
     codes = sorted(current.union(*(s["codes"] for s in snapshots.values())))
     if stream:
@@ -73,7 +72,7 @@ def _inputs(db, p, before, days, cancel, progress, check):
                 f"分批模式支持 12000 只、24 万个股票交易日。并集 {len(codes)} 只，"
                 f"本次 {len(days)} 日，请缩短至 {max_rows // max(len(codes), 1)} 日以内"
             )
-        index = bars32.versions(db, mode, _INDEX, days[-1], start=before[-20])
+        index = bar_versions.versions(db, mode, _INDEX, days[-1], start=before[-20])
         return clock[0], snapshots, current, codes, {_INDEX: index}, {}
     if len(codes) > max_codes or len(codes) * len(days) > max_rows:
         raise ValueError(
@@ -90,7 +89,7 @@ def _inputs(db, p, before, days, cancel, progress, check):
         if not n % 10:
             progress(f"读取日线版本 · {n} / {len(codes)} 只")
         check()
-        versions[code] = bars32.versions(
+        versions[code] = bar_versions.versions(
             db, mode, code, days[-1], start=before[-20] if code == _INDEX else start
         )
         count += sum(map(len, versions[code].values()))
@@ -104,7 +103,7 @@ def _inputs(db, p, before, days, cancel, progress, check):
     check()
     keys = {c["metric"] for c in p["extra"]}
     window = True if "streak" in keys else 5 if "net5" in keys else False
-    history = history30.snapshots_db(db, mode, codes, days, cancel, window=window, as_of=clock)
+    history = disclosures.snapshots_db(db, mode, codes, days, cancel, window=window, as_of=clock)
     check()
     return clock[0], snapshots, current, codes, versions, history
 
@@ -121,12 +120,12 @@ def _batches(versions, days, clock, actions=()):
                 cuts.add(bisect_left(days, arrival))
     start = 0
     for end in sorted(cuts)[1:]:
-        yield days[start:end], bars32.as_of(versions, history30._cutoff(days[end - 1], clock))
+        yield days[start:end], bar_versions.as_of(versions, disclosures._cutoff(days[end - 1], clock))
         start = end
 
 
 def _locations(records, strategy, days):
-    series = formula26.prepare_series([r["bar"] for _, r in sorted(records.items()) if r["bar"]])
+    series = formulas.prepare_series([r["bar"] for _, r in sorted(records.items()) if r["bar"]])
     # 让工坊预先缓存递推量，逐日解释时不重复计算整段指标。
     series.signals(strategy, days[0], days[-1])
     return {
@@ -138,7 +137,7 @@ def _locations(records, strategy, days):
 
 
 def _explain(locations, day, strategy):
-    segment, i = locations.get(day, (formula26._Segment([]), -1))
+    segment, i = locations.get(day, (formulas._Segment([]), -1))
     first = day
     sides = {}
     for side in ("buy", "sell"):
@@ -153,10 +152,10 @@ def _explain(locations, day, strategy):
                 continue
             # 确定实际使用的预热起点。周、月周期从上一个完整周期结束后开始。
             frame = segment.frame(item["period"])
-            n = indicators26.required(item["metric"], item["days"]) + item["streak"] - 1
+            n = indicators.required(item["metric"], item["days"]) + item["streak"] - 1
             pos = frame.positions[i] + 1 - n
             start = 0
-            if pos > 0 and item["metric"] not in indicators26.RECURSIVE:
+            if pos > 0 and item["metric"] not in indicators.RECURSIVE:
                 start = bisect_left(frame.positions, pos - 1) + 1
             first = min(first, segment.bars[start]["date"])
     return dict(first=first, **sides)
@@ -326,7 +325,7 @@ def _stock(
     code, name, versions, history, days, clock, snapshots, current, p, check, actions=None, facts=None
 ):
     strategy = p["strategy"]
-    latest = bars32.as_of(versions, clock)
+    latest = bar_versions.as_of(versions, clock)
     actions = actions or {}
     baseline = _locations(latest, strategy, days)
     for batch, visible in _batches(versions, days, clock, actions):
@@ -343,21 +342,21 @@ def _stock(
         strict, comparison = raw, baseline
         effective = [a for a in actions.values() if a["ex"] <= batch[0]]
         if effective:
-            strict = _locations(rights33.project(visible, actions, batch[-1]), strategy, batch)
+            strict = _locations(corporate_actions.project(visible, actions, batch[-1]), strategy, batch)
             comparison = (
                 strict
                 if raw is baseline
-                else _locations(rights33.project(latest, actions, batch[-1]), strategy, batch)
+                else _locations(corporate_actions.project(latest, actions, batch[-1]), strategy, batch)
             )
         for day in batch:
             check()
             bar = visible.get(day, {}).get("bar")
             original = _explain(strict, day, strategy)
             revised = original if strict is comparison else _explain(comparison, day, strategy)
-            extra = [sim30._factor(item, history.get(day, {})) for item in p["extra"]]
+            extra = [joint_engine._factor(item, history.get(day, {})) for item in p["extra"]]
             display = (bar or {}).get("name") or name
             if facts is not None:
-                selected, condition = facts41.point(facts, day, clock, p["facts"])
+                selected, condition = security_status.point(facts, day, clock, p["facts"])
                 extra.append(condition)
                 if "name" in selected:
                     display = selected["name"]["value"]
@@ -375,7 +374,7 @@ def _stock(
                 extra,
             )
             if facts is not None:
-                row["statusComplete"] = all(k in selected for k in facts41.REQUIRED)
+                row["statusComplete"] = all(k in selected for k in security_status.REQUIRED)
                 row["statusBlocked"] = condition["passed"] is False
                 if row["statusBlocked"]:
                     row["reason"] = condition["reason"] + " · " + row["reason"]
@@ -402,7 +401,7 @@ def _daily(days, snapshots, index, clock):
     # 演示时钟精确到秒，日线版本精确到微秒。整秒相等时应包含该版。
     clock = datetime.fromisoformat(clock).isoformat(" ", timespec="microseconds")
     for day, records in index.items():
-        cutoff = history30._cutoff(day, clock)
+        cutoff = disclosures._cutoff(day, clock)
         r = next((r for r in reversed(records) if r["available"] <= cutoff), None)
         if r:
             evidence[day] = r
@@ -495,12 +494,12 @@ def _load_batches(db, p, codes, days, clock, cancel, check, versions, history, f
         facts.clear()
         for c in part:
             check()
-            versions[c] = bars32.versions(db, p["mode"], c, days[-1], start=start)
+            versions[c] = bar_versions.versions(db, p["mode"], c, days[-1], start=start)
             if p.get("facts", "off") != "off":
-                facts[c] = facts41.records(db, p["mode"], c, clock, execution=True)
+                facts[c] = security_status.records(db, p["mode"], c, clock, execution=True)
         if keys:
             history.update(
-                history30.snapshots_db(
+                disclosures.snapshots_db(
                     db, p["mode"], part, days, cancel, window=window, as_of=(clock, days[-1])
                 )
             )
@@ -515,16 +514,16 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
 
     check()
     p = params
-    before, days = signals16._calendar(p["start"], p["end"])
+    before, days = signals._calendar(p["start"], p["end"])
     if len(days) != p["dayCount"] or days[0] != p["start"] or days[-1] != p["end"]:
         raise ValueError("交易日历已改变，请重新选择回测区间")
     uri = Path(path).resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=8)) as db, signals16._snapshot(db):
+    with closing(database.connect(uri, uri=True, timeout=8)) as db, signals._snapshot(db):
         clock, snapshots, current, codes, versions, history = _inputs(
             db, p, before, days, cancel, progress, check
         )
         policy = p.get("rights", "off")
-        actions, skipped = rights33.schedule(
+        actions, skipped = corporate_actions.schedule(
             db, p["mode"], codes, _start(p["strategy"], days[0]), days[-1], clock, policy
         )
         method = p.get("facts", "off")
@@ -533,7 +532,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
             progress("核对证券沿革披露时间和采集版本")
             for code in codes:
                 check()
-                facts[code] = facts41.records(db, p["mode"], code, clock, execution=True)
+                facts[code] = security_status.records(db, p["mode"], code, clock, execution=True)
         # Freeze members and rights once. Version reads below apply the captured
         # cutoff and must not hold a read lock during expensive signal evaluation.
         db.rollback()
@@ -570,8 +569,8 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
                     day = row["day"]
                     if code in facts:
                         cutoff = min(clock, day + " 09:25:00")
-                        opening = facts41.active(facts[code], day, cutoff, method)
-                        eligible, why = facts41.restriction(opening, method)
+                        opening = security_status.active(facts[code], day, cutoff, method)
+                        eligible, why = security_status.restriction(opening, method)
                         if not eligible:
                             unavailable[code, day] = why
                             row["details"] += "\n当日开盘限制 · 09:25 · " + why
@@ -604,8 +603,8 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
     book = dict(
         p, holdingDays=len(days) + 1, takeProfit=strategy["takeProfit"], stopLoss=strategy["stopLoss"]
     )
-    settlement = rights33.Settlement(actions) if policy != "off" else None
-    run = portfolio16.run(
+    settlement = corporate_actions.Settlement(actions) if policy != "off" else None
+    run = daily_portfolio.run(
         dict(days=days, bars=bars, rights=settlement, unavailable=unavailable),
         buys,
         book,
@@ -615,7 +614,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
     summary = _summary(days, list(daily.values()), codes, clock, p["mode"])
     if method != "off":
         summary["facts"] = dict(
-            mode=facts41.MODES[method],
+            mode=security_status.MODES[method],
             complete=complete,
             blocked=blocked,
             openings=len(unavailable),
@@ -627,7 +626,7 @@ def compute(path, params, cancel=None, progress=lambda msg: None, *, collector=N
                 "部分上市、ST 或交易状态无可用证据。三项齐全模式跳过缺项，其余口径仅排除已知限制。"
             )
     if settlement:
-        raw = portfolio16.run(
+        raw = daily_portfolio.run(
             dict(days=days, bars=bars, unavailable=unavailable),
             raw_buys,
             book,

@@ -13,9 +13,8 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
-from radar.base import database as sqlite3
-from radar.base import host as host45
-from radar.base import schema
+from radar.base import database as base_database
+from radar.base import host, schema
 from radar.base.host import owned as _owned
 from radar.base.host import publish as _publish
 from radar.base.launch_paths import APP_ROOT
@@ -103,10 +102,10 @@ def _managed_entry(path):
 def autostart_enabled():
     """Only report entries that this application can manage. Never create a directory here."""
     try:
-        if host45.WINDOWS:
-            from radar.base import windows as win45
+        if host.WINDOWS:
+            from radar.base import windows
 
-            return win45.autostart()
+            return windows.autostart()
         return bool(_managed_entry(_desktop_path()))
     except (ValueError, OSError):
         return False
@@ -116,10 +115,10 @@ def set_autostart(enabled, *, home=None):
     """Call only after an explicit choice in settings. The entry is per OS user."""
     if type(enabled) is not bool:
         raise ValueError("请选择是否登录启动")
-    if host45.WINDOWS:
-        from radar.base import windows as win45
+    if host.WINDOWS:
+        from radar.base import windows
 
-        return win45.autostart(enabled, home)
+        return windows.autostart(enabled, home)
     entry = _desktop_entry(home) if enabled else None
     try:
         path = _desktop_path(create=enabled)
@@ -168,7 +167,7 @@ def _describe(path, mode):
         header = file.read(72)
     page_size = int.from_bytes(header[16:18], "big")
     page_count = int.from_bytes(header[28:32], "big")
-    if sqlite3.active():
+    if base_database.active():
         if (
             size < 4096
             or size % 4096
@@ -177,10 +176,10 @@ def _describe(path, mode):
         ):
             raise ValueError("加密备份格式不匹配")
         try:
-            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            with closing(base_database.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 if db.execute("PRAGMA application_id").fetchone()[0] != _MODE_IDS[mode]:
                     raise ValueError("加密备份的行情库不匹配")
-        except sqlite3.Error:
+        except base_database.Error:
             raise ValueError("加密备份校验失败") from None
         return dict(
             name=path.name,
@@ -240,7 +239,7 @@ def _transfer(source, target):
         if status in (5, 6):  # SQLITE_BUSY, SQLITE_LOCKED
             blocked = blocked or time.monotonic()
             if time.monotonic() - blocked >= _BUSY_TIMEOUT:
-                raise sqlite3.OperationalError("数据库正忙，请稍后重试")
+                raise base_database.OperationalError("数据库正忙，请稍后重试")
         else:
             blocked = None
 
@@ -259,8 +258,8 @@ def _check_paths(database):
 def _snapshot(database, temp, mode, *, mark=True, safety=False):
     _check_paths(database)
     with (
-        closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.25)) as src,
-        closing(sqlite3.connect(temp)) as dst,
+        closing(base_database.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.25)) as src,
+        closing(base_database.connect(temp)) as dst,
     ):
         version = schema.active_version(src)
         _transfer(src, dst)
@@ -272,7 +271,7 @@ def _snapshot(database, temp, mode, *, mark=True, safety=False):
             dst.execute(f"PRAGMA application_id={_MODE_IDS[mode]}")
     if safety:
         # Read the final file with the current driver and key, just like restore.
-        with closing(sqlite3.connect(temp.as_uri() + "?mode=ro", uri=True)) as check:
+        with closing(base_database.connect(temp.as_uri() + "?mode=ro", uri=True)) as check:
             check.execute("PRAGMA trusted_schema=OFF")
             if _validate(check, mode, restoring=True) != version:
                 raise ValueError("安全副本版本不匹配")
@@ -376,12 +375,12 @@ def restore_archive(home, mode, extract, *, prepare=None):
 
 
 def _restore(database, mode, prepare, *, name=None, extract=None):
-    with host45.pause_writers(database.parent, mode), _LOCK:
+    with host.pause_writers(database.parent, mode), _LOCK:
         try:
             _check_paths(database)
         except FileNotFoundError:
             raise ValueError("找不到目标行情库，请先在桌面打开备份对应的资料库") from None
-        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as current:
+        with closing(base_database.connect(database.as_uri() + "?mode=ro", uri=True)) as current:
             schema.active_version(current)
         folder = _folder(database, mode, create=extract is not None)
         if extract is not None:
@@ -395,7 +394,7 @@ def _restore(database, mode, prepare, *, name=None, extract=None):
             with temp.open("wb") as output:
                 if not _matches(path, output):
                     raise ValueError("备份内容或文件名已改变，请选择其他备份")
-            with closing(sqlite3.connect(temp)) as src:
+            with closing(base_database.connect(temp)) as src:
                 src.execute("PRAGMA trusted_schema=OFF")
                 version = _validate(src, mode, restoring=True)
                 src.execute("PRAGMA application_id=0")
@@ -404,13 +403,13 @@ def _restore(database, mode, prepare, *, name=None, extract=None):
             if version != schema.VERSION and prepare is not None:
                 prepare(temp.parent, mode)
                 version = schema.VERSION
-            with closing(sqlite3.connect(temp.as_uri() + "?mode=ro", uri=True)) as src:
+            with closing(base_database.connect(temp.as_uri() + "?mode=ro", uri=True)) as src:
                 if schema.active_version(src) != version:
                     raise ValueError("备份升级未完成")
                 safety = _save(database, mode, folder, "safety", _clock())
                 with (
                     closing(
-                        sqlite3.connect(database.as_uri() + "?mode=rw", uri=True, timeout=0.25)
+                        base_database.connect(database.as_uri() + "?mode=rw", uri=True, timeout=0.25)
                     ) as dst,
                     ExitStack() as undo,
                 ):

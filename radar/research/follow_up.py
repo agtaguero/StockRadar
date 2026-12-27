@@ -5,17 +5,16 @@ from datetime import date
 from statistics import fmean, median
 
 from radar.base import sessions as trading
-from radar.market import close_series as observations50
-from radar.market import inputs as research50
+from radar.market import close_series, inputs
 from radar.market.snapshots import INDEX, check
-from radar.research import selection as recommend50
+from radar.research import selection
 
 WINDOW = 60
 
 
 def duration(x):
     n = x.get("n")
-    if type(n) is not int or n not in observations50.DURATIONS:
+    if type(n) is not int or n not in close_series.DURATIONS:
         raise ValueError("请选择一个有效的观察期")
     return n
 
@@ -44,7 +43,7 @@ def _pending(db, days, n):
             count += 1
             if not first:
                 first = d
-    future = observations50._sessions(first) if first else []
+    future = close_series._sessions(first) if first else []
     return dict(n=count, start=first, end=future[n - 1] if len(future) >= n else "")
 
 
@@ -76,7 +75,7 @@ def _as_published(db, day, following):
 
 def _end(batch, c, p, days):
     start, end = days[0], days[-1]
-    return observations50._changes(
+    return close_series._changes(
         batch[c], days[1:], start, p, end, False, index=c == INDEX, final_only=True
     )[end]
 
@@ -102,11 +101,11 @@ def _dated(db, days, token):
         result["status"] = "无有效收盘"
         return result
     idx = next((r for r in published["market"]["indexes"] if r["code"] == INDEX), {})
-    batch = observations50.tapes(db, published, end)
+    batch = close_series.tapes(db, published, end)
     bench = _end(batch, INDEX, idx.get("price"), days)
     result.update(benchmark=bench["change"], benchmarkIssue=bench["issue"])
     values = {}
-    for kind in recommend50.METHODS:
+    for kind in selection.METHODS:
         check(token)
         names = published["groups"].get(kind, {}).get("picks", [])
         record = dict(codes=[p["code"] for p in names], change=None, excess=None, issue="", valid=0)
@@ -184,7 +183,7 @@ def analyze(db, n, token):
         rows.append(_dated(db, days[i : i + n + 1], token))
     if revision(db) != before:
         raise ValueError("复盘数据刚刚发生变化，请重新统计")
-    groups = {k: _summary(rows, k) for k in recommend50.METHODS}
+    groups = {k: _summary(rows, k) for k in selection.METHODS}
     for r in rows:
         if r["benchmark"] is not None:
             r["benchmark"] = round(r["benchmark"], 2)
@@ -205,5 +204,5 @@ def analyze(db, n, token):
 
 
 def calculate(path, n, token):
-    with research50.read(path) as db:
+    with inputs.read(path) as db:
         return analyze(db, n, token)

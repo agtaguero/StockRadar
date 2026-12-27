@@ -13,11 +13,8 @@ from pathlib import Path
 from threading import Event
 
 from radar.base import sessions as trading
-from radar.market import corporate_actions as rights33
-from radar.market import execution as execution16
-from radar.market import snapshots as market50
-from radar.research import price_tape as tape64
-from radar.research import study_results as evidence64
+from radar.market import corporate_actions, execution, snapshots
+from radar.research import price_tape, study_results
 
 DIGESTS = {
     "daily": "2cb5bdafc18f7c690e1fdb1bcfcf4d342a6dbc73d5c42df64dd21e2ad5f4a363",
@@ -49,7 +46,7 @@ def sessions(*, extended):
 
 
 def supported(codes):
-    return sorted(code for code in codes if market50.stock(code))
+    return sorted(code for code in codes if snapshots.stock(code))
 
 
 def unique_rows(rows):
@@ -122,7 +119,7 @@ def source(folder, *, extended=False):
 def sample(con, *, extended=False):
     q = con.execute
     days, start = sessions(extended=extended)
-    book = tape64.Book(days)
+    book = price_tape.Book(days)
     offset = {d: i for i, d in enumerate(days)}
     book.start = start
     if extended:
@@ -141,10 +138,10 @@ def sample(con, *, extended=False):
     rows = batches(q("SELECT * FROM featured ORDER BY 1,2"))
     audit = read_bars(rows, book, offset, extended=extended)
     read_rights(book, q, offset, audit)
-    data = dict(codes=len(book.stocks), days=len(days), calibration=tape64.CALIBRATION, audit=audit)
+    data = dict(codes=len(book.stocks), days=len(days), calibration=price_tape.CALIBRATION, audit=audit)
     if extended:
         counts = [
-            sum(x.state[i] == tape64.PRICE for x in book.stocks.values())
+            sum(x.state[i] == price_tape.PRICE for x in book.stocks.values())
             for i in range(start, len(days))
         ]
         data.update(
@@ -182,10 +179,10 @@ def read_bars(rows, book, offset, *, extended):
         elif day < "2023-01-01":
             calibration.append(row)
         else:
-            audit["threshold"] += int((amount >= 1e8) != (tape64.estimate(row) >= 1e8))
+            audit["threshold"] += int((amount >= 1e8) != (price_tape.estimate(row) >= 1e8))
         line.put(offset[day], row)
     if not extended:
-        assert dict(tape64.calibrate(calibration), through="2022-12-31") == tape64.CALIBRATION
+        assert dict(price_tape.calibrate(calibration), through="2022-12-31") == price_tape.CALIBRATION
     return audit
 
 
@@ -212,7 +209,7 @@ def read_rights(book, q, offset, audit):
                 suspect.add(i)
                 continue
             event = dict(code=c, ex=str(d), cash=cash, bonus=0, transfer=0, listed="")
-            if abs(rights33.reference(line.close[i - 1], event) - line.close[i - 1] * factor) > 0.010001:
+            if abs(corporate_actions.reference(line.close[i - 1], event) - line.close[i - 1] * factor) > 0.010001:
                 suspect.add(i)
                 continue
             events[i] = event
@@ -226,7 +223,7 @@ def evaluate(book, estimated, *, extended=False, verify=False):
         for line in book.stocks.values():
             for i in range(book.start, len(book.days)):
                 line.amount[i] = 0
-    result = evidence64.evaluate(book, execution16.DEFAULT_COSTS, Event(), lambda _: None)
+    result = study_results.evaluate(book, execution.DEFAULT_COSTS, Event(), lambda _: None)
     if verify:
         from tests.integration.verify_summary64 import verify as check_summary
 

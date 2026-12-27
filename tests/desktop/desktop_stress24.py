@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -110,7 +110,7 @@ if __name__ == "__main__":
         db = win.bridge.core.db.connection
 
         def paper(op, **x):
-            return paper16.request(db, "demo", op, x, today="2025-12-17")
+            return daily_account.request(db, "demo", op, x, today="2025-12-17")
 
         paper("openPaper16", name="练习 <img src=x>", start="2025-12-11", capital=100000)
         paper("orderPaper16", account=1, code="000001", qty=100, side="buy")

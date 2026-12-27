@@ -7,16 +7,13 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import market_inputs as scout50
+from radar.ai import cloud_engine, decision_inputs, market_inputs
 from radar.base import timing
 from radar.base.data_access import ReadAccess
-from radar.market import announcements as notice50
+from radar.market import announcements, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.snapshots import dump, stamp
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 from tests.unit.test_cloud50 import FIRST, PRIVATE, SECRET, at, quote
 
 REF = "AN202612111832628858"
@@ -42,7 +39,7 @@ class News(unittest.TestCase):
         self.news = dict(code=FIRST, rows=[item(self.t)], time=stamp(self.t))
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        market50.setup(self.db)
+        snapshots.setup(self.db)
         self.core = SimpleNamespace(
             mode="live", db=SimpleNamespace(connection=self.db, read=ReadAccess(self.db).read)
         )
@@ -52,7 +49,7 @@ class News(unittest.TestCase):
 
     def test_only_public_matched_known_references_have_links(self):
         t = self.t
-        self.assertEqual(notice50.display(self.news, FIRST, t)["rows"][0]["ref"], REF)
+        self.assertEqual(announcements.display(self.news, FIRST, t)["rows"][0]["ref"], REF)
         for c in (
             item(t + timedelta(seconds=1)),
             item(t, code="600555"),
@@ -61,15 +58,15 @@ class News(unittest.TestCase):
             item(t, title=None),
             None,
         ):
-            self.assertEqual(notice50.reference(FIRST, c, t), "")
+            self.assertEqual(announcements.reference(FIRST, c, t), "")
         with self.assertRaises(ValueError):
-            notice50.link(self.core, FIRST, REF, "pdf")
-        dossier50.save(self.core, FIRST, "news", self.news)
+            announcements.link(self.core, FIRST, REF, "pdf")
+        company_profile.save(self.core, FIRST, "news", self.news)
         self.assertEqual(
-            notice50.link(self.core, FIRST, REF, "pdf"), "https://pdf.dfcfw.com/pdf/H2_" + REF + "_1.pdf"
+            announcements.link(self.core, FIRST, REF, "pdf"), "https://pdf.dfcfw.com/pdf/H2_" + REF + "_1.pdf"
         )
         self.assertEqual(
-            notice50.link(self.core, FIRST, REF, "detail"),
+            announcements.link(self.core, FIRST, REF, "detail"),
             f"https://data.eastmoney.com/notices/detail/{FIRST}/{REF}.html",
         )
         for c, ref, doc in [
@@ -80,10 +77,10 @@ class News(unittest.TestCase):
             (FIRST, ["bad"], "detail"),
         ]:
             with self.assertRaises(ValueError):
-                notice50.link(self.core, c, ref, doc)
+                announcements.link(self.core, c, ref, doc)
         self.core.mode = "demo"
         with self.assertRaises(ValueError):
-            notice50.link(self.core, FIRST, REF, "pdf")
+            announcements.link(self.core, FIRST, REF, "pdf")
 
     def test_measures_recent_unique_titles_without_sending_raw_text(self):
         t = self.t
@@ -96,15 +93,15 @@ class News(unittest.TestCase):
                 item(t, ref=REF + "4", code="600519"),
             ]
         )
-        tally = notice50.summarize(self.news, FIRST, t)
+        tally = announcements.summarize(self.news, FIRST, t)
         self.assertEqual(tally, dict(noticeAt=stamp(t), notices7=2, caution7=1, earnings7=1))
-        self.assertFalse(notice50.summarize(self.news, FIRST, t + timedelta(hours=5)))
-        self.assertFalse(notice50.summarize(self.news, FIRST, t - timedelta(minutes=1)))
-        self.assertFalse(notice50.summarize(dict(self.news, rows=[]), FIRST, t))
-        s = paper50.new({}, {}, t)
+        self.assertFalse(announcements.summarize(self.news, FIRST, t + timedelta(hours=5)))
+        self.assertFalse(announcements.summarize(self.news, FIRST, t - timedelta(minutes=1)))
+        self.assertFalse(announcements.summarize(dict(self.news, rows=[]), FIRST, t))
+        s = cloud_engine.new({}, {}, t)
 
         def message(extra):
-            return pilot50.decision_message(s, {FIRST: quote(t)}, t, {FIRST: extra})
+            return decision_inputs.decision_message(s, {FIRST: quote(t)}, t, {FIRST: extra})
 
         full = message(dict(tally, title=PRIVATE, kind=SECRET, news=self.news))
         self.assertIn("notices7", full["rows"][0])
@@ -126,20 +123,20 @@ class News(unittest.TestCase):
         def post(k, v):
             events.append((k, v))
 
-        with patch.object(dossier50, "announcements", return_value=self.news):
-            self.assertTrue(scout50.notices([FIRST], Event(), post))
+        with patch.object(company_profile, "announcements", return_value=self.news):
+            self.assertTrue(market_inputs.notices([FIRST], Event(), post))
         self.assertEqual([k for k, v in events], ["feature", "notice"])
         self.assertNotIn(PRIVATE, dump(events[0]))
         self.assertEqual(events[1][1][1], self.news)
-        with patch.object(dossier50, "announcements", side_effect=feeds.FeedError("network")) as fn:
+        with patch.object(company_profile, "announcements", side_effect=feeds.FeedError("network")) as fn:
             token = SimpleNamespace(is_set=lambda: False, wait=lambda seconds: False)
-            self.assertFalse(scout50.notices([FIRST] * 5, token, post))
+            self.assertFalse(market_inputs.notices([FIRST] * 5, token, post))
             self.assertEqual(fn.call_count, 3)
         self.assertEqual(len(events), 2)
         token = Event()
         token.set()
-        with patch.object(dossier50, "announcements") as fn:
-            scout50.notices([FIRST], token, post)
+        with patch.object(company_profile, "announcements") as fn:
+            market_inputs.notices([FIRST], token, post)
             fn.assert_not_called()
 
     def test_history_atomic_merge_newer_notice_and_no_mix_after_disagreement(self):
@@ -155,7 +152,7 @@ class News(unittest.TestCase):
             caution7=1,
             earnings7=0,
         )
-        scout50.merge_features(
+        market_inputs.merge_features(
             row,
             dict(
                 seriesDay="2026-12-11",
@@ -169,21 +166,21 @@ class News(unittest.TestCase):
         self.assertEqual(row["depth"], 61)
         self.assertEqual(row["notices7"], 2)
         self.assertNotIn(PRIVATE, str(row))
-        scout50.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=9.8, depth=60, pct20=4))
+        market_inputs.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=9.8, depth=60, pct20=4))
         self.assertNotIn("pct20", row)
         self.assertNotIn("seriesClose", row)
-        scout50.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=10.0, depth=61, pct20=5))
+        market_inputs.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=10.0, depth=61, pct20=5))
         self.assertNotIn("pct20", row)
-        scout50.merge_features(row, dict(seriesDay="2026-12-14", seriesClose=10.2, depth=4))
+        market_inputs.merge_features(row, dict(seriesDay="2026-12-14", seriesClose=10.2, depth=4))
         self.assertEqual(row["seriesClose"], 10.2)
         self.assertNotIn("pct5", row)
         self.assertEqual(row["roe"], 12)
 
     def test_slow_section_cannot_replace_newer_public_notice(self):
-        dossier50.save(self.core, FIRST, "news", self.news)
+        company_profile.save(self.core, FIRST, "news", self.news)
         old = dict(
             self.news, time=stamp(self.t - timedelta(hours=2)), rows=[item(self.t, ref=REF + "0")]
         )
-        dossier50.save(self.core, FIRST, "news", old)
-        saved = market50.stored(self.db, "news:" + FIRST)
+        company_profile.save(self.core, FIRST, "news", old)
+        saved = snapshots.stored(self.db, "news:" + FIRST)
         self.assertEqual(saved, self.news)

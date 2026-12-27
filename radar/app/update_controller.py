@@ -11,14 +11,13 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 
-from radar.app import diagnostics as safety41
+from radar.app import diagnostics
 from radar.app import releases as update
-from radar.base import channels as channels34
-from radar.base import host as host45
+from radar.base import channels, host
 
 
 def settings(path):
-    raw = channels34.read(path, strict=True)
+    raw = channels.read(path, strict=True)
     values = {
         k: raw.get(k, default)
         for k, default in (
@@ -47,7 +46,7 @@ class Updater(QObject):
         super().__init__(win)
         self.win = win
         self.home = Path(home)
-        self.windows = host45.WINDOWS
+        self.windows = host.WINDOWS
         self.preferred = int(update.portable(self.windows))
         self.file = self.home / update.PREFS
         self.doc = None
@@ -76,7 +75,7 @@ class Updater(QObject):
                 self.prefs.update(manifest="", checked=0)
         installed = os.environ.pop("STOCKRADAR_UPDATED_TO", "")
         self.just_installed = bool(
-            not self.windows and self.doc and self.doc["version"] == installed == safety41.VERSION
+            not self.windows and self.doc and self.doc["version"] == installed == diagnostics.VERSION
         )
         self.poll = QTimer(self)
         self.poll.setInterval(125)
@@ -101,11 +100,11 @@ class Updater(QObject):
         stamp = self.prefs["checked"]
         direct = False
         if self.phase == "ready" and self.index == 0 and not self.windows:
-            from radar.app import deb_install as deb603
+            from radar.app import deb_install
 
-            direct = deb603.supported()
+            direct = deb_install.supported()
         return dict(
-            current=safety41.VERSION,
+            current=diagnostics.VERSION,
             version=version,
             windows=self.windows,
             direct=direct,
@@ -140,7 +139,7 @@ class Updater(QObject):
     def save(self, **changes):
         values = self.prefs | changes
         try:
-            channels34.write(self.file, values)
+            channels.write(self.file, values)
         except (OSError, ValueError):
             raise ValueError("无法保存更新设置，请检查个人资料目录和可用空间") from None
         self.prefs = values

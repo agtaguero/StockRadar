@@ -5,13 +5,14 @@ import json
 import unittest
 from datetime import timedelta
 
-from radar.market import fundamentals as finance28
-from radar.market import snapshots as market50
-from radar.research import close_review as daily50
-from radar.research import company_profile as dossier50
-from radar.research import selection as recommend50
-from radar.research import selection_evidence as evidence58
-from radar.research import selection_history as shortlist58
+from radar.market import fundamentals, snapshots
+from radar.research import (
+    close_review,
+    company_profile,
+    selection,
+    selection_evidence,
+    selection_history,
+)
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, flow, quote, report, snapshot
 
@@ -31,7 +32,7 @@ def brief(**changes):
         news={},
     )
     fields.update(changes)
-    return evidence58.summary(**fields)
+    return selection_evidence.summary(**fields)
 
 
 class Evidence(unittest.TestCase):
@@ -89,16 +90,16 @@ class Evidence(unittest.TestCase):
 
     def test_decisions_have_one_origin_and_keep_score_ties(self):
         universe = {str(600000 + j): quote(str(600000 + j)) for j in range(8)}
-        trace = {k: {} for k in recommend50.METHODS}
-        result = recommend50.select(universe, {}, {}, {}, trace=trace)
-        self.assertEqual(result, recommend50.select(universe, {}, {}, {}))
+        trace = {k: {} for k in selection.METHODS}
+        result = selection.select(universe, {}, {}, {}, trace=trace)
+        self.assertEqual(result, selection.select(universe, {}, {}, {}))
         self.assertEqual([r["code"] for r in result["short"]["picks"]], list(universe)[:5])
         self.assertEqual(trace["short"]["600005"][0], "reserve")
         self.assertEqual(trace["short"]["600005"][3], 6)
         self.assertEqual(trace["long"]["600000"][0], "missing")
         self.assertIn("21 根", trace["swing"]["600000"][1])
         eligible = {S: quote(price=9.9)}
-        recommend50.select(eligible, {}, {S: dict(report=report(cashflow=0))}, {}, trace=trace)
+        selection.select(eligible, {}, {S: dict(report=report(cashflow=0))}, {}, trace=trace)
         self.assertIn("涨幅", trace["short"][S][1])
         self.assertIn("经营现金流", trace["long"][S][1])
         self.assertEqual(trace["long"][S][0], "rule")
@@ -112,7 +113,7 @@ class Editions(unittest.TestCase):
 
     def save(self, frame):
         r, got, extra = self.calculate(frame)
-        return daily50.record(self.db, r, got, trail=extra["trail"])[0]
+        return close_review.record(self.db, r, got, trail=extra["trail"])[0]
 
     def page(self, **kwargs):
         args = {"day": DATE, "revision": 1, "kind": "short"}
@@ -140,13 +141,13 @@ class Editions(unittest.TestCase):
         self.assertEqual(new["revision"], 2)
         self.assertEqual(self.page(term="600000")["items"][0]["stage"], "picked")
         self.assertEqual(self.page(term="600000", revision=2)["items"][0]["reason"], "黑名单")
-        changes = daily50.page(self.db)["report"]["changes58"]
+        changes = close_review.page(self.db)["report"]["changes58"]
         self.assertEqual(changes["groups"]["short"]["left"][0]["code"], "600000")
         self.assertEqual(changes["groups"]["short"]["kept"], 4)
         self.assertIn("eligible", changes["changed"])
         self.assertNotIn("私人备注", str(new))
         self.assertNotIn("私人备注", str(self.page()))
-        self.assertFalse(daily50.page(self.db, dict(day=DATE, revision=1))["report"]["changes58"])
+        self.assertFalse(close_review.page(self.db, dict(day=DATE, revision=1))["report"]["changes58"])
 
     def test_first_close_conflict_remains_searchable(self):
         self.seed()
@@ -172,7 +173,7 @@ class Editions(unittest.TestCase):
             page = self.page(kind=kind)
             self.assertEqual(page["total"], 5200)
             self.assertEqual(len(page["items"]), 15)
-            self.assertLess(len(market50.dump(page).encode()), 10000)
+            self.assertLess(len(snapshots.dump(page).encode()), 10000)
         self.assertEqual(self.page(term=S)["items"][0]["stage"], "unpriced")
 
     def test_gaps_scope_staleness_and_tamper(self):
@@ -207,15 +208,15 @@ class Editions(unittest.TestCase):
         original = self.page(kind="long", term=S)
         self.assertEqual(original["items"][0]["stage"], "picked")
         self.now += timedelta(minutes=1)
-        finance28._save(self.db, [report(cashflow=-3e8, observed=DATE + " 15:05:50")])
+        fundamentals._save(self.db, [report(cashflow=-3e8, observed=DATE + " 15:05:50")])
         new, got, extra = self.calculate(snapshot(quote()))
         bad = copy.deepcopy(extra["trail"])
         bad["swing"] = ("wrong", bad["swing"][1])
         with self.assertRaisesRegex(ValueError, "不一致"):
-            daily50.record(self.db, new, got, trail=bad)
+            close_review.record(self.db, new, got, trail=bad)
         self.assertEqual(self.db.execute("SELECT count(*) FROM closes50").fetchone()[0], 1)
         self.assertEqual(self.db.execute("SELECT count(*) FROM shortlist58").fetchone()[0], 3)
-        current = daily50.record(self.db, new, got, trail=extra["trail"])[0]
+        current = close_review.record(self.db, new, got, trail=extra["trail"])[0]
         self.assertEqual(current["revision"], 2)
         self.assertEqual(self.page(kind="long", term=S), original)
         self.assertIn("没有转正", str(self.page(kind="long", revision=2, term=S)))
@@ -225,17 +226,17 @@ class Editions(unittest.TestCase):
         m = dict(
             code=S, observed=DATE + " 14:00:00", business="制造", full="示例公司", source="历史来源"
         )
-        market50.save(self.db, "company:" + S, m)
+        snapshots.save(self.db, "company:" + S, m)
         self.db.commit()
         saved = self.save(snapshot(quote()))
         proof = saved["groups"]["short"]["picks"][0]["evidence58"]
         self.assertIn("制造", str(proof))
         self.assertIn("历史来源", str(proof))
         self.assertIn("行情参考值", str(proof))
-        market50.save(self.db, "company:" + S, dict(m, business="研发"))
+        snapshots.save(self.db, "company:" + S, dict(m, business="研发"))
         self.db.commit()
-        self.assertIn("研发", str(dossier50.page(self.core, S, quote(), {})["evidence58"]))
-        old = daily50.page(self.db)["report"]["groups"]["short"]["picks"][0]["evidence58"]
+        self.assertIn("研发", str(company_profile.page(self.core, S, quote(), {})["evidence58"]))
+        old = close_review.page(self.db)["report"]["groups"]["short"]["picks"][0]["evidence58"]
         self.assertEqual(proof, old)
         self.assertNotIn("私人备注", json.dumps(proof, ensure_ascii=False))
         self.assertNotIn("私人备注", str(self.page()))
@@ -246,9 +247,9 @@ class Editions(unittest.TestCase):
         with self.db:
             self.db.execute(
                 "UPDATE finance28 SET data=?,notice=? WHERE code=? AND kind='report'",
-                (market50.dump(raw), DATE, S),
+                (snapshots.dump(raw), DATE, S),
             )
-        d = dossier50.page(self.core, S, quote(), {})
+        d = company_profile.page(self.core, S, quote(), {})
         self.assertFalse(d["finance"]["latest"]["report"])
         self.assertEqual(d["evidence58"]["items"][1]["status"], "缺项")
 
@@ -256,10 +257,10 @@ class Editions(unittest.TestCase):
         self.seed()
         first, got, _ = self.calculate(snapshot(quote()))
         first["groups"]["short"].pop("audit")
-        daily50.record(self.db, first, got)
-        self.assertEqual(daily50.page(self.db)["report"]["revision"], 1)
+        close_review.record(self.db, first, got)
+        self.assertEqual(close_review.page(self.db)["report"]["revision"], 1)
         with self.assertRaisesRegex(ValueError, "没有逐股"):
             self.page()
-        digest, blob = shortlist58._pack([["ok"]])
+        digest, blob = selection_history._pack([["ok"]])
         with self.assertRaisesRegex(ValueError, "不完整"):
-            shortlist58._decode(digest, blob + b"extra")
+            selection_history._decode(digest, blob + b"extra")

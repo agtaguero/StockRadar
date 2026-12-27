@@ -9,9 +9,9 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 from radar.base import price_rules, timing
-from radar.market import snapshots as market50
+from radar.market import snapshots
 from radar.market.inputs import obj
 from radar.market.snapshots import check, dump
 from radar.research import screen_inputs
@@ -59,7 +59,7 @@ def _batches(db, key, end, scan):
         (key, end),
     ).fetchone()
     if not row or not (
-        scan["listed"] >= market50.MIN_LIST
+        scan["listed"] >= snapshots.MIN_LIST
         and scan["listed"] * 0.8 <= scan["seen"] == scan["valid"] <= scan["listed"]
         and 1 <= scan["index"] == scan["parts"] <= screen_inputs.MAX_RESEARCH
         and scan["observed"] <= scan["completed"]
@@ -123,9 +123,9 @@ def _closes(db, day, quotes, token, clock):
     for i, (c, q) in enumerate(quotes.items()):
         if not i % 100:
             check(token)
-        if not market50.stock(c):
+        if not snapshots.stock(c):
             continue
-        issue = session47._check(q, t, False, "close")
+        issue = five_sessions._check(q, t, False, "close")
         if not issue and (
             q["code"] != c
             or q.get("priceConflict")
@@ -161,11 +161,11 @@ def _score(db, key, end, scan, confirmed, conflicts, token):
             tick = scan["day"] + " " + clock
             when = datetime.fromisoformat(tick)
             if (
-                not market50.stock(c)
+                not snapshots.stock(c)
                 or c in seen
                 or not price_rules.price_fen(price)
                 or not 0 <= (observed - when).total_seconds() <= screen_inputs.STALE_SECONDS
-                or session47.window(when) != "live"
+                or five_sessions.window(when) != "live"
                 or not isinstance(name, str)
             ):
                 raise ValueError

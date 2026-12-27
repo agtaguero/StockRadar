@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 
 from radar.base import sessions as trading
-from radar.research import price_tape as tape64
+from radar.research import price_tape
 from tests.integration import history_sample64 as history
 
 
@@ -26,7 +26,7 @@ class Replication(unittest.TestCase):
     def test_all_supported_codes_and_two_fixed_board_choices(self):
         values = ["688001", "600519", "300001", "000001", "002001", "920001", "430001", "sh000300"]
         self.assertEqual(history.supported(values), sorted(values[:5]))
-        book = tape64.Book([])
+        book = price_tape.Book([])
         self.assertEqual(history.EXTENDED_BOARDS, (dict(tech=True, growth=True), book.cfg))
 
     def test_sorted_input_is_unique_and_does_not_fill_gaps(self):
@@ -43,9 +43,9 @@ class Replication(unittest.TestCase):
         for k, (volume, amount, st) in enumerate(
             ((0, 1e8, 0), (1e7, None, 0), (1e7, 1e8, None), (1e7, 1e8, 0))
         ):
-            book = tape64.Book(list(index))
+            book = price_tape.Book(list(index))
             rows = [("600000", day, 10, 11, 9, 10, volume, amount, st)]
             audit = history.read_bars(rows, book, index, extended=True)
-            expected = tape64.PRICE if k == 3 else tape64.MISSING
+            expected = price_tape.PRICE if k == 3 else price_tape.MISSING
             self.assertEqual(book.stocks["600000"].state[0], expected)
             self.assertEqual(audit["empty"], int(k < 3))

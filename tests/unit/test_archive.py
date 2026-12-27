@@ -11,7 +11,7 @@ from radar.app.core import Core
 from radar.base.data_access import ReadAccess
 from radar.market import demo
 from radar.strategy import classic as strategy
-from radar.strategy import classic_archive as archive
+from radar.strategy import classic_archive
 from radar.strategy.classic import candidates
 
 DAY = demo.AS_OF[:10]
@@ -32,7 +32,7 @@ class ArchiveTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         self.db.execute("PRAGMA foreign_keys=ON")
-        archive.setup(self.db)
+        classic_archive.setup(self.db)
         self.quotes = deepcopy(self.samples)
         self.universe = dict.fromkeys(self.quotes, "scored")
         self.universe.update(
@@ -61,7 +61,7 @@ class ArchiveTests(unittest.TestCase):
         )
 
     def freeze(self):
-        return archive.freeze(
+        return classic_archive.freeze(
             self.db,
             self.report,
             self.summary,
@@ -72,7 +72,7 @@ class ArchiveTests(unittest.TestCase):
         )
 
     def query(self, **options):
-        return ReadAccess(self.db).read(archive.query, options)
+        return ReadAccess(self.db).read(classic_archive.query, options)
 
     def test_freezes_every_signal_rule_and_universe_member(self):
         self.assertFalse(self.query()["dates"])
@@ -162,7 +162,7 @@ class ArchiveTests(unittest.TestCase):
     def test_legacy_report_is_picks_only_even_after_rescan(self):
         with self.db:
             self.db.execute("INSERT INTO reports VALUES (?,?)", (DAY, json.dumps(self.report)))
-        archive.setup(self.db)
+        classic_archive.setup(self.db)
         self.assertFalse(self.freeze())
         result = self.query()
         self.assertTrue(result["day"]["legacy"])
@@ -241,7 +241,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(page["pages"], 416)
         self.assertEqual(len(page["rows"]), 25)
         self.assertEqual(loads.call_count, 26)
-        self.assertEqual(page, archive.query(self.db, {"page": 416}))
+        self.assertEqual(page, classic_archive.query(self.db, {"page": 416}))
         self.assertEqual(self.query(code="600")["total"], 1300)
 
     def test_publication_survives_reopen_and_mode_switch(self):
@@ -254,12 +254,12 @@ class ArchiveTests(unittest.TestCase):
                     )
                 )
                 self.assertEqual(core.last_report(), self.report)
-                result = archive.query(core.db.connection)
+                result = classic_archive.query(core.db.connection)
                 self.assertEqual(result["total"], len(self.signals))
                 core.switch("live")
-                self.assertFalse(archive.query(core.db.connection)["dates"])
+                self.assertFalse(classic_archive.query(core.db.connection)["dates"])
                 core.switch("demo")
-                self.assertEqual(archive.query(core.db.connection), result)
+                self.assertEqual(classic_archive.query(core.db.connection), result)
             finally:
                 core.db.close()
 

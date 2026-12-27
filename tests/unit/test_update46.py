@@ -15,11 +15,9 @@ from urllib.request import Request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar.app import diagnostics as safety41
+from radar.app import diagnostics, update_controller
 from radar.app import releases as u
-from radar.app import update_controller as updater46
-from radar.base import channels as channels34
-from radar.base import host as host45
+from radar.base import channels, host
 from radar.base import release_signature as sig
 
 CDN = (
@@ -61,10 +59,10 @@ class Channel(unittest.TestCase):
         self.key = Ed25519PrivateKey.generate()
         self.enterContext(patch.object(sig, "PUBLIC_KEY", self.key.public_key().public_bytes_raw()))
         self.payload = b"demo" * 90000
-        self.manifest = fixture(self.key, self.payload, host45.WINDOWS)
+        self.manifest = fixture(self.key, self.payload, host.WINDOWS)
 
     def download(self, raw=None, progress=lambda i: None, index=0):
-        return u.download(self.folder, raw or self.manifest, host45.WINDOWS, index, self.stop, progress)
+        return u.download(self.folder, raw or self.manifest, host.WINDOWS, index, self.stop, progress)
 
     def test_https_and_version_binding(self):
         for windows in (False, True):
@@ -131,9 +129,9 @@ class Channel(unittest.TestCase):
             for raw in (
                 json.dumps(legacy),
                 self.manifest.replace("9.0.8", "9.0.9"),
-                fixture(self.key, self.payload, host45.WINDOWS, safety41.VERSION),
-                fixture(self.key, self.payload, host45.WINDOWS, "4.0.0"),
-                fixture(self.key, self.payload, not host45.WINDOWS),
+                fixture(self.key, self.payload, host.WINDOWS, diagnostics.VERSION),
+                fixture(self.key, self.payload, host.WINDOWS, "4.0.0"),
+                fixture(self.key, self.payload, not host.WINDOWS),
             ):
                 with self.assertRaises(ValueError):
                     self.download(raw)
@@ -149,7 +147,7 @@ class Channel(unittest.TestCase):
             with patch.object(u, "build_opener") as opener:
                 opener.return_value.open.return_value = Response(self.payload)
                 path = self.download(progress=counts.append, index=idx)
-                self.assertEqual(path.name, u.packages("9.0.8", host45.WINDOWS)[idx])
+                self.assertEqual(path.name, u.packages("9.0.8", host.WINDOWS)[idx])
                 self.assertEqual(path.read_bytes(), self.payload)
                 self.assertEqual(counts[-1], len(self.payload))
                 self.assertEqual(counts, sorted(counts))
@@ -222,11 +220,11 @@ class Channel(unittest.TestCase):
             with patch.object(u, "build_opener") as opener:
                 opener.return_value.open.side_effect = issue
                 with self.assertRaises(ValueError) as err:
-                    u.latest(host45.WINDOWS, self.stop)
+                    u.latest(host.WINDOWS, self.stop)
                 self.assertNotIn("private_info", str(err.exception))
         with patch.object(u, "build_opener") as opener, self.assertRaises(ValueError):
             opener.return_value.open.return_value = Response(b" " * 65537, {})
-            u.latest(host45.WINDOWS, self.stop)
+            u.latest(host.WINDOWS, self.stop)
 
     @unittest.skipIf(os.name == "nt", "Windows reparse points covered by file permission tests")
     def test_folder_and_output_cannot_be_symlinks(self):
@@ -237,7 +235,7 @@ class Channel(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.download()
         link.unlink()
-        path, _, _ = u.destination(self.folder, self.manifest, host45.WINDOWS, 0, create=True)
+        path, _, _ = u.destination(self.folder, self.manifest, host.WINDOWS, 0, create=True)
         target = outside / "keep"
         target.write_text("unchanged")
         path.symlink_to(target)
@@ -247,16 +245,16 @@ class Channel(unittest.TestCase):
 
     def test_daily_throttle_and_opt_out(self):
         path = self.folder / u.PREFS
-        values = updater46.settings(path)
+        values = update_controller.settings(path)
         now = 1900000000
-        self.assertTrue(updater46.due(values, now))
+        self.assertTrue(update_controller.due(values, now))
         values["attempt"] = now
-        channels34.write(path, values)
-        self.assertFalse(updater46.due(updater46.settings(path), now + 86399))
-        self.assertTrue(updater46.due(updater46.settings(path), now + 86400))
+        channels.write(path, values)
+        self.assertFalse(update_controller.due(update_controller.settings(path), now + 86399))
+        self.assertTrue(update_controller.due(update_controller.settings(path), now + 86400))
         values["enabled"] = False
-        channels34.write(path, values)
-        self.assertFalse(updater46.due(updater46.settings(path), now + 86400))
-        channels34.write(path, dict(enabled="true"))
+        channels.write(path, values)
+        self.assertFalse(update_controller.due(update_controller.settings(path), now + 86400))
+        channels.write(path, dict(enabled="true"))
         with self.assertRaises(ValueError):
-            updater46.settings(path)
+            update_controller.settings(path)

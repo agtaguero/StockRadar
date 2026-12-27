@@ -4,9 +4,7 @@ from datetime import date, datetime
 
 from radar.base import price_rules
 from radar.base import sessions as trading
-from radar.market import close_series as observations50
-from radar.market import inputs as research50
-from radar.market import snapshots as market50
+from radar.market import close_series, inputs, snapshots
 
 HORIZONS = ("short", "swing", "long")
 KEYS = {"day", "revision", "kind"}
@@ -16,7 +14,7 @@ def edition(db, ref):
     if (
         not isinstance(ref, dict)
         or set(ref) != KEYS
-        or not research50._day(ref["day"])
+        or not inputs._day(ref["day"])
         or ref["kind"] not in HORIZONS
         or type(ref["revision"]) is not int
         or not 1 <= ref["revision"] <= 10**8
@@ -27,7 +25,7 @@ def edition(db, ref):
     ).fetchone()
     if not row:
         raise ValueError("找不到这一版推荐，请重新选择")
-    report = research50.obj(row[1])
+    report = inputs.obj(row[1])
     group = report.get("groups", {}).get(ref["kind"], {})
     picks = group.get("picks")
     if (
@@ -36,7 +34,7 @@ def edition(db, ref):
         or not isinstance(picks, list)
         or not 1 <= len(picks) <= 5
         or not all(
-            isinstance(p, dict) and market50.stock(p.get("code")) and price_rules.price_fen(p.get("price"))
+            isinstance(p, dict) and snapshots.stock(p.get("code")) and price_rules.price_fen(p.get("price"))
             for p in picks
         )
         or len({p["code"] for p in picks}) != len(picks)
@@ -55,7 +53,7 @@ def _publication(day, made):
     try:
         if (
             len(made) != 19
-            or market50.stamp(datetime.fromisoformat(made)) != made
+            or snapshots.stamp(datetime.fromisoformat(made)) != made
             or made < day + " 15:00:00"
         ):
             raise ValueError()
@@ -68,7 +66,7 @@ def _publication(day, made):
 
 def _contested(db, picks, start, end):
     for p in picks:
-        for d, _, _, _, _, bad in observations50.window(db, p["code"], start, end):
+        for d, _, _, _, _, bad in close_series.window(db, p["code"], start, end):
             if bad:
                 return f"{p['code']} 在 {d} 存在收盘记录冲突，不能据此关联练习"
     return ""

@@ -9,9 +9,7 @@ from unittest.mock import patch
 
 from radar.app import workspace_jobs
 from radar.base import timing
-from radar.market import data_center as center17
-from radar.market import rankings as board50
-from radar.market import snapshots as market50
+from radar.market import data_center, rankings, snapshots
 from radar.market.rankings import JOB
 from tests.unit import test_daily50 as f
 from tests.unit.test_cloud50 import SYMBOLS, directory, frame
@@ -36,7 +34,7 @@ class Ranking(unittest.TestCase):
             ("discover", lambda *_: directory(self.now)),
             ("fetch", lambda *_: frame(self.now)),
         ):
-            handle = patch.object(market50, name, side_effect=fn)
+            handle = patch.object(snapshots, name, side_effect=fn)
             self.mocks[name] = handle.start()
             self.addCleanup(handle.stop)
 
@@ -131,7 +129,7 @@ class Ranking(unittest.TestCase):
     def test_discard_small_or_late_frame_keep_manual_and_cloud_first(self):
         self.select()
         self.show()
-        for key in board50.RIVALS:
+        for key in rankings.RIVALS:
             self.b.jobs[key] = Event()
             self.assertFalse(self.tick(), key)
             self.b.jobs.pop(key)
@@ -195,9 +193,9 @@ class Ranking(unittest.TestCase):
         self.finish(JOB)
         self.assertEqual(self.d.summary["count"], len(SYMBOLS))
         self.assertEqual(self.d.badge()["ranking"]["next"], "2026-12-14 09:41:00")
-        self.assertEqual(market50.stored(self.db, "directory")["day"], str(START.date()))
-        self.assertEqual(market50.stored(self.db, "snapshot")["observed"], str(START))
-        self.assertFalse(market50.stored(self.db, "closing"))
+        self.assertEqual(snapshots.stored(self.db, "directory")["day"], str(START.date()))
+        self.assertEqual(snapshots.stored(self.db, "snapshot")["observed"], str(START))
+        self.assertFalse(snapshots.stored(self.db, "closing"))
         self.assertTrue(any(p.get("workChanged50") == "wide50" for p in self.packets))
         self.assertFalse(self.tick(START + timedelta(minutes=9)))
         self.d.frame["observed"] = "2026-12-14 09:39:00"
@@ -237,7 +235,7 @@ class Ranking(unittest.TestCase):
             dict(minutes=15.0, last=12, failures=1),
             dict(minutes=1),
         ):
-            center17.write(self.db, board50.KEY, value)
+            data_center.write(self.db, rankings.KEY, value)
             self.d.board.load()
             self.assertEqual(self.d.board.minutes, 0)
         self.assertEqual(timing.phase(START), timing.LIVE)

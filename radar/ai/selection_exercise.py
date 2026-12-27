@@ -5,11 +5,10 @@ import math
 import secrets
 from datetime import datetime, time
 
-from radar.ai import audit as audit50
-from radar.ai import decision_protocol
-from radar.ai import example as example50
-from radar.backtest import five_sessions as session47
-from radar.market import snapshots as market50
+from radar.ai import audit, decision_protocol
+from radar.ai import example as demo_session
+from radar.backtest import five_sessions
+from radar.market import snapshots
 from radar.research import screen_inputs
 
 OP = "pickLesson50"
@@ -49,7 +48,7 @@ def _valid(condition):
 
 def _at(value, day):
     t = datetime.fromisoformat(value)
-    _valid(not t.tzinfo and value == market50.stamp(t) and value[:10] == day)
+    _valid(not t.tzinfo and value == snapshots.stamp(t) and value[:10] == day)
     return t
 
 
@@ -62,7 +61,7 @@ def _indexed(rows):
     out = {}
     for row in rows:
         code = row["code"]
-        _valid(market50.stock(code) and code not in out)
+        _valid(snapshots.stock(code) and code not in out)
         out[code] = row
     return out
 
@@ -115,7 +114,7 @@ def _pair(day, records, example):
         tick = _at(r["at"], d)
         _valid(
             code not in held
-            and (time(9, 30) <= tick.time() < time(11, 30) or time(13) <= tick.time() < session47.CUTOFF)
+            and (time(9, 30) <= tick.time() < time(11, 30) or time(13) <= tick.time() < five_sessions.CUTOFF)
             and tick <= now
             and 0 <= (accepted - tick).total_seconds() <= screen_inputs.STALE_SECONDS
         )
@@ -193,9 +192,9 @@ def _group(rows, indices):
 def _rounds(db, key):
     demo = key is None
     if demo:
-        days, events = example50.practice()
+        days, events = demo_session.practice()
     else:
-        data = audit50.read(db, key)
+        data = audit.read(db, key)
         status = db.execute("SELECT status FROM experiments50 WHERE id=?", (key,)).fetchone()[0]
         if status not in ("finished", "ended") or data.get("status") != status:
             raise ValueError("请在实验结束后再练习，不使用进行中的实验")

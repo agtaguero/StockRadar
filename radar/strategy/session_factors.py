@@ -10,8 +10,7 @@ from math import floor, fsum
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK as _STOCK
 from radar.base.timing import STALE, UNDATED
-from radar.market import breadth as mood
-from radar.market import sector_rotation as sectors
+from radar.market import breadth, sector_rotation
 
 _CST = timezone(timedelta(hours=8))
 _BENCHMARK = "sh000300"
@@ -288,7 +287,7 @@ def _standings(changes):
 def _snapshot(quotes, history):
     # Use the existing market-breadth sample rules, including cent prices and deduplication.
     cutoff = _clock().isoformat(" ", timespec="seconds")
-    day, sample = mood.daily_sample(
+    day, sample = breadth.daily_sample(
         q
         for q in quotes
         if isinstance(q, dict)
@@ -324,14 +323,14 @@ def contexts(quotes, history, *, benchmark=None, auctions=None, market=None):
         return {}
     if not market or market.get("day") != day:
         market = None
-    pulse = mood.summarize(list(stocks.values()), lambda c: csv_bars[c] if c in csv_bars else bars(c))
+    pulse = breadth.summarize(list(stocks.values()), lambda c: csv_bars[c] if c in csv_bars else bars(c))
     mood_score = pulse["score"] if pulse["count"] >= _MIN_MOOD else None
 
     # Same equal-weight snapshot as sectors.summarize; no rotation or theme histories are needed.
     labels, groups = {}, defaultdict(dict)
     for row in pulse["rows"]:
         code = row["code"]
-        label, _ = sectors.classify(code, row["name"], stocks[code].get("sector"), market)
+        label, _ = sector_rotation.classify(code, row["name"], stocks[code].get("sector"), market)
         labels[code] = (
             label if label and label not in ("-", "--", "—", "未知", "未分类", "未归类") else ""
         )

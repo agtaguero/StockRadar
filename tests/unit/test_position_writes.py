@@ -6,13 +6,9 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.base import database as sql41
-from radar.base import timing
+from radar.base import database, timing
 from radar.market import store
-from radar.portfolio import manual_entries as entries50
-from radar.portfolio import plans as plan19
-from radar.portfolio import risk as risk19
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import manual_entries, plans, risk, workspace
 
 A, B, OTHER = "600000", "600001", "000001"
 NOW = datetime(2025, 3, 7, 10)
@@ -25,8 +21,8 @@ class PositionWrites(unittest.TestCase):
         self.library = store.Store(":memory:")
         self.addCleanup(self.library.close)
         self.db = self.library.connection
-        cockpit35.setup(self.db)
-        plan19.setup(self.db)
+        workspace.setup(self.db)
+        plans.setup(self.db)
         self.core = SimpleNamespace(mode="live", db=self.library, q={}, market_info={}, revision15=0)
         self.desk = SimpleNamespace(
             db=self.db,
@@ -47,11 +43,11 @@ class PositionWrites(unittest.TestCase):
     def observe(self):
         self.core.q[A] = dict(code=A, price=12, prev=11, time=STAMP, volume=100)
         with self.db:
-            result = risk19.Account(self.core, 0, self.db).evaluate([], detailed=False)
+            result = risk.Account(self.core, 0, self.db).evaluate([], detailed=False)
         self.assertEqual(result["positions"][0]["peak"], 12)
 
     def insert(self, data, selected):
-        batch = entries50.Batch()
+        batch = manual_entries.Batch()
         view = batch.preview(self.desk, data)
         verified = [r["code"] for r in view["rows"] if r["status"] == "verify"]
         return batch.insert(
@@ -120,7 +116,7 @@ class PositionWrites(unittest.TestCase):
                     f"""CREATE TEMP TRIGGER conflict_{table} AFTER INSERT ON {table} WHEN NEW.code='{A}'
                         BEGIN INSERT INTO {table} VALUES({values}); END"""
                 )
-                with self.assertRaises(sql41.IntegrityError):
+                with self.assertRaises(database.IntegrityError):
                     self.insert(data, [B, A])
                 self.assertFalse(self.db.in_transaction)
                 self.assertIsNone(self.db.execute(f"SELECT 1 FROM {table}").fetchone())
@@ -135,7 +131,7 @@ class PositionWrites(unittest.TestCase):
                 """CREATE TEMP TRIGGER fail_history BEFORE INSERT ON change35
                     BEGIN SELECT RAISE(ABORT,'history failed'); END"""
             )
-        with self.assertRaisesRegex(sql41.DatabaseError, "history failed"):
+        with self.assertRaisesRegex(database.DatabaseError, "history failed"):
             self.insert(dict(kind="position", raw=f"{A} 9 100"), [A])
         self.assertEqual(self.peaks(), ({A: 1200}, {"position:" + A: DAY}))
         self.assertIsNone(self.db.execute("SELECT 1 FROM positions").fetchone())

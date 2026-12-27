@@ -11,13 +11,13 @@ import unicodedata
 from decimal import Decimal
 from statistics import median
 
-from radar.backtest import order_book as depth50
-from radar.market import inputs as research50
+from radar.backtest import order_book
+from radar.market import inputs
 
 # The original unit of each field remains authoritative even when a label is abbreviated.
 DATES = {
     **dict.fromkeys(("pct5", "pct20", "ma20", "volRatio", "drawdown60"), "seriesDay"),
-    **dict.fromkeys(research50.DISCLOSURE_UNITS, "reportDay"),
+    **dict.fromkeys(inputs.DISCLOSURE_UNITS, "reportDay"),
     **dict.fromkeys(("notices7", "earnings7", "caution7"), "noticeAt"),
     **dict.fromkeys(
         ("roe", "margin", "debt", "profitGrowth", "revenueGrowth", "operatingCashYi"), "reportDay"
@@ -253,7 +253,7 @@ def _other(prefix, key):
 def _fields(key, prefix, row, basis):
     fields = KEYS[key]
     k = fields[0]
-    if k in depth50.UNITS and k not in basis:
+    if k in order_book.UNITS and k not in basis:
         raise ValueError(f"{row['code']} 个股理由中的盘口数据须列入证据")
     if k == "flowWan" and not PREVIOUS.search(prefix):
         if CURRENT.search(prefix):
@@ -383,7 +383,7 @@ def describe(field, label, row, rows, stage, day):
     if date_key == "at" and len(at) == 8 and isinstance(day, str):
         at = day + " " + at
     fact["asof"] = at
-    if field in depth50.UNITS and all(_number(row.get(k)) for k in depth50.UNITS):
+    if field in order_book.UNITS and all(_number(row.get(k)) for k in order_book.UNITS):
         fact["reference"] = (
             f"买一 {row['bid1']:.2f} 元 · 卖一 {row['ask1']:.2f} 元 · 价差 {row['spreadYuan']:.2f} 元"
             f" · 五档买 {row['bidShares5']:,} 股 / 卖 {row['askShares5']:,} 股"

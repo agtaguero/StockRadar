@@ -5,10 +5,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_policy, decision_protocol
-from radar.ai import decision_inputs as pilot50
-from radar.market import snapshots as market50
+from radar.ai import audit, cloud_policy, decision_inputs, decision_protocol
+from radar.market import snapshots
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, SYMBOLS, at, frame, quote
@@ -23,19 +21,19 @@ class Distribution(unittest.TestCase):
             *(str(i) for i in range(600000, 601456)),
             *(str(i) for i in range(688000, 688923)),
         ]
-        rows = [pilot50.fact(quote(t, c)) for c in universe]
+        rows = [decision_inputs.fact(quote(t, c)) for c in universe]
 
         def codes(parts):
             return [[r[0] for r in g] for g in parts]
 
         for cap in (200, 500, 600, 800):
-            groups = pilot50.chunks(rows, cap)
+            groups = decision_inputs.chunks(rows, cap)
             self.assertEqual(sorted(r[0] for g in groups for r in g), sorted(universe))
-            self.assertEqual(groups, pilot50.chunks(list(reversed(rows)), cap))
-            self.assertEqual(codes(groups), codes(pilot50.chunks([dict(r, pct=7) for r in rows], cap)))
+            self.assertEqual(groups, decision_inputs.chunks(list(reversed(rows)), cap))
+            self.assertEqual(codes(groups), codes(decision_inputs.chunks([dict(r, pct=7) for r in rows], cap)))
             next_session = [dict(r, at="2026-12-15 09:30:40") for r in rows]
-            self.assertNotEqual(codes(groups), codes(pilot50.chunks(next_session, cap)))
-            stats = pilot50.distribution(groups)
+            self.assertNotEqual(codes(groups), codes(decision_inputs.chunks(next_session, cap)))
+            stats = decision_inputs.distribution(groups)
             self.assertEqual(len(stats["boards"]), 4)
             for population in (stats["sizes"], *stats["boards"].values()):
                 self.assertLessEqual(max(population) - min(population), 1)
@@ -47,24 +45,24 @@ class Distribution(unittest.TestCase):
     def test_largest_packets_still_fit_message_cap(self):
         rows = [
             dict(
-                pilot50.fact(quote(at(), c, name="样本" * 10)),
+                decision_inputs.fact(quote(at(), c, name="样本" * 10)),
                 peHint=-165434563221.37,
                 pbHint=324234252.12322,
                 turnoverPct=45.941333,
             )
             for c in SYMBOLS
         ]
-        chunks = pilot50.chunks(rows, 800)
+        chunks = decision_inputs.chunks(rows, 800)
         self.assertGreater(len(chunks), (len(rows) + 799) // 800)
         for i, part in enumerate(chunks):
-            msg = pilot50.scout_message(dict(day=DAY, index=i, parts=len(chunks)), part)
+            msg = decision_inputs.scout_message(dict(day=DAY, index=i, parts=len(chunks)), part)
             self.assertLessEqual(len(dump(dict(msg, emptyReview=True))), 65536)
         self.assertEqual(sum(map(len, chunks)), len(SYMBOLS))
-        self.assertFalse(pilot50.chunks([], 200))
+        self.assertFalse(decision_inputs.chunks([], 200))
 
     def test_revisit_is_scoped_to_an_explicit_request(self):
         base = dict(day=DAY, parts=1, index=0)
-        msg = pilot50.scout_message(base, pilot50.chunks([pilot50.fact(quote(at(), FIRST))], 200)[0])
+        msg = decision_inputs.scout_message(base, decision_inputs.chunks([decision_inputs.fact(quote(at(), FIRST))], 200)[0])
         approved = dict(msg, emptyReview=True)
         answer = dict(view="等待更广泛的成交确认", picks=[])
         for bad in (True, None, "10", 1, -35, 61, 2.5):
@@ -79,7 +77,7 @@ class Distribution(unittest.TestCase):
             decision_protocol.parse(dump(answer), "scout", approved)
         for bad in (True, -1, 2, "1", None):
             with self.assertRaises(ValueError):
-                pilot50.configuration(dict(strictCoverage=bad))
+                decision_inputs.configuration(dict(strictCoverage=bad))
 
 
 class Universe(unittest.TestCase):
@@ -111,7 +109,7 @@ class Universe(unittest.TestCase):
         self.b.drain()
         for _ in range(steps):
             self.turn()
-        return audit50.read(self.db)
+        return audit.read(self.db)
 
     def test_watch_universe_shortfall_and_recover_only_on_real_new_quotes(self):
         def partial(*args):
@@ -122,7 +120,7 @@ class Universe(unittest.TestCase):
                 f["quotes"][c]["name"] = "*ST示例"
             return f
 
-        with patch.object(market50, "fetch", side_effect=partial) as source:
+        with patch.object(snapshots, "fetch", side_effect=partial) as source:
             s = self.simulate(dict(strictCoverage=1))
             self.assertTrue(s["scan"]["shortfall"])
             self.assertEqual(s["scan"]["valid"], 4999)
@@ -142,7 +140,7 @@ class Universe(unittest.TestCase):
         self.now = datetime.fromisoformat(s["retry"])
         for _ in range(17):
             self.turn()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertFalse(s["scan"].get("shortfall"))
         self.assertEqual(s["scan"]["seen"], len(SYMBOLS))
         self.assertEqual(s["today"]["decisions"], 1)
@@ -169,7 +167,7 @@ class Universe(unittest.TestCase):
         self.now = datetime.fromisoformat(s["decisionDue"])
         for _ in range(20):
             self.turn()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["scans"], 2)
         self.assertEqual(s["today"]["waits"], 2)
         self.assertEqual(s["today"]["calls"], 18)

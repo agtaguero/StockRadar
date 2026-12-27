@@ -4,12 +4,8 @@ from collections import defaultdict
 from datetime import datetime
 
 from radar.base import timing
-from radar.market import fundamentals as finance28
-from radar.market import inputs as research50
-from radar.market import quote_decoders
+from radar.market import fundamentals, inputs, quote_decoders, snapshots, statements
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
 
 KEYS = ("roe", "revenueGrowth", "profitGrowth", "cashflow", "margin", "debt")
 MAX_QUERIES = 2
@@ -18,35 +14,35 @@ MAX_QUERIES = 2
 def _time(value):
     try:
         parsed = datetime.fromisoformat(value)
-        return parsed.tzinfo is None and market50.stamp(parsed) == value
+        return parsed.tzinfo is None and snapshots.stamp(parsed) == value
     except (TypeError, ValueError):
         return False
 
 
 def _cut(p, day, now):
-    if not isinstance(p, dict) or p.get("kind") != "report" or not market50.stock(p.get("code")):
+    if not isinstance(p, dict) or p.get("kind") != "report" or not snapshots.stock(p.get("code")):
         return None
     period = p.get("period")
     ann = p.get("notice")
     at = p.get("noticeAt") or ann
     observed = p.get("observed")
     if not (
-        research50._day(period)
-        and period[5:] in statements28.PERIOD_ENDS
-        and research50._day(ann)
+        inputs._day(period)
+        and period[5:] in statements.PERIOD_ENDS
+        and inputs._day(ann)
         and period <= ann <= day
         and isinstance(p.get("source"), str)
         and p["source"].strip()
         and _time(observed)
         and (at == ann or (_time(at) and at[:10] == ann))
-        and at <= observed <= market50.stamp(now)
+        and at <= observed <= snapshots.stamp(now)
     ):
         return None
     evidence = dict(period=period, notice=ann, source=p["source"])
     for k in KEYS:
-        if research50.number(p.get(k)):
+        if inputs.number(p.get(k)):
             evidence[k] = p[k]
-    evidence.update(statements28.supplement(p))
+    evidence.update(statements.supplement(p))
     return evidence if len(evidence) > 3 else None
 
 
@@ -57,16 +53,16 @@ def _prior(period):
 
 def _local(path, wanted, t, simulated):
     if simulated:
-        yield from finance28._samples()
+        yield from fundamentals._samples()
         return
-    with research50.read(path) as db:
+    with inputs.read(path) as db:
         for c, p in wanted:
             row = db.execute(
                 "SELECT data FROM finance28 WHERE code=? AND kind='report' AND period=? AND observed<=?",
-                (c, p, market50.stamp(t)),
+                (c, p, snapshots.stamp(t)),
             ).fetchone()
             if row:
-                r = research50.obj(row[0])
+                r = inputs.obj(row[0])
                 if r.get("code") == c and r.get("period") == p:
                     yield r
 
@@ -77,19 +73,19 @@ def _public(missing, day, token, progress):
         batches[p].append(c)
     periods = sorted(batches, key=lambda p: (len(batches[p]), p), reverse=True)[:MAX_QUERIES]
     for i, p in enumerate(periods):
-        market50.check(token)
+        snapshots.check(token)
         if i and token.wait(0.65):
             raise InterruptedError
         progress(f"对照长线候选同期财报 · {p}")
         try:
-            rows = research50.period_reports(sorted(batches[p]), p)
+            rows = inputs.period_reports(sorted(batches[p]), p)
         except feeds.FeedError as exc:
             if any(x in str(exc) for x in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
                 break
             continue
         except (OSError, *quote_decoders.PARSE_ERRORS):
             continue
-        market50.check(token)
+        snapshots.check(token)
         now = timing.now()
         selected = {}
         for r in rows:
@@ -129,7 +125,7 @@ def _summary(rows):
 
 def compare(path, groups, finance, t, day, simulated, online, token, progress, *, limited=False):
     """Return new cache rows. Only evidence on the already chosen long list is annotated."""
-    market50.check(token)
+    snapshots.check(token)
     wanted = set()
     base = {}
     # The current period may have arrived after the opening read transaction.
@@ -155,7 +151,7 @@ def compare(path, groups, finance, t, day, simulated, online, token, progress, *
         for row, case in _public(wanted - samples.keys(), day, token, progress):
             fresh.append(row)
             samples[row["code"], row["period"]] = case
-    market50.check(token)
+    snapshots.check(token)
     for pick in picks:
         c = pick["code"]
         if c in base:

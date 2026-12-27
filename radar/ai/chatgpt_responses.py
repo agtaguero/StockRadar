@@ -4,8 +4,8 @@ import json
 import re
 from urllib.parse import urlencode, urlsplit
 
-from radar.ai import transport as transport29
-from radar.base import usage as usage50
+from radar.ai import transport
+from radar.base import usage as model_usage
 
 ISSUER = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"
@@ -56,7 +56,7 @@ _BAD = "未收到有效的 ChatGPT 响应"
 _MB = 1024 * 1024
 
 
-class PlanError(transport29.ServiceError):
+class PlanError(transport.ServiceError):
     """Bounded diagnostics, never interpolate the server's raw message or authentication body."""
 
     def __init__(self, response, data):
@@ -85,32 +85,32 @@ class PlanError(transport29.ServiceError):
             message += f"（{self.param}）"
         if status != 200:
             message += f" · HTTP {status}"
-        delay = transport29._retry_after(response.getheader("Retry-After"))
+        delay = transport._retry_after(response.getheader("Retry-After"))
         super().__init__(status, message, delay if status in (429, 503) else 0)
 
 
 def _json(raw):
     try:
-        return transport29.strict_json(raw.decode("utf-8"))
+        return transport.strict_json(raw.decode("utf-8"))
     except (ValueError, RecursionError, OverflowError):
-        raise transport29._Failure(_BAD) from None
+        raise transport._Failure(_BAD) from None
 
 
 def _event(response, raw):
     if raw.strip() == b"[DONE]":
-        raise transport29._Failure("ChatGPT 数据流缺少完成事件，未采用部分回答")
+        raise transport._Failure("ChatGPT 数据流缺少完成事件，未采用部分回答")
     event = _json(raw)
     kind = event.get("type") if isinstance(event, dict) else None
     if not isinstance(kind, str):
-        raise transport29._Failure(_BAD)
+        raise transport._Failure(_BAD)
     if kind in ("error", "response.failed"):
         raise PlanError(response, event.get("response") or event)
     if kind == "response.incomplete":
-        raise transport29._Failure("ChatGPT 回答未完成，请缩短输入或更换模型")
+        raise transport._Failure("ChatGPT 回答未完成，请缩短输入或更换模型")
     if kind == "response.completed":
         result = event.get("response")
         if not isinstance(result, dict) or result.get("status") != "completed" or result.get("error"):
-            raise transport29._Failure(_BAD)
+            raise transport._Failure(_BAD)
         return result
     return None
 
@@ -118,18 +118,18 @@ def _event(response, raw):
 def _stream(response):
     # Only the terminal event carries an authoritative complete answer. Never act on deltas.
     if response.getheader("Content-Type", "").split(";")[0].strip().lower() != "text/event-stream":
-        raise transport29._Failure("ChatGPT 未返回事件流，请检查网络和服务版本")
+        raise transport._Failure("ChatGPT 未返回事件流，请检查网络和服务版本")
     parts, total, size = [], 0, 0
     while True:
         raw = response.readline(2 * _MB + 1)
         total += len(raw)
         if len(raw) > 2 * _MB or total > 12 * _MB:
-            raise transport29._Failure("ChatGPT 数据流过大，已停止接收")
+            raise transport._Failure("ChatGPT 数据流过大，已停止接收")
         line = raw.rstrip(b"\r\n")
         if line.startswith(b"data:"):
             size += len(line)
             if size > 2 * _MB:
-                raise transport29._Failure("ChatGPT 单条事件过大，已停止接收")
+                raise transport._Failure("ChatGPT 单条事件过大，已停止接收")
             parts.append(line[5:].lstrip(b" "))
         if not line and parts:
             result = _event(response, b"\n".join(parts))
@@ -137,7 +137,7 @@ def _stream(response):
                 return result
             parts, size = [], 0
         if not raw:
-            raise transport29._Failure("ChatGPT 数据流中断，没有采用部分回答")
+            raise transport._Failure("ChatGPT 数据流中断，没有采用部分回答")
 
 
 def _read(conn, action):
@@ -147,19 +147,19 @@ def _read(conn, action):
             if not 300 <= response.status < 400:
                 try:
                     data = _json(response.read(65537))
-                except (OSError, transport29._Failure):
+                except (OSError, transport._Failure):
                     pass
             raise PlanError(response, data)
         if action == "response":
             return _stream(response)
         raw = response.read(4 * _MB + 1)
         if len(raw) > 4 * _MB or response.length:
-            raise transport29._Failure("ChatGPT 响应过大或不完整")
+            raise transport._Failure("ChatGPT 响应过大或不完整")
         if action == "revoke" and not raw.strip():
             return {}
         result = _json(raw)
         if not isinstance(result, dict):
-            raise transport29._Failure(_BAD)
+            raise transport._Failure(_BAD)
         if result.get("error"):
             raise PlanError(response, result)
         return result
@@ -179,7 +179,7 @@ def request(action, cancel, *, token="", payload=None, route=None):
         body = urlencode(payload).encode("ascii")
     elif stream:
         body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
-    return transport29.request(
+    return transport.request(
         urlsplit(_ROUTES[action]),
         token,
         body,
@@ -216,7 +216,7 @@ def message(data, usage):
         )
         if "total_tokens" in u:
             values["total_tokens"] = u["total_tokens"]
-        usage.update(usage50.measured(values))
+        usage.update(model_usage.measured(values))
     items = data.get("output")
     if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
         raise RuntimeError(_BAD)

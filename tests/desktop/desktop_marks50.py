@@ -6,10 +6,9 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar.app import core, desktop_window, web_bridge
-from radar.app import market_desk as work50
+from radar.app import core, desktop_window, market_desk, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from radar.market.snapshots import dump
 from tests.support.desktop_kit import Core, run
@@ -31,7 +30,7 @@ def prepare(path):
     try:
         app.db.configure(dict(auto=False, dailyBackup=False))
         db = app.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
+        data_center.write(db, "review50", dict(enabled=False, network=False))
         with db:
             db.executemany(
                 "INSERT INTO quotes VALUES(?,?,?)",
@@ -69,7 +68,7 @@ def event(page, level, message, *args):
         return original(page, level, message, *args)
     op = message.split(" ")[1]
     b = bridge[0]
-    desk = b.plus.desks[work50]
+    desk = b.plus.desks[market_desk]
     if op == "frame":
         desk.frame = snapshot(*(quote(c, 10.25, t=CLOCK[0], name="示例" + c) for c in codes))
     elif op == "visible":

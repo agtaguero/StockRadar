@@ -13,11 +13,10 @@ from radar.app.services import DesktopServices
 from radar.app.web_bridge import Bridge
 from radar.base.preferences import DEFAULTS
 from radar.base.timing import LIVE, PREVIOUS, CloseSchedule
-from radar.market import demo
-from radar.market import overview as panorama
+from radar.market import demo, overview
 from radar.market import quotes as feeds
 from radar.market.daily_csv import read_csv
-from radar.strategy import classic_archive as archive
+from radar.strategy import classic_archive
 
 
 class Samples(unittest.TestCase):
@@ -38,10 +37,10 @@ class Samples(unittest.TestCase):
             dict(f, time="2025-12-17 14:59:59"),
             demo.quotes()[0],
         ]
-        selected = panorama.select_sample(items, "live", self.clock)
+        selected = overview.select_sample(items, "live", self.clock)
         self.assertEqual(len(selected), 1)
         self.assertEqual(selected[0]["time"], "2025-12-17 16:00:01")
-        self.assertFalse(panorama.select_sample(items, "live", self.clock + timedelta(days=1)))
+        self.assertFalse(overview.select_sample(items, "live", self.clock + timedelta(days=1)))
 
     def test_collect_unique_batches_and_mark_partial(self):
         quotes = [dict(self.quotes[0], code=f"600{i:03}") for i in range(85)]
@@ -51,7 +50,7 @@ class Samples(unittest.TestCase):
                 feeds, "fetch_quotes", side_effect=[quotes[:80], feeds.FeedError("no response")]
             ) as query,
         ):
-            rows, n, failed = panorama.collect(self.cancel, Mock(), lambda: self.clock, interval=0)
+            rows, n, failed = overview.collect(self.cancel, Mock(), lambda: self.clock, interval=0)
         self.assertEqual([len(q.args[0]) for q in query.call_args_list], [80, 5])
         self.assertEqual((len(rows), n, failed), (80, 85, 1))
 
@@ -61,7 +60,7 @@ class Samples(unittest.TestCase):
             patch.object(feeds, "fetch_quotes", return_value=self.quotes),
         ):
             with self.assertRaisesRegex(feeds.FeedError, "时段已切换"):
-                panorama.collect(
+                overview.collect(
                     self.cancel,
                     Mock(),
                     Mock(side_effect=[self.clock.replace(hour=14), self.clock]),
@@ -76,13 +75,13 @@ class Samples(unittest.TestCase):
                 sample = list(core.q.values())
                 before = db.total_changes
                 with patch.object(feeds, "urlopen", side_effect=AssertionError("network")) as net:
-                    page = panorama.analyze(
+                    page = overview.analyze(
                         core.home / "demo.sqlite3", sample, "demo", self.cancel, Mock()
                     )
                 self.assertEqual(page["mood"]["count"], 48)
                 self.assertEqual(page["sector"]["total"], 48)
                 self.assertEqual(db.total_changes, before)
-                self.assertFalse(archive.query(db)["dates"])
+                self.assertFalse(classic_archive.query(db)["dates"])
                 self.assertTrue(json.dumps(page, allow_nan=False))
                 net.assert_not_called()
             finally:
@@ -113,7 +112,7 @@ class Samples(unittest.TestCase):
             patch.object(feeds, "fetch_quotes") as fetch,
         ):
             with self.assertRaises(InterruptedError):
-                panorama.collect(self.cancel, Mock(), lambda: self.clock, interval=0)
+                overview.collect(self.cancel, Mock(), lambda: self.clock, interval=0)
             fetch.assert_not_called()
 
     def test_bad_date_in_cache_or_import(self):

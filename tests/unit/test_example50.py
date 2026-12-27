@@ -5,11 +5,8 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import example as example50
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
+from radar.ai import audit, cloud_engine, session_controller, transport
+from radar.ai import example as demo_session
 from radar.market import demo
 from radar.market import quotes as feeds
 
@@ -19,23 +16,23 @@ class Example(unittest.TestCase):
         # Request with no desk, no installed provider, no core and no database.
         with (
             patch.object(feeds, "get_text", side_effect=AssertionError("network")),
-            patch.object(transport29, "chat", side_effect=AssertionError("cloud")),
-            patch.object(audit50, "save", side_effect=AssertionError("save")),
-            patch.object(audit50, "read", side_effect=AssertionError("read")),
+            patch.object(transport, "chat", side_effect=AssertionError("cloud")),
+            patch.object(audit, "save", side_effect=AssertionError("save")),
+            patch.object(audit, "read", side_effect=AssertionError("read")),
         ):
-            first = cloud50.Desk.request(None, "exampleReport50", {})
+            first = session_controller.Desk.request(None, "exampleReport50", {})
             with self.assertRaisesRegex(ValueError, "教学示例"):
-                cloud50.Desk.request(None, "exampleReport50", {"id": 1})
+                session_controller.Desk.request(None, "exampleReport50", {"id": 1})
         text = json.dumps(first, ensure_ascii=False)
-        for item in (example50.A, example50.B, "腾讯证券", "新浪财经", "https://"):
+        for item in (demo_session.A, demo_session.B, "腾讯证券", "新浪财经", "https://"):
             self.assertNotIn(item, text)
         self.assertTrue(first["example"])
         self.assertFalse({"id", "model", "config", "secret", "authorization", "endpoint"} & first.keys())
         first["daily"][0]["choice"]["view"] = "local scratch"
-        self.assertNotIn("local scratch", repr(example50.show()))
+        self.assertNotIn("local scratch", repr(demo_session.show()))
 
     def test_different_signs_for_sale_and_daily_impact(self):
-        example = example50.show()
+        example = demo_session.show()
         days = example["daily"]
         self.assertEqual(len(days), 5)
         first, profit, wait, second, loss = days
@@ -75,12 +72,12 @@ class Example(unittest.TestCase):
 
     def test_demo_prices_cannot_enter_the_live_account(self):
         t = datetime(2026, 3, 9, 9, 30)
-        live = paper50.new({}, {}, t)
-        dummy = paper50.new({}, {}, t)
+        live = cloud_engine.new({}, {}, t)
+        dummy = cloud_engine.new({}, {}, t)
         ticks = {}
-        example50._sample(dummy, t, ticks, example50._INITIAL, example50._INITIAL)
+        demo_session._sample(dummy, t, ticks, demo_session._INITIAL, demo_session._INITIAL)
         self.assertTrue(dummy["index"])
-        self.assertEqual(paper50.mark(live, t, ticks.values()), {})
+        self.assertEqual(cloud_engine.mark(live, t, ticks.values()), {})
         self.assertFalse(live["index"])
         self.assertEqual(live["today"]["frames"], 0)
         self.assertEqual(live["book"]["cash"], 10000000)

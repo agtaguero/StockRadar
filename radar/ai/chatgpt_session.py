@@ -8,10 +8,9 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
-from radar.ai import capabilities as modelprofile50
+from radar.ai import capabilities, transport
 from radar.ai import chatgpt_responses as wire
-from radar.ai import transport as transport29
-from radar.base import usage as usage50
+from radar.base import usage as model_usage
 
 _PERMISSION = {"chatgpt.tokens.use.direct", "resource.invoke"}
 _TOKEN = re.compile(r"[!-~]{1,65536}")
@@ -94,7 +93,7 @@ def _catalog(data, grant):
             continue
         slug, label = item.get("slug"), item.get("display_name")
         if (
-            not modelprofile50.valid_name(slug)
+            not capabilities.valid_name(slug)
             or slug in seen
             or grant.access in slug
             or grant.refresh in slug
@@ -170,7 +169,7 @@ class Session:
         self.blocked = ""
         self.detail = ""
         self.diagnostic = ""
-        self.usage = dict(calls=0, **usage50.counts())
+        self.usage = dict(calls=0, **model_usage.counts())
 
     def __reduce_ex__(self, protocol):
         raise TypeError("订阅会话不可序列化")
@@ -311,7 +310,7 @@ class Session:
                 payload=wire.payload(model, messages, **options),
                 route=self.route,
             )
-        except transport29.SendBlocked:
+        except transport.SendBlocked:
             # A deferred refresh has no inference attempt to undo.
             if attempted:
                 with self._lock:
@@ -329,13 +328,13 @@ class Session:
             if usage is not None:
                 usage.update(measured)
             with self._lock:
-                usage50.record(self.usage, measured)
+                model_usage.record(self.usage, measured)
         if grant.access in answer["content"] or grant.refresh in answer["content"]:
             raise RuntimeError("已拦截可能包含认证信息的回答")
         if usage is not None and getattr(usage, "record_model", False):
             name = data.get("model")
             if (
-                modelprofile50.valid_name(name)
+                capabilities.valid_name(name)
                 and grant.access not in name
                 and grant.refresh not in name
             ):

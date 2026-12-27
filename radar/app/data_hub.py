@@ -4,19 +4,13 @@ import secrets
 import threading
 from datetime import datetime, timedelta
 
-from radar.app import diagnostics as safety41
-from radar.app import routes as routes66
-from radar.base import error_log as errorlog
+from radar.app import diagnostics, routes
+from radar.base import error_log, timing
 from radar.base import sessions as trading
-from radar.base import timing
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import STOCK
 from radar.market import bar_quality as quality
-from radar.market import calendar_updates as calendar17
-from radar.market import chart_adjustments as adjust17
-from radar.market import crosscheck
-from radar.market import data_center as center17
-from radar.market import feed_policy as sources17
+from radar.market import calendar_updates, chart_adjustments, crosscheck, data_center, feed_policy
 
 # Not an operation. Only the poll below may start this quiet lookup.
 AUTO_CALENDAR = "calendarAuto"
@@ -34,16 +28,16 @@ class Hub:
         self.auto_day = ""
         self.calendar_preview = None
         core = bridge.core
-        self.auto = core.db.read(center17.read, "auto17", False) is True
-        sources17.set_enabled(
-            core.mode == "live" and core.db.read(center17.read, "east17", False) is True
+        self.auto = core.db.read(data_center.read, "auto17", False) is True
+        feed_policy.set_enabled(
+            core.mode == "live" and core.db.read(data_center.read, "east17", False) is True
         )
 
     def _calendar_due(self, t):
-        if not calendar17.wanted(t):
+        if not calendar_updates.wanted(t):
             return False
         try:
-            tried = datetime.fromisoformat(self.b.core.db.read(center17.read, CALENDAR_KEY, ""))
+            tried = datetime.fromisoformat(self.b.core.db.read(data_center.read, CALENDAR_KEY, ""))
         except (TypeError, ValueError):
             return True
         # A corrected clock must not postpone the next attempt indefinitely.
@@ -64,9 +58,9 @@ class Hub:
         ):
             # The worker only writes a validated file. Pages stay usable and the
             # active calendar changes later on this thread, in receive().
-            b.core.db.run(center17.write, CALENDAR_KEY, str(t)[:19])
+            b.core.db.run(data_center.write, CALENDAR_KEY, str(t)[:19])
             home = b.core.home
-            self.run(AUTO_CALENDAR, lambda token, post: calendar17.update(home))
+            self.run(AUTO_CALENDAR, lambda token, post: calendar_updates.update(home))
             return
         if (
             self.auto
@@ -78,9 +72,9 @@ class Hub:
             and self.auto_day != str(t.date())
         ):
             self.auto_day = str(t.date())
-            if b.core.db.read(center17.read, "day17") != self.auto_day:
+            if b.core.db.read(data_center.read, "day17") != self.auto_day:
                 self.request("history17", {"scope": "all", "limit": 150})
-                b.core.db.run(center17.write, "day17", self.auto_day)
+                b.core.db.run(data_center.write, "day17", self.auto_day)
 
     def run(self, name, work):
         b = self.b
@@ -97,7 +91,7 @@ class Hub:
             try:
                 result = work(token, post)
             except Exception as exc:
-                errorlog.record(exc)
+                error_log.record(exc)
                 post("error", str(exc)[:300] or "请稍后重试")
             else:
                 post("done", result)
@@ -122,12 +116,12 @@ class Hub:
         home, mode = core.home, core.mode
         store = core.db
         return dict(
-            **center17.stats(core),
-            sources=sources17.status(),
+            **data_center.stats(core),
+            sources=feed_policy.status(),
             diagnosis=self.diagnosis,
             progress=self.progress,
             calendar=trading.describe(timing.now().date()),
-            manualCalendar=calendar17.editor(home) if mode == "live" else None,
+            manualCalendar=calendar_updates.editor(home) if mode == "live" else None,
             conflicts=[
                 dict(row) for row in store.rows("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
             ],
@@ -161,12 +155,12 @@ class Hub:
         home, mode = b.core.home, b.core.mode
         if b.jobs or b.services.has_writer():
             raise ValueError("请等待后台更新结束后整理数据库")
-        return self.run(op, lambda token, post: center17.compact(home, mode))
+        return self.run(op, lambda token, post: data_center.compact(home, mode))
 
     def _preview_calendar(self, op, x):
         home = self.b.core.home
         store = self.b.core.db
-        result, proposal = calendar17.draft(home, x)
+        result, proposal = calendar_updates.draft(home, x)
         key = secrets.token_urlsafe(18)
         self.calendar_preview = (key, store, timing.preview_window(300), proposal)
         return dict(result, token=key)
@@ -186,7 +180,7 @@ class Hub:
         if b.jobs or b.services.has_writer():
             raise ValueError("请等待后台任务完成后再更新交易日历")
         self.calendar_preview = None
-        message = calendar17.apply_draft(home, pending[3])
+        message = calendar_updates.apply_draft(home, pending[3])
         self._reload_calendar()
         b.send(state=b.snapshot(), centerReady=True)
         return dict(message=message)
@@ -197,9 +191,9 @@ class Hub:
         value = x.get("enabled")
         if key not in ("auto17", "east17") or type(value) is not bool:
             raise ValueError("开关参数有误")
-        store.run(center17.write, key, value)
+        store.run(data_center.write, key, value)
         if key == "east17":
-            sources17.set_enabled(value)
+            feed_policy.set_enabled(value)
         else:
             self.auto = value
         return dict(message="已保存数据源与更新偏好")
@@ -213,13 +207,13 @@ class Hub:
         scope = x.get("scope", "watch")
         if type(limit) is not int or limit not in (150, 320, 640):
             raise ValueError("请选择日线条数")
-        codes, excluded = center17.pool(core, scope, self.defaults)
+        codes, excluded = data_center.pool(core, scope, self.defaults)
         info = {c: row for c, row in core.db.history_info().items() if core.q.get(c, {}).get("time")}
         clock = timing.now()
         self.progress = "准备核验本地覆盖范围"
         return self.run(
             op,
-            lambda token, post: center17.download(
+            lambda token, post: data_center.download(
                 codes, excluded, scope, limit, info, clock, token, post
             ),
         )
@@ -233,14 +227,14 @@ class Hub:
         if op in b.jobs:
             raise ValueError("正在同步公司资料")
         self.adjust_code = code
-        return self.run(op, lambda token, post: adjust17.fetch(code))
+        return self.run(op, lambda token, post: chart_adjustments.fetch(code))
 
     def _update_calendar(self, op, x):
         b = self.b
         home = b.core.home
         if b.jobs:
             raise ValueError("请等待后台任务完成后再更新交易日历")
-        return self.run(op, lambda token, post: calendar17.update(home))
+        return self.run(op, lambda token, post: calendar_updates.update(home))
 
     def _diagnose(self, op, x):
         return self.run(op, lambda token, post: crosscheck.diagnose())
@@ -248,12 +242,12 @@ class Hub:
     def _reload_calendar(self):
         core = self.b.core
         previous = trading._calendar
-        calendar17.load(core.home)
+        calendar_updates.load(core.home)
         if previous is trading._calendar:
             return
         quality._session.cache_clear()
         core.cache.clear()
-        self.b.health41 = safety41.health(core.home)
+        self.b.health41 = diagnostics.health(core.home)
 
     def receive(self, name, event, arg, token):
         b = self.b
@@ -265,23 +259,23 @@ class Hub:
                 b.send(centerProgress=arg)
                 return
             if event == "store":
-                center17.commit(core, arg)
+                data_center.commit(core, arg)
                 return
             if event == "error":
                 raise ValueError(arg)
             if name == "syncAdjust17":
-                message = core.db.run(adjust17.save_online, arg)
+                message = core.db.run(chart_adjustments.save_online, arg)
             elif name == "diagnose17":
                 self.diagnosis = arg
                 message = "行情源检查完成"
             else:
                 message = arg
                 if name in ("calendar17", AUTO_CALENDAR):
-                    before = calendar17.next_year()
+                    before = calendar_updates.next_year()
                     self._reload_calendar()
-                    found = calendar17.next_year() > before
+                    found = calendar_updates.next_year() > before
                 elif name == "history17":
-                    core.db.run(center17.write, "report17", message)
+                    core.db.run(data_center.write, "report17", message)
                     b.check_risk()
         except Exception as exc:
             token.set()
@@ -305,14 +299,14 @@ class Hub:
 # Only the listed local actions are available in the demo library. A new operation
 # requires a live library unless explicitly included here.
 _LOCAL = (
-    (adjust17.OPERATIONS, routes66.core_request(adjust17)),
+    (chart_adjustments.OPERATIONS, routes.core_request(chart_adjustments)),
     (("center17",), Hub._overview),
     (("stop17",), Hub._stop_history),
     (("clearCache17",), Hub._clear_cache),
     (("compact17",), Hub._compact),
 )
 _DEMO_OPERATIONS = frozenset(op for names, _ in _LOCAL for op in names)
-REQUESTS = routes66.build(
+REQUESTS = routes.build(
     *_LOCAL,
     (("previewCalendar66",), Hub._preview_calendar),
     (("confirmCalendar66",), Hub._confirm_calendar),

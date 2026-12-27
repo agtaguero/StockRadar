@@ -9,22 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import core
-from radar.app import dispatch as service27
-from radar.backtest import joint as joint30
-from radar.backtest import joint_engine as sim30
-from radar.backtest import strategy_grid as tester26
-from radar.market import capital_flows as funds28
-from radar.market import demo
-from radar.market import execution as execution16
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import statements as statements28
-from radar.strategy import formulas as formula26
+from radar.app import core, dispatch
+from radar.backtest import joint, joint_engine, strategy_grid
+from radar.market import capital_flows, demo, execution, flow_reports, fundamentals, statements
+from radar.strategy import formulas
 
 A, B = "000001", "000063"
 DAYS = [f"2025-04-{d:02d}" for d in (8, 9, 10, 11, 14, 15, 16, 17, 18, 21)]
-ZERO = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+ZERO = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 
 
 def term(key, op=">", value=0):
@@ -68,15 +60,15 @@ class Joint(unittest.TestCase):
 
     def flow(self, n, main=10, code=A, seen=None):
         day = DAYS[n] if isinstance(n, int) else n
-        row = flowfeeds28.record("stock", code, "示例", day, [main, main, 0], "测试资金")
+        row = flow_reports.record("stock", code, "示例", day, [main, main, 0], "测试资金")
         stamp = seen or day + " 17:00:00"
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
-            self.assertEqual(funds28._save(self.db, [row], False), 1)
+            self.assertEqual(capital_flows._save(self.db, [row], False), 1)
 
     def finance(self, seen, notice, code=A, period="2025-03-31", kind="report", **fields):
-        row = statements28._record(kind, code, "示例", period, notice, "测试数据", seen, fields)
+        row = statements._record(kind, code, "示例", period, notice, "测试数据", seen, fields)
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen)):
-            self.assertEqual(finance28._save(self.db, [row]), 1)
+            self.assertEqual(fundamentals._save(self.db, [row]), 1)
 
     def params(self, **kwargs):
         values = dict(
@@ -90,22 +82,22 @@ class Joint(unittest.TestCase):
             strategy=RULE,
             extra=[term("main")],
         )
-        return joint30.prepare(self.c, {**values, **kwargs})
+        return joint.prepare(self.c, {**values, **kwargs})
 
     def simulate(self, **kwargs):
         p = self.params(**kwargs)
-        result = sim30.compute(self.path, p)
-        key = joint30.save(self.db, p, result)
-        rows = joint30.page(self.db, dict(id=key, filter="all"))["rows"]
+        result = joint_engine.compute(self.path, p)
+        key = joint.save(self.db, p, result)
+        rows = joint.page(self.db, dict(id=key, filter="all"))["rows"]
         return result, {(r["code"], r["day"]): r for r in rows}
 
     def test_demo_run_complete_report_and_pages(self):
         self.c.switch("demo")
         db = self.c.db.connection
-        x = joint30.options(self.c)
-        p = joint30.prepare(self.c, x["defaults"])
+        x = joint.options(self.c)
+        p = joint.prepare(self.c, x["defaults"])
         self.assertEqual(p["dayCount"], 120)
-        r = sim30.compute(self.c.home / "demo.sqlite3", p)
+        r = joint_engine.compute(self.c.home / "demo.sqlite3", p)
         self.assertEqual(r["coverage"]["total"], len(p["codes"]) * 120)
         self.assertEqual(r["coverage"]["coveragePct"], 100)
         for factor in r["coverage"]["factors"]:
@@ -113,27 +105,27 @@ class Joint(unittest.TestCase):
         self.assertGreater(r["run"]["metrics"]["trades"], 0)
         self.assertGreater(r["run"]["metrics"]["fees"], 0)
         self.assertGreater(r["run"]["metrics"]["slippage"], 0)
-        key = joint30.save(db, p, r)
-        self.assertEqual(joint30.recent(db)[0]["filled"], r["run"]["metrics"]["filled"])
-        self.assertEqual(joint30.report(db, key)["run"], r["run"])
-        self.assertEqual(tester26.recent(db), [])
+        key = joint.save(db, p, r)
+        self.assertEqual(joint.recent(db)[0]["filled"], r["run"]["metrics"]["filled"])
+        self.assertEqual(joint.report(db, key)["run"], r["run"])
+        self.assertEqual(strategy_grid.recent(db), [])
         for kind, n in (("all", "total"), ("matched", "matched"), ("missing", "missing")):
-            result = joint30.page(db, dict(id=key, filter=kind, code="", day=""))
+            result = joint.page(db, dict(id=key, filter=kind, code="", day=""))
             self.assertEqual(result["total"], r["coverage"][n])
             self.assertEqual(len(result["rows"]), min(20, result["total"]))
         code = p["codes"][0]
-        page = joint30.page(db, dict(id=key, filter="all", code=code, page=2))
+        page = joint.page(db, dict(id=key, filter="all", code=code, page=2))
         self.assertEqual((page["page"], page["pages"]), (2, 6))
         self.assertEqual(
             [it["day"] for it in page["rows"]], [b["date"] for b in demo.history(code)][-21:-41:-1]
         )
-        last = joint30.page(db, dict(id=key, filter="all", code=code, day=p["end"]))
+        last = joint.page(db, dict(id=key, filter="all", code=code, day=p["end"]))
         self.assertEqual(last["rows"][0]["day"], p["end"])
         self.assertEqual(last["total"], 1)
         self.c.switch("live")
-        self.assertEqual(joint30.recent(self.c.db.connection), [])
+        self.assertEqual(joint.recent(self.c.db.connection), [])
         with self.assertRaises(ValueError):
-            joint30.report(self.c.db.connection, key)
+            joint.report(self.c.db.connection, key)
 
     def test_future_events_new_bars_and_quote_cannot_rewrite_past_signals(self):
         self.bars([10, (10, 10.5), (10.4, 10.1), 10.2])
@@ -145,7 +137,7 @@ class Joint(unittest.TestCase):
         extra = [term("main"), term("roe"), term("pe", "<", 20), term("industry", "=", "银行")]
         before, original = self.simulate(end=DAYS[3], extra=extra)
         self.assertEqual(before["run"]["signals"], 4)
-        old = joint30.report(self.db, 1)
+        old = joint.report(self.db, 1)
         # 修订和补采均发生在信号之后，含原披露时刻不变的财报更正。
         seen = DAYS[4] + " 09:00:00"
         self.flow(0, -200, seen=seen)
@@ -168,7 +160,7 @@ class Joint(unittest.TestCase):
         self.assertEqual(extended["run"]["orders"][:2], before["run"]["orders"][:2])
         self.assertEqual(rows[A, DAYS[4]]["checks"][2]["version"], 2)
         self.assertFalse(rows[A, DAYS[4]]["matched"])
-        self.assertEqual(joint30.report(self.db, 1), old)
+        self.assertEqual(joint.report(self.db, 1), old)
 
     def test_date_precision_late_record_missing_and_zero(self):
         for code in (A, B):
@@ -194,7 +186,7 @@ class Joint(unittest.TestCase):
         self.assertEqual(
             [(o["code"], o["date"]) for o in result["run"]["orders"]], [(B, DAYS[1]), (A, DAYS[2])]
         )
-        self.assertEqual(joint30.page(self.db, dict(id=1, filter="missing"))["total"], 3)
+        self.assertEqual(joint.page(self.db, dict(id=1, filter="missing"))["total"], 3)
 
     def test_unknown_disclosure_and_later_partial_report_do_not_fill_gaps(self):
         self.bars([10] * 3)
@@ -290,11 +282,11 @@ class Joint(unittest.TestCase):
         days = [b["date"] for b in bars[-15:]]
         for day in days:
             self.flow(day)
-        rule = formula26.TEMPLATES[1]
+        rule = formulas.TEMPLATES[1]
         _, rows = self.simulate(start=days[0], end=days[-1], strategy=rule)
         for day in days:
             row = rows[A, day]
-            expected = formula26.evaluate(rule, [b for b in bars if b["date"] <= day], day)
+            expected = formulas.evaluate(rule, [b for b in bars if b["date"] <= day], day)
             self.assertEqual(row["matched"], expected["matched"])
             self.assertEqual(row["checks"][:-1], [dict(c, kind="technical") for c in expected["checks"]])
             self.assertTrue(all(c["asOf"] <= day for c in row["checks"]))
@@ -332,10 +324,10 @@ class Joint(unittest.TestCase):
         for phase in ("核对收盘", "核对披露", "逐日核对", "模拟成交"):
             token = threading.Event()
             with self.assertRaises(InterruptedError):
-                sim30.compute(self.path, p, token, lambda msg: token.set() if phase in msg else None)
+                joint_engine.compute(self.path, p, token, lambda msg: token.set() if phase in msg else None)
         b = SimpleNamespace(core=self.c, jobs={}, hub=Mock(), send=Mock(), services=Mock())
         b.services.scanner_active.return_value = False
-        desk = service27.Desk(b)
+        desk = dispatch.Desk(b)
         b.jobs["refresh30"] = threading.Event()
         with self.assertRaises(ValueError):
             desk.request("runJoint30", p)
@@ -353,20 +345,20 @@ class Joint(unittest.TestCase):
                 self.c.switch("demo")
             desk.receive(name, "done", result, token)
             self.assertFalse(b.jobs)
-            self.assertEqual(joint30.recent(self.c.db.connection), [])
+            self.assertEqual(joint.recent(self.c.db.connection), [])
 
     def test_incomplete_or_failed_archive_is_atomic(self):
         self.bars([10] * 3)
         p = self.params()
-        result = sim30.compute(self.path, p)
+        result = joint_engine.compute(self.path, p)
         for incomplete in (dict(result, evidence={}), dict(result, run={}), dict(result, coverage={})):
             with self.assertRaises(ValueError):
-                joint30.save(self.db, p, incomplete)
+                joint.save(self.db, p, incomplete)
         self.db.execute("""CREATE TRIGGER abort_evidence BEFORE INSERT ON joint30_evidence
                           BEGIN SELECT RAISE(ABORT,'模拟写入失败'); END""")
         with self.assertRaises(sqlite3.IntegrityError):
-            joint30.save(self.db, p, result)
-        self.assertEqual(joint30.recent(self.db), [])
+            joint.save(self.db, p, result)
+        self.assertEqual(joint.recent(self.db), [])
 
 
 if __name__ == "__main__":

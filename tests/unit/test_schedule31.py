@@ -10,14 +10,11 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from radar.app import data_hub as service17
-from radar.app import dispatch as service27
+from radar.app import data_hub, dispatch
 from radar.app.core import Core
 from radar.base import sessions as trading
-from radar.market import data_center as center17
+from radar.market import data_center, refresh_schedule, watchlist_refresh
 from radar.market import quotes as feeds
-from radar.market import refresh_schedule as schedule31
-from radar.market import watchlist_refresh as refresh30
 from tests.unit.test_refresh30 import CODE, DAY, sample
 
 CLOSE = datetime.fromisoformat(DAY + " 16:30:00")
@@ -54,7 +51,7 @@ class Schedule31(TestCase):
             services=SimpleNamespace(thread_map={}, has_writer=Mock(return_value=False)),
         )
         self.bridge.hub.run.side_effect = self.submit
-        self.desk = refresh30.Desk(self.bridge)
+        self.desk = watchlist_refresh.Desk(self.bridge)
         self.core.db.watch(CODE, "自选", "private-note")
 
     def tearDown(self):
@@ -74,13 +71,13 @@ class Schedule31(TestCase):
         self.work = work
 
     def send(self, event, data):
-        self.desk.receive(refresh30.JOB, event, data, self.token)
+        self.desk.receive(watchlist_refresh.JOB, event, data, self.token)
 
     def page(self):
         return self.desk.request("schedule31", {})
 
     def save(self, **kwargs):
-        prefs = dict(schedule31.DEFAULT, enabled=True)
+        prefs = dict(refresh_schedule.DEFAULT, enabled=True)
         return self.desk.request("saveSchedule31", dict(prefs, **kwargs))
 
     def poll(self, t=CLOSE):
@@ -88,15 +85,15 @@ class Schedule31(TestCase):
         self.desk.poll(t)
 
     def finish(self, fetch=sample):
-        with patch.object(refresh30, "_fetch", side_effect=fetch):
+        with patch.object(watchlist_refresh, "_fetch", side_effect=fetch):
             self.work(self.token, self.send)
         self.send("done", None)
         return self.page()
 
     def test_default_and_strict_consent(self):
-        self.assertTrue(schedule31.OPERATIONS <= service27.OPERATIONS)
-        self.assertEqual(schedule31.settings(self.db), schedule31.DEFAULT)
-        self.assertIsNone(center17.read(self.db, "schedule31"))
+        self.assertTrue(refresh_schedule.OPERATIONS <= dispatch.OPERATIONS)
+        self.assertEqual(refresh_schedule.settings(self.db), refresh_schedule.DEFAULT)
+        self.assertIsNone(data_center.read(self.db, "schedule31"))
         self.poll()
         for key, bad in [
             ("time", "14:59"),
@@ -115,7 +112,7 @@ class Schedule31(TestCase):
         with self.assertRaises(ValueError):
             self.desk.request("saveSchedule31", dict(enabled=True))
         self.assertFalse(self.save(enabled=False, autoRetry=True)["autoRetry"])
-        center17.write(self.db, "schedule31", dict(schedule31.DEFAULT, enabled="yes"))
+        data_center.write(self.db, "schedule31", dict(refresh_schedule.DEFAULT, enabled="yes"))
         self.poll()
         self.assertFalse(self.page()["enabled"])
         self.bridge.hub.run.assert_not_called()
@@ -165,10 +162,10 @@ class Schedule31(TestCase):
         self.save()
         queue = Queue()
         self.bridge.received = SimpleNamespace(emit=queue.put)
-        self.bridge.hub = service17.Hub(self.bridge, [])
+        self.bridge.hub = data_hub.Hub(self.bridge, [])
         observed = CLOSE.replace(hour=17, minute=7)
         self.core.config["auto"] = False
-        with patch.object(refresh30, "_fetch", side_effect=sample) as fetch:
+        with patch.object(watchlist_refresh, "_fetch", side_effect=sample) as fetch:
             self.poll(observed)
             while self.bridge.jobs:
                 name, token, event, data = queue.get(timeout=3)
@@ -200,7 +197,7 @@ class Schedule31(TestCase):
         self.assertIn("未成功", sent["message"])
         self.assertNotIn("proxy-private", str(self.desk.request("quality30", {})))
         self.core.switch("live")
-        self.desk = refresh30.Desk(self.bridge)
+        self.desk = watchlist_refresh.Desk(self.bridge)
         self.poll(ended + HALF_HOUR - timedelta(seconds=1))
         self.assertEqual(self.bridge.hub.run.call_count, 1)
         self.poll(ended + HALF_HOUR)
@@ -215,7 +212,7 @@ class Schedule31(TestCase):
         done = self.finish()
         self.assertEqual((done["last"]["attempt"], done["last"]["ok"]), ("manual", 2))
         self.assertFalse(done["alerts"])
-        self.assertEqual(schedule31.alert_count(self.db), 0)
+        self.assertEqual(refresh_schedule.alert_count(self.db), 0)
         seen = self.db.execute("SELECT DISTINCT seen FROM history30 WHERE kind='stock'").fetchone()[0]
         self.assertEqual(seen, str(ended + 2 * HALF_HOUR))
 
@@ -300,7 +297,7 @@ class Schedule31(TestCase):
         self.poll()
         self.assertFalse(self.page()["enabled"])
         self.assertIsNone(self.page()["last"])
-        for op in schedule31.OPERATIONS - {"schedule31"}:
+        for op in refresh_schedule.OPERATIONS - {"schedule31"}:
             with self.assertRaises(ValueError):
                 self.desk.request(op, dict(id=1))
         self.core.switch("live")
@@ -313,7 +310,7 @@ class Schedule31(TestCase):
         self.poll()
         self.bridge.jobs.clear()
         self.core.switch("live")
-        self.desk = refresh30.Desk(self.bridge)
+        self.desk = watchlist_refresh.Desk(self.bridge)
         self.poll(CLOSE + HALF_HOUR)
         self.assertFalse(self.bridge.jobs)
         self.assertEqual(self.page()["alerts"][0]["skipped"], 5)

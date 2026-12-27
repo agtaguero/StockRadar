@@ -7,12 +7,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from radar.base import channels as channels34
-from radar.base import database as sqlite3
-from radar.base import import_files, timing
+from radar.base import channels, database, import_files, timing
 from radar.base.symbols import STOCK
-from radar.market import cninfo as news29
-from radar.portfolio import account as account37
+from radar.market import cninfo
+from radar.portfolio import account
 
 JOB = "notices38"
 JOBS = {JOB}
@@ -160,7 +158,7 @@ def normalize(x):
 
 
 def external(code, org, rows):
-    valid = news29._parse(rows, code, org)
+    valid = cninfo._parse(rows, code, org)
     source = {r.get("announcementId"): r for r in rows}
     result = []
     for item in valid:
@@ -198,10 +196,10 @@ def external(code, org, rows):
 
 def fetch(code, token):
     try:
-        org = news29._org(code)
+        org = cninfo._org(code)
         if token.is_set():
             return []
-        doc = news29._load(
+        doc = cninfo._load(
             "hisAnnouncement/query",
             dict(
                 stock=f"{code},{org}",
@@ -252,7 +250,7 @@ def store(db, row, t, *, expected=None):
         raise ValueError("事件已有新版本，请刷新后再操作")
     db.execute(
         "INSERT INTO notices38(ref,version,stamp,body) VALUES(?,?,?,?)",
-        (row["ref"], version + 1, str(t)[:19], account37.dump(row)),
+        (row["ref"], version + 1, str(t)[:19], account.dump(row)),
     )
     return True
 
@@ -299,7 +297,7 @@ def demo_rows():
 
 
 def targets(db):
-    held = {r[0] for r in db.execute("SELECT code FROM positions")} | account37.codes(db)
+    held = {r[0] for r in db.execute("SELECT code FROM positions")} | account.codes(db)
     watched = {r[0] for r in db.execute("SELECT code FROM watch WHERE group_name!='黑名单'")}
     return held, watched
 
@@ -364,7 +362,7 @@ def notify(db, t):
 
 
 def policy(c):
-    p = channels34.read(c.home / POLICY) if c.mode == "live" else {}
+    p = channels.read(c.home / POLICY) if c.mode == "live" else {}
     return dict(
         enabled=p.get("enabled") is True,
         hours=p.get("hours", 6) if p.get("hours") in (2, 6, 12, 24) else 6,
@@ -408,7 +406,7 @@ def accept(db, t, code, rows, hours):
 
 
 def view(c):
-    t = account37.clock(c)
+    t = account.clock(c)
     held, watched = c.db.read(targets)
     return dict(
         demo=c.mode == "demo",
@@ -453,7 +451,7 @@ class Desk:
             self.refresh = time.monotonic() + 90
             if policy(self.b.core)["enabled"] and time.monotonic() >= self.next:
                 self.start(t, False)
-        except (ValueError, sqlite3.Error, OSError):
+        except (ValueError, database.Error, OSError):
             self.b.services.record_error("事件日历暂不可更新，已保留已有记录")
 
     def start(self, t, manual):
@@ -516,7 +514,7 @@ class Desk:
     def request(self, op, x):
         b = self.b
         c = b.core
-        t = account37.clock(c)
+        t = account.clock(c)
         if op == JOB:
             self.start(t, True)
         elif op == "stop38":
@@ -528,7 +526,7 @@ class Desk:
             if str(x.get("hours")) not in ("2", "6", "12", "24"):
                 raise ValueError("请选择更新间隔")
             enabled = x.get("enabled") is True
-            channels34.write(c.home / POLICY, dict(enabled=enabled, hours=int(x["hours"])))
+            channels.write(c.home / POLICY, dict(enabled=enabled, hours=int(x["hours"])))
             self.refresh = 0
             if not enabled and JOB in b.jobs:
                 b.jobs[JOB].set()

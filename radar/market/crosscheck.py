@@ -9,8 +9,7 @@ from itertools import combinations
 
 from radar.base import timing
 from radar.base.timing import now
-from radar.market import feed_policy as sources17
-from radar.market import opening as opening461
+from radar.market import feed_policy, opening
 from radar.market import quotes as feeds
 
 _MAX_SKEW = 15
@@ -59,7 +58,7 @@ def check(codes: list[str]) -> dict:
         refs = {
             key: item
             for key, raw in row.get("references", {}).items()
-            if (item := opening461.visible(raw, clock))
+            if (item := opening.visible(raw, clock))
         }
         row["references"] = refs
         if refs:
@@ -96,7 +95,7 @@ def diagnose() -> str:
     except (OSError, ValueError):
         lines.append("系统证书库加载失败，请检查程序安装和本机证书。")
     quotes = {}
-    for i, name in enumerate(sources17.NAMES):
+    for i, name in enumerate(feed_policy.NAMES):
         start = time.monotonic()
         try:
             page = feeds.quote_page([symbol], i)
@@ -107,18 +106,18 @@ def diagnose() -> str:
         elapsed = round(1000 * (time.monotonic() - start))
         detail = "已响应，缺少有效报价"
         clock = timing.now()
-        ref = opening461.visible(getattr(page, "references", {}).get(symbol), clock)
+        ref = opening.visible(getattr(page, "references", {}).get(symbol), clock)
         if ref:
             status = f"已撮合 {ref['matched']:.2f} 点" if "matched" in ref else "尚无开盘成交"
             detail = (
-                f"{opening461.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
+                f"{opening.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
             )
         elif q:
             quotes[name] = q
             detail = f"{q['price']:.2f} 点 · {q['time']} · {timing.quality(q, timing.now(), 'live')}"
         lines.append(f"{name} · HTTPS 证书验证通过 · {elapsed} ms · {detail}")
     clock = timing.now()
-    if opening461.stage(clock) and len(quotes) < 2:
+    if opening.stage(clock) and len(quotes) < 2:
         lines.append("盘前参考不参与实时报价一致性核对。")
     elif len(quotes) < 2:
         lines.append("可用报价不足两份，无法判断一致性。")

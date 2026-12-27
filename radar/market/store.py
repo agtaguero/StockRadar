@@ -6,11 +6,9 @@ from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
-from radar.base import database as sqlite3
-from radar.base import write_metrics as waits66
+from radar.base import database, write_metrics
 from radar.base.data_access import LibraryAccess
-from radar.market import alert_records, migrations
-from radar.market import reference_adjustments as rights42
+from radar.market import alert_records, migrations, reference_adjustments
 
 _HORIZONS = (1, 3, 5, 10, 20)
 _KINDS = {"above", "below", "gain", "loss", "drawdown"}
@@ -186,7 +184,7 @@ def append_positions(db, rows: list[dict], selected: list[str], *, stamp):
         "INSERT INTO positions(code,cost,qty) VALUES(?,?,?)",
         ((r["code"], r["cost"], r["qty"]) for r in rows),
     )
-    rights42.clear_position_peaks(db, selected)
+    reference_adjustments.clear_position_peaks(db, selected)
     db.executemany(
         "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,0,?,?)",
         ((stamp, r["code"], r["qty"], r["cost"]) for r in rows),
@@ -194,7 +192,7 @@ def append_positions(db, rows: list[dict], selected: list[str], *, stamp):
 
 
 def write_position(db, code, cost, qty, *, stamp=None):
-    rights42.reset_position_peak(db, code, cost, qty)
+    reference_adjustments.reset_position_peak(db, code, cost, qty)
     if stamp:
         old = db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
         if (old and tuple(old) != (qty, cost)) or (not old and qty):
@@ -240,8 +238,8 @@ class StagedWrites:
 class Store(LibraryAccess):
     def __init__(self, path, *, demo=False, initialize=None, worker=False, restoring=False):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path, factory=waits66.factory(sqlite3.Connection))
-        self._db.row_factory = sqlite3.Row
+        self._db = database.connect(path, factory=write_metrics.factory(database.Connection))
+        self._db.row_factory = database.Row
         # Styles on the same stock/day share one bounded price window. Quotes,
         # alerts and other symbols' scans cannot change these historical prices.
         self._windows = {}
@@ -264,7 +262,7 @@ class Store(LibraryAccess):
             raise
 
     @property
-    def connection(self) -> sqlite3.Connection:
+    def connection(self) -> database.Connection:
         """Shared GUI-thread connection for the strategy and scan tables."""
         return self._db
 
@@ -273,7 +271,7 @@ class Store(LibraryAccess):
         return self._db.total_changes
 
     def write_stats(self):
-        return waits66.snapshot(self._db)
+        return write_metrics.snapshot(self._db)
 
     def page_bytes(self):
         # Some SQLCipher builds report page_size as text.
@@ -399,12 +397,12 @@ class Store(LibraryAccess):
                             id=rule_id, code=code, kind=kind, value=value, cooldown=cooldown, peak=peak
                         ),
                     )
-                except sqlite3.IntegrityError as exc:
+                except database.IntegrityError as exc:
                     raise ValueError("该股票已有同类型监测规则，请编辑已有规则") from exc
                 if not changed.rowcount:
                     raise ValueError("监测规则不存在或股票代码不匹配")
                 if current and current[0] != kind:
-                    rights42.reset_rule_day(self._db, rule_id, initial_time if peak else None)
+                    reference_adjustments.reset_rule_day(self._db, rule_id, initial_time if peak else None)
                 return
             # Legacy saves by code and kind keep the existing peak and cursor.
             self._db.execute(
@@ -415,7 +413,7 @@ class Store(LibraryAccess):
             )
 
             if peak and initial_time:
-                rights42.seed_rule_day(self._db, code, initial_time)
+                reference_adjustments.seed_rule_day(self._db, code, initial_time)
 
     def toggle(self, rule_id, enabled):
         with self._db:
@@ -424,7 +422,7 @@ class Store(LibraryAccess):
     def delete_rule(self, rule_id):
         with self._db:
             self._db.execute("DELETE FROM rules WHERE id=?", (rule_id,))
-            rights42.reset_rule_day(self._db, rule_id)
+            reference_adjustments.reset_rule_day(self._db, rule_id)
 
     def evaluate(self, quotes):
         """Process fresh quotes in feed order, using tick times even during replay."""
@@ -572,7 +570,7 @@ def evaluate_rules(db, quotes):
                 if rule["last_seen"] and stamp <= rule["last_seen"]:
                     continue
                 if rule["kind"] == "drawdown":
-                    peak = rights42.peak(
+                    peak = reference_adjustments.peak(
                         db, "rule:" + str(rule["id"]), quote, rule["peak"], rule["last_seen"] or ""
                     )
                     rule["peak"] = max(peak or price, price)

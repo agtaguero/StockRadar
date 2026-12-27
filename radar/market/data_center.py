@@ -4,14 +4,12 @@ import json
 from contextlib import closing
 from datetime import date
 
-from radar.base import database as sqlite3
+from radar.base import database, timing
 from radar.base import sessions as trading
-from radar.base import timing
 from radar.base.quote_fields import tick_bar
 from radar.base.symbols import STOCK
-from radar.market import maintenance
+from radar.market import maintenance, volume_units
 from radar.market import quotes as feeds
-from radar.market import volume_units as volume50
 from radar.market.bar_inputs import valid_bar
 
 
@@ -61,7 +59,7 @@ def stats(core):
         auto=store.read(read, "auto17", False),
         report=store.read(read, "report17", ""),
         cached=len(core.cache) + len(core.intra),
-        quantityFix=store.read(volume50.status) if core.mode == "live" else {},
+        quantityFix=store.read(volume_units.status) if core.mode == "live" else {},
     )
 
 
@@ -69,7 +67,7 @@ def compact(home, mode):
     maintenance.create_backup(home, mode)
     path = home / f"{mode}.sqlite3"
     before = path.stat().st_size
-    with closing(sqlite3.connect(path, timeout=8, require_current=True)) as db:
+    with closing(database.connect(path, timeout=8, require_current=True)) as db:
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("数据库检查未通过，已取消整理")
         db.execute("VACUUM")

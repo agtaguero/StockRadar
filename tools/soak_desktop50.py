@@ -27,24 +27,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import selection_exercise as picklesson50
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
-from radar.app import core, web_bridge, workspace_jobs
-from radar.app import market_desk as work50
-from radar.app import vault as vault41
-from radar.base import database as sql41
+from radar.ai import audit, market_inputs, providers, selection_exercise, session_controller, transport
+from radar.app import core, market_desk, vault, web_bridge, workspace_jobs
+from radar.base import database, timing
 from radar.base import sessions as trading
-from radar.base import timing
-from radar.market import flow_evidence as flow50
-from radar.market import inputs as research50
-from radar.market import listings as listings50
+from radar.market import flow_evidence, inputs, listings, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.research import close_review as daily50
+from radar.research import close_review
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
 from tests.support.opening_samples461 import wire
 from tests.unit.test_cloud50 import SECRET, SYMBOLS, at, frame
@@ -61,7 +50,7 @@ def revisit(desk, session):
     """At settlement, use only frozen quotes to practice on the week's actual inputs."""
     db = desk.db
     prior = db.total_changes
-    q = desk.request(picklesson50.OP, dict(id=session["id"]))
+    q = desk.request(selection_exercise.OP, dict(id=session["id"]))
     assert q["total"] == 5 and not q["skipped"]
     sizes = []
     for i, day in enumerate(session["daily"]):
@@ -73,7 +62,7 @@ def revisit(desk, session):
         sizes.append(len(q["rows"]))
         assert sizes[-1] == choice["buy"]["total"] + choice["other"]["total"] >= 35
         best = max(range(sizes[-1]), key=lambda j: q["rows"][j]["pct"])
-        a = desk.request(picklesson50.OP, dict(ticket=q["ticket"], selected=[best], skip=False))
+        a = desk.request(selection_exercise.OP, dict(ticket=q["ticket"], selected=[best], skip=False))
         assert a["number"] == choice["number"] and a["day"] == day["day"]
         assert [r["given"] for r in a["rows"]] == q["rows"]
         assert all(not r["buy"] or len(r["facts"]) >= 2 for r in a["rows"])
@@ -82,8 +71,8 @@ def revisit(desk, session):
         assert point["mine"]["mean"] == round(a["rows"][best]["rate"], 4)
         assert point["common"] == int(a["rows"][best]["buy"])
         if i < 4:
-            q = desk.request(picklesson50.OP, dict(ticket=q["ticket"], next=True))
-    desk.request(picklesson50.OP, dict(ticket=q["ticket"], close=True))
+            q = desk.request(selection_exercise.OP, dict(ticket=q["ticket"], next=True))
+    desk.request(selection_exercise.OP, dict(ticket=q["ticket"], close=True))
     assert db.total_changes == prior and not desk.lesson.rounds and not desk.auth
     print("verified anonymous practice", sizes, "comparable", a["comparable"], flush=True)
 
@@ -110,7 +99,7 @@ def ms(values):
 
 
 def archive_digest(db):
-    s = audit50.read(db)
+    s = audit.read(db)
     h = hashlib.sha256()
     for key in ("book", "daily", "weekly"):
         h.update(json.dumps(s[key], sort_keys=True, allow_nan=False).encode())
@@ -125,22 +114,22 @@ def archive_digest(db):
 
 def reopen(home, secret, expected):
     path = home / "live.sqlite3"
-    sql41.activate(None)
-    assert sql41.protected(home)
+    database.activate(None)
+    assert database.protected(home)
     with path.open("rb") as source:
         assert source.read(16) != b"SQLite format 3\x00"
-    vault41.unlock(home, secret)
+    vault.unlock(home, secret)
     try:
-        with closing(sql41.connect(str(path))) as db:
+        with closing(database.connect(str(path))) as db:
             assert db.execute("PRAGMA cipher_version").fetchone()[0]
             assert not db.execute("PRAGMA cipher_integrity_check").fetchall()
             assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             assert not db.execute("PRAGMA foreign_key_check").fetchall()
             assert archive_digest(db) == expected
-            assert audit50.read(db)["status"] in ("paused", "finished")
-            print("encrypted reopen verified", audit50.read(db)["status"], flush=True)
+            assert audit.read(db)["status"] in ("paused", "finished")
+            print("encrypted reopen verified", audit.read(db)["status"], flush=True)
     finally:
-        sql41.activate(None)
+        database.activate(None)
 
 
 class Trial:
@@ -224,7 +213,7 @@ class Trial:
         return rows
 
     def sweep(self, catalogue, token, progress, preview=None):
-        started = market50.stamp(self.now())
+        started = snapshots.stamp(self.now())
         for i in range(4):
             if token.wait(10 / self.speed):
                 raise InterruptedError
@@ -232,10 +221,10 @@ class Trial:
         t = self.now()
         result = frame(t)
         result.update(
-            source=listings50.SOURCE,
+            source=listings.SOURCE,
             started=started,
             phase=timing.phase(t),
-            quotes={q["code"]: q for q in self.prices([*SYMBOLS, *market50.BENCHMARKS], t)},
+            quotes={q["code"]: q for q in self.prices([*SYMBOLS, *snapshots.BENCHMARKS], t)},
         )
         # Keep the initial comparison neutral, then let subsequent quotes vary.
         for q in result["quotes"].values():
@@ -269,19 +258,19 @@ class Trial:
         for m in (web_bridge, core, feeds, timing):
             stack.enter_context(patch.object(m, "now", self.now))
         for m, k, fn in (
-            (model29, "time", SimpleNamespace(monotonic=self.elapsed)),
-            (market50, "discover", self.discover),
-            (market50, "fetch", self.sweep),
+            (providers, "time", SimpleNamespace(monotonic=self.elapsed)),
+            (snapshots, "discover", self.discover),
+            (snapshots, "fetch", self.sweep),
             (feeds, "fetch_quotes", lookup),
             (feeds, "fetch_history", self.history),
             (feeds, "fetch_intraday", lambda c: []),
             (feeds, "get_text", self.quote_wire),
-            (flow50, "_batch", lambda codes: []),
-            (research50, "period_reports", lambda *args: []),
-            (scout50, "supplement", self.model.extras),
-            (scout50, "prepare", lambda *args: []),
-            (research50, "enrich", lambda codes, *a, **kw: {c: report(c) for c in codes}),
-            (transport29, "chat", self.reply),
+            (flow_evidence, "_batch", lambda codes: []),
+            (inputs, "period_reports", lambda *args: []),
+            (market_inputs, "supplement", self.model.extras),
+            (market_inputs, "prepare", lambda *args: []),
+            (inputs, "enrich", lambda codes, *a, **kw: {c: report(c) for c in codes}),
+            (transport, "chat", self.reply),
         ):
             stack.enter_context(patch.object(m, k, fn))
         stack.enter_context(patch("socket.create_connection", self.model.fail_network))
@@ -295,8 +284,8 @@ class Trial:
     def launch(self):
         b = self.win.bridge
         self.start = time.monotonic()
-        self.desk = b.plus.desks[cloud50]
-        self.work = b.plus.desks[work50]
+        self.desk = b.plus.desks[session_controller]
+        self.work = b.plus.desks[market_desk]
         if self.lists:
             self.prepare_lists(b)
         self.work.request("schedule50", dict(enabled=True, network=True))
@@ -304,7 +293,7 @@ class Trial:
         self.configure_model()
         ticket = self.desk.request("previewCloud50", dict(config=self.plan))
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
-        dates = audit50.read(self.desk.db)["dates"][: self.days]
+        dates = audit.read(self.desk.db)["dates"][: self.days]
         assert dates == [str(t.date()) for t in self.starts], dates
         print("verified planned dates", dates, flush=True)
         b.timer.start(round(5000 / self.speed))
@@ -325,7 +314,7 @@ class Trial:
             result = receive(name, event, arg, token)
             if event == "done" and wanted:
                 now = self.now()
-                if all(market50.current(self.work.prices.get(c, {}), now) for c in wanted):
+                if all(snapshots.current(self.work.prices.get(c, {}), now) for c in wanted):
                     day = self.list_days.setdefault(str(now.date()), {"star": 0, "wallet": 0})
                     day[kind] += 1
             return result
@@ -338,7 +327,7 @@ class Trial:
         assert NOTE not in json.dumps(session, ensure_ascii=False)
         for day, seen in self.list_days.items():
             assert min(seen.values()) > 0, (day, seen)
-            report = daily50.page(self.desk.db, {"day": day})["report"]
+            report = close_review.page(self.desk.db, {"day": day})["report"]
             account = report["personal"]
             assert report["day"] == day and account["watchN"] == account["watchPriced"] == 65
             assert account["count"] == 6 and not account["missingN"]
@@ -347,7 +336,7 @@ class Trial:
                 assert round(r["value"], 2) == round(r["qty"] * r["price"], 2)
 
     def check(self):
-        session = audit50.read(self.desk.db)
+        session = audit.read(self.desk.db)
         print(
             self.now(),
             "calls",
@@ -431,7 +420,7 @@ class Trial:
         assert self.work.plan["status"] == "done" and self.paused
         assert not self.problem, self.problem
         if self.encrypted:
-            assert sql41.active() and not self.win.guard.locked
+            assert database.active() and not self.win.guard.locked
             self.digest = archive_digest(self.desk.db)
         self.success = True
         self.win.quit()
@@ -516,7 +505,7 @@ class Trial:
     def run(self, home, *, encrypted=False):
         self.encrypted = encrypted
         if encrypted:
-            assert not any(home.iterdir()) and not sql41.active()
+            assert not any(home.iterdir()) and not database.active()
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "STOCKRADAR_HOME"):
             os.environ[key] = str(home)
         home.joinpath("mode").write_text("live")
@@ -527,8 +516,8 @@ class Trial:
             init.db.close()
             if encrypted:
                 secret = secrets.token_urlsafe(36)
-                vault41.transition(home, secret, enable=True)
-                vault41.unlock(home, secret)
+                vault.transition(home, secret, enable=True)
+                vault.unlock(home, secret)
                 self.last_activity = time.monotonic()
                 print("encrypted temporary profile", flush=True)
             app = QApplication([])

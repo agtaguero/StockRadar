@@ -6,7 +6,7 @@ from threading import Event
 from unittest.mock import patch
 
 from radar.base import timing
-from radar.market import snapshots as market50
+from radar.market import snapshots
 from tests.unit.test_cloud50 import SYMBOLS, at, directory, quote
 
 
@@ -27,8 +27,8 @@ class Collection(unittest.TestCase):
             self.calls.append(codes)
             yield from fn()
 
-        with patch.object(market50, "_pages", side_effect=pages):
-            return market50.fetch(self.source, self.stop, self.messages.append, spacing=0)
+        with patch.object(snapshots, "_pages", side_effect=pages):
+            return snapshots.fetch(self.source, self.stop, self.messages.append, spacing=0)
 
     def batch(self, n):
         return [quote(self.t, c) for c in SYMBOLS[:n]]
@@ -36,7 +36,7 @@ class Collection(unittest.TestCase):
     def test_missing_first_print_rechecked_exactly_once_ignores_unrequested_ticks(self):
         def pages():
             if len(self.calls) == 1:
-                yield self.batch(8) + [quote(self.t, c) for c in market50.BENCHMARKS]
+                yield self.batch(8) + [quote(self.t, c) for c in snapshots.BENCHMARKS]
             else:
                 self.t += timedelta(seconds=3)
                 yield [
@@ -52,7 +52,7 @@ class Collection(unittest.TestCase):
         )
         self.assertEqual(result["quotes"][SYMBOLS[0]]["price"], 10)
         self.assertNotIn(SYMBOLS[12], result["quotes"])
-        stats = market50.compact(result)
+        stats = snapshots.compact(result)
         self.assertEqual(stats["count"], 9)
         self.assertEqual(stats["providers"], {"腾讯证券": 9})
         self.assertIn("补查", self.messages[-1])

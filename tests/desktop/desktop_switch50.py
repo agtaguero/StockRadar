@@ -5,10 +5,9 @@ import threading
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.app import desktop_window
-from radar.market import data_center as center17
-from radar.market import maintenance
+from radar.market import data_center, maintenance
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 
@@ -35,7 +34,7 @@ def prepare(folder):
     try:
         app.switch("live")
         app.db.configure({"auto": False, "dailyBackup": False})
-        center17.write(app.db.connection, "review50", {"enabled": False, "network": False})
+        data_center.write(app.db.connection, "review50", {"enabled": False, "network": False})
         app.switch("demo")
     finally:
         app.db.close()
@@ -62,7 +61,7 @@ with ExitStack() as stack:
     stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", release))
     stack.enter_context(patch.object(maintenance, "create_backup", backup))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
-    model = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("model")))
+    model = stack.enter_context(patch.object(transport, "chat", side_effect=AssertionError("model")))
     try:
         run(
             "switch50",

@@ -9,14 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import core
-from radar.app import dispatch as service27
-from radar.backtest import joint as joint30
-from radar.backtest import joint_engine as sim30
-from radar.market import capital_flows as funds28
-from radar.market import flow_reports as flowfeeds28
-from radar.market import fundamentals as finance28
-from radar.market import statements as statements28
+from radar.app import core, dispatch
+from radar.backtest import joint, joint_engine
+from radar.market import capital_flows, flow_reports, fundamentals, statements
 
 A, B = "000001", "000063"
 DAYS = [f"2025-04-{d}" for d in (25, 28, 29, 30)] + [f"2025-05-{d:02d}" for d in (6, 7, 8, 9, 12, 13)]
@@ -69,24 +64,24 @@ class Range(unittest.TestCase):
 
     def flow(self, i, code=A, amount=10, seen=None):
         day = DAYS[i]
-        row = flowfeeds28.record("stock", code, "示例", day, [amount, 0, 0], "测试")
+        row = flow_reports.record("stock", code, "示例", day, [amount, 0, 0], "测试")
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat((seen or day) + " 17:00")):
-            self.assertEqual(funds28._save(self.db, [row], False), 1)
+            self.assertEqual(capital_flows._save(self.db, [row], False), 1)
 
     def finance(self, seen, kind="report", period="2025-03-31", notice=None, **fields):
         stamp = seen + " 20:00:00"
-        row = statements28._record(kind, A, "示例", period, notice, "测试", stamp, fields)
+        row = statements._record(kind, A, "示例", period, notice, "测试", stamp, fields)
         with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
-            self.assertEqual(finance28._save(self.db, [row]), 1)
+            self.assertEqual(fundamentals._save(self.db, [row]), 1)
 
     def compare(self, **kwargs):
-        params = joint30.prepare(self.core, dict(self.draft, **kwargs))
+        params = joint.prepare(self.core, dict(self.draft, **kwargs))
         with (
             patch("radar.backtest.joint_engine.portfolio16.run", side_effect=AssertionError("不应撮合")),
             patch("radar.backtest.joint_engine.zlib.compress", side_effect=AssertionError("不应压缩证据")),
         ):
-            result = sim30.compute(self.path, params, check_range=True)
-        actual = sim30.compute(self.path, params)
+            result = joint_engine.compute(self.path, params, check_range=True)
+        actual = joint_engine.compute(self.path, params)
         self.assertEqual(result["coverage"], actual["coverage"])
         self.assertNotIn("run", result)
         self.assertNotIn("evidence", result)
@@ -176,17 +171,17 @@ class Range(unittest.TestCase):
     def test_demo_full_coverage(self):
         self.core.switch("demo")
         self.path = self.core.home / "demo.sqlite3"
-        result = self.compare(**joint30.options(self.core)["defaults"])
+        result = self.compare(**joint.options(self.core)["defaults"])
         self.assertEqual(result["gaps"], [])
         self.assertEqual(result["suggested"]["days"], 120)
         self.assertEqual(result["coverage"]["coveragePct"], 100)
 
     def test_cancel_during_data_read_and_signal_scan(self):
-        params = joint30.prepare(self.core, self.draft)
+        params = joint.prepare(self.core, self.draft)
         for phase in ("核对收盘", "核对披露", "逐日核对"):
             cancel = threading.Event()
             with self.subTest(phase=phase), self.assertRaises(InterruptedError):
-                sim30.compute(
+                joint_engine.compute(
                     self.path,
                     params,
                     cancel,
@@ -197,8 +192,8 @@ class Range(unittest.TestCase):
     def test_dispatch_success_error_stop_and_switch(self):
         bridge = SimpleNamespace(core=self.core, jobs={}, hub=Mock(), send=Mock(), services=Mock())
         bridge.services.scanner_active.return_value = False
-        desk = service27.Desk(bridge)
-        self.assertIn("checkRange31", service27.OPERATIONS)
+        desk = dispatch.Desk(bridge)
+        self.assertIn("checkRange31", dispatch.OPERATIONS)
         saved = deepcopy((self.core.config, self.draft))
         with self.assertRaises(ValueError):
             desk.request("checkRange31", dict(self.draft, maxPositions=0))
@@ -226,7 +221,7 @@ class Range(unittest.TestCase):
             self.assertFalse(bridge.jobs)
             self.assertFalse(desk.request("joint30", {})["checkingRange31"])
             self.assertNotIn("jointId30", response)
-            self.assertEqual(joint30.recent(self.core.db.connection), [])
+            self.assertEqual(joint.recent(self.core.db.connection), [])
             if action == "success":
                 self.assertEqual(response["range31"], data)
                 self.assertEqual((self.core.config, self.draft), saved)

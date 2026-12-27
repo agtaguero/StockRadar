@@ -3,9 +3,9 @@
 import unittest
 from datetime import datetime, timedelta
 
-from radar.app import market_desk as work50
+from radar.app import market_desk
 from radar.app.market_desk import CLOSE, WIDE
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market.snapshots import stamp
 from radar.research import close_schedule as plan
 from tests.unit import test_daily50 as example
@@ -41,7 +41,7 @@ class Attempts(unittest.TestCase):
 
     def restart(self):
         self.d.detach()
-        self.d = work50.Desk(self.b)
+        self.d = market_desk.Desk(self.b)
         self.d.attach()
         self.d.poll(self.now)
 
@@ -115,7 +115,7 @@ class Attempts(unittest.TestCase):
         self.assertEqual(self.d.card["revision"], 3)
 
     def test_auction_intraday_unverified_midnight_and_persisted_legacy_day(self):
-        center17.write(self.db, plan.KEY, DATE)
+        data_center.write(self.db, plan.KEY, DATE)
         p = plan.load(self.db, D)
         self.assertFalse(plan.should(p, DATE, D))
         self.assertTrue(plan.should({}, DATE, D))

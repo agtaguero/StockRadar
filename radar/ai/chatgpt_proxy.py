@@ -7,7 +7,7 @@ from http.client import HTTPSConnection
 from urllib.parse import urlsplit
 from urllib.request import getproxies, proxy_bypass, proxy_bypass_environment
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 
 _HOSTS = ("auth.openai.com", "api.openai.com")
 _MISSING = "系统未配置 HTTPS 代理。请检查系统设置，或取消勾选后使用直连"
@@ -25,11 +25,11 @@ class _Tunnel:
 
     def https(self, url, context):
         if url.scheme != "https" or url.hostname not in _HOSTS or url.port not in (None, 443):
-            raise transport29._Failure("订阅连接仅支持 OpenAI 官方服务")
+            raise transport._Failure("订阅连接仅支持 OpenAI 官方服务")
         # Windows proxy exceptions can depend on DNS. Check on the bounded network
         # thread, never in a GUI handler. Do not change routes on a bypass.
         if sys.platform == "win32" and proxy_bypass(url.hostname):
-            raise transport29._Failure(_BYPASS)
+            raise transport._Failure(_BYPASS)
         conn = HTTPSConnection(self.host, self.port, timeout=8, context=context)
         # CONNECT has no user credentials. HTTPSConnection wraps the tunnel with
         # the original server name, so certificate and host validation still apply.
@@ -60,7 +60,7 @@ def select(enabled=False):
             or url.netloc.lower() != authority
             or url.port == 0
             or len(host) > 253
-            or (host != "::1" and not transport29._HOST.fullmatch(host))
+            or (host != "::1" and not transport._HOST.fullmatch(host))
             or url.path not in ("", "/")
             or any(c in raw for c in "@?#%\\")
         ):

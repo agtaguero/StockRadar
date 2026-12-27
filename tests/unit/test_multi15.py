@@ -10,13 +10,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.app import core
-from radar.backtest import screening_service as workbench15
+from radar.backtest import screening_service
 from radar.base import preferences
 from radar.market import demo
 from radar.market import quotes as feeds
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
-from radar.strategy import ranking_archive as journal15
+from radar.strategy import multi_strategy, ranking, ranking_archive
 
 NOW = datetime.fromisoformat(demo.AS_OF).replace(hour=16)
 DAY = demo.AS_OF[:10]
@@ -28,8 +26,8 @@ class Scoring(unittest.TestCase):
         self.bars = demo.history(self.q["code"])
 
     def test_catalogue_weights_and_levels(self):
-        records = multi15.evaluate(self.q, self.bars, {})
-        self.assertEqual(tuple(r["strategy"] for r in records), multi15.STRATEGIES)
+        records = multi_strategy.evaluate(self.q, self.bars, {})
+        self.assertEqual(tuple(r["strategy"] for r in records), multi_strategy.STRATEGIES)
         row = records[0]
         self.assertEqual(row["status"], "条件满足")
         self.assertEqual(row["coverage"], 72)
@@ -47,8 +45,8 @@ class Scoring(unittest.TestCase):
         self.assertTrue(all(r["missing"] and r["score"] is None for r in records if not r["available"]))
 
     def test_true_zero_is_counted_and_order_is_fixed(self):
-        weights = dict(reversed(list(multi15.DEFAULT_WEIGHTS.items())))
-        row = multi15.evaluate(self.q, self.bars, dict(sectorScore=0, moodScore=0), weights)[0]
+        weights = dict(reversed(list(multi_strategy.DEFAULT_WEIGHTS.items())))
+        row = multi_strategy.evaluate(self.q, self.bars, dict(sectorScore=0, moodScore=0), weights)[0]
         self.assertEqual(row["coverage"], 100)
         self.assertEqual(row["score"], (99 * 28 + 90 * 22 + 100 * 22 + 50) // 100)
         self.assertEqual(row["status"], "等待确认")
@@ -65,7 +63,7 @@ class Scoring(unittest.TestCase):
             (50, 50),
         ):
             with self.assertRaises(ValueError):
-                multi15.validated(dict(zip(multi15.DEFAULT_WEIGHTS, values)))
+                multi_strategy.validated(dict(zip(multi_strategy.DEFAULT_WEIGHTS, values)))
 
     def test_exclusions_and_invalid_window(self):
         for q, history in (
@@ -77,25 +75,25 @@ class Scoring(unittest.TestCase):
             (self.q, self.bars[:-2] + [dict(self.bars[-2], low=0)]),
             (self.q, self.bars[-59:]),
         ):
-            signals = multi15.evaluate(q, history, {})
+            signals = multi_strategy.evaluate(q, history, {})
             self.assertEqual(len(signals), 12)
             self.assertTrue(all(not s["available"] and s["status"] == "数据不足" for s in signals))
 
     def test_intraday_quote_replaces_close_and_future_data(self):
         q = dict(self.q, time=DAY + " 10:00:00", volume=self.q["volume"] // 2)
-        records = multi15.evaluate(q, self.bars[:-1], {})
+        records = multi_strategy.evaluate(q, self.bars[:-1], {})
         self.assertEqual(
-            records, multi15.evaluate(q, self.bars + [dict(self.bars[-1], date="2025-12-18")], {})
+            records, multi_strategy.evaluate(q, self.bars + [dict(self.bars[-1], date="2025-12-18")], {})
         )
         self.assertIn("盘中", "".join(records[0]["risks"]))
 
     def test_non_locked_first_board_risk_is_not_a_pick(self):
         price = round(self.q["prev"] * 1.2, 2)
         q = dict(self.q, price=price, high=price)
-        records = multi15.evaluate(q, self.bars, {})
+        records = multi_strategy.evaluate(q, self.bars, {})
         self.assertTrue(records[1]["matched"])
         self.assertTrue(all(r["risk"] == "高" for r in records if r["available"]))
-        book = screen15.Book("demo", DAY, None, preferences.DEFAULTS)
+        book = ranking.Book("demo", DAY, None, preferences.DEFAULTS)
         book.add(q, records)
         self.assertEqual(book.finish().page()["total"], 0)
 
@@ -110,11 +108,11 @@ class Screening(unittest.TestCase):
         self.bridge = SimpleNamespace(
             core=c, jobs={}, send=Mock(), received=Mock(), services=SimpleNamespace(thread_map={})
         )
-        self.service = workbench15.Workbench(self.bridge)
+        self.service = screening_service.Workbench(self.bridge)
 
     def build(self, *, quotes=None, mode="demo", clock=NOW, blocked=(), config=None, **kwargs):
         c = self.app
-        return screen15.build(
+        return ranking.build(
             self.path,
             list(c.q.values()) if quotes is None else quotes,
             mode,
@@ -142,7 +140,7 @@ class Screening(unittest.TestCase):
         missing = book.page(dict(picked="", strategy="竞价异动", page=500))
         self.assertEqual((missing["total"], missing["filters"]["page"]), (45, 2))
         self.assertTrue(all(r["status"] == "数据不足" for r in missing["rows"]))
-        self.assertFalse(journal15.exists(self.app.db.connection, DAY))
+        self.assertFalse(ranking_archive.exists(self.app.db.connection, DAY))
         self.assertEqual(self.build(quotes=list(reversed(list(self.app.q.values())))).page(), picked)
 
     def test_filters_and_freshness(self):
@@ -165,13 +163,13 @@ class Screening(unittest.TestCase):
             self.build(scope={"600519": "scored", "600036": "failed"}, day=DAY)
         with self.assertRaises(ValueError):
             self.build(scope={"600519": "scored"}, day=DAY, quotes=[])
-        self.assertFalse(journal15.exists(self.app.db.connection, DAY))
+        self.assertFalse(ranking_archive.exists(self.app.db.connection, DAY))
 
     def test_matching_close_and_immutable_evidence(self):
         scope = {"600519": "scored", "300308": "scored", "600036": "excluded"}
         first = self.build(scope=scope, day=DAY)
         self.assertTrue(first.info["saved"])
-        self.app.weights15 = dict(zip(multi15.DEFAULT_WEIGHTS, (100, 0, 0, 0, 0)))
+        self.app.weights15 = dict(zip(multi_strategy.DEFAULT_WEIGHTS, (100, 0, 0, 0, 0)))
         second = self.build(scope=scope, day=DAY)
         self.assertFalse(second.info["saved"])
         snapshot = self.service.request("journal15", dict(code="300308"))
@@ -183,7 +181,7 @@ class Screening(unittest.TestCase):
 
     def test_tuning_is_local_to_mode_and_persistent(self):
         c = self.app
-        weights = dict(zip(multi15.DEFAULT_WEIGHTS, (60, 10, 10, 10, 10)))
+        weights = dict(zip(multi_strategy.DEFAULT_WEIGHTS, (60, 10, 10, 10, 10)))
         self.bridge.jobs["sweep"] = Event()
         with self.assertRaises(ValueError):
             self.service.request("tune15", dict(weights=weights))
@@ -193,7 +191,7 @@ class Screening(unittest.TestCase):
         self.service.request("tune15", dict(weights=weights))
         c.mutate("settings", dict(minScore=87))
         c.switch("live")
-        self.assertEqual(c.weights15, multi15.DEFAULT_WEIGHTS)
+        self.assertEqual(c.weights15, multi_strategy.DEFAULT_WEIGHTS)
         c.switch("demo")
         self.assertEqual(c.weights15, weights)
         self.assertEqual(c.config["minScore"], 87)
@@ -236,8 +234,8 @@ class Screening(unittest.TestCase):
             patch.object(feeds, "fetch_history", return_value=self.app.bars("sh000300")) as history,
         ):
             with self.assertRaises(feeds.FeedError):
-                workbench15.fetch_benchmark("2025-12-16")
-            q, series = workbench15.fetch_benchmark(DAY)
+                screening_service.fetch_benchmark("2025-12-16")
+            q, series = screening_service.fetch_benchmark(DAY)
             history.assert_called_once_with("sh000300", include_source=True)
             self.assertEqual(q, index)
             self.assertTrue(series[-1]["finalized"])

@@ -3,11 +3,9 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
-from radar.app import data_hub as service17
+from radar.app import data_hub
 from radar.app.core import Core
-from radar.market import data_center as center17
-from radar.market import feed_policy as sources17
-from radar.market import maintenance
+from radar.market import data_center, feed_policy, maintenance
 
 DAY = "2026-12-11"
 SAT = datetime(2026, 12, 12, 10)
@@ -29,20 +27,20 @@ class Center(unittest.TestCase):
         self.core = Core(folder.name)
         self.core.switch("live")
         self.addCleanup(lambda: self.core.db.close())
-        self.addCleanup(sources17.set_enabled, False)
+        self.addCleanup(feed_policy.set_enabled, False)
 
     def fetch(self, rows, quotes, clock=SAT):
         token = Mock()
         token.wait.return_value = token.is_set.return_value = False
 
         def post(op, arg):
-            return center17.commit(self.core, arg) if op == "store" else None
+            return data_center.commit(self.core, arg) if op == "store" else None
 
         with (
             patch("radar.market.quotes.fetch_history", return_value=rows) as history,
             patch("radar.market.quotes.fetch_quotes", return_value=quotes),
         ):
-            result = center17.download(
+            result = data_center.download(
                 [CODE], set(), "watch", 150, self.core.db.history_info(), clock, token, post
             )
             return result, history
@@ -86,34 +84,34 @@ class Center(unittest.TestCase):
 
     def test_pool_and_pause(self):
         self.core.db.watch(CODE, "黑名单")
-        self.assertEqual(center17.pool(self.core, "watch", [CODE, "000001"])[0], ["000001"])
+        self.assertEqual(data_center.pool(self.core, "watch", [CODE, "000001"])[0], ["000001"])
         with (
             patch("radar.market.quotes.iter_market", return_value=[[quote()]]),
             patch("radar.market.quotes.fetch_history") as call,
         ):
-            result = center17.download([], set(), "all", 320, {}, SAT, Mock(is_set=lambda: True), Mock())
+            result = data_center.download([], set(), "all", 320, {}, SAT, Mock(is_set=lambda: True), Mock())
             self.assertIn("暂停", result)
             call.assert_not_called()
 
     def test_compaction_and_backup(self):
         self.core.save_bars(CODE, [bar()])
         self.core.db.position(CODE, 10, 100)
-        center17.compact(self.core.home, self.core.mode)
+        data_center.compact(self.core.home, self.core.mode)
         self.assertTrue(maintenance.list_backups(self.core.home, self.core.mode))
         self.assertEqual(self.core.db.snapshot()["positions"][0]["code"], CODE)
         self.assertEqual(self.core.bars(CODE)[0]["date"], DAY)
 
     def test_modes_and_preferences(self):
         b = Mock(core=self.core, jobs={})
-        h = service17.Hub(b, [])
+        h = data_hub.Hub(b, [])
         self.assertFalse(h.auto)
         h.request("toggle17", dict(key="east17", enabled=True))
-        self.assertTrue(sources17.enabled())
+        self.assertTrue(feed_policy.enabled())
         self.core.switch("demo")
-        h = service17.Hub(b, [])
-        self.assertFalse(sources17.enabled())
+        h = data_hub.Hub(b, [])
+        self.assertFalse(feed_policy.enabled())
         with self.assertRaises(ValueError):
             h.request("diagnose17", {})
         self.core.switch("live")
-        service17.Hub(b, [])
-        self.assertTrue(sources17.enabled())
+        data_hub.Hub(b, [])
+        self.assertTrue(feed_policy.enabled())

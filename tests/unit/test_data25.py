@@ -11,9 +11,7 @@ from unittest.mock import Mock, patch
 
 from radar.app.core import Core
 from radar.base import database
-from radar.market import data_center as center17
-from radar.market import gap_repair as data25
-from radar.market import minute_archive as archive25
+from radar.market import data_center, gap_repair, minute_archive
 from radar.market import quotes as feeds
 
 CODE = "600519"
@@ -60,7 +58,7 @@ class Data25(unittest.TestCase):
             snapshot=Mock(return_value={}),
         )
         self.b.hub.run.side_effect = self.submit
-        self.desk = data25.Desk(self.b)
+        self.desk = gap_repair.Desk(self.b)
 
     def tearDown(self):
         self.http.assert_not_called()
@@ -71,35 +69,35 @@ class Data25(unittest.TestCase):
         return dict(jobs=list(self.b.jobs))
 
     def post(self, event, data):
-        self.desk.receive(data25.JOB, event, data, self.token)
+        self.desk.receive(gap_repair.JOB, event, data, self.token)
 
     def state(self, when, kind):
-        return archive25.change_state(self.c, dict(code=CODE, day=when, kind=kind, source="交易所公告"))
+        return minute_archive.change_state(self.c, dict(code=CODE, day=when, kind=kind, source="交易所公告"))
 
     def test_calendar_bounds_and_preclose(self):
-        self.assertEqual(archive25.bounds(self.c, 1), (date(2025, 3, 28), NOW.date()))
+        self.assertEqual(minute_archive.bounds(self.c, 1), (date(2025, 3, 28), NOW.date()))
         self.clock.return_value = NOW.replace(hour=14)
-        self.assertEqual(archive25.bounds(self.c, 3)[1], date(2026, 3, 26))
+        self.assertEqual(minute_archive.bounds(self.c, 3)[1], date(2026, 3, 26))
         self.clock.return_value = datetime(2026, 10, 7, 17)
-        self.assertEqual(archive25.bounds(self.c, 5)[1], date(2026, 9, 30))
+        self.assertEqual(minute_archive.bounds(self.c, 5)[1], date(2026, 9, 30))
         self.assertEqual(
-            archive25.calendar(date(2026, 9, 30), date(2026, 10, 8)), ["2026-09-30", "2026-10-08"]
+            minute_archive.calendar(date(2026, 9, 30), date(2026, 10, 8)), ["2026-09-30", "2026-10-08"]
         )
         for years in (True, 2, "10", None):
             with self.assertRaises(ValueError):
-                archive25.bounds(self.c, years)
+                minute_archive.bounds(self.c, years)
 
     def test_inferred_session_history(self):
         self.assertEqual(
-            archive25.calendar(date(2020, 1, 23), date(2020, 2, 3)), ["2020-01-23", "2020-02-03"]
+            minute_archive.calendar(date(2020, 1, 23), date(2020, 2, 3)), ["2020-01-23", "2020-02-03"]
         )
-        self.assertEqual(len(archive25.calendar(date(2016, 1, 1), date(2023, 12, 31))), 1945)
-        self.assertEqual(len(archive25.calendar(date(2016, 12, 12), date(2026, 12, 11))), 2429)
+        self.assertEqual(len(minute_archive.calendar(date(2016, 1, 1), date(2023, 12, 31))), 1945)
+        self.assertEqual(len(minute_archive.calendar(date(2016, 12, 12), date(2026, 12, 11))), 2429)
         with self.assertRaises(ValueError):
-            archive25.ticker("600５１９")
+            minute_archive.ticker("600５１９")
 
     def test_listing_halt_resume_delisting_and_interim_daily(self):
-        days = archive25.calendar(date(2026, 3, 16), NOW.date())
+        days = minute_archive.calendar(date(2026, 3, 16), NOW.date())
         self.state("2026-03-17", "上市")
         self.state("2026-03-19", "停牌")
         self.state("2026-03-24", "复牌")
@@ -107,7 +105,7 @@ class Data25(unittest.TestCase):
         self.c.save_bars(
             CODE, [candle("2026-03-17"), candle("2026-03-18", finalized=False), candle("2026-03-24")]
         )
-        detail, gaps = archive25.coverage(self.c, CODE, days, deep=True)
+        detail, gaps = minute_archive.coverage(self.c, CODE, days, deep=True)
         self.assertEqual(gaps, ["2026-03-18", "2026-03-25"])
         self.assertEqual((detail["present"], detail["expected"], detail["excluded"]), (2, 4, 6))
         self.assertEqual(detail["state"], "退市")
@@ -118,9 +116,9 @@ class Data25(unittest.TestCase):
             self.state("2026-03-30", "上市")
         key = detail["events"][0]["id"]
         with self.assertRaises(ValueError):
-            archive25.change_state(self.c, dict(code="000001", remove=key))
-        archive25.change_state(self.c, dict(code=CODE, remove=key))
-        self.assertEqual(archive25.coverage(self.c, CODE, days)[1][-2:], ["2026-03-26", DAY])
+            minute_archive.change_state(self.c, dict(code="000001", remove=key))
+        minute_archive.change_state(self.c, dict(code=CODE, remove=key))
+        self.assertEqual(minute_archive.coverage(self.c, CODE, days)[1][-2:], ["2026-03-26", DAY])
 
     def test_existing_corporate_action_and_resume(self):
         event = dict(kind="停牌", date="2026-03-23", resume="2026-03-26", source="人工导入")
@@ -128,8 +126,8 @@ class Data25(unittest.TestCase):
             self.db.execute(
                 "INSERT INTO actions17 VALUES(?,?,?,?)", (CODE, "停牌", event["date"], json.dumps(event))
             )
-        days = archive25.calendar(date(2026, 3, 23), NOW.date())
-        detail, missing = archive25.coverage(self.c, CODE, days, True)
+        days = minute_archive.calendar(date(2026, 3, 23), NOW.date())
+        detail, missing = minute_archive.coverage(self.c, CODE, days, True)
         self.assertEqual(missing, ["2026-03-26", DAY])
         self.assertEqual(detail["events"][0]["kind"], "复牌")
 
@@ -144,7 +142,7 @@ class Data25(unittest.TestCase):
             candle("2026-03-28"),
             candle(DAY),
         ]
-        self.assertFalse(archive25.verified_history(CODE, [], {}, NOW))
+        self.assertFalse(minute_archive.verified_history(CODE, [], {}, NOW))
         fetch.assert_not_called()
         gaps = [first, "2026-03-24", "2026-03-25", "2026-03-26", DAY]
         q = dict(
@@ -158,16 +156,16 @@ class Data25(unittest.TestCase):
             time=DAY + " 15:00:03",
             source="收盘来源",
         )
-        prior = archive25.verified_history(CODE, gaps, q, NOW.replace(hour=14))
+        prior = minute_archive.verified_history(CODE, gaps, q, NOW.replace(hour=14))
         self.assertEqual([r["date"] for r in prior], [first])
         token = Event()
-        final = archive25.verified_history(CODE, gaps, q, NOW, token)
+        final = minute_archive.verified_history(CODE, gaps, q, NOW, token)
         fetch.assert_called_with(CODE, first, DAY, cancel=token, include_source=True)
         self.assertEqual([r["date"] for r in final], [first, DAY])
         self.assertEqual([r["source"] for r in final], ["日线来源", "收盘来源"])
         self.assertEqual(final[-1]["close"], 10.6)
         other = dict(q, code="600036", price=10.3)
-        self.assertEqual(archive25.verified_history(CODE, [DAY], other, NOW), [])
+        self.assertEqual(minute_archive.verified_history(CODE, [DAY], other, NOW), [])
         self.assertTrue(all(r["finalized"] for r in final))
 
     def test_commit_keeps_existing_verified_candle(self):
@@ -178,46 +176,46 @@ class Data25(unittest.TestCase):
         self.post("done", [])
         self.assertEqual([r["close"] for r in self.c.db.bars(CODE)], [10.8, 10.3])
         self.assertFalse(self.b.jobs)
-        self.assertEqual(center17.read(self.db, "log25")["status"], "完成")
+        self.assertEqual(data_center.read(self.db, "log25")["status"], "完成")
 
     def test_pool_pagination_dedup_and_blacklist(self):
         self.c.db.position(CODE, 10, 100)
         self.c.db.watch(CODE, "自选")
         self.c.db.watch("600518", "黑名单")
-        for i in range(data25.CAP):
+        for i in range(gap_repair.CAP):
             self.c.db.watch(f"600{i:03}", "自选")
-        first, count, page, pages = data25.selection(self.c, {})
-        self.assertEqual((len(first), count, page, pages), (data25.CAP, data25.CAP + 1, 1, 2))
+        first, count, page, pages = gap_repair.selection(self.c, {})
+        self.assertEqual((len(first), count, page, pages), (gap_repair.CAP, gap_repair.CAP + 1, 1, 2))
         self.assertEqual(first[0], CODE)
-        self.assertEqual(len(data25.selection(self.c, dict(page=8))[0]), 1)
+        self.assertEqual(len(gap_repair.selection(self.c, dict(page=8))[0]), 1)
         self.assertEqual(
-            data25.selection(self.c, dict(pool="custom", codes="600519，600518;600519"))[0], [CODE]
+            gap_repair.selection(self.c, dict(pool="custom", codes="600519，600518;600519"))[0], [CODE]
         )
         for x in (
             dict(page=True),
             dict(pool="custom", codes="920185"),
             dict(pool="custom", codes="510300"),
-            dict(pool="custom", codes="600519 " * (data25.CAP + 1)),
+            dict(pool="custom", codes="600519 " * (gap_repair.CAP + 1)),
         ):
             with self.assertRaises(ValueError):
-                data25.selection(self.c, x)
+                gap_repair.selection(self.c, x)
 
     def test_minute_reopen_corrections_and_source_isolation(self):
         rows = [minute(f"09:{m}") for m in range(31, 36)]
         p = packet(*rows)
-        self.assertEqual(archive25.record_minutes(self.c, [p, p, packet(minute(day="2026-03-26"))]), 6)
-        self.assertEqual(archive25.record_minutes(self.c, [p]), 0)
-        archive25.record_minutes(self.c, [packet(minute(volume=150))])
-        archive25.record_minutes(self.c, [packet(minute(volume=5000), source="其他来源")])
+        self.assertEqual(minute_archive.record_minutes(self.c, [p, p, packet(minute(day="2026-03-26"))]), 6)
+        self.assertEqual(minute_archive.record_minutes(self.c, [p]), 0)
+        minute_archive.record_minutes(self.c, [packet(minute(volume=150))])
+        minute_archive.record_minutes(self.c, [packet(minute(volume=5000), source="其他来源")])
         self.c.db.close()
         self.c = Core(self.home)
-        result = archive25.minutes(self.c, dict(code=CODE, period=5))
+        result = minute_archive.minutes(self.c, dict(code=CODE, period=5))
         self.assertEqual(result["sources"], ["新浪财经"])
         self.assertEqual(result["dates"], [dict(day=DAY, n=5), dict(day="2026-03-26", n=1)])
         self.assertTrue(result["rows"][0]["complete"])
         self.assertEqual(result["rows"][0]["volume"], 550)
         self.assertEqual(
-            archive25.minutes(self.c, dict(code=CODE, day="2026-03-26", period=1))["count"], 1
+            minute_archive.minutes(self.c, dict(code=CODE, day="2026-03-26", period=1))["count"], 1
         )
         self.assertEqual(self.c.bars(CODE), [])
 
@@ -227,12 +225,12 @@ class Data25(unittest.TestCase):
                           WHEN EXISTS(SELECT 1 FROM minute25)
                           BEGIN SELECT RAISE(ABORT, 'second minute'); END""")
         with self.assertRaisesRegex(database.IntegrityError, "second minute"):
-            archive25.record_minutes(self.c, rows)
+            minute_archive.record_minutes(self.c, rows)
         self.assertFalse(self.db.in_transaction)
-        self.assertEqual(archive25.minutes(self.c, {"code": CODE})["count"], 0)
+        self.assertEqual(minute_archive.minutes(self.c, {"code": CODE})["count"], 0)
         self.db.execute("DROP TRIGGER fail_second")
-        self.assertEqual(archive25.record_minutes(self.c, rows), 2)
-        self.assertEqual(archive25.record_minutes(self.c, rows), 0)
+        self.assertEqual(minute_archive.record_minutes(self.c, rows), 2)
+        self.assertEqual(minute_archive.record_minutes(self.c, rows), 0)
 
     def test_archive_reads_leave_the_callers_transaction_open(self):
         self.db.execute("BEGIN")
@@ -240,9 +238,9 @@ class Data25(unittest.TestCase):
             self.db.execute(
                 "INSERT INTO states25(code,day,kind,source) VALUES(?,?,?,?)", (CODE, DAY, "停牌", "样例")
             )
-            detail, _ = archive25.coverage(self.c, CODE, [DAY], deep=True)
+            detail, _ = minute_archive.coverage(self.c, CODE, [DAY], deep=True)
             self.assertEqual(detail["state"], "停牌")
-            archive25.minutes(self.c, {"code": CODE})
+            minute_archive.minutes(self.c, {"code": CODE})
             self.assertTrue(self.db.in_transaction)
         finally:
             self.db.rollback()
@@ -258,10 +256,10 @@ class Data25(unittest.TestCase):
             packet(minute(volume=1.5)),
         ):
             with self.assertRaises(ValueError):
-                archive25.record_minutes(self.c, [packet(minute()), bad])
-        self.assertFalse(archive25.minutes(self.c, dict(code=CODE))["rows"])
+                minute_archive.record_minutes(self.c, [packet(minute()), bad])
+        self.assertFalse(minute_archive.minutes(self.c, dict(code=CODE))["rows"])
         with self.assertRaises(ValueError):
-            archive25.minutes(self.c, dict(code=CODE, period=True))
+            minute_archive.minutes(self.c, dict(code=CODE, period=True))
 
     @patch("radar.market.quotes.get_text")
     def test_multiday_minutes_filter_and_fallback(self, get):
@@ -269,17 +267,17 @@ class Data25(unittest.TestCase):
         for r in items:
             r["day"] = r.pop("time")
         get.return_value = json.dumps(items)
-        packets = archive25.fetch_minutes(CODE)
+        packets = minute_archive.fetch_minutes(CODE)
         self.assertEqual([p["rows"][0]["time"][:10] for p in packets], ["2026-03-26", DAY])
         self.assertTrue(all(len(p["rows"]) == 1 for p in packets))
         get.side_effect = feeds.FeedError("暂不可用")
         with patch("radar.market.intraday.fetch", return_value=packet(minute())) as single:
-            self.assertEqual(archive25.fetch_minutes(CODE), [packet(minute())])
+            self.assertEqual(minute_archive.fetch_minutes(CODE), [packet(minute())])
             single.assert_called_once_with(CODE, {}, [], "live")
 
     def enable(self):
         self.c.db.watch(CODE, "自选")
-        self.desk.request("settings25", dict(settings=dict(data25.DEFAULT, auto=True)))
+        self.desk.request("settings25", dict(settings=dict(gap_repair.DEFAULT, auto=True)))
 
     def test_auto_retry_backoff_limit_and_next_session(self):
         self.enable()
@@ -289,10 +287,10 @@ class Data25(unittest.TestCase):
         for attempt in (1, 2, 3):
             self.clock.return_value = clock
             self.desk.poll(clock)
-            self.assertIn(data25.JOB, self.b.jobs)
+            self.assertIn(gap_repair.JOB, self.b.jobs)
             self.post("done", ["数据源缺日线"])
             self.assertEqual(self.desk.attempts, attempt)
-            self.assertFalse(center17.read(self.db, "maintained25"))
+            self.assertFalse(data_center.read(self.db, "maintained25"))
             clock += timedelta(minutes=5 * attempt)
             self.desk.poll(clock - timedelta(seconds=1))
             self.assertFalse(self.b.jobs)
@@ -300,23 +298,23 @@ class Data25(unittest.TestCase):
         self.assertFalse(self.b.jobs)
         self.clock.return_value = NOW + timedelta(days=3)
         self.desk.poll(self.clock())
-        self.assertIn(data25.JOB, self.b.jobs)
+        self.assertIn(gap_repair.JOB, self.b.jobs)
         self.post("done", [])
-        self.assertEqual(center17.read(self.db, "maintained25"), "2026-03-30")
+        self.assertEqual(data_center.read(self.db, "maintained25"), "2026-03-30")
         self.desk.poll(self.clock())
         self.assertFalse(self.b.jobs)
 
     def test_cancel_drops_late_packets(self):
         self.enable()
         self.desk.poll(NOW)
-        self.desk.receive(data25.JOB, "done", [], Event())
-        self.assertIn(data25.JOB, self.b.jobs)
+        self.desk.receive(gap_repair.JOB, "done", [], Event())
+        self.assertIn(gap_repair.JOB, self.b.jobs)
         self.desk.request("stopData25", {})
         self.assertTrue(self.token.is_set())
         self.post("minutes", [packet(minute())])
         self.post("done", [])
-        self.assertFalse(archive25.minutes(self.c, dict(code=CODE))["count"])
-        self.assertEqual(center17.read(self.db, "log25")["status"], "已暂停")
+        self.assertFalse(minute_archive.minutes(self.c, dict(code=CODE))["count"])
+        self.assertEqual(data_center.read(self.db, "log25")["status"], "已暂停")
         self.desk.poll(NOW + timedelta(hours=1))
         self.assertFalse(self.b.jobs)
 
@@ -324,7 +322,7 @@ class Data25(unittest.TestCase):
     @patch("radar.market.minute_archive.verified_history", return_value=[candle("2026-03-26")])
     def test_partial_history_keeps_valid_rows_for_retry(self, fetch, quotes):
         post = Mock()
-        errors = data25.fill({CODE: ["2026-03-26", DAY]}, DAY, {"daily"}, Event(), post)
+        errors = gap_repair.fill({CODE: ["2026-03-26", DAY]}, DAY, {"daily"}, Event(), post)
         self.assertTrue(any("断网" in err for err in errors))
         self.assertTrue(any(CODE in err for err in errors))
         post.assert_any_call("daily", (CODE, {}, [candle("2026-03-26")]))

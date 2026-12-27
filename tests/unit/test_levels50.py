@@ -4,12 +4,16 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_jobs, cloud_policy, decision_protocol
-from radar.ai import decision_inputs as pilot50
-from radar.ai import price_checks as levels50
-from radar.ai import report as report50
+from radar.ai import (
+    audit,
+    cloud_engine,
+    cloud_jobs,
+    cloud_policy,
+    decision_inputs,
+    decision_protocol,
+    price_checks,
+    report,
+)
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, packet, quote
@@ -31,14 +35,14 @@ def level(**override):
 class Levels(unittest.TestCase):
     def setUp(self):
         self.t = at()
-        self.s = paper50.new(dict(priceReview=1), {}, self.t)
+        self.s = cloud_engine.new(dict(priceReview=1), {}, self.t)
         self.s["serial"] = 1
         self.p = packet(self.s, self.t)
         self.up = level()
         self.down = level(price=9.66, direction="below")
 
     def test_opt_in_prompt_permissions_and_schema(self):
-        s = paper50.new({}, {}, self.t)
+        s = cloud_engine.new({}, {}, self.t)
         self.assertNotIn("priceReview", packet(s, self.t))
         self.assertTrue(self.p["priceReview"])
         self.assertEqual(decision_protocol.prompt("decide"), decision_protocol.DECIDE)
@@ -51,13 +55,13 @@ class Levels(unittest.TestCase):
         )
         for val in (-1, True, "1", 2, [], None):
             with self.assertRaises(ValueError):
-                pilot50.configuration({"priceReview": val})
+                decision_inputs.configuration({"priceReview": val})
         with self.assertRaises(ValueError):
             accept(s, self.t, msg=decision(levels=[self.up]))
         with self.assertRaises(ValueError):
             accept(self.s, self.t, msg=decision())
         with self.assertRaises(ValueError):
-            paper50.accept(s, decision(levels=[self.up]), self.p, self.t)
+            cloud_engine.accept(s, decision(levels=[self.up]), self.p, self.t)
         self.assertEqual(s["today"]["decisions"], 0)
         self.assertFalse(s["pending"])
 
@@ -106,21 +110,21 @@ class Levels(unittest.TestCase):
         ]
         for cfg, options, hms, day in cases:
             t = at(hms=hms)
-            s = paper50.new(dict(cfg, priceReview=1), {}, self.t)
+            s = cloud_engine.new(dict(cfg, priceReview=1), {}, self.t)
             s["today"].update(day or {})
             accept(s, t, msg=decision(orders=[], levels=[self.up], **options))
             self.assertNotIn("watchLevels", s)
             self.assertIn("不提前", s["lastDecision"]["levelStatus"])
         for end in ("11:30:00", "13:00:00", "15:00:01"):
             t = at(hms="11:23:00")
-            s = paper50.new(dict(priceReview=1), {}, t)
+            s = cloud_engine.new(dict(priceReview=1), {}, t)
             accept(s, t, msg=decision(orders=[], levels=[self.up]))
             self.assertEqual(s["watchLevels"]["stop"], stamp(at(hms="11:30:00")))
-            self.assertTrue(paper50.roll(s, at(hms=end)))
+            self.assertTrue(cloud_engine.roll(s, at(hms=end)))
             self.assertNotIn("watchLevels", s)
         accept(self.s, self.t, msg=decision(orders=[], levels=[self.up]))
         for action in ("pause", "resume", "end"):
-            paper50.control(self.s, action, self.t)
+            cloud_engine.control(self.s, action, self.t)
             self.assertNotIn("watchLevels", self.s)
 
     def test_ineligible_samples_and_stale_confirmation(self):
@@ -128,17 +132,17 @@ class Levels(unittest.TestCase):
         accept(s, self.t, msg=decision(orders=[], levels=[self.up, self.down]))
         ready = self.t + timedelta(seconds=120)
         for now in [self.t, ready - timedelta(seconds=1), self.t + timedelta(minutes=15)]:
-            self.assertFalse(levels50.watching(s, now))
+            self.assertFalse(price_checks.watching(s, now))
 
         def check(now, price, *, sample=None, conflicts=()):
-            return levels50.check(s, now, {FIRST: quote(sample or now, price=price)}, conflicts)
+            return price_checks.check(s, now, {FIRST: quote(sample or now, price=price)}, conflicts)
 
         self.assertIsNone(check(ready, 10.21, sample=ready - timedelta(seconds=1)))
-        self.assertFalse(levels50.requested(s, ready))
+        self.assertFalse(price_checks.requested(s, ready))
         self.assertIsNone(check(ready, 10.12))
-        self.assertTrue(levels50.requested(s, ready))
+        self.assertTrue(price_checks.requested(s, ready))
         self.assertIsNone(check(ready, 10.12))
-        self.assertFalse(levels50.requested(s, ready))
+        self.assertFalse(price_checks.requested(s, ready))
         self.assertIsNone(check(ready, 10.20))
         self.assertIsNone(check(ready + timedelta(seconds=91), 10.35))
         self.assertIsNone(check(ready, 9.65))
@@ -152,7 +156,7 @@ class Levels(unittest.TestCase):
         self.assertNotIn("orders", str(signal))
         self.assertIsNone(check(ready, 10.25, conflicts={(FIRST, stamp(self.t))}))
         self.assertTrue(all(x["invalid"] for x in s["watchLevels"]["items"]))
-        self.assertFalse(levels50.requested(s, ready))
+        self.assertFalse(price_checks.requested(s, ready))
 
 
 class Trigger(unittest.TestCase):
@@ -202,7 +206,7 @@ class Trigger(unittest.TestCase):
             if self.actions:
                 break
         self.assertEqual(len(self.actions), 1)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertIn("watchLevels", s)
         self.assertNotIn("priceTrigger", self.actions[0])
         self.assertNotIn("priceReview", self.b.requests[0])
@@ -210,10 +214,10 @@ class Trigger(unittest.TestCase):
         self.assertEqual(s["today"]["calls"], 10)
         self.price = 10.30
         self.turn(80)
-        self.assertFalse(audit50.read(self.db)["watchLevels"].get("hits"))
+        self.assertFalse(audit.read(self.db)["watchLevels"].get("hits"))
         self.turn(50)
-        s = audit50.read(self.db)
-        self.assertTrue(levels50.requested(s, self.now))
+        s = audit.read(self.db)
+        self.assertTrue(price_checks.requested(s, self.now))
         self.assertEqual(len(self.actions), 1)
         self.assertFalse(s["pending"])
         return s
@@ -222,7 +226,7 @@ class Trigger(unittest.TestCase):
         original = self.launch()
         self.price = 10.16
         self.turn(5)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["advanced"], 1)
         self.assertEqual(s["today"]["calls"], 11)
         self.assertNotIn("watchLevels", s)
@@ -237,23 +241,23 @@ class Trigger(unittest.TestCase):
         self.assertNotIn("放量后", dump(self.actions[1]))
         self.price = 10.14
         self.turn(5)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["book"]["trades"][0]["quote"], 1014)
         self.assertGreater(s["book"]["trades"][0]["time"], signal["matches"][0]["confirmed"])
         for _ in range(5):
             self.turn(45)
         self.assertEqual(len(self.actions), 2)
         triggers = [
-            x for x in audit50.journal(self.db, 1, category="trades")["rows"] if x["kind"] == "price"
+            x for x in audit.journal(self.db, 1, category="trades")["rows"] if x["kind"] == "price"
         ]
         self.assertEqual(len(triggers), 1)
-        e = audit50.detail(self.db, dict(id=1, event=triggers[0]["id"]))["item"]
+        e = audit.detail(self.db, dict(id=1, event=triggers[0]["id"]))["item"]
         self.assertEqual(e["nextNumber"], 11)
         self.assertEqual(e["priceTrigger"], signal)
         self.assertEqual(e["levels"]["proof"][LAST]["first"]["source"], "腾讯证券")
         self.assertNotIn("source", dump(signal))
         self.control("end")
-        exported = dump(report50.report(self.db, 1))
+        exported = dump(report.report(self.db, 1))
         self.assertIn("确认 10.16 元", exported)
         self.assertIn("放量后", exported)
         self.assertIn("预留提前复查 1 次", exported)
@@ -266,19 +270,19 @@ class Trigger(unittest.TestCase):
         self.assertEqual(len(self.actions), 1)
         self.price = 10.20
         self.turn(45)
-        s = audit50.read(self.db)
-        self.assertTrue(levels50.requested(s, self.now))
+        s = audit.read(self.db)
+        self.assertTrue(price_checks.requested(s, self.now))
         earlier = datetime.fromisoformat(s["watchLevels"]["items"][0]["at"])
         self.a.db.save_quotes([quote(earlier, LAST, 10)])
         self.a.db.save_quotes([quote(earlier, LAST, 10.04)])
         self.turn(5)
         self.turn(50)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertTrue(s["watchLevels"]["items"][0]["invalid"])
         self.assertFalse(s["pending"])
         self.assertEqual(s["today"]["calls"], 10)
         self.control("pause")
-        self.assertNotIn("watchLevels", audit50.read(self.db))
+        self.assertNotIn("watchLevels", audit.read(self.db))
 
     def test_bad_early_response_keeps_original_due_and_never_replays(self):
         s = self.launch()
@@ -286,7 +290,7 @@ class Trigger(unittest.TestCase):
         self.turn(5)
         self.fail = False
         self.turn(120)
-        now = audit50.read(self.db)
+        now = audit.read(self.db)
         self.assertEqual(s["decisionDue"], now["decisionDue"])
         self.assertFalse(now["pending"])
         self.assertNotIn("watchLevels", now)
@@ -307,7 +311,7 @@ class Trigger(unittest.TestCase):
         self.a.db.save_quotes([quote(first, LAST, 10.30)])
         self.a.db.save_quotes([quote(first, LAST, 10.31)])
         self.b.drain()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertFalse(s["pending"])
         self.assertIn("同秒冲突", s["message"])
         self.assertEqual(s["today"]["decisions"], 1)

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from radar.ai import chatgpt_responses as wire
 from radar.ai import chatgpt_session as sub
-from radar.ai import chatgpt_signin as signin662
+from radar.ai import chatgpt_signin
 
 MODEL = "gpt-6.2-sol"
 CLIENT = "client_test_662"
@@ -37,7 +37,7 @@ def tokens(**changes):
             access_token=ACCESS,
             refresh_token=REFRESH,
             expires_in=3600,
-            scope=signin662.SCOPES,
+            scope=chatgpt_signin.SCOPES,
         ),
         **changes,
     )
@@ -51,7 +51,7 @@ def connected():
 
 
 def _int(value):
-    return signin662._encode(value.to_bytes((value.bit_length() + 7) // 8, "big"))
+    return chatgpt_signin._encode(value.to_bytes((value.bit_length() + 7) // 8, "big"))
 
 
 class Issuer:
@@ -73,11 +73,11 @@ class Issuer:
             **changes,
         )
         payload = ".".join(
-            signin662._encode(json.dumps(part).encode())
+            chatgpt_signin._encode(json.dumps(part).encode())
             for part in (dict(alg="RS256", kid="test"), claims)
         )
         sig = self.private.sign(payload.encode(), padding.PKCS1v15(), hashes.SHA256())
-        return payload + "." + signin662._encode(sig)
+        return payload + "." + chatgpt_signin._encode(sig)
 
 
 def callback(url, **params):
@@ -175,11 +175,11 @@ class Routes:
 
 
 def historical(host, raw):
-    from radar.ai import anonymous_protocol as blind55
+    from radar.ai import anonymous_protocol
 
     assert host == "api.openai.com"
     body = json.loads(raw.split(b"\r\n\r\n", 1)[1])
     assert "tools" not in body and body["store"] is False
     assert body["text"]["format"] == {"type": "json_object"}
     params = json.loads(body["input"][0]["content"])
-    return http(stream(blind55.demo_reply(params)))
+    return http(stream(anonymous_protocol.demo_reply(params)))

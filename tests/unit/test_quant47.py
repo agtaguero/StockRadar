@@ -10,21 +10,15 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import demo_replay as replay47
-from radar.ai import quant_controller as quant47
-from radar.ai import research_chat as assistant29
+from radar.ai import demo_replay, quant_controller, research_chat
 from radar.app import core
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import five_sessions as session47
-from radar.backtest import review as review47
-from radar.backtest import ridge as learning47
+from radar.backtest import execution_ledger, five_sessions, review, ridge
 from radar.base import quote_fields, timing
-from radar.market import demo
-from radar.market import execution as execution16
+from radar.market import demo, execution
 from radar.market import quotes as feeds
 
 CODES = ["600030", "601899", "600547"]
-INDEX = session47.INDEX
+INDEX = five_sessions.INDEX
 FIRST = "2026-12-14"
 
 
@@ -53,9 +47,9 @@ def quote(t, code=CODES[0], price=10.0, prev=10.0, **kwargs):
 
 def account(codes=None, **options):
     codes = codes or CODES[:1]
-    s = session47.new(options, codes, at(clock="09:11:00"))
+    s = five_sessions.new(options, codes, at(clock="09:11:00"))
     for dt in s["dates"]:
-        previous = str(session47.trading.previous_session(at(dt).date()))
+        previous = str(five_sessions.trading.previous_session(at(dt).date()))
         s["models"][dt] = dict(
             day=dt,
             cutoff=previous,
@@ -69,16 +63,16 @@ def account(codes=None, **options):
 
 def observe(s, number=1, clock="09:31:00", price=10.0, **kwargs):
     t = at(s["dates"][number - 1], clock)
-    return session47.observe(s, t, [quote(t, c, price) for c in s["config"]["codes"]], **kwargs)
+    return five_sessions.observe(s, t, [quote(t, c, price) for c in s["config"]["codes"]], **kwargs)
 
 
 class Learning(unittest.TestCase):
     def setUp(self):
-        self.date = str(replay47.start().date())
+        self.date = str(demo_replay.start().date())
         self.series = {c: demo.history(c) for c in CODES}
 
     def test_labels_are_purged_and_today_cannot_influence_ranking(self):
-        m = learning47.train(self.series, self.date)
+        m = ridge.train(self.series, self.date)
         self.assertEqual(m["cutoff"], "2025-12-10")
         self.assertEqual(m["size"], 3 * 128)
         v = m["stats"]
@@ -87,8 +81,8 @@ class Learning(unittest.TestCase):
         for rows in self.series.values():
             for row in rows[-5:]:
                 row.update(open=1e6, high=1e6, close=1e6, low=1e6, volume=99999999)
-        self.assertEqual(m, learning47.train(self.series, self.date))
-        self.assertEqual(m, learning47.train(dict(reversed(list(self.series.items()))), self.date))
+        self.assertEqual(m, ridge.train(self.series, self.date))
+        self.assertEqual(m, ridge.train(dict(reversed(list(self.series.items()))), self.date))
         for item in m["signals"].values():
             self.assertAlmostEqual(
                 sum(item["impact"]) + m["coefficients"][0], item["prediction"], places=3
@@ -97,9 +91,9 @@ class Learning(unittest.TestCase):
         self.assertNotEqual(m["coefficients"], [0] * 8)
 
     def test_validation_fit_excludes_both_holdout_and_embargo(self):
-        original = learning47._fit
-        with patch.object(learning47, "_fit", wraps=original) as fitted:
-            result = learning47.train(self.series, self.date, "ridge")
+        original = ridge._fit
+        with patch.object(ridge, "_fit", wraps=original) as fitted:
+            result = ridge.train(self.series, self.date, "ridge")
         subsets = sorted([c.args[0] for c in fitted.call_args_list], key=len)
         self.assertTrue(all(row[1] < result["stats"]["split"] for row in subsets[0]))
         self.assertTrue(all(row[1] <= result["cutoff"] for row in subsets[-1]))
@@ -119,42 +113,42 @@ class Learning(unittest.TestCase):
         ]:
             rows = deepcopy(self.series[c])
             rows[-10].update(change)
-            self.assertFalse(learning47.train({c: rows}, self.date)["signals"], change)
+            self.assertFalse(ridge.train({c: rows}, self.date)["signals"], change)
         for rows in [self.series[c][:-7], self.series[c][-74:], self.series[c] + [self.series[c][-7]]]:
-            self.assertIn(c, learning47.train({c: rows}, self.date)["excluded"])
+            self.assertIn(c, ridge.train({c: rows}, self.date)["excluded"])
 
     def test_replay_is_reproducible_and_fully_offline(self):
         with patch.object(feeds, "get_text", side_effect=AssertionError("offline")):
-            a = replay47.play({}, list(quote_fields.SECTORS))
-            b = replay47.play({}, list(quote_fields.SECTORS))
+            a = demo_replay.play({}, list(quote_fields.SECTORS))
+            b = demo_replay.play({}, list(quote_fields.SECTORS))
         self.assertEqual(a, b)
         self.assertEqual(a["status"], "finished")
         self.assertEqual(len(a["models"]), 5)
         self.assertEqual(len(a["daily"]), 5)
         self.assertEqual(a["weekly"]["active"], 5)
         self.assertEqual(a["weekly"]["notes"], [])
-        for key in ledger47.BOOKS:
+        for key in execution_ledger.BOOKS:
             book = a[key]
             self.assertFalse(book["holdings"])
             self.assertGreater(len(book["trades"]), 0)
             self.assertEqual(a["weekly"][key]["pnl"], sum(t["cashFlow"] for t in book["trades"]))
             self.assertEqual(sum(d[key]["change"] for d in a["daily"]), a["weekly"][key]["pnl"])
-        exported = assistant29.markdown(review47.report(a, detailed=True))
+        exported = research_chat.markdown(review.report(a, detailed=True))
         self.assertIn("逐笔模拟成交", exported)
         self.assertIn("合成演示", exported)
-        prompt = review47.report(a)
+        prompt = review.report(a)
         self.assertNotIn("逐笔模拟成交", json.dumps(prompt, ensure_ascii=False))
         self.assertLessEqual(len(prompt["facts"]), 80)
 
 
 class Trades(unittest.TestCase):
     def test_calendar_cutoffs_and_limits(self):
-        self.assertEqual(session47.schedule(at("2026-12-12")), session47.schedule(at()))
-        self.assertEqual(session47.schedule(at(clock="14:49:59"))[0], FIRST)
-        self.assertEqual(session47.schedule(at(clock="14:50:00"))[-1], "2026-12-21")
-        self.assertEqual(session47.schedule(at("2026-09-30"))[1], "2026-10-08")
+        self.assertEqual(five_sessions.schedule(at("2026-12-12")), five_sessions.schedule(at()))
+        self.assertEqual(five_sessions.schedule(at(clock="14:49:59"))[0], FIRST)
+        self.assertEqual(five_sessions.schedule(at(clock="14:50:00"))[-1], "2026-12-21")
+        self.assertEqual(five_sessions.schedule(at("2026-09-30"))[1], "2026-10-08")
         with self.assertRaises(ValueError):
-            session47.schedule(at("2040-12-31"))
+            five_sessions.schedule(at("2040-12-31"))
         for k, v in [
             ("take", 0),
             ("capital", True),
@@ -196,7 +190,7 @@ class Trades(unittest.TestCase):
         ]
         for q in invalid:
             s = account()
-            session47.observe(s, t, [q])
+            five_sessions.observe(s, t, [q])
             self.assertFalse(s["ai"]["trades"], q)
         for clock in [
             "09:25:00",
@@ -216,7 +210,7 @@ class Trades(unittest.TestCase):
             dict(conflicts={(CODES[0], str(t))}),
         ]:
             s = account()
-            session47.observe(s, t, [quote(t)], **kw)
+            five_sessions.observe(s, t, [quote(t)], **kw)
             self.assertFalse(s["ai"]["trades"], kw)
 
     def test_accounting_rounded_in_fen_and_independent_top_ranks(self):
@@ -232,7 +226,7 @@ class Trades(unittest.TestCase):
         self.assertEqual(buy["transfer"], 99)
         self.assertEqual(buy["cash"], 10_000_000 - buy["amount"] - buy["fees"])
         self.assertGreaterEqual(buy["cash"], 0)
-        info = review47.snapshot(s)["ai"]
+        info = review.snapshot(s)["ai"]
         self.assertEqual(info["pnl"], -buy["fees"] - buy["slippage"])
         self.assertEqual(info["pnl"], info["floating"])
         self.assertIsNone(info["winRate"])
@@ -256,7 +250,7 @@ class Trades(unittest.TestCase):
         self.assertEqual(sell["pnl"], s["ai"]["cash"] - 10_000_000)
         observe(s, 2, clock="10:02:00", price=10.3)
         self.assertFalse(s["ai"]["holdings"])
-        self.assertEqual(review47.snapshot(s)["ai"]["winRate"], 100)
+        self.assertEqual(review.snapshot(s)["ai"]["winRate"], 100)
         self.assertEqual(len(s["ai"]["trades"]), 2)
 
     def test_target_holding_exit_and_cannot_rebuy_same_day(self):
@@ -272,7 +266,7 @@ class Trades(unittest.TestCase):
 
     def test_no_model_low_coverage_budget_lots_and_thin_market(self):
         s = account(CODES)
-        session47.observe(s, at(), [quote(at())])
+        five_sessions.observe(s, at(), [quote(at())])
         self.assertFalse(s["ai"]["trades"])
         s["models"][FIRST]["signals"] = {CODES[0]: s["models"][FIRST]["signals"][CODES[0]]}
         observe(s, clock="09:32:00")
@@ -281,13 +275,13 @@ class Trades(unittest.TestCase):
         observe(s, clock="09:33:00")
         self.assertFalse(s["ai"]["trades"])
         s = account()
-        session47.observe(s, at(), [quote(at(), volume=999)])
+        five_sessions.observe(s, at(), [quote(at(), volume=999)])
         self.assertFalse(s["ai"]["trades"])
         self.assertIn("成交量", next(iter(s["ai"]["blocks"].values()))["reason"])
         q = quote(at(), "688001")
-        self.assertFalse(execution16.match_tick(q, budget=2000)["ok"])
-        self.assertEqual(execution16.match_tick(q, budget=2020)["qty"], 201)
-        self.assertFalse(execution16.match_tick(quote(at()), budget=999)["ok"])
+        self.assertFalse(execution.match_tick(q, budget=2000)["ok"])
+        self.assertEqual(execution.match_tick(q, budget=2020)["qty"], 201)
+        self.assertFalse(execution.match_tick(quote(at()), budget=999)["ok"])
 
     def test_duplicate_backward_clock_partial_frames_and_failure_do_not_trade(self):
         s = account()
@@ -295,12 +289,12 @@ class Trades(unittest.TestCase):
         before = deepcopy(s["ai"])
         observe(s, price=9.25)
         self.assertFalse(observe(s, clock="09:30:00", price=9.2))
-        session47.observe(s, at(clock="10:10:00"), [], error="断网")
+        five_sessions.observe(s, at(clock="10:10:00"), [], error="断网")
         self.assertEqual(before, s["ai"])
         self.assertEqual(s["coverage"][FIRST]["errors"], 1)
         self.assertIn("断网", s["coverage"][FIRST]["failures"])
-        self.assertFalse(session47.observe(s, at(clock="10:09:00"), [quote(at(clock="10:09:00"))]))
-        session47.observe(s, at(clock="10:11:00"), [quote(at(clock="10:11:00"), volume=41)])
+        self.assertFalse(five_sessions.observe(s, at(clock="10:09:00"), [quote(at(clock="10:09:00"))]))
+        five_sessions.observe(s, at(clock="10:11:00"), [quote(at(clock="10:11:00"), volume=41)])
         self.assertIn("倒退", s["coverage"][FIRST]["missing"][CODES[0]])
 
     def test_close_and_late_settlement_never_force_an_unavailable_exit(self):
@@ -323,7 +317,7 @@ class Trades(unittest.TestCase):
         self.assertEqual(s["daily"][-1]["ai"]["noExit"], [])
         before = deepcopy(s)
         observe(s, 5, "15:01:00")
-        session47.roll(s, at("2026-12-22"))
+        five_sessions.roll(s, at("2026-12-22"))
         self.assertEqual(s, before)
 
     def test_final_day_no_buys_no_close_fills_and_uses_last_observation_for_marks(self):
@@ -332,7 +326,7 @@ class Trades(unittest.TestCase):
         observe(s, 5, clock="14:49:58")
         self.assertIn(CODES[0], s["ai"]["holdings"])
         stale = at(s["dates"][4], "14:49:59")
-        session47.observe(s, stale + timedelta(seconds=4), [quote(stale)])
+        five_sessions.observe(s, stale + timedelta(seconds=4), [quote(stale)])
         self.assertIn(CODES[0], s["ai"]["holdings"])
         observe(s, 5, clock="14:50:30")
         self.assertNotIn(CODES[0], s["ai"]["holdings"])
@@ -345,9 +339,9 @@ class Trades(unittest.TestCase):
         s = account()
         observe(s, 4)
         observe(s, 5, "13:02:00")
-        session47.observe(s, at(s["dates"][4], "15:00:00"), [], error="断网")
+        five_sessions.observe(s, at(s["dates"][4], "15:00:00"), [], error="断网")
         self.assertIsNone(s["weekly"])
-        session47.roll(s, at(s["dates"][4], "15:05:00"))
+        five_sessions.roll(s, at(s["dates"][4], "15:05:00"))
         self.assertEqual(s["daily"][-1]["ai"]["old"], CODES[:1])
         self.assertIn("旧估值", str(s["weekly"]["notes"]))
 
@@ -356,7 +350,7 @@ class Trades(unittest.TestCase):
         observe(s, 4, "14:11:00")
         observe(s, 5, "09:30:40")
         stale = at(s["dates"][4], "14:49:59")
-        session47.observe(s, stale + timedelta(seconds=4), [quote(stale)])
+        five_sessions.observe(s, stale + timedelta(seconds=4), [quote(stale)])
         observe(s, 5, "15:00:02", price=10.2)
         self.assertIn("未覆盖开盘", str(s["daily"][3]["notes"]))
         last = s["daily"][-1]
@@ -377,34 +371,34 @@ class Trades(unittest.TestCase):
     def test_offline_week_pause_never_shifts_or_replays(self):
         s = account()
         dates = list(s["dates"])
-        session47.control(s, "pause", at())
+        five_sessions.control(s, "pause", at())
         self.assertFalse(observe(s, 3))
-        session47.control(s, "resume", at(dates[3], "10:30:00"))
+        five_sessions.control(s, "resume", at(dates[3], "10:30:00"))
         self.assertEqual(len(s["daily"]), 3)
         self.assertEqual(s["dates"], dates)
         old = at(dates[3], "10:29:56")
-        session47.observe(s, old + timedelta(seconds=10), [quote(old)])
+        five_sessions.observe(s, old + timedelta(seconds=10), [quote(old)])
         self.assertFalse(s["ai"]["trades"])
-        session47.control(s, "pause", at(dates[3], "10:31:00"))
-        self.assertTrue(session47.roll(s, at("2026-12-20")))
+        five_sessions.control(s, "pause", at(dates[3], "10:31:00"))
+        self.assertTrue(five_sessions.roll(s, at("2026-12-20")))
         self.assertEqual(s["weekly"]["ai"]["equity"], 10_000_000)
         self.assertEqual(s["weekly"]["active"], 0)
         self.assertIsNone(s["weekly"]["index"])
         self.assertEqual(s["status"], "finished")
         with self.assertRaises(ValueError):
-            session47.control(s, "resume", at("2026-12-21"))
+            five_sessions.control(s, "resume", at("2026-12-21"))
 
     def test_benchmark_interval_and_frozen_ex_dividend_position(self):
         s = account()
         t = at()
-        session47.observe(s, t, [quote(t), quote(t, INDEX, 4000, 3900)])
+        five_sessions.observe(s, t, [quote(t), quote(t, INDEX, 4000, 3900)])
         tomorrow = at(s["dates"][1])
-        session47.observe(s, tomorrow, [quote(tomorrow, name="XD甲", price=9.1)])
+        five_sessions.observe(s, tomorrow, [quote(tomorrow, name="XD甲", price=9.1)])
         self.assertIn(CODES[0], s["frozen"])
         observe(s, 3, price=9.1)
         end = at(s["dates"][-1], "15:00:30")
-        session47.observe(s, end, [quote(end, INDEX, 4200, 4110)])
-        session47.roll(s, end + timedelta(minutes=5))
+        five_sessions.observe(s, end, [quote(end, INDEX, 4200, 4110)])
+        five_sessions.roll(s, end + timedelta(minutes=5))
         self.assertEqual(s["weekly"]["index"], 5)
         self.assertAlmostEqual(s["weekly"]["excess"], s["weekly"]["ai"]["rate"] - 5)
         self.assertEqual(s["ai"]["holdings"][CODES[0]]["mark"], 1000)
@@ -415,9 +409,9 @@ class Trades(unittest.TestCase):
         s = account()
         observe(s)
         t = at(s["dates"][1])
-        session47.observe(s, t, [quote(t - timedelta(days=1), exRight=True)])
+        five_sessions.observe(s, t, [quote(t - timedelta(days=1), exRight=True)])
         self.assertFalse(s["frozen"])
-        session47.observe(s, t, [quote(t, price=5.0, prev=5.0, exRight=True)])
+        five_sessions.observe(s, t, [quote(t, price=5.0, prev=5.0, exRight=True)])
         observe(s, 3, price=5.0)
         self.assertIn(CODES[0], s["frozen"])
         self.assertEqual(s["ai"]["holdings"][CODES[0]]["mark"], 1000)
@@ -426,14 +420,14 @@ class Trades(unittest.TestCase):
     def test_cash_invariant_and_early_close(self):
         s = account()
         observe(s)
-        session47.control(s, "end", at(clock="10:00:00"))
+        five_sessions.control(s, "end", at(clock="10:00:00"))
         self.assertEqual(s["status"], "ended")
         self.assertEqual(len(s["ai"]["trades"]), 1)
         self.assertFalse(s["daily"])
         self.assertIn("提前结束", s["weekly"]["title"])
         s["ai"]["cash"] += 1
         with self.assertRaises(ValueError):
-            review47.snapshot(s)
+            review.snapshot(s)
 
 
 class Bridge:
@@ -471,7 +465,7 @@ class Integration(unittest.TestCase):
         self.addCleanup(lambda: self.a.db.close())
         self.a.db.configure({"auto": False, "dailyBackup": False})
         self.b = Bridge(self.a)
-        self.d = quant47.Desk(self.b)
+        self.d = quant_controller.Desk(self.b)
         self.d.attach()
         self.now = at(clock="09:30:00")
         ctx = patch.object(timing, "now", side_effect=lambda: self.now)
@@ -512,7 +506,7 @@ class Integration(unittest.TestCase):
     def test_delayed_worker_cannot_cross_pause_end_lock_or_switch(self):
         self.start({"pool": "manual"}, manual=CODES[0])
         stale = dict(self.b.jobs)
-        self.assertIn(quant47.QUOTES, stale)
+        self.assertIn(quant_controller.QUOTES, stale)
         self.d.request("controlQuant47", dict(action="pause", id=1, confirm=True))
         self.assertTrue(all(v.is_set() for v in stale.values()))
         self.d.poll(self.now)
@@ -522,13 +516,13 @@ class Integration(unittest.TestCase):
             self.d.receive(job, "done", None, token)
         self.assertEqual(set(self.b.jobs), set(stale))
         self.assertFalse(self.d.page()["run"]["models"])
-        token = self.b.jobs[quant47.TRAIN]
+        token = self.b.jobs[quant_controller.TRAIN]
         self.d.detach()
-        self.d.receive(quant47.TRAIN, "done", None, token)
+        self.d.receive(quant_controller.TRAIN, "done", None, token)
         self.assertFalse(self.b.jobs)
         self.d.attach()
         self.d.poll(self.now)
-        self.b.finish(self.d, quant47.QUOTES, ([], "无数据"))
+        self.b.finish(self.d, quant_controller.QUOTES, ([], "无数据"))
         self.assertFalse(self.d.page()["run"]["ai"]["trades"])
         self.d.request("controlQuant47", dict(action="end", id=1, confirm=True))
         self.assertFalse(self.b.jobs)
@@ -538,8 +532,8 @@ class Integration(unittest.TestCase):
         self.d.attach()
         self.assertFalse(self.d.page()["run"])
         self.start()
-        self.assertEqual(list(self.b.jobs), [quant47.PLAY])
-        self.b.finish(self.d, quant47.PLAY)
+        self.assertEqual(list(self.b.jobs), [quant_controller.PLAY])
+        self.b.finish(self.d, quant_controller.PLAY)
         self.assertTrue(self.d.page()["run"]["demo"])
         self.d.detach()
         self.a.switch("live")
@@ -549,7 +543,7 @@ class Integration(unittest.TestCase):
 
     def test_quote_reuse_is_dated_and_delayed_reply_must_not_trade_after_session(self):
         s = account()
-        quant47._save(self.db, s)
+        quant_controller._save(self.db, s)
         self.a.q = {c: quote(self.now, c) for c in [CODES[0], INDEX]}
         self.d.attach()
         self.d.poll(self.now)
@@ -560,27 +554,27 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.d.page()["run"]["revision"], rev)
         self.now = at(clock="11:29:59")
         self.d.poll(self.now)
-        self.assertIn(quant47.QUOTES, self.b.jobs)
+        self.assertIn(quant_controller.QUOTES, self.b.jobs)
         late = quote(self.now, price=9.2)
         self.now = at(clock="11:30:03")
-        self.b.finish(self.d, quant47.QUOTES, ([late], ""))
+        self.b.finish(self.d, quant_controller.QUOTES, ([late], ""))
         self.assertEqual(self.d.page()["run"]["revision"], rev)
         self.assertNotIn("trigger", self.d.page()["run"]["ai"]["holdings"][CODES[0]])
 
     def test_restart_during_week_and_auto_report_when_app_returns(self):
         s = account()
-        quant47._save(self.db, s)
+        quant_controller._save(self.db, s)
         self.d.attach()
-        stale = quant47._read(self.db, 1)
+        stale = quant_controller._read(self.db, 1)
         self.d.poll(self.now)
-        self.b.finish(self.d, quant47.QUOTES, ([quote(self.now)], ""))
+        self.b.finish(self.d, quant_controller.QUOTES, ([quote(self.now)], ""))
         with self.assertRaisesRegex(ValueError, "已更新"):
-            quant47._save(self.db, stale)
+            quant_controller._save(self.db, stale)
         self.d.detach()
         self.a.db.close()
         self.a = core.Core(self.home)
         self.b = Bridge(self.a)
-        self.d = quant47.Desk(self.b)
+        self.d = quant_controller.Desk(self.b)
         self.d.attach()
         self.assertTrue(self.d.enabled)
         self.now = at("2026-12-19")
@@ -607,37 +601,37 @@ class Integration(unittest.TestCase):
             patch.object(feeds, "fetch_history", side_effect=feeds.FeedError("offline")),
             patch.object(feeds, "fetch_quotes", side_effect=feeds.FeedError("offline")),
         ):
-            self.b.finish(self.d, quant47.TRAIN)
-            self.b.finish(self.d, quant47.QUOTES)
+            self.b.finish(self.d, quant_controller.TRAIN)
+            self.b.finish(self.d, quant_controller.QUOTES)
         self.assertFalse(self.d.page()["run"]["models"][FIRST]["size"])
         self.assertIn("失败", self.d.page()["run"]["coverage"][FIRST]["failures"])
         self.d.poll(self.now + timedelta(seconds=40))
-        self.assertNotIn(quant47.TRAIN, self.b.jobs)
+        self.assertNotIn(quant_controller.TRAIN, self.b.jobs)
         self.d.poll(self.now + timedelta(minutes=3))
-        self.assertIn(quant47.TRAIN, self.b.jobs)
+        self.assertIn(quant_controller.TRAIN, self.b.jobs)
 
     def test_hidden_portfolio_does_not_reach_assistant_or_cloud(self):
         s = account()
         observe(s)
-        session47.control(s, "end", at(clock="09:32:00"))
-        quant47._save(self.db, s)
+        five_sessions.control(s, "end", at(clock="09:32:00"))
+        quant_controller._save(self.db, s)
         owner = SimpleNamespace(report=None, preview="old ticket", current_id=3)
-        self.b.plus = SimpleNamespace(desks={assistant29: owner})
+        self.b.plus = SimpleNamespace(desks={research_chat: owner})
         self.d.request("researchQuant47", {"id": 1})
         self.assertFalse(self.b.jobs)
         self.assertIsNone(owner.preview)
         self.assertIsNone(owner.current_id)
-        text = assistant29.markdown(owner.report)
+        text = research_chat.markdown(owner.report)
         self.assertNotIn(CODES[0], text)
         self.assertNotIn("虚拟甲", text)
-        self.assertIn(CODES[0], assistant29.markdown(self.d.report(1, True)))
+        self.assertIn(CODES[0], research_chat.markdown(self.d.report(1, True)))
         self.assertIn("净盈亏", text)
-        self.b.jobs[assistant29.MODEL] = Event()
+        self.b.jobs[research_chat.MODEL] = Event()
         with self.assertRaises(ValueError):
             self.d.request("researchQuant47", {"id": 1})
 
     def test_actual_service_five_days_including_midweek_restart(self):
-        self.now = replay47.start()
+        self.now = demo_replay.start()
         notices = []
         s = self.start({"pool": "manual", "hold": 2}, manual=" ".join(CODES))["run"]
         names = {q["code"]: q["name"] for q in demo.quotes()}
@@ -649,22 +643,22 @@ class Integration(unittest.TestCase):
                 self.a.db.close()
                 self.a = core.Core(self.home)
                 self.b = Bridge(self.a)
-                self.d = quant47.Desk(self.b)
+                self.d = quant_controller.Desk(self.b)
                 self.d.attach()
             self.d.poll(self.now)
-            self.assertEqual(list(self.b.jobs), [quant47.TRAIN])
+            self.assertEqual(list(self.b.jobs), [quant_controller.TRAIN])
             h = {c: demo.history(c)[:i] for c in CODES}
-            model = learning47.train(h, day)
-            self.b.finish(self.d, quant47.TRAIN, model)
+            model = ridge.train(h, day)
+            self.b.finish(self.d, quant_controller.TRAIN, model)
             for tick in ["09:31:00", "14:51:00", "15:00:02"]:
                 self.now = at(day, tick)
                 self.d.poll(self.now)
-                self.assertIn(quant47.QUOTES, self.b.jobs)
+                self.assertIn(quant_controller.QUOTES, self.b.jobs)
                 quotes = [
-                    dict(replay47._row(c, names[c], demo.history(c), i, self.now), source="腾讯证券")
+                    dict(demo_replay._row(c, names[c], demo.history(c), i, self.now), source="腾讯证券")
                     for c in [*CODES, INDEX]
                 ]
-                self.b.finish(self.d, quant47.QUOTES, (quotes, ""))
+                self.b.finish(self.d, quant_controller.QUOTES, (quotes, ""))
                 self.d.poll(self.now + timedelta(seconds=3))
                 self.assertFalse(self.b.jobs)
             self.assertEqual(len(self.d.page()["run"]["daily"]), i + 6)
@@ -672,7 +666,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(run["status"], "finished")
         self.assertIsNotNone(run["weekly"]["excess"])
         self.assertFalse(self.d.enabled)
-        for k in ledger47.BOOKS:
+        for k in execution_ledger.BOOKS:
             summary = run["weekly"][k]
             self.assertGreater(summary["count"], 0)
             self.assertEqual(summary["positive"] + summary["negative"], summary["realized"])
@@ -685,13 +679,13 @@ class Integration(unittest.TestCase):
     def test_one_close_attempt_after_evening_restart_without_backdated_trade(self):
         s = account()
         observe(s, 4)
-        quant47._save(self.db, s)
+        quant_controller._save(self.db, s)
         self.now = at(s["dates"][-1], "17:06:00")
         self.d.attach()
         self.d.poll(self.now)
-        self.assertEqual(list(self.b.jobs), [quant47.QUOTES])
+        self.assertEqual(list(self.b.jobs), [quant_controller.QUOTES])
         t = at(s["dates"][-1], "15:00:01")
-        self.b.finish(self.d, quant47.QUOTES, ([quote(t, price=10.3)], ""))
+        self.b.finish(self.d, quant_controller.QUOTES, ([quote(t, price=10.3)], ""))
         run = self.d.page()["run"]
         self.assertEqual(run["status"], "finished")
         self.assertEqual(len(run["ai"]["trades"]), 1)
@@ -701,11 +695,11 @@ class Integration(unittest.TestCase):
     def test_restart_hung_request_cannot_block_settlement(self):
         s = account()
         observe(s, 4)
-        quant47._save(self.db, s)
+        quant_controller._save(self.db, s)
         self.now = at(s["dates"][-1], "18:00:00")
         self.d.attach()
         self.d.poll(self.now)
-        tok = self.b.jobs[quant47.QUOTES]
+        tok = self.b.jobs[quant_controller.QUOTES]
         self.now += timedelta(seconds=46)
         self.d.poll(self.now)
         self.assertTrue(tok.is_set())

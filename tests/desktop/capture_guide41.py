@@ -4,11 +4,10 @@ import json
 import os
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import transport as transport29
-from radar.app import manual as manual41
+from radar.ai import audit, transport
+from radar.app import manual
 from radar.app.core import Core
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import run
 from tests.support.sample44 import END, prepare
@@ -138,10 +137,10 @@ def setup(folder):
     try:
         core.switch("live")
         db = core.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
-        audit50.setup(db)
+        data_center.write(db, "review50", dict(enabled=False, network=False))
+        audit.setup(db)
         for day in ("02", "09", "16", "23"):
-            audit50.save(db, simulate("2026-03-" + day, early=day == "16", wait=day == "09"))
+            audit.save(db, simulate("2026-03-" + day, early=day == "16", wait=day == "09"))
         core.switch("demo")
     finally:
         core.db.close()
@@ -153,11 +152,11 @@ if __name__ == "__main__":
     with (
         patch("radar.base.timing.now", return_value=END),
         patch.object(feeds, "get_text", side_effect=AssertionError("network")) as feed,
-        patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
-        patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,
+        patch.object(transport, "chat", side_effect=AssertionError("cloud")) as chat,
+        patch.object(transport, "request", side_effect=AssertionError("plan")) as plan,
         patch("urllib.request.urlopen", side_effect=AssertionError("network")) as request,
     ):
-        titles = [chapter["title"] for chapter in manual41.guide()["chapters"]]
+        titles = [chapter["title"] for chapter in manual.guide()["chapters"]]
         run(
             "guide",
             f"const titles={json.dumps(titles)};" + STEPS,

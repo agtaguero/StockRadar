@@ -1,38 +1,35 @@
 """Read and prepare quote snapshots and compute closing reviews in cancellable jobs."""
 
 from radar.base import timing
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
-from radar.market import snapshots as market50
+from radar.market import industry_groups, inputs, snapshots
 from radar.market.snapshots import check, dump, stock
-from radar.research import close_downloads as expand50
-from radar.research import close_review as daily50
+from radar.research import close_downloads, close_review
 
 CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "reports50"
 VIEW = "viewport50"
 TRACK = "track50"
 BARS = "studyBars50"
-EXTRA = expand50.JOB
+EXTRA = close_downloads.JOB
 POOL = "checkPool50"
 BULK = {WIDE, CLOSE, DEEP, BARS, EXTRA, POOL}
 
 
 def _catalogue(directory, frame):
-    return market50.index(directory, frame.get("quotes", {}))
+    return snapshots.index(directory, frame.get("quotes", {}))
 
 
 def cached(path, token, post):
-    with research50.read(path) as db:
-        directory = market50.stored(db, "directory")
-        frame = market50.stored(db, "snapshot")
+    with inputs.read(path) as db:
+        directory = snapshots.stored(db, "directory")
+        frame = snapshots.stored(db, "snapshot")
     check(token)
     return (
         directory,
         frame,
         _catalogue(directory, frame),
         "",
-        market50.overview(frame),
-        sector50.Snapshot(directory, frame),
+        snapshots.overview(frame),
+        industry_groups.Snapshot(directory, frame),
     )
 
 
@@ -45,20 +42,20 @@ def prepare(directory, frame, token):
         frame,
         indexed,
         dump(frame),
-        market50.overview(frame),
-        sector50.Snapshot(directory, frame),
+        snapshots.overview(frame),
+        industry_groups.Snapshot(directory, frame),
     )
 
 
 def load(previous, local, prior, token, post, *, names_only=False):
-    directory = market50.for_quotes(previous, local, token, lambda msg: post("progress", msg))
+    directory = snapshots.for_quotes(previous, local, token, lambda msg: post("progress", msg))
     check(token)
     if directory is not previous or not prior:
-        post("listing", (directory, market50.index(directory, prior), dump(directory)))
+        post("listing", (directory, snapshots.index(directory, prior), dump(directory)))
     check(token)
     if names_only:
         return None
-    frame = market50.fetch(
+    frame = snapshots.fetch(
         directory,
         token,
         lambda msg: post("progress", msg),
@@ -70,9 +67,9 @@ def load(previous, local, prior, token, post, *, names_only=False):
 def calculate(path, frame, cfg, simulate, online, token, post, *, expansion=None):
     t = timing.now()
     if not simulate and frame.get("phase") not in (timing.CLOSED, timing.PREVIOUS):
-        with research50.read(path) as db:
-            frame = market50.stored(db, "closing")
-    result = daily50.calculate(
+        with inputs.read(path) as db:
+            frame = snapshots.stored(db, "closing")
+    result = close_review.calculate(
         path,
         frame,
         cfg,

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.app import core
-from radar.market import minute_archive as archive25
+from radar.market import minute_archive
 from radar.market import security_status as f
 from tests.unit import test_sim32 as previous
 
@@ -120,7 +120,7 @@ class Facts(unittest.TestCase):
             self.desk.stage_csv(path)
 
     def test_legacy_never_invents_old_observation(self):
-        archive25.change_state(self.c, dict(code=A, day=D, kind="停牌", source="原始文件"))
+        minute_archive.change_state(self.c, dict(code=A, day=D, kind="停牌", source="原始文件"))
         p = self.desk.request("legacyFacts41", dict(code=A))
         self.assertEqual(p["rows"][0]["published"], F)
         self.assertEqual(p["rows"][0]["kind"], "trade")

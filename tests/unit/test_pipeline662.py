@@ -4,14 +4,16 @@ import json
 import unittest
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import decision_protocol
-from radar.ai import format_check as trial50
-from radar.ai import providers as model29
-from radar.ai import research_chat as assistant29
-from radar.ai import transport as transport29
-from radar.strategy import strategy_drafts as language29
+from radar.ai import (
+    audit,
+    chatgpt_responses,
+    decision_protocol,
+    format_check,
+    providers,
+    research_chat,
+    transport,
+)
+from radar.strategy import strategy_drafts
 from radar.strategy.condition_parser import parse
 from tests.support.planfixture662 import ACCESS, MODEL, REFRESH, Routes, connected, event, http, stream
 from tests.unit import test_assistant29 as report
@@ -20,7 +22,7 @@ from tests.unit import test_cloud50 as market
 
 class Wire(unittest.TestCase):
     def attach(self):
-        self.account = self.b.plus.desks[model29].access
+        self.account = self.b.plus.desks[providers].access
         self.plan = self.account.plan = connected()
         self.routes = Routes()
         patched = self.routes.stub()
@@ -30,7 +32,7 @@ class Wire(unittest.TestCase):
         self.profile = dict(
             provider="chatgpt", model=MODEL, session=self.plan.id, enabled=True, cloud=True, consent=True
         )
-        block = patch.object(transport29, "chat", side_effect=AssertionError("wrong billing path"))
+        block = patch.object(transport, "chat", side_effect=AssertionError("wrong billing path"))
         self.fallback = block.start()
         self.addCleanup(block.stop)
         self.addCleanup(self.fallback.assert_not_called)
@@ -60,7 +62,7 @@ class Reports(Wire):
             self.assertEqual(n, len(self.routes.sent))
             self.assertNotIn(market.PRIVATE, str(preview))
             self.call("confirmAI29", dict(ticket=preview["ticket"], approved=True, user="禁止覆盖"))
-            result = self.finish(assistant29.MODEL)
+            result = self.finish(research_chat.MODEL)
             self.assertEqual(result, answer)
             _, headers, payload = self.routes.packet(n)
             self.assertTrue(headers[0].startswith("POST /v1/responses "))
@@ -68,9 +70,9 @@ class Reports(Wire):
             self.assertEqual(payload["input"], [dict(role="user", content=preview["user"])])
             self.assertNotIn("text", payload)
             self.assertFalse(payload["store"])
-        self.assertEqual(language29.model_draft(result, query["text"])["rule"], rule)
+        self.assertEqual(strategy_drafts.model_draft(result, query["text"])["rule"], rule)
         self.assertEqual(self.plan.status()["usage"]["reports"], 4)
-        self.assertFalse(self.b.plus.desks[model29].paper.snapshot()["enabled"])
+        self.assertFalse(self.b.plus.desks[providers].paper.snapshot()["enabled"])
 
 
 class Paper(Wire):
@@ -124,7 +126,7 @@ class Paper(Wire):
 
     def test_full_five_day_contract_without_api(self):
         self.routes.hook = self.respond
-        self.assertFalse(self.b.plus.desks[model29].snapshot()["enabled"])
+        self.assertFalse(self.b.plus.desks[providers].snapshot()["enabled"])
         market.Integration.test_five_days_all_symbols_decisions_subsequent_fills_and_audit(self)
         self.assertEqual(self.plan.status()["usage"]["calls"], 50)
         self.assertEqual(len(self.routes.sent), 50)
@@ -136,13 +138,13 @@ class Paper(Wire):
 
     def test_quota_before_first_decision_pauses_and_never_replays(self):
         self.routes.replies.append(
-            http(event("response.failed", dict(error=dict(code=responses662.LIMIT, message=REFRESH))))
+            http(event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH))))
         )
         self.start()
         self.b.drain()
         for _ in range(18):
             self.turn()
-        state = audit50.read(self.db)
+        state = audit.read(self.db)
         self.assertEqual(len(self.routes.sent), 1)
         self.assertEqual(state["status"], "paused", state["message"])
         self.assertIn("用量", state["message"])
@@ -154,15 +156,15 @@ class Paper(Wire):
 
     def test_trial_and_logout_cannot_start_a_round(self):
         self.routes.replies.append(http(stream(market.dump(market.decision(orders=[], next=45)))))
-        view = self.d.request(trial50.PREVIEW, {})
+        view = self.d.request(format_check.PREVIEW, {})
         self.assertEqual(self.routes.sent, [])
-        self.d.request(trial50.JOB, dict(check=view["check"], costs=True, confirm=True))
+        self.d.request(format_check.JOB, dict(check=view["check"], costs=True, confirm=True))
         self.b.drain()
         self.assertEqual(len(self.routes.sent), 1)
         self.assertTrue(self.d.trial.report)
-        self.assertIsNone(audit50.read(self.db))
+        self.assertIsNone(audit.read(self.db))
         preview = self.d.request("previewCloud50", {})
         self.account._change()
         with self.assertRaises(ValueError):
             self.d.request("authorizeCloud50", dict(check=preview["check"], costs=True, confirm=True))
-        self.assertIsNone(audit50.read(self.db))
+        self.assertIsNone(audit.read(self.db))

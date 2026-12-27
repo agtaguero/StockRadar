@@ -5,11 +5,8 @@ import re
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 
-from radar.ai import demo_replay as replay47
-from radar.ai import research_chat as assistant29
-from radar.backtest import five_sessions as session47
-from radar.backtest import review as review47
-from radar.backtest import ridge as learning47
+from radar.ai import demo_replay, research_chat
+from radar.backtest import five_sessions, review, ridge
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.quote_fields import SECTORS
@@ -36,7 +33,7 @@ def _dump(state):
 
 
 def _save(db, state):
-    pnl = review47.snapshot(state)["ai"]["pnl"]
+    pnl = review.snapshot(state)["ai"]["pnl"]
     with db:
         if "id" not in state:
             key = db.execute(
@@ -101,13 +98,13 @@ def prepare(core, x, t):
     if not codes:
         raise ValueError("没有可用的股票，请核对自选与黑名单或更换股票池")
     simulated = core.mode == "demo"
-    cfg = session47.configuration(params, codes)
+    cfg = five_sessions.configuration(params, codes)
     if simulated:
         if any(not demo.history(c) for c in codes):
             raise ValueError("演示仅支持内置合成行情中的股票")
     plan = dict(
         config=cfg,
-        dates=session47.schedule(replay47.start() if simulated else t),
+        dates=five_sessions.schedule(demo_replay.start() if simulated else t),
         demo=simulated,
         excluded=len(raw) - len(codes),
     )
@@ -127,21 +124,21 @@ def _learn(codes, day, strategy, token):
             histories[code] = []
         if token.wait(0.2):
             raise InterruptedError()
-    return learning47.train(histories, day, strategy)
+    return ridge.train(histories, day, strategy)
 
 
 def _due(state, t):
     day = str(t.date())
-    if state["status"] != "running" or session47.stamp(t) < state["clock"]:
+    if state["status"] != "running" or five_sessions.stamp(t) < state["clock"]:
         return False
     return day in state["dates"][len(state["daily"]) :] and trading.automatic(t.date())
 
 
 def _reusable(core, state, t, period):
     rows, needed = [], []
-    for code in [*state["config"]["codes"], session47.INDEX]:
+    for code in [*state["config"]["codes"], five_sessions.INDEX]:
         q = core.q.get(code)
-        if q and not session47._check(q, t, False, period):
+        if q and not five_sessions._check(q, t, False, period):
             when = datetime.fromisoformat(q["time"])
             if period == "close" or (
                 (t - when).total_seconds() <= 20
@@ -176,7 +173,7 @@ def _apply(core, state, t, rows, error):
             "SELECT 1 FROM conflicts42 WHERE code=? AND stamp=? LIMIT 1", k
         ).fetchone():
             conflicts.add(k)
-    return session47.observe(
+    return five_sessions.observe(
         state, t, rows, halted=halted, blacklist=blocked, conflicts=conflicts, error=error
     )
 
@@ -186,7 +183,7 @@ def _next(state, t):
         return "暂停期间不采集、不成交，原定交易日期和结算时间不变"
     if state["status"] != "running":
         return "本轮已归档，不再采集或成交"
-    if session47.stamp(t) < state["clock"]:
+    if five_sessions.stamp(t) < state["clock"]:
         return "系统时间倒退，已暂停交易，请校时"
     due = state["dates"][len(state["daily"])]
     if due > str(t.date()):
@@ -197,7 +194,7 @@ def _next(state, t):
         return "09:30 起检查盘中报价"
     if time(11, 30) <= t.time() < time(13):
         return "午间休市，13:00 继续"
-    if t.time() >= session47.CUTOFF:
+    if t.time() >= five_sessions.CUTOFF:
         return "等待收盘确认，15:05 起可按最后可用估值结算"
     if due == state["dates"][-1]:
         return "第五日不再买入，14:50–14:57 尝试卖出"
@@ -256,8 +253,8 @@ class Desk:
         ]
         if state:
             state.update(
-                summary=review47.snapshot(state),
-                comparison=review47.benchmark(state),
+                summary=review.snapshot(state),
+                comparison=review.benchmark(state),
                 next=_next(state, t),
             )
         watch = _watch(self.db)
@@ -266,19 +263,19 @@ class Desk:
             recent=recent,
             active=next((r["id"] for r in recent if r["status"] in ACTIVE), None),
             demo=self.b.core.mode == "demo",
-            defaults=session47.DEFAULTS,
-            limits=session47.LIMITS,
+            defaults=five_sessions.DEFAULTS,
+            limits=five_sessions.LIMITS,
             sample=sum(watch.get(c) != "黑名单" for c in SECTORS),
             watch=sum(group != "黑名单" for group in watch.values()),
             jobs=sorted(JOBS.intersection(self.b.jobs)),
             fault=self.fault,
-            clock=session47.stamp(t),
+            clock=five_sessions.stamp(t),
         )
 
     def report(self, key, detailed):
         if key is None:
             raise ValueError("请先选择一轮模拟")
-        return review47.report(_read(self.db, key), detailed=detailed)
+        return review.report(_read(self.db, key), detailed=detailed)
 
     def request(self, op, x):
         b = self.b
@@ -287,8 +284,8 @@ class Desk:
         if op == "quant47":
             return self.page(key)
         if op == "researchQuant47":
-            owner = b.plus.desks[assistant29]
-            if assistant29.JOBS.intersection(b.jobs):
+            owner = b.plus.desks[research_chat]
+            if research_chat.JOBS.intersection(b.jobs):
                 raise ValueError("请先等待投研或模型请求完成")
             owner.report = self.report(key, False)
             owner.preview = owner.current_id = None
@@ -305,16 +302,16 @@ class Desk:
             codes = plan["config"]["codes"]
             self.fault = ""
             if plan["demo"]:
-                b.hub.run(PLAY, lambda token, post: replay47.play(params, codes, token))
+                b.hub.run(PLAY, lambda token, post: demo_replay.play(params, codes, token))
                 return self.page()
-            state = _save(self.db, session47.new(params, codes, t))
+            state = _save(self.db, five_sessions.new(params, codes, t))
             self.enabled = True
             self.last = self.retry = None
         elif op == "controlQuant47":
             if key is None or x.get("confirm") is not True:
                 raise ValueError("请确认本轮操作")
             state = _read(self.db, key)
-            session47.control(state, x.get("action"), t)
+            five_sessions.control(state, x.get("action"), t)
             _save(self.db, state)
             self._cancel()
             self.enabled = state["status"] in ACTIVE
@@ -353,14 +350,14 @@ class Desk:
             return
         day = str(t.date())
         # On a same-evening restart allow one bounded attempt to get the real close.
-        closing = day in state["dates"] and t.time() >= session47.FINAL and _due(state, t)
-        pending = self.last and self.last.date() == t.date() and self.last.time() >= session47.FINAL
+        closing = day in state["dates"] and t.time() >= five_sessions.FINAL and _due(state, t)
+        pending = self.last and self.last.date() == t.date() and self.last.time() >= five_sessions.FINAL
         try_close = (
             closing
             and not state["coverage"].get(day, {}).get("closeChecks")
             and (not pending or (t - self.last).total_seconds() < 45)
         )
-        if session47.roll(state, t, defer_today=try_close):
+        if five_sessions.roll(state, t, defer_today=try_close):
             self._notify(self._commit(state, True))
         if not _due(state, t):
             return
@@ -373,7 +370,7 @@ class Desk:
         model = state["models"].get(day)
         cfg = state["config"]
         if (
-            time(9, 10) <= t.time() < session47.LAST_ENTRY
+            time(9, 10) <= t.time() < five_sessions.LAST_ENTRY
             and TRAIN not in self.b.jobs
             and (not model or len(model["signals"]) * 2 < len(cfg["codes"]))
             and (not self.retry or t >= self.retry)
@@ -382,15 +379,15 @@ class Desk:
             self.tasks[TRAIN] = (state["id"], day, "")
             self.b.hub.run(TRAIN, lambda token, post: _learn(cfg["codes"], day, cfg["strategy"], token))
             self._notify()
-        period = session47.window(t)
+        period = five_sessions.window(t)
         if not period or QUOTES in self.b.jobs:
             return
         if (
             self.last
             and self.last.date() == t.date()
-            and session47.window(self.last) == period
+            and five_sessions.window(self.last) == period
             and 0 <= (t - self.last).total_seconds() < 30
-            and not (self.last.time() < session47.LAST_ENTRY <= t.time())
+            and not (self.last.time() < five_sessions.LAST_ENTRY <= t.time())
         ):
             return
         self.last = t
@@ -441,10 +438,10 @@ class Desk:
                     trading.previous_session(date.fromisoformat(day))
                 ):
                     state["models"][day] = arg
-                    state["clock"] = session47.stamp(t)
+                    state["clock"] = five_sessions.stamp(t)
                     self.last = None
                     message = self._commit(state, False)
-            elif period == session47.window(t):
+            elif period == five_sessions.window(t):
                 rows, error = arg if event == "done" else ([], "获取行情失败，稍后自动重试")
                 if _apply(self.b.core, state, t, rows, error):
                     message = self._commit(state, period == "close")

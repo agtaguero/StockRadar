@@ -7,9 +7,8 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from radar.base import timing
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.unit.test_cloud50 import SYMBOLS, at, directory, quote
 
 
@@ -19,7 +18,7 @@ class Wide(unittest.TestCase):
         self.lock = Lock()
         self.clock = at(hms="15:30:00")
         self.directory = directory(self.clock)
-        self.codes = list(market50.BENCHMARKS) + sorted(SYMBOLS)
+        self.codes = list(snapshots.BENCHMARKS) + sorted(SYMBOLS)
         self.calls = []
         self.progress = []
         self.arrivals = []
@@ -45,7 +44,7 @@ class Wide(unittest.TestCase):
 
     def download(self):
         with patch.object(feeds, "fetch_quotes", side_effect=self.page):
-            return market50.fetch(
+            return snapshots.fetch(
                 self.directory, self.stop, self.progress.append, self.capture, spacing=0
             )
 
@@ -78,7 +77,7 @@ class Wide(unittest.TestCase):
 
     def test_recheck_and_regular_personal_quotes_still_use_short_pages(self):
         with patch.object(feeds, "fetch_quotes", side_effect=self.page):
-            pages = list(market50._pages(SYMBOLS[:960], self.stop, 0))
+            pages = list(snapshots._pages(SYMBOLS[:960], self.stop, 0))
         self.assertEqual(len(pages), 12)
         self.assertTrue(all(b.span == 80 and not b.short for b in pages))
         with patch.object(feeds.time, "sleep") as wait:
@@ -99,7 +98,7 @@ class Wide(unittest.TestCase):
             patch.object(feeds, "providers", return_value=[0, 1, 2]),
             self.assertRaises(InterruptedError),
         ):
-            market50._quotes(self.codes[:200], self.stop)
+            snapshots._quotes(self.codes[:200], self.stop)
         fetch.assert_called_once()
 
     def test_cancelling_retry_does_not_send_a_second_request(self):
@@ -110,11 +109,11 @@ class Wide(unittest.TestCase):
         with (
             patch.object(feeds, "get_text", side_effect=lost) as get,
             patch.object(feeds, "providers", return_value=[0, 1]),
-            patch.object(sources17, "_record"),
-            patch.object(sources17, "_paused", {}),
+            patch.object(feed_policy, "_record"),
+            patch.object(feed_policy, "_paused", {}),
             self.assertRaises(InterruptedError),
         ):
-            market50._quotes(self.codes[:200], self.stop)
+            snapshots._quotes(self.codes[:200], self.stop)
         get.assert_called_once()
 
     def test_bulk_third_provider_takes_only_a_short_query(self):
@@ -129,8 +128,8 @@ class Wide(unittest.TestCase):
             patch.object(feeds, "quote_page", side_effect=send),
             patch.object(feeds, "providers", return_value=[0, 1, 2]),
         ):
-            big = market50._quotes(self.codes[:200], self.stop)
+            big = snapshots._quotes(self.codes[:200], self.stop)
             self.assertTrue(big.short)
             self.assertEqual(small, [])
-            market50._quotes(self.codes[:80], self.stop)
+            snapshots._quotes(self.codes[:80], self.stop)
             self.assertEqual(small, [80])

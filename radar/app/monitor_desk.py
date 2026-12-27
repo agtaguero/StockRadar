@@ -5,17 +5,13 @@ import re
 import time
 
 from radar.base import channels as ch
-from radar.base import database as sql41
-from radar.base import monitor_state, timing
+from radar.base import database, monitor_state, timing
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
-from radar.market import feed_policy as sources17
-from radar.market import quote_gaps as gaps43
-from radar.market import store
-from radar.strategy import subscriptions as watch18
+from radar.market import feed_policy, quote_gaps, store
+from radar.strategy import subscriptions
 from radar.workers import monitor_worker as worker
-from radar.workers import outbox as delivery43
-from radar.workers import reliability as quality44
+from radar.workers import outbox, reliability
 
 JOB = "tryChannel34"
 OPERATIONS = {
@@ -25,10 +21,10 @@ OPERATIONS = {
     "channel34",
     "report44",
     "stop44",
-    quality44.JOB,
+    reliability.JOB,
     JOB,
 }
-JOBS = {JOB, quality44.JOB}
+JOBS = {JOB, reliability.JOB}
 
 
 def parse(x, enabled):
@@ -47,7 +43,7 @@ def parse(x, enabled):
         enabled=enabled,
         attached=os.getpid(),
         suspended=False,
-        east=sources17.enabled(),
+        east=feed_policy.enabled(),
         **{
             k: x.get(k) is True
             for k in ("watch", "positions", "ledger", "background", "authorizedFirst")
@@ -90,7 +86,7 @@ def summary(core, t=None):
             if active
             and cfg["enabled"]
             and book.get("session43") == cfg.get("session43")
-            and book.get("gapSession") == gaps43.session(t)
+            and book.get("gapSession") == quote_gaps.session(t)
             else {}
         )
         quotes.append(
@@ -124,8 +120,8 @@ def summary(core, t=None):
         next=book.get("next", ""),
         channel=state.channel,
         logs=logs,
-        receipts=core.db.read(delivery43.summary),
-        protected=sql41.active(),
+        receipts=core.db.read(outbox.summary),
+        protected=database.active(),
     )
 
 
@@ -147,7 +143,7 @@ class Desk:
         cfg = ch.read(path)
         if cfg.get("enabled"):
             cfg.update(c.db.read(_observation, cfg))
-            cfg.update(attached=os.getpid(), suspended=False, east=sources17.enabled())
+            cfg.update(attached=os.getpid(), suspended=False, east=feed_policy.enabled())
             ch.write(path, cfg)
             self.active = True
             self.ensure()
@@ -162,7 +158,7 @@ class Desk:
             cfg.update(attached=0, suspended=switch)
             ch.write(path, cfg)
             if switch or not cfg.get("background"):
-                self.b.core.db.run(delivery43.cancel)
+                self.b.core.db.run(outbox.cancel)
 
     def ensure(self):
         if not self.active or time.monotonic() < self.next_attempt:
@@ -193,7 +189,7 @@ class Desk:
         alarms = c.accept(rows) if rows else []
         if rows:
             b.check_risk()
-            alarms.extend(watch18.observe(c, [q["code"] for q in rows]))
+            alarms.extend(subscriptions.observe(c, [q["code"] for q in rows]))
         with c.db.reading() as db:
             for a in db.execute("SELECT * FROM focuslog34 WHERE id>? ORDER BY id", (self.logid,)):
                 self.logid = a["id"]
@@ -212,18 +208,18 @@ class Desk:
         if op == "focus34":
             return summary(c)
         if op == "report44":
-            return dict(quality44.report(c, x), busy=quality44.JOB in b.jobs)
+            return dict(reliability.report(c, x), busy=reliability.JOB in b.jobs)
         if op == "stop44":
-            if quality44.JOB in b.jobs:
-                b.jobs[quality44.JOB].set()
+            if reliability.JOB in b.jobs:
+                b.jobs[reliability.JOB].set()
             return dict(stopping=True)
         if c.mode != "live":
             raise ValueError("示例数据不会开启本机后台服务或推送，请先切换到联网行情")
         path = c.home / worker.CONFIG
-        if op == quality44.JOB:
+        if op == reliability.JOB:
             file = c.home / "live.sqlite3"
             t = timing.now()
-            b.hub.run(quality44.JOB, lambda token, post: quality44.maturities(file, t, token))
+            b.hub.run(reliability.JOB, lambda token, post: reliability.maturities(file, t, token))
             return dict(busy=True)
         if op == "channel34":
             if JOB in b.jobs:
@@ -231,7 +227,7 @@ class Desk:
             alert = c.db.one("SELECT COALESCE(MAX(id),0) FROM alerts")[0]
             ch.set_channel(c.home, x, alert)
             if x.get("type") == "phone":
-                c.db.run(delivery43.cancel)
+                c.db.run(outbox.cancel)
             return summary(c)
         if op == JOB:
             if x.get("confirm") is not True:
@@ -246,10 +242,10 @@ class Desk:
             cfg.update(enabled=False, attached=0, background=False)
             ch.write(path, cfg)
             self.active = False
-            c.db.run(delivery43.cancel)
+            c.db.run(outbox.cancel)
         elif op == "saveFocus34":
             cfg = parse(x, x.get("enabled") is True)
-            if sql41.active():
+            if database.active():
                 cfg["background"] = False
             if cfg["enabled"] and not c.db.read(worker.resolve, cfg):
                 raise ValueError("没有重点股票。请填写代码或选择持仓、重点关注，黑名单将排除")
@@ -258,7 +254,7 @@ class Desk:
             ch.write(path, cfg)
             self.active = cfg["enabled"]
             if not self.active:
-                c.db.run(delivery43.cancel)
+                c.db.run(outbox.cancel)
             if self.active:
                 self.next_attempt = 0
                 self.ensure()
@@ -268,7 +264,7 @@ class Desk:
         if name not in JOBS or token is not self.b.jobs.get(name) or event == "progress":
             return
         del self.b.jobs[name]
-        if name == quality44.JOB:
+        if name == reliability.JOB:
             self.b.send(
                 jobs=list(self.b.jobs),
                 outcomes44=dict(fault="已停止核验")

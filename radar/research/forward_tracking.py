@@ -10,15 +10,11 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import fmean
 
-from radar.base import database as sqlite3
+from radar.base import database, timing
 from radar.base import sessions as trading
-from radar.base import timing
-from radar.market import bar_versions as bars32
-from radar.market import corporate_actions as rights33
-from radar.market import demo
+from radar.market import bar_versions, corporate_actions, demo, reference_adjustments
 from radar.market import execution as market
-from radar.market import reference_adjustments as rights42
-from radar.strategy import ranking_archive as journal15
+from radar.strategy import ranking_archive
 from radar.strategy.forward_records import ORIGINS
 from radar.strategy.forward_records import payload as _payload
 
@@ -95,7 +91,7 @@ def _load(db, mode, origin, group, limit, until):
                     "SELECT seq FROM journal15_signals WHERE day_id=? AND picked=1 ORDER BY seq", (key,)
                 )
             ]
-            items = journal15._evidence(db, key, size, seq)
+            items = ranking_archive._evidence(db, key, size, seq)
             meta = json.loads(raw)
             yield dict(
                 day=day,
@@ -161,7 +157,7 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
         return row
     try:
         entryRef = (
-            rights33.reference(before["close"], actions[days[1]])
+            corporate_actions.reference(before["close"], actions[days[1]])
             if before and days[1] in actions
             else None
         )
@@ -201,7 +197,7 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
         ref = None
         if i > 1 and (
             day in uncertain.get(code, ())
-            or (b and previous and not rights42.comparable(code, b, previous, actions.get(day)))
+            or (b and previous and not reference_adjustments.comparable(code, b, previous, actions.get(day)))
         ):
             for h in HORIZONS:
                 if h >= i and days[h] <= asof:
@@ -209,9 +205,9 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
             break
         if i > 1 and day in actions and previous:
             a = actions[day]
-            ref = rights33.reference(previous["close"], a)
+            ref = corporate_actions.reference(previous["close"], a)
             benefit += round(qty * a["cash"] / 10, 2)
-            extra = int(qty * rights33.ratio(a))
+            extra = int(qty * corporate_actions.ratio(a))
             qty += extra
             if extra:
                 frozen = max(frozen, a["listed"])
@@ -276,7 +272,7 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
             v
             for c in pick["peers"]
             if (
-                v := rights42.peer_return(
+                v := reference_adjustments.peer_return(
                     c, bars(c), days, i, schedules.get(c, {}), uncertain.get(c, ())
                 )
             )
@@ -394,19 +390,19 @@ def compute(path, p, cancel=None):
     )
     asof = min(cutoff, p["until"])
     known = min(t, datetime.fromisoformat(p["until"] + " 23:59:59.999999"))
-    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(database.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         cohorts = list(_load(db, p["mode"], p["origin"], p["track"], 60, asof))
         first = min((c["day"] for c in cohorts), default=asof)
 
         @lru_cache(maxsize=600)
         def bars(code):
-            versions = bars32.versions(db, p["mode"], code, asof, start=first)
+            versions = bar_versions.versions(db, p["mode"], code, asof, start=first)
             # Lock the picks, evaluate outcomes using the best observed version to date.
-            latest = bars32.as_of(versions, known)
+            latest = bar_versions.as_of(versions, known)
             return {day: r["bar"] for day, r in latest.items() if r.get("bar")}
 
-        schedules, skipped = rights33.schedule(
+        schedules, skipped = corporate_actions.schedule(
             db,
             p["mode"],
             {symbol for c in cohorts for s in c["rows"] for symbol in (s["code"], *s["peers"])},

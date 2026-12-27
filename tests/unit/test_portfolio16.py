@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 from radar.backtest.daily_portfolio import run
 from radar.base import sessions as trading
-from radar.market import execution as execution16
+from radar.market import execution
 
 A, B, C, D = "600000", "000001", "300001", "600001"
 INDEX = "sh000300"
-FREE = dict.fromkeys(execution16.DEFAULT_COSTS, 0)
+FREE = dict.fromkeys(execution.DEFAULT_COSTS, 0)
 PARAMS = dict(capital=10_000, maxPositions=1, holdingDays=5, stopLoss=0, takeProfit=0, costs=FREE)
 
 
@@ -303,13 +303,13 @@ class Portfolio(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "信号"):
             run(data, {d0: [dict(_signal(), date=d2)]}, PARAMS)
         event = Event()
-        match = execution16.match
+        match = execution.match
 
         def cancel_after_order(*args, **kwargs):
             event.set()
             return match(*args, **kwargs)
 
-        with patch.object(execution16, "match", side_effect=cancel_after_order) as called:
+        with patch.object(execution, "match", side_effect=cancel_after_order) as called:
             with self.assertRaises(InterruptedError):
                 run(data, {d1: [_signal()]}, PARAMS, cancel=event)
             with self.assertRaises(InterruptedError):

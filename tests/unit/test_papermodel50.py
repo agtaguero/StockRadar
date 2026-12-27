@@ -8,7 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.ai import providers as model29
+from radar.ai import providers
 from radar.base.data_access import LibraryAccess
 
 RESEARCH = "fixture-test-research-only"
@@ -21,14 +21,14 @@ class ModelScopes(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
-        model29.setup(self.db)
+        providers.setup(self.db)
         self.b = SimpleNamespace(
             core=SimpleNamespace(mode="live", db=LibraryAccess(self.db)),
             jobs={},
             hub=Mock(),
             send=Mock(),
         )
-        self.models = model29.Desk(self.b)
+        self.models = providers.Desk(self.b)
         self.call = self.models.request
         self.p = self.models.paper
 
@@ -40,7 +40,7 @@ class ModelScopes(unittest.TestCase):
 
     def test_first_open_and_preexisting_research_config_never_enable_cloud(self):
         self.call("saveModel29", dict(provider="ollama", enabled=True, model="sample:8b"))
-        restored = model29.Desk(self.b)
+        restored = providers.Desk(self.b)
         self.assertTrue(restored.snapshot()["ready"])
         self.assertEqual(restored.snapshot()["provider"], "ollama")
         paper = restored.request("model29", SCOPE)
@@ -76,7 +76,7 @@ class ModelScopes(unittest.TestCase):
         for secret in (RESEARCH, PAPER):
             self.assertNotIn(secret, json.dumps(info))
             self.assertNotIn(secret, "\n".join(self.db.iterdump()))
-        restored = model29.Desk(self.b)
+        restored = providers.Desk(self.b)
         self.assertTrue(restored.snapshot()["ready"])
         self.assertFalse(restored.paper.snapshot()["ready"])
 
@@ -118,7 +118,7 @@ class ModelScopes(unittest.TestCase):
             self.call("saveModel29", cfg)
             self.assertTrue(self.p.snapshot()["ready"])
             self.assertEqual(self.p.prepare().session.secret, PAPER)
-            restored = model29.Desk(self.b)
+            restored = providers.Desk(self.b)
             status = restored.paper.snapshot()
             self.assertEqual(status["auth"], "env")
             self.assertEqual(status["endpoint"], "https://api.example.org/v1/chat/completions")
@@ -136,18 +136,18 @@ class ModelScopes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "失效"):
             self.call("testModel29", ticket)
         self.call("testModel29", dict(SCOPE, **ticket))
-        self.assertEqual(self.b.hub.run.call_args.args[0], model29.PAPER_JOB)
+        self.assertEqual(self.b.hub.run.call_args.args[0], providers.PAPER_JOB)
         a, b = Event(), Event()
-        self.b.jobs = {model29.JOB: a, model29.PAPER_JOB: b}
+        self.b.jobs = {providers.JOB: a, providers.PAPER_JOB: b}
         self.call("stopModelTest29", {})
         self.assertTrue(a.is_set())
         self.assertFalse(b.is_set())
-        self.models.receive(model29.PAPER_JOB, "done", 0.35, a)
+        self.models.receive(providers.PAPER_JOB, "done", 0.35, a)
         self.assertFalse(self.b.send.called)
-        self.models.receive(model29.PAPER_JOB, "done", 0.35, b)
+        self.models.receive(providers.PAPER_JOB, "done", 0.35, b)
         self.assertIn("paperModelTestResult50", self.b.send.call_args.kwargs)
         self.assertNotIn("modelTestResult29", self.b.send.call_args.kwargs)
-        self.models.receive(model29.JOB, "done", 0.55, a)
+        self.models.receive(providers.JOB, "done", 0.55, a)
         self.assertIn("已停止", self.b.send.call_args.kwargs["modelTestResult29"]["note"])
         self.models.detach()
         self.assertEqual((r.session.secret, p.session.secret), ("", ""))

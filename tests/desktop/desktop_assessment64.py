@@ -2,14 +2,13 @@
 
 from unittest.mock import patch
 
-from radar.ai import transport as transport29
+from radar.ai import transport
 from radar.market import quotes as feeds
-from radar.research import price_tape as tape64
-from radar.research import study_inputs as history64
+from radar.research import price_tape, study_inputs
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_comparison64 import one_day
 
-read = history64.load
+read = study_inputs.load
 attempts = []
 
 
@@ -22,15 +21,15 @@ def load(path, mode, cfg, x, token, post):
         raise InterruptedError
     if len(attempts) == 4:
         fixture = one_day()
-        fixture.benchmark.state[1] = tape64.MISSING
+        fixture.benchmark.state[1] = price_tape.MISSING
         return fixture
     return read(path, mode, cfg, x, token, post)
 
 
 with (
-    patch.object(history64, "load", side_effect=load),
+    patch.object(study_inputs, "load", side_effect=load),
     patch.object(feeds, "get_text", side_effect=AssertionError("no network")) as quotes,
-    patch.object(transport29, "chat", side_effect=AssertionError("no model")) as model,
+    patch.object(transport, "chat", side_effect=AssertionError("no model")) as model,
 ):
     run(
         "assessment64",

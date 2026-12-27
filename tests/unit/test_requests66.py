@@ -10,11 +10,9 @@ from unittest.mock import Mock, patch
 from PySide6.QtGui import QDesktopServices
 
 from radar.app import web_bridge
-from radar.base import host as host45
-from radar.base import schema
+from radar.base import host, schema
 from radar.base.data_access import ReadAccess
-from radar.market import announcements as notice50
-from radar.market import articles as press50
+from radar.market import announcements, articles
 
 # Freeze the names and target families independently of future registry edits.
 GROUPS = {
@@ -139,18 +137,18 @@ class Requests(unittest.TestCase):
         b.window.updater.request.side_effect = lambda payload: echo("window.updater")(
             "updates46", payload
         )
-        stack.enter_context(patch.object(web_bridge.companion51, "clear"))
+        stack.enter_context(patch.object(web_bridge.companion, "clear"))
         stack.enter_context(
             patch.object(
-                web_bridge.companion51,
+                web_bridge.companion,
                 "request",
                 side_effect=lambda win, x: echo("companion")("companion51", x),
             )
         )
         for module, name in (
-            (web_bridge.native41, "native"),
-            (web_bridge.plan19, "plan"),
-            (web_bridge.fileops66, "files"),
+            (web_bridge.native_dialogs, "native"),
+            (web_bridge.plans, "plan"),
+            (web_bridge.file_actions, "files"),
         ):
             stack.enter_context(
                 patch.object(
@@ -162,7 +160,7 @@ class Requests(unittest.TestCase):
         self.url = stack.enter_context(patch.object(QDesktopServices, "openUrl", return_value=True))
         self.press = stack.enter_context(
             patch.object(
-                press50,
+                articles,
                 "select",
                 side_effect=lambda *a, material=False: (
                     dict(material=True) if material else "https://example.invalid/press"
@@ -170,10 +168,10 @@ class Requests(unittest.TestCase):
             )
         )
         self.link = stack.enter_context(
-            patch.object(notice50, "link", return_value="https://example.invalid/notice")
+            patch.object(announcements, "link", return_value="https://example.invalid/notice")
         )
         stack.enter_context(
-            patch.object(web_bridge.calendar38, "link", return_value="https://example.invalid/event")
+            patch.object(web_bridge.event_calendar, "link", return_value="https://example.invalid/event")
         )
 
     def call(self, op, data=PAYLOAD):
@@ -283,7 +281,7 @@ class Requests(unittest.TestCase):
     def test_safe_library_diagnostics_for_launch_and_switch(self):
         for error in (
             schema.UnsupportedVersion("请使用与资料匹配的新版观潮"),
-            host45.WritersRunning("请先停止独立监测和后台积累"),
+            host.WritersRunning("请先停止独立监测和后台积累"),
         ):
             with self.subTest(error=type(error).__name__):
                 self.b.core.switch.side_effect = error
@@ -309,7 +307,7 @@ class Requests(unittest.TestCase):
         b.capture_pool.assert_called_once()
         self.call("stepPaper16")
         b.send.assert_called_once_with(state={"snapshot": True})
-        web_bridge.plan19.request.side_effect = [{"account": "paper"}, {"notices": ["ok"]}]
+        web_bridge.plans.request.side_effect = [{"account": "paper"}, {"notices": ["ok"]}]
         self.assertEqual(self.call("savePlan19"), dict(account="paper", notices=["ok"]))
         self.assertEqual(b.send.call_count, 2)
 
@@ -330,10 +328,10 @@ class Requests(unittest.TestCase):
         old_services.multi.request.assert_called_once_with(nested_op, PAYLOAD)
 
     def test_read_only_routes_and_duplicate_registration(self):
-        from radar.app import routes as routes66
+        from radar.app import routes
 
         with self.assertRaises(ValueError):
-            routes66.build((("a", "b"), echo("A")), (("b",), echo("B")))
+            routes.build((("a", "b"), echo("A")), (("b",), echo("B")))
         with self.assertRaises(TypeError):
             web_bridge.REQUESTS["new"] = object()
         self.assertEqual(set(web_bridge.REQUESTS), NAMES)

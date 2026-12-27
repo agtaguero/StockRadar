@@ -6,12 +6,14 @@ import time
 from datetime import datetime
 from functools import partial
 
-from radar.ai import capabilities as modelprofile50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.ai import sample_scan as batchtrial50
+from radar.ai import (
+    capabilities,
+    cloud_engine,
+    decision_inputs,
+    decision_protocol,
+    market_inputs,
+    sample_scan,
+)
 from radar.market.snapshots import dump, stamp
 
 JOB = "trialCloud50"
@@ -24,7 +26,7 @@ TTL = 300
 def sample(levels=False, rebalance=False):
     """Use the real decision serializer with two fictitious, explicitly identified quotes."""
     t = datetime(2026, 12, 14, 10, 0)
-    s = paper50.new({"priceReview": int(levels), "rebalance": int(rebalance)}, {}, t)
+    s = cloud_engine.new({"priceReview": int(levels), "rebalance": int(rebalance)}, {}, t)
     quotes = {}
     for code, name, price in (("003987", "模拟样本甲", 10.1), ("605998", "模拟样本乙", 9.9)):
         quotes[code] = dict(
@@ -39,7 +41,7 @@ def sample(levels=False, rebalance=False):
             volume=9000000,
             time=stamp(t),
         )
-    packet = pilot50.decision_message(s, quotes, t, {})
+    packet = decision_inputs.decision_message(s, quotes, t, {})
     return dict(sample="本次仅检查格式，全部时间、证券、账户和行情均为虚构样本，不能成交。", **packet)
 
 
@@ -76,18 +78,18 @@ def _advice(error):
 def _batch(size, token, post):
     # No access to a profile or any model credentials from this worker.
     if not token.is_set():
-        return batchtrial50.sample(size)
+        return sample_scan.sample(size)
 
 
 def _once(auth, kind, raw, limit, token, post):
     started = time.monotonic()
     packet = json.loads(raw)
-    reply = scout50.generate(auth, kind, packet, token, limit=limit)
+    reply = market_inputs.generate(auth, kind, packet, token, limit=limit)
     return dict(
         kind=kind,
         parts=packet.get("parts", 1),
         rows=len(packet["rows"]),
-        parameters=modelprofile50.hints(dict(provider=auth.provider, model=auth.model)),
+        parameters=capabilities.hints(dict(provider=auth.provider, model=auth.model)),
         ok=bool(reply.answer) and not reply.error,
         answer=reply.answer if not reply.error else None,
         seconds=round(time.monotonic() - started, 2),
@@ -129,9 +131,9 @@ class Trial:
             or type(x.get("priceReview", False)) is not bool
         ):
             raise ValueError("请核对示例测试参数")
-        limit = modelprofile50.output_limit(x.get("outputLimit", 2048))
+        limit = capabilities.output_limit(x.get("outputLimit", 2048))
         if "batch" in x:
-            size = pilot50.configuration(dict(batch=x["batch"]))["batch"]
+            size = decision_inputs.configuration(dict(batch=x["batch"]))["batch"]
             handle = secrets.token_urlsafe(12)
             self.pending = (handle, meta, t, limit)
             self.config = auth
@@ -159,7 +161,7 @@ class Trial:
             model=meta,
             system=system,
             outputLimit=limit,
-            parameters=modelprofile50.hints(meta),
+            parameters=capabilities.hints(meta),
             packet=packet,
             chars=len(raw) + len(system),
             schema=decision_protocol.schema(auth.model, kind, levels=levels, rebalance=rebalance)

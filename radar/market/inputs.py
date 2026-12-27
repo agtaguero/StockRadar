@@ -6,27 +6,28 @@ from contextlib import closing, nullcontext
 from datetime import date
 from urllib.parse import urlencode
 
-from radar.base import database as sql41
-from radar.base import price_rules, timing
-from radar.market import close_series as observations50
-from radar.market import demo
-from radar.market import feed_policy as sources17
-from radar.market import flow_evidence as flow50
-from radar.market import peer_valuation as value50
+from radar.base import database, price_rules, timing
+from radar.market import (
+    close_series,
+    demo,
+    feed_policy,
+    flow_evidence,
+    peer_valuation,
+    snapshots,
+    statements,
+    watchlist_quality,
+)
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
-from radar.market import statements as statements28
-from radar.market import watchlist_quality as quality30
 from radar.market.snapshots import asof, check, stamp, stock
 
 
 def close_quote(q, day, t, simulated):
-    if not market50.valid(q) or q.get("adjusted") or not timing.confirmed(q, t, today=False):
+    if not snapshots.valid(q) or q.get("adjusted") or not timing.confirmed(q, t, today=False):
         return False
     tick = q["time"]
     if tick[:10] != day or tick[11:] < "15:00:00":
         return False
-    return q["source"] == demo.SOURCE if simulated else q.get("source") in (*sources17.NAMES, "本地 CSV")
+    return q["source"] == demo.SOURCE if simulated else q.get("source") in (*feed_policy.NAMES, "本地 CSV")
 
 
 def closing_quotes(db, frame, t, day, simulated):
@@ -57,7 +58,7 @@ def closing_quotes(db, frame, t, day, simulated):
     conflict.update(c for c, q in got.items() if q.get("priceConflict"))
     for code in conflict:
         got.pop(code, None)
-    clean, checks = observations50.reconcile(db, day, got, conflict)
+    clean, checks = close_series.reconcile(db, day, got, conflict)
     if conflict:
         # Conflicts with no previous observation still explain an absent symbol.
         checks["conflictCodes"] = sorted(conflict)
@@ -65,7 +66,7 @@ def closing_quotes(db, frame, t, day, simulated):
 
 
 def score_order(q):
-    return (abs(market50.pct(q) - 1.5) * 0.08 - min(q["amount"] / 1e10, 1), -q["amount"], q["code"])
+    return (abs(snapshots.pct(q) - 1.5) * 0.08 - min(q["amount"] / 1e10, 1), -q["amount"], q["code"])
 
 
 def number(value):
@@ -80,7 +81,7 @@ def _day(value):
 
 
 def read(path):
-    return closing(sql41.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=4))
+    return closing(database.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=4))
 
 
 def obj(raw):
@@ -106,7 +107,7 @@ def history_page(db, ordered, start, until, limit=61):
     with nullcontext() if db.in_transaction else db:
         if not db.in_transaction:
             db.execute("BEGIN")
-        observed = observations50.series_batch(db, ordered, start, until)
+        observed = close_series.series_batch(db, ordered, start, until)
         bars = {c: _suffix(db, c, until, limit).fetchall() for c in ordered}
     return {
         c: _history(db, c, until, limit, bars[c], public=False, observed=observed[c]) for c in ordered
@@ -131,10 +132,10 @@ def _history(db, code, until, limit, rows, *, public, observed):
             and not b.get("adjusted")
             and price_rules.positive(b.get("volume"))
             and price_rules.positive(b.get("close"))
-            and (not public or b.get("source") in sources17.NAMES)
+            and (not public or b.get("source") in feed_policy.NAMES)
         ):
             out.append(b)
-    return observations50.combine(db, code, until, limit, out, observed=observed)
+    return close_series.combine(db, code, until, limit, out, observed=observed)
 
 
 def chart_data(rows, day):
@@ -258,7 +259,7 @@ def merge_finance(extras, data, t):
             if not r or not _day(r.get("period")):
                 continue
             if kind == "report" and (
-                not quality30.report_target(t.date()) <= r["period"] <= asof(t)
+                not watchlist_quality.report_target(t.date()) <= r["period"] <= asof(t)
                 or not _day(r.get("notice"))
                 or not r["period"] <= r["notice"] <= str(t.date())
                 or (r.get("noticeAt") or "") > stamp(t)
@@ -274,8 +275,8 @@ def merge_finance(extras, data, t):
                     continue
                 if number(r.get("cashflow")):
                     nums["operatingCashYi"] = round(r["cashflow"] / 1e8, 4)
-                for key, value in statements28.supplement(r).items():
-                    if key in statements28.REPORT_AMOUNTS:
+                for key, value in statements.supplement(r).items():
+                    if key in statements.REPORT_AMOUNTS:
                         nums[key + "Yi"] = round(value / 1e8, 10)
                     else:
                         nums[key] = round(value, 6)
@@ -299,9 +300,9 @@ def cloud_inputs(path, codes, t, token):
             check(token)
             result[c] = chart_data(history(db, c, day, public=True), day)
             if c in flow:
-                result[c].update(flow50.evidence(flow[c], c, day))
+                result[c].update(flow_evidence.evidence(flow[c], c, day))
         merge_finance(result, finance, t)
-        value50.add_peers(db, t, finance, result)
+        peer_valuation.add_peers(db, t, finance, result)
     return result
 
 
@@ -314,13 +315,13 @@ class Truncated(ValueError):
 
 def latest_reports(codes, t):
     """One small read-only public request for shortlisted names. Never substitute missing dates."""
-    return period_reports(codes, quality30.report_target(t.date()))
+    return period_reports(codes, watchlist_quality.report_target(t.date()))
 
 
 def period_reports(codes, period):
     if not codes or len(codes) > REPORT_BATCH or not all(stock(c) for c in codes):
         raise ValueError("请核对财报批次和股票代码")
-    if not _day(period) or period[5:] not in statements28.PERIOD_ENDS:
+    if not _day(period) or period[5:] not in statements.PERIOD_ENDS:
         raise ValueError("请使用完整报告期")
     symbols = ",".join(f'"{c}"' for c in codes)
     query = f"""(REPORT_DATE='{period}')(SECURITY_CODE in ({symbols}))"""
@@ -330,11 +331,11 @@ def period_reports(codes, period):
         "REPORT_DATE",
         "NOTICE_DATE",
         "CURRENCY",
-        *[field[1] for field in statements28.FIELDS["report"].values()],
-        *[field[1] for field in statements28.REPORT_EXTRA.values()],
+        *[field[1] for field in statements.FIELDS["report"].values()],
+        *[field[1] for field in statements.REPORT_EXTRA.values()],
     ]
     params = dict(
-        reportName=statements28.REPORTS["report"][0],
+        reportName=statements.REPORTS["report"][0],
         sortColumns="SECURITY_CODE",
         sortTypes=1,
         columns=",".join(columns),
@@ -344,7 +345,7 @@ def period_reports(codes, period):
         source="WEB",
         client="WEB",
     )
-    response = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
+    response = json.loads(feeds.get_text(statements.URL + urlencode(params)))
     if (
         not isinstance(response, dict)
         or not response.get("success")
@@ -361,12 +362,12 @@ def period_reports(codes, period):
     reports = []
     for row in rows:
         try:
-            parsed = statements28._public("report", row, now)
+            parsed = statements._public("report", row, now)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError):
             continue
         if parsed["code"] in codes and parsed["period"] == period and parsed.get("notice"):
             reports.append(parsed)
-    return statements28.versions(reports)
+    return statements.versions(reports)
 
 
 class Reports(dict):
@@ -425,7 +426,7 @@ def latest(db, day, known):
         q = obj(raw)
         if (
             q.get("code") == c
-            and market50.valid(q)
+            and snapshots.valid(q)
             and q.get("time", "") > merged.get(c, {}).get("time", "")
         ):
             merged[c] = q

@@ -14,23 +14,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.backtest import daily_account as paper16
-from radar.backtest import daily_portfolio as portfolio16
-from radar.backtest import execution_ledger as ledger47
-from radar.backtest import five_sessions as session47
-from radar.backtest import lots as lots50
-from radar.backtest import minute_engine as engine39
-from radar.backtest import portfolio_book as book54
-from radar.market import execution as execution16
-from radar.market import inputs as research50
+from radar.ai import audit, cloud_engine, decision_inputs, decision_protocol
+from radar.backtest import daily_account, execution_ledger, five_sessions, minute_engine, portfolio_book
+from radar.backtest import daily_portfolio as portfolio_engine
+from radar.backtest import lots as lot_rules
+from radar.market import execution
+from radar.market import inputs as market_inputs
 from radar.market.store import Store
-from radar.portfolio import cash_ledger as ledger37
-from radar.research import selection as recommend50
-from radar.strategy import factors as factors53
+from radar.portfolio import cash_ledger
+from radar.research import selection
+from radar.strategy import factors
 
 
 def require(ok, message):
@@ -88,13 +81,13 @@ def receipt(side, order, *, raw=False):
 
 def match_orders(inputs):
     """核对逐项手续费、整手与零股限制，以及一分钱的预算差异。"""
-    rows = [receipt(x["side"], execution16.match(**x)) for x in inputs]
+    rows = [receipt(x["side"], execution.match(**x)) for x in inputs]
     require(
         rows[0]["cashFlow"] == -100601 and rows[1]["cashFlow"] == 99349, "首笔买卖的净现金流发生变化"
     )
     require([x["qty"] for x in rows[3:6]] == [100, 200, 0], "相差一分钱的预算没有按原规则限制股数")
     require(rows[-1]["fees"] == 3, "三项费用分别按半分向上取整后应合计 3 分")
-    return dict(defaults=execution16.validate_costs(), orders=rows)
+    return dict(defaults=execution.validate_costs(), orders=rows)
 
 
 def reserved_orders(inputs):
@@ -102,7 +95,7 @@ def reserved_orders(inputs):
     fills = []
     states = []
     expected = inputs["rejected_indexes"]
-    real = paper16._fill
+    real = daily_account._fill
 
     def observe(db, book, order, result):
         before = book["cash"]
@@ -124,11 +117,11 @@ def reserved_orders(inputs):
             )
         )
 
-    with TemporaryDirectory() as temp, patch.object(paper16, "_fill", observe):
+    with TemporaryDirectory() as temp, patch.object(daily_account, "_fill", observe):
         path = Path(temp) / "synthetic.sqlite3"
         db = Store(path)
         try:
-            paper16.setup(db.connection)
+            daily_account.setup(db.connection)
             for code, rows in inputs["bars"].items():
                 db.save_bars(code, rows)
             for i, (action, payload) in enumerate(inputs["actions"]):
@@ -136,18 +129,18 @@ def reserved_orders(inputs):
                 if op == "reopen":
                     db.close()
                     db = Store(path)
-                    paper16.setup(db.connection)
+                    daily_account.setup(db.connection)
                     op = "paper16"
                 error = ""
                 try:
-                    r = paper16.request(
+                    r = daily_account.request(
                         db.connection, inputs["mode"], op, payload, today=inputs["today"]
                     )
                 except ValueError as exc:
                     if i not in expected or "T+1" not in str(exc):
                         raise
                     error = str(exc)
-                    r = paper16.request(
+                    r = daily_account.request(
                         db.connection, inputs["mode"], "paper16", {}, today=inputs["today"]
                     )
                 require((i in expected) == bool(error), "预约拒单与预期不符")
@@ -216,7 +209,7 @@ def reserved_orders(inputs):
 
 def daily_portfolio(inputs):
     """按订单顺序重建现金和持股，独立核对每日收盘权益。"""
-    result = portfolio16.run(**inputs)
+    result = portfolio_engine.run(**inputs)
     cash = fen(inputs["params"]["capital"])
     held = {}
     fills = []
@@ -278,14 +271,14 @@ def account_statement(inputs):
     invalid = ""
     if inputs.get("invalid"):
         try:
-            ledger37.validate(inputs["rows"][:2] + [inputs["invalid"]])
+            cash_ledger.validate(inputs["rows"][:2] + [inputs["invalid"]])
         except ValueError as exc:
             invalid = str(exc)
         require("T+1" in invalid, "应因 T+1 拒绝同日卖出")
-    r = ledger37.calculate(inputs["rows"], inputs["until"], inputs["prices"])
-    account = ledger37.Ledger()
+    r = cash_ledger.calculate(inputs["rows"], inputs["until"], inputs["prices"])
+    account = cash_ledger.Ledger()
     entries = []
-    for row in sorted(inputs["rows"], key=ledger37.sort_key):
+    for row in sorted(inputs["rows"], key=cash_ledger.sort_key):
         before = account.cash
         account.apply(row)
         state = account.entries[-1]
@@ -314,7 +307,7 @@ def account_statement(inputs):
 
 def minute_orders(inputs):
     """记录每次实际尝试的可卖股数、成交上限、现金与收盘待办。"""
-    engine = engine39.Engine(inputs["params"])
+    engine = minute_engine.Engine(inputs["params"])
     fills = []
     close = []
     actual = engine.order
@@ -368,12 +361,12 @@ def minute_orders(inputs):
 
 
 def samples(rows):
-    return {row["code"]: factors53.Sample(**row) for row in rows}
+    return {row["code"]: factors.Sample(**row) for row in rows}
 
 
 def strategy_book(inputs):
     """在真实成交前后取快照，分别记录送股冻结和股息应收。"""
-    book = book54.Book(inputs["spec"], inputs["events"])
+    book = portfolio_book.Book(inputs["spec"], inputs["events"])
     fills = []
     states = []
     actual = book._fill
@@ -440,23 +433,23 @@ def strategy_book(inputs):
 
 
 def factor_ranking(inputs):
-    result = factors53.rank(samples(inputs["rows"]), inputs["spec"], detail=True)
+    result = factors.rank(samples(inputs["rows"]), inputs["spec"], detail=True)
     require(sum(1 for q in result if q["picked"]) == 2, "因子排序应选出 2 只")
     return [keep(v, "code rank score coverage eligible missing picked reason parts") for v in result]
 
 
 def recommendations(inputs):
     rejected = {}
-    trace = {k: {} for k in recommend50.METHODS}
-    pool, summary = recommend50.universe(
+    trace = {k: {} for k in selection.METHODS}
+    pool, summary = selection.universe(
         {q["code"]: q for q in inputs["quotes"]},
         inputs["cfg"],
         set(inputs["blocked"]),
         inputs["halted"],
         declined=rejected,
     )
-    tech = {c: research50.chart_data(series, inputs["day"]) for c, series in inputs["series"].items()}
-    result = recommend50.select(pool, tech, inputs["finance"], inputs["flows"], trace=trace)
+    tech = {c: market_inputs.chart_data(series, inputs["day"]) for c, series in inputs["series"].items()}
+    result = selection.select(pool, tech, inputs["finance"], inputs["flows"], trace=trace)
     require(
         set(result) == {"short", "swing", "long"} and all(v["total"] for v in result.values()),
         "短线、波段、长线三组均应有结果",
@@ -481,7 +474,7 @@ def tick_record(row):
 
 
 def mark_book(book, capital):
-    state = ledger47.summary(book, capital)
+    state = execution_ledger.summary(book, capital)
     account = keep(state, "cash equity market pnl realized floating fees slippage count exits")
     require(
         account["equity"] - capital == account["realized"] + account["floating"],
@@ -501,12 +494,12 @@ def mark_book(book, capital):
 
 def local_session(inputs):
     """按买入日推算可卖数量，核对两套独立排名账本的成交和拦截记录。"""
-    s = session47.new(inputs["options"], inputs["codes"], datetime.fromisoformat(inputs["start"]))
+    s = five_sessions.new(inputs["options"], inputs["codes"], datetime.fromisoformat(inputs["start"]))
     s["models"] = inputs["models"]
     capital = s["config"]["capital"] * 100
-    records = {key: dict(ticks=[], trades=[]) for key in ledger47.BOOKS}
+    records = {key: dict(ticks=[], trades=[]) for key in execution_ledger.BOOKS}
     for stamp, rows in inputs["observations"]:
-        session47.observe(s, datetime.fromisoformat(stamp), rows)
+        five_sessions.observe(s, datetime.fromisoformat(stamp), rows)
         for key, out in records.items():
             book = s[key]
             point = mark_book(book, capital)
@@ -564,7 +557,7 @@ def staged_trade(trade, day):
 
 
 def staged_position(position, day):
-    available = lots50.available(position, day)
+    available = lot_rules.available(position, day)
     batches = [keep(b, "decision qty cost opened") for b in position["lots"]]
     require(sum(b["qty"] for b in batches) == position["qty"], "各批次股数之和与持仓股数不符")
     require(sum(b["cost"] for b in batches) == position["cost"], "各批次成本之和与持仓成本不符")
@@ -575,14 +568,14 @@ def staged_position(position, day):
 def cloud_session(inputs):
     """仅使用固定的模型答复和后续报价。中途暂停，读回已保存的账本再继续。"""
     now = datetime.fromisoformat
-    s = paper50.new(inputs["config"], {}, now(inputs["start"]))
+    s = cloud_engine.new(inputs["config"], {}, now(inputs["start"]))
     capital = s["config"]["capital"] * 100
     states = []
     fills = []
     refused = []
     closes = []
     with closing(sqlite3.connect(":memory:")) as db:
-        audit50.setup(db)
+        audit.setup(db)
         for step in inputs["actions"]:
             at = step["at"]
             t = now(at)
@@ -590,14 +583,14 @@ def cloud_session(inputs):
             action = step["kind"]
             if action == "decision":
                 c = step["code"]
-                p = pilot50.decision_message(s, {c: step["proposal"]}, t, {})
+                p = decision_inputs.decision_message(s, {c: step["proposal"]}, t, {})
                 plan = decision_protocol.parse(canonical_json(step["response"]), "decide", p)
                 s["serial"] += 1
-                paper50.accept(
+                cloud_engine.accept(
                     s, plan, p, now(step["accepted"]), sources={c: step["proposal"]["source"]}
                 )
                 require(len(s["book"]["trades"]) == before, "决策时已提前成交")
-                paper50.mark(s, now(step["at_mark"]), step["quotes"])
+                cloud_engine.mark(s, now(step["at_mark"]), step["quotes"])
                 require(not s["pending"], "后续报价到达后仍有未处理指令")
                 if len(s["book"]["trades"]) == before:
                     rejected = [x for x in s.get("_events", []) if x["kind"] == "reject"][-1]
@@ -613,8 +606,8 @@ def cloud_session(inputs):
                 else:
                     fills.append(staged_trade(s["book"]["trades"][-1], at[:10]))
             elif action == "close":
-                paper50.mark(s, t, step["quotes"])
-                paper50.roll(s, t, confirmed=True)
+                cloud_engine.mark(s, t, step["quotes"])
+                cloud_engine.roll(s, t, confirmed=True)
                 day = s["daily"][-1]
                 require(
                     day["day"] == at[:10] and len(s["book"]["trades"]) == before,
@@ -624,12 +617,12 @@ def cloud_session(inputs):
                     keep(day, "day change pnl cash held fees equity costs buys sells rejected")
                 )
             elif action == "reload":
-                paper50.control(s, "pause", t)
-                audit50.save(db, s)
+                cloud_engine.control(s, "pause", t)
+                audit.save(db, s)
                 book = deepcopy(s["book"])
-                s = audit50.read(db, s["id"])
+                s = audit.read(db, s["id"])
                 require(s["book"] == book, "暂停并读回资料库后账本有变化")
-                paper50.control(s, "resume", now(step["resume"]))
+                cloud_engine.control(s, "resume", now(step["resume"]))
             else:
                 raise ValueError(action)
             account = mark_book(s["book"], capital)

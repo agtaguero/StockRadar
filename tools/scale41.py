@@ -8,14 +8,10 @@ from datetime import date, datetime
 from pathlib import Path
 
 from radar.app import core
-from radar.backtest import historical_universe as replay32
-from radar.backtest import historical_universe_engine as sim32
+from radar.backtest import historical_universe, historical_universe_engine
 from radar.base import sessions as trading
-from radar.market import flow_reports as flowfeeds28
-from radar.market import history_versions
-from radar.market import security_status as facts41
-from radar.market import universe_versions as pool32
-from radar.strategy import formulas as formula26
+from radar.market import flow_reports, history_versions, security_status, universe_versions
+from radar.strategy import formulas
 
 
 def run():
@@ -34,7 +30,7 @@ def run():
                 db.executemany("INSERT INTO watch VALUES(?,?,?)", [(k, "自选", "") for k in codes])
                 for k in codes:
                     for t, v in (("listed", "上市"), ("st", "正常"), ("trade", "交易")):
-                        facts41._put(
+                        security_status._put(
                             db,
                             dict(
                                 code=k,
@@ -50,7 +46,7 @@ def run():
                         )
                 for when in days:
                     d = str(when)
-                    pool32.capture(c, datetime.fromisoformat(d + " 17:00:00"))
+                    universe_versions.capture(c, datetime.fromisoformat(d + " 17:00:00"))
                     data = json.dumps(dict(date=d, open=10, high=10.1, low=9.8, close=10, volume=100000))
                     db.executemany(
                         "INSERT INTO bars32 VALUES(?,?,1,?,'样本','first',10,?)",
@@ -59,7 +55,7 @@ def run():
                     for k in codes:
                         history_versions.append(
                             db,
-                            flowfeeds28.record("stock", k, "样例", d, [100, 0, 0], "临时"),
+                            flow_reports.record("stock", k, "样例", d, [100, 0, 0], "临时"),
                             d + " 16:00:00",
                             False,
                         )
@@ -73,7 +69,7 @@ def run():
                 mode="live",
                 growth=True,
                 tech=True,
-                strategy=formula26.normalize(rule),
+                strategy=formulas.normalize(rule),
                 extra=[dict(metric="main", op=">", value=0)],
                 dayCount=len(days),
                 start=day0,
@@ -85,13 +81,13 @@ def run():
                 maxPositions=5,
             )
             prepared = time.perf_counter()
-            r = sim32.compute(Path(folder) / "live.sqlite3", params)
+            r = historical_universe_engine.compute(Path(folder) / "live.sqlite3", params)
             assert r["summary"]["total"] == r["summary"]["matched"] == 120000, r["summary"]
             assert r["summary"]["facts"]["complete"] == 120000
             calculated = time.perf_counter()
-            report = replay32.archive(params, r)
-            key = replay32.save(db, params, report)
-            assert replay32.report(db, key)["summary"]["matched"] == 120000
+            report = historical_universe.archive(params, r)
+            key = historical_universe.save(db, params, report)
+            assert historical_universe.report(db, key)["summary"]["matched"] == 120000
             saved = time.perf_counter()
             print(
                 "600 x 200 | 120000 signals | setup %.1fs compute %.1fs save+read %.1fs, peak RSS %.1f MiB"

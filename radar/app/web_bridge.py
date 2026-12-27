@@ -9,52 +9,47 @@ from PySide6 import QtGui
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
 
-from radar.ai import quant_controller as quant47
-from radar.ai import session_controller as cloud50
-from radar.app import backtest_service as service16
-from radar.app import channel_frames as frames50
-from radar.app import companion as companion51
-from radar.app import data_hub as service17
-from radar.app import diagnostics as safety41
-from radar.app import dispatch as service27
-from radar.app import file_actions as fileops66
-from radar.app import file_picker as filepicker66
-from radar.app import intraday_monitor as service18
-from radar.app import job_results, library_actions, quote_jobs
-from radar.app import market_desk as work50
-from radar.app import native_dialogs as native41
-from radar.app import review_service as service20
-from radar.app import routes as routes66
-from radar.app import strategy_workshop as service24
-from radar.app import tasks as runtime60
+from radar.ai import quant_controller, session_controller
+from radar.app import (
+    backtest_service,
+    channel_frames,
+    companion,
+    data_hub,
+    diagnostics,
+    dispatch,
+    file_actions,
+    file_picker,
+    intraday_monitor,
+    job_results,
+    library_actions,
+    market_desk,
+    native_dialogs,
+    quote_jobs,
+    review_service,
+    routes,
+    strategy_workshop,
+    tasks,
+)
 from radar.app.core import Core
 from radar.app.services import OPERATIONS, DesktopServices
-from radar.backtest import screening_service as workbench15
+from radar.backtest import screening_service
 from radar.base import clock_check as clockcheck
-from radar.base import error_log as errorlog
-from radar.base import host as host45
-from radar.base import schema
+from radar.base import error_log, host, schema
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES, UNIVERSE
 from radar.base.timing import CLOSED, LIVE, CloseSchedule, confirmed, now, phase
-from radar.market import announcements as notice50
-from radar.market import articles as press50
-from radar.market import market_scan as scanner
-from radar.market import opening as opening461
+from radar.market import announcements, articles, market_scan, refresh_schedule, universe_versions
+from radar.market import opening as market_opening
 from radar.market import quotes as feeds
-from radar.market import refresh_schedule as schedule31
-from radar.market import universe_versions as pool32
-from radar.portfolio import event_calendar as calendar38
-from radar.portfolio import plans as plan19
-from radar.research import assessment as assessment64
-from radar.strategy import rating_warmup as ratings50
-from radar.strategy import subscriptions as watch18
+from radar.portfolio import event_calendar, plans
+from radar.research import assessment
+from radar.strategy import rating_warmup, subscriptions
 
 
 def library_error(exc, *, switching=False):
     """Only these library exceptions carry a user-safe reason without file paths."""
-    known = isinstance(exc, (schema.UnsupportedVersion, host45.WritersRunning))
+    known = isinstance(exc, (schema.UnsupportedVersion, host.WritersRunning))
     if switching:
         reason = str(exc) if known else "请检查目标库的权限、磁盘空间和完整性。"
         return "切换失败，已保留原行情库。" + reason
@@ -75,11 +70,11 @@ class Bridge(QObject):
         self.window = window
         self.sensitive = False
         self.core = Core(home)
-        self.health41 = safety41.health(self.core.home)
+        self.health41 = diagnostics.health(self.core.home)
         self.received.connect(self.receive, Qt.ConnectionType.QueuedConnection)
-        self.jobs = runtime60.Jobs()
-        self.frames = frames50.Stream()
-        self.ratings = ratings50.Warmup(self, QTimer(self))
+        self.jobs = tasks.Jobs()
+        self.frames = channel_frames.Stream()
+        self.ratings = rating_warmup.Warmup(self, QTimer(self))
         self.reset_schedule()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -87,20 +82,20 @@ class Bridge(QObject):
         self.ready = False
 
     def reset_schedule(self):
-        self.console60 = runtime60.Desk(self)
+        self.console60 = tasks.Desk(self)
         self.services = DesktopServices(self)
         self.services.last_seen = now()
-        self.hub = service17.Hub(self, UNIVERSE)
-        self.audit64 = assessment64.Desk(self)
-        self.minutes = service18.Monitor(self)
-        self.desk20 = service20.Desk(self)
-        self.workshop = service24.Workshop(self)
-        self.plus = service27.Desk(self)
+        self.hub = data_hub.Hub(self, UNIVERSE)
+        self.audit64 = assessment.Desk(self)
+        self.minutes = intraday_monitor.Monitor(self)
+        self.desk20 = review_service.Desk(self)
+        self.workshop = strategy_workshop.Workshop(self)
+        self.plus = dispatch.Desk(self)
         self.last_date = str(now().date())
         self.close_schedule = CloseSchedule()
-        self.opening = opening461.Board([*INDICES, *UNIVERSE])
-        self.bell = opening461.Schedule(now())
-        self.last_opening = opening461.stage(now())
+        self.opening = market_opening.Board([*INDICES, *UNIVERSE])
+        self.bell = market_opening.Schedule(now())
+        self.last_opening = market_opening.stage(now())
         self.last_tick = 0
         self.last_phase = phase(now())
         self.last_snapshot = 0
@@ -109,7 +104,7 @@ class Bridge(QObject):
         self.market_list = []
         self.list_time = None
         self.sweep_path = self.core.home / f"{self.core.mode}.scan.sqlite3"
-        self.scan = scanner.summary(self.sweep_path)
+        self.scan = market_scan.summary(self.sweep_path)
         if (
             self.scan["status"] == "complete"
             and self.scan["date"]
@@ -118,8 +113,8 @@ class Bridge(QObject):
             try:
                 valid = self.core.publish(
                     self.scan,
-                    scanner.completed_codes(self.sweep_path),
-                    universe=scanner.universe(self.sweep_path),
+                    market_scan.completed_codes(self.sweep_path),
+                    universe=market_scan.universe(self.sweep_path),
                 )
             except Exception as exc:
                 valid = False
@@ -134,19 +129,19 @@ class Bridge(QObject):
             jobs=list(self.jobs),
             opening=self.opening.view(self.core, now()),
             hasTray=self.window.has_tray,
-            platform="Windows" if host45.WINDOWS else "Linux",
+            platform="Windows" if host.WINDOWS else "Linux",
             calendar=trading.describe(now().date()),
             faults=self.services.faults,
             scan=self.scan,
             closing=self.close_schedule.summary(),
-            scheduleAlerts31=self.core.db.read(schedule31.alert_count)
+            scheduleAlerts31=self.core.db.read(refresh_schedule.alert_count)
             if self.core.mode == "live"
             else 0,
             marketTime=self.list_time or "",
-            quantBadge47=self.plus.desks[quant47].badge(),
-            cloudBadge50=self.plus.desks[cloud50].badge(),
-            workBadge50=self.plus.desks[work50].badge(),
-            personal50=self.plus.desks[work50].personal(),
+            quantBadge47=self.plus.desks[quant_controller].badge(),
+            cloudBadge50=self.plus.desks[session_controller].badge(),
+            workBadge50=self.plus.desks[market_desk].badge(),
+            personal50=self.plus.desks[market_desk].personal(),
             health41=getattr(self, "health41", []),
             clock606=clockcheck.notice() if self.core.mode == "live" else {},
         )
@@ -166,7 +161,7 @@ class Bridge(QObject):
         if self.core.mode != "live" or t.hour < 15:
             return
         try:
-            if pool32.capture(self.core, t) and notify:
+            if universe_versions.capture(self.core, t) and notify:
                 self.send(poolChanged32=True)
         except Exception as exc:
             if self.services.record_error(exc) and notify:
@@ -199,13 +194,13 @@ class Bridge(QObject):
         self.plus.poll(t)
         self.minutes.poll(t)
         period = phase(t)
-        opening = opening461.stage(t)
+        opening = market_opening.stage(t)
         # Expire cached picks even if the network stalls or automatic updates are disabled.
         if (
             period != self.last_phase
             or (opening and opening != self.last_opening)
             or (
-                (period == LIVE or opening == opening461.CALL)
+                (period == LIVE or opening == market_opening.CALL)
                 and time.monotonic() - self.last_snapshot >= 15
             )
         ):
@@ -232,7 +227,7 @@ class Bridge(QObject):
                 self.launch("tick" if due == "tick" else "refresh", retry=due == "retry")
                 return
         if (
-            period == LIVE or (not busy and opening in (opening461.CALL, opening461.WAIT))
+            period == LIVE or (not busy and opening in (market_opening.CALL, market_opening.WAIT))
         ) and time.monotonic() - self.last_tick >= core.config["interval"]:
             self.launch("tick")
         if not busy and self.close_schedule.due(t):
@@ -305,7 +300,7 @@ class Bridge(QObject):
 
         def run():
             try:
-                info = scanner.run(
+                info = market_scan.run(
                     path,
                     config=cfg,
                     excluded=excluded,
@@ -316,7 +311,7 @@ class Bridge(QObject):
                     restart=restart,
                     simulate=simulate,
                 )
-                universe = scanner.universe(path) if info["status"] == "complete" else {}
+                universe = market_scan.universe(path) if info["status"] == "complete" else {}
                 codes = {c for c, state in universe.items() if state == "scored"}
                 if (
                     codes
@@ -326,11 +321,11 @@ class Bridge(QObject):
                 ):
                     # An optional benchmark must not invalidate a successful stock sweep.
                     try:
-                        emit("index15", workbench15.fetch_benchmark(info["date"]))
+                        emit("index15", screening_service.fetch_benchmark(info["date"]))
                     except feeds.FeedError as exc:
                         emit("indexWarning", str(exc))
             except Exception as exc:
-                errorlog.record(exc)
+                error_log.record(exc)
                 info = dict(status="error", stage="任务失败", message=str(exc))
                 codes = set()
                 universe = {}
@@ -347,7 +342,7 @@ class Bridge(QObject):
 
     def check_risk(self):
         try:
-            messages = plan19.alerts(self.core)
+            messages = plans.alerts(self.core)
             self.notify([dict(message=text) for text in messages])
             return bool(messages)
         except Exception as exc:
@@ -365,7 +360,7 @@ class Bridge(QObject):
             finally:
                 ack.set()
             if not out.get("error"):
-                self.notify(watch18.observe(self.core, [q["code"] for q, _ in batch]))
+                self.notify(subscriptions.observe(self.core, [q["code"] for q, _ in batch]))
             self.notify(self.core.pending_alerts)
             self.core.pending_alerts.clear()
         elif event == "index15":
@@ -416,13 +411,13 @@ class Bridge(QObject):
             if handler is None:
                 raise ValueError("未知操作")
             return encode(handler(self, op, x))
-        except filepicker66.Cancelled as exc:
+        except file_picker.Cancelled as exc:
             return encode(exc.response)
         except ValueError as exc:
             return encode(dict(error=str(exc) or "请检查输入"))
         except Exception as exc:
             traceback.print_exc()
-            errorlog.record(exc)
+            error_log.record(exc)
             return encode(dict(error=str(exc) or "操作失败"))
 
     def _restore_frame(self, op, x):
@@ -448,7 +443,7 @@ class Bridge(QObject):
         if "backupLocal" in self.jobs or self.services.has_writer():
             raise ValueError("请等待备份或多策略计算完成，或先暂停扫描，再切换行情")
         self.stop(switching=True)
-        companion51.clear(self.window)
+        companion.clear(self.window)
         try:
             core.switch(x["mode"])
         except Exception as exc:
@@ -477,14 +472,14 @@ class Bridge(QObject):
 
     def _source(self, op, x):
         if op == "source38":
-            url = self.core.db.read(calendar38.link, x.get("id"))
+            url = self.core.db.read(event_calendar.link, x.get("id"))
             error = "未能打开系统浏览器，请从依据中复制原文链接"
         else:
             code, ref = x.get("code"), x.get("ref")
             url = (
-                press50.select(self.core, code, ref)
+                articles.select(self.core, code, ref)
                 if op == "sourcePress50"
-                else notice50.link(self.core, code, ref, x.get("doc"))
+                else announcements.link(self.core, code, ref, x.get("doc"))
             )
             error = "无法打开系统浏览器，请核对系统的默认浏览器"
         if not QtGui.QDesktopServices.openUrl(QUrl(url)):
@@ -493,9 +488,9 @@ class Bridge(QObject):
 
     def _plan(self, op, x):
         core = self.core
-        result = plan19.request(core, op, x)
+        result = plans.request(core, op, x)
         if op in ("saveRisk19", "savePlan19", "deletePlan19") and self.check_risk():
-            result["notices"] = plan19.request(core, "plan19", {"account": result["account"]})["notices"]
+            result["notices"] = plans.request(core, "plan19", {"account": result["account"]})["notices"]
             self.send(state=self.snapshot())
         return result
 
@@ -556,7 +551,7 @@ class Bridge(QObject):
 _DURING_MAINTENANCE = frozenset(
     (
         "updates46",
-        *assessment64.OPERATIONS,
+        *assessment.OPERATIONS,
         "companion51",
         "runtime60",
         "discard60",
@@ -598,29 +593,29 @@ def _guard_scan(bridge, op, x):
 
 # Keep the channel names explicit, including the operations owned by the core.
 # Handlers are unbound. A library switch may replace the service behind a name.
-REQUESTS = routes66.build(
+REQUESTS = routes.build(
     (("updates46",), lambda b, op, x: b.window.updater.request(x)),
-    (assessment64.OPERATIONS, routes66.desk("audit64")),
-    (("companion51",), lambda b, op, x: companion51.request(b.window, x)),
-    (native41.OPS, lambda b, op, x: native41.request(b, op, x)),
-    (runtime60.OPERATIONS, routes66.desk("console60")),
+    (assessment.OPERATIONS, routes.desk("audit64")),
+    (("companion51",), lambda b, op, x: companion.request(b.window, x)),
+    (native_dialogs.OPS, lambda b, op, x: native_dialogs.request(b, op, x)),
+    (tasks.OPERATIONS, routes.desk("console60")),
     (("restoreFrame50",), Bridge._restore_frame),
     (("init", "mode"), Bridge._open),
-    (fileops66.ROUTES, lambda b, op, x: fileops66.request(b, op, x, QFileDialog, now)),
+    (file_actions.ROUTES, lambda b, op, x: file_actions.request(b, op, x, QFileDialog, now)),
     (
         ("pressMaterial50",),
-        lambda b, op, x: press50.select(b.core, x.get("code"), x.get("ref"), material=True),
+        lambda b, op, x: articles.select(b.core, x.get("code"), x.get("ref"), material=True),
     ),
     (("sourceNotice50", "sourcePress50", "source38"), Bridge._source),
-    (service27.OPERATIONS, routes66.desk("plus")),
-    (service24.OPERATIONS, routes66.desk("workshop")),
-    (service20.OPERATIONS, routes66.desk("desk20")),
-    (plan19.OPERATIONS, Bridge._plan),
-    (service18.OPERATIONS, routes66.desk("minutes")),
-    (service17.OPERATIONS, routes66.desk("hub")),
-    (service16.OPERATIONS, Bridge._lab),
-    (workbench15.OPERATIONS, routes66.desk("services.multi")),
-    (OPERATIONS, routes66.desk("services")),
+    (dispatch.OPERATIONS, routes.desk("plus")),
+    (strategy_workshop.OPERATIONS, routes.desk("workshop")),
+    (review_service.OPERATIONS, routes.desk("desk20")),
+    (plans.OPERATIONS, Bridge._plan),
+    (intraday_monitor.OPERATIONS, routes.desk("minutes")),
+    (data_hub.OPERATIONS, routes.desk("hub")),
+    (backtest_service.OPERATIONS, Bridge._lab),
+    (screening_service.OPERATIONS, routes.desk("services.multi")),
+    (OPERATIONS, routes.desk("services")),
     (("refresh", "market", "scan", "load"), Bridge._launch_quote),
     (("sweep", "pauseSweep"), Bridge._sweep),
     (("stop",), Bridge._stop_quotes),

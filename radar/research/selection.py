@@ -5,8 +5,7 @@ from collections import Counter
 from datetime import date
 
 from radar.base import price_rules
-from radar.market import snapshots as market50
-from radar.market import watchlist_quality as quality30
+from radar.market import snapshots, watchlist_quality
 from radar.market.inputs import number
 from radar.research.screen_inputs import features
 
@@ -101,13 +100,13 @@ def _base(q, kind, parts, points, risk, watch, **data):
         grade=grade,
         breakdown=breakdown,
         price=q["price"],
-        change=market50.pct(q),
+        change=snapshots.pct(q),
         time=q["time"],
         source=q["source"],
         points=points,
         risk=risk,
         watch=watch,
-        board=market50.classify(q["code"]),
+        board=snapshots.classify(q["code"]),
         **data,
     )
 
@@ -116,7 +115,7 @@ def universe(quotes, cfg, blocked, halted, *, declined=None):
     selected = {}
     reasons = Counter()
     for c, q in quotes.items():
-        if not market50.stock(c):
+        if not snapshots.stock(c):
             continue
         reason = price_rules.name_warning(q["name"])
         if c in blocked:
@@ -153,7 +152,7 @@ def shortlist(quotes, finance, day, limit=80):
     names = []
     for c, q in quotes.items():
         group = finance.get(c, {})
-        if group.get("report", {}).get("period", "") >= quality30.report_target(day):
+        if group.get("report", {}).get("period", "") >= watchlist_quality.report_target(day):
             continue
         pe, pb, _ = valuation(q, group)
         if number(pe) and number(pb) and 0 < pe <= 60 and 0 < pb <= 12:
@@ -260,7 +259,7 @@ def long(q, finance, trace=None):
     r = finance.get("report", {})
     period = r.get("period", "")
     day = q["time"][:10]
-    target = quality30.report_target(date.fromisoformat(day))
+    target = watchlist_quality.report_target(date.fromisoformat(day))
     if not target <= period <= day:
         return _reject(trace, f"缺少 {target} 或更新的有效财报", missing=True)
     if not r.get("notice") or r["notice"] > day:

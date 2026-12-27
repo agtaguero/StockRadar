@@ -8,10 +8,7 @@ from json import dumps, loads
 from math import isfinite
 from statistics import median
 
-from radar.ai import capabilities as modelprofile50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import evaluation as evaluate50
+from radar.ai import capabilities, decision_inputs, decision_protocol, evaluation
 
 LIMIT = 200
 # Increment when portfolio rules, decision inputs or market filters change materially.
@@ -29,14 +26,14 @@ def signature(model, cfg):
         model["model"],
         model["endpoint"],
         cfg,
-        pilot50.REMINDERS,
+        decision_inputs.REMINDERS,
         decision_protocol.SCOUT,
         decision_protocol.prompt(
             "decide",
             levels=bool(cfg.get("priceReview")),
             rebalance=bool(cfg.get("rebalance")),
         ),
-        [modelprofile50.effort(model["provider"], model["model"], k) for k in ("scout", "decide")],
+        [capabilities.effort(model["provider"], model["model"], k) for k in ("scout", "decide")],
     ]
     return sha256(dumps(terms, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -55,7 +52,7 @@ def compact(s, result):
         issues.append("结算不齐")
     else:
         checks = (
-            ("采样不足", lambda d: not evaluate50.observed(d)),
+            ("采样不足", lambda d: not evaluation.observed(d)),
             ("缺判断", lambda d: not d["decisions"]),
             ("缺初选", lambda d: not d["scans"] or d["maxSeen"] <= 0),
             ("收盘不可比", lambda d: bool(d.get("comparisonIssue"))),

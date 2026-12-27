@@ -10,15 +10,12 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
-from radar.ai import ollama as local20
-from radar.ai import providers as model29
-from radar.base import database as sqlite3
-from radar.base import timing
+from radar.ai import ollama, providers
+from radar.base import database, timing
 from radar.base.data_access import ReadAccess
-from radar.market import event_review as events29
-from radar.research import reports as reports29
-from radar.strategy import signals as signals16
-from radar.strategy import strategy_drafts as language29
+from radar.market import event_review
+from radar.research import reports
+from radar.strategy import signals, strategy_drafts
 
 OPERATIONS = {
     "ai29",
@@ -74,14 +71,14 @@ def _read(path, mode, quotes, params, token):
 
     if token.is_set():
         raise InterruptedError("已取消")
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=6)) as db:
-        db.row_factory = sqlite3.Row
+    with closing(database.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=6)) as db:
+        db.row_factory = database.Row
         db.execute("PRAGMA query_only=ON")
         db.set_progress_handler(lambda: int(token.is_set()), 5000)
         proxy = SimpleNamespace(mode=mode, home=path.parent, q=quotes, db=ReadAccess(db))
         try:
-            with signals16._snapshot(db):
-                report = reports29.build(proxy, params)
+            with signals._snapshot(db):
+                report = reports.build(proxy, params)
         finally:
             db.set_progress_handler(None, 0)
     if token.is_set():
@@ -124,9 +121,9 @@ def _prompt(report, x):
         )
         return INSTRUCTIONS, json.dumps(data, ensure_ascii=False, indent=2), facts
     if purpose == "event":
-        return events29.instructions(), _text(x.get("text"), 6000), {}
+        return event_review.instructions(), _text(x.get("text"), 6000), {}
     if purpose == "strategy":
-        return language29.instructions(), _text(x.get("text"), 1600), {}
+        return strategy_drafts.instructions(), _text(x.get("text"), 1600), {}
     raise ValueError("请先生成本地报告或选择有效任务")
 
 
@@ -187,7 +184,7 @@ def validate_answer(purpose, raw, user, facts):
         return raw
     if purpose == "event":
         _safe_numbers(raw, user)
-        return local20._answer({"done": True, "message": {"role": "assistant", "content": raw}}, user)
+        return ollama._answer({"done": True, "message": {"role": "assistant", "content": raw}}, user)
     if purpose != "report":
         raise ValueError("不支持的回答类型")
     lines = []
@@ -203,7 +200,7 @@ def validate_answer(purpose, raw, user, facts):
         f = facts[m[1]]
         src = f["label"] + " " + f["value"]
         _safe_numbers(text, src)
-        safe = local20._answer({"done": True, "message": {"role": "assistant", "content": text}}, src)
+        safe = ollama._answer({"done": True, "message": {"role": "assistant", "content": text}}, src)
         lines.append(f"[{m[1]}] {safe}")
     if not lines:
         raise ValueError("模型未返回可核对的观察")
@@ -286,7 +283,7 @@ class Desk:
 
     def models(self):
 
-        return self.b.plus.desks[model29]
+        return self.b.plus.desks[providers]
 
     def state(self):
         b = self.b
@@ -358,7 +355,7 @@ class Desk:
             self.active = value
 
             def work(token, post):
-                raw = model29.generate(value["config"], value["system"], value["user"], token)
+                raw = providers.generate(value["config"], value["system"], value["user"], token)
                 if token.is_set():
                     raise InterruptedError("已停止")
                 purpose = "report" if value["purpose"] == "guide" else value["purpose"]

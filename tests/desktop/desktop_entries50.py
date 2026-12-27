@@ -2,9 +2,8 @@
 
 from unittest.mock import patch
 
-from radar.market import data_center as center17
+from radar.market import data_center, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from tests.support.desktop_kit import Core, run
 
 
@@ -13,8 +12,8 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
-        market50.save(
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        snapshots.save(
             c.db.connection,
             "directory",
             dict(

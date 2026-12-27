@@ -5,15 +5,11 @@ import time
 from collections import Counter, defaultdict
 from contextlib import closing
 
-from radar.app import exchange as exchange60
-from radar.base import database as sql41
-from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import maintenance, store
-from radar.portfolio import workspace as cockpit35
-from radar.strategy import factors as factors53
-from radar.strategy import strategy_alerts as alerts26
-from radar.strategy import versions as strategy54
+from radar.app import exchange
+from radar.base import database, timing
+from radar.market import dataset, maintenance, store
+from radar.portfolio import workspace
+from radar.strategy import factors, strategy_alerts, versions
 
 TTL = 600
 PAGE = 14
@@ -38,7 +34,7 @@ def _summary(group, item, hide):
         return "金额和股数已隐藏" if hide else f"{item['qty']:,} 股 · 成本 {item['cost']:g} 元"
     if group == "layout":
         return LAYOUTS[item["workspace51"].get("layout", "daily")] + f" · 固定 {len(item['pins'])} 项"
-    return f"{item['horizon']} · {len(item['factors'])} 因子 · {strategy54.digest(item)[:10]}"
+    return f"{item['horizon']} · {len(item['factors'])} 因子 · {versions.digest(item)[:10]}"
 
 
 def _identity(local):
@@ -62,17 +58,17 @@ def _open(home, mode, *, write=False):
     if mode not in ("demo", "live"):
         raise ValueError("资料库无效")
     path = (home / f"{mode}.sqlite3").resolve().as_uri()
-    db = sql41.connect(
+    db = database.connect(
         path + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=4, require_current=write
     )
-    db.row_factory = sql41.Row
+    db.row_factory = database.Row
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA foreign_keys=ON")
     return closing(db)
 
 
 def preview(home, mode, path, password):
-    data = exchange60.load(home, mode, path, password)
+    data = exchange.load(home, mode, path, password)
     with _open(home, mode) as db:
         db.execute("BEGIN")
         return Review(db, mode, data)
@@ -80,7 +76,7 @@ def preview(home, mode, path, password):
 
 class Review:
     def __init__(self, db, mode, data):
-        exchange60.validate(data)
+        exchange.validate(data)
         if data["mode"] != mode:
             raise ValueError("资料库不一致")
         self.mode = mode
@@ -89,9 +85,9 @@ class Review:
         self.groups = list(data["items"])
         self.entries = []
         self.selected = set()
-        local = exchange60.read(db, self.groups, self.notes)
+        local = exchange.read(db, self.groups, self.notes)
         index = _identity(local)
-        for name in exchange60.ORDER:
+        for name in exchange.ORDER:
             for key, value in data["items"].get(name, {}).items():
                 state, old, others = _compare(local, index, name, key, value)
                 self.entries.append(
@@ -175,8 +171,8 @@ class Review:
             return dict(**data, hidden=True)
         if row["group"] == "strategies":
 
-            data["fields"] = factors53.FIELDS
-            data["pools"] = point52.POOLS
+            data["fields"] = factors.FIELDS
+            data["pools"] = dataset.POOLS
         return dict(**data, before=row["old"], after=row["value"])
 
     def page(self, mode, x, hide=False):
@@ -269,7 +265,7 @@ class Review:
         # free to finish. No write is allowed before the safety copy succeeds.
         with _open(home, mode, write=True) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            local = exchange60.read(db, self.groups, self.notes)
+            local = exchange.read(db, self.groups, self.notes)
             idx = _identity(local)
             for row in chosen:
                 state, old, others = _compare(local, idx, row["group"], row["key"], row["value"])
@@ -303,12 +299,12 @@ def _write(db, row, stamp):
             note = existing[0] if existing else ""
         store.write_watch(db, code, v["group"], note)
         if v["group"] == "黑名单":
-            alerts26.reset_blocked(db, code)
+            strategy_alerts.reset_blocked(db, code)
     elif k == "positions":
         store.write_position(db, code, v["cost"], v["qty"], stamp=stamp)
     elif k == "layout":
-        cockpit35.merge_layout(db, v)
+        workspace.merge_layout(db, v)
     elif k == "strategies":
-        strategy54.save(db, v)
+        versions.save(db, v)
     else:
         raise ValueError("未知同步类型")

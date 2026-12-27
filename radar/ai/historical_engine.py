@@ -7,13 +7,9 @@ first request. A preview and its execution share exactly one immutable snapshot.
 from dataclasses import dataclass
 
 from radar.ai import anonymous_protocol as blind
-from radar.backtest import portfolio_book as book54
-from radar.market import dataset as point52
-from radar.market import execution as execution16
-from radar.market import inputs as research50
-from radar.strategy import expressions as expr54
-from radar.strategy import factors
-from radar.strategy import formulas as formula26
+from radar.backtest import portfolio_book
+from radar.market import dataset, execution, inputs
+from radar.strategy import expressions, factors, formulas
 from radar.strategy import versions as strategy
 
 CHOICES = {"fixed": "固定规则 · 本机回放", "sample": "协议演练 · 不联网", "cloud": "云模型 · 逐日操盘"}
@@ -30,7 +26,7 @@ def available(db):
             for r in strategy.saved(db)
         }
     )
-    fixed.update({f"rule-{r['id']}": "策略工坊 · " + r["name"] for r in formula26.saved(db)})
+    fixed.update({f"rule-{r['id']}": "策略工坊 · " + r["name"] for r in formulas.saved(db)})
     return fixed
 
 
@@ -48,7 +44,7 @@ def local_spec(db, key, pool, capital, costs):
         spec = strategy.build(val if kind == "built" else "balance", pool)
         spec.update(capital=capital, costs=costs)
         if kind == "rule":
-            rule = next(v for v in formula26.saved(db) if v["id"] == int(val))
+            rule = next(v for v in formulas.saved(db) if v["id"] == int(val))
             spec.update(
                 name=rule["name"],
                 stopLoss=rule["stopLoss"],
@@ -83,7 +79,7 @@ def parameters(db, x, *, plan=False):
         start=x.get("start"),
         end=x.get("end"),
         basis="strict",
-        costs=execution16.validate_costs(x.get("costs")),
+        costs=execution.validate_costs(x.get("costs")),
     )
     if kind == "fixed":
         if x.get("useSaved") is True:
@@ -139,7 +135,7 @@ class World:
 
 
 def _legacy(data, rule):
-    lengths = [formula26._max_daily(v) for v in (rule["buy"], rule.get("sell")) if v]
+    lengths = [formulas._max_daily(v) for v in (rule["buy"], rule.get("sell")) if v]
     n = 251 if None in lengths else max(2, max(lengths))
     if n > 251:
         raise ValueError("该工坊策略预热超过 251 日，请在原策略回测中验证")
@@ -147,7 +143,7 @@ def _legacy(data, rule):
     for p in data.points(n):
         if not p.usable or not p.bars:
             continue
-        series = formula26.prepare_series(p.bars, p.day)
+        series = formulas.prepare_series(p.bars, p.day)
         match = series.evaluate(rule, p.day)
         sell = series.evaluate(rule, p.day, "sell") if rule["sell"] else {}
         result[p.day][p.code] = (match["available"], match["matched"], sell.get("matched", False))
@@ -155,28 +151,28 @@ def _legacy(data, rule):
 
 
 def prepare(path, mode, settings, token, post, extra=()):
-    days = point52.span(settings["start"], settings["end"], point52.history30._clock(mode)[1])
+    days = dataset.span(settings["start"], settings["end"], dataset.disclosures._clock(mode)[1])
     if not 2 <= len(days) <= 60:
         raise ValueError("逐日实验为 2 至 60 个交易日，最后一天结算")
-    with research50.read(path) as db:
-        data = point52.Dataset(db, mode, settings, token, lambda s: post("progress", s))
+    with inputs.read(path) as db:
+        data = dataset.Dataset(db, mode, settings, token, lambda s: post("progress", s))
         if data.missing:
             raise ValueError(
                 f"{data.missing[0]} 等 {len(data.missing)} 天没有当时的成员档案，请先到数据体检选择连续区间"
             )
         if not data.codes or len(data.codes) * len(data.days) > MAX_CELLS:
             raise ValueError("需有效成员，单次不超过 15 万个股票交易日")
-        events, _ = book54.events_for(data)
+        events, _ = portfolio_book.events_for(data)
         local = settings.get("local")
         fields = set(PUBLIC) | set(extra)
         program = legacy = None
         if local:
             spec = local["spec"]
-            program = expr54.Program(spec["custom"])
+            program = expressions.Program(spec["custom"])
             fields |= factors.inputs(spec) | program.inputs | {g["key"] for g in spec["exits"]}
             if local["rule"]:
                 legacy = _legacy(data, local["rule"])
-        rows = dict(book54.stream(data, fields, events, program))
+        rows = dict(portfolio_book.stream(data, fields, events, program))
         index = data.benchmark()
         meta = data.metadata
     day_hash = []
@@ -184,7 +180,7 @@ def prepare(path, mode, settings, token, post, extra=()):
     buckets = {}
     meta["counts"] = []
     for d in days:
-        point52.check(token)
+        dataset.check(token)
         active = {c: s for c, s in rows[d].items() if s.member}
         public = blind.features(active, ids)
         buckets[d] = public
@@ -277,22 +273,22 @@ def fixed_decision(world, day, p, book, token):
                 if v["eligible"]:
                     v.update(picked=i < spec["limit"], rank=i + 1)
         complete = any(v["score"] is not None and v["coverage"] >= spec["minCoverage"] for v in ranked)
-        book54.fixed(book, rows, spec, ranked, complete=complete, fields=world.program.fields)
+        portfolio_book.fixed(book, rows, spec, ranked, complete=complete, fields=world.program.fields)
         return complete
     decisions = world.legacy[day]
     orders = []
     for c, lot in sorted(book.lots.items()):
-        why = book54.risk(lot, day, spec)
+        why = portfolio_book.risk(lot, day, spec)
         if not why and decisions.get(c, (False, False, False))[2]:
             why = "已保存的工坊退出条件成立"
         if why:
             lot.pending = why
-            orders.append(book54.order(c, "sell", why))
+            orders.append(portfolio_book.order(c, "sell", why))
     # Technical rules have no inherent cross-sectional ordering.
     for c in sorted(
         c for c, a in decisions.items() if a[1] and c not in book.lots and not rows[c].reason
     )[:10]:
-        orders.append(book54.order(c, "buy", "工坊入场成立 · 同日按代码取前十"))
+        orders.append(portfolio_book.order(c, "buy", "工坊入场成立 · 同日按代码取前十"))
     book.place(orders, note="" if orders else "本日没有可执行的工坊信号")
     return any(v[0] for v in decisions.values())
 
@@ -306,14 +302,14 @@ def run(world, p, token, post, ask=None):
         if local
         else dict(capital=p["capital"], costs=p["costs"], maxPositions=5, maxWeight=20, industryCap=40)
     )
-    book = book54.Book(spec, world.events)
+    book = portfolio_book.Book(spec, world.events)
     ok = 0
     state = "done"
     problem = ""
     rejected = []
     for i, day in enumerate(world.days):
         try:
-            point52.check(token)
+            dataset.check(token)
             if hasattr(token, "checkpoint"):
                 token.checkpoint()
             post("progress", f"第 {i + 1} / {len(world.days)} 日 · 核对成交与收盘证据")

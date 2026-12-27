@@ -7,11 +7,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import anonymous_protocol as blind55
+from radar.ai import anonymous_protocol, providers
 from radar.ai import historical_trials as lab
 from radar.ai import model_comparison as ar
-from radar.ai import providers as model29
-from radar.strategy import versions as strategy54
+from radar.strategy import versions
 from tests.unit.test_experiment55 import PROFILE, SECRET, fake_response, live, no
 from tests.unit.test_sim32 import DAYS
 from tests.unit.test_strategy54 import price_spec
@@ -26,12 +25,12 @@ class Match(unittest.TestCase):
         self.db = self.c.db.connection
         self.path = self.c.home / "live.sqlite3"
         spec = price_spec(pool="market")
-        strategy54.save(self.db, spec)
+        versions.save(self.db, spec)
         self.profiles = {
-            "A": lab.Credential(PROFILE, model29._Limits()),
+            "A": lab.Credential(PROFILE, providers._Limits()),
             "B": lab.Credential(
                 dict(PROFILE, provider="deepseek", model="deepseek-chat", key="fixture-second56"),
-                model29._Limits(),
+                providers._Limits(),
             ),
         }
         self.x = dict(
@@ -142,7 +141,7 @@ class Match(unittest.TestCase):
     def test_mixed_subscription_and_api_comparison_only_prices_the_api_account(self):
         from tests.support.planfixture662 import MODEL, Routes, connected, historical
 
-        desk = model29.Desk(self.b)
+        desk = providers.Desk(self.b)
         plan = desk.access.plan = connected()
         self.profiles["A"] = lab.Credential(
             dict(consent=True, provider="chatgpt", model=MODEL, session=plan.id),
@@ -239,9 +238,9 @@ class Match(unittest.TestCase):
         worlds, _ = self.prepare()
         w = worlds[0]
         day = w.days[0]
-        keys = blind55.bins(w.bins[day], "short", {})
+        keys = anonymous_protocol.bins(w.bins[day], "short", {})
         held = {keys[0]: 10}
-        self.assertEqual(blind55.bins(w.bins[day], "short", held), keys[1:])
+        self.assertEqual(anonymous_protocol.bins(w.bins[day], "short", held), keys[1:])
         w.rows[w.days[1]][w.ids.map[keys[0]]].bar = {}
         ref = ar.weighted(w, "short")
         self.assertGreater(ref["missing"], 0)
@@ -250,7 +249,7 @@ class Match(unittest.TestCase):
     def test_private_formula_never_writes_public_features(self):
         spec = price_spec(pool="market", custom=[dict(key="user1", title="私有", expr="price + 1")])
         spec["factors"][0]["key"] = "user1"
-        strategy54.save(self.db, spec)
+        versions.save(self.db, spec)
         worlds, _ = self.prepare(fixed=["saved-1", "saved-2"])
         before = worlds[0]
         actor = self.p["participants"][1][2]

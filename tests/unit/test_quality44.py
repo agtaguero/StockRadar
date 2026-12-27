@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from radar.base import channels as ch
 from radar.base import monitor_state
-from radar.research import forward_tracking as forward36
+from radar.research import forward_tracking
 from radar.strategy import forward_records
 from radar.workers import monitor_worker as w
 from radar.workers import reliability as quality
@@ -155,7 +155,7 @@ class Quality(Local):
             )
         t = old.T + timedelta(days=7)
         path = self.home / "live.sqlite3"
-        with patch.object(forward36.timing, "now", return_value=t):
+        with patch.object(forward_tracking.timing, "now", return_value=t):
             result = quality.maturities(path, t, Event())
         self.assertEqual([r["h"] for r in result["rows"]], [1, 3, 5])
         self.assertTrue(all(r["missing"] == 1 for r in result["rows"]))
@@ -166,7 +166,7 @@ class Quality(Local):
 
     def test_malformed_entitlement_isolated(self):
         bars = {d: old.bar(d) for d in old.DATES}
-        item = forward36.outcomes(
+        item = forward_tracking.outcomes(
             old.ITEM,
             old.COHORT,
             lambda _: bars,

@@ -11,20 +11,22 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_jobs, cloud_results, decision_protocol
-from radar.ai import decision_inputs as pilot50
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import session_controller as cloud50
-from radar.ai import transport as transport29
+from radar.ai import (
+    audit,
+    cloud_engine,
+    cloud_jobs,
+    cloud_results,
+    decision_inputs,
+    decision_protocol,
+    market_inputs,
+    providers,
+    session_controller,
+    transport,
+)
 from radar.app import core
-from radar.base import timing
-from radar.base import usage as usage50
-from radar.market import inputs as research50
+from radar.base import timing, usage
+from radar.market import inputs, snapshots
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, dump, stamp
 from radar.research import screen_inputs
 
@@ -98,13 +100,13 @@ def decision(code=FIRST, side="buy", amount=15000, **options):
 
 
 def packet(s, t, code=FIRST, **params):
-    return pilot50.decision_message(s, {code: quote(t, code, **params)}, t, {})
+    return decision_inputs.decision_message(s, {code: quote(t, code, **params)}, t, {})
 
 
 def accept(s, t, *, msg=None, data=None):
     p = data or packet(s, t)
     answer = decision_protocol.parse(dump(msg or decision()), "decide", p)
-    paper50.accept(s, answer, p, t)
+    cloud_engine.accept(s, answer, p, t)
 
 
 class Protocol(unittest.TestCase):
@@ -119,13 +121,13 @@ class Protocol(unittest.TestCase):
             ("14:56:30", 0.5),
             ("15:00:00", 0),
         ):
-            self.assertEqual(pilot50.remaining(at(hms=hms)), minutes)
+            self.assertEqual(decision_inputs.remaining(at(hms=hms)), minutes)
         for gap in (0, 10, 91, True, "11", 30.0):
             with self.assertRaises(ValueError):
-                pilot50.configuration(dict(requestGap=gap))
-        cfg = pilot50.configuration({"requestGap": 60})
-        self.assertEqual(pilot50.cost_hint(cfg, 5222)["minSeconds"], 540)
-        self.assertEqual(pilot50.gap({}), 11)
+                decision_inputs.configuration(dict(requestGap=gap))
+        cfg = decision_inputs.configuration({"requestGap": 60})
+        self.assertEqual(decision_inputs.cost_hint(cfg, 5222)["minSeconds"], 540)
+        self.assertEqual(decision_inputs.gap({}), 11)
 
     def test_full_list_and_last_symbol_reach_model_without_user_fields(self):
         t = at()
@@ -133,14 +135,14 @@ class Protocol(unittest.TestCase):
         f["quotes"][SYMBOLS[3]]["name"] = "风险ST"
         f["quotes"][SYMBOLS[7]]["time"] = stamp(t - timedelta(seconds=121))
         f["quotes"][SYMBOLS[17]]["suspended"] = True
-        rows, removed = pilot50.population(f, t)
+        rows, removed = decision_inputs.population(f, t)
         self.assertEqual(len(rows), len(SYMBOLS) - 3)
         self.assertEqual(sum(removed.values()), 3)
         for batch in (200, 600, 800):
-            groups = pilot50.chunks(rows, batch)
+            groups = decision_inputs.chunks(rows, batch)
             self.assertEqual(sorted(r[0] for g in groups for r in g), [r["code"] for r in rows])
             for i, g in enumerate(groups):
-                msg = pilot50.scout_message(dict(index=i, day=DAY, parts=len(groups)), g)
+                msg = decision_inputs.scout_message(dict(index=i, day=DAY, parts=len(groups)), g)
                 self.assertLess(len(dump(msg)), 65536)
                 self.assertNotIn(PRIVATE, dump(msg))
                 self.assertLessEqual(len(groups) * msg["limit"], screen_inputs.MAX_RESEARCH)
@@ -166,12 +168,12 @@ class Protocol(unittest.TestCase):
             dict(started=stamp(t - timedelta(minutes=10))),
         ):
             with self.assertRaises(ValueError):
-                pilot50.population(dict(f, **overrides), t)
+                decision_inputs.population(dict(f, **overrides), t)
 
     def test_decisions_have_independent_evidence_strict_allowlist_and_no_tool_calls(self):
-        s = paper50.new({}, {}, at())
+        s = cloud_engine.new({}, {}, at())
         q = quote(at(), memo=PRIVATE, sector=PRIVATE)
-        p = pilot50.decision_message(
+        p = decision_inputs.decision_message(
             s,
             {FIRST: q},
             at(),
@@ -244,7 +246,7 @@ class Protocol(unittest.TestCase):
             prompt_tokens_details=dict(cached_tokens=1000, note=PRIVATE),
             metadata=SECRET,
         )
-        valid = usage50.measured(a)
+        valid = usage.measured(a)
         self.assertNotIn(PRIVATE, dump(valid))
         self.assertNotIn(SECRET, dump(valid))
         self.assertEqual(valid["cachedTokens"], 1000)
@@ -258,22 +260,22 @@ class Protocol(unittest.TestCase):
             dict(a, completion_tokens=10**20),
             dict(a, completion_tokens="121"),
         ):
-            self.assertEqual(usage50.measured(item), {})
+            self.assertEqual(usage.measured(item), {})
         self.assertNotIn(
-            "cachedTokens", usage50.measured(dict(a, prompt_tokens_details={"cached_tokens": 1600}))
+            "cachedTokens", usage.measured(dict(a, prompt_tokens_details={"cached_tokens": 1600}))
         )
 
     def test_decision_sizing_market_context_and_verified_series(self):
         t = at()
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
         s["scan"] = dict(
             started=stamp(t),
             observed=stamp(t),
             valid=5,
             breadth=dict(up=1, down=3, flat=1, medianPct=-0.65, annotation=PRIVATE),
         )
-        tech = dict(seriesDay=market50.asof(t), seriesClose=10, pct20=8.4, ma20=9.7)
-        a = pilot50.decision_message(s, {FIRST: quote(t)}, t, {FIRST: tech})
+        tech = dict(seriesDay=snapshots.asof(t), seriesClose=10, pct20=8.4, ma20=9.7)
+        a = decision_inputs.decision_message(s, {FIRST: quote(t)}, t, {FIRST: tech})
         row = a["rows"][0]
         self.assertEqual(row["pct20"], 8.4)
         self.assertEqual(a["snapshot"]["medianPct"], -0.65)
@@ -283,7 +285,7 @@ class Protocol(unittest.TestCase):
         self.assertNotIn("sinceLastPct", row)
         accept(s, t, msg=decision(orders=[]), data=a)
         after = t + timedelta(minutes=10)
-        b = pilot50.decision_message(
+        b = decision_inputs.decision_message(
             s, {FIRST: quote(after, price=10.3)}, after, {FIRST: dict(tech, seriesClose=9)}
         )
         row = b["rows"][0]
@@ -292,19 +294,19 @@ class Protocol(unittest.TestCase):
         self.assertEqual(row["sinceLastPct"], 3.0)
         self.assertEqual(row["elapsedMin"], 10)
         other = "688900"
-        c = pilot50.decision_message(s, {other: quote(t, other, price=12)}, t, {})
+        c = decision_inputs.decision_message(s, {other: quote(t, other, price=12)}, t, {})
         self.assertEqual(c["rows"][0]["lot"], 200)
         self.assertNotIn("minBuy", c["rows"][0])
 
     def test_long_packets_retain_all_names_and_raw_prices(self):
         t = at()
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
         codes = SYMBOLS[:82]
         stocks = {c: quote(t, code=c, price=10.51, amount=1e15, name="合成股票" * 4) for c in codes}
         extras = {
-            c: {k: 123456789123.321 for k in pilot50.EXTRA}
+            c: {k: 123456789123.321 for k in decision_inputs.EXTRA}
             | dict(
-                seriesDay=market50.asof(t),
+                seriesDay=snapshots.asof(t),
                 seriesClose=10,
                 reportDay="2026-09-30",
                 reportPublished="2026-10-21",
@@ -312,7 +314,7 @@ class Protocol(unittest.TestCase):
             )
             for c in codes
         }
-        facts = pilot50.decision_message(s, stocks, t, extras)
+        facts = decision_inputs.decision_message(s, stocks, t, extras)
         self.assertLessEqual(len(dump(facts)), 65536)
         self.assertEqual([r["code"] for r in facts["rows"]], codes)
         for r in facts["rows"]:
@@ -322,9 +324,9 @@ class Protocol(unittest.TestCase):
                 self.assertNotIn(key, r)
 
     def test_contract_configuration(self):
-        cfg = pilot50.configuration({})
+        cfg = decision_inputs.configuration({})
         self.assertEqual(cfg["capital"], 100000)
-        self.assertEqual(pilot50.cost_hint(cfg, 5218)["minCalls"], 10)
+        self.assertEqual(decision_inputs.cost_hint(cfg, 5218)["minCalls"], 10)
         for x in (
             None,
             dict(capital=0),
@@ -336,36 +338,36 @@ class Protocol(unittest.TestCase):
             dict(maxPct=101),
         ):
             with self.assertRaises(ValueError):
-                pilot50.configuration(x)
+                decision_inputs.configuration(x)
 
 
 class Execution(unittest.TestCase):
     def setUp(self):
         self.t = at()
-        self.s = paper50.new({}, {}, self.t)
+        self.s = cloud_engine.new({}, {}, self.t)
         self.later = self.t + timedelta(seconds=5)
 
     def test_no_retroactive_fill_t1_realized_accounting_and_weekly(self):
         s, t = self.s, self.t
         accept(s, t)
-        paper50.mark(s, self.later, [quote(t)])
+        cloud_engine.mark(s, self.later, [quote(t)])
         self.assertEqual(s["book"]["trades"], [])
         self.assertEqual(len(s["pending"]), 1)
-        paper50.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
-        paper50.mark(s, self.later, [quote(self.later)])
+        cloud_engine.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
+        cloud_engine.mark(s, self.later, [quote(self.later)])
         self.assertEqual(len(s["book"]["trades"]), 1)
         self.assertLess(s["book"]["cash"], 10_000_000)
-        self.assertGreater(paper50.summary(s)["fees"], 0)
+        self.assertGreater(cloud_engine.summary(s)["fees"], 0)
         sell = decision(side="sell", amount=0)
         accept(s, self.later, msg=sell)
         self.assertFalse(s["pending"])
         self.assertIn("T+1", s["message"])
         t = at(s["dates"][1])
-        paper50.roll(s, t)
+        cloud_engine.roll(s, t)
         accept(s, t, msg=sell, data=packet(s, t, price=10.3))
         later = t + timedelta(seconds=4)
-        paper50.mark(s, later, [quote(later, price=10.4), quote(later, INDEX, 10.1)])
-        out = paper50.summary(s)
+        cloud_engine.mark(s, later, [quote(later, price=10.4), quote(later, INDEX, 10.1)])
+        out = cloud_engine.summary(s)
         self.assertEqual(out["wins"], 1)
         self.assertGreater(out["pnl"], 0)
         self.assertEqual(out["benchmark"], 1)
@@ -373,37 +375,37 @@ class Execution(unittest.TestCase):
         self.assertEqual(out["floating"], 0)
         self.assertEqual(out["cash"], 10_000_000 + out["pnl"])
         self.assertEqual(s["book"]["trades"][-1]["age"], 1)
-        paper50.roll(s, at(s["dates"][-1], "15:06:00"))
+        cloud_engine.roll(s, at(s["dates"][-1], "15:06:00"))
         self.assertEqual(s["weekly"]["days"], 5)
         self.assertEqual(s["weekly"]["totals"]["rejected"], 1)
         self.assertEqual(s["weekly"]["best"]["pnl"], out["pnl"])
-        self.assertFalse(paper50.roll(s, at("2026-12-21")))
+        self.assertFalse(cloud_engine.roll(s, at("2026-12-21")))
         self.assertEqual(len(s["daily"]), 5)
 
     def test_path_counts_only_unique_prices_in_time_and_limits_the_exit_comparison(self):
         s = self.s
         s["serial"] = 1
         accept(s, self.t)
-        paper50.mark(s, self.later, [quote(self.later)])
+        cloud_engine.mark(s, self.later, [quote(self.later)])
         peak = at(hms="10:25:04")
-        paper50.mark(s, peak, [quote(peak, price=10.90)])
-        paper50.mark(s, peak, [quote(peak, price=10.90)])
+        cloud_engine.mark(s, peak, [quote(peak, price=10.90)])
+        cloud_engine.mark(s, peak, [quote(peak, price=10.90)])
         low = at(hms="14:16:23")
-        paper50.mark(s, low, [quote(low, price=9.50)])
+        cloud_engine.mark(s, low, [quote(low, price=9.50)])
         self.assertIsNone(s["book"]["holdings"][FIRST]["path"]["best"])
         end = at(hms="15:01:00")
-        paper50.mark(s, end, [quote(end)])
-        paper50.roll(s, end, confirmed=True)
+        cloud_engine.mark(s, end, [quote(end)])
+        cloud_engine.roll(s, end, confirmed=True)
         second = at(s["dates"][1])
-        paper50.mark(s, second, [quote(second, price=10.80, volume=1000)])
+        cloud_engine.mark(s, second, [quote(second, price=10.80, volume=1000)])
         high = second + timedelta(minutes=1)
-        paper50.mark(s, high, [quote(high, price=10.60)])
+        cloud_engine.mark(s, high, [quote(high, price=10.60)])
         s["serial"] = 2
         ask = high + timedelta(minutes=2)
         accept(s, ask, msg=decision(side="sell", amount=0), data=packet(s, ask, price=10.30))
         sold = ask + timedelta(seconds=5)
-        paper50.mark(s, sold, [quote(sold, price=10.25)])
-        paper50.control(s, "end", sold)
+        cloud_engine.mark(s, sold, [quote(sold, price=10.25)])
+        cloud_engine.control(s, "end", sold)
         path = s["weekly"]["paths"][0]
         self.assertEqual((path["number"], path["exit"]), (1, 2))
         self.assertEqual(path["n"], 7)
@@ -415,24 +417,24 @@ class Execution(unittest.TestCase):
         self.assertEqual(path["best"]["time"], stamp(high))
         self.assertGreater(path["gap"], 0)
         self.assertEqual(path["net"] + path["gap"], path["best"]["pnl"])
-        self.assertEqual(path["net"], paper50.summary(s)["pnl"])
+        self.assertEqual(path["net"], cloud_engine.summary(s)["pnl"])
 
     def test_holdings_frozen_at_a_confirmed_close_discontinuity(self):
         s = self.s
         accept(s, self.t)
-        paper50.mark(s, self.later, [quote(self.later)])
+        cloud_engine.mark(s, self.later, [quote(self.later)])
         end = at(hms="15:00:04")
-        paper50.mark(s, end, [quote(end, price=10.80)])
-        paper50.roll(s, end, confirmed=True)
+        cloud_engine.mark(s, end, [quote(end, price=10.80)])
+        cloud_engine.roll(s, end, confirmed=True)
         next_day = at(s["dates"][1])
-        paper50.mark(s, next_day, [quote(next_day, price=9, prev=9)])
+        cloud_engine.mark(s, next_day, [quote(next_day, price=9, prev=9)])
         self.assertIn("昨收", s["frozen"][FIRST])
         self.assertEqual(s["book"]["holdings"][FIRST]["mark"], 1080)
-        paper50.control(s, "end", next_day)
+        cloud_engine.control(s, "end", next_day)
         path = s["weekly"]["paths"][0]
         self.assertIsNone(path["best"])
         self.assertIsNone(path["gap"])
-        self.assertEqual(path["net"], paper50.summary(s)["floating"])
+        self.assertEqual(path["net"], cloud_engine.summary(s)["floating"])
 
     def test_freshness_limits_conflicts_and_volume(self):
         for opts, kwargs, reason in (
@@ -446,7 +448,7 @@ class Execution(unittest.TestCase):
         ):
             s = deepcopy(self.s)
             accept(s, self.t)
-            paper50.mark(s, self.later, [quote(self.later, **opts), quote(self.later, INDEX)], **kwargs)
+            cloud_engine.mark(s, self.later, [quote(self.later, **opts), quote(self.later, INDEX)], **kwargs)
             self.assertFalse(s["book"]["trades"])
             self.assertIn(reason, s["message"])
         for opts in (
@@ -458,21 +460,21 @@ class Execution(unittest.TestCase):
         ):
             s = deepcopy(self.s)
             accept(s, self.t)
-            paper50.mark(s, self.later, [quote(self.later, **opts)])
+            cloud_engine.mark(s, self.later, [quote(self.later, **opts)])
             self.assertFalse(s["book"]["trades"])
-            paper50.roll(s, self.t + timedelta(seconds=121))
+            cloud_engine.roll(s, self.t + timedelta(seconds=121))
             self.assertFalse(s["pending"])
             self.assertEqual(s["today"]["rejected"], 1)
 
     def test_volume_rollback_and_halt_only_row(self):
         for halted, reason in (({}, "累计成交量倒退"), ({FIRST: "停牌"}, "停牌")):
             s = deepcopy(self.s)
-            paper50.mark(s, self.t, [quote(self.t)])
+            cloud_engine.mark(s, self.t, [quote(self.t)])
             accept(s, self.t)
-            paper50.mark(s, self.later, [quote(self.later, volume=1_100_000)], halted=halted)
+            cloud_engine.mark(s, self.later, [quote(self.later, volume=1_100_000)], halted=halted)
             self.assertEqual(s["pending"], [])
             self.assertIn(reason, s["message"])
-            self.assertEqual(paper50.summary(s)["equity"], 10_000_000)
+            self.assertEqual(cloud_engine.summary(s)["equity"], 10_000_000)
 
     def test_late_source_timestamp_marks_an_existing_position_without_filling_a_stale_order(self):
         s = self.s
@@ -480,18 +482,18 @@ class Execution(unittest.TestCase):
         close = at(hms="16:14:57")
         now = at(hms="18:20:00")
         data = [quote(close, price=10.3), quote(close, INDEX, 10.1)]
-        seen = paper50.mark(s, now, data)
+        seen = cloud_engine.mark(s, now, data)
         self.assertEqual(set(seen), {FIRST, INDEX})
         self.assertFalse(s["book"]["holdings"])
         self.assertFalse(s["book"]["trades"])
         self.assertFalse(s["pending"])
-        other = paper50.new({}, {}, self.t)
+        other = cloud_engine.new({}, {}, self.t)
         accept(other, self.t)
-        paper50.mark(other, self.later, [quote(self.later), quote(self.later, INDEX)])
-        early = paper50.mark(other, at(hms="15:05:00"), data)
+        cloud_engine.mark(other, self.later, [quote(self.later), quote(self.later, INDEX)])
+        early = cloud_engine.mark(other, at(hms="15:05:00"), data)
         self.assertFalse(early)
         self.assertEqual(other["book"]["holdings"][FIRST]["mark"], 1000)
-        paper50.mark(other, now, data)
+        cloud_engine.mark(other, now, data)
         self.assertEqual(len(other["book"]["trades"]), 1)
         self.assertEqual(other["book"]["holdings"][FIRST]["confirmed"], {"day": DAY, "price": 1030})
         self.assertEqual(other["index"]["mark"], 10.1)
@@ -499,15 +501,15 @@ class Execution(unittest.TestCase):
     def test_late_quote_does_not_replay_index_and_no_fictional_close(self):
         s = self.s
         accept(s, self.t)
-        paper50.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
-        paper50.mark(
+        cloud_engine.mark(s, self.later, [quote(self.later), quote(self.later, INDEX)])
+        cloud_engine.mark(
             s,
             self.later + timedelta(seconds=1),
             [quote(self.later, price=10.3), quote(self.later, INDEX, 10.3)],
         )
         self.assertEqual(s["book"]["holdings"][FIRST]["mark"], 1000)
         self.assertEqual(s["index"]["mark"], 10)
-        paper50.roll(s, at("2026-12-21"))
+        cloud_engine.roll(s, at("2026-12-21"))
         self.assertTrue(s["daily"][0]["notes"])
         self.assertTrue(s["weekly"]["result"]["floating"] < 0)
         self.assertEqual(s["weekly"]["attribution"][0]["pnl"], s["weekly"]["result"]["pnl"])
@@ -518,9 +520,9 @@ class Execution(unittest.TestCase):
         accept(s, t, msg=decision(amount=30001))
         self.assertEqual(s["today"]["rejected"], 1)
         accept(s, t)
-        paper50.control(s, "pause", t)
+        cloud_engine.control(s, "pause", t)
         self.assertEqual(s["pending"], [])
-        paper50.control(s, "resume", self.later)
+        cloud_engine.control(s, "resume", self.later)
         for clock in (t, at(hms="11:31:00"), at(hms="14:57:00"), at(hms="15:00:00"), at("2026-12-15")):
             with self.assertRaises(ValueError):
                 accept(s, clock)
@@ -529,7 +531,7 @@ class Execution(unittest.TestCase):
         with self.assertRaises(ValueError):
             accept(s, self.later + timedelta(seconds=121), data=packet(s, self.later))
         self.assertFalse(s["pending"])
-        paper50.control(s, "end", self.later)
+        cloud_engine.control(s, "end", self.later)
         self.assertEqual(s["status"], "ended")
         self.assertEqual(s["weekly"]["days"], 0)
 
@@ -546,9 +548,9 @@ class Controlled:
         self.requests = []
         self.hub = SimpleNamespace(run=self.launch)
         self.services = SimpleNamespace(record_error=self.errors.append)
-        self.plus = SimpleNamespace(desks={model29: model29.Desk(self)})
-        self.d = cloud50.Desk(self)
-        self.plus.desks[cloud50] = self.d
+        self.plus = SimpleNamespace(desks={providers: providers.Desk(self)})
+        self.d = session_controller.Desk(self)
+        self.plus.desks[session_controller] = self.d
         self.d.attach()
 
     def send(self, **kw):
@@ -605,7 +607,7 @@ class Integration(unittest.TestCase):
         if not resume:
             self.a.db.configure({"auto": False, "dailyBackup": False})
         self.db = self.a.db.connection
-        self.prior_calls = audit50.read(self.db)["serial"] if resume else 0
+        self.prior_calls = audit.read(self.db)["serial"] if resume else 0
         self.now = now
         self.patch(timing, "now", lambda: self.now)
         self.b = Controlled(self.a)
@@ -613,14 +615,14 @@ class Integration(unittest.TestCase):
         self.empty = False
         self.wait = False
         self.malformed = False
-        self.patch(market50, "discover", lambda *args: directory(self.now))
-        self.patch(market50, "fetch", lambda *args: frame(self.now))
+        self.patch(snapshots, "discover", lambda *args: directory(self.now))
+        self.patch(snapshots, "fetch", lambda *args: frame(self.now))
         self.patch(feeds, "fetch_quotes", self.quotes)
-        self.patch(research50, "enrich", lambda *args, **kwargs: {})
-        self.patch(scout50, "histories", lambda *args: None)
-        self.patch(scout50, "notices", lambda *args: None)
-        self.patch(scout50.flow50, "previous", lambda *args: None)
-        self.patch(transport29, "chat", self.chat)
+        self.patch(inputs, "enrich", lambda *args, **kwargs: {})
+        self.patch(market_inputs, "histories", lambda *args: None)
+        self.patch(market_inputs, "notices", lambda *args: None)
+        self.patch(market_inputs.flow_evidence, "previous", lambda *args: None)
+        self.patch(transport, "chat", self.chat)
         self.profile = dict(provider="openai", model="gpt-4o-mini", enabled=True, cloud=True, key=SECRET)
         self.seen = []
         self.actions = []
@@ -647,7 +649,7 @@ class Integration(unittest.TestCase):
         self.assertNotIn("持仓观察", dump(payload))
         system, user = payload["messages"]
         data = json.loads(user["content"])
-        reserved = audit50.read(self.db, active=True)
+        reserved = audit.read(self.db, active=True)
         self.assertEqual(reserved["serial"], self.prior_calls + len(self.b.requests) + 1)
         self.b.requests.append(data)
         if system["content"] == decision_protocol.SCOUT:
@@ -699,11 +701,11 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.b.errors, [])
 
     def test_public_funds_are_dated_and_exclude_hand_entries(self):
-        from radar.market import capital_flows as funds28
+        from radar.market import capital_flows
         from tests.unit.test_daily50 import flow
 
         day = "2026-12-11"
-        funds28._save(self.db, [flow(LAST, day=day, source=PRIVATE, main=90000000)], True)
+        capital_flows._save(self.db, [flow(LAST, day=day, source=PRIVATE, main=90000000)], True)
 
         def recent(codes, date, token, post):
             self.assertEqual(date, day)
@@ -712,7 +714,7 @@ class Integration(unittest.TestCase):
             post("fund", (LAST, flow(LAST, day=DAY, main=0, super=0, big=0)))
             return True
 
-        self.patch(scout50.flow50, "previous", recent)
+        self.patch(market_inputs.flow_evidence, "previous", recent)
         self.start()
         self.b.drain()
         for _ in range(17):
@@ -720,9 +722,9 @@ class Integration(unittest.TestCase):
         self.assertTrue(self.actions)
         row = self.actions[-1]["rows"][0]
         self.assertEqual((row["flowDay"], row["flowWan"]), (day, 600))
-        self.assertEqual(research50.flows(self.db, [LAST], day)[LAST]["main"], 90000000)
-        self.assertFalse(research50.flows(self.db, [LAST], day, public=True))
-        self.assertFalse(research50.flows(self.db, [LAST], DAY))
+        self.assertEqual(inputs.flows(self.db, [LAST], day)[LAST]["main"], 90000000)
+        self.assertFalse(inputs.flows(self.db, [LAST], day, public=True))
+        self.assertFalse(inputs.flows(self.db, [LAST], DAY))
 
     def test_five_days_all_symbols_decisions_subsequent_fills_and_audit(self):
         start = self.start()
@@ -734,7 +736,7 @@ class Integration(unittest.TestCase):
             self.seen.clear()
             for _ in range(17):
                 self.turn()
-            s = audit50.read(self.db)
+            s = audit.read(self.db)
             self.assertEqual(s["status"], "running")
             self.assertEqual(sorted(self.seen), SYMBOLS)
             self.assertEqual(s["today"]["maxSeen"], len(SYMBOLS))
@@ -768,12 +770,12 @@ class Integration(unittest.TestCase):
         for r in s["trades"]:
             self.assertGreater(r["time"], r["decided"])
             self.assertEqual(len(r["evidence"]), 2)
-            detail = audit50.detail(self.db, dict(id=1, number=r["decision"]))
+            detail = audit.detail(self.db, dict(id=1, number=r["decision"]))
             self.assertEqual(detail["item"]["kind"], "decision")
             self.assertIn("fill", [x["kind"] for x in detail["links"]])
-        result = audit50.journal(self.db, 1, 1, "calls")
+        result = audit.journal(self.db, 1, 1, "calls")
         self.assertEqual(result["total"], 50)
-        request = audit50.detail(self.db, dict(id=1, event=result["rows"][1]["id"], page=9000))
+        request = audit.detail(self.db, dict(id=1, event=result["rows"][1]["id"], page=9000))
         self.assertEqual(request["item"]["request"]["rows"][-1], self.b.requests[-2]["rows"][-1])
         # Follow the last ticker through its actual mixed group and reconstruct the evidence page.
         nth, offset = next(
@@ -783,7 +785,7 @@ class Integration(unittest.TestCase):
             if row[0] == LAST
         )
         event = next(r for r in result["rows"] if r["number"] == nth)
-        detail = audit50.detail(self.db, dict(id=1, event=event["id"], page=offset // 25 + 1))
+        detail = audit.detail(self.db, dict(id=1, event=event["id"], page=offset // 25 + 1))
         self.assertEqual(detail["item"]["request"]["rows"][offset % 25][0], LAST)
         self.assertLessEqual(len(request["item"]["request"]["rows"]), 25)
         self.assertNotIn(SECRET, dump(page))
@@ -838,7 +840,7 @@ class Integration(unittest.TestCase):
             self.turn(5)
         self.assertFalse(self.b.requests)
         self.assertIn("13:00", self.d.page()["caption"])
-        self.assertEqual(audit50.read(self.db)["today"]["callsLeft"], 36)
+        self.assertEqual(audit.read(self.db)["today"]["callsLeft"], 36)
         self.now = at(hms="13:01:00")
         for _ in range(17):
             self.turn(60)
@@ -861,7 +863,7 @@ class Integration(unittest.TestCase):
         self.now = at(hms="15:00:00")
         self.turn()
         self.turn()
-        daily = audit50.read(self.db)["daily"][0]
+        daily = audit.read(self.db)["daily"][0]
         self.assertEqual(daily["calls"], 0)
         self.assertEqual(daily["buys"], 0)
         self.assertEqual(daily["change"], 0)
@@ -904,7 +906,7 @@ class Integration(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "日期"):
             self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=pending["check"]))
         self.assertFalse(self.b.requests)
-        self.assertIsNone(audit50.read(self.db))
+        self.assertIsNone(audit.read(self.db))
         with self.assertRaises(ValueError):
             self.d.preview({"full": "yes"}, self.now)
         self.now = at(hms="14:50:00")
@@ -927,13 +929,13 @@ class Integration(unittest.TestCase):
                 self.assertEqual(plan["fullDates"], first_week)
                 self.assertFalse(plan["partial"])
         self.assertFalse(self.b.jobs or self.b.requests)
-        self.assertIsNone(audit50.read(self.db))
+        self.assertIsNone(audit.read(self.db))
 
     def test_open_plan_poll_is_sparse_and_never_reads_accounts_or_sends_an_order(self):
         self.now = at(hms="09:29:35")
         self.d.page()
         self.b.batches.clear()
-        with patch.object(audit50, "read", side_effect=AssertionError("No ledger on rollout")):
+        with patch.object(audit, "read", side_effect=AssertionError("No ledger on rollout")):
             for sec in range(20):
                 self.d.poll(self.now + timedelta(seconds=sec))
             self.assertFalse(self.b.batches)
@@ -971,7 +973,7 @@ class Integration(unittest.TestCase):
                 self.now = at(hms=now)
                 created = self.d.ticket[2]
                 elapsed = 301 if reason == "monotonic" else 1
-                with patch.object(cloud50.clock, "monotonic", return_value=created + elapsed):
+                with patch.object(session_controller.clock, "monotonic", return_value=created + elapsed):
                     self.d.poll(self.now)
                     self.d.poll(self.now)
                 self.assertEqual(len(self.b.batches), 1)
@@ -983,7 +985,7 @@ class Integration(unittest.TestCase):
                         "authorizeCloud50", dict(confirm=True, costs=True, check=ticket["check"])
                     )
                 self.assertFalse(self.b.jobs or self.b.requests)
-                self.assertIsNone(audit50.read(self.db))
+                self.assertIsNone(audit.read(self.db))
 
     def test_start_next_full_day_keeps_matching_dates_and_actual_consent_is_still_required(self):
         self.now = at(hms="14:49:55")
@@ -996,7 +998,7 @@ class Integration(unittest.TestCase):
         self.assertFalse(self.b.requests or self.d.active)
         self.d.request("authorizeCloud50", dict(confirm=True, costs=True, check=ticket["check"]))
         self.assertEqual(self.d.active, 1)
-        self.assertEqual(audit50.read(self.db)["dates"], ticket["dates"])
+        self.assertEqual(audit.read(self.db)["dates"], ticket["dates"])
         self.assertFalse(self.b.requests)
 
     def test_back_discards_only_the_matching_consent_even_if_a_newer_plan_is_open(self):
@@ -1070,7 +1072,7 @@ class Integration(unittest.TestCase):
             self.turn()
             if self.d.page()["session"]["pending"]:
                 break
-        self.assertTrue(audit50.read(self.db)["pending"])
+        self.assertTrue(audit.read(self.db)["pending"])
         self.assertEqual(len(self.b.requests), 10)
         restored = Controlled(self.a)
         self.assertIsNone(restored.d.auth)
@@ -1091,7 +1093,7 @@ class Integration(unittest.TestCase):
         self.b.drain()
         for _ in range(24):
             self.turn()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["waits"], 1)
         self.assertEqual(s["today"]["calls"], 9)
         self.assertEqual(s["today"]["orders"], 0)
@@ -1099,7 +1101,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.actions, [])
         frames = s["today"]["frames"]
         self.turn(45)
-        marked = audit50.read(self.db)
+        marked = audit.read(self.db)
         self.assertGreater(marked["today"]["frames"], frames)
         self.assertEqual(marked["today"]["calls"], 9)
         self.assertEqual(marked["index"]["asof"], stamp(self.now))
@@ -1109,8 +1111,8 @@ class Integration(unittest.TestCase):
         self.b.drain()
         for _ in range(12):
             self.turn()
-        s = audit50.read(self.db)
-        self.assertIn("停止线", usage50.stop(s))
+        s = audit.read(self.db)
+        self.assertIn("停止线", usage.stop(s))
         self.assertEqual(s["today"]["reports"], 2)
         self.assertEqual(s["today"]["calls"], 2)
         self.assertEqual(s["today"]["inputTokens"], 2000)
@@ -1127,7 +1129,7 @@ class Integration(unittest.TestCase):
         self.now = at(s["dates"][1], "09:31:05")
         for _ in range(6):
             self.turn()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(len(self.b.requests), 4)
         self.assertEqual(s["today"]["calls"], 2)
         self.assertTrue(any("停止线" in msg for msg in s["daily"][0]["notes"]))
@@ -1144,8 +1146,8 @@ class Integration(unittest.TestCase):
         self.start({"id": 1})
         for _ in range(5):
             self.turn()
-        s = audit50.read(self.db)
-        self.assertIn("缺少", usage50.stop(s))
+        s = audit.read(self.db)
+        self.assertIn("缺少", usage.stop(s))
         self.assertEqual(s["today"]["reports"], 0)
         self.assertEqual(len(self.b.requests), 1)
         self.assertNotIn(PRIVATE, dump(s))
@@ -1153,9 +1155,9 @@ class Integration(unittest.TestCase):
 
     def test_manual_rate_limit_keeps_the_next_order_budget_and_quotes(self):
         clock = SimpleNamespace(monotonic=lambda: self.now.timestamp())
-        self.patch(model29, "time", clock)
+        self.patch(providers, "time", clock)
         self.configure()
-        research = self.b.plus.desks[model29]
+        research = self.b.plus.desks[providers]
         research.request("saveModel29", dict(provider="ollama", enabled=True, model="demo:8b"))
         limits = research.prepare().limits
         for _ in range(limits.PER_MINUTE):
@@ -1168,7 +1170,7 @@ class Integration(unittest.TestCase):
             self.now += timedelta(seconds=step)
             self.d.poll(self.now)
             self.b.drain()
-            state = audit50.read(self.db)
+            state = audit.read(self.db)
             self.assertEqual(state["serial"], 0)
             self.assertEqual(state["today"]["calls"], 0)
             self.assertEqual(self.b.requests, [])
@@ -1179,7 +1181,7 @@ class Integration(unittest.TestCase):
         self.d.poll(self.now)
         self.b.drain()
         self.assertEqual(len(self.b.requests), 1)
-        self.assertEqual(audit50.read(self.db)["today"]["calls"], 1)
+        self.assertEqual(audit.read(self.db)["today"]["calls"], 1)
 
     def test_rate_and_budget_stop_before_new_call(self):
         self.wait = True
@@ -1188,7 +1190,7 @@ class Integration(unittest.TestCase):
         for _ in range(15):
             self.turn()
         self.turn(3000)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["callsLeft"], 0)
         self.assertEqual(len(self.b.requests), 10)
         self.assertEqual(s["today"]["waits"], 1)
@@ -1200,7 +1202,7 @@ class Integration(unittest.TestCase):
         self.b.drain()
         for _ in range(22):
             self.turn()
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["status"], "paused")
         self.assertEqual(s["today"]["calls"], 3)
         self.assertEqual(s["today"]["decisions"], 0)
@@ -1208,7 +1210,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.b.jobs, {})
         self.assertNotIn("formatReminder", self.b.requests[0])
         self.assertEqual(
-            [p["formatReminder"] for p in self.b.requests[1:]], [pilot50.REMINDERS["shape"]] * 2
+            [p["formatReminder"] for p in self.b.requests[1:]], [decision_inputs.REMINDERS["shape"]] * 2
         )
         self.start({"id": 1})
         self.b.drain()
@@ -1232,24 +1234,24 @@ class Integration(unittest.TestCase):
                 r["content"] = dump(obj)
             return out
 
-        self.patch(transport29, "chat", answer)
+        self.patch(transport, "chat", answer)
         self.start()
         self.b.drain()
         for _ in range(38):
             self.turn()
             if len(self.actions) == 1:
-                self.assertFalse(audit50.read(self.db)["pending"])
+                self.assertFalse(audit.read(self.db)["pending"])
             if len(self.actions) == 2:
                 break
         self.assertEqual(damaged, {"scout", "decide"})
         self.assertEqual(self.b.requests[0]["rows"], self.b.requests[1]["rows"])
         self.assertEqual(
             [p["formatReminder"] for p in self.b.requests if "formatReminder" in p],
-            [pilot50.REMINDERS["shape"], pilot50.REMINDERS["proof"]],
+            [decision_inputs.REMINDERS["shape"], decision_inputs.REMINDERS["proof"]],
         )
         self.assertEqual(len(self.actions), 2)
         self.assertGreater(self.actions[1]["rows"][0]["at"], self.actions[0]["rows"][0]["at"])
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["errors"], 2)
         self.assertEqual(s["today"]["decisions"], 1)
         self.assertEqual(s["today"]["calls"], 12)
@@ -1266,10 +1268,10 @@ class Integration(unittest.TestCase):
         def overloaded(*args):
             out = self.chat(*args)
             if len(self.b.requests) == 1:
-                raise transport29.ServiceError(status, f"模型服务返回 HTTP {status}", delay)
+                raise transport.ServiceError(status, f"模型服务返回 HTTP {status}", delay)
             return out
 
-        self.patch(transport29, "chat", overloaded)
+        self.patch(transport, "chat", overloaded)
         self.start({"config": config or {}})
         self.b.drain()
         for _ in range(5):
@@ -1277,14 +1279,14 @@ class Integration(unittest.TestCase):
                 break
             self.turn()
         self.assertEqual(len(self.b.requests), 1)
-        return audit50.read(self.db)
+        return audit.read(self.db)
 
     def test_retry_after_remains_a_lower_bound_on_reauthorizing(self):
         s = self.fail_first(429, 245)
         self.assertIn("等待", self.d.page()["caption"])
         self.assertEqual(s["serviceWait"], stamp(self.now + timedelta(seconds=245)))
         self.turn(120)
-        self.assertGreater(audit50.read(self.db)["today"]["frames"], s["today"]["frames"])
+        self.assertGreater(audit.read(self.db)["today"]["frames"], s["today"]["frames"])
         self.control("pause")
         self.start({"id": 1})
         self.b.drain()
@@ -1301,7 +1303,7 @@ class Integration(unittest.TestCase):
         failed_at = self.now
         self.turn(179.2)
         self.assertEqual(len(self.b.requests), 1)
-        state = audit50.read(self.db)
+        state = audit.read(self.db)
         self.assertEqual(state["retry"], state["serviceWait"])
         self.assertEqual(state["serviceWait"], stamp(failed_at + timedelta(seconds=181)))
         self.assertEqual(state["today"]["calls"], 1)
@@ -1339,7 +1341,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(len(self.b.requests), 1)
         self.turn(1)
         self.assertEqual(len(self.b.requests), 2)
-        self.assertEqual(audit50.read(self.db)["today"]["errors"], 1)
+        self.assertEqual(audit.read(self.db)["today"]["errors"], 1)
 
     def test_fractional_service_wait_to_auction_spends_no_more_attempts(self):
         self.now = self.now.replace(microsecond=900000)
@@ -1399,13 +1401,13 @@ class Integration(unittest.TestCase):
             self.d.poll(self.now)
         self.assertIn(cloud_jobs.CALL, self.b.jobs)
         self.b.finish(cloud_jobs.CALL)
-        s = audit50.read(self.db)
+        s = audit.read(self.db)
         self.assertEqual(s["today"]["calls"], 10)
         self.assertEqual(s["today"]["reports"], 10)
         self.assertEqual(s["today"]["outputTokens"], 2000)
         self.assertEqual(s["today"]["decisions"], 0)
         self.assertFalse(s["pending"])
-        self.assertFalse(usage50.stop(s))
+        self.assertFalse(usage.stop(s))
         self.assertIn("跨交易时段", s["message"])
         self.assertFalse(self.b.errors)
 
@@ -1417,7 +1419,7 @@ class Integration(unittest.TestCase):
             self.turn()
         self.assertEqual(len(self.actions), 2)
         self.assertIn("13:0", self.actions[1]["now"])
-        self.assertEqual(audit50.read(self.db)["today"]["decisions"], 1)
+        self.assertEqual(audit.read(self.db)["today"]["decisions"], 1)
 
     def test_queued_reply_waking_after_lunch_is_still_a_morning_decision(self):
         self.awaiting_last_call("11:26:42")
@@ -1436,7 +1438,7 @@ class Integration(unittest.TestCase):
         self.now = at(hms="15:05:00")
         self.turn(0)
         self.turn(60)
-        self.assertEqual(audit50.read(self.db)["daily"][0]["decisions"], 0)
+        self.assertEqual(audit.read(self.db)["daily"][0]["decisions"], 0)
         self.now = at("2026-12-15")
         self.turn()
         self.turn()
@@ -1448,7 +1450,7 @@ class Integration(unittest.TestCase):
         self.start()
         for _ in range(20):
             self.turn()
-            s = audit50.read(self.db, active=True)
+            s = audit.read(self.db, active=True)
             if s["pending"]:
                 break
         order = s["pending"][0]
@@ -1458,21 +1460,21 @@ class Integration(unittest.TestCase):
         self.a.db.save_quotes([quote(earlier, LAST, 10.1)])
         self.now += timedelta(seconds=10)
         cloud_results.mark(self.d, s, self.now, [], dict(decision=False))
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         self.assertEqual(s["today"]["rejected"], 1)
         self.assertFalse(s["pending"])
         self.assertIn("冲突", s["sample"]["rows"][LAST]["issue"])
         self.turn()
-        self.assertFalse(audit50.read(self.db)["book"]["trades"])
+        self.assertFalse(audit.read(self.db)["book"]["trades"])
         self.now = at(hms="15:00:01")
         self.turn()
         self.turn()
-        self.assertEqual(audit50.read(self.db)["daily"][0]["choice"]["buy"]["count"], 0)
+        self.assertEqual(audit.read(self.db)["daily"][0]["choice"]["buy"]["count"], 0)
 
     def test_cancelled_midday_research_reopens_when_trading_resumes(self):
         self.start()
         self.b.drain()
-        s = audit50.read(self.db, active=True)
+        s = audit.read(self.db, active=True)
         s["candidates"] = [dict(code=LAST)]
         cloud_jobs.enrich_early(self.d, s, self.now)
         self.assertIn(LAST, self.d.attempted)
@@ -1487,16 +1489,16 @@ class Integration(unittest.TestCase):
 
     def test_compare_and_swap_rolls_back_account_and_audit_together(self):
         self.start()
-        original = audit50.read(self.db)
+        original = audit.read(self.db)
         old = deepcopy(original)
         self.control("pause")
         with self.assertRaises(ValueError):
-            audit50.save(self.db, old)
-        s = audit50.read(self.db)
+            audit.save(self.db, old)
+        s = audit.read(self.db)
         self.assertEqual(s["status"], "paused")
         self.db.execute("""CREATE TRIGGER fail50 BEFORE INSERT ON evidence50
             BEGIN SELECT raise(ABORT,'failed'); END""")
-        paper50.control(s, "end", self.now)
+        cloud_engine.control(s, "end", self.now)
         with self.assertRaisesRegex(Exception, "failed"):
-            audit50.save(self.db, s)
-        self.assertEqual(audit50.read(self.db)["status"], "paused")
+            audit.save(self.db, s)
+        self.assertEqual(audit.read(self.db)["status"], "paused")

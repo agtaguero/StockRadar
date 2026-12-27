@@ -9,8 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.strategy import classic_archive as archive
-from radar.strategy import ranking_archive as journal15
+from radar.strategy import classic_archive, ranking_archive
 
 DAY = "2025-12-17"
 STRATEGIES = [
@@ -98,7 +97,7 @@ class JournalTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "journal.db"
         self.db = self.connect()
-        journal15.setup(self.db)
+        ranking_archive.setup(self.db)
         self.meta = metadata(["000001", "000002", "000201", "600001", "600102"])
         self.meta["universe"].update(
             {"600997": "suspended", "600998": "short", "600999": "excluded", "600996": "filtered"}
@@ -113,19 +112,19 @@ class JournalTests(unittest.TestCase):
         return db
 
     def freeze(self):
-        return journal15.freeze(self.db, DAY, iter(self.rows), self.meta)
+        return ranking_archive.freeze(self.db, DAY, iter(self.rows), self.meta)
 
     def query(self, **filters):
-        return journal15.query(self.db, filters)
+        return ranking_archive.query(self.db, filters)
 
     def test_preserves_all_signals_scope_and_frozen_rules(self):
-        archive.setup(self.db)
+        classic_archive.setup(self.db)
         self.assertEqual(self.query()["dates"], [])
         before = deepcopy(self.meta)
         self.assertTrue(self.freeze())
         self.assertEqual(before, self.meta)
-        self.assertTrue(journal15.exists(self.db, DAY))
-        self.assertFalse(archive.query(self.db)["dates"])
+        self.assertTrue(ranking_archive.exists(self.db, DAY))
+        self.assertFalse(classic_archive.query(self.db)["dates"])
         page = self.query()
         day = page["day"]
         for field in self.meta.keys() - {"universe"}:
@@ -163,23 +162,23 @@ class JournalTests(unittest.TestCase):
         self.meta["weights"].clear()
         self.rows[0]["price"] = 999
         unopened = iter(self.rows)
-        self.assertFalse(journal15.freeze(self.db, DAY, unopened, self.meta))
+        self.assertFalse(ranking_archive.freeze(self.db, DAY, unopened, self.meta))
         self.assertEqual(next(unopened)["price"], 999)
         self.db.close()
         self.db = self.connect()
-        journal15.setup(self.db)
+        ranking_archive.setup(self.db)
         self.assertEqual(self.query(), before)
 
     def test_legacy_day_neither_generates_nor_blocks_a_new_journal(self):
-        archive.setup(self.db)
+        classic_archive.setup(self.db)
         legacy = dict(date=DAY, picks=[], total=4, scored=0, minScore=80)
         with self.db:
             self.db.execute("INSERT INTO reports VALUES (?,?)", (DAY, json.dumps(legacy)))
-        original = archive.query(self.db)
-        journal15.setup(self.db)
+        original = classic_archive.query(self.db)
+        ranking_archive.setup(self.db)
         self.assertEqual(self.query()["dates"], [])
         self.assertTrue(self.freeze())
-        self.assertEqual(archive.query(self.db), original)
+        self.assertEqual(classic_archive.query(self.db), original)
         self.assertEqual(self.query()["day"]["version"], self.meta["version"])
 
     def test_concurrent_publisher_claims_date_during_generation(self):
@@ -188,10 +187,10 @@ class JournalTests(unittest.TestCase):
 
         def delayed():
             yield self.rows[0]
-            self.assertTrue(journal15.freeze(other, DAY, self.rows, first))
+            self.assertTrue(ranking_archive.freeze(other, DAY, self.rows, first))
             yield from self.rows[1:]
 
-        self.assertFalse(journal15.freeze(self.db, DAY, delayed(), self.meta))
+        self.assertFalse(ranking_archive.freeze(self.db, DAY, delayed(), self.meta))
         self.assertEqual(self.query()["day"]["version"], "first")
         self.assertEqual(self.query()["total"], len(self.rows))
 
@@ -209,7 +208,7 @@ class JournalTests(unittest.TestCase):
         self.db.execute("DROP TRIGGER interrupt")
         self.assertTrue(self.freeze())
         self.db.rollback()
-        self.assertFalse(journal15.exists(self.db, DAY))
+        self.assertFalse(ranking_archive.exists(self.db, DAY))
         self.db.execute("DROP TRIGGER interrupt")
         self.assertTrue(self.freeze())
 
@@ -234,7 +233,7 @@ class JournalTests(unittest.TestCase):
                 self.freeze()
         for day in ("2025-12-20", "2025-10-01", "2025-12-18"):
             with self.subTest(day=day), self.assertRaises(ValueError):
-                journal15.freeze(self.db, day, self.rows, self.meta)
+                ranking_archive.freeze(self.db, day, self.rows, self.meta)
         for changes in (
             {"score": 101},
             {"score": True},
@@ -265,14 +264,14 @@ class JournalTests(unittest.TestCase):
             self.freeze()
         for rows in (self.rows[:-1], self.rows[:-1] + self.rows[:1]):
             with self.assertRaises(ValueError):
-                journal15.freeze(self.db, DAY, rows, self.meta)
-        self.assertFalse(journal15.exists(self.db, DAY))
+                ranking_archive.freeze(self.db, DAY, rows, self.meta)
+        self.assertFalse(ranking_archive.exists(self.db, DAY))
 
     def test_newest_date_zero_scored_and_empty_results(self):
         self.freeze()
         day = "2025-12-18"
         empty = dict(self.meta, scored=0, universe={"600997": "suspended"})
-        self.assertTrue(journal15.freeze(self.db, day, [], empty))
+        self.assertTrue(ranking_archive.freeze(self.db, day, [], empty))
         page = self.query(page=8)
         self.assertEqual(page["dates"], [day, DAY])
         self.assertEqual(page["day"]["date"], day)
@@ -306,7 +305,7 @@ class JournalTests(unittest.TestCase):
             for n in range(1, 651)
         ]
         meta = metadata(codes)
-        self.assertTrue(journal15.freeze(self.db, DAY, signals(meta), meta))
+        self.assertTrue(ranking_archive.freeze(self.db, DAY, signals(meta), meta))
         self.assertLess(self.path.stat().st_size, 16 * 1024**2)
         with (
             patch("radar.strategy.ranking_archive.json.loads", wraps=json.loads) as loads,

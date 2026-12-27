@@ -1,6 +1,6 @@
 """Calculate monitor and close-collection membership from the read-only holdings index."""
 
-from radar.market import watchlist_quality as quality30
+from radar.market import watchlist_quality
 
 
 def blocked(db):
@@ -38,6 +38,6 @@ def resolve(db, config):
 
 def pool(c, cfg):
     store = c.db
-    normal = quality30.pool(c, cfg["scope"])
+    normal = watchlist_quality.pool(c, cfg["scope"])
     ledger = store.read(selected, cfg)
     return sorted((set(normal) | set(ledger)) - store.read(blocked)) if ledger else normal

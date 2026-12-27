@@ -8,10 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import channel_frames as frames50
-from radar.app import core, dashboard
+from radar.app import channel_frames, core, dashboard
 from radar.base import timing
-from radar.strategy import rating_warmup as ratings50
+from radar.strategy import rating_warmup
 from tests.unit.test_daily50 import D, quote, series
 
 
@@ -63,7 +62,7 @@ class Warmup(unittest.TestCase):
             snapshot=self.snapshot,
         )
         self.t = Timer()
-        self.w = ratings50.Warmup(self.b, self.t)
+        self.w = rating_warmup.Warmup(self.b, self.t)
         self.codes = [str(600000 + i) for i in range(520)]
         c.bars_available.update(self.codes)
         c.q.update({k: quote(k) for k in self.codes})
@@ -167,7 +166,7 @@ class Warmup(unittest.TestCase):
 
 class Frame(unittest.TestCase):
     def test_opt_in_and_lossless_updates(self):
-        s = frames50.Stream()
+        s = channel_frames.Stream()
         first = dict(
             mode="live", quotes=[quote(str(600000 + i)) for i in range(600)], signals=[], time="0"
         )
@@ -192,7 +191,7 @@ class Frame(unittest.TestCase):
         self.assertEqual(s.pack(dict(state=second))["frame50"]["changes"]["quotes"], [])
 
     def test_mode_order_count_and_large_differences(self):
-        s = frames50.Stream()
+        s = channel_frames.Stream()
         s.enabled = True
         first = dict(mode="live", quotes=[quote(str(600000 + i)) for i in range(508)], signals=[])
         for state in (

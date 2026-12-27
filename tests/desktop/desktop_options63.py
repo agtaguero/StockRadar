@@ -3,10 +3,9 @@
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.base import channels as channels34
+from radar.base import channels
 from radar.market import quotes as feeds
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
+from radar.workers import collector, monitor_worker
 from tests.support.desktop_kit import run
 
 
@@ -18,16 +17,16 @@ def prepare(folder):
         c.db.watch("600036", "自选")
         c.db.position("000001", 12, 100)
         c.db.watch("600519", "黑名单")
-        channels34.write(
-            folder / collector41.CONFIG,
-            dict(collector41.DEFAULT, enabled=True, scope="watch", time="18:42", minutes=True),
+        channels.write(
+            folder / collector.CONFIG,
+            dict(collector.DEFAULT, enabled=True, scope="watch", time="18:42", minutes=True),
         )
     finally:
         c.db.close()
 
 
 with (
-    patch.object(sentinel34, "start", return_value=None),
+    patch.object(monitor_worker, "start", return_value=None),
     patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network request")) as fetch,
 ):
     run(

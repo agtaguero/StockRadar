@@ -13,10 +13,7 @@ from radar.market.bar_inputs import INDEX as _INDEX
 from radar.market.bar_inputs import WINDOW as _WINDOW
 from radar.market.bar_inputs import calendar as _calendar
 from radar.market.bar_inputs import signal_bar as _bar
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking_archive as journal15
-from radar.strategy import session_factors as factors15
-from radar.strategy import signal_history as history15
+from radar.strategy import multi_strategy, ranking_archive, session_factors, signal_history
 
 _MAX_BARS = 400_000
 _MAX_SIGNALS = 100_000
@@ -92,11 +89,11 @@ def _journal_rows(db, record, codes, params, available, check):
         for _, group in groupby(rows, key=lambda r: r[4] // size):
             check()
             batch = list(group)
-            evidence = journal15._evidence(db, key, size, [r[4] for r in batch])
+            evidence = ranking_archive._evidence(db, key, size, [r[4] for r in batch])
             for (code, strategy, score, picked, _), row in zip(batch, evidence):
                 if not isinstance(row, dict):
                     raise ValueError()
-                journal15._check_quote(day, row)
+                ranking_archive._check_quote(day, row)
                 if (
                     row["code"] != f"{code:06d}"
                     or row["strategy"] != labels[strategy]
@@ -242,7 +239,7 @@ def _history(data, before, sectors, auctions, weights, minimum, info, check, pro
             if not last or not today or today.get("prev", last["close"]) != last["close"]:
                 continue
             name = today.get("name") or names[code]
-            quote = history15._quote(code, name, (last, today))
+            quote = signal_history._quote(code, name, (last, today))
             quote["sector"] = sector
             quotes.append(quote)
             windows[code] = [series[d] for d in dates if d in series]
@@ -257,11 +254,11 @@ def _history(data, before, sectors, auctions, weights, minimum, info, check, pro
                 code=_INDEX, time=day + " 15:00:00", price=point["close"], volume=point["volume"]
             )
             windows[_INDEX] = [bars[_INDEX][d] for d in dates if d in bars[_INDEX]]
-        contexts = factors15.contexts(quotes, windows.get, benchmark=index, auctions=auctions.get(day))
+        contexts = session_factors.contexts(quotes, windows.get, benchmark=index, auctions=auctions.get(day))
         for q in eligible:
             check()
             code = q["code"]
-            for s in multi15.evaluate(q, windows[code], contexts.get(code, {}), weights=weights):
+            for s in multi_strategy.evaluate(q, windows[code], contexts.get(code, {}), weights=weights):
                 strategy = s["strategy"]
                 if strategy not in info["available"] or not s["available"]:
                     continue
@@ -319,9 +316,9 @@ def prepare(db, params, *, cancel=None, progress=lambda msg: None):
     if source == "history":
         if not codes or len(codes) > 200 or len(codes) * len(days) > 50_000:
             raise ValueError("历史重算限 1 至 200 只股票，股票数乘交易日数不超过 5 万")
-        if any(s not in multi15.STRATEGIES for s in strategies):
+        if any(s not in multi_strategy.STRATEGIES for s in strategies):
             raise ValueError("历史重算策略无效")
-        weights = multi15.validated(params.get("weights"))
+        weights = multi_strategy.validated(params.get("weights"))
         warnings.append(
             "沿用当前简称和行业标签，在所选股票池内重算行业与情绪，存在幸存者偏差和分类偏差。"
         )

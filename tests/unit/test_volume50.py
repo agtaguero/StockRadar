@@ -10,8 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.base import timing
-from radar.market import store
-from radar.market import volume_units as volume50
+from radar.market import store, volume_units
 
 TODAY = datetime(2026, 12, 15, 16, 10)
 DAY = "2026-12-14"
@@ -50,7 +49,7 @@ class UpgradeTapes(unittest.TestCase):
         self.addCleanup(stub.stop)
 
     def before(self):
-        with patch.object(volume50, "migrate"):
+        with patch.object(volume_units, "migrate"):
             return store.Store(self.path)
 
     def test_revise_only_current_known_units_once_and_leave_original_snapshot(self):
@@ -75,7 +74,7 @@ class UpgradeTapes(unittest.TestCase):
         for _ in range(2):
             with closing(store.Store(self.path)) as new:
                 db = new.connection
-                actual = volume50.status(db)
+                actual = volume_units.status(db)
                 self.assertEqual(
                     [actual[k] for k in ("quotes", "bars", "provisional", "skipped")], [2, 2, 1, 0]
                 )
@@ -143,7 +142,7 @@ class UpgradeTapes(unittest.TestCase):
             self.assertEqual(
                 [tuple(r) for r in new.connection.execute("SELECT * FROM bars ORDER BY code")], original
             )
-            info = volume50.status(new.connection)
+            info = volume_units.status(new.connection)
             self.assertEqual(info["skipped"], 15)
             self.assertEqual(len(info["examples"]), 10)
 
@@ -151,11 +150,11 @@ class UpgradeTapes(unittest.TestCase):
         with closing(self.before()) as old:
             old.save_bars(CODE, [daily()])
         with closing(store.Store(self.path, demo=True)) as demo:
-            self.assertFalse(volume50.status(demo.connection))
+            self.assertFalse(volume_units.status(demo.connection))
             self.assertEqual(demo.bars(CODE)[0]["volume"], 2013500)
         self.clock.return_value -= timedelta(minutes=1)
         with closing(store.Store(self.path)) as new:
-            self.assertEqual(volume50.status(new.connection)["skipped"], 1)
+            self.assertEqual(volume_units.status(new.connection)["skipped"], 1)
             self.assertEqual(new.bars(CODE)[0]["volume"], 2013500)
         fresh = self.path.with_name("new.sqlite3")
         with closing(store.Store(fresh)) as db:
@@ -171,7 +170,7 @@ class UpgradeTapes(unittest.TestCase):
             expected = list(outside.iterdump())
         with (
             patch.object(
-                volume50,
+                volume_units,
                 "_encode",
                 side_effect=(
                     json.dumps(quote(volume=20135)),
@@ -186,4 +185,4 @@ class UpgradeTapes(unittest.TestCase):
             self.assertEqual(expected, list(outside.iterdump()))
         with closing(store.Store(self.path)) as db:
             self.assertEqual(db.bars(CODE)[0]["volume"], 20135)
-            self.assertEqual(volume50.status(db.connection)["quotes"], 1)
+            self.assertEqual(volume_units.status(db.connection)["quotes"], 1)

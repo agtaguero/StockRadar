@@ -10,8 +10,7 @@ from random import Random
 
 from radar.base import sessions as trading
 from radar.base.symbols import STOCK
-from radar.market import demo, history_versions
-from radar.market import etfs_and_bse as assets25
+from radar.market import demo, etfs_and_bse, history_versions
 from radar.market import flow_reports as feed
 
 JOB = "fetchFunds28"
@@ -51,8 +50,8 @@ def _symbol(kind, value):
             return code
         raise ValueError("请输入东方财富板块代码，如 BK0420")
     if kind in ("etf", "shares"):
-        if assets25.symbol(code)[:2] in ("sh", "sz"):
-            return assets25.symbol(code)[2:]
+        if etfs_and_bse.symbol(code)[:2] in ("sh", "sz"):
+            return etfs_and_bse.symbol(code)[2:]
         raise ValueError("请输入沪深 ETF 代码")
     if STOCK.fullmatch(code):
         return code
@@ -161,7 +160,7 @@ def _sample(kind, code):
             feed.BOARDS.index(code)
         ]
     elif kind in ("etf", "shares"):
-        name = assets25.SEEDS.get(code)
+        name = etfs_and_bse.SEEDS.get(code)
     else:
         name = next((q["name"] for q in demo.quotes() if q["code"] == code), None)
     if not name:

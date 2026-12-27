@@ -5,12 +5,11 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar.app import core, web_bridge
-from radar.app import market_desk as work50
+from radar.app import core, market_desk, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
-from radar.research import close_review as daily50
+from radar.research import close_review
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import P, S, quote, snapshot
 from tests.unit.test_practice50 import DAYS, raw
@@ -26,7 +25,7 @@ def prepare(path):
         c.switch("live")
         c.db.configure({"auto": False, "dailyBackup": False})
         db = c.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
+        data_center.write(db, "review50", dict(enabled=False, network=False))
         for day in (DAYS[59], "2026-12-09", "2026-12-11"):
             t = datetime.fromisoformat(day + " 15:05:00")
             prices = [
@@ -36,7 +35,7 @@ def prepare(path):
             single = day == "2026-12-09"
             if single:
                 prices = [dict(prices[0], name="超长模拟证券股份有限公司")]
-            report, quotes, _ = daily50.calculate(
+            report, quotes, _ = close_review.calculate(
                 path / "live.sqlite3",
                 snapshot(*prices),
                 c.config,
@@ -51,7 +50,7 @@ def prepare(path):
                 report["online"] = True
                 report["coverage"]["flowGap"] = "http502"
             assert len(report["groups"]["short"]["picks"]) == len(prices)
-            daily50.record(db, report, quotes)
+            close_review.record(db, report, quotes)
         for code in (S, P):
             c.save_bars(code, raw(code))
     finally:
@@ -60,7 +59,7 @@ def prepare(path):
 
 def configure(win):
     win.updater.timer.stop()
-    d = win.bridge.plus.desks[work50]
+    d = win.bridge.plus.desks[market_desk]
     d.prices = {
         S: quote(S, 10.21, NOW, name="合成甲"),
         P: quote(P, 9.91, NOW.replace(second=19), name="合成乙"),

@@ -11,11 +11,10 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.backtest import joint as joint30
+from radar.backtest import joint
 from radar.base import timing
-from radar.market import demo
-from radar.market import universe_versions as pool32
-from radar.strategy import rules as rules21
+from radar.market import demo, universe_versions
+from radar.strategy import rules
 
 DAY = "2025-12-15"
 CLOSE = datetime.fromisoformat(DAY + " 15:00:00")
@@ -37,7 +36,7 @@ class Membership(TestCase):
         self.clock = clock.start()
         self.core = Core(self.home)
         self.addCleanup(lambda: self.core.db.close())
-        pool32.setup(self.db)
+        universe_versions.setup(self.db)
 
     def tearDown(self):
         self.network.assert_not_called()
@@ -47,17 +46,17 @@ class Membership(TestCase):
         return self.core.db.connection
 
     def view(self, **x):
-        return pool32.request(self.core, "pool32", x)
+        return universe_versions.request(self.core, "pool32", x)
 
     def archive(self, **x):
-        return pool32.request(self.core, "capturePool32", x)
+        return universe_versions.request(self.core, "capturePool32", x)
 
     def poll(self, t=CLOSE):
         self.clock.return_value = t
-        return pool32.capture(self.core, t)
+        return universe_versions.capture(self.core, t)
 
     def snap(self, pool="watch", days=(DAY,), **kwargs):
-        return pool32.snapshots(self.core, pool, days, **kwargs)
+        return universe_versions.snapshots(self.core, pool, days, **kwargs)
 
     def test_closed_session_verified_only_and_beijing_timezone(self):
         for stamp in ("2025-12-15 14:59:59", "2025-12-13 15:00", "2025-10-01 16:00", "2049-06-10 15:00"):
@@ -65,7 +64,7 @@ class Membership(TestCase):
             self.assertFalse(self.view()["canCapture"])
             with self.assertRaises(ValueError):
                 self.archive()
-        self.assertEqual(pool32.bounds(self.core)["local"], dict(days=0, first="", last=""))
+        self.assertEqual(universe_versions.bounds(self.core)["local"], dict(days=0, first="", last=""))
         self.assertTrue(self.poll(CLOSE.replace(hour=7, tzinfo=timezone.utc)))
         self.assertEqual(self.view()["seen"], str(CLOSE))
         self.assertTrue(self.view()["canCapture"])
@@ -82,7 +81,7 @@ class Membership(TestCase):
         self.core.db.watch("600519", "自选")
         self.assertTrue(self.poll(CLOSE.replace(hour=18)))
         self.assertTrue(self.poll(CLOSE + timedelta(days=2)))
-        self.assertEqual(pool32.bounds(self.core)["positions"], dict(days=2, first=DAY, last=LAST))
+        self.assertEqual(universe_versions.bounds(self.core)["positions"], dict(days=2, first=DAY, last=LAST))
         self.assertEqual(self.view()["days"], [LAST, DAY])
         self.assertEqual(self.view()["version"], 1)
         self.assertEqual(self.view(day=DAY)["version"], 2)
@@ -105,13 +104,13 @@ class Membership(TestCase):
         core.save_bars("600036", [dict(date=DAY, close=25)])
         core.save_bars("600519", [dict(date=DAY, close=14)])
         self.assertTrue(self.poll())
-        pools, blocked = rules21._members(core)
+        pools, blocked = rules._members(core)
         for pool, members in pools.items():
             snapshot = self.snap(pool)[DAY]
-            eligible = set(joint30._codes(core, members, blocked))
+            eligible = set(joint._codes(core, members, blocked))
             self.assertEqual(snapshot["codes"], eligible)
             self.assertEqual(snapshot["blocked"], {"000001"})
-            self.assertEqual(pool32.current(core, pool), eligible)
+            self.assertEqual(universe_versions.current(core, pool), eligible)
             self.assertNotIn("sh000001", snapshot["members"])
             self.assertNotIn("510300", snapshot["members"])
         self.assertEqual(self.snap("local")[DAY]["codes"], {"600036", "600519"})
@@ -236,9 +235,9 @@ class Membership(TestCase):
         self.assertTrue(self.poll())
         path = (self.home / "live.sqlite3").as_uri() + "?mode=ro"
         with closing(sqlite3.connect(path, uri=True)) as other:
-            rows = pool32.snapshots_db(other, "live", "positions", [DAY, NEXT])
+            rows = universe_versions.snapshots_db(other, "live", "positions", [DAY, NEXT])
             self.assertEqual(rows[DAY]["members"], set())
-            self.assertEqual(pool32.current_db(other, "local", False, False), set())
+            self.assertEqual(universe_versions.current_db(other, "local", False, False), set())
             self.assertEqual(other.total_changes, 0)
         cancel = Event()
         cancel.set()
@@ -262,7 +261,7 @@ class Membership(TestCase):
                 self.db.execute("UPDATE pool32 SET seen=?", (stamp,))
             self.assertFalse(self.snap())
             self.assertTrue(self.view(day=DAY)["missing"])
-            self.assertEqual(pool32.bounds(self.core)["watch"]["days"], 0)
+            self.assertEqual(universe_versions.bounds(self.core)["watch"]["days"], 0)
 
     def test_nested_capture_rolls_back_without_cache(self):
         self.db.execute("BEGIN")
@@ -286,7 +285,7 @@ class Membership(TestCase):
         with self.assertRaisesRegex(ValueError, "示例"):
             self.archive()
         self.assertEqual(self.db.execute("SELECT count(*) FROM pool32").fetchone()[0], 0)
-        self.assertEqual(pool32.bounds(self.core)["watch"]["days"], 160)
+        self.assertEqual(universe_versions.bounds(self.core)["watch"]["days"], 160)
         self.assertEqual(self.view(day=DAY)["version"], 2)
         self.assertEqual(self.view(day=DAY, version=1)["seen"], DAY + " 15:00:00")
         first = self.snap(as_of=DAY + " 15:59:59")[DAY]["codes"]

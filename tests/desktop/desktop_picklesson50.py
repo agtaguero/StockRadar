@@ -4,9 +4,8 @@ from contextlib import ExitStack
 from math import fsum
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import transport as transport29
-from radar.market import data_center as center17
+from radar.ai import audit, transport
+from radar.market import data_center
 from radar.market import quotes as feeds
 from radar.research import screen_inputs
 from tests.support.desktop_kit import Core, run
@@ -20,8 +19,8 @@ def prepare(path):
         c.switch("live")
         c.db.configure({"auto": False, "dailyBackup": False})
         db = c.db.connection
-        center17.write(db, "review50", dict(enabled=False, network=False))
-        audit50.setup(db)
+        data_center.write(db, "review50", dict(enabled=False, network=False))
+        audit.setup(db)
         s = simulate()
         choices = event(s, "compare")
         packet = event(s, "decision")["request"]
@@ -60,7 +59,7 @@ def prepare(path):
         )
         choices["choice"]["difference"] = round(choices["choice"]["buy"]["rate"] - group["rate"], 4)
         s["daily"][0]["choice"] = choices["choice"]
-        audit50.save(db, s)
+        audit.save(db, s)
         c.switch("demo")
     finally:
         c.db.close()
@@ -68,7 +67,7 @@ def prepare(path):
 
 with ExitStack() as stack:
     network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
-    chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("cloud")))
+    chat = stack.enter_context(patch.object(transport, "chat", side_effect=AssertionError("cloud")))
     run(
         "picklesson50",
         r"""

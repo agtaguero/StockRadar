@@ -8,12 +8,10 @@ import time
 from pathlib import Path
 from threading import Event
 
-from radar.app import core
-from radar.app import research_desk as research52
-from radar.backtest import walk_forward as learning57
+from radar.app import core, research_desk
+from radar.backtest import walk_forward
 from radar.base import timing
-from radar.market import dataset as point52
-from radar.market import snapshots as market50
+from radar.market import dataset, snapshots
 
 
 def seed(home, size=5200):
@@ -27,8 +25,8 @@ def seed(home, size=5200):
     ][:size]
     last = "2025-09-18"
     names = {v: "合成股" + v for v in codes}
-    values = {k: 9 + i % 30 for i, k in enumerate([*codes, market50.INDEX])}
-    dates = point52.span(point52.previous(last, 74), last, last)
+    values = {k: 9 + i % 30 for i, k in enumerate([*codes, snapshots.INDEX])}
+    dates = dataset.span(dataset.previous(last, 74), last, last)
     with db:
         for i, d in enumerate(dates):
             quotes = {}
@@ -58,7 +56,7 @@ def seed(home, size=5200):
                 observed=d + " 16:00:00",
                 listed=len(names),
             )
-            assert point52.capture(
+            assert dataset.capture(
                 db, dict(day=d, names=names, complete=True), frame, json.dumps(frame, ensure_ascii=False)
             )
     return c, dates[-55:]
@@ -72,13 +70,13 @@ def main():
         try:
             x = dict(pool="market", style="adaptive", start=days[0], end=days[-1])
             t = time.perf_counter()
-            r = research52.compute(c.home / "live.sqlite3", "live", "learn", x, Event(), lambda *_: None)
+            r = research_desk.compute(c.home / "live.sqlite3", "live", "learn", x, Event(), lambda *_: None)
             study = time.perf_counter() - t
             assert r["coverage"][-1]["complete"] >= 5000 and r["final"]["training"] > 0
             t = time.perf_counter()
-            learning57.save(c.db.connection, r)
+            walk_forward.save(c.db.connection, r)
             duration = time.perf_counter() - t
-            view = research52.Result(r)
+            view = research_desk.Result(r)
             t = time.perf_counter()
             for page in range(100):
                 assert len(view.page(dict(page=page))["rows"]) == 20

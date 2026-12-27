@@ -6,19 +6,21 @@ import re
 from datetime import datetime, timedelta
 
 from radar.base import timing
-from radar.market import announcements as notice50
-from radar.market import articles as press50
-from radar.market import capital_flows as funds28
-from radar.market import demo
-from radar.market import feed_policy as sources17
-from radar.market import flow_evidence as flow50
-from radar.market import fundamentals as finance28
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
+from radar.market import announcements as company_announcements
+from radar.market import (
+    articles,
+    capital_flows,
+    demo,
+    feed_policy,
+    flow_evidence,
+    fundamentals,
+    industry_groups,
+    inputs,
+    snapshots,
+)
 from radar.market import quotes as feeds
-from radar.market import snapshots as market50
 from radar.market.bar_inputs import signal_bar
-from radar.research import company_profile as dossier50
+from radar.research import company_profile
 from radar.strategy import classic as strategy
 
 
@@ -27,7 +29,7 @@ def _clock(mode):
 
 
 def _number(x):
-    return research50.number(x)
+    return inputs.number(x)
 
 
 def _safe_name(name):
@@ -42,17 +44,17 @@ def _quote(raw, code, t, example):
     if (
         not isinstance(raw, dict)
         or raw.get("code") != code
-        or not market50.valid(raw)
+        or not snapshots.valid(raw)
         or raw.get("adjusted")
         or raw.get("preview")
         or raw.get("priceConflict")
         or raw.get("conflict")
-        or (not example and raw.get("source") not in sources17.NAMES)
+        or (not example and raw.get("source") not in feed_policy.NAMES)
     ):
         return {}
     try:
         stamp = datetime.fromisoformat(raw["time"])
-        if stamp.tzinfo or stamp > t or market50.stamp(stamp) != raw["time"]:
+        if stamp.tzinfo or stamp > t or snapshots.stamp(stamp) != raw["time"]:
             return {}
     except (TypeError, ValueError, KeyError):
         return {}
@@ -75,13 +77,13 @@ def _reports(records, codes, t, example):
         if (
             code not in codes
             or kind not in ("value", "report")
-            or not research50._day(row.get("period"))
+            or not inputs._day(row.get("period"))
             or (not example and row.get("source") != "东方财富")
             or not isinstance(row.get("observed"), str)
-            or row["observed"] > market50.stamp(t)
+            or row["observed"] > snapshots.stamp(t)
         ):
             continue
-        if row["period"] <= market50.asof(t) and row["period"] > found.get(code, {}).get(kind, {}).get(
+        if row["period"] <= snapshots.asof(t) and row["period"] > found.get(code, {}).get(kind, {}).get(
             "period", ""
         ):
             found.setdefault(code, {})[kind] = row
@@ -91,12 +93,12 @@ def _reports(records, codes, t, example):
 def supplement(code, kind, t, cancel):
     """Only predefined quote, history, filings, finance and flow endpoints. Never persist the result."""
     if kind not in ("bars", "finance", "stock", "news", "press") or (
-        not market50.stock(code) and not (kind == "bars" and code == market50.INDEX)
+        not snapshots.stock(code) and not (kind == "bars" and code == snapshots.INDEX)
     ):
         raise ValueError("不支持的研究资料")
-    if code == market50.INDEX:
+    if code == snapshots.INDEX:
         return feeds.fetch_history(code, 320, include_source=True)
-    return dossier50._part(kind, code, t, cancel)
+    return company_profile._part(kind, code, t, cancel)
 
 
 class Materials:
@@ -114,33 +116,33 @@ class Materials:
         if self.example:
             directory, frame = {}, dict(quotes={q["code"]: q for q in demo.quotes()})
         else:
-            with research50.read(self.path) as db:
-                directory = market50.stored(db, "directory")
-                frame = market50.stored(db, "snapshot")
+            with inputs.read(self.path) as db:
+                directory = snapshots.stored(db, "directory")
+                frame = snapshots.stored(db, "snapshot")
             if self.fresh:
                 self.progress("核对公开名录与市场行情")
-                listing = market50.for_quotes(directory, {}, cancel, progress)
-                market50.check(cancel)
-                updated = market50.fetch(listing, cancel, progress)
+                listing = snapshots.for_quotes(directory, {}, cancel, progress)
+                snapshots.check(cancel)
+                updated = snapshots.fetch(listing, cancel, progress)
                 if not updated.get("quotes"):
                     raise ValueError("没有取得可核对的最新行情，未请求模型")
                 directory, frame = listing, updated
                 self.anchor = timing.now()
-        self.day = market50.asof(self.anchor)
-        self.as_of = market50.stamp(self.anchor)
+        self.day = snapshots.asof(self.anchor)
+        self.as_of = snapshots.stamp(self.anchor)
         names = directory.get("names", {})
         found = set(re.findall(r"(?<!\d)(?:00|30|60|68)[0-9]{4}(?!\d)", seed.question))
         self.quotes, self.sectors = {}, {}
         quotes = frame.get("quotes", {})
-        profiles = sector50._profiles(directory, frame)
+        profiles = industry_groups._profiles(directory, frame)
         self.listed = len(names) if directory.get("complete") else 0
         for i, (code, raw) in enumerate(quotes.items()):
             if i % 200 == 0:
-                market50.check(cancel)
-            if not market50.stock(code) or not (q := _quote(raw, code, self.anchor, self.example)):
+                snapshots.check(cancel)
+            if not snapshots.stock(code) or not (q := _quote(raw, code, self.anchor, self.example)):
                 continue
             self.quotes[code] = q
-            self.sectors[code] = q.get("sector") or sector50.industry(profiles.get(code), q["time"][:10])
+            self.sectors[code] = q.get("sector") or industry_groups.industry(profiles.get(code), q["time"][:10])
             if q["name"] and len(q["name"]) >= 2 and q["name"] in seed.question:
                 found.add(code)
         # A personal quote is looked up only for an explicitly mentioned or authorized ticker.
@@ -151,11 +153,11 @@ class Materials:
                 code not in self.quotes or q["time"] > self.quotes[code]["time"]
             ):
                 self.quotes[code] = q
-                self.sectors[code] = sector50.industry(profiles.get(code), q["time"][:10])
-        self.named = sorted(c for c in found if market50.stock(c))[:8]
-        self.allowed = set(self.quotes) | {c for c in names if market50.stock(c)}
+                self.sectors[code] = industry_groups.industry(profiles.get(code), q["time"][:10])
+        self.named = sorted(c for c in found if snapshots.stock(c))[:8]
+        self.allowed = set(self.quotes) | {c for c in names if snapshots.stock(c)}
         if not self.example:
-            self.allowed.update(c for c in allowed if market50.stock(c))
+            self.allowed.update(c for c in allowed if snapshots.stock(c))
         self.restricted = set(watch) if watch is not None else None
         if self.restricted is not None:
             self.allowed &= self.restricted | found | set(seed.holding_codes)
@@ -238,8 +240,8 @@ class Materials:
         if self.example:
             cached, conflicts = demo.history(code), set()
         else:
-            with research50.read(self.path) as db:
-                cached = research50.history(db, code, self.day, 640, public=True)
+            with inputs.read(self.path) as db:
+                cached = inputs.history(db, code, self.day, 640, public=True)
                 conflicts = {
                     r[0]
                     for r in db.execute(
@@ -260,7 +262,7 @@ class Materials:
                     if (
                         not row["finalized"]
                         or day > self.day
-                        or row.get("source") not in sources17.NAMES
+                        or row.get("source") not in feed_policy.NAMES
                     ):
                         continue
                     if day in rows and row["close"] != rows[day]["close"]:
@@ -285,13 +287,13 @@ class Materials:
         if wanted:
             if self.example:
                 if self._dummy_reports is None:
-                    self._dummy_reports = finance28._samples()
+                    self._dummy_reports = fundamentals._samples()
                 records = _reports(self._dummy_reports, wanted, self.anchor, True)
             else:
-                with research50.read(self.path) as db:
-                    records = research50.financials(db, sorted(wanted), self.anchor, public=True)
+                with inputs.read(self.path) as db:
+                    records = inputs.financials(db, sorted(wanted), self.anchor, public=True)
             items = {k: {} for k in wanted}
-            research50.merge_finance(items, records, self.anchor)
+            inputs.merge_finance(items, records, self.anchor)
             self._financial.update(items)
         if detail and self.fresh:
             for code in codes:
@@ -302,43 +304,43 @@ class Materials:
                 if isinstance(result, dict):
                     now = timing.now()
                     records = _reports(result.get("rows", []), {code}, now, False)
-                    research50.merge_finance(self._financial, records, now)
+                    inputs.merge_finance(self._financial, records, now)
         return {c: self._financial[c] for c in codes if self._financial[c]}
 
     def flow(self, codes, *, detail=False):
         wanted = set(codes).difference(self._flows)
         if wanted:
             if self.example:
-                records = {c: funds28._sample("stock", c) for c in wanted if c in self.quotes}
+                records = {c: capital_flows._sample("stock", c) for c in wanted if c in self.quotes}
                 latest = {
                     c: row[0] for c, row in records.items() if row and row[0].get("day") == self.day
                 }
             else:
-                with research50.read(self.path) as db:
-                    latest = research50.flows(db, wanted, self.day, public=True)
+                with inputs.read(self.path) as db:
+                    latest = inputs.flows(db, wanted, self.day, public=True)
             for c in wanted:
                 r = latest.get(c, {})
-                self._flows[c] = r if self.example or flow50.evidence(r, c, self.day) else {}
+                self._flows[c] = r if self.example or flow_evidence.evidence(r, c, self.day) else {}
         if detail and self.fresh:
             for c in codes:
                 if not self._flows[c]:
                     rows = self.fetch(c, "stock")
                     if isinstance(rows, list):
-                        self._flows[c] = next((r for r in rows if flow50.evidence(r, c, self.day)), {})
+                        self._flows[c] = next((r for r in rows if flow_evidence.evidence(r, c, self.day)), {})
         return {c: self._flows[c] for c in codes if self._flows[c]}
 
     def events(self, c):
         if self.example:
             return {}
-        with research50.read(self.path) as db:
-            news = market50.stored(db, "news:" + c)
-            press = press50.load(db, c, self.anchor)
-        announcements = notice50.summarize(news, c, self.anchor)
+        with inputs.read(self.path) as db:
+            news = snapshots.stored(db, "news:" + c)
+            press = articles.load(db, c, self.anchor)
+        announcements = company_announcements.summarize(news, c, self.anchor)
         if self.fresh:
             if not announcements:
-                announcements = notice50.summarize(self.fetch(c, "news"), c, timing.now())
+                announcements = company_announcements.summarize(self.fetch(c, "news"), c, timing.now())
             if candidate := self.fetch(c, "press"):
-                press = press50._clean(candidate, c, timing.now()) or press
+                press = articles._clean(candidate, c, timing.now()) or press
         facts = {
             label: announcements[k]
             for k, label in (
@@ -353,7 +355,7 @@ class Materials:
             checked = datetime.fromisoformat(press["time"])
             if self.anchor - checked > timedelta(hours=4):
                 return facts
-            cutoff = market50.stamp(checked - timedelta(days=7))
+            cutoff = snapshots.stamp(checked - timedelta(days=7))
             titles = [
                 r["title"] for r in press["rows"] if r["at"] >= cutoff and r["at"] <= press["time"]
             ]
@@ -361,8 +363,8 @@ class Materials:
                 {
                     "资讯核对时间": press["time"],
                     "近七日资讯样本": len(titles),
-                    "监管或诉讼相关": sum(bool(notice50.CAUTION.search(s)) for s in titles),
-                    "财报预告相关": sum(bool(notice50.RESULTS.search(s)) for s in titles),
+                    "监管或诉讼相关": sum(bool(company_announcements.CAUTION.search(s)) for s in titles),
+                    "财报预告相关": sum(bool(company_announcements.RESULTS.search(s)) for s in titles),
                 }
             )
         return facts
@@ -383,7 +385,7 @@ class Materials:
                     "行业": name,
                     "股票数": len(codes),
                     "上涨数": sum(q["price"] > q["prev"] for q in values),
-                    "平均涨跌": f"{sum(market50.pct(q) for q in values) / len(values):.2f}%",
+                    "平均涨跌": f"{sum(snapshots.pct(q) for q in values) / len(values):.2f}%",
                     "成交额": f"{amount / 1e8:.2f}亿元",
                     "有资金数据": len(flows),
                     "主力净额": f"{sum(flows) / 1e4:.2f}万元" if flows else "缺失",

@@ -10,13 +10,9 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from radar.market import corporate_actions as rights33
-from radar.market import dataset as point52
-from radar.market import execution as execution16
+from radar.market import corporate_actions, dataset, execution
 from radar.market.execution import amount_fen as fen
-from radar.strategy import expressions as expr54
-from radar.strategy import factors as factors53
-from radar.strategy import versions as strategy54
+from radar.strategy import expressions, factors, versions
 
 
 def percent(gain, base):
@@ -25,7 +21,7 @@ def percent(gain, base):
 
 def events_for(data):
     first = str(date.fromisoformat(data.days[0]) - timedelta(days=420))
-    return rights33.schedule(
+    return corporate_actions.schedule(
         data.db,
         data.mode,
         data.codes,
@@ -44,11 +40,11 @@ def stream(data, fields, events, program=None, *, materialize=False):
     for start in range(0, len(data.days), size):
         view = copy.copy(data)
         view.days = data.days[start : start + size]
-        rows = factors53.observations(
+        rows = factors.observations(
             view, fields, events=events, custom=program.apply if program else None, execution=True
         )
         for day in view.days:
-            point52.check(data.token)
+            dataset.check(data.token)
             yield day, rows.pop(day)
 
 
@@ -116,7 +112,7 @@ class Book:
         self.trades = []
         self.stale = Counter()
         self.day = ""
-        self.rights = rights33.Settlement(events or {})
+        self.rights = corporate_actions.Settlement(events or {})
         self.index_base = None
         self.previous = {}
 
@@ -139,37 +135,37 @@ class Book:
         side, code = req["side"], req["code"]
         lot = self.lots.get(code)
         if side not in ("buy", "sell"):
-            return execution16._reject("无效买卖方向")
+            return execution._reject("无效买卖方向")
         if not s or s.opening or not s.bar:
-            return execution16._reject(s.opening if s and s.opening else "无可核对的开盘日线")
+            return execution._reject(s.opening if s and s.opening else "无可核对的开盘日线")
         prev = self.previous.get(code)
         if not prev or not prev.bar:
-            return execution16._reject("缺决策日收盘记录")
+            return execution._reject("缺决策日收盘记录")
         if side == "buy":
             if code in sold:
-                return execution16._reject("同开盘已卖出")
+                return execution._reject("同开盘已卖出")
             if prev.reason or not prev.member:
-                return execution16._reject("买入决策时不在可交易范围")
+                return execution._reject("买入决策时不在可交易范围")
             budget, reason = self._buy(code, prev.industry)
             if reason:
-                return execution16._reject(reason)
+                return execution._reject(reason)
             if "size" in req:
                 target = req["size"]
                 if type(target) is not int or not 1 <= target <= self.spec["maxWeight"]:
-                    return execution16._reject("拟买仓位超出授权范围")
+                    return execution._reject("拟买仓位超出授权范围")
                 budget = min(budget, self.equity * target // 100)
             limits = dict(budget=budget / 100, qty=req.get("qty"))
         else:
             if not lot:
-                return execution16._reject("没有可卖持仓")
+                return execution._reject("没有可卖持仓")
             available = lot.quantity - lot.frozen if lot.entry["date"] < day else 0
             qty = req.get("qty", lot.quantity)
             if lot.frozen and qty > available:
-                return execution16._reject("送转股份尚未可卖")
+                return execution._reject("送转股份尚未可卖")
             limits = dict(available=available, qty=qty)
         # Do not use a revision of yesterday's prices received after yesterday's decision.
         ref = self.rights.price(code, day, prev.bar)
-        fill = execution16.match(
+        fill = execution.match(
             code,
             side,
             day,
@@ -339,7 +335,7 @@ def risk(lot, day, spec):
     return ""
 
 
-def fixed(book, rows, spec, ranked, *, complete=True, fields=factors53.FIELDS):
+def fixed(book, rows, spec, ranked, *, complete=True, fields=factors.FIELDS):
     rebalance = (len(book.curve) - 1) % spec["rebalance"] == 0
     selected = {v["code"]: v for v in ranked if v["picked"]}
     orders = []
@@ -347,7 +343,7 @@ def fixed(book, rows, spec, ranked, *, complete=True, fields=factors53.FIELDS):
         why = risk(lot, book.day, spec)
         obs = rows.get(c)
         if not why and obs and spec["exits"] and not obs.opening:
-            checked = [(g, factors53.matches(g, obs.features.get(g["key"]))) for g in spec["exits"]]
+            checked = [(g, factors.matches(g, obs.features.get(g["key"]))) for g in spec["exits"]]
             combine = all if spec["exitLogic"] == "all" else any
             if combine(ok for _, ok in checked):
                 why = "退出 · " + "，".join(
@@ -383,9 +379,9 @@ def fixed(book, rows, spec, ranked, *, complete=True, fields=factors53.FIELDS):
 def validate_run(data, x):
     if len(data.days) < 2 and not x.get("forward"):
         raise ValueError("验证至少需要两个交易日，信号次日才可尝试成交")
-    spec = strategy54.validate(x["strategy"])
-    program = expr54.Program(spec["custom"])
-    fields = factors53.inputs(spec) | {v["key"] for v in spec["exits"]} | program.inputs
+    spec = versions.validate(x["strategy"])
+    program = expressions.Program(spec["custom"])
+    fields = factors.inputs(spec) | {v["key"] for v in spec["exits"]} | program.inputs
     events, _ = events_for(data)
     book = Book(spec, events)
     index = data.benchmark()
@@ -395,7 +391,7 @@ def validate_run(data, x):
             data.progress(f"逐日核对并撮合 · {i + 1} / {len(data.days)} · {day}")
         book.open(day, rows)
         book.close(day, rows, index.get(day))
-        ranked = factors53.rank(rows, spec, fields=program.fields, token=data.token)
+        ranked = factors.rank(rows, spec, fields=program.fields, token=data.token)
         complete = day not in data.missing and any(
             r["score"] is not None and r["coverage"] >= spec["minCoverage"] for r in ranked
         )

@@ -9,11 +9,11 @@ from time import perf_counter
 from unittest.mock import patch
 
 from radar.app import core
-from radar.base import database as sql41
+from radar.base import database
 from radar.market import demo
 from radar.market.store import Store
-from radar.portfolio import workspace as cockpit35
-from radar.workers import monitor_worker as sentinel34
+from radar.portfolio import workspace
+from radar.workers import monitor_worker
 
 
 class Startup(unittest.TestCase):
@@ -23,7 +23,7 @@ class Startup(unittest.TestCase):
         self.home = Path(tmp.name)
 
     def test_one_transaction_per_library_then_normal_writes(self):
-        original = sql41.connect
+        original = database.connect
         commits = []
         elapsed = []
 
@@ -36,7 +36,7 @@ class Startup(unittest.TestCase):
             )
             return db
 
-        with patch.object(sql41, "connect", observe):
+        with patch.object(database, "connect", observe):
             for mode, fresh in [("live", True), ("demo", True), ("demo", False), ("live", False)]:
                 (self.home / "mode").write_text(mode)
                 commits.clear()
@@ -82,7 +82,7 @@ class Startup(unittest.TestCase):
         self.assertFalse((self.home / "mode").exists())
         c = core.Core(self.home)
         with closing(c.db):
-            self.assertEqual(cockpit35.preferences(c.db.connection)["nav"], "daily")
+            self.assertEqual(workspace.preferences(c.db.connection)["nav"], "daily")
             self.assertEqual(len(c.q), 52)
             self.assertEqual(c.db.connection.execute("SELECT COUNT(*) FROM bars").fetchone()[0], 8320)
             self.assertEqual(c.db.connection.execute("SELECT COUNT(*) FROM watch").fetchone()[0], 8)
@@ -103,7 +103,7 @@ class Startup(unittest.TestCase):
             raise ValueError("setup stopped")
 
         with (
-            patch.object(sentinel34, "setup", failing),
+            patch.object(monitor_worker, "setup", failing),
             self.assertRaisesRegex(ValueError, "setup stopped"),
         ):
             c.switch("live")
@@ -117,18 +117,18 @@ class Startup(unittest.TestCase):
             self.assertEqual(db.execute("SELECT note FROM watch").fetchone()[0], "keep this")
 
     def test_cipher_failure_and_retry_keep_encryption(self):
-        self.addCleanup(sql41.activate, None)
-        sql41.activate(bytes(range(32)))
+        self.addCleanup(database.activate, None)
+        database.activate(bytes(range(32)))
         (self.home / "mode").write_text("live")
         with (
-            patch.object(sentinel34, "setup", side_effect=RuntimeError("interrupted")),
+            patch.object(monitor_worker, "setup", side_effect=RuntimeError("interrupted")),
             self.assertRaises(RuntimeError),
         ):
             core.Core(self.home)
         c = core.Core(self.home)
         with closing(c.db):
             c.db.position("600519", 123, 100)
-            self.assertEqual(cockpit35.preferences(c.db.connection)["nav"], "daily")
+            self.assertEqual(workspace.preferences(c.db.connection)["nav"], "daily")
         with closing(Store(str(self.home / "live.sqlite3"))) as store:
             self.assertFalse(store.connection.execute("PRAGMA cipher_integrity_check").fetchall())
             self.assertEqual(store.connection.execute("SELECT qty FROM positions").fetchone()[0], 100)

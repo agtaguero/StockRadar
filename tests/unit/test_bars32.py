@@ -10,13 +10,11 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.backtest import joint as joint30
+from radar.backtest import joint
 from radar.base import timing
-from radar.market import bar_inputs, demo, maintenance
-from radar.market import bar_versions as bars32
-from radar.market import disclosures as history30
+from radar.market import bar_inputs, bar_versions, demo, disclosures, maintenance
 from radar.market.store import Store
-from radar.strategy import formulas as formula26
+from radar.strategy import formulas
 
 CODE = "600519"
 INDEX = "sh000300"
@@ -75,10 +73,10 @@ class Versions(unittest.TestCase):
         self.core.db.save_bars(CODE, bars, **kwargs)
 
     def versions(self, code=CODE, end=NEXT, **kwargs):
-        return bars32.versions(self.db, self.core.mode, code, end, **kwargs)
+        return bar_versions.versions(self.db, self.core.mode, code, end, **kwargs)
 
     def query(self, **kwargs):
-        return bars32.request(self.core, "bars32", kwargs)
+        return bar_versions.request(self.core, "bars32", kwargs)
 
     def test_duplicate_noisy_metadata_revisit_and_precise_cutoff(self):
         original = candle(source="来源甲", observed="2021-01-01", seen="2000-01-01")
@@ -94,15 +92,15 @@ class Versions(unittest.TestCase):
         a, b = versions[DAY]
         self.assertEqual((a["version"], a["source"], a["seen"]), (1, "来源甲", str(CLOCK)))
         self.assertEqual((b["version"], b["kind"], b["source"]), (2, "revision", "来源乙"))
-        self.assertFalse(bars32.as_of(versions, CLOCK - timedelta(microseconds=1)))
-        self.assertEqual(bars32.as_of(versions, CLOCK)[DAY], a)
-        self.assertEqual(bars32.as_of(versions, b["seen"])[DAY], b)
-        self.assertEqual(bars32.as_of(versions, DAY)[DAY], b)
+        self.assertFalse(bar_versions.as_of(versions, CLOCK - timedelta(microseconds=1)))
+        self.assertEqual(bar_versions.as_of(versions, CLOCK)[DAY], a)
+        self.assertEqual(bar_versions.as_of(versions, b["seen"])[DAY], b)
+        self.assertEqual(bar_versions.as_of(versions, DAY)[DAY], b)
         self.clock.return_value = CLOCK + timedelta(days=1)
         self.save(original, candle(9), original)
         self.assertEqual([row["version"] for row in self.versions()[DAY]], list(range(1, 6)))
-        self.assertEqual(bars32.as_of(self.versions(), DAY)[DAY], b)
-        self.assertEqual(bars32.as_of(self.versions(), NEXT)[DAY]["version"], 5)
+        self.assertEqual(bar_versions.as_of(self.versions(), DAY)[DAY], b)
+        self.assertEqual(bar_versions.as_of(self.versions(), NEXT)[DAY]["version"], 5)
         self.assertEqual(self.core.db.bars(CODE), [original])
 
     def test_old_live_baseline_never_backdates_or_repeats(self):
@@ -116,18 +114,18 @@ class Versions(unittest.TestCase):
                 ((CODE, PREV, 10, json.dumps(row), 1), (CODE, DAY, 10, json.dumps(candle()), 0)),
             )
         with closing(Store(path)) as upgraded:
-            versions = bars32.versions(upgraded.connection, "live", CODE, DAY)
+            versions = bar_versions.versions(upgraded.connection, "live", CODE, DAY)
             self.assertEqual(set(versions), {PREV})
             (first,) = versions[PREV]
             self.assertEqual(
                 (first["seen"], first["kind"], first["source"]), (str(CLOCK), "baseline", "旧资料")
             )
-            self.assertEqual(bars32.as_of(versions, PREV), {})
-            self.assertEqual(bars32.as_of(versions, CLOCK)[PREV]["bar"]["close"], 10)
+            self.assertEqual(bar_versions.as_of(versions, PREV), {})
+            self.assertEqual(bar_versions.as_of(versions, CLOCK)[PREV]["bar"]["close"], 10)
             self.assertFalse(upgraded.bars(CODE)[1]["finalized"])
         self.clock.return_value += timedelta(days=1)
         with closing(Store(path)) as reopened:
-            self.assertEqual(bars32.versions(reopened.connection, "live", CODE, DAY), versions)
+            self.assertEqual(bar_versions.versions(reopened.connection, "live", CODE, DAY), versions)
 
     def test_direct_sql_replacement_withdrawal_deletion_reinstatement(self):
         sql = "INSERT OR REPLACE INTO bars VALUES(?,?,?,?,?)"
@@ -148,9 +146,9 @@ class Versions(unittest.TestCase):
             [r["kind"] for r in history[DAY]],
             ["first", "withdrawn", "restored", "withdrawn", "restored", "deleted"],
         )
-        self.assertEqual(bars32.bounds(self.core), (DAY, DAY))
-        self.assertEqual(bars32.as_of(history, DAY)[DAY]["bar"]["close"], 10)
-        self.assertIsNone(bars32.as_of(history, NEXT)[DAY]["bar"])
+        self.assertEqual(bar_versions.bounds(self.core), (DAY, DAY))
+        self.assertEqual(bar_versions.as_of(history, DAY)[DAY]["bar"]["close"], 10)
+        self.assertIsNone(bar_versions.as_of(history, NEXT)[DAY]["bar"])
         self.save(candle())
         self.assertEqual(self.versions()[DAY][-1]["kind"], "restored")
         with self.db:
@@ -166,7 +164,7 @@ class Versions(unittest.TestCase):
         for item in self.versions()[DAY][1:]:
             self.assertIsNone(item["bar"])
             self.assertTrue(item["reason"])
-        self.assertIsNone(bars32.as_of(self.versions(), None)[DAY]["bar"])
+        self.assertIsNone(bar_versions.as_of(self.versions(), None)[DAY]["bar"])
         self.assertEqual(self.query()["rows"][1]["previousClose"], 10)
         self.save(candle())
         self.assertEqual(self.versions()[DAY][-1]["bar"]["close"], 10)
@@ -192,17 +190,17 @@ class Versions(unittest.TestCase):
         self.clock.return_value = CLOCK.replace(hour=14)
         self.core.db.save_bars(INDEX, [candle()])
         benchmark = self.versions(INDEX)
-        self.assertEqual(bars32.bounds(self.core), ("", ""))
-        self.assertFalse(bars32.as_of(benchmark, self.clock.return_value))
-        self.assertEqual(bars32.as_of(benchmark, DAY + " 15:00:00")[DAY]["version"], 1)
+        self.assertEqual(bar_versions.bounds(self.core), ("", ""))
+        self.assertFalse(bar_versions.as_of(benchmark, self.clock.return_value))
+        self.assertEqual(bar_versions.as_of(benchmark, DAY + " 15:00:00")[DAY]["version"], 1)
         self.save(candle(), candle(day=NEXT))
         self.clock.return_value = CLOCK + timedelta(days=1)
         self.save(candle(day=PREV))
         self.assertEqual(list(self.versions(end=DAY)), [PREV, DAY])
         self.assertEqual(list(self.versions(start=DAY)), [DAY, NEXT])
-        self.assertEqual(list(bars32.as_of(self.versions(), DAY)), [DAY])
-        self.assertEqual(list(bars32.as_of(self.versions(), NEXT)), [PREV, DAY, NEXT])
-        self.assertEqual(bars32.bounds(self.core), (PREV, NEXT))
+        self.assertEqual(list(bar_versions.as_of(self.versions(), DAY)), [DAY])
+        self.assertEqual(list(bar_versions.as_of(self.versions(), NEXT)), [PREV, DAY, NEXT])
+        self.assertEqual(bar_versions.bounds(self.core), (PREV, NEXT))
         self.assertEqual(self.query(code=INDEX)["total"], 1)
 
     def test_atomic_batches_outer_rollback_and_archive_failure(self):
@@ -240,7 +238,7 @@ class Versions(unittest.TestCase):
         backup = maintenance.create_backup(self.home, "live")
         with closing(sqlite3.connect(backup.as_uri() + "?mode=ro", uri=True)) as copy:
             self.assertFalse(copy.execute("SELECT 1 FROM sqlite_schema WHERE type='trigger'").fetchone())
-            self.assertEqual(bars32.versions(copy, "live", CODE, DAY), expected)
+            self.assertEqual(bar_versions.versions(copy, "live", CODE, DAY), expected)
             self.assertEqual(copy.total_changes, 0)
 
     def test_query_paging_and_filters(self):
@@ -276,19 +274,19 @@ class Versions(unittest.TestCase):
         self.core.switch("demo")
         original = self.core.db.bars(CODE)
         self.assertEqual(original, demo.history(CODE))
-        self.assertEqual(bars32.bounds(self.core), (original[0]["date"], original[-1]["date"]))
+        self.assertEqual(bar_versions.bounds(self.core), (original[0]["date"], original[-1]["date"]))
         ledger = self.query(code=CODE, revisedOnly=True)
         self.assertEqual((ledger["total"], ledger["changedDays"]), (4, 2))
         history = self.versions()
         for day in ("2025-11-25", DAY):
             first, amended = history[day]
             self.assertEqual(first["source"], "合成演示")
-            self.assertEqual(bars32.as_of(history, day)[day], first)
-            self.assertEqual(bars32.as_of(history, amended["seen"])[day], amended)
+            self.assertEqual(bar_versions.as_of(history, day)[day], first)
+            self.assertEqual(bar_versions.as_of(history, amended["seen"])[day], amended)
             for cutoff, expected in ((day, False), (None, True)):
-                rows = [v["bar"] for v in bars32.as_of(history, cutoff).values() if v["day"] <= day]
-                self.assertIs(formula26.evaluate(joint30._DEFAULT, rows, day)["matched"], expected)
-            data = history30.snapshots_db(self.db, "demo", [CODE], [day])[CODE][day]
+                rows = [v["bar"] for v in bar_versions.as_of(history, cutoff).values() if v["day"] <= day]
+                self.assertIs(formulas.evaluate(joint._DEFAULT, rows, day)["matched"], expected)
+            data = disclosures.snapshots_db(self.db, "demo", [CODE], [day])[CODE][day]
             self.assertGreater(data["stock"]["main"], 0)
             self.assertGreaterEqual(data["report"]["roe"], 5)
         self.assertEqual(self.core.db.bars(CODE), original)

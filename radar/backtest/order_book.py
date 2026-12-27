@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from radar.backtest import five_sessions as session47
+from radar.backtest import five_sessions
 from radar.base import price_rules, symbols
-from radar.market import feed_policy as sources17
+from radar.market import feed_policy
 
 MAX_AGE = 30
 UNITS = {
@@ -44,7 +44,7 @@ def snapshot(q):
         not isinstance(code, str)
         or not symbols.STOCK.fullmatch(code)
         or not isinstance(sides, dict)
-        or q.get("source") not in sources17.NAMES[:2]
+        or q.get("source") not in feed_policy.NAMES[:2]
         or any(q.get(k) for k in ("suspended", "noTrade", "adjusted", "priceConflict", "exRight"))
         or not prev
         or not last
@@ -78,11 +78,11 @@ def snapshot(q):
 
 
 def current(q, now):
-    if not isinstance(q, dict) or not q.get("depth") or session47.window(now) != "live":
+    if not isinstance(q, dict) or not q.get("depth") or five_sessions.window(now) != "live":
         return {}
     try:
         tick = datetime.fromisoformat(q["time"])
-        if session47.window(tick) != "live" or not 0 <= (now - tick).total_seconds() <= MAX_AGE:
+        if five_sessions.window(tick) != "live" or not 0 <= (now - tick).total_seconds() <= MAX_AGE:
             return {}
     except (KeyError, TypeError, ValueError):
         return {}

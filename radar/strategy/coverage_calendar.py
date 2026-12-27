@@ -7,12 +7,9 @@ from datetime import date
 from itertools import islice
 from pathlib import Path
 
-from radar.base import database as sqlite3
+from radar.base import database
 from radar.base import sessions as trading
-from radar.market import disclosures as history30
-from radar.market import flow_reports as flowfeeds28
-from radar.market import statements as statements28
-from radar.market import watchlist_quality as quality30
+from radar.market import disclosures, flow_reports, statements, watchlist_quality
 from radar.market.bar_inputs import signal_bar
 from radar.strategy.metric_catalog import BACKTEST_METRICS
 
@@ -23,17 +20,17 @@ _FIRST = "1990-01"
 _PAGE = 20
 _BATCH = 8
 _FIELDS = {
-    "stock": flowfeeds28.FIELDS["stock"],
-    "value": tuple(statements28.FIELDS["value"]),
-    "report": tuple(statements28.FIELDS["report"]),
+    "stock": flow_reports.FIELDS["stock"],
+    "value": tuple(statements.FIELDS["value"]),
+    "report": tuple(statements.FIELDS["report"]),
 }
 _KINDS = ("bars", *_FIELDS)
 _ABSENT = 255
 
 
 def options(core):
-    clock, latest = history30._clock(core.mode)
-    codes, watch, held, _ = quality30._members(core, "all")
+    clock, latest = disclosures._clock(core.mode)
+    codes, watch, held, _ = watchlist_quality._members(core, "all")
     return dict(
         demo=core.mode == "demo",
         today=clock[:10],
@@ -50,7 +47,7 @@ def options(core):
 def prepare(core, x):
     if not isinstance(x, dict):
         raise ValueError("请检查历史覆盖参数")
-    clock, latest = history30._clock(core.mode)
+    clock, latest = disclosures._clock(core.mode)
     month = x.get("month", latest[:7])
     if (
         not isinstance(month, str)
@@ -63,12 +60,12 @@ def prepare(core, x):
         raise ValueError("请选择 20、60 或 120 个交易日")
     scope, code = x.get("scope", "all"), ""
     if scope == "single":
-        code = statements28.code_of(x.get("code"))
+        code = statements.code_of(x.get("code"))
         if core.db.one("SELECT 1 FROM watch WHERE code=? AND group_name='黑名单'", (code,)):
             raise ValueError("该股票在黑名单中，请更换代码")
         codes = [code]
     else:
-        codes = quality30.pool(core, scope)
+        codes = watchlist_quality.pool(core, scope)
     return dict(
         scope=scope,
         code=code,
@@ -145,7 +142,7 @@ def _read(db, p, details, check, cancel, progress):
         for code, day, close, raw, final in rows:
             if day in details:
                 bars[code, day] = 2 if final != 1 else int(not signal_bar(code, day, close, raw))
-        snap = history30.snapshots_db(db, p["mode"], chunk, dates, cancel, window=False, as_of=as_of)
+        snap = disclosures.snapshots_db(db, p["mode"], chunk, dates, cancel, window=False, as_of=as_of)
         check()
         if db.execute("PRAGMA data_version").fetchone() != version:
             raise ValueError("统计期间行情库有更新，请稍后重新统计")
@@ -187,7 +184,7 @@ def compute(path, p, cancel=None, progress=lambda msg: None):
     details = {day: {kind: bytearray() for kind in _KINDS} for day in dates}
     if dates and p["codes"]:
         uri = Path(path).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
+        with closing(database.connect(uri, uri=True, timeout=2)) as db:
             _read(db, p, details, check, cancel, progress)
     check()
     stats = {d: _stats([group]) for d, group in details.items()}
@@ -217,7 +214,7 @@ def compute(path, p, cancel=None, progress=lambda msg: None):
 def _reason(kind, n):
     if kind == "bars":
         return {1: "日线无效", 2: "日线未确认", _ABSENT: "缺收盘日线"}[n]
-    label = quality30.KINDS[kind]
+    label = watchlist_quality.KINDS[kind]
     if n == _ABSENT:
         return f"当时无可用{label}"
     fields = [BACKTEST_METRICS[k]["label"] for i, k in enumerate(_FIELDS[kind]) if n & (1 << i)]

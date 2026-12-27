@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from radar.app import core
 from radar.backtest import historical_universe as replay
-from radar.backtest import historical_universe_engine as sim32
+from radar.backtest import historical_universe_engine
 from radar.market import demo
 
 
@@ -24,7 +24,7 @@ class Replay(unittest.TestCase):
         self.params = replay.prepare(self.core, self.form)
 
     def compute(self):
-        return sim32.compute(self.core.home / "demo.sqlite3", self.params)
+        return historical_universe_engine.compute(self.core.home / "demo.sqlite3", self.params)
 
     def keep(self, result):
         return replay.save(self.db, self.params, replay.archive(self.params, result))
@@ -92,7 +92,7 @@ class Replay(unittest.TestCase):
         c.switch("live")
         c.save_bars("600519", demo.history("600519")[-10:], source="临时数据")
         p = replay.prepare(c, dict(self.form, pool="local"))
-        result = sim32.compute(c.home / "live.sqlite3", p)
+        result = historical_universe_engine.compute(c.home / "live.sqlite3", p)
         self.assertEqual(result["summary"]["missingDays"], p["dayCount"])
         self.assertIsNone(result["summary"]["coveragePct"])
         self.assertEqual(result["run"]["signals"], 0)

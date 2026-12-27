@@ -9,22 +9,24 @@ from datetime import datetime
 from operator import attrgetter
 from typing import NamedTuple
 
-from radar.app import backtest_service as service16
-from radar.app import data_hub as service17
-from radar.app import dispatch as service27
-from radar.app import intraday_monitor as service18
-from radar.app import review_service as service20
-from radar.app import routes as routes66
-from radar.app import services, workspace_jobs
-from radar.app import strategy_workshop as service24
-from radar.app import tasks as runtime60
-from radar.backtest import screening_service as workbench15
+from radar.app import (
+    backtest_service,
+    data_hub,
+    dispatch,
+    intraday_monitor,
+    review_service,
+    routes,
+    services,
+    strategy_workshop,
+    tasks,
+    workspace_jobs,
+)
+from radar.backtest import screening_service
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.timing import confirmed, finalize_series
-from radar.research import assessment as assessment64
-from radar.strategy import strategy_alerts as alerts26
-from radar.strategy import subscriptions as watch18
+from radar.research import assessment
+from radar.strategy import strategy_alerts, subscriptions
 
 
 class Reply(NamedTuple):
@@ -60,7 +62,7 @@ def _plus(bridge, reply, clock):
 def _history(bridge, reply, clock):
     bridge.hub.receive(reply.name, reply.event, reply.data, reply.token)
     if reply.name == "history17" and reply.event == "done" and not reply.token.is_set():
-        bridge.plus.observe(alerts26.codes(bridge.core))
+        bridge.plus.observe(strategy_alerts.codes(bridge.core))
 
 
 def _bars(bridge, reply, clock):
@@ -94,7 +96,7 @@ def _bars(bridge, reply, clock):
     if not quote:
         return
     bridge.notify(core.observe(code))
-    bridge.notify(watch18.observe(core, code))
+    bridge.notify(subscriptions.observe(core, code))
     bridge.plus.observe([code])
     if (
         closing
@@ -117,7 +119,7 @@ def _quote_result(bridge, reply, clock):
         bridge.notify(bridge.core.accept(data, evaluate=event == "quotes"))
         if event == "quotes":
             bridge.check_risk()
-            bridge.notify(watch18.observe(bridge.core, [q["code"] for q in data]))
+            bridge.notify(subscriptions.observe(bridge.core, [q["code"] for q in data]))
             if name in ("refresh", "scan"):
                 bridge.send(state=bridge.snapshot())
     elif event == "listing":
@@ -164,16 +166,16 @@ def _finished(bridge, reply, clock):
         bridge.send(state=bridge.snapshot(record=record), progress="")
 
 
-RECEIVERS = routes66.build(
-    ({assessment64.JOB}, _receiver("audit64.receive")),
-    (service27.JOBS, _plus),
-    ({service24.SCREEN}, _receiver("workshop.receive_screen")),
-    ({service24.JOB}, _receiver("workshop.receive")),
-    (service20.JOBS, _receiver("desk20.receive", named=True)),
-    ({service18.JOB}, _receiver("minutes.receive")),
-    (service17.JOBS, _history),
-    ({service16.JOB}, _receiver("services.lab.receive")),
-    (workbench15.JOBS, lambda b, r, clock: b.services.multi.receive(r.name, r.event, r.data)),
+RECEIVERS = routes.build(
+    ({assessment.JOB}, _receiver("audit64.receive")),
+    (dispatch.JOBS, _plus),
+    ({strategy_workshop.SCREEN}, _receiver("workshop.receive_screen")),
+    ({strategy_workshop.JOB}, _receiver("workshop.receive")),
+    (review_service.JOBS, _receiver("desk20.receive", named=True)),
+    ({intraday_monitor.JOB}, _receiver("minutes.receive")),
+    (data_hub.JOBS, _history),
+    ({backtest_service.JOB}, _receiver("services.lab.receive")),
+    (screening_service.JOBS, lambda b, r, clock: b.services.multi.receive(r.name, r.event, r.data)),
     (services.EXTRA_JOBS, _receiver("services.receive", named=True)),
     ({"sweep"}, lambda b, r, clock: b.sweep_event(r.event, r.data)),
     ({"detail", "market", "refresh", "scan", "tick"}, _quote_result),
@@ -185,7 +187,7 @@ def receive(bridge, packet, clock):
     name, token = reply.name, reply.token
     if token is None or token is not bridge.jobs.get(name) or name not in RECEIVERS:
         return
-    if isinstance(bridge.jobs, runtime60.Jobs):
+    if isinstance(bridge.jobs, tasks.Jobs):
         bridge.jobs.received(name, reply.event)
     try:
         RECEIVERS[name](bridge, reply, clock)

@@ -6,7 +6,7 @@ from datetime import datetime
 from radar.base.quote_fields import number, quote
 from radar.base.sessions import is_session
 from radar.base.symbols import INDICES
-from radar.market import opening as opening461
+from radar.market import opening
 
 PARSE_ERRORS = (
     ValueError,
@@ -110,19 +110,19 @@ class QuotePage(dict):
         book=None,
         rounded=False,
     ):
-        if stamp.time() < opening461.OPEN:
+        if stamp.time() < opening.OPEN:
             code = symbol if symbol in INDICES else symbol[2:]
             if all(number(x) == 0 for x in (op, high, low, volume, amount)):
-                ref = opening461.reference(code, name, source, stamp, prev, bid, ask)
+                ref = opening.reference(code, name, source, stamp, prev, bid, ask)
                 if ref:
                     self._record(symbol, ref, reference=True)
                 return
             # Do not treat a feed's indicative last price as an execution.
-            if stamp.time() < opening461.MATCH:
+            if stamp.time() < opening.MATCH:
                 return
         if (
             symbol not in INDICES
-            and stamp.time() >= opening461.OPEN
+            and stamp.time() >= opening.OPEN
             and number(volume) == number(amount) == 0
             and isinstance(name, str)
             and 0 < len(name.strip()) <= 32
@@ -133,8 +133,8 @@ class QuotePage(dict):
             self._record(symbol, dict(code=symbol[2:], time=str(stamp), source=source), empty=True)
             return
         row = quote(symbol, name, price, prev, op, high, low, volume, amount, str(stamp), source)
-        if stamp.time() < opening461.OPEN:
-            ref = opening461.reference(row["code"], name, source, stamp, prev, trade=row)
+        if stamp.time() < opening.OPEN:
+            ref = opening.reference(row["code"], name, source, stamp, prev, trade=row)
             if ref:
                 self._record(symbol, ref, reference=True)
             if not row["volume"]:

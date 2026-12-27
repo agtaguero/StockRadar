@@ -16,8 +16,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from radar.app import diagnostics as safety41
-from radar.base import host as host45
+from radar.app import diagnostics
+from radar.base import host
 from radar.base import release_signature as sig
 
 RELEASES = "https://github.com/agtaguero/StockRadar/releases"
@@ -45,7 +45,7 @@ def check_stop(stop, deadline):
 
 
 def newer(version):
-    return tuple(map(int, version.split("."))) > tuple(map(int, safety41.VERSION.split(".")))
+    return tuple(map(int, version.split("."))) > tuple(map(int, diagnostics.VERSION.split(".")))
 
 
 def packages(version, windows):
@@ -175,7 +175,7 @@ def destination(home, raw, windows, index, *, create=False):
         require(
             stat.S_ISDIR(info.st_mode)
             and directory.resolve(strict=True) == directory
-            and host45.safe(directory, info, private=True),
+            and host.safe(directory, info, private=True),
             "更新目录权限不安全，请使用本机的个人资料目录",
         )
         folder = directory
@@ -185,13 +185,13 @@ def destination(home, raw, windows, index, *, create=False):
 @contextmanager
 def verified_file(path, item):
     """Keep the inspected inode open across a desktop authorization prompt."""
-    with host45.reader(path) as file:
+    with host.reader(path) as file:
         info = os.fstat(file.fileno())
         require(
             stat.S_ISREG(info.st_mode)
             and info.st_nlink == 1
             and info.st_size == item["bytes"]
-            and host45.safe(path, info, private=True, fd=file.fileno())
+            and host.safe(path, info, private=True, fd=file.fileno())
             and hashlib.file_digest(file, "sha256").hexdigest() == item["sha256"]
             and os.path.samestat(info, path.lstat()),
             "安装包已变动或不完整，请重新下载",
@@ -228,7 +228,7 @@ def atomic_write(folder, name, raw):
     with staged_file(folder) as (handle, temp):
         handle.write(raw)
         seal(handle)
-        host45.replace(temp, folder / name)
+        host.replace(temp, folder / name)
 
 
 def download(home, raw, windows, index, stop, progress):
@@ -267,6 +267,6 @@ def download(home, raw, windows, index, stop, progress):
         if stop.is_set():
             raise Cancelled
         atomic_write(folder, manifest, raw.encode("utf-8"))
-        host45.replace(temp, path)
-        host45.sync_directory(folder)
+        host.replace(temp, path)
+        host.sync_directory(folder)
     return path

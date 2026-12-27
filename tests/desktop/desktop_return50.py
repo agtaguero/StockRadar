@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from radar.app import core, web_bridge
 from radar.base import timing
-from radar.market import data_center as center17
+from radar.market import data_center
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import D, quote
@@ -16,7 +16,7 @@ def prepare(path):
     c = Core(path)
     try:
         c.db.configure(dict(auto=False, dailyBackup=False))
-        center17.write(c.db.connection, "review50", dict(enabled=False, network=False))
+        data_center.write(c.db.connection, "review50", dict(enabled=False, network=False))
         symbols = [str(n) for n in range(600001, 600086)]
         c.db.save_quotes(
             [quote(code, 10 + i / 100, t=D, name=f"示例{i:02d}") for i, code in enumerate(symbols)]

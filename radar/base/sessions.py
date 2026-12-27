@@ -3,8 +3,8 @@
 from datetime import date, timedelta
 from functools import lru_cache
 
-from radar.base import historical_closures as history25
-from radar.base import holidays as holidays66
+from radar.base import historical_closures
+from radar.base import holidays as holiday_calendar
 
 # Inclusive ranges from the SSE annual notices. Weekend make-up workdays stay closed.
 _RANGES = {
@@ -68,7 +68,7 @@ class _Calendar:
         self.closed = _holidays(self.years)
         # This inferred historical series can exclude closures, but does not
         # qualify a date as verified for trading-day notifications.
-        for text in history25.CLOSED:
+        for text in historical_closures.CLOSED:
             d = date.fromisoformat(text)
             if d.year not in self.years:
                 self.closed[d.toordinal()] = "两市指数无交易"
@@ -150,20 +150,20 @@ def describe(day: date) -> dict:
     holiday = current.closed.get(day.toordinal())
     label = "交易日" if current.session(day) else f"{holiday or '周末'}休市"
     if day.year not in current.years:
-        label += "（据两市历史指数推算）" if day.year in history25.YEARS else "（仅按周一至周五推算）"
+        label += "（据两市历史指数推算）" if day.year in historical_closures.YEARS else "（仅按周一至周五推算）"
     notice = ""
     if day.year in current.manual:
-        label += "（" + holidays66.LABEL + "）"
+        label += "（" + holiday_calendar.LABEL + "）"
         workers = (
             "已授权的独立监测与积累按录入日期运行。"
             if current.manual[day.year]
             else "独立监测与积累暂停。"
         )
-        notice = f"本年日历{holidays66.LABEL}。{workers}请继续核验交易所公告。"
+        notice = f"本年日历{holiday_calendar.LABEL}。{workers}请继续核验交易所公告。"
     elif day.year not in current.years:
         notice = "本年度日历未核验，自动监测与积累暂停。请核验后续年度。"
     elif day.month == 12 and day.year + 1 in current.manual:
-        notice = f"{day.year + 1} 年日历{holidays66.LABEL}。请继续核验交易所公告。"
+        notice = f"{day.year + 1} 年日历{holiday_calendar.LABEL}。请继续核验交易所公告。"
     elif day.month == 12 and day.year + 1 not in current.years:
         notice = f"日历已核验至 {day.year} 年。请在交易所发布安排后核验 {day.year + 1} 年。"
     return dict(

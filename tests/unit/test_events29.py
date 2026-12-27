@@ -8,13 +8,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.base.data_access import LibraryAccess
-from radar.market import cninfo as news29
-from radar.market import event_review as events29
+from radar.market import cninfo, event_review
 
 
 class Analysis(unittest.TestCase):
     def analyze(self, title, body=""):
-        return events29.analyze(dict(title=title, body=body, kind="新闻"))
+        return event_review.analyze(dict(title=title, body=body, kind="新闻"))
 
     def test_traceable_mixed_evidence_and_extract(self):
         body = "董事会保证信息披露真实、准确。公司已中标新项目。股东计划减持。交付条款尚待签订。"
@@ -93,13 +92,13 @@ class Analysis(unittest.TestCase):
             {"code": "12345x"},
         ):
             with self.assertRaises(ValueError):
-                events29.analyze({"title": "报告", **args})
+                event_review.analyze({"title": "报告", **args})
         r = self.analyze("业绩预告", "甲" * 27000 + "净利润预计增长30%。")
         self.assertIn("净利润预计增长30%", r["summary"][0])
         self.assertLess(len(r["summary"][0]), 150)
 
     def test_prompt_constraints(self):
-        s = events29.instructions()
+        s = event_review.instructions()
         for key in ("指令", "原文短句", "新数字", "不能核验", "纯文本", "推断", "仅有标题"):
             self.assertIn(key, s)
 
@@ -110,9 +109,9 @@ class Storage(unittest.TestCase):
         self.addCleanup(db.close)
         self.db = db
         self.core = SimpleNamespace(db=LibraryAccess(db), mode="demo")
-        events29.setup(db)
+        event_review.setup(db)
         self.b = SimpleNamespace(core=self.core, jobs={}, hub=Mock(), send=Mock())
-        self.desk = events29.Desk(self.b)
+        self.desk = event_review.Desk(self.b)
 
     def test_pagination_reopen_delete(self):
         req = self.desk.request
@@ -121,7 +120,7 @@ class Storage(unittest.TestCase):
                 "eventSave29",
                 dict(title=f"样本 {n}", sample=True, body="股东减持", analysis="不存储模型输出"),
             )
-        events29.setup(self.db)
+        event_review.setup(self.db)
         self.assertEqual(len(req("events29", {})["rows"]), 12)
         self.assertEqual(req("events29", {"page": 2})["rows"][0]["title"], "样本 0")
         restored = req("eventOpen29", saved)
@@ -136,7 +135,7 @@ class Storage(unittest.TestCase):
 
     def test_demo_live_and_cancellation(self):
         request = self.desk.request
-        job = events29.JOB
+        job = event_review.JOB
         with self.assertRaises(ValueError):
             request(job, dict(code="000001"))
         self.core.mode = "live"
@@ -168,10 +167,10 @@ class CNInfo(unittest.TestCase):
             announcementTitle="发行公告",
         )
         self.catalog = {"stockList": [dict(code="000001", category="A股", orgId="gssz0000001")]}
-        self.mock = patch.object(news29, "_directory", {})
+        self.mock = patch.object(cninfo, "_directory", {})
         self.mock.start()
         self.addCleanup(self.mock.stop)
-        self.expiry = patch.object(news29, "_expires", 0)
+        self.expiry = patch.object(cninfo, "_expires", 0)
         self.expiry.start()
         self.addCleanup(self.expiry.stop)
 
@@ -183,9 +182,9 @@ class CNInfo(unittest.TestCase):
             dict(self.entry, announcementId="bad"),
         ]
         with patch.object(
-            news29, "_load", side_effect=[self.catalog, {"announcements": entries}]
+            cninfo, "_load", side_effect=[self.catalog, {"announcements": entries}]
         ) as load:
-            r = news29.lookup("000001", Event())
+            r = cninfo.lookup("000001", Event())
         self.assertEqual(len(r["rows"]), 1)
         item = r["rows"][0]
         self.assertEqual(item["date"], "2026-11-18")
@@ -193,23 +192,23 @@ class CNInfo(unittest.TestCase):
         self.assertEqual(item["body"], "")
         self.assertEqual(load.call_args.args[1]["stock"], "000001,gssz0000001")
         with self.assertRaises(ValueError):
-            news29._parse([dict(self.entry, orgId="different")], "000001", "gssz0000001")
+            cninfo._parse([dict(self.entry, orgId="different")], "000001", "gssz0000001")
 
     def test_no_request_after_cancel_or_invalid_code(self):
         e = Event()
-        with patch.object(news29, "_load") as load:
+        with patch.object(cninfo, "_load") as load:
             with self.assertRaises(ValueError):
-                news29.lookup("000001&other=foo", e)
+                cninfo.lookup("000001&other=foo", e)
             e.set()
-            self.assertEqual(news29.lookup("000001", e), {})
+            self.assertEqual(cninfo.lookup("000001", e), {})
             load.assert_not_called()
 
     def test_transport_sanitized_errors(self):
-        with patch.object(news29, "build_opener") as opener:
+        with patch.object(cninfo, "build_opener") as opener:
             opener.return_value.open.side_effect = OSError("private error")
             with self.assertRaises(RuntimeError) as err:
-                news29._load("data/szse_stock.json")
+                cninfo._load("data/szse_stock.json")
         self.assertNotIn("private", str(err.exception))
         self.assertIsNone(
-            news29._NoRedirect().redirect_request(None, None, 302, None, None, "http://invalid/")
+            cninfo._NoRedirect().redirect_request(None, None, 302, None, None, "http://invalid/")
         )

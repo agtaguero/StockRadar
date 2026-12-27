@@ -8,13 +8,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.app import core
-from radar.backtest import daily_account as paper16
+from radar.backtest import daily_account
 from radar.base import timing
 from radar.base.data_access import ReadAccess
-from radar.market import capital_flows as funds28
-from radar.market import fundamentals as finance28
-from radar.portfolio import journal as diary20
-from radar.research import reports as reports29
+from radar.market import capital_flows, fundamentals
+from radar.portfolio import journal
+from radar.research import reports
 
 CODES = ["600519", "000001"]
 DAYS = ("2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18")
@@ -35,7 +34,7 @@ class Reports(unittest.TestCase):
         self.addCleanup(clock.stop)
 
     def build(self, kind, **kwargs):
-        result = reports29.build(self.core, dict(kind=kind, **kwargs))
+        result = reports.build(self.core, dict(kind=kind, **kwargs))
         json.dumps(result, allow_nan=False)
         self.assertEqual(result["kind"], kind)
         self.assertTrue(result["sections"])
@@ -50,7 +49,7 @@ class Reports(unittest.TestCase):
 
     def live(self):
         self.core.switch("live")
-        for mod in (finance28, funds28):
+        for mod in (fundamentals, capital_flows):
             mod.setup(self.core.db.connection)
 
     def test_demo_worker_read_only_and_comparison(self):
@@ -60,7 +59,7 @@ class Reports(unittest.TestCase):
             db.row_factory = sqlite3.Row
             worker = SimpleNamespace(mode="demo", db=ReadAccess(db), q=self.core.q)
             for kind in ("before", "after", "risk", "stock", "diary", "compare"):
-                report = reports29.build(worker, dict(kind=kind, code=CODES[0], codes=CODES))
+                report = reports.build(worker, dict(kind=kind, code=CODES[0], codes=CODES))
                 self.assertIn("演示", report["subtitle"])
                 self.assertTrue(0 < len(report["facts"]) <= 80)
                 self.assertEqual(db.total_changes, 0)
@@ -102,7 +101,7 @@ class Reports(unittest.TestCase):
             "股东公告日": DAYS[1],
             "股东人数": "700户",
         }
-        with patch.object(finance28, "evidence", return_value=late):
+        with patch.object(fundamentals, "evidence", return_value=late):
             data = self.build("compare", codes=CODES)
         self.assertNotIn("9999", str(data))
         self.assertIn("700户", str(data))
@@ -139,7 +138,7 @@ class Reports(unittest.TestCase):
                 sellFees=6,
                 deviation=dev,
             )
-            diary20.request(self.core, "saveDiary20", dict(entry=entry))
+            journal.request(self.core, "saveDiary20", dict(entry=entry))
         data = self.build("diary")
         self.assertNotIn(private, str(data))
         self.assertIn("-22.00 元", str(data))
@@ -154,7 +153,7 @@ class Reports(unittest.TestCase):
         db = self.core.db.connection
 
         def paper(op, **x):
-            return paper16.request(db, "demo", op, x, today=DAYS[2])
+            return daily_account.request(db, "demo", op, x, today=DAYS[2])
 
         self.core.save_bars(CODES[1], [candle(d, p) for d, p in zip(DAYS, (10, 10.1, 10.2))])
         paper("openPaper16", name="私有账户", start=DAYS[0], capital=100000)
@@ -163,7 +162,7 @@ class Reports(unittest.TestCase):
         self.assertFalse(self.build("diary")["day"])
         paper("orderPaper16", account=1, code=CODES[1], qty=100, side="sell")
         sale = paper("stepPaper16", account=1, days=1)
-        diary20.request(
+        journal.request(
             self.core,
             "saveDiary20",
             dict(account=1, entry=dict(id=2, note="私有笔记", deviation="过早卖出")),

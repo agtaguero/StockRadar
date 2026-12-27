@@ -6,12 +6,7 @@ from copy import deepcopy
 from threading import Event
 from unittest.mock import patch
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import market_inputs as scout50
-from radar.ai import providers as model29
-from radar.ai import report as report50
+from radar.ai import cloud_engine, decision_inputs, decision_protocol, market_inputs, providers, report
 from radar.market.snapshots import dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 
@@ -19,9 +14,9 @@ from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 class Assertions(unittest.TestCase):
     def setUp(self):
         self.t = at()
-        self.s = paper50.new({}, {}, self.t)
+        self.s = cloud_engine.new({}, {}, self.t)
         self.stock = quote(self.t, price=10.25, amount=123_450_000, turnoverPct=3.15)
-        self.data = pilot50.decision_message(
+        self.data = decision_inputs.decision_message(
             self.s, {FIRST: self.stock, LAST: quote(self.t, LAST, 10.42)}, self.t, {}
         )
         self.o = decision()["orders"][0]
@@ -161,8 +156,8 @@ class Assertions(unittest.TestCase):
             return dump(bad)
 
         auth = unittest.mock.Mock(provider="openai", model="gpt-4o-mini")
-        with patch.object(model29, "generate", side_effect=answer) as generate:
-            reply = scout50.generate(auth, "decide", self.data, Event())
+        with patch.object(providers, "generate", side_effect=answer) as generate:
+            reply = market_inputs.generate(auth, "decide", self.data, Event())
         self.assertEqual(generate.call_count, 1)
         self.assertEqual(reply.size, len(dump(bad)))
         self.assertIsNone(reply.answer)
@@ -172,12 +167,12 @@ class Assertions(unittest.TestCase):
 
     def test_initial_scans_compare_the_same_batch_only_without_sorting_or_rounding_quotes(self):
         rows = [
-            pilot50.fact(quote(self.t, code=f"{i + 1:06d}", price=p))
+            decision_inputs.fact(quote(self.t, code=f"{i + 1:06d}", price=p))
             for i, p in enumerate([10.25, 10, 10.25, 10.3, 9.8, 10.9, 10.1, 10.2, 10.6])
         ]
-        parts = pilot50.chunks(rows, 5)
+        parts = decision_inputs.chunks(rows, 5)
         index, part = next((i, g) for i, g in enumerate(parts) if FIRST in [p[0] for p in g])
-        message = pilot50.scout_message(
+        message = decision_inputs.scout_message(
             dict(day=str(self.t.date()), index=index, parts=len(parts)), part
         )
         original = deepcopy(message)
@@ -199,7 +194,7 @@ class Assertions(unittest.TestCase):
         self.assertEqual(pct["comparison"]["count"], len(part) - 1)
         self.assertEqual(pct["comparison"]["below"], sum(x[4] < 2.5 for x in part))
         self.assertEqual(pct["comparison"]["group"], "初选同批")
-        self.assertIn("初选同批另", report50._proof(pick))
+        self.assertIn("初选同批另", report._proof(pick))
 
     def test_match_reporting_period_not_latest_aggregate_or_only_observed_values(self):
         current = "2026-09-30"
@@ -230,4 +225,4 @@ class Assertions(unittest.TestCase):
         data[2]["roe"] = None
         data[3]["roe"] = False
         self.assertNotIn("comparison", self.parse("ROE数据可查", ("roe", "pct"))["evidence"][0])
-        self.assertEqual(report50._proof({"evidence": [dict(label="旧版", value=0)]}), "旧版 0")
+        self.assertEqual(report._proof({"evidence": [dict(label="旧版", value=0)]}), "旧版 0")

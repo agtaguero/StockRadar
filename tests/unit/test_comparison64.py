@@ -2,9 +2,7 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar.research import benchmark_comparison as comparison64
-from radar.research import price_tape as tape64
-from radar.research import replay as replay64
+from radar.research import benchmark_comparison, price_tape, replay
 from tests.unit.test_replay64 import CODE, COSTS, bar, dates
 
 PEER = "600001"
@@ -12,13 +10,13 @@ ZERO = dict.fromkeys(COSTS, 0)
 
 
 def one_day():
-    book = tape64.Book(dates(4))
+    book = price_tape.Book(dates(4))
     book.basis = "published"
-    book.publications[0] = replay64.Signal([CODE, PEER], dict(short=[CODE], swing=[], long=[]), 0, {}, 2)
+    book.publications[0] = replay.Signal([CODE, PEER], dict(short=[CODE], swing=[], long=[]), 0, {}, 2)
     for c, prices in (
         (CODE, [10, 10, 10.5, 10.8]),
         (PEER, [10, 11, 11, 11]),
-        (tape64.INDEX, [10, 10.2, 10.5, 9]),
+        (price_tape.INDEX, [10, 10.2, 10.5, 9]),
     ):
         line = book.add(c)
         for i, p in enumerate(prices):
@@ -28,13 +26,13 @@ def one_day():
 
 
 def audit(book, costs=COSTS):
-    return list(comparison64.compare(book, costs, Event(), lambda text: None))
+    return list(benchmark_comparison.compare(book, costs, Event(), lambda text: None))
 
 
 class Groups(TestCase):
     def test_each_peer_and_the_index_have_the_same_planned_opens(self):
         book = one_day()
-        with patch.object(replay64, "outcomes", wraps=replay64.outcomes) as matched:
+        with patch.object(replay, "outcomes", wraps=replay.outcomes) as matched:
             rows = audit(book)
         self.assertEqual(matched.call_count, 2)
         self.assertEqual(
@@ -59,10 +57,10 @@ class Groups(TestCase):
         self.assertAlmostEqual(free["peer"], 2.5)
 
     def test_bad_index_ex_right_or_incomplete_basket_is_never_imputed(self):
-        for bad, expected in ((tape64.INDEX, "benchmark"), (CODE, "picks"), (PEER, "peers")):
+        for bad, expected in ((price_tape.INDEX, "benchmark"), (CODE, "picks"), (PEER, "peers")):
             book = one_day()
             line = book.add(bad)
-            line.state[1] = tape64.MISSING
+            line.state[1] = price_tape.MISSING
             line.prepare()
             result = audit(book)[0]
             self.assertEqual(result["status"], expected)
@@ -95,4 +93,4 @@ class Groups(TestCase):
             if preset:
                 stop.set()
             with self.assertRaises(InterruptedError):
-                list(comparison64.compare(one_day(), ZERO, stop, lambda v: stop.set()))
+                list(benchmark_comparison.compare(one_day(), ZERO, stop, lambda v: stop.set()))

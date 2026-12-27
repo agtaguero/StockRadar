@@ -6,17 +6,13 @@ Nothing here populates a cloud history or grants authority to the scheduling des
 
 from datetime import datetime, timedelta
 
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import equity_curve as trace50
-from radar.backtest import five_sessions as session47
-from radar.market import demo
-from radar.market import snapshots as market50
+from radar.ai import cloud_engine, decision_inputs, decision_protocol, equity_curve
+from radar.backtest import five_sessions
+from radar.market import demo, snapshots
 
 # Valid lot sizes for the exercise. These internal identifiers never reach the UI.
 A, B = "600001", "000002"
-_LABELS = {A: "教学甲", B: "教学乙", market50.INDEX: "示例指数"}
+_LABELS = {A: "教学甲", B: "教学乙", snapshots.INDEX: "示例指数"}
 _INITIAL = (1000, 2000, 400000)
 # Integer cents at 09:58, the following observation, and the close, respectively.
 _PATH = (
@@ -49,7 +45,7 @@ def _steps(start, points, start_prices):
 
 
 def _sample(s, t, ticks, prev, prices):
-    phase = session47.window(t)
+    phase = five_sessions.window(t)
     for (code, name), previous, value in zip(_LABELS.items(), prev, prices):
         q = ticks.setdefault(
             code,
@@ -67,16 +63,16 @@ def _sample(s, t, ticks, prev, prices):
         )
         price = value / 100
         q.update(
-            time=market50.stamp(t),
+            time=snapshots.stamp(t),
             price=price,
             high=max(q["high"], price),
             low=min(q["low"], price),
             amount=q["amount"] + value * 1000,
             volume=q["volume"] + 100000,
         )
-        if not phase or session47._check(q, t, True, phase):
+        if not phase or five_sessions._check(q, t, True, phase):
             raise ValueError("无法核对教学样本")
-    paper50._account_tick(s, t, phase, ticks.copy(), {}, None, (), ())
+    cloud_engine._account_tick(s, t, phase, ticks.copy(), {}, None, (), ())
 
 
 def _choice(s, t, samples, case):
@@ -93,11 +89,11 @@ def _choice(s, t, samples, case):
                 basis=["price", "pct"] + (["pnlPct"] if side == "sell" else []),
             )
         )
-    packet = pilot50.decision_message(s, samples, t, {})
+    packet = decision_inputs.decision_message(s, samples, t, {})
     raw = dict(orders=orders, next=60, view=view, risk=risk)
-    answer = decision_protocol.parse(market50.dump(raw), "decide", packet)
+    answer = decision_protocol.parse(snapshots.dump(raw), "decide", packet)
     s["serial"] += 1
-    paper50.accept(
+    cloud_engine.accept(
         s,
         answer,
         packet,
@@ -107,7 +103,7 @@ def _choice(s, t, samples, case):
     return dict(
         view=view,
         risk=risk,
-        time=market50.stamp(t),
+        time=snapshots.stamp(t),
         name=_LABELS.get(code, ""),
         info=[dict(name=r["name"], price=r["price"], pct=r["pct"]) for r in packet["rows"]],
         evidence=answer["orders"][0]["evidence"] if orders else [],
@@ -116,7 +112,7 @@ def _choice(s, t, samples, case):
 
 
 def _build():
-    s = paper50.new({}, {}, datetime(2026, 3, 9, 9, 30))
+    s = cloud_engine.new({}, {}, datetime(2026, 3, 9, 9, 30))
     prices = _INITIAL
     days = []
     for day, points, case in zip(s["dates"], _PATH, _CASES, strict=True):
@@ -127,7 +123,7 @@ def _build():
             _sample(s, t, ticks, prices, values)
             if t == decision_time:
                 choice = _choice(s, t, ticks, case)
-        paper50.roll(s, t, confirmed=True)
+        cloud_engine.roll(s, t, confirmed=True)
         d = s["daily"][-1]
         rows = d["impact"]["rows"]
         if d["impact"]["net"] is None or bool(rows) != bool(case[0]):
@@ -154,7 +150,7 @@ def practice():
 
 def show():
     s, days = _build()
-    trace = trace50.view(s)
+    trace = equity_curve.view(s)
     for group in trace["links"].values():
         for trade in group:
             trade["code"] = "示例"
@@ -164,6 +160,6 @@ def show():
         dates=s["dates"],
         index=s["index"],
         daily=days,
-        result=paper50.summary(s),
+        result=cloud_engine.summary(s),
         trace=trace,
     )

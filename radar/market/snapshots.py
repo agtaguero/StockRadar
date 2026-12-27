@@ -9,13 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 
-from radar.base import name_initials as initials50
-from radar.base import price_rules, symbols, timing
+from radar.base import name_initials, price_rules, symbols, timing
 from radar.base import sessions as trading
-from radar.market import feed_policy as sources17
-from radar.market import listings as listings50
+from radar.market import feed_policy, listings, volume_units
 from radar.market import quotes as feeds
-from radar.market import volume_units as volume50
 
 INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
@@ -124,7 +121,7 @@ def valid(q):
 
 
 def current(q, t):
-    if not valid(q) or q.get("source") not in sources17.NAMES or q.get("adjusted"):
+    if not valid(q) or q.get("source") not in feed_policy.NAMES or q.get("adjusted"):
         return False
     try:
         tick = datetime.fromisoformat(q["time"])
@@ -184,15 +181,15 @@ def discover(previous, local, token, progress, *, force=False, for_close=False):
     progress("正在核对上交所与深交所上市名录")
     try:
         result = (
-            listings50.public(today, token, for_close=True)
+            listings.public(today, token, for_close=True)
             if for_close
-            else listings50.public(today, token)
+            else listings.public(today, token)
         )
         check(token)
         if len(result["names"]) >= MIN_LIST:
             progress(f"已核实沪深名录 · {len(result['names']):,} 只")
             return result
-    except listings50.Unavailable:
+    except listings.Unavailable:
         check(token)
     progress("交易所名录暂不完整，正在核对新浪全 A 清单")
     names = {}
@@ -236,7 +233,7 @@ def no_trade(record, code, t):
     if (
         not isinstance(record, dict)
         or record.get("code") != code
-        or record.get("source") not in sources17.NAMES
+        or record.get("source") not in feed_policy.NAMES
         or not stock(code)
     ):
         return None
@@ -516,7 +513,7 @@ def normal(v):
 
 @lru_cache(maxsize=12000)
 def initials(name):
-    return initials50.letters(name).upper()
+    return name_initials.letters(name).upper()
 
 
 def index(directory, quotes):
@@ -534,7 +531,7 @@ def entry(name, q, initial=None, *, profile=None):
         alias = normal(profile.get("name")).replace(" ", "")
         label = "\n".join((label, alias, normal(profile.get("full"))))
     # Unit checks depend only on this snapshot. Run them in the indexing worker, not on every keystroke.
-    wrong_unit = change is not None and volume50.unit_conflict(q)
+    wrong_unit = change is not None and volume_units.unit_conflict(q)
     # Directory workers build complete indexes. An explicit empty local hint defers
     # pronunciation until a search can actually use it.
     if initial is None:
@@ -621,7 +618,7 @@ def page(indexed, x, t, *, latest, demo=False):
         if not valid(q):
             q = {}
         original = indexed[c][3] or {}
-        units = not demo and q and (indexed[c][5] if q is original else volume50.unit_conflict(q))
+        units = not demo and q and (indexed[c][5] if q is original else volume_units.unit_conflict(q))
         out.append(
             dict(
                 {k: q[k] for k in LIVE_FIELDS if k in q},

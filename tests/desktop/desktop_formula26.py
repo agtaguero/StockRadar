@@ -7,8 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
+from radar.strategy import formulas, rules
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -180,7 +179,7 @@ if __name__ == "__main__":
         win.resize(int(os.getenv("SR_TEST_WIDTH", "1440")), int(os.getenv("SR_TEST_HEIGHT", "960")))
         core = win.bridge.core
         original = core.db.bars("600519")
-        rules21.request(core, "saveRule21", {"rule": rules21.TEMPLATES[1]})
+        rules.request(core, "saveRule21", {"rule": rules.TEMPLATES[1]})
         win.show()
         page = win.view.page()
         results = []
@@ -209,10 +208,10 @@ if __name__ == "__main__":
         reopened = Core(folder)
         try:
             assert original == reopened.db.bars("600519")
-            strategy = formula26.saved(reopened.db.connection)[0]
+            strategy = formulas.saved(reopened.db.connection)[0]
             assert strategy.pop("id") > 0 and strategy["name"] == "我的策略"
-            assert formula26.import_json((Path(exports) / "strategy.json").read_bytes()) == strategy
-            assert len(rules21.request(reopened, "rules21", {})["rules"]) == 1
+            assert formulas.import_json((Path(exports) / "strategy.json").read_bytes()) == strategy
+            assert len(rules.request(reopened, "rules21", {})["rules"]) == 1
         finally:
             reopened.db.close()
         feed.assert_not_called()

@@ -3,8 +3,7 @@
 import json
 
 from radar.strategy import classic as strategy
-from radar.strategy import classic_archive as archive
-from radar.strategy import forward_records
+from radar.strategy import classic_archive, forward_records
 
 
 def publish(core, summary, codes, *, universe, blocked, clock):
@@ -32,7 +31,7 @@ def publish(core, summary, codes, *, universe, blocked, clock):
     )
     con = core.db.connection
     try:
-        archive.freeze(
+        classic_archive.freeze(
             con,
             report,
             dict(summary, config=config),
@@ -50,7 +49,7 @@ def publish(core, summary, codes, *, universe, blocked, clock):
                     minScore=config["minScore"],
                     growth=config["growth"],
                     tech=config["tech"],
-                    version=archive.STRATEGY_VERSION,
+                    version=classic_archive.STRATEGY_VERSION,
                     blocked=sorted(blocked or []),
                 ),
                 core.mode,

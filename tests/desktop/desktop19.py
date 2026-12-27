@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.portfolio import plans as plan19
+from radar.portfolio import plans
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -204,11 +204,11 @@ if __name__ == "__main__":
         assert results == ["OK"], results
         restored = Core(folder)
         try:
-            manual = plan19.request(restored, "plan19", {"account": 0})
+            manual = plans.request(restored, "plan19", {"account": 0})
             paper_id = manual["accounts"][1]["id"]
             assert len(manual["plans"]) == 1 and manual["plans"][0]["days"] == 8
             assert manual["settings"]["riskPct"] == 0.5
-            assert not plan19.request(restored, "plan19", {"account": paper_id})["plans"]
+            assert not plans.request(restored, "plan19", {"account": paper_id})["plans"]
             assert not restored.db.connection.execute("SELECT 1 FROM paper16_orders").fetchone()
         finally:
             restored.db.close()

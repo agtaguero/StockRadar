@@ -14,11 +14,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar.ai import audit as audit50
-from radar.ai import chatgpt_responses as responses662
-from radar.ai import chatgpt_session as subscription662
-from radar.ai import decision_protocol
-from radar.market import snapshots as market50
+from radar.ai import audit, chatgpt_responses, chatgpt_session, decision_protocol
+from radar.market import snapshots
 from tests.support.planfixture662 import ACCESS, CLIENT, MODEL, REFRESH, connected, stream, tokens
 from tools.soak_transport50 import HOST, Stub, Wired
 
@@ -36,14 +33,14 @@ class SubscriptionStub(Stub):
             fields = parse_qs(self.rfile.read(length).decode())
             assert fields == dict(
                 client_id=[CLIENT],
-                resource=[responses662.RESOURCE],
+                resource=[chatgpt_responses.RESOURCE],
                 grant_type=["refresh_token"],
                 refresh_token=[trial.refresh],
             )
             trial.rotations += 1
             trial.access = ACCESS + str(trial.rotations)
             trial.refresh = REFRESH + str(trial.rotations)
-            body = market50.dump(tokens(access_token=trial.access, refresh_token=trial.refresh)).encode()
+            body = snapshots.dump(tokens(access_token=trial.access, refresh_token=trial.refresh)).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -95,12 +92,12 @@ class Subscription(Wired):
         destination = urlsplit(self.url)
         local = {
             k: f"https://{HOST}:{destination.port}" + urlsplit(v).path
-            for k, v in responses662._ROUTES.items()
+            for k, v in chatgpt_responses._ROUTES.items()
         }
-        stack.enter_context(patch.dict(responses662._ROUTES, local))
+        stack.enter_context(patch.dict(chatgpt_responses._ROUTES, local))
         stack.enter_context(
             patch.object(
-                subscription662, "time", SimpleNamespace(monotonic=self.elapsed, time=time.time)
+                chatgpt_session, "time", SimpleNamespace(monotonic=self.elapsed, time=time.time)
             )
         )
 
@@ -125,7 +122,7 @@ class Subscription(Wired):
 
     def check(self):
         if self.now() >= self.end:
-            s = audit50.read(self.desk.db)
+            s = audit.read(self.desk.db)
             assert s["model"]["provider"] == "chatgpt"
             assert s["config"]["capital"] == 100000
             assert self.rotations >= self.days

@@ -16,11 +16,11 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from radar.app import diagnostics as safety41
+from radar.app import diagnostics
 from radar.base import release_signature as sig
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = safety41.VERSION
+VERSION = diagnostics.VERSION
 PUBLIC = "StockRadar-release.pem"
 MANIFEST = f"StockRadar-{VERSION}.json"
 
@@ -122,7 +122,7 @@ def sign(folder, path):
     files = metadata(folder, VERSION)
     deb, portable, src, guide = sig.filenames(VERSION)
     revision = check_source(folder / src)
-    info = safety41.local(folder / deb)
+    info = diagnostics.local(folder / deb)
     require(info["version"] == VERSION and info["verified"], "DEB 版本或构建摘要不一致")
     table = folder / "SHA256SUMS"
     require(
@@ -173,7 +173,7 @@ def verify(folder):
     sig.detached(folder / "SHA256SUMS")
     deb = folder / sig.filenames(VERSION)[0]
     sig.detached(deb)
-    result = safety41.local(deb)
+    result = diagnostics.local(deb)
     require(result["signed"] and result["commit"] == manifest["commit"], "客户端验证失败")
     print("Ed25519 OK", VERSION, manifest["commit"], sig.fingerprint())
 

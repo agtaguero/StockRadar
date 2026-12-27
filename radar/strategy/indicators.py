@@ -2,11 +2,11 @@
 
 from math import fsum, isfinite, sqrt
 
-from radar.strategy import rules as rules21
+from radar.strategy import rules
 
-_metric = rules21._metric
+_metric = rules._metric
 METRICS = [
-    *rules21.METRICS,
+    *rules.METRICS,
     _metric(
         "rsi",
         "RSI 相对强弱",
@@ -106,8 +106,8 @@ RECURSIVE = {
 
 def required(key, n):
     """第一个有效数值至少需要的根数。"""
-    if key in rules21._METRICS:
-        return rules21._required({"metric": key, "days": n})
+    if key in rules._METRICS:
+        return rules._required({"metric": key, "days": n})
     if key in ("macdGold", "macdDeath"):
         return 35
     if key == "maBull":
@@ -124,8 +124,8 @@ def _typical(bar):
 
 
 def _rolling(key, n, window):
-    if key in rules21._METRICS:
-        return rules21._actual(key, n, window)
+    if key in rules._METRICS:
+        return rules._actual(key, n, window)
     close = window[-1]["close"]
     if key == "priceCross":
         # 比较两次收盘与各自的均线。固定小数精度以免在相等边界产生伪信号。

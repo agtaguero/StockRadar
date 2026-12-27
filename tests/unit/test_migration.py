@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.base import database as sql41
+from radar.base import database
 from radar.market.store import Store
 
 LEGACY_SCHEMA = """
@@ -113,7 +113,7 @@ class MigrationTests(unittest.TestCase):
     def test_failed_migration_leaves_legacy_schema_and_rows_intact_for_retry(self):
         before = sqlite3.connect(self.path)
         self.addCleanup(before.close)
-        connect = sql41.connect
+        connect = database.connect
 
         def interrupt(path, *args, **kwargs):
             # A persistent trigger would make the safety copy ineligible for restore.
@@ -127,7 +127,7 @@ class MigrationTests(unittest.TestCase):
 
         original = list(before.iterdump())
         with (
-            patch.object(sql41, "connect", interrupt),
+            patch.object(database, "connect", interrupt),
             self.assertRaisesRegex(sqlite3.IntegrityError, "test migration failure"),
         ):
             Store(self.path)

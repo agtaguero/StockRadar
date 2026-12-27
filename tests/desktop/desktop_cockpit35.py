@@ -1,12 +1,12 @@
 from radar.app import core
-from radar.portfolio import workspace as cockpit35
+from radar.portfolio import workspace
 from tests.support.desktop_kit import run
 
 
 def saved_home(folder):
     c = core.Core(folder)
     try:
-        cockpit35.save(
+        workspace.save(
             c.db.connection, {"guide41": True, "home": "cockpit35", "pins": ["cockpit35", "star"]}
         )
     finally:

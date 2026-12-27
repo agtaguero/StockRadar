@@ -7,8 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.app import data_hub as service17
-from radar.app import services
+from radar.app import data_hub, services
 
 
 class Stop(unittest.TestCase):
@@ -48,7 +47,7 @@ class Stop(unittest.TestCase):
             report("progress", "stale")
             return "old"
 
-        hub = service17.Hub.__new__(service17.Hub)
+        hub = data_hub.Hub.__new__(data_hub.Hub)
         hub.b = self.bridge
         hub.run("history17", worker)
         self.jobs["history17"].set()

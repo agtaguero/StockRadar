@@ -12,7 +12,7 @@ from radar.app import core
 from radar.portfolio import account as a
 from radar.portfolio import broker_statements as f
 from radar.portfolio import cash_ledger as l
-from radar.portfolio import plans as plan19
+from radar.portfolio import plans
 
 C = "600036"
 T = datetime(2026, 12, 11, 16)
@@ -221,7 +221,7 @@ class Posting(unittest.TestCase):
 
     def test_strict_before_and_no_backward_link(self):
         self.c.switch("live")
-        plan = plan19.request(self.c, "draft19", dict(code=C, strategy="自定义"))["plan"]
+        plan = plans.request(self.c, "draft19", dict(code=C, strategy="自定义"))["plan"]
         plan.update(
             entry=10,
             zoneLow=9.9,
@@ -233,7 +233,7 @@ class Posting(unittest.TestCase):
             risks="观察",
         )
         with patch("radar.base.timing.now", return_value=datetime(2026, 12, 7, 9)):
-            plan19.request(self.c, "savePlan19", dict(plan=plan))
+            plans.request(self.c, "savePlan19", dict(plan=plan))
             p = a.summary(self.c)["plans"][0]
             with self.assertRaises(ValueError):
                 a.seal(self.c, dict(id=p["id"], digest="old"))
@@ -243,7 +243,7 @@ class Posting(unittest.TestCase):
         self.assertIsNone(a._link(row("buy"), records))
         self.assertIsNone(a._link(row("buy", time="09:00"), records))
         self.assertEqual(a._link(row("buy", time="09:01"), records)["entry"], 10)
-        plan19.request(self.c, "deletePlan19", dict(id=p["id"]))
+        plans.request(self.c, "deletePlan19", dict(id=p["id"]))
         self.assertEqual(a._link(row("buy", E), a.locks(db))["entry"], 10)
 
     def test_unknown_fee_duplicate_and_stale_preview(self):

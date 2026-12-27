@@ -123,11 +123,11 @@ if __name__ == "__main__":
             rows = list(csv.reader(file))
         assert len(rows) == 79, len(rows)
         from radar.app.core import Core
-        from radar.backtest import event_study as study22
+        from radar.backtest import event_study
 
         c = Core(folder)
         try:
-            assert study22.report(c.db.connection, 1)["info"]["signalCount"] == 78
+            assert event_study.report(c.db.connection, 1)["info"]["signalCount"] == 78
         finally:
             c.db.close()
         print("desktop_study22 OK")

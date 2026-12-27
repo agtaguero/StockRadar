@@ -6,19 +6,11 @@ import re
 import unicodedata
 from datetime import datetime
 
-from radar.ai import capabilities as modelprofile50
-from radar.ai import decision_protocol
-from radar.ai import order_feedback as feedback50
-from radar.ai import position_evidence as thesis50
-from radar.backtest import five_sessions as session47
-from radar.backtest import lots as lots50
-from radar.backtest import order_book as depth50
+from radar.ai import capabilities, decision_protocol, order_feedback, position_evidence
+from radar.backtest import five_sessions, lots, order_book
 from radar.base import price_rules, timing
-from radar.market import execution as execution16
-from radar.market import industry_groups as sector50
-from radar.market import inputs as research50
+from radar.market import execution, industry_groups, inputs, volume_units
 from radar.market import snapshots as market
-from radar.market import volume_units as volume50
 from radar.market.snapshots import dump
 from radar.research.screen_inputs import (
     BATCH_SIZE,
@@ -83,7 +75,7 @@ PEERS = ("pePeerCount", "pePeerMedian", "pePercentile", "pbPeerCount", "pbPeerMe
 EXTRA = (
     *SERIES,
     *PEERS,
-    *research50.DISCLOSURE_UNITS,
+    *inputs.DISCLOSURE_UNITS,
     "flowWan",
     "roe",
     "profitGrowth",
@@ -111,7 +103,7 @@ def configuration(raw):
 def session_end(t):
     if t.hour < 12:
         return t.replace(hour=11, minute=30, second=0, microsecond=0)
-    return datetime.combine(t.date(), session47.CUTOFF)
+    return datetime.combine(t.date(), five_sessions.CUTOFF)
 
 
 def remaining(t):
@@ -138,7 +130,7 @@ def cost_hint(config, listed):
         minSeconds=batches * gap(config),
         estimate=max(listed, market.MIN_LIST) * 106,
         chars=65536,
-        outputTokens=modelprofile50.output_limit(config.get("outputLimit", 2048)),
+        outputTokens=capabilities.output_limit(config.get("outputLimit", 2048)),
         tokenLimit=config["tokenLimit"],
     )
 
@@ -165,7 +157,7 @@ def _safe_rows(rows):
                 and v in (1, 100)
                 or k == "industry"
                 and isinstance(v, str)
-                and v in sector50.TITLES.values()
+                and v in industry_groups.TITLES.values()
                 or k in ("noticeAt", "scanAt", "liveFlowAt", "heldPeakAt", "heldTroughAt")
                 and isinstance(v, str)
                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", v)
@@ -188,7 +180,7 @@ def live_sample(frame, t):
     if (
         frame["date"] != str(t.date())
         or frame["phase"] != timing.LIVE
-        or not session47.window(t) == "live"
+        or not five_sessions.window(t) == "live"
     ):
         raise ValueError("等候本交易日的全市场盘中报价")
     start = datetime.fromisoformat(frame["started"])
@@ -200,7 +192,7 @@ def live_sample(frame, t):
         or (t - start).total_seconds() > 300
     ):
         raise ValueError("全市场采集耗时过长，需重新获取")
-    if session47.window(start) != "live" or start.hour < 12 <= t.hour:
+    if five_sessions.window(start) != "live" or start.hour < 12 <= t.hour:
         raise ValueError("采集跨越交易时段，请重新获取")
     return eligible(frame, t, "live")
 
@@ -212,7 +204,7 @@ def eligible(frame, t, period):
         if not market.stock(c):
             continue
         try:
-            reason = session47._check(q, t, False, period)
+            reason = five_sessions._check(q, t, False, period)
         except (TypeError, ValueError, KeyError, OverflowError):
             reason = "异常数据"
         if reason:
@@ -285,7 +277,7 @@ def _breadth(scan):
 def _industries(scan):
     # Only transmit standard labels and counts, never raw issuer records or private sector strings.
     out = {}
-    for key, label in sector50.TITLES.items():
+    for key, label in industry_groups.TITLES.items():
         row = scan.get("industries", {}).get(key)
         if (
             not isinstance(row, dict)
@@ -324,11 +316,11 @@ def scout_message(scan, part):
 def _execution_facts(row, q, state):
     """Give an attainable order size without making any stock selection or reserving money."""
     code = q["code"]
-    qty = execution16.minimum(code)
+    qty = execution.minimum(code)
     row["lot"] = qty
     staged = state["config"].get("rebalance")
     if staged:
-        row["step"] = execution16.step(code)
+        row["step"] = execution.step(code)
     prev = state.get("lastPrices", {}).get(code)
     if prev and prev["time"] < q["time"] and prev["time"][:10] == q["time"][:10]:
         row["sinceLastPct"] = round(100 * (q["price"] / prev["price"] - 1), 3)
@@ -345,7 +337,7 @@ def _execution_facts(row, q, state):
     ):
         return
     try:
-        estimated = execution16._fill(
+        estimated = execution._fill(
             code,
             False,
             price_rules.price_fen(q["price"]),
@@ -363,8 +355,8 @@ def _execution_facts(row, q, state):
 def _fit(packet):
     """Keep every candidate and every position. If necessary remove lower-priority columns uniformly."""
     for group in (
-        tuple(research50.DISCLOSURE_UNITS),
-        tuple(depth50.UNITS),
+        tuple(inputs.DISCLOSURE_UNITS),
+        tuple(order_book.UNITS),
         ("entryChecks",),
         ("elapsedMin", "sinceLastPct", "drawdown60", "volRatio", "capYi"),
         ("vwap", "vwapGapPct", "volumeShares"),
@@ -411,8 +403,8 @@ def _since_scan(row, q, pick):
         return
     row.update(scanAt=when, scanPrice=value, sinceScanPct=round((q["price"] / value - 1) * 100, 3))
     key = start.get("industry")
-    if isinstance(key, str) and key in sector50.TITLES:
-        row["industry"] = sector50.TITLES[key]
+    if isinstance(key, str) and key in industry_groups.TITLES:
+        row["industry"] = industry_groups.TITLES[key]
 
 
 def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
@@ -432,11 +424,11 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         )
         if state["config"].get("rebalance"):
             fresh = c in quotes and c not in state["frozen"]
-            qty = lots50.available(h, str(t.date())) if fresh else 0
+            qty = lots.available(h, str(t.date())) if fresh else 0
             positions[c].update(
                 sellable=bool(qty),
                 sellableQty=qty,
-                extraYuan=lots50.capacity(state["config"], h, price_rules.price_fen(quotes[c]["price"])) // 100
+                extraYuan=lots.capacity(state["config"], h, price_rules.price_fen(quotes[c]["price"])) // 100
                 if fresh
                 else 0,
             )
@@ -449,8 +441,8 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         _since_scan(row, q, picks.get(code, {}))
         row["capYi"] = q.get("capYi")
         _execution_facts(row, q, state)
-        row.update(depth50.current(q, t))
-        if avg := volume50.average(q):
+        row.update(order_book.current(q, t))
+        if avg := volume_units.average(q):
             # Preserve the numerator to cents for independent verification after the request.
             row.update(avg, amountYi=round(q["amount"] / 1e8, 10), volumeShares=q["volume"])
         if state["config"].get("liveFlow") and flows is not None:
@@ -467,7 +459,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             if k in (*SERIES, "seriesDay") and not matches:
                 continue
             if k in ("flowDay", "flowWan") and (
-                extra.get("flowDay") != market.asof(t) or not research50.number(extra.get("flowWan"))
+                extra.get("flowDay") != market.asof(t) or not inputs.number(extra.get("flowWan"))
             ):
                 continue
             if k in extra:
@@ -497,7 +489,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         rows.append(row)
     cfg = state["config"]
     idx = quotes.get(market.INDEX)
-    checks = thesis50.attach(state, rows, decision_protocol.DECISION_UNITS, t, STALE_SECONDS)
+    checks = position_evidence.attach(state, rows, decision_protocol.DECISION_UNITS, t, STALE_SECONDS)
     return _fit(
         dict(
             now=market.stamp(t),
@@ -510,8 +502,8 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             cash=book["cash"] / 100,
             positions=positions,
             **({"entryChecks": checks} if checks else {}),
-            account=feedback50.account(state, quotes),
-            previous=feedback50.previous(state, t),
+            account=order_feedback.account(state, quotes),
+            previous=order_feedback.previous(state, t),
             maxStocks=cfg["slots"],
             perStock=int(cfg["capital"] * cfg["maxPct"] / 100),
             costs=cfg["costs"],

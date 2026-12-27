@@ -8,12 +8,10 @@ from threading import Event
 from unittest.mock import patch
 
 from radar.app import workspace_jobs
-from radar.base import database as sql41
-from radar.market import capital_flows as funds28
-from radar.market import flow_evidence as flow50
-from radar.market import inputs as research50
+from radar.base import database
+from radar.market import capital_flows, flow_evidence, inputs
 from radar.market import quotes as feeds
-from radar.research import close_review as daily50
+from radar.research import close_review
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 
@@ -30,7 +28,7 @@ def wire(c=S, t=D, **changes):
             f72=-1000000,
             f66=7000000,
             f297=int(DATE.replace("-", "")),
-            f124=int(t.replace(tzinfo=flow50._CHINA).timestamp()),
+            f124=int(t.replace(tzinfo=flow_evidence._CHINA).timestamp()),
         ),
         **changes,
     )
@@ -38,7 +36,7 @@ def wire(c=S, t=D, **changes):
 
 class Market(unittest.TestCase):
     def parse(self, *rows, stock=None, t=D):
-        return flow50._parse(rows, {S: stock or quote()}, DATE, t)
+        return flow_evidence._parse(rows, {S: stock or quote()}, DATE, t)
 
     def test_exact_symbols_date_price_breakdown(self):
         data = self.parse(wire())
@@ -71,7 +69,7 @@ class Market(unittest.TestCase):
 
     def test_unknown_flow_is_distinct_from_zero_and_only_safe_reason_survives(self):
         def closing():
-            return flow50.closing(
+            return flow_evidence.closing(
                 {"short": {"picks": [{"code": S}, {"code": P}]}},
                 {S: quote(), P: quote(P)},
                 {},
@@ -80,27 +78,27 @@ class Market(unittest.TestCase):
                 lambda _: None,
             )
 
-        with patch.object(flow50.timing, "now", return_value=D):
+        with patch.object(flow_evidence.timing, "now", return_value=D):
             for error, expected in (
                 (feeds.FeedError("https://example.test/private HTTP 502 secret"), "http502"),
                 (feeds.FeedError("HTTP 503"), "http503"),
                 (feeds.FeedError("temporary failure"), "network"),
                 (ValueError("HTTP 403"), "format"),
             ):
-                with patch.object(flow50, "_batch", side_effect=error):
+                with patch.object(flow_evidence, "_batch", side_effect=error):
                     result = closing()
                     self.assertEqual(result, {})
                     self.assertEqual(result.gap, expected)
             with patch.object(
-                flow50, "_batch", return_value=[wire(f62=0, f72=0, f66=0), wire(P, f297=20260101)]
+                flow_evidence, "_batch", return_value=[wire(f62=0, f72=0, f66=0), wire(P, f297=20260101)]
             ):
                 result = closing()
                 self.assertEqual(result.gap, "unconfirmed")
                 self.assertEqual(list(result), [S])
                 self.assertEqual(result[S]["main"], 0)
-            with patch.object(flow50, "_batch", return_value=[wire(), wire(P)]):
+            with patch.object(flow_evidence, "_batch", return_value=[wire(), wire(P)]):
                 self.assertFalse(closing().gap)
-                with patch.object(flow50.market50, "asof", return_value="2026-12-15"):
+                with patch.object(flow_evidence.snapshots, "asof", return_value="2026-12-15"):
                     self.assertEqual(closing().gap, "day")
 
     def test_batch_limits_and_errors(self):
@@ -108,16 +106,16 @@ class Market(unittest.TestCase):
             k: dict(picks=[dict(code=str(start + i)) for i in range(8)])
             for k, start in [("short", 600000), ("swing", 601000), ("long", 603000)]
         }
-        ordered = flow50.candidates(groups)
+        ordered = flow_evidence.candidates(groups)
         self.assertEqual(ordered[:4], ["600000", "601000", "603000", "600001"])
         quotes = {c: quote(c) for c in ordered}
         token = Event()
 
         def closing():
-            return flow50.closing(groups, quotes, {ordered[1]: object()}, DATE, token, lambda m: None)
+            return flow_evidence.closing(groups, quotes, {ordered[1]: object()}, DATE, token, lambda m: None)
 
         with (
-            patch.object(flow50.timing, "now", return_value=D),
+            patch.object(flow_evidence.timing, "now", return_value=D),
             patch.object(
                 feeds,
                 "get_text",
@@ -144,9 +142,9 @@ class Market(unittest.TestCase):
             token.set()
             return []
 
-        with patch.object(flow50, "_batch", side_effect=stop), self.assertRaises(InterruptedError):
+        with patch.object(flow_evidence, "_batch", side_effect=stop), self.assertRaises(InterruptedError):
             closing()
-        with patch.object(flow50, "_batch") as get, self.assertRaises(InterruptedError):
+        with patch.object(flow_evidence, "_batch") as get, self.assertRaises(InterruptedError):
             closing()
         get.assert_not_called()
 
@@ -183,9 +181,9 @@ class Review(unittest.TestCase):
         queries = []
         self.db.set_trace_callback(queries.append)
         try:
-            self.assertEqual(research50.flows(self.db, [], DATE), {})
+            self.assertEqual(inputs.flows(self.db, [], DATE), {})
             for scope, want in ((False, expected), (True, public)):
-                result = research50.flows(self.db, iter(codes + codes[:10]), DATE, public=scope)
+                result = inputs.flows(self.db, iter(codes + codes[:10]), DATE, public=scope)
                 self.assertEqual(list(result), list(want))
                 self.assertEqual(result, want)
         finally:
@@ -195,20 +193,20 @@ class Review(unittest.TestCase):
     def test_offline_online_rescore(self):
         self.d.frame = snapshot(quote(), quote(P))
         get = self.enterContext(
-            patch.object(flow50, "_batch", side_effect=lambda codes: [wire(c) for c in codes])
+            patch.object(flow_evidence, "_batch", side_effect=lambda codes: [wire(c) for c in codes])
         )
-        self.enterContext(patch.object(research50, "enrich", return_value={}))
-        self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
+        self.enterContext(patch.object(inputs, "enrich", return_value={}))
+        self.enterContext(patch.object(close_review, "_recent_bars", return_value={}))
         self.core.db.watch(S, "重点关注", "私人备注")
-        funds28._save(self.db, [daily.flow(P, source="本地", main=10000, super=20000, big=-10000)], True)
+        capital_flows._save(self.db, [daily.flow(P, source="本地", main=10000, super=20000, big=-10000)], True)
         self.d.start_review(False)
         self.finish(workspace_jobs.CLOSE)
-        old = daily50.page(self.db)["report"]
+        old = close_review.page(self.db)["report"]
         get.assert_not_called()
         self.d.start_review(True)
         self.finish(workspace_jobs.CLOSE)
         get.assert_called_once_with([S])
-        view = daily50.page(self.db)["report"]
+        view = close_review.page(self.db)["report"]
         self.assertEqual(view["coverage"]["candidateCount"], 2)
         self.assertEqual(view["coverage"]["candidateFlows"], 2)
         candidates = view["groups"]["short"]["picks"]
@@ -221,32 +219,32 @@ class Review(unittest.TestCase):
         self.assertEqual(
             [scores[S][k] for k in ("flowDay", "flowWan", "bigWan", "superWan")], [DATE, 600, -100, 700]
         )
-        self.assertEqual(list(research50.flows(self.db, [S, P], DATE, public=True)), [S])
+        self.assertEqual(list(inputs.flows(self.db, [S, P], DATE, public=True)), [S])
         self.d.start_review(True)
         self.finish(workspace_jobs.CLOSE)
         self.assertEqual(get.call_count, 1)
-        self.assertEqual(daily50.page(self.db)["report"]["revision"], view["revision"])
+        self.assertEqual(close_review.page(self.db)["report"]["revision"], view["revision"])
         self.d.start_review(False)
         self.finish(workspace_jobs.CLOSE)
-        self.assertEqual(daily50.page(self.db)["report"]["groups"], view["groups"])
+        self.assertEqual(close_review.page(self.db)["report"]["groups"], view["groups"])
 
     def test_failed_close_reason_frozen_and_recovery_in_new_edition(self):
         self.d.frame = snapshot(quote())
-        self.enterContext(patch.object(research50, "enrich", return_value={}))
-        self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
+        self.enterContext(patch.object(inputs, "enrich", return_value={}))
+        self.enterContext(patch.object(close_review, "_recent_bars", return_value={}))
 
         def run():
             self.d.start_review(True)
             self.finish(workspace_jobs.CLOSE)
-            return daily50.page(self.db)["report"]
+            return close_review.page(self.db)["report"]
 
-        with patch.object(flow50, "_batch", side_effect=feeds.FeedError("private-url HTTP 502")):
+        with patch.object(flow_evidence, "_batch", side_effect=feeds.FeedError("private-url HTTP 502")):
             first = run()
             self.assertEqual(first["coverage"]["flowGap"], "http502")
             self.assertEqual(first["coverage"]["candidateFlows"], 0)
             self.assertNotIn("private-url", json.dumps(first))
             self.assertEqual(run()["revision"], first["revision"])
-        with patch.object(flow50, "_batch", return_value=[wire()]):
+        with patch.object(flow_evidence, "_batch", return_value=[wire()]):
             later = run()
             self.assertNotIn("flowGap", later["coverage"])
             self.assertEqual(later["coverage"]["candidateFlows"], 1)
@@ -260,25 +258,25 @@ class Review(unittest.TestCase):
 
     def test_failure_and_parallel_import(self):
         self.d.frame = snapshot(quote())
-        self.enterContext(patch.object(research50, "enrich", return_value={}))
-        self.enterContext(patch.object(daily50, "_recent_bars", return_value={}))
-        with patch.object(flow50, "_batch", side_effect=feeds.FeedError("timeout")):
+        self.enterContext(patch.object(inputs, "enrich", return_value={}))
+        self.enterContext(patch.object(close_review, "_recent_bars", return_value={}))
+        with patch.object(flow_evidence, "_batch", side_effect=feeds.FeedError("timeout")):
             self.d.start_review(True)
             self.finish(workspace_jobs.CLOSE)
-        group = daily50.page(self.db)["report"]["groups"]["short"]
+        group = close_review.page(self.db)["report"]["groups"]["short"]
         self.assertNotIn("flowWan", group["picks"][0])
 
         def while_downloading(codes):
             # Use the writer's own connection while the price worker is awaiting a reply.
-            with closing(sql41.connect(self.path)) as writer, writer:
-                funds28._save(writer, [daily.flow(source="手工", main=10)], True)
+            with closing(database.connect(self.path)) as writer, writer:
+                capital_flows._save(writer, [daily.flow(source="手工", main=10)], True)
             return [wire()]
 
-        with patch.object(flow50, "_batch", side_effect=while_downloading):
+        with patch.object(flow_evidence, "_batch", side_effect=while_downloading):
             self.d.start_review(True)
             self.finish(workspace_jobs.CLOSE)
-        self.assertEqual(research50.flows(self.db, [S], DATE)[S]["main"], 10)
-        self.assertFalse(research50.flows(self.db, [S], DATE, public=True))
+        self.assertEqual(inputs.flows(self.db, [S], DATE)[S]["main"], 10)
+        self.assertFalse(inputs.flows(self.db, [S], DATE, public=True))
 
 
 class Previous(unittest.TestCase):
@@ -296,40 +294,38 @@ class Previous(unittest.TestCase):
             dict(row, big=0),
             dict(row, source="手工"),
         ]:
-            self.assertFalse(flow50.evidence(bad, S, DATE))
+            self.assertFalse(flow_evidence.evidence(bad, S, DATE))
         with patch.object(
-            flow50.flowfeeds28, "_series", return_value=[dict(row, day="2026-12-15"), valid]
+            flow_evidence.flow_reports, "_series", return_value=[dict(row, day="2026-12-15"), valid]
         ):
-            self.assertTrue(flow50.previous([S], DATE, Event(), post))
+            self.assertTrue(flow_evidence.previous([S], DATE, Event(), post))
             self.assertEqual(events, [("fund", (S, valid))])
         events.clear()
         token = Event()
-        with patch.object(flow50.flowfeeds28, "_series", side_effect=feeds.FeedError("HTTP 429")) as get:
-            self.assertFalse(flow50.previous([S, P], DATE, token, post))
+        with patch.object(flow_evidence.flow_reports, "_series", side_effect=feeds.FeedError("HTTP 429")) as get:
+            self.assertFalse(flow_evidence.previous([S, P], DATE, token, post))
             self.assertEqual(get.call_count, 1)
         with (
-            patch.object(flow50.flowfeeds28, "_series", return_value=[row, dict(row, big=2)]),
+            patch.object(flow_evidence.flow_reports, "_series", return_value=[row, dict(row, big=2)]),
             patch.object(token, "wait", return_value=False),
         ):
-            self.assertFalse(flow50.previous([S, P], DATE, token, post))
+            self.assertFalse(flow_evidence.previous([S, P], DATE, token, post))
         token.set()
-        with patch.object(flow50.flowfeeds28, "_series") as get:
-            flow50.previous([S], DATE, token, post)
+        with patch.object(flow_evidence.flow_reports, "_series") as get:
+            flow_evidence.previous([S], DATE, token, post)
             get.assert_not_called()
         self.assertFalse(events)
 
     def test_merge_and_revalidate_prior_close(self):
-        from radar.ai import cloud_engine as paper50
-        from radar.ai import decision_inputs as pilot50
-        from radar.ai import market_inputs as scout50
+        from radar.ai import cloud_engine, decision_inputs, market_inputs
         from tests.unit.test_cloud50 import FIRST, at
         from tests.unit.test_cloud50 import quote as current
 
         t = at()
-        s = paper50.new({}, {}, t)
+        s = cloud_engine.new({}, {}, t)
 
         def sent(values):
-            return pilot50.decision_message(s, {FIRST: current(t)}, t, {FIRST: values})["rows"][0]
+            return decision_inputs.decision_message(s, {FIRST: current(t)}, t, {FIRST: values})["rows"][0]
 
         day = "2026-12-11"
         first = dict(flowDay=day, flowWan=214.5)
@@ -344,12 +340,12 @@ class Previous(unittest.TestCase):
             self.assertNotIn("flowWan", sent(extra))
             self.assertNotIn("flowDay", sent(extra))
         row = first.copy()
-        scout50.merge_features(row, dict(first, flowWan=-100))
+        market_inputs.merge_features(row, dict(first, flowWan=-100))
         self.assertNotIn("flowDay", row)
-        scout50.merge_features(row, first)
+        market_inputs.merge_features(row, first)
         self.assertNotIn("flowWan", row)
         cached = first.copy()
-        scout50.merge_features(cached, row)
+        market_inputs.merge_features(cached, row)
         self.assertNotIn("flowWan", cached)
-        scout50.merge_features(cached, dict(first, flowDay=DATE))
+        market_inputs.merge_features(cached, dict(first, flowDay=DATE))
         self.assertEqual(cached["flowWan"], 214.5)

@@ -2,7 +2,7 @@
 
 import json
 
-from radar.base import database as sqlite3
+from radar.base import database
 from radar.market import alert_records
 from radar.market.store import _dump, _positive, _time, _trade_price
 
@@ -21,7 +21,7 @@ def record_alert(db, code, stamp, message, evidence):
 class Lifecycle:
     """与 Store 共用主线程的连接，由 Store 负责关闭。"""
 
-    def __init__(self, connection: sqlite3.Connection):
+    def __init__(self, connection: database.Connection):
         self._db = connection
         self._db.execute(
             """CREATE TABLE IF NOT EXISTS lifecycle_subscriptions (

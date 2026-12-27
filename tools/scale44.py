@@ -6,10 +6,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from radar.app.core import Core
-from radar.base import channels as channels34
-from radar.base import monitor_state
+from radar.base import channels, monitor_state
 from radar.workers import monitor_worker as monitor
-from radar.workers import reliability as quality44
+from radar.workers import reliability
 from tests.unit.test_focus34 import quote
 
 
@@ -17,11 +16,11 @@ def run(home):
     (home / "mode").write_text("live")
     codes = [str(600000 + i) for i in range(30)]
     anchor = datetime(2026, 10, 20, 17)
-    days = quality44.window(anchor)[::-1]
+    days = reliability.window(anchor)[::-1]
     assert len(days) == 20 and days[days.index("2026-09-30") + 1] == "2026-10-08"
     cfg = dict(monitor_state.DEFAULT, codes=codes, enabled=True, background=True)
-    channels34.write(home / monitor.CONFIG, cfg)
-    channels34.set_channel(
+    channels.write(home / monitor.CONFIG, cfg)
+    channels.set_channel(
         home, dict(type="phone", consent=True, kind="wechat", token="offline-load-test"), 0
     )
     core = Core(home)
@@ -39,7 +38,7 @@ def run(home):
     try:
         with (
             patch.object(monitor.feeds, "quote_page", read),
-            patch.object(channels34, "send") as send,
+            patch.object(channels, "send") as send,
             patch("socket.socket.connect", side_effect=AssertionError("unexpected network")),
         ):
             for n, day in enumerate(days, start=1):
@@ -48,13 +47,13 @@ def run(home):
                     t = start + timedelta(minutes=minute + (90 if minute >= 120 else 0))
                     monitor.tick(home, core.db.connection, book, cfg, lambda: t)
                     if n == 10 and minute == 10:
-                        channels34.write(home / monitor.HEART, book)
+                        channels.write(home / monitor.HEART, book)
                         core.db.close()
                         core = Core(home)
-                        book = channels34.read(home / monitor.HEART, strict=True)
+                        book = channels.read(home / monitor.HEART, strict=True)
                 if n % 5 == 0:
                     print(day, n, "days", send.call_count, "synthetic receipts", flush=True)
-            report = quality44.report(core, {}, anchor)
+            report = reliability.report(core, {}, anchor)
             assert report["count"] == report["complete"] == 20
             assert report["totals"]["asked"] == 144000 and report["totals"]["valid"] == 143960
             assert report["totals"]["incidents"] == 20

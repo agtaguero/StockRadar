@@ -4,13 +4,11 @@ import math
 from datetime import date
 from statistics import stdev
 
-from radar.ai import tool_protocol as protocol662
-from radar.backtest import strategy_engine as sim26
+from radar.ai import tool_protocol
+from radar.backtest import strategy_engine
 from radar.base import sessions as trading
-from radar.market import execution as execution16
-from radar.market import snapshots as market50
-from radar.strategy import formulas as formula26
-from radar.strategy import indicators as indicators26
+from radar.market import execution, snapshots
+from radar.strategy import formulas, indicators
 
 _TA = {
     "MA5": ("ma", 5),
@@ -40,7 +38,7 @@ def sessions(day, count):
 def series(rows, period="D"):
     if not rows:
         return []
-    data = formula26.prepare_series(rows)
+    data = formulas.prepare_series(rows)
     if not data.segments:
         return []
     last = data.segments[-1]
@@ -68,14 +66,14 @@ def technical(rows, period="D"):
         return {}
     data = {}
     for label, (key, n) in _TA.items():
-        value = indicators26.values(key, n, bars)[-1]
+        value = indicators.values(key, n, bars)[-1]
         if value is not None:
             data[label] = round(value, 4)
     data.update(macd(bars))
     if not data:
         return {}
     return {
-        "周期": protocol662.PERIODS[period],
+        "周期": tool_protocol.PERIODS[period],
         "截至": bars[-1]["date"],
         "连续根数": len(bars),
         "收盘": bars[-1]["close"],
@@ -115,8 +113,8 @@ def describe(rule):
         if "logic" in c:
             join = " 且 " if c["logic"] == "all" else " 或 "
             return "（" + join.join(map(clause, c["conditions"])) + "）"
-        metric = indicators26.BY_KEY[c["metric"]]
-        duration = (str(c["days"]) if c["days"] else "") + protocol662.PERIODS[c["period"]]
+        metric = indicators.BY_KEY[c["metric"]]
+        duration = (str(c["days"]) if c["days"] else "") + tool_protocol.PERIODS[c["period"]]
         count = f"连续{c['streak']}期" if c.get("streak", 1) > 1 else ""
         return f"{count}{duration}{metric['label']} {c['op']} {c['value']}{metric['unit']}"
 
@@ -135,7 +133,7 @@ def replay(rule, bars, names, codes, day, count, control):
     gaps = ["按当前样本回看，存在选择偏差。含模拟交易费用，不复权，未处理分红送转。"]
     if not all(trading.verified(date.fromisoformat(d)) for d in days):
         gaps.append("部分日期的交易日历未核实。")
-    grouped = {c: {b["date"]: b for b in bars[c] if b["date"] <= day} for c in (*codes, market50.INDEX)}
+    grouped = {c: {b["date"]: b for b in bars[c] if b["date"] <= day} for c in (*codes, snapshots.INDEX)}
     missing = sum(d not in grouped[c] for d in days for c in codes)
     if missing:
         gaps.append(f"个股缺少 {missing} 根日线，缺失日不补单。")
@@ -143,13 +141,13 @@ def replay(rule, bars, names, codes, day, count, control):
         return [], gaps
     snapshot = dict(bars=grouped, names={c: names.get(c, c) for c in codes})
     params = dict(
-        codes=codes, capital=100000, maxPositions=min(5, len(codes)), costs=execution16.validate_costs()
+        codes=codes, capital=100000, maxPositions=min(5, len(codes)), costs=execution.validate_costs()
     )
 
     def check():
-        market50.check(control)
+        snapshots.check(control)
 
-    run = sim26._Segment(snapshot, days, params, check, control).simulate(rule)
+    run = strategy_engine._Segment(snapshot, days, params, check, control).simulate(rule)
     m = run["metrics"]
     row = {
         "样本": "、".join(codes),

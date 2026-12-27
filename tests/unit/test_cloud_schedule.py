@@ -8,9 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import cloud_schedule
+from radar.ai import audit, cloud_engine, cloud_schedule
 from radar.market.snapshots import stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import at
@@ -19,7 +17,7 @@ from tests.unit.test_cloud50 import at
 class WakeTime(unittest.TestCase):
     def setUp(self):
         self.t = at()
-        self.s = paper50.new({}, {}, self.t)
+        self.s = cloud_engine.new({}, {}, self.t)
         self.s["scan"] = {"completed": True}
         self.s["decisionDue"] = stamp(self.t + timedelta(minutes=1))
         self.version = (12, 34, 56)
@@ -69,18 +67,18 @@ class WakeTime(unittest.TestCase):
             db = Path(folder) / "s.db"
             with closing(sqlite3.connect(db)) as first, closing(sqlite3.connect(db)) as second:
                 first.execute("CREATE TABLE counter (value)")
-                initial = audit50.change_token(first)
+                initial = audit.change_token(first)
                 first.execute("INSERT INTO counter VALUES (1)")
-                self.assertIsNone(audit50.change_token(first))
+                self.assertIsNone(audit.change_token(first))
                 first.rollback()
                 second.execute("INSERT INTO counter VALUES (2)")
                 second.commit()
-                after = audit50.change_token(first)
+                after = audit.change_token(first)
                 self.assertNotEqual(initial[-1], after[-1])
-                self.assertNotEqual(after, audit50.change_token(second))
+                self.assertNotEqual(after, audit.change_token(second))
                 first.execute("DELETE FROM counter")
                 first.commit()
-                self.assertNotEqual(after, audit50.change_token(first))
+                self.assertNotEqual(after, audit.change_token(first))
 
 
 class WaitingSession(unittest.TestCase):
@@ -96,14 +94,14 @@ class WaitingSession(unittest.TestCase):
         self.start()
         self.d.poll(self.now)
         self.assertIsNotNone(self.d.wake)
-        with patch.object(audit50, "read", wraps=audit50.read) as read:
+        with patch.object(audit, "read", wraps=audit.read) as read:
             for second in range(1, 31):
                 self.d.poll(self.now + timedelta(seconds=second))
             read.assert_not_called()
             self.d.models.request("clearModelKey29", {})
             self.d.poll(self.now + timedelta(seconds=31))
             self.assertGreater(read.call_count, 0)
-        self.assertEqual(audit50.read(self.db)["status"], "paused")
+        self.assertEqual(audit.read(self.db)["status"], "paused")
         self.assertFalse(self.b.jobs)
         self.assertFalse(self.b.requests)
 
@@ -111,11 +109,11 @@ class WaitingSession(unittest.TestCase):
         self.now = at(hms="09:09:45")
         self.start()
         self.d.poll(self.now)
-        with patch.object(audit50, "read", wraps=audit50.read) as read:
+        with patch.object(audit, "read", wraps=audit.read) as read:
             self.d.poll(at(hms="09:09:46"))
             read.assert_not_called()
-            s = audit50.read(self.db)
-            audit50.save(self.db, s)
+            s = audit.read(self.db)
+            audit.save(self.db, s)
             read.reset_mock()
             self.d.poll(at(hms="09:09:47"))
             self.assertGreater(read.call_count, 0)

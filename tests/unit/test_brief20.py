@@ -8,13 +8,10 @@ from unittest.mock import patch
 
 from radar.app import core
 from radar.base import timing
-from radar.market import breadth as mood
-from radar.market import demo
-from radar.portfolio import plans as plan19
-from radar.portfolio import risk as risk19
-from radar.research import daily_brief as brief20
-from radar.strategy import multi_strategy as multi15
-from radar.strategy import ranking as screen15
+from radar.market import breadth, demo
+from radar.portfolio import plans, risk
+from radar.research import daily_brief
+from radar.strategy import multi_strategy, ranking
 
 DAY = demo.AS_OF[:10]
 CLOSE = datetime.fromisoformat(demo.AS_OF).replace(hour=17)
@@ -33,7 +30,7 @@ class Brief(unittest.TestCase):
 
     def book(self):
         c = self.c
-        return screen15.build(
+        return ranking.build(
             c.home / f"{c.mode}.sqlite3",
             list(c.q.values()),
             c.mode,
@@ -50,11 +47,11 @@ class Brief(unittest.TestCase):
         db = c.db.connection
         before = db.total_changes
         expected = b.page()["rows"]
-        with patch.object(multi15, "evaluate", side_effect=AssertionError("unexpected rescore")):
-            pending = brief20.build(c)
+        with patch.object(multi_strategy, "evaluate", side_effect=AssertionError("unexpected rescore")):
+            pending = daily_brief.build(c)
             self.assertFalse(pending["ready"])
             self.assertEqual(pending["short"] + pending["swing"], [])
-            data = brief20.build(c, b)
+            data = daily_brief.build(c, b)
             self.assertTrue(data["ready"])
             self.assertEqual(pending["market"], data["market"])
             for name, style in (("short", "短线"), ("swing", "波段")):
@@ -70,7 +67,7 @@ class Brief(unittest.TestCase):
         self.assertEqual(len(data["indices"]), 4)
         self.assertEqual(data["count"], 48)
         self.assertEqual(data["stale"], 0)
-        pulse = mood.summarize(list(c.q.values()), c.bars)
+        pulse = breadth.summarize(list(c.q.values()), c.bars)
         for key, value in data["market"].items():
             self.assertEqual(value, pulse[key])
         self.assertEqual(data["strong"][0]["name"], "有色金属")
@@ -84,15 +81,15 @@ class Brief(unittest.TestCase):
         b = self.book()
         code = b.page()["rows"][0]["code"]
         c.db.watch(code, "黑名单")
-        self.assertFalse(brief20.build(c, b)["ready"])
+        self.assertFalse(daily_brief.build(c, b)["ready"])
         c.db.watch(code, "")
         q = c.q[code]
         c.q[code] = dict(q, time=DAY + " 15:01:00")
-        self.assertFalse(brief20.build(c, b)["ready"])
+        self.assertFalse(daily_brief.build(c, b)["ready"])
         c.q[code] = q
         c.config["minScore"] = 100
-        self.assertFalse(brief20.build(c, b)["ready"])
-        result = brief20.build(c, self.book())
+        self.assertFalse(daily_brief.build(c, b)["ready"])
+        result = daily_brief.build(c, self.book())
         self.assertTrue(result["ready"])
         self.assertFalse(result["short"] or result["swing"])
         self.assertIn("100", result["pickNote"])
@@ -101,7 +98,7 @@ class Brief(unittest.TestCase):
         c = self.c
         quote, index = c.q[CODE], c.q["sh000300"]
         c.switch("live")
-        empty = brief20.build(c)
+        empty = daily_brief.build(c)
         self.assertEqual(empty["day"], "")
         self.assertIsNone(empty["market"]["amount"])
         self.assertIsNone(empty["market"]["limitUp"])
@@ -116,7 +113,7 @@ class Brief(unittest.TestCase):
             "600006": dict(quote, code="600006", prev=None),
             "sh000300": dict(index, time="2025-12-16 15:00:00"),
         }
-        result = brief20.build(c)
+        result = daily_brief.build(c)
         self.assertEqual((result["total"], result["count"]), (8, 2))
         self.assertEqual(result["stale"], 3)
         self.assertEqual(sum(result["excluded"].values()), 6)
@@ -128,7 +125,7 @@ class Brief(unittest.TestCase):
         self.assertEqual((market["amount"], market["amountCount"]), (55, 1))
         c.q[CODE] = dict(c.q[CODE], name="*ST测试")
         c.q.pop("600000")
-        result = brief20.build(c)
+        result = daily_brief.build(c)
         self.assertIsNone(result["market"]["limitDown"])
         self.assertIsNone(result["market"]["amount"])
         self.assertEqual(result["strong"], [])
@@ -150,32 +147,32 @@ class Brief(unittest.TestCase):
             classifications={code: dict(sector="同日行业") for code in (CODE, "600519")},
         )
         with patch.object(timing, "now", return_value=datetime.fromisoformat(DAY + " 10:32:00")):
-            data = brief20.build(c)
+            data = daily_brief.build(c)
             self.assertEqual(data["phase"], timing.LIVE)
             self.assertEqual(data["strong"][0]["name"], "同日行业")
             self.assertEqual(data["strong"][0]["count"], 2)
             self.assertIn("尚未收定", " ".join(data["notes"]))
-            single = brief20.stock(c, CODE)
+            single = daily_brief.stock(c, CODE)
             self.assertEqual(single["industry"], "同日行业")
             self.assertTrue(single["available"])
             self.assertIsNone(single["best"]["parts"]["市场情绪"])
             self.assertIn("不足 20 只", " ".join(single["gaps"]))
             self.assertIn("盘中", " ".join(single["risks"]))
             c.market_info["day"] = "2025-12-16"
-            self.assertFalse(brief20.build(c)["strong"])
-            self.assertEqual(brief20.stock(c, CODE)["industry"], "有色金属")
+            self.assertFalse(daily_brief.build(c)["strong"])
+            self.assertEqual(daily_brief.stock(c, CODE)["industry"], "有色金属")
         with patch.object(timing, "now", return_value=datetime.fromisoformat(DAY + " 10:32:01")):
-            self.assertFalse(brief20.build(c)["count"])
-            self.assertEqual(brief20.stock(c, CODE)["quality"], timing.STALE)
+            self.assertFalse(daily_brief.build(c)["count"])
+            self.assertEqual(daily_brief.stock(c, CODE)["quality"], timing.STALE)
 
     def test_diagnostic_matches_plan_and_has_no_side_effects(self):
         c = self.c
-        account = risk19.Account(c, 0, c.db.connection)
+        account = risk.Account(c, 0, c.db.connection)
         before = c.db.connection.total_changes
         for code in [CODE, "002230", "600519", "688981"]:
             with self.subTest(code=code):
-                expected = plan19._signals(account, code, c.q[code])
-                data = brief20.stock(c, code)
+                expected = plans._signals(account, code, c.q[code])
+                data = daily_brief.stock(c, code)
                 self.assertTrue(data["available"])
                 self.assertEqual(data["signals"], expected)
                 self.assertEqual(len(data["signals"]), 12)
@@ -187,7 +184,7 @@ class Brief(unittest.TestCase):
                 self.assertTrue(data["trend"])
                 self.assertTrue(data["strengths"] or data["risks"])
                 metrics = data["metrics"]
-                plan = plan19._draft(account, code, "")
+                plan = plans._draft(account, code, "")
                 self.assertEqual(plan["strategy"], data["best"]["strategy"])
                 self.assertEqual(plan["stop"], metrics["stop"])
                 values = c.bars(code)
@@ -204,10 +201,10 @@ class Brief(unittest.TestCase):
         c = self.c
         for code in ("sh000300", "60001", None, "000001'"):
             with self.assertRaises(ValueError):
-                brief20.stock(c, code)
-        self.assertFalse(brief20.stock(c, "600099")["available"])
+                daily_brief.stock(c, code)
+        self.assertFalse(daily_brief.stock(c, "600099")["available"])
         c.db.watch(CODE, "黑名单")
-        blocked = brief20.stock(c, CODE)
+        blocked = daily_brief.stock(c, CODE)
         self.assertTrue(blocked["blocked"])
         self.assertIn("黑名单", blocked["summary"])
         self.assertFalse(blocked["signals"])
@@ -221,7 +218,7 @@ class Brief(unittest.TestCase):
             ({}, "60 根"),
         ]:
             c.q[CODE] = dict(q, **edits)
-            result = brief20.stock(c, CODE)
+            result = daily_brief.stock(c, CODE)
             self.assertFalse(result["available"])
             self.assertIsNone(result["best"])
             self.assertEqual(result["confirmed"], 0)
@@ -232,13 +229,13 @@ class Brief(unittest.TestCase):
 
     def test_no_lookahead_and_missing_sessions(self):
         c = self.c
-        before = brief20.stock(c, CODE)
+        before = daily_brief.stock(c, CODE)
         c.save_bars(CODE, [dict(c.bars(CODE)[-1], date="2025-12-18", close=1)])
-        self.assertEqual(before, brief20.stock(c, CODE))
+        self.assertEqual(before, daily_brief.stock(c, CODE))
         db = c.db.connection
         with db:
             db.execute("UPDATE bars SET finalized=0 WHERE code=? AND date='2025-12-16'", (CODE,))
-        result = brief20.stock(c, CODE)
+        result = daily_brief.stock(c, CODE)
         self.assertFalse(result["available"])
         self.assertIsNone(result["metrics"]["ma5"])
         self.assertIn("未确认", result["summary"])

@@ -5,16 +5,16 @@ import unittest
 from unittest.mock import patch
 
 from radar.app import core
-from radar.base import database as sql41
-from radar.market import snapshots as market50
-from radar.portfolio import manual_entries as entries50
+from radar.base import database
+from radar.market import snapshots
+from radar.portfolio import manual_entries
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import D, P, S, quote, snapshot
 
 
 class Parsing(unittest.TestCase):
     def test_watch_codes(self):
-        rows, _ = entries50._table(
+        rows, _ = manual_entries._table(
             "000001，600519\t600036\n300002;688001\n600011.SH 000010.SZ\nsh600123 sz.000012", False
         )
         self.assertEqual(
@@ -40,14 +40,14 @@ class Parsing(unittest.TestCase):
         ]:
             if c is False:
                 with self.assertRaises(ValueError):
-                    entries50._table(c, False)
+                    manual_entries._table(c, False)
             else:
-                self.assertIn("error", entries50._table(c, False)[0][0], c)
+                self.assertIn("error", manual_entries._table(c, False)[0][0], c)
 
     def test_lot_and_aliases(self):
-        r, _ = entries50._table("000001\t1,002.5\t15,600", True)
+        r, _ = manual_entries._table("000001\t1,002.5\t15,600", True)
         self.assertEqual(r[0], dict(line=1, code=P, cost=1002.5, qty=15600))
-        r, _ = entries50._table('sh600519,123.456789,"1,000.00"\r\n000001,0.0001,1', True)
+        r, _ = manual_entries._table('sh600519,123.456789,"1,000.00"\r\n000001,0.0001,1', True)
         self.assertEqual(
             r,
             [dict(line=1, code=S, cost=123.456789, qty=1000), dict(line=2, code=P, cost=0.0001, qty=1)],
@@ -67,16 +67,16 @@ class Parsing(unittest.TestCase):
             ("=4*100", "2"),
             ("1", "1000000001"),
         ]:
-            self.assertIn("error", entries50._table(f"{P}\t{cost}\t{qty}", True)[0][0])
+            self.assertIn("error", manual_entries._table(f"{P}\t{cost}\t{qty}", True)[0][0])
 
     def test_headers_separators_and_bounds(self):
-        rows, n = entries50._table(
+        rows, n = manual_entries._table(
             '\ufeff持仓股数(股),证券简称,证券代码,可用数量,成本价（元/股）\r\n"2,000",贵州茅台,600519,600,1500.123\r\n',
             True,
         )
         self.assertEqual(rows, [dict(line=2, code=S, cost=1500.123, qty=2000, sourceName="贵州茅台")])
         self.assertEqual(n, 1)
-        rows, n = entries50._table('代码,备注,每股成本\n600519,"a,b""c",13\n000001,"",20', False)
+        rows, n = manual_entries._table('代码,备注,每股成本\n600519,"a,b""c",13\n000001,"",20', False)
         self.assertEqual([r["note"] for r in rows], ['a,b"c', ""])
         self.assertEqual(n, 1)
         for t in [
@@ -90,7 +90,7 @@ class Parsing(unittest.TestCase):
             "600519\n" * 6001,
         ]:
             with self.assertRaises(ValueError):
-                entries50._table(t, True if not t.startswith("600519") else False)
+                manual_entries._table(t, True if not t.startswith("600519") else False)
 
 
 class Batch(unittest.TestCase):
@@ -99,7 +99,7 @@ class Batch(unittest.TestCase):
 
     def setUp(self):
         daily.App.setUp(self)
-        self.d.indexed = market50.index(dict(names={P: "平安银行", S: "贵州茅台"}), {})
+        self.d.indexed = snapshots.index(dict(names={P: "平安银行", S: "贵州茅台"}), {})
         clock = patch.object(core, "now", return_value=D)
         clock.start()
         self.addCleanup(clock.stop)
@@ -190,7 +190,7 @@ class Batch(unittest.TestCase):
             self.insert(x, view, [P])
         view = self.preview(x)
         with (
-            patch.object(entries50.time, "monotonic", return_value=1e15),
+            patch.object(manual_entries.time, "monotonic", return_value=1e15),
             self.assertRaisesRegex(ValueError, "预览已失效"),
         ):
             self.insert(x, view, [P])
@@ -216,7 +216,7 @@ class Batch(unittest.TestCase):
             self.db.execute(
                 "CREATE TEMP TRIGGER fail BEFORE INSERT ON change35 WHEN NEW.code='000001' BEGIN SELECT RAISE(ABORT,'simulated failure'); END"
             )
-        with self.assertRaisesRegex(sql41.DatabaseError, "simulated failure"):
+        with self.assertRaisesRegex(database.DatabaseError, "simulated failure"):
             self.insert(x, self.preview(x), [P, S])
         for table in ["positions", "change35"]:
             self.assertFalse(self.db.execute("SELECT * FROM " + table).fetchall())
@@ -225,7 +225,7 @@ class Batch(unittest.TestCase):
     def test_many_marks_reuse_initials_and_filter_the_conflicting_tick(self):
         codes = [str(600000 + i) for i in range(50)]
         self.d.frame = snapshot(*(quote(c, name="示例股票") for c in codes))
-        self.d.indexed = market50.index({}, self.d.frame["quotes"])
+        self.d.indexed = snapshots.index({}, self.d.frame["quotes"])
         with self.db:
             self.db.execute(
                 "INSERT INTO conflicts42(code,stamp,kept,proposed,origin,alternative) VALUES(?,?,10,11,'a','b')",
@@ -267,8 +267,8 @@ class Encrypted(unittest.TestCase):
     finish = daily.App.finish
 
     def test_private_storage(self):
-        sql41.activate(secrets.token_bytes(32))
-        self.addCleanup(sql41.activate, None)
+        database.activate(secrets.token_bytes(32))
+        self.addCleanup(database.activate, None)
         daily.App.setUp(self)
         x = dict(kind="watch", group="自选", raw="代码,备注\n000001,只在本机")
         view = self.d.request("previewPersonal50", x)

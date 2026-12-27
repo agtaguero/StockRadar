@@ -13,11 +13,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from radar.ai import audit as audit50
-from radar.ai import cloud_engine as paper50
-from radar.ai import decision_inputs as pilot50
-from radar.ai import decision_protocol
-from radar.ai import selection_exercise as picklesson50
+from radar.ai import audit, cloud_engine, decision_inputs, decision_protocol, selection_exercise
 from radar.market.snapshots import INDEX, dump
 from tests.unit.test_cloud50 import decision, quote
 
@@ -238,7 +234,7 @@ class ControlBook:
         self.maximum_loss = max(self.maximum_loss, 100 * (self.peak - equity) / self.peak)
         assert self.cash >= 0 and self.cash == self.start + sum(self.balance.values())
         check(actual, peak=self.peak, cash=self.cash)
-        live = paper50.summary(s)
+        live = cloud_engine.summary(s)
         assert abs(live["drawdown"] - self.maximum_loss) < 0.00005001
         check(
             live,
@@ -337,9 +333,9 @@ class Session:
         t = datetime.fromisoformat(self.day + " " + tm)
         prices = self.prices()
         q = self.ticks(t, prices)
-        assert paper50.mark(s, t, list(q.values())).keys() == q.keys()
+        assert cloud_engine.mark(s, t, list(q.values())).keys() == q.keys()
         book.mark(s, prices)
-        packet = pilot50.decision_message(s, {c: q[c] for c in NAMES}, t, {})
+        packet = decision_inputs.decision_message(s, {c: q[c] for c in NAMES}, t, {})
         orders = self.orders(book)
         self.orders_today += len(orders)
         if tm == TIMES[0]:
@@ -351,7 +347,7 @@ class Session:
         today["calls"] += 1
         today["callsLeft"] -= 1
         prior = today["rejected"]
-        paper50.accept(
+        cloud_engine.accept(
             s, parsed, packet, t + timedelta(seconds=3), sources={c: q[c]["source"] for c in NAMES}
         )
 
@@ -361,7 +357,7 @@ class Session:
         blocked = {self.rng.choice(NAMES)} if self.rng.random() < 0.33 else set()
         start = len(s["book"]["trades"])
         fills = book.execution(orders, s["serial"], prices, ticks, blocked)
-        assert paper50.mark(s, now, list(ticks.values()), blocked=blocked).keys() == ticks.keys()
+        assert cloud_engine.mark(s, now, list(ticks.values()), blocked=blocked).keys() == ticks.keys()
         assert not s["pending"]
         trades = s["book"]["trades"][start:]
         assert len(trades) == len(fills), (
@@ -399,9 +395,9 @@ class Session:
         end = datetime.fromisoformat(self.day + " 15:00:08")
         prices = self.prices()
         ticks = self.ticks(end, prices)
-        assert paper50.mark(s, end, list(ticks.values())).keys() == ticks.keys()
+        assert cloud_engine.mark(s, end, list(ticks.values())).keys() == ticks.keys()
         equity = book.mark(s, prices)
-        paper50.roll(s, end, confirmed=True)
+        cloud_engine.roll(s, end, confirmed=True)
         report = s["daily"][-1]
         check(
             report, day=self.day, equity=equity, fees=book.fees, realized=book.realized, cash=book.cash
@@ -433,7 +429,7 @@ class Session:
 
 
 def replay(db, key, cases):
-    lesson = picklesson50.Lesson()
+    lesson = selection_exercise.Lesson()
     task = lesson.request(db, dict(id=key))
     check(task, total=5, skipped=0)
     for i, (day, first, closes) in enumerate(cases):
@@ -468,21 +464,21 @@ def run(seed):
         maxPct=rng.choice((20, 30, 50, 80)),
         rebalance=seed % 2,
     )
-    s = paper50.new(config, {}, datetime.fromisoformat(days[0] + " 09:30:00"))
+    s = cloud_engine.new(config, {}, datetime.fromisoformat(days[0] + " 09:30:00"))
     assert s["dates"] == days, (s["dates"], days)
     book = ControlBook(config)
     values = [502, 1000, 2001, 1137, 2230, 5512, 9653, 2147]
     rng.shuffle(values)
     prices = dict(zip(NAMES, values, strict=True))
     with closing(sqlite3.connect(":memory:")) as db:
-        audit50.setup(db)
+        audit.setup(db)
         cases = []
         for day in days:
             session = Session(rng, day, prices)
             prices = session.play(s, book)
             cases.append((day, session.first, prices))
-            audit50.save(db, s)
-            saved = audit50.read(db, s["id"])
+            audit.save(db, s)
+            saved = audit.read(db, s["id"])
             check(saved, book=s["book"], daily=s["daily"])
             s = saved
         assert s["status"] == "finished"

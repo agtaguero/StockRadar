@@ -3,8 +3,7 @@
 from datetime import datetime
 from math import sin
 
-from radar.backtest import five_sessions as session47
-from radar.backtest import ridge as learning47
+from radar.backtest import five_sessions, ridge
 from radar.market import demo
 
 
@@ -22,7 +21,7 @@ def _row(code, name, rows, i, clock):
         code=code,
         name=name,
         source=demo.SOURCE,
-        time=session47.stamp(clock),
+        time=five_sessions.stamp(clock),
         price=last,
         prev=rows[i - 1]["close"],
         open=op,
@@ -34,24 +33,24 @@ def _row(code, name, rows, i, clock):
 
 
 def start():
-    return datetime.fromisoformat(demo.history(session47.INDEX)[-5]["date"] + " 09:29:00")
+    return datetime.fromisoformat(demo.history(five_sessions.INDEX)[-5]["date"] + " 09:29:00")
 
 
 def play(params, codes, token=None):
-    series = {c: demo.history(c) for c in [*codes, session47.INDEX]}
+    series = {c: demo.history(c) for c in [*codes, five_sessions.INDEX]}
     names = {q["code"]: q["name"] for q in demo.quotes()}
     if any(not rows or c not in names for c, rows in series.items()):
         raise ValueError("演示仅支持内置合成行情中的股票")
-    state = session47.new(params, codes, start(), simulated=True)
+    state = five_sessions.new(params, codes, start(), simulated=True)
     for i, day in enumerate(state["dates"], -5):
         if token and token.is_set():
             raise InterruptedError("回放已取消")
         subset = {code: [dict(b, source=demo.SOURCE) for b in series[code][:i]] for code in codes}
-        state["models"][day] = learning47.train(subset, day, state["config"]["strategy"])
+        state["models"][day] = ridge.train(subset, day, state["config"]["strategy"])
         for hour in ("09:31:00", "14:51:00", "15:00:03"):
             t = datetime.fromisoformat(day + " " + hour)
             quotes = [_row(c, names[c], rows, i, t) for c, rows in series.items()]
-            session47.observe(state, t, quotes)
+            five_sessions.observe(state, t, quotes)
     if state["status"] != "finished":
         raise ValueError("演示未能完成，检查合成日线与日历")
     return state

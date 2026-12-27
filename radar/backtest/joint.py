@@ -6,16 +6,14 @@ from copy import deepcopy
 from datetime import date
 from itertools import islice
 
-from radar.backtest import daily as lab16
-from radar.backtest import joint_engine as sim30
+from radar.backtest import daily, joint_engine
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.timing import now
-from radar.market import execution as execution16
+from radar.market import execution
 from radar.market.bar_inputs import calendar
 from radar.market.statements import STOCK
-from radar.strategy import formulas as formula26
-from radar.strategy import rules as rules21
+from radar.strategy import formulas, rules
 
 JOB = "joint30"
 JOBS = {JOB}
@@ -23,7 +21,7 @@ OPERATIONS = {JOB, "runJoint30", "checkRange31", "stopJoint30", "reportJoint30",
 _POOLS = dict(local="本地股票", watch="我的自选", positions="手动持仓", custom="指定代码")
 _FILTERS = dict(matched="M", unmatched="U", missing="X", all="MUX")
 _PAGE = 20
-_DEFAULT = formula26.normalize(
+_DEFAULT = formulas.normalize(
     dict(
         name="日线收涨观察",
         buy=dict(logic="all", conditions=[dict(metric="change", days=1, op=">", value=0)]),
@@ -59,12 +57,12 @@ def _codes(core, members, blocked):
 
 
 def _bounds(core):
-    first, last = rules21._bounds(core)
-    return first, min(last, lab16._last_close().isoformat())
+    first, last = rules._bounds(core)
+    return first, min(last, daily._last_close().isoformat())
 
 
 def options(core):
-    pools, blocked = rules21._members(core)
+    pools, blocked = rules._members(core)
     counts = {k: len(_codes(core, v, blocked)) for k, v in pools.items()}
     first, last = _bounds(core)
     start = ""
@@ -80,7 +78,7 @@ def options(core):
         codes=[],
         capital=100000,
         maxPositions=5,
-        costs=execution16.validate_costs(),
+        costs=execution.validate_costs(),
         strategy=deepcopy(_DEFAULT),
         extra=[dict(metric="main", op=">", value=0), dict(metric="roe", op=">=", value=5)],
     )
@@ -89,10 +87,10 @@ def options(core):
         last=last,
         poolCounts=counts,
         defaults=defaults,
-        templates=deepcopy(formula26.TEMPLATES),
-        strategies=core.db.read(formula26.saved),
-        metrics=formula26.METRICS,
-        extraMetrics=list(sim30.METRICS.values()),
+        templates=deepcopy(formulas.TEMPLATES),
+        strategies=core.db.read(formulas.saved),
+        metrics=formulas.METRICS,
+        extraMetrics=list(joint_engine.METRICS.values()),
         runs=core.db.read(recent),
     )
 
@@ -101,20 +99,20 @@ def parameters(core, x, first, last):
     """Validate shared simulation settings before choosing the membership timeline."""
     if not isinstance(x, dict) or x.get("grid"):
         raise ValueError("请核对联合回测参数，本页只支持单次回测")
-    strategy = formula26.normalize(x.get("strategy"))
-    extra = sim30.normalize(x.get("extra"))
+    strategy = formulas.normalize(x.get("strategy"))
+    extra = joint_engine.normalize(x.get("extra"))
     capital, limit = x.get("capital", 100000), x.get("maxPositions", 5)
     if type(capital) not in (int, float) or not 1 <= capital <= 1e9 or round(capital, 2) != capital:
         raise ValueError("初始资金应为 1 元至 10 亿元，最多两位小数")
     if type(limit) is not int or not 1 <= limit <= 50:
         raise ValueError("同时持仓上限须为 1 至 50 的整数")
-    costs = execution16.validate_costs(x.get("costs"))
+    costs = execution.validate_costs(x.get("costs"))
     pool = x.get("pool", "local")
     if not isinstance(pool, str) or pool not in _POOLS:
         raise ValueError("请选择有效的股票池")
     if not last:
         raise ValueError("当前库暂无已确认的日线，请先采集或导入")
-    start, end = lab16._day(x.get("start")), lab16._day(x.get("end"))
+    start, end = daily._day(x.get("start")), daily._day(x.get("end"))
     if not first <= str(start) < str(end) <= last:
         raise ValueError(f"回测起止日须在 {first} 至 {last} 内，结束日晚于开始日")
     if not trading.is_session(start) or not trading.is_session(end):
@@ -140,8 +138,8 @@ def parameters(core, x, first, last):
 def prepare(core, x):
     params = parameters(core, x, *_bounds(core))
     pool = params["pool"]
-    pools, blocked = rules21._members(core)
-    members = rules21._custom(x.get("codes")) if pool == "custom" else pools[pool]
+    pools, blocked = rules._members(core)
+    members = rules._custom(x.get("codes")) if pool == "custom" else pools[pool]
     codes = _codes(core, members, blocked)
     if not 1 <= len(codes) <= 200:
         raise ValueError("请选择 1 至 200 只沪深股票，或核对黑名单和板块设置")
@@ -175,7 +173,7 @@ def _complete(result, days, states):
 
 
 def _blocks(days):
-    return (len(days) + sim30.BLOCK_SIZE - 1) // sim30.BLOCK_SIZE
+    return (len(days) + joint_engine.BLOCK_SIZE - 1) // joint_engine.BLOCK_SIZE
 
 
 def save(db, params, result):
@@ -199,7 +197,7 @@ def save(db, params, result):
     )
     summary.update({k: result["run"]["metrics"][k] for k in ("filled", "trades", "totalReturn")})
     body = {key: value for key, value in result.items() if key != "evidence"}
-    payload = zlib.compress(lab16._json(body).encode(), 3)
+    payload = zlib.compress(daily._json(body).encode(), 3)
     with db:
         key = db.execute(
             """INSERT INTO joint30_runs(created,title,overview,days,states,payload)
@@ -207,9 +205,9 @@ def save(db, params, result):
             (
                 now().isoformat(" ", timespec="seconds"),
                 params["strategy"]["name"],
-                lab16._json(summary),
-                lab16._json(days),
-                lab16._json(states),
+                daily._json(summary),
+                daily._json(days),
+                daily._json(states),
                 payload,
             ),
         ).lastrowid
@@ -274,7 +272,7 @@ def page(db, x):
     if code != "" and (not isinstance(code, str) or not STOCK.fullmatch(code)):
         raise ValueError("请填写六位沪深股票代码")
     if day != "":
-        lab16._day(day)
+        daily._day(day)
     if code:
         states = {code: states[code]} if code in states else {}
     mark = _FILTERS[mode]
@@ -290,7 +288,7 @@ def page(db, x):
     rows, cache = [], {}
     try:
         for i, c in islice(matched, (number - 1) * _PAGE, number * _PAGE):
-            seq, offset = divmod(i, sim30.BLOCK_SIZE)
+            seq, offset = divmod(i, joint_engine.BLOCK_SIZE)
             if (c, seq) not in cache:
                 block = db.execute(
                     "SELECT payload FROM joint30_evidence WHERE run=? AND code=? AND seq=?",
@@ -345,7 +343,7 @@ class Desk:
         self.params, self.store, self.progress = params, b.core.db, "正在读取已确认日线"
         return b.hub.run(
             JOB,
-            lambda cancel, post: sim30.compute(
+            lambda cancel, post: joint_engine.compute(
                 path, params, cancel, lambda msg: post("progress", msg), check_range=check_range
             ),
         )
