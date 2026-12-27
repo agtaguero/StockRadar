@@ -6,7 +6,7 @@ import re
 from . import channels34, host45, sql41, worker_scope
 
 CONFIG = ".collector41.json"
-LOCK = ".collector41.lock"
+LOCK = host45.COLLECTOR_LOCK
 HEART = ".collector41.status"
 DEFAULT = dict(enabled=False, time="16:45", scope="all", ledger=False, minutes=False, retry=True)
 LIMIT = 600

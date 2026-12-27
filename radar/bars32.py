@@ -124,21 +124,22 @@ class _Writer:
             self.source = previous
 
 
-def setup(db, *, check_clock=True):
-    """由 Store 在升级事务内安装。旧库只读一次，保留原 JSON 和确认状态。"""
+def setup(db, *, check_clock=True, initialize=True):
+    """桌面在升级事务内建账。独立积累进程只安装本连接的函数和临时触发器。"""
     writer = _Writer()
     db.create_function("bars32_seen", 0, _stamp)
     db.create_function("bars32_same", 2, _same)
     db.create_function("bars32_source", 1, writer.origin)
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bars32'").fetchone():
-        db.execute(_SCHEMA)
-        if db.execute("SELECT 1 FROM bars LIMIT 1").fetchone():
-            db.execute(
-                """INSERT INTO bars32 SELECT code,date,1,?,bars32_source(data),'baseline',close,data
-                   FROM bars WHERE finalized=1 AND code IS NOT NULL AND date IS NOT NULL""",
-                (_stamp(),),
-            )
-    db.execute("CREATE INDEX IF NOT EXISTS bars32_days ON bars32(day) WHERE data IS NOT NULL")
+    if initialize:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bars32'").fetchone():
+            db.execute(_SCHEMA)
+            if db.execute("SELECT 1 FROM bars LIMIT 1").fetchone():
+                db.execute(
+                    """INSERT INTO bars32 SELECT code,date,1,?,bars32_source(data),'baseline',close,data
+                       FROM bars WHERE finalized=1 AND code IS NOT NULL AND date IS NOT NULL""",
+                    (_stamp(),),
+                )
+        db.execute("CREATE INDEX IF NOT EXISTS bars32_days ON bars32(day) WHERE data IS NOT NULL")
     # 演示模式可以反复演练固定日期，其历史回放只使用 _synthetic。
     if check_clock:
         db.execute("""CREATE TEMP TRIGGER IF NOT EXISTS bars32_clock BEFORE INSERT ON main.bars32

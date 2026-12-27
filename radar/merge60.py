@@ -55,7 +55,9 @@ def _open(home, mode, *, write=False):
     if mode not in ("demo", "live"):
         raise ValueError("资料库无效")
     path = (home / f"{mode}.sqlite3").resolve().as_uri()
-    db = sql41.connect(path + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=4)
+    db = sql41.connect(
+        path + ("?mode=rw" if write else "?mode=ro"), uri=True, timeout=4, require_current=write
+    )
     db.row_factory = sql41.Row
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA foreign_keys=ON")

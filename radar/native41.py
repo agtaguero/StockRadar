@@ -417,7 +417,11 @@ def _action(b, op, x):
             + label
             + "库。只导入可信的本人备份。确认继续？",
         )
-        _reopen(b, "正在验证迁移包并恢复资料", lambda: portable41.restore(home, mode, path, password))
+        _reopen(
+            b,
+            "正在验证迁移包并恢复资料",
+            lambda: portable41.restore(home, mode, path, password, prepare=c.prepare_restore),
+        )
         return dict(message="迁移完成，原库已保存为安全副本", restored=True)
     if op in ("directory41", "forget41"):
         if "backupLocal" in b.jobs:

@@ -416,7 +416,7 @@ def _worker(path, params, token, post):
         raise InterruptedError("历史池回测已取消")
     post("progress", "正在分批写入可查证据")
     # An independent connection prevents long UI stalls with large compressed ledgers.
-    with closing(sql41.connect(path, timeout=8)) as db:
+    with closing(sql41.connect(path, timeout=8, require_current=True)) as db:
         return save(db, params, packed, token)
 
 

@@ -119,7 +119,7 @@ class DesktopServices:
             b.timer.stop()
             core.db.close()
             try:
-                maintenance.restore_backup(core.home, mode, x["name"])
+                maintenance.restore_backup(core.home, mode, x["name"], prepare=core.prepare_restore)
             finally:
                 core.switch(mode)
                 b.reset_schedule()

@@ -180,15 +180,16 @@ def _install(home, folder, items, was):
 
 def transition(home, password, *, enable):
     """The UI must own the profile lock and close all databases before entering."""
-    from . import collector41, sentinel34
-
     home = Path(home).resolve()
+    with host45.pause_writers(home, "live"), m._LOCK:
+        return _transition(home, password, enable)
+
+
+def _transition(home, password, enable):
     recover(home)
     was = sql.protected(home)
     if enable == was or was != sql.active():
         raise ValueError("当前保护状态已变化")
-    if sentinel34.running(home) or collector41.running(home):
-        raise ValueError("请先暂停独立监测和后台积累并等待退出")
     if was:
         authenticate(home, password)
     old = sql.key()

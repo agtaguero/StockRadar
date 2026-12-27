@@ -7,7 +7,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import host45
+from . import host45, schema
 
 _key = None
 _parent = None
@@ -76,33 +76,38 @@ def opening(path, secret, *args, **kw):
         raise
 
 
-def connect(database, *args, **kw):
-    if active():
-        return opening(database, key(), *args, **kw)
-    return plain.connect(database, *args, **kw)
+def connect(database, *args, require_current=False, **kw):
+    """Independent writers can only use an already initialized desktop library."""
+    db = opening(database, key(), *args, **kw) if active() else plain.connect(database, *args, **kw)
+    if require_current:
+        try:
+            schema.active_version(db, worker=True)
+        except BaseException:
+            db.close()
+            raise
+    return db
 
 
 def convert(source, target, old, new, *, mode="", mark=None, validate_source=False):
     """SQLCipher's documented conversion, preserving identity and checking the result."""
-    from . import maintenance as m
-
     if source.resolve() == target.resolve() or target.exists() and target.stat().st_size:
         raise ValueError("必须使用空的独立目标文件")
-    m._owned(source)
-    target.touch(mode=0o600, exist_ok=True)
+    host45.owned(source)
     try:
         with closing(opening(source.resolve().as_uri() + "?mode=ro", old, uri=True, timeout=4)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             if mode and validate_source:
-                m._validate(db, mode, restoring=True)
-            user = db.execute("PRAGMA user_version").fetchone()[0]
+                user = schema.validate(db, mode, restoring=True)
+            else:
+                user = schema.version(db) if mode else db.execute("PRAGMA user_version").fetchone()[0]
+                if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                    raise ValueError("原始数据库完整性校验失败")
             app = db.execute("PRAGMA application_id").fetchone()[0]
-            if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                raise ValueError("原始数据库完整性校验失败")
-            if mode and app not in (0, m._MODE_IDS[mode]):
+            if mode and app not in (0, schema.MODE_IDS[mode]):
                 raise ValueError("资料所属行情库不一致")
             if mark is not None:
-                app = m._MODE_IDS[mode] if mark else 0
+                app = schema.MODE_IDS[mode] if mark else 0
+            target.touch(mode=0o600, exist_ok=True)
             raw = f"x'{new.hex()}'" if new is not None else ""
             db.execute("ATTACH DATABASE ? AS converted KEY ?", (str(target), raw))
             db.execute("SELECT sqlcipher_export('converted')").fetchone()
@@ -111,10 +116,15 @@ def convert(source, target, old, new, *, mode="", mark=None, validate_source=Fal
             db.execute("DETACH DATABASE converted")
         with closing(opening(target, new)) as check:
             check.execute("PRAGMA trusted_schema=OFF")
-            if new is not None and check.execute("PRAGMA cipher_integrity_check").fetchone():
+            # Marked backups receive this page check as part of the full restore validation.
+            if (
+                new is not None
+                and mark is not True
+                and check.execute("PRAGMA cipher_integrity_check").fetchone()
+            ):
                 raise ValueError("密文完整性校验失败")
             if mode:
-                m._validate(check, mode, restoring=mark is True)
+                schema.validate(check, mode, restoring=mark is True)
             elif check.execute("PRAGMA integrity_check").fetchone() != ("ok",):
                 raise ValueError("扫描资料校验失败")
             if check.execute("PRAGMA user_version").fetchone()[0] != user:

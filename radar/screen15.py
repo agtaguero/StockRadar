@@ -190,7 +190,7 @@ def build(
     if index and scope is None and quality(index, clock, mode) in (STALE, UNDATED):
         index = None
     url = Path(path).resolve().as_uri() + ("?mode=ro" if scope is None else "?mode=rw")
-    with closing(sqlite3.connect(url, uri=True, timeout=10)) as db:
+    with closing(sqlite3.connect(url, uri=True, timeout=10, require_current=scope is not None)) as db:
         db.execute("PRAGMA foreign_keys=ON")
 
         def history(code):

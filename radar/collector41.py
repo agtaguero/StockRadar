@@ -15,6 +15,7 @@ from . import (
     pool32,
     refresh30,
     schedule31,
+    schema,
     sentinel34,
     timing,
     trading,
@@ -84,12 +85,11 @@ class Context(QuoteCache):
         self.home = home
         if not (home / "live.sqlite3").is_file():
             raise ValueError("缺少联网数据库")
-        self.db = Store(str(home / "live.sqlite3"))
+        self.db = Store(str(home / "live.sqlite3"), worker=True)
         self.config = {**DEFAULTS, **self.db.settings()}
         self.q = {q["code"]: q for q in self.db.quotes()}
         self.history, self.cache, self.bars_available = {}, {}, set()
         self.revision15 = 0
-        setup(self.db.connection)
 
     def accept(self, quotes, *, evaluate=False):
         if evaluate:
@@ -215,7 +215,10 @@ def serve(home):
         if not current(home):
             return 0
         calendar = calendar17.Watcher(home)
-        c = Context(home)
+        try:
+            c = Context(home)
+        except schema.UnsupportedVersion:
+            return 3
         book = dict(status="已启动", beat="", target="", version=0)
         serial = scope = None
         last_refresh = last_beat = 0

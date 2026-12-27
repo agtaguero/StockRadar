@@ -65,7 +65,7 @@ def compact(home, mode):
     maintenance.create_backup(home, mode)
     path = home / f"{mode}.sqlite3"
     before = path.stat().st_size
-    with closing(sqlite3.connect(path, timeout=8)) as db:
+    with closing(sqlite3.connect(path, timeout=8, require_current=True)) as db:
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("数据库检查未通过，已取消整理")
         db.execute("VACUUM")

@@ -1,7 +1,6 @@
 """Login entry and per-mode SQLite snapshots. No startup side effects."""
 
 import hashlib
-import json
 import os
 import re
 import sys
@@ -13,14 +12,15 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
-from . import backup_media, host45
+from . import backup_media, host45, schema
 from . import sql41 as sqlite3
 from .host45 import owned as _owned
 from .host45 import publish as _publish
+from .schema import MODE_IDS as _MODE_IDS
+from .schema import validate as _validate
 from .timing import CST
 
 _ENTRY_MARK = b"X-StockRadar-Managed="
-_MODE_IDS = {"demo": 0x53524444, "live": 0x5352444C}
 _NAME = re.compile(
     r"(demo|live)-(daily|manual|safety)-([0-9]{8}-[0-9]{12})-[0-9a-f]{8}-([0-9a-f]{24})\.sqlite3"
 )
@@ -28,16 +28,6 @@ _STAMP = "%Y%m%d-%H%M%S%f"
 _LOCK = threading.Lock()  # One process per data directory, enforced by QLockFile.
 _BUSY_TIMEOUT = 5
 _SIDECARS = ("-wal", "-shm", "-journal")
-_COLUMNS = {
-    "quotes": "code time data",
-    "bars": "code date close data finalized",
-    "watch": "code group_name note",
-    "positions": "code cost qty",
-    "rules": "id code kind value cooldown enabled peak last_seen last_alert",
-    "alerts": "id code time message read",
-    "records": "code date style name price signal",
-    "settings": "key value",
-}
 
 
 def _directory(path, create):
@@ -48,10 +38,10 @@ def _directory(path, create):
 
 
 @contextmanager
-def _stage(folder):
+def _stage(folder, name="data"):
     # Keep SQLite sidecars private, including on errors. Publishing stays on the same filesystem.
     with TemporaryDirectory(dir=folder, prefix=".stockradar-") as private:
-        path = Path(private, "data")
+        path = Path(private, name)
         path.touch(mode=0o600, exist_ok=False)
         yield path
 
@@ -237,42 +227,6 @@ def _matches(path, output=None):
     return suffix == _digest(path, prefix, output) + ".sqlite3"
 
 
-def _validate(db, mode, *, restoring=False):
-    app_id = db.execute("PRAGMA application_id").fetchone()[0]
-    if app_id != _MODE_IDS[mode] and (restoring or app_id != 0):
-        raise ValueError("数据库的行情模式不匹配")
-    if db.execute("PRAGMA user_version").fetchone()[0] != 1:
-        raise ValueError("不支持此版本的数据库")
-    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
-    if (
-        not _COLUMNS.keys() <= tables
-        or db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type IN ('view','trigger') OR sql LIKE 'CREATE VIRTUAL%'"
-        ).fetchone()
-    ):
-        raise ValueError("数据库结构不匹配")
-    for name, columns in _COLUMNS.items():
-        present = {r[1] for r in db.execute(f"PRAGMA table_info({name})")}
-        if not present.issuperset(columns.split()):
-            raise ValueError("数据库缺少必要字段")
-    check = "PRAGMA integrity_check" if restoring else "PRAGMA quick_check"
-    if db.execute(check).fetchone() != ("ok",) or db.execute("PRAGMA foreign_key_check").fetchone():
-        raise ValueError("数据库完整性检查失败")
-    # Check the fields Core reads immediately when it reopens a snapshot.
-    for code, data in db.execute("SELECT code, data FROM quotes"):
-        quote = json.loads(data)
-        if not code or not isinstance(quote, dict) or quote.get("code") != code:
-            raise ValueError("行情数据损坏")
-    for key, value in db.execute("SELECT key, value FROM settings"):
-        if not isinstance(key, str):
-            raise ValueError("设置数据损坏")
-        json.loads(value)
-    if "reports" in tables:
-        row = db.execute("SELECT result FROM reports ORDER BY day DESC LIMIT 1").fetchone()
-        if row and not isinstance(json.loads(row[0]), dict):
-            raise ValueError("扫描报告损坏")
-
-
 def _transfer(source, target):
     # sqlite3.backup retries locks indefinitely, even with a connection timeout.
     blocked = None
@@ -289,37 +243,57 @@ def _transfer(source, target):
     source.backup(target, pages=256, progress=progress, sleep=0.05)
 
 
-def _snapshot(database, temp, mode, *, mark=True):
+def _check_paths(database):
     _owned(database)
     for suffix in _SIDECARS:
         try:
             _owned(Path(str(database) + suffix))
         except FileNotFoundError:
             continue  # A concurrent commit can remove a rollback journal at any point.
+
+
+def _snapshot(database, temp, mode, *, mark=True, safety=False):
+    _check_paths(database)
     with (
         closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.25)) as src,
         closing(sqlite3.connect(temp)) as dst,
     ):
+        version = schema.active_version(src)
         _transfer(src, dst)
         dst.execute("PRAGMA trusted_schema=OFF")
-        _validate(dst, mode)
+        if not safety:
+            _validate(dst, mode)
         dst.execute("PRAGMA journal_mode=DELETE")
         if mark:
             dst.execute(f"PRAGMA application_id={_MODE_IDS[mode]}")
+    if safety:
+        # Read the final file with the current driver and key, just like restore.
+        with closing(sqlite3.connect(temp.as_uri() + "?mode=ro", uri=True)) as check:
+            check.execute("PRAGMA trusted_schema=OFF")
+            if _validate(check, mode, restoring=True) != version:
+                raise ValueError("安全副本版本不匹配")
+
+
+def _publish_backup(temp, mode, folder, kind, stamp):
+    prefix = f"{mode}-{kind}-{stamp.strftime(_STAMP)}-{token_hex(4)}"
+    backup = folder / f"{prefix}-{_digest(temp, prefix)}.sqlite3"
+    _publish(temp, backup)
+    if kind == "safety" and not _matches(backup):
+        raise ValueError("安全副本内容校验失败")
+    return backup
 
 
 def _save(database, mode, folder, kind, stamp):
     with _stage(folder) as temp:
-        _snapshot(database, temp, mode)
-        prefix = f"{mode}-{kind}-{stamp.strftime(_STAMP)}-{token_hex(4)}"
-        backup = folder / f"{prefix}-{_digest(temp, prefix)}.sqlite3"
-        _publish(temp, backup)
-        return backup
+        _snapshot(database, temp, mode, safety=kind == "safety")
+        return _publish_backup(temp, mode, folder, kind, stamp)
 
 
-def safety_copy(home, mode):
-    """Mandatory local rollback point. Never dispatch this copy to an external directory."""
+def safety_copy(home, mode, *, filename=None):
+    """Local rollback point only. A second connection includes committed WAL pages."""
     database = _database(home, mode)
+    if filename is not None:
+        database = database.with_name(filename)
     with _LOCK:
         return _save(database, mode, _folder(database, mode, create=True), "safety", _clock())
 
@@ -384,23 +358,51 @@ def _archive_scan(database, mode, safety, undo):
         undo.callback(archive.rename, path)
 
 
-def restore_backup(home, mode, name):
+def restore_backup(home, mode, name, *, prepare=None):
     """The caller must stop workers and close Store first. Reopen it on either outcome."""
     database = _database(home, mode)
     if not isinstance(name, str) or not _NAME.fullmatch(name) or not name.startswith(mode + "-"):
         raise ValueError("请选择当前模式的本地备份")
-    with _LOCK:
-        folder = _folder(database, mode)
-        path = folder / name
+    return _restore(database, mode, prepare, name=name)
+
+
+def restore_archive(home, mode, extract, *, prepare=None):
+    """Retain an imported archive as a local manual backup before attempting restore."""
+    return _restore(_database(home, mode), mode, prepare, extract=extract)
+
+
+def _restore(database, mode, prepare, *, name=None, extract=None):
+    with host45.pause_writers(database.parent, mode), _LOCK:
+        try:
+            _check_paths(database)
+        except FileNotFoundError:
+            raise ValueError("找不到目标行情库，请先在桌面打开备份对应的资料库") from None
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as current:
+            schema.active_version(current)
+        folder = _folder(database, mode, create=extract is not None)
+        if extract is not None:
+            with _stage(folder) as temp:
+                extract(temp)
+                path = _publish_backup(temp, mode, folder, "manual", _clock())
+        else:
+            path = folder / name
         _describe(path, mode)
-        with _stage(database.parent) as temp:
+        with _stage(database.parent, database.name) as temp:
             with temp.open("wb") as output:
                 if not _matches(path, output):
                     raise ValueError("备份内容或文件名已改变，请选择其他备份")
             with closing(sqlite3.connect(temp)) as src:
                 src.execute("PRAGMA trusted_schema=OFF")
-                _validate(src, mode, restoring=True)
+                version = _validate(src, mode, restoring=True)
                 src.execute("PRAGMA application_id=0")
+            # Desktop callers can run all application migrations on the private copy.
+            # A raw restore retains the original version for the next desktop open.
+            if version != schema.VERSION and prepare is not None:
+                prepare(temp.parent, mode)
+                version = schema.VERSION
+            with closing(sqlite3.connect(temp.as_uri() + "?mode=ro", uri=True)) as src:
+                if schema.active_version(src) != version:
+                    raise ValueError("备份升级未完成")
                 safety = _save(database, mode, folder, "safety", _clock())
                 with (
                     closing(
@@ -408,6 +410,7 @@ def restore_backup(home, mode, name):
                     ) as dst,
                     ExitStack() as undo,
                 ):
+                    schema.active_version(dst)
                     _archive_scan(database, mode, safety, undo)
                     # SQLite rolls back the entire destination transaction if backup fails.
                     _transfer(src, dst)

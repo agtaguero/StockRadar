@@ -6,63 +6,9 @@ from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
-from . import bars32, rights42, volume50, waits66
+from . import migrations, rights42, waits66
 from . import sql41 as sqlite3
 
-_FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
-_SCHEMA = f"""
-CREATE TABLE IF NOT EXISTS quotes (
-    code TEXT PRIMARY KEY, time TEXT, data TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS conflicts42 (
-    id INTEGER PRIMARY KEY, code TEXT NOT NULL, stamp TEXT NOT NULL,
-    kept REAL NOT NULL, proposed REAL NOT NULL, origin TEXT NOT NULL, alternative TEXT NOT NULL,
-    UNIQUE(code,stamp,kept,proposed,origin,alternative)
-);
-CREATE INDEX IF NOT EXISTS conflicts42_time ON conflicts42(stamp,code);
-CREATE TABLE IF NOT EXISTS bars (
-    code TEXT, date TEXT, close REAL NOT NULL, data TEXT NOT NULL,
-    {_FINALIZED},
-    PRIMARY KEY (code, date)
-);
-CREATE TABLE IF NOT EXISTS watch (
-    code TEXT PRIMARY KEY, group_name TEXT NOT NULL, note TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS positions (
-    code TEXT PRIMARY KEY, cost REAL NOT NULL, qty INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS peak_days42 (
-    owner TEXT PRIMARY KEY, day TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS adjustments42 (
-    owner TEXT,code TEXT,day TEXT,before REAL,adjusted REAL,note TEXT,PRIMARY KEY(owner,day)
-);
-CREATE TABLE IF NOT EXISTS peaks19 (
-    code TEXT PRIMARY KEY, price INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS rules (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT NOT NULL, kind TEXT NOT NULL, value REAL NOT NULL,
-    cooldown INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
-    peak REAL, last_seen TEXT, last_alert TEXT,
-    UNIQUE (code, kind)
-);
-CREATE TABLE IF NOT EXISTS alerts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL,
-    time TEXT NOT NULL, message TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS alerts_time43 ON alerts(time);
-CREATE TABLE IF NOT EXISTS price_ids43(id INTEGER PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS records (
-    code TEXT, date TEXT, style TEXT, name TEXT NOT NULL,
-    price REAL NOT NULL, signal TEXT NOT NULL,
-    PRIMARY KEY (code, date, style)
-);
-CREATE INDEX IF NOT EXISTS records_by_date ON records(date);
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY, value TEXT NOT NULL
-);
-"""
 _HORIZONS = (1, 3, 5, 10, 20)
 _KINDS = {"above", "below", "gain", "loss", "drawdown"}
 
@@ -276,7 +222,7 @@ class StagedWrites:
 
 
 class Store:
-    def __init__(self, path, *, demo=False, initialize=None):
+    def __init__(self, path, *, demo=False, initialize=None, worker=False, restoring=False):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, factory=waits66.factory(sqlite3.Connection))
         self._db.row_factory = sqlite3.Row
@@ -284,29 +230,19 @@ class Store:
         # alerts and other symbols' scans cannot change these historical prices.
         self._windows = {}
         try:
-            self._db.execute("PRAGMA foreign_keys=ON")
-            # A failed first open can leave an empty SQLite file behind.
-            fresh = (
-                initialize is not None
-                and not self._db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
-            )
-            with self._db:
-                # executescript commits any prior transaction. Start inside the
-                # script so both DDL and data repairs roll back on failure.
-                self._db.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA)
-                self._migrate()
-                self._db.execute(
-                    "CREATE INDEX IF NOT EXISTS bars_for_review ON bars(code, date, finalized, close)"
-                )
-                self._bars32 = bars32.setup(self._db, check_clock=not demo)
-                if not demo:
-                    volume50.migrate(self._db)
+            with migrations.opening(
+                self._db,
+                path,
+                demo=demo,
+                worker=worker,
+                restoring=restoring,
+                quote_time=_time,
+                trade_price=_trade_price,
+            ) as (self._bars32, fresh):
                 if initialize is not None:
                     staged = copy(self)
                     staged._db = StagedWrites(self._db)
                     initialize(staged, self._db, fresh)
-                    if not self._db.in_transaction:
-                        raise RuntimeError("初始化事务已提前结束")
         except BaseException:
             self._db.close()
             raise
@@ -315,34 +251,6 @@ class Store:
     def connection(self) -> sqlite3.Connection:
         """Shared GUI-thread connection for the strategy and scan tables."""
         return self._db
-
-    def _migrate(self):
-        if "finalized" not in {r["name"] for r in self._db.execute("PRAGMA table_info(bars)")}:
-            self._db.execute(f"ALTER TABLE bars ADD COLUMN {_FINALIZED}")
-            # 1.0 saved whole daily series, including a possibly live last
-            # candle. Its age alone cannot certify it, even after a restart.
-            latest = self._db.execute(
-                """SELECT b.code, b.date, b.close, q.data
-                   FROM (SELECT code, MAX(date) AS date FROM bars GROUP BY code) AS last
-                   JOIN bars AS b USING(code, date) LEFT JOIN quotes AS q USING(code)"""
-            ).fetchall()
-            for code, day, close, data in latest:
-                quote = json.loads(data) if data else {}
-                stamp = _time(quote)
-                if not (
-                    stamp
-                    and stamp.date().isoformat() == day
-                    and stamp.weekday() < 5
-                    and stamp.hour >= 15
-                    and quote.get("code") == code
-                    and _trade_price(quote) == close
-                ):
-                    self._db.execute("UPDATE bars SET finalized=0 WHERE code=? AND date=?", (code, day))
-        if self._db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            # 1.0 seeded these from undated or stale quotes. Never reset an
-            # observed peak, or a fresh explicit seed from a later version.
-            self._db.execute("UPDATE rules SET peak=NULL WHERE kind='drawdown' AND last_seen IS NULL")
-            self._db.execute("PRAGMA user_version=1")
 
     def close(self):
         self._db.close()

@@ -8,7 +8,7 @@ from . import host45
 
 CONFIG = ".focus34.json"
 HEART = ".heartbeat34.json"
-LOCK = ".focus34.lock"
+LOCK = host45.MONITOR_LOCK
 DEFAULT = dict(
     enabled=False,
     background=False,

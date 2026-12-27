@@ -4,13 +4,15 @@ import os
 import shutil
 import stat
 import sys
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from . import launch_paths
 
 WINDOWS = os.name == "nt"
+MONITOR_LOCK = ".focus34.lock"
+COLLECTOR_LOCK = ".collector41.lock"
 
 
 def configure_input_method():
@@ -86,6 +88,25 @@ def exclusive(file):
     from . import win45
 
     win45.exclusive(file.fileno())
+
+
+@contextmanager
+def pause_writers(home, mode):
+    """Keep independent writers out of a live upgrade or restore through commit."""
+    with ExitStack() as locks:
+        if mode == "live":
+            for name in (MONITOR_LOCK, COLLECTOR_LOCK):
+                path = Path(home) / name
+                try:
+                    path.touch(mode=0o600, exist_ok=False)
+                except FileExistsError:
+                    owned(path)
+                handle = locks.enter_context(path.open("r+b"))
+                try:
+                    exclusive(handle)
+                except BlockingIOError:
+                    raise ValueError("请先停止独立监测和后台积累，再打开联网资料库") from None
+        yield
 
 
 def alive(pid):

@@ -5,7 +5,9 @@ import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+from radar import sql41
 from radar.store import Store
 
 LEGACY_SCHEMA = """
@@ -111,18 +113,26 @@ class MigrationTests(unittest.TestCase):
     def test_failed_migration_leaves_legacy_schema_and_rows_intact_for_retry(self):
         before = sqlite3.connect(self.path)
         self.addCleanup(before.close)
-        with before:
-            before.execute(
-                """CREATE TRIGGER block_repair BEFORE UPDATE ON rules
-                   BEGIN SELECT RAISE(ABORT, 'test migration failure'); END"""
-            )
+        connect = sql41.connect
+
+        def interrupt(path, *args, **kwargs):
+            # A persistent trigger would make the safety copy ineligible for restore.
+            db = connect(path, *args, **kwargs)
+            if path == self.path:
+                db.execute(
+                    """CREATE TEMP TRIGGER block_repair BEFORE UPDATE ON rules
+                       BEGIN SELECT RAISE(ABORT, 'test migration failure'); END"""
+                )
+            return db
+
         original = list(before.iterdump())
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "test migration failure"):
+        with (
+            patch.object(sql41, "connect", interrupt),
+            self.assertRaisesRegex(sqlite3.IntegrityError, "test migration failure"),
+        ):
             Store(self.path)
         self.assertEqual(list(before.iterdump()), original)
         self.assertEqual(before.execute("PRAGMA user_version").fetchone()[0], 0)
-        with before:
-            before.execute("DROP TRIGGER block_repair")
         db = self.open_store()
         self.assertEqual(db.history_info()["000001"], (1, "2025-03-07"))
         self.assertEqual(len(db.snapshot()["rules"]), 2)

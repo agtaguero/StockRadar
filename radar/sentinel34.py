@@ -14,6 +14,7 @@ from . import (
     gaps43,
     host45,
     quality44,
+    schema,
     sources17,
     store,
     timing,
@@ -370,11 +371,16 @@ def serve(home):
         except BlockingIOError:
             return 2
         calendar = calendar17.Watcher(home)
-        db = sqlite3.connect(
-            (home / "live.sqlite3").resolve().as_uri() + "?mode=rw", uri=True, timeout=2
-        )
+        try:
+            db = sqlite3.connect(
+                (home / "live.sqlite3").resolve().as_uri() + "?mode=rw",
+                uri=True,
+                timeout=2,
+                require_current=True,
+            )
+        except schema.UnsupportedVersion:
+            return 3
         db.row_factory = sqlite3.Row
-        setup(db)
         delivery43.recover(db)
         book = ch.read(home / HEART)
         book.update(

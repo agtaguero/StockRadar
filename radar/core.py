@@ -136,12 +136,28 @@ class Core(QuoteCache):
         self.__dict__.update(vars(target))
         self._pool32_checked = None
 
-    def _load_library(self, mode):
+    def prepare_restore(self, folder, mode):
+        """Try the complete desktop open on a verified private copy only."""
+        target = copy(self)
+        target.home = folder
+        target.pref = folder / "mode"
+        target.db = None
+        try:
+            target._load_library(mode, restoring=True)
+        finally:
+            if target.db is not None:
+                target.db.close()
+
+    def _load_library(self, mode, *, restoring=False):
         self.mode = mode
         path = self.home / f"{mode}.sqlite3"
         self.history = {}
         self.q = {}
-        self.db = Store(str(path), demo=mode == "demo", initialize=self._initialize)
+        self.db = Store(str(path), demo=mode == "demo", initialize=self._initialize, restoring=restoring)
+
+    def _read_library(self, store):
+        # Invalid saved preferences or subscriptions must also abort an upgrade.
+        mode = self.mode
         self.revision15 = 0
         self.market_info = {}
         self.pending_alerts = []
@@ -154,15 +170,15 @@ class Core(QuoteCache):
         self._ratings = {}
         self._ranking = None
         if not self.q:
-            self.q = {x["code"]: x for x in self.db.quotes()}
+            self.q = {x["code"]: x for x in store.quotes()}
         if mode == "demo":
             self.intra = {c: demo.intraday(c) for c in self.q}
-        self.config = {**DEFAULTS, "growth": mode == "demo", **self.db.settings()}
+        self.config = {**DEFAULTS, "growth": mode == "demo", **store.settings()}
         self.weights15 = multi15.validated(self.config.pop("weights15", None))
         self.bars_available = set(self.history)
         # A quote does not imply there are enough candles for screening.
         if not self.bars_available:
-            self.bars_available = self.db.history_codes()
+            self.bars_available = store.history_codes()
 
     def _initialize(self, store, connection, fresh):
         # Lifecycle outlives initialization. Keep the original connection for
@@ -174,6 +190,7 @@ class Core(QuoteCache):
         library_setup.setup(db, fresh=fresh)
         if self.mode == "demo" and not db.execute("SELECT 1 FROM quotes LIMIT 1").fetchone():
             self._seed(store)
+        self._read_library(store)
 
     def _seed(self, store):
         qs = demo.quotes()
