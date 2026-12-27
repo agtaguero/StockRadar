@@ -453,28 +453,17 @@ class Bridge(QObject):
                 self.jobs.pop(name).set()
         if name in self.jobs:
             return
-        data = core.db.snapshot()
-        subs = core.lifecycle.subscriptions()
-        subs.extend(r for r in watch18.listing(core) if r["state"] != "黑名单暂停")
-        tracked = list(
-            dict.fromkeys(
-                r["code"]
-                for items in (data["positions"], subs, data["rules"], data["watch"])
-                for r in items
-                if r.get("group") != "黑名单" and r.get("enabled", True)
-            )
-        )
-        tracked.extend(plan19.follow_codes(core))
-        tracked.extend(alerts26.codes(core))
-        follow = (
-            [r["code"] for r in data["records"] if r["returns"]["20"] is None]
-            if name == "refresh"
-            else []
-        )
-        if name == "refresh" and core.mode == "live":
-            follow.extend(paper16.follow_codes(core.db.connection))
+        tracked, excluded, follow = [], set(), []
+        if name not in {"detail", "market"}:
+            subs = core.lifecycle.subscriptions()
+            subs.extend(r for r in watch18.listing(core) if r["state"] != "黑名单暂停")
+            tracked, excluded = core.db.quote_codes(subs)
+            tracked.extend(plan19.follow_codes(core))
+            tracked.extend(alerts26.codes(core))
+            if name == "refresh":
+                follow = core.db.pending_reviews()
+                follow.extend(paper16.follow_codes(core.db.connection))
         codes = list(dict.fromkeys([*INDICES, *tracked, *UNIVERSE, *follow]))
-        excluded = {w["code"] for w in data["watch"] if w["group"] == "黑名单"}
         config = core.config.copy()
         token = threading.Event()
         t = now()

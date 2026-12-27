@@ -525,6 +525,34 @@ class Store:
                 ),
             )
 
+    def quote_codes(self, subscriptions):
+        """Read only symbol columns, in the same priority order as a desktop snapshot."""
+        held = [code for (code,) in self._db.execute("SELECT code FROM positions ORDER BY rowid")]
+        active = [s["code"] for s in subscriptions if s.get("enabled", True) and s.get("group") != "黑名单"]
+        alerts = [code for (code,) in self._db.execute("SELECT code FROM rules WHERE enabled ORDER BY id")]
+        watch, excluded = [], set()
+        for code, group in self._db.execute("SELECT code,group_name FROM watch ORDER BY rowid"):
+            if group == "黑名单":
+                excluded.add(code)
+            else:
+                watch.append(code)
+        return list(dict.fromkeys([*held, *active, *alerts, *watch])), excluded
+
+    def pending_reviews(self):
+        """Find incomplete 20-session returns without parsing any archived signal JSON."""
+        # LIMIT before filtering: an intervening provisional close occupies a real slot.
+        horizon = _HORIZONS[-1]
+        rows = self._db.execute(
+            """SELECT r.code FROM records r
+               WHERE (SELECT count(*) FROM (
+                   SELECT finalized FROM bars
+                   WHERE code=r.code AND date>r.date ORDER BY date LIMIT ?
+               ) WHERE finalized=1) < ?
+               ORDER BY r.date DESC,r.rowid DESC""",
+            (horizon, horizon),
+        )
+        return list(dict.fromkeys(code for (code,) in rows))
+
     def _records(self):
         rows = self._db.execute("SELECT * FROM records ORDER BY date DESC, rowid DESC")
         for row in rows:

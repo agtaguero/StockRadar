@@ -44,6 +44,44 @@ class StoreTests(unittest.TestCase):
         self.db.close()
         self.db = Store(self.path)
 
+    def test_lightweight_quote_scope_preserves_priority_and_exclusions(self):
+        self.db.position("000002", 10, 100)
+        self.db.watch("600000", "黑名单")
+        self.db.watch("000004", "自选")
+        self.db.watch("000002", "自选")
+        self.db.rule("000003", "above", 9, 30)
+        self.db.rule("000005", "below", 10, 30)
+        with self.db.connection as db:
+            db.execute("UPDATE rules SET enabled=0 WHERE code='000005'")
+        subscriptions = [
+            dict(code="000001", enabled=True), dict(code="000002"),
+            dict(code="000005", enabled=False),
+        ]
+        codes, blocked = self.db.quote_codes(subscriptions)
+        self.assertEqual(codes, ["000002", "000001", "000003", "000004"])
+        self.assertEqual(blocked, {"600000"})
+
+    def test_pending_reviews_match_archived_returns_including_provisional_slots(self):
+        with self.db.connection as db:
+            for code in ["000001", "000002", "000003", "000004"]:
+                for style in ("短线", "波段"):
+                    db.execute(
+                        "INSERT INTO records VALUES(?,?,?,?,?,?)",
+                        (code, "2025-04-01", style, "测试", 10, '{"strategy":"demo","score":75}'),
+                    )
+                count = {"000001": 21, "000002": 19, "000003": 22, "000004": 0}[code]
+                for day in range(2, count + 2):
+                    provisional = code == "000001" and day == 3 or code == "000003" and day == 22
+                    db.execute(
+                        "INSERT INTO bars(code,date,close,data,finalized) VALUES(?,?,?,?,?)",
+                        (code, f"2025-04-{day:02d}", 10, "{}", int(not provisional)),
+                    )
+        expected = list(dict.fromkeys(
+            r["code"] for r in self.db.snapshot()["records"] if r["returns"]["20"] is None
+        ))
+        self.assertEqual(expected, ["000004", "000002", "000001"])
+        self.assertEqual(self.db.pending_reviews(), expected)
+
     def test_cache_uses_newest_dated_quote(self):
         self.db.save_quotes([tick(8, time=""), tick(9, time="")])
         self.assertEqual(self.db.quotes(), [tick(9, time="")])
