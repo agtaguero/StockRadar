@@ -2,7 +2,9 @@
 
 from decimal import Decimal
 
-from . import price_rules, rights33
+from radar.base import price_rules
+
+from . import rights33
 from .rights33 import ratio, reference
 
 _DELETE_DAY = "DELETE FROM peak_days42 WHERE owner=?"

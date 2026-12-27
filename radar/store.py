@@ -6,8 +6,10 @@ from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
-from . import alert_records, migrations, rights42, waits66
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import write_metrics as waits66
+
+from . import alert_records, migrations, rights42
 
 _HORIZONS = (1, 3, 5, 10, 20)
 _KINDS = {"above", "below", "gain", "loss", "drawdown"}

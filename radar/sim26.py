@@ -8,8 +8,10 @@ from itertools import product
 from pathlib import Path
 from statistics import fmean
 
-from . import formula26, portfolio16, signals16, trading
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import sessions as trading
+
+from . import formula26, portfolio16, signals16
 
 
 def _targets(strategy):

@@ -12,7 +12,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import errorlog, feeds, quote_fields
+from radar import feeds
+from radar.base import error_log as errorlog
+from radar.base import quote_fields
 
 ROOT = Path(radar.__file__).resolve().parents[1]
 SECRET = "600519 /home/user/private sk-secret 12345.67"
@@ -61,7 +63,7 @@ class Trail(unittest.TestCase):
             quote_fields.symbol("invalid")
         except ValueError as exc:
             errorlog.record(exc, fatal=True)
-        self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/quote_fields\.py:\d+ symbol$")
+        self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/base/quote_fields\.py:\d+ symbol$")
 
     def test_known_layers_and_legacy_frames_only(self):
         for filename in ("radar/feeds.py", "radar/market/quotes.py", "radar/base/quote_fields.py"):
@@ -159,7 +161,7 @@ class Trail(unittest.TestCase):
 
     def test_separate_process_uses_its_own_file(self):
         code = (
-            "import sys;from radar import errorlog;"
+            "import sys;from radar.base import error_log as errorlog;"
             "errorlog.install(sys.argv[1],'monitor','6.0.6');raise KeyError('" + SECRET + "')"
         )
         done = subprocess.run(

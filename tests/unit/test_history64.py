@@ -35,7 +35,7 @@ class Data(TestCase):
         self.assertEqual((book.basis, len(book.stocks), len(book.scopes)), ("local", 4, 6))
         self.assertEqual(book.stocks[self.codes[0]].close[i], 10.51)
         self.assertEqual(book.benchmark.state[i], tape64.MISSING)
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(DAYS[3] + " 16:00:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(DAYS[3] + " 16:00:00")):
             self.c.db.save_bars(
                 self.codes[0], [dict(date=DAYS[1], open=8, high=9, low=7, close=8, volume=90000000)]
             )

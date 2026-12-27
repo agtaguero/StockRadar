@@ -215,7 +215,7 @@ class CycleTests(unittest.TestCase):
         with self.db:
             self.db.execute("UPDATE bars SET data='not json' WHERE date=?", (DAYS[2],))
         self.assertEqual(self.report()["today"]["count"], 0)
-        with patch("radar.trading.verified", return_value=False):
+        with patch("radar.base.sessions.verified", return_value=False):
             self.assertIn("工作日估算", "".join(self.report()["warnings"]))
 
     def test_seven_phases_and_missing_prior(self):

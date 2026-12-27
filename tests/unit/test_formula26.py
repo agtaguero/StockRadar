@@ -10,7 +10,8 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core, demo, formula26, indicators26, rules21, trading
+from radar import core, demo, formula26, indicators26, rules21
+from radar.base import sessions as trading
 
 
 def term(key="close", n=0, op=">", value=0, period="D", streak=1):

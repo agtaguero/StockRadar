@@ -5,7 +5,9 @@ import html
 import re
 from datetime import datetime
 
-from . import feeds, market50, quote_fields, statements28, timing
+from radar.base import quote_fields, timing
+
+from . import feeds, market50, statements28
 
 URL = "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllNewsStock/symbol/{}.phtml"
 LIMIT = 40

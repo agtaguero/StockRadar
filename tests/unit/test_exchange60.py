@@ -9,9 +9,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import cockpit35, core, maintenance, sql41, strategy54, vault41
+from radar import cockpit35, core, maintenance, strategy54, vault41
 from radar import exchange60 as x
 from radar import merge60 as m
+from radar.base import database as sql41
 
 STAMP = "2026-12-14 15:05:00"
 C = "600036"

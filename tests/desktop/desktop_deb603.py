@@ -17,8 +17,8 @@ from PySide6.QtWidgets import QApplication
 
 import main
 from radar import deb603, desktop_window, native41, workspace_jobs
-from radar import signature45 as sig
 from radar import update46 as update
+from radar.base import release_signature as sig
 from tests.support.desktop_kit import PRELUDE, QTimer
 from tests.unit.test_deb603 import VERSION, isolated_host, package, pipe_args
 from tests.unit.test_update46 import fixture

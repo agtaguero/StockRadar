@@ -5,7 +5,10 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from . import feeds, flowfeeds28, market50, price_rules, quote_decoders, timing, trading
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
+
+from . import feeds, flowfeeds28, market50, quote_decoders
 
 _CHINA = timezone(timedelta(hours=8))
 FIELDS = "f12,f13,f14,f2,f6,f62,f66,f72,f124,f297"

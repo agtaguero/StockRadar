@@ -306,8 +306,13 @@ def use_core(version, prepare):
     import radar
 
     check(Path(radar.__file__).resolve().parent == Path.cwd() / "radar", "未加载指定版本")
-    from radar import lab16, maintenance
-    from radar.core import Core
+    # Seeding runs in the unpacked historical release. Verification uses this release.
+    if prepare:
+        from radar import maintenance
+        from radar.core import Core
+    else:
+        from radar import lab16
+        from radar.core import Core
 
     home = Path(os.environ["STOCKRADAR_HOME"])
     check(prepare == (not (home / "demo.sqlite3").exists()), "测试库状态异常")

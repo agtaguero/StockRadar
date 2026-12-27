@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 with patch.object(sys, "path", [str(ROOT / "packaging"), *sys.path, str(ROOT)]):
     from publish import REPO, check, command, pointer
 
-    from radar import signature45 as sig
+    from radar.base import release_signature as sig
     from tests.release.windows_selection import TagTests, installed_script
     from tests.release.windows_selection import recent_suites as recent_suites
 

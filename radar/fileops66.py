@@ -3,6 +3,8 @@
 from functools import partial
 from pathlib import Path
 
+from radar.base import database as sql41
+
 from . import (
     account37,
     assistant29,
@@ -20,7 +22,6 @@ from . import (
     routes66,
     service24,
     service27,
-    sql41,
 )
 
 _PREVIEWS = {

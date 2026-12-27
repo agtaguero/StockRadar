@@ -11,11 +11,12 @@ import secrets
 import shutil
 from pathlib import Path
 
-from . import host45
+from radar.base import database as sql
+from radar.base import host as host45
+from radar.base.host import write_private as write
+from radar.base.key_envelope import BOX_SIZE, ERR, unwrap, wrap
+
 from . import maintenance as m
-from . import sql41 as sql
-from .host45 import write_private as write
-from .key_envelope import BOX_SIZE, ERR, unwrap, wrap
 
 TX = ".swap41"
 MANIFEST = "files.json"

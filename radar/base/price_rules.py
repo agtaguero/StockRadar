@@ -5,7 +5,7 @@ from functools import lru_cache
 from math import isfinite
 from unicodedata import normalize
 
-from .trading import previous_session
+from radar.base.sessions import previous_session
 
 
 def positive(value):

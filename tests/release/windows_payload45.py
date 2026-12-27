@@ -62,7 +62,9 @@ def flow(home, close):
 def login(exe):
     import winreg
 
-    from radar import host45, maintenance, win45
+    from radar import maintenance
+    from radar.base import host as host45
+    from radar.base import windows as win45
 
     # Test the exact registry operations but *never* use the real Run key here.
     key = r"Software\StockRadarTest-" + secrets.token_hex(10)

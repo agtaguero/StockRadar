@@ -5,7 +5,10 @@ import sys
 import threading
 from pathlib import Path
 
-from radar import errorlog, host45, safety41, sql41
+from radar import safety41
+from radar.base import database as sql41
+from radar.base import error_log as errorlog
+from radar.base import host as host45
 
 HOME = host45.profile()
 
@@ -37,7 +40,7 @@ def run():
             print("检查未完成", err, file=sys.stderr)
             return 1
     if sys.argv[1:2] == ["--verify-release"]:
-        from radar import signature45
+        from radar.base import release_signature as signature45
 
         try:
             if len(sys.argv) != 3:

@@ -7,7 +7,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import demo, factors15, mood, sectors, trading
+from radar import demo, factors15, mood, sectors
+from radar.base import sessions as trading
 
 DAY = "2025-12-17"
 MATCH = DAY + " 09:25:00"

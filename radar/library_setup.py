@@ -1,5 +1,8 @@
 """Ordered feature setup on the caller's existing initialization transaction."""
 
+from radar.base.preferences import POOLS
+from radar.base.symbols import INDICES
+
 from . import (
     account37,
     adjust17,
@@ -55,8 +58,6 @@ from . import (
     tester26,
     validation20,
 )
-from .preferences import POOLS
-from .symbols import INDICES
 
 # Keep module references so each setup uses the implementation active at startup.
 _FEATURES = (

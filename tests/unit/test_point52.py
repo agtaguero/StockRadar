@@ -7,16 +7,8 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import (
-    facts41,
-    finance28,
-    market50,
-    point52,
-    replay32,
-    research52,
-    sim32,
-    timing,
-)
+from radar import facts41, finance28, market50, point52, replay32, research52, sim32
+from radar.base import timing
 from tests.unit.test_history30 import report
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 from tools.scale52 import seed
@@ -59,7 +51,7 @@ class Evidence(unittest.TestCase):
     def test_after_close_revisions_financial_release_and_industry(self):
         c = self.codes[0]
         t = DAYS[2] + " 17:00:00"
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(t)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(t)):
             x = dict(date=DAYS[0], open=10, high=12, low=9, close=11, volume=400000)
             self.core.db.save_bars(c, [x], source="修订")
             finance28._save(self.db, [report(DAYS[0], roe=7, code=c)])

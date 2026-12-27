@@ -9,7 +9,9 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import execution16, price_rules, recommend50, research50, rights33, tape64
+from radar.base import price_rules
+
+from . import execution16, recommend50, research50, rights33, tape64
 from .tape64 import HALTED, PRICE
 
 BUDGET = 20_000

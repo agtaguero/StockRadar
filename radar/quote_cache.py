@@ -1,7 +1,8 @@
 """Shared quote and bar storage for interactive and background connections."""
 
-from . import initials50
-from .quote_fields import SECTORS
+from radar.base import name_initials as initials50
+from radar.base.quote_fields import SECTORS
+
 from .store import advances
 
 

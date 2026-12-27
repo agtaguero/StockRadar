@@ -231,7 +231,7 @@ class Posting(unittest.TestCase):
             confirm="自定义",
             risks="观察",
         )
-        with patch("radar.timing.now", return_value=datetime(2026, 12, 7, 9)):
+        with patch("radar.base.timing.now", return_value=datetime(2026, 12, 7, 9)):
             plan19.request(self.c, "savePlan19", dict(plan=plan))
             p = a.summary(self.c)["plans"][0]
             with self.assertRaises(ValueError):

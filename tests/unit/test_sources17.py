@@ -9,7 +9,8 @@ from datetime import datetime
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from radar import crosscheck, feeds, sources17, timing
+from radar import crosscheck, feeds, sources17
+from radar.base import timing
 
 CLOCK = datetime(2026, 12, 12, 9)
 STAMP = int(datetime(2026, 12, 11, 15, 1, tzinfo=timing.CST).timestamp())

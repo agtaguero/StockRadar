@@ -1,16 +1,8 @@
 """Explicit optional end-of-day data expansion. No model calls or real orders."""
 
-from . import (
-    center17,
-    closeplan50,
-    feeds,
-    finance28,
-    market50,
-    research50,
-    supplement50,
-    timing,
-    value50,
-)
+from radar.base import timing
+
+from . import center17, closeplan50, feeds, finance28, market50, research50, supplement50, value50
 from .market50 import check
 from .quality30 import report_target
 from .supplement50 import rotation

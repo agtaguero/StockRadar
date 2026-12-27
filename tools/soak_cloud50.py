@@ -32,9 +32,9 @@ from radar import (
     screen_inputs,
     sector50,
     session47,
-    timing,
     transport29,
 )
+from radar.base import timing
 from radar.market50 import dump, stamp
 from tests.unit.test_cloud50 import (
     DAY,

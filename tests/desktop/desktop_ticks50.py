@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import center17, core, desktop_window, feeds, flow50, minute18, timing, web_bridge, work50
+from radar import center17, core, desktop_window, feeds, flow50, minute18, web_bridge, work50
+from radar.base import timing
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import DATE, quote, series
 from tests.unit.test_flow50 import wire

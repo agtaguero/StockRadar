@@ -8,9 +8,11 @@ from datetime import date
 from functools import lru_cache
 from random import Random
 
-from . import assets25, demo, history_versions, trading
+from radar.base import sessions as trading
+from radar.base.symbols import STOCK
+
+from . import assets25, demo, history_versions
 from . import flowfeeds28 as feed
-from .symbols import STOCK
 
 JOB = "fetchFunds28"
 JOBS = {JOB}

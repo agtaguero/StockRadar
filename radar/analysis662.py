@@ -4,7 +4,9 @@ import math
 from datetime import date
 from statistics import stdev
 
-from . import execution16, formula26, indicators26, market50, protocol662, sim26, trading
+from radar.base import sessions as trading
+
+from . import execution16, formula26, indicators26, market50, protocol662, sim26
 
 _TA = {
     "MA5": ("ma", 5),

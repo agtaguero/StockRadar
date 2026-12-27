@@ -4,6 +4,9 @@ import secrets
 import time as clock
 from datetime import datetime
 
+from radar.base import database as sql41
+from radar.base import timing
+
 from . import (
     audit50,
     cloud_jobs,
@@ -22,8 +25,6 @@ from . import (
     picklesson50,
     pilot50,
     session47,
-    sql41,
-    timing,
     transport29,
     trial50,
 )

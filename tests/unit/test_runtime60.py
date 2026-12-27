@@ -19,10 +19,10 @@ from radar import (
     research52,
     runtime60,
     study59,
-    timing,
     work50,
     workspace_jobs,
 )
+from radar.base import timing
 
 
 class Registry(unittest.TestCase):

@@ -7,9 +7,10 @@ import secrets
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from radar.base.quote_fields import SECTORS
+
 from . import archive25, demo, history30, pool32
 from . import statements28 as fmt
-from .quote_fields import SECTORS
 
 JOBS = set()
 OPERATIONS = {"facts41", "stageFacts41", "writeFacts41", "voidFacts41", "legacyFacts41"}

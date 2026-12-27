@@ -8,24 +8,15 @@ import subprocess
 import time
 from datetime import timedelta
 
-from . import (
-    calendar17,
-    delivery43,
-    feeds,
-    gaps43,
-    host45,
-    quality44,
-    quote_fields,
-    schema,
-    sources17,
-    store,
-    timing,
-    trading,
-)
-from . import channels34 as ch
-from . import sql41 as sqlite3
-from .monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
-from .quote_fields import SECTORS
+from radar.base import channels as ch
+from radar.base import database as sqlite3
+from radar.base import host as host45
+from radar.base import quote_fields, schema, timing
+from radar.base import sessions as trading
+from radar.base.monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
+from radar.base.quote_fields import SECTORS
+
+from . import calendar17, delivery43, feeds, gaps43, quality44, sources17, store
 from .worker_scope import resolve
 
 NAMES = (*sources17.NAMES, "授权接口")
@@ -177,7 +168,7 @@ def log(db, t, kind, message):
 def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
-        from . import initials50
+        from radar.base import name_initials as initials50
         for q in rows:
             cached = db.execute("SELECT data FROM quotes WHERE code=?", (q["code"],)).fetchone()
             last = json.loads(cached[0]) if cached else {}

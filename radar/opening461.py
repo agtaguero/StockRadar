@@ -4,7 +4,9 @@ import json
 import math
 from datetime import datetime, time, timedelta
 
-from . import timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
 from .trading_events import trading_halts
 
 BEFORE = "盘前"

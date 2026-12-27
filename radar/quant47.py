@@ -5,19 +5,11 @@ import re
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 
-from . import (
-    assistant29,
-    demo,
-    feeds,
-    learning47,
-    replay47,
-    review47,
-    session47,
-    timing,
-    trading,
-    trading_events,
-)
-from .quote_fields import SECTORS
+from radar.base import sessions as trading
+from radar.base import timing
+from radar.base.quote_fields import SECTORS
+
+from . import assistant29, demo, feeds, learning47, replay47, review47, session47, trading_events
 
 TRAIN, QUOTES, PLAY = "learn47", "quotes47", "demo47"
 JOBS = {TRAIN, QUOTES, PLAY}

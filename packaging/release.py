@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from radar import safety41
-from radar import signature45 as sig
+from radar.base import release_signature as sig
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = safety41.VERSION

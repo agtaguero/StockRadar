@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from radar import safety41, update46
-from radar import signature45 as sig
+from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture
 
 ROOT = Path(__file__).resolve().parents[2]

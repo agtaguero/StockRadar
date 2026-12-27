@@ -3,17 +3,10 @@
 from datetime import datetime, time
 from functools import partial
 
-from . import (
-    demo,
-    dossier50,
-    market50,
-    metric18,
-    minute18,
-    price_rules,
-    sources17,
-    timing,
-    trading,
-)
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
+
+from . import demo, dossier50, market50, metric18, minute18, sources17
 
 JOB = "timeline50"
 CACHE = 8

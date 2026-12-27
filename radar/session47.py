@@ -2,18 +2,10 @@
 
 from datetime import datetime, time
 
-from . import (
-    demo,
-    execution16,
-    ledger47,
-    price_rules,
-    review47,
-    sources17,
-    symbols,
-    timing,
-    trading,
-    volume50,
-)
+from radar.base import price_rules, symbols, timing
+from radar.base import sessions as trading
+
+from . import demo, execution16, ledger47, review47, sources17, volume50
 from .review47 import MODELS, POOLS
 
 INDEX = "sh000300"

@@ -3,7 +3,7 @@
 import stat
 import unittest
 
-from radar import host45
+from radar.base import host as host45
 
 
 def assert_private(test, path):

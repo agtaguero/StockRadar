@@ -113,7 +113,7 @@ class Versions(unittest.TestCase):
         self.db = self.c.db.connection
 
     def save(self, stamp, op="saveRights33", **params):
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(stamp)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
             return rights33.request(self.c, op, dict(EVENT, **params))
 
     def test_errors_never_save_and_cannot_forge_observation(self):

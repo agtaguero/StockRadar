@@ -5,7 +5,9 @@ import math
 import re
 import unicodedata
 
-from . import assistant29, formula26, indicators26, rules21, symbols, transport29
+from radar.base import symbols
+
+from . import assistant29, formula26, indicators26, rules21, transport29
 
 TOOLS = {
     "screen": "按条件筛选股票",

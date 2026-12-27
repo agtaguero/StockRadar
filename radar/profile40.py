@@ -4,7 +4,9 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import fmean
 
-from . import account37, demo, execution16, facts41, ledger37, portfolio16, sectors, trading
+from radar.base import sessions as trading
+
+from . import account37, demo, execution16, facts41, ledger37, portfolio16, sectors
 from .bar_inputs import signal_bar
 
 OPERATIONS = {"profile40"}

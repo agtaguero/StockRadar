@@ -3,7 +3,7 @@
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import clockcheck
+from radar.base import clock_check as clockcheck
 from tests.support.desktop_kit import offline_libraries, run
 
 ERROR = [75]

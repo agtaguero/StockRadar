@@ -6,7 +6,9 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import cockpit35, entries50, plan19, risk19, sql41, store, timing
+from radar import cockpit35, entries50, plan19, risk19, store
+from radar.base import database as sql41
+from radar.base import timing
 
 A, B, OTHER = "600000", "600001", "000001"
 NOW = datetime(2025, 3, 7, 10)

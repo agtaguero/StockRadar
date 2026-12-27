@@ -5,7 +5,8 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, maintenance, market50, timing, workspace_jobs
+from radar import core, maintenance, market50, workspace_jobs
+from radar.base import timing
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import D, P, S, quote, snapshot
 

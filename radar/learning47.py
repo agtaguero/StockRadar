@@ -4,7 +4,8 @@ from datetime import date
 from hashlib import sha256
 from math import fsum, isfinite, sqrt, tanh
 
-from . import price_rules, trading
+from radar.base import price_rules
+from radar.base import sessions as trading
 
 VERSION = "Ridge 1.0"
 FEATURES = ("单日动量", "五日动量", "二十日动量", "均线偏离", "波动率", "量能", "距近期高点")

@@ -9,8 +9,9 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from . import timing, trading
-from .symbols import STOCK
+from radar.base import sessions as trading
+from radar.base import timing
+from radar.base.symbols import STOCK
 
 
 def setup(db):

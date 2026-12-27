@@ -3,11 +3,13 @@
 import zlib
 from datetime import date, datetime
 
+from radar.base import historical_closures as history25
+from radar.base import sessions as trading
+
 from . import (
     bars32,
     demo,
     facts41,
-    history25,
     history30,
     market50,
     point52,
@@ -19,7 +21,6 @@ from . import (
     shortlist58,
     tape64,
     track50,
-    trading,
 )
 
 BASIS = dict(

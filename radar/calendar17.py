@@ -11,7 +11,11 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import bar_inputs, holidays66, timing, trading
+from radar.base import holidays as holidays66
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import bar_inputs
 
 _SITE = "https://www.sse.com.cn"
 _INDEX = "/disclosure/dealinstruc/closed/list/"

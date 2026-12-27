@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 from email.utils import formatdate
 from unittest.mock import MagicMock, patch
 
-from radar import clockcheck as clock
-from radar import feeds, sources17, timing
+from radar import feeds, sources17
+from radar.base import clock_check as clock
+from radar.base import timing
 
 BASE = 1_798_077_600.0
 

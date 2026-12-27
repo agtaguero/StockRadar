@@ -9,7 +9,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, demo, feeds, journal15, multi15, preferences, screen15, workbench15
+from radar import core, demo, feeds, journal15, multi15, screen15, workbench15
+from radar.base import preferences
 
 NOW = datetime.fromisoformat(demo.AS_OF).replace(hour=16)
 DAY = demo.AS_OF[:10]

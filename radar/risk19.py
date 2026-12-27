@@ -7,7 +7,10 @@ from decimal import Decimal
 from itertools import combinations
 from statistics import StatisticsError, correlation
 
-from . import execution16, paper16, price_rules, rights42, sectors, timing, trading
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
+
+from . import execution16, paper16, rights42, sectors
 from .bar_inputs import valid_bar
 
 DEFAULTS = dict(

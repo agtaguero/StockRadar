@@ -2,7 +2,9 @@
 
 import secrets
 
-from . import channels34, collection_settings, collector41, refresh30, schedule31
+from radar.base import channels as channels34
+
+from . import collection_settings, collector41, refresh30, schedule31
 
 _FIELDS = {"enabled", "scope", "time", "autoRetry", "background", "ledger", "minutes"}
 

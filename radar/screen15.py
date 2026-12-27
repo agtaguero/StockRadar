@@ -6,9 +6,11 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from . import factors15, forward_records, journal15, multi15, panorama, scanner, timing
-from . import sql41 as sqlite3
-from .timing import STALE, UNDATED, quality
+from radar.base import database as sqlite3
+from radar.base import timing
+from radar.base.timing import STALE, UNDATED, quality
+
+from . import factors15, forward_records, journal15, multi15, panorama, scanner
 
 _STATUS = ("条件满足", "等待确认", "持续观察", "风险升高", "数据不足")
 _PAGE = 24

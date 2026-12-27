@@ -2,7 +2,8 @@
 
 from unittest.mock import patch
 
-from radar import feeds, refresh30, timing
+from radar import feeds, refresh30
+from radar.base import timing
 from radar.core import Core
 from tests.support.desktop_kit import run
 from tests.unit.test_refresh30 import CODE, NOW, sample

@@ -17,19 +17,20 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
+from radar.base import database as sql41
+from radar.base import host as host45
+from radar.base import timing
+
 from . import (
     backup_media,
     cockpit35,
     collector41,
     companion51,
     exchange60,
-    host45,
     merge60,
     portable41,
     safety41,
     sentinel34,
-    sql41,
-    timing,
     update46,
     vault41,
 )
@@ -338,7 +339,7 @@ def install_update(b, *, copy_command=False, external=False):
         )
     guard = nullcontext()
     if host45.WINDOWS:
-        from . import win45
+        from radar.base import windows as win45
 
         # Deny writes and renames until CreateProcess has loaded the verified executable.
         guard = win45.reader(path, deny_rename=True)

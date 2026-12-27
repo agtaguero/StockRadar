@@ -40,15 +40,15 @@ from radar import (
     picklesson50,
     research50,
     scout50,
-    sql41,
-    timing,
-    trading,
     transport29,
     vault41,
     web_bridge,
     work50,
     workspace_jobs,
 )
+from radar.base import database as sql41
+from radar.base import sessions as trading
+from radar.base import timing
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
 from tests.support.opening_samples461 import wire
 from tests.unit.test_cloud50 import SECRET, SYMBOLS, at, frame

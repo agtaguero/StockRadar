@@ -4,7 +4,9 @@ import json
 from contextlib import contextmanager
 from datetime import date, timedelta
 
-from . import flowfeeds28, statements28, timing
+from radar.base import timing
+
+from . import flowfeeds28, statements28
 
 KINDS = {**flowfeeds28.NAMES, **statements28.KINDS}
 _SCHEMA = """CREATE TABLE history30(

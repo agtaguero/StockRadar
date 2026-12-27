@@ -4,7 +4,9 @@ from datetime import date
 from functools import lru_cache
 from math import fsum, isfinite
 
-from . import short15, swing15, trading
+from radar.base import sessions as trading
+
+from . import short15, swing15
 from .strategy import _day, _excluded, _risk
 
 VERSION = "sr-1.5"

@@ -4,20 +4,11 @@ import json
 from datetime import date
 from random import SystemRandom
 
-from . import (
-    basket50,
-    demo,
-    execution16,
-    lessons50,
-    paper16,
-    practice_origin,
-    price_rules,
-    risk19,
-    symbols,
-    timing,
-    trading,
-)
-from .transactions import atomic
+from radar.base import price_rules, symbols, timing
+from radar.base import sessions as trading
+from radar.base.transactions import atomic
+
+from . import basket50, demo, execution16, lessons50, paper16, practice_origin, risk19
 
 _WARMUP = 60
 _PAGE = 30

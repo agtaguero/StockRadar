@@ -8,9 +8,11 @@ import secrets
 import time
 from collections import Counter
 
-from . import cockpit35, store, timing
-from .preferences import POOLS
-from .symbols import STOCK
+from radar.base import timing
+from radar.base.preferences import POOLS
+from radar.base.symbols import STOCK
+
+from . import cockpit35, store
 
 COLUMNS = {
     "code": {"股票代码", "证券代码", "代码", "股票编号", "证券编号", "code", "symbol"},

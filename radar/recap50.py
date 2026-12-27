@@ -3,7 +3,9 @@
 from collections import defaultdict
 from statistics import median
 
-from . import listings50, market50, price_rules, research50
+from radar.base import price_rules
+
+from . import listings50, market50, research50
 from .market50 import classify, pct, stock
 from .sector50 import industry
 

@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from radar import host45
+from radar.base import host as host45
 
 
 class InputMethods(unittest.TestCase):

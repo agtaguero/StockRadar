@@ -4,9 +4,11 @@ import json
 from contextlib import contextmanager
 from datetime import datetime
 
-from . import demo, timing
+from radar.base import timing
+from radar.base.symbols import INDICES, STOCK
+
+from . import demo
 from .bar_inputs import signal_bar
-from .symbols import INDICES, STOCK
 
 OPERATIONS = {"bars32"}
 _PAGE = 20

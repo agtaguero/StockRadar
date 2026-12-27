@@ -3,7 +3,7 @@
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from .trading import is_session, previous_session
+from radar.base.sessions import is_session, previous_session
 
 CST = timezone(timedelta(hours=8))
 LIVE = "盘中"

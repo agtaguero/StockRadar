@@ -9,8 +9,8 @@ from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 
-from . import timing
-from .quote_fields import FeedError
+from radar.base import timing
+from radar.base.quote_fields import FeedError
 
 NAMES = ("腾讯证券", "新浪财经", "东方财富")
 _lock = threading.Lock()

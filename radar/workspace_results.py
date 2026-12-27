@@ -1,5 +1,7 @@
 """Apply workspace results and persist complete snapshots on the owner thread."""
 
+from radar.base import timing
+
 from . import (
     board50,
     closeplan50,
@@ -11,7 +13,6 @@ from . import (
     point52,
     supplement50,
     timeline50,
-    timing,
     track50,
     viewport50,
 )

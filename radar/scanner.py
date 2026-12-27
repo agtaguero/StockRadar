@@ -9,13 +9,14 @@ from datetime import date, datetime
 from pathlib import Path
 from unicodedata import normalize
 
+from radar.base import database as sqlite3
+from radar.base.quote_fields import tick_bar
+from radar.base.sessions import is_session, previous_session
+from radar.base.symbols import STOCK
+from radar.base.timing import now
+
 from . import demo, feeds
-from . import sql41 as sqlite3
 from .quality import close_day, valid_bar
-from .quote_fields import tick_bar
-from .symbols import STOCK
-from .timing import now
-from .trading import is_session, previous_session
 
 _INTERVAL = 0.5
 _DEMO_INTERVAL = 0.1

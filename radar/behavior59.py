@@ -4,6 +4,9 @@ from collections import Counter, defaultdict
 from datetime import date
 from types import SimpleNamespace
 
+from radar.base import database as sql41
+from radar.base import sessions as trading
+
 from . import (
     attribution20,
     audit50,
@@ -17,8 +20,6 @@ from . import (
     profile40,
     quant47,
     research50,
-    sql41,
-    trading,
 )
 
 SOURCES = {

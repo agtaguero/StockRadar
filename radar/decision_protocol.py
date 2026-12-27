@@ -3,16 +3,9 @@
 import math
 import re
 
-from . import (
-    depth50,
-    modelprofile50,
-    price_rules,
-    proof50,
-    research50,
-    sector50,
-    thesis50,
-    transport29,
-)
+from radar.base import price_rules
+
+from . import depth50, modelprofile50, proof50, research50, sector50, thesis50, transport29
 from . import market50 as market
 from .market50 import dump
 from .screen_inputs import EXTENDED_COLUMNS, SHORTLIST

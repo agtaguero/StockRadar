@@ -5,18 +5,10 @@ import time
 from collections import Counter, defaultdict
 from contextlib import closing
 
-from . import (
-    alerts26,
-    cockpit35,
-    exchange60,
-    factors53,
-    maintenance,
-    point52,
-    sql41,
-    store,
-    strategy54,
-    timing,
-)
+from radar.base import database as sql41
+from radar.base import timing
+
+from . import alerts26, cockpit35, exchange60, factors53, maintenance, point52, store, strategy54
 
 TTL = 600
 PAGE = 14

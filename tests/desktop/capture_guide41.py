@@ -147,7 +147,7 @@ if __name__ == "__main__":
     if not os.environ.get("SR_SHOTS"):
         raise SystemExit("请指定用于保存截图的 SR_SHOTS 目录")
     with (
-        patch("radar.timing.now", return_value=END),
+        patch("radar.base.timing.now", return_value=END),
         patch.object(feeds, "get_text", side_effect=AssertionError("network")) as feed,
         patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
         patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,

@@ -23,9 +23,9 @@ from radar import (
     quant47,
     report50,
     service27,
-    sql41,
     web_bridge,
 )
+from radar.base import database as sql41
 
 OPEN = {
     "fileFacts41": ("预览证券沿革文件", "证券沿革 (*.csv)"),

@@ -15,8 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release
 from release import VERSION, require
 
-from radar import initials50, safety41
-from radar import signature45 as sig
+from radar import safety41
+from radar.base import name_initials as initials50
+from radar.base import release_signature as sig
 
 MANIFEST = build.BASE + ".json"
 SUMS = build.BASE + "-SHA256SUMS.txt"

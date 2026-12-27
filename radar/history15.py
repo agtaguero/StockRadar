@@ -4,7 +4,9 @@ from collections import Counter, deque
 from datetime import date
 from math import fsum
 
-from . import factors15, multi15, trading
+from radar.base import sessions as trading
+
+from . import factors15, multi15
 from .bar_inputs import valid_bar
 
 _WINDOW = 60

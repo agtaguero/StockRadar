@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import audit50, center17, core, feeds, timing, transport29, web_bridge
+from radar import audit50, center17, core, feeds, transport29, web_bridge
+from radar.base import timing
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_repeat50 import simulate
 

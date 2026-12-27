@@ -3,7 +3,9 @@
 from pathlib import Path
 from secrets import token_hex
 
-from . import brief20, diary20, lab16, local20, plan19, review20, routes66, timing, validation20
+from radar.base import timing
+
+from . import brief20, diary20, lab16, local20, plan19, review20, routes66, validation20
 
 CHECK = "validation20"
 MODEL = "local20"

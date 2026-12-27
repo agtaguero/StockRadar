@@ -72,12 +72,12 @@ class Joint(unittest.TestCase):
         day = DAYS[n] if isinstance(n, int) else n
         row = flowfeeds28.record("stock", code, "示例", day, [main, main, 0], "测试资金")
         stamp = seen or day + " 17:00:00"
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(stamp)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
             self.assertEqual(funds28._save(self.db, [row], False), 1)
 
     def finance(self, seen, notice, code=A, period="2025-03-31", kind="report", **fields):
         row = statements28._record(kind, code, "示例", period, notice, "测试数据", seen, fields)
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(seen)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen)):
             self.assertEqual(finance28._save(self.db, [row]), 1)
 
     def params(self, **kwargs):

@@ -3,16 +3,9 @@
 import hashlib
 from datetime import datetime
 
-from . import (
-    feeds,
-    market50,
-    price_rules,
-    recommend50,
-    research50,
-    sources17,
-    timing,
-    trading_events,
-)
+from radar.base import price_rules, timing
+
+from . import feeds, market50, recommend50, research50, sources17, trading_events
 from .bar_inputs import valid_bar
 from .feeds import HISTORY_DELAY as DELAY
 from .market50 import check

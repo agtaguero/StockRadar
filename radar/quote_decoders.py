@@ -3,10 +3,11 @@
 import re
 from datetime import datetime
 
+from radar.base.quote_fields import number, quote
+from radar.base.sessions import is_session
+from radar.base.symbols import INDICES
+
 from . import opening461
-from .quote_fields import number, quote
-from .symbols import INDICES
-from .trading import is_session
 
 PARSE_ERRORS = (
     ValueError,

@@ -7,7 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import dossier50, feeds, market50, notice50, paper50, pilot50, scout50, timing
+from radar import dossier50, feeds, market50, notice50, paper50, pilot50, scout50
+from radar.base import timing
 from radar.market50 import dump, stamp
 from tests.unit.test_cloud50 import FIRST, PRIVATE, SECRET, at, quote
 

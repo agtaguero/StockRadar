@@ -8,7 +8,9 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
-from . import modelprofile50, transport29, usage50
+from radar.base import usage as usage50
+
+from . import modelprofile50, transport29
 from . import responses662 as wire
 
 _PERMISSION = {"chatgpt.tokens.use.direct", "resource.invoke"}

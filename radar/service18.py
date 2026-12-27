@@ -3,8 +3,10 @@
 import time
 from datetime import datetime
 
-from . import alert_records, archive25, center17, minute18, timing, watch18
-from .symbols import STOCK
+from radar.base import timing
+from radar.base.symbols import STOCK
+
+from . import alert_records, archive25, center17, minute18, watch18
 
 JOB = "minutes18"
 OPERATIONS = {"minute18", "settingsMinute18", "refreshMinute18", "stopMinute18", "watch18"}

@@ -13,10 +13,10 @@ from radar import (
     model29,
     protocol662,
     responses662,
-    timing,
     tools662,
     transport29,
 )
+from radar.base import timing
 from tests.support.planfixture662 import ACCESS, REFRESH, event, http, stream
 from tests.unit.test_subscription662 import DeskCase
 from tests.unit.test_tools662 import SCREEN, STRATEGY, SYMBOLS, conclusion, raw

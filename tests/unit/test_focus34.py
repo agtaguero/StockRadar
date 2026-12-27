@@ -12,9 +12,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import channels34 as ch
-from radar import errorlog, focus34, monitor_state, store
+from radar import focus34, store
 from radar import sentinel34 as w
+from radar.base import channels as ch
+from radar.base import error_log as errorlog
+from radar.base import monitor_state
 from radar.core import Core
 from tests.support.file_permissions45 import assert_private
 
@@ -157,7 +159,7 @@ class Standalone(unittest.TestCase):
         assert_private(self, path)
         self.assertNotIn(secret, "".join(self.db.iterdump()))
         if ch.host45.WINDOWS:
-            with patch("radar.win45.owned", return_value=False), self.assertRaises(ValueError):
+            with patch("radar.base.windows.owned", return_value=False), self.assertRaises(ValueError):
                 ch.public(self.home)
         else:
             path.chmod(0o644)

@@ -18,18 +18,17 @@ from unittest.mock import patch
 from radar import (
     account37,
     center17,
-    channels34,
     collection_settings,
     collector41,
-    host45,
-    monitor_state,
     schedule31,
     sentinel34,
-    sql41,
-    timing,
     updates63,
     vault41,
 )
+from radar.base import channels as channels34
+from radar.base import database as sql41
+from radar.base import host as host45
+from radar.base import monitor_state, timing
 from radar.core import Core
 from tests.release.verify_release import DEBIAN, DEFAULT, check
 

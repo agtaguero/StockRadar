@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from statistics import median
 
+from radar.base import timing
+
 from . import (
     decision_protocol,
     dossier50,
@@ -19,7 +21,6 @@ from . import (
     sector50,
     session47,
     supplement50,
-    timing,
     transport29,
 )
 from .market50 import INDEX, check, dump, stock

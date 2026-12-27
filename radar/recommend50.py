@@ -4,7 +4,9 @@ import math
 from collections import Counter
 from datetime import date
 
-from . import market50, price_rules, quality30
+from radar.base import price_rules
+
+from . import market50, quality30
 from .research50 import number
 from .screen_inputs import features
 

@@ -5,7 +5,9 @@ from collections import defaultdict
 from functools import lru_cache
 from random import Random
 
-from . import demo, history_versions, sectors, timing, value50
+from radar.base import timing
+
+from . import demo, history_versions, sectors, value50
 from . import statements28 as source
 
 JOB = "financeFetch28"

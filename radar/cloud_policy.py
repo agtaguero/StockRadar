@@ -2,6 +2,8 @@
 
 from datetime import datetime, time, timedelta
 
+from radar.base import usage as usage50
+
 from . import (
     dossier50,
     impact50,
@@ -12,7 +14,6 @@ from . import (
     score50,
     session47,
     trading_events,
-    usage50,
 )
 from .market50 import INDEX, stamp
 

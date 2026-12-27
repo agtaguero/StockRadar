@@ -5,7 +5,10 @@ from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from . import adjust17, demo, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import adjust17, demo
 from .statements28 import STOCK
 
 OPERATIONS = {"rights33", "saveRights33", "voidRights33"}

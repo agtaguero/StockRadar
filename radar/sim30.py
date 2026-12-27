@@ -7,18 +7,10 @@ from datetime import date
 from math import isfinite
 from pathlib import Path
 
-from . import (
-    demo,
-    formula26,
-    history30,
-    lab16,
-    portfolio16,
-    range31,
-    rules21,
-    signals16,
-    trading,
-)
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import sessions as trading
+
+from . import demo, formula26, history30, lab16, portfolio16, range31, rules21, signals16
 from .metric_catalog import BACKTEST_METRICS as METRICS
 
 BLOCK_SIZE = 32

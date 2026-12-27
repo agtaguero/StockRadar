@@ -3,9 +3,12 @@
 import json
 from collections import defaultdict
 
-from . import demo, factors15, lifecycle, multi15, price_rules, sources17, symbols, timing, trading
+from radar.base import price_rules, symbols, timing
+from radar.base import sessions as trading
+from radar.base.timing import now
+
+from . import demo, factors15, lifecycle, multi15, sources17
 from .store import _dump, _time
-from .timing import now
 
 _MATCH = "条件满足"
 _RISK = "风险升高"

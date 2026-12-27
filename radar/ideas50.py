@@ -2,16 +2,10 @@
 
 from datetime import date
 
-from . import (
-    demo,
-    dossier50,
-    market50,
-    observations50,
-    price_rules,
-    research50,
-    timing,
-    trading,
-)
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
+
+from . import demo, dossier50, market50, observations50, research50
 from .practice_origin import _contested, _publication, edition
 
 

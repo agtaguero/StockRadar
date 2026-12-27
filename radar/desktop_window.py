@@ -9,17 +9,11 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
 
-from radar import (
-    companion51,
-    errorlog,
-    host45,
-    native41,
-    safety41,
-    sql41,
-    tray50,
-    updater46,
-)
-from radar.launch_paths import APP_ROOT
+from radar import companion51, native41, safety41, tray50, updater46
+from radar.base import database as sql41
+from radar.base import error_log as errorlog
+from radar.base import host as host45
+from radar.base.launch_paths import APP_ROOT
 from radar.web_bridge import Bridge, library_error
 
 ASSETS = APP_ROOT / "ui"

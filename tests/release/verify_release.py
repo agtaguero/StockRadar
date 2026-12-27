@@ -107,7 +107,7 @@ def check_files(folder, temp):
     policy = "com.github.agtaguero.stockradar.policy"
     for member, original, mode in (
         ("usr/libexec/stockradar/install-update", "packaging/install-deb.py", 0o755),
-        ("usr/libexec/stockradar/signature45.py", "radar/signature45.py", 0o644),
+        ("usr/libexec/stockradar/signature45.py", "radar/base/release_signature.py", 0o644),
         ("usr/share/polkit-1/actions/" + policy, "packaging/" + policy, 0o644),
     ):
         target = root / member

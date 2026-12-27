@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from . import channels34 as ch
-from . import host45
+from radar.base import channels as ch
+from radar.base import host as host45
 
 CONFIG = ".focus34.json"
 HEART = ".heartbeat34.json"

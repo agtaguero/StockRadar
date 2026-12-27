@@ -7,15 +7,9 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import channels34 as ch
 from radar import collector41 as w
-from radar import (
-    core,
-    flowfeeds28,
-    refresh30,
-    schedule31,
-    sentinel34,
-)
+from radar import core, flowfeeds28, refresh30, schedule31, sentinel34
+from radar.base import channels as ch
 
 T = datetime(2026, 12, 11, 17)
 D = str(T.date())
@@ -54,7 +48,7 @@ class Collect(unittest.TestCase):
         q = quote(C, time=D + " 15:00:00")
         worker.cache[C] = "cached"
         with (
-            patch("radar.timing.now", return_value=T),
+            patch("radar.base.timing.now", return_value=T),
             patch.object(worker.db, "evaluate", side_effect=AssertionError),
         ):
             with patch.object(worker.db, "save_quotes", side_effect=OSError), self.assertRaises(OSError):
@@ -118,7 +112,7 @@ class Collect(unittest.TestCase):
         ch.write(self.cfg, cfg)
         w.prepare(self.x, cfg, D, T)
         rows = self.minutes({238, 239})
-        with patch("radar.timing.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T):
             self.assertTrue(
                 w.work(self.x, cfg, D, (C, "minutes", 0), clock=lambda: T, reader=lambda *args: rows)
             )
@@ -132,7 +126,7 @@ class Collect(unittest.TestCase):
         self.assertIsNone(w.next_item(self.db, D, cfg, ({C}, {"minutes"}), T + timedelta(hours=1)))
 
     def test_one_true_gap_and_later_patch(self):
-        with patch("radar.timing.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T):
             status, note = w.save(self.c, C, "minutes", self.minutes({45, 238, 239}), D)
             self.assertEqual(status, "missing")
             self.assertIn("仍缺 1 分钟", note)
@@ -145,7 +139,7 @@ class Collect(unittest.TestCase):
     def test_full_day_and_incomplete_closes(self):
         from radar.engine39 import grade
 
-        with patch("radar.timing.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T):
             for absent in (set(), {239}, {238}, {237, 239}, {237, 238, 239}, {238, 239, 240}, {1, 120}):
                 with self.subTest(absent=absent):
                     with self.db:
@@ -162,7 +156,7 @@ class Collect(unittest.TestCase):
         ch.write(self.cfg, cfg)
         w.prepare(self.x, cfg, D, T)
         data = self.minutes({10, 238, 239})
-        with patch("radar.timing.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T):
             self.assertTrue(
                 w.work(self.x, cfg, D, (C, "minutes", 0), clock=lambda: T, reader=lambda *args: data)
             )
@@ -244,7 +238,7 @@ class Collect(unittest.TestCase):
         quote = dict(
             code=C, name="临时证券", price=9.8, prev=10, time=D + " 15:00:00", source="临时来源", **bar
         )
-        with patch("radar.timing.now", return_value=T), patch("radar.core.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T), patch("radar.core.now", return_value=T):
             for kind, row in (("quote", quote), ("bars", bar), ("stock", stock)):
                 self.assertTrue(self.work((C, kind, 0), lambda *a: [row]))
         self.assertEqual(

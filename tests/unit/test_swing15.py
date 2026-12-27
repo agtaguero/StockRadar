@@ -4,7 +4,8 @@ from copy import deepcopy
 from datetime import date
 from time import perf_counter
 
-from radar import demo, trading
+from radar import demo
+from radar.base import sessions as trading
 from radar.swing15 import evaluate
 
 STRATEGIES = ["MA20 回踩", "多头排列", "平台突破", "趋势反转", "周线趋势", "相对强度"]

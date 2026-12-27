@@ -9,6 +9,10 @@ from datetime import datetime
 from operator import attrgetter
 from typing import NamedTuple
 
+from radar.base import sessions as trading
+from radar.base.quote_fields import tick_bar
+from radar.base.timing import confirmed, finalize_series
+
 from . import (
     alerts26,
     assessment64,
@@ -21,13 +25,10 @@ from . import (
     service24,
     service27,
     services,
-    trading,
     watch18,
     workbench15,
     workspace_jobs,
 )
-from .quote_fields import tick_bar
-from .timing import confirmed, finalize_series
 
 
 class Reply(NamedTuple):

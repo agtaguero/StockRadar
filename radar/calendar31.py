@@ -7,8 +7,10 @@ from datetime import date
 from itertools import islice
 from pathlib import Path
 
-from . import flowfeeds28, history30, quality30, statements28, trading
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import sessions as trading
+
+from . import flowfeeds28, history30, quality30, statements28
 from .bar_inputs import signal_bar
 from .metric_catalog import BACKTEST_METRICS
 

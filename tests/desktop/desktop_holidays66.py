@@ -3,7 +3,9 @@
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import calendar17, timing, trading
+from radar import calendar17
+from radar.base import sessions as trading
+from radar.base import timing
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 

@@ -10,7 +10,10 @@ import math
 import re
 from datetime import date, datetime
 
-from . import sources17, symbols, timing, trading
+from radar.base import sessions as trading
+from radar.base import symbols, timing
+
+from . import sources17
 
 _SOURCE = sources17.NAMES[0]
 _STAR = re.compile(r"68[89][0-9]{3}")

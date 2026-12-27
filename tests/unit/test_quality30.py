@@ -62,7 +62,7 @@ class Checklist(unittest.TestCase):
         self.c = Core(home)
         self.addCleanup(lambda: self.c.db.close())
         self.db = self.c.db.connection
-        now = patch("radar.timing.now", return_value=NOW)
+        now = patch("radar.base.timing.now", return_value=NOW)
         self.clock = now.start()
         self.addCleanup(now.stop)
         offline = patch("radar.feeds.urlopen", side_effect=AssertionError("network"))

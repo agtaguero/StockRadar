@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from radar import archive, demo, feeds, panorama
+from radar.base.preferences import DEFAULTS
+from radar.base.timing import LIVE, PREVIOUS, CloseSchedule
 from radar.core import Core
 from radar.daily_csv import read_csv
-from radar.preferences import DEFAULTS
 from radar.services import DesktopServices
-from radar.timing import LIVE, PREVIOUS, CloseSchedule
 from radar.web_bridge import Bridge
 
 

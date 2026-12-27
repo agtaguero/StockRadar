@@ -5,7 +5,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import native41, safety41, sql41
+from radar import native41, safety41
+from radar.base import database as sql41
 from tests.support.desktop_kit import run
 
 

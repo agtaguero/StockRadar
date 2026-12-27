@@ -8,7 +8,9 @@ from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
 from radar import calendar17 as calendar
-from radar import service17, timing, trading
+from radar import service17
+from radar.base import sessions as trading
+from radar.base import timing
 from radar.core import Core
 from radar.services import BLOCKING
 

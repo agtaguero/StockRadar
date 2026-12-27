@@ -181,7 +181,7 @@ class Study(unittest.TestCase):
         p = self.params()
         before = datetime(2025, 9, 29, 14, 59, 59)
         with (
-            patch("radar.timing.now", return_value=before),
+            patch("radar.base.timing.now", return_value=before),
             self.assertRaisesRegex(ValueError, "尚未收盘"),
         ):
             self.compute(p)

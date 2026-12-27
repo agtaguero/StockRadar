@@ -12,7 +12,10 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from . import access662, local20, modelprofile50, responses662, timing, transport29, usage50
+from radar.base import timing
+from radar.base import usage as usage50
+
+from . import access662, local20, modelprofile50, responses662, transport29
 
 JOB = "modelTest29"
 PAPER_JOB = "paperModelTest50"

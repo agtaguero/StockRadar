@@ -8,7 +8,9 @@ import time
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import collector41, core, sentinel34, sql41, waits66
+from radar import collector41, core, sentinel34
+from radar.base import database as sql41
+from radar.base import write_metrics as waits66
 from tests.unit.test_focus34 import quote
 from tests.unit.test_lab39 import minute
 
@@ -78,7 +80,7 @@ def archive(home, ready, stop, counts):
     try:
         sequence = 0
         ready.set()
-        with patch("radar.timing.now", return_value=STAMP.replace(hour=17)):
+        with patch("radar.base.timing.now", return_value=STAMP.replace(hour=17)):
             while not stop.is_set():
                 code = str(601000 + sequence % 64)
                 size = 1000 + sequence

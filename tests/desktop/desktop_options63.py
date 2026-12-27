@@ -2,7 +2,8 @@
 
 from unittest.mock import patch
 
-from radar import channels34, collector41, feeds, sentinel34
+from radar import collector41, feeds, sentinel34
+from radar.base import channels as channels34
 from radar.core import Core
 from tests.support.desktop_kit import run
 

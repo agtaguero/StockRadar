@@ -11,9 +11,11 @@ from math import fsum
 from pathlib import Path
 from statistics import median
 
-from . import lab16, rules21, signals16, trading
-from . import sql41 as sqlite3
-from .timing import now
+from radar.base import database as sqlite3
+from radar.base import sessions as trading
+from radar.base.timing import now
+
+from . import lab16, rules21, signals16
 
 _PERIODS = (1, 3, 5, 10, 20)
 _POOLS = dict(local="本地股票", watch="我的自选", positions="手动持仓", custom="指定代码")

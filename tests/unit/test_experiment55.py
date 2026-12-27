@@ -9,17 +9,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import blind55 as blind
-from radar import (
-    core,
-    formula26,
-    market50,
-    model29,
-    point52,
-    strategy54,
-    timing,
-    trial55,
-)
+from radar import core, formula26, market50, model29, point52, strategy54, trial55
 from radar import experiment55 as lab
+from radar.base import timing
 from tests.unit.test_sim32 import DAYS, ZERO, _rule
 
 SECRET = "fixture-credential55"
@@ -330,7 +322,7 @@ class Cases(unittest.TestCase):
             b.hub.complete()
             request["ticket"] = d.home()["preview"]["ticket"]
             with (
-                patch("radar.timing.time.time", return_value=d.ticket[1][1] + lab.TTL),
+                patch("radar.base.timing.time.time", return_value=d.ticket[1][1] + lab.TTL),
                 self.assertRaises(ValueError),
             ):
                 d.start(request)

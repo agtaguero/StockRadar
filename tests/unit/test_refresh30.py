@@ -12,17 +12,8 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 from urllib.parse import unquote_plus
 
-from radar import (
-    archive25,
-    feeds,
-    flowfeeds28,
-    funds28,
-    refresh30,
-    service17,
-    sources17,
-    statements28,
-    timing,
-)
+from radar import archive25, feeds, flowfeeds28, funds28, refresh30, service17, sources17, statements28
+from radar.base import timing
 from radar.core import Core
 
 CODE = "600519"
@@ -90,7 +81,7 @@ class Refresh30(TestCase):
         home = Path(folder.name)
         (home / "mode").write_text("live")
         self.clock = Mock(return_value=NOW)
-        for name in ("radar.timing.now", "radar.core.now", "radar.feeds.now"):
+        for name in ("radar.base.timing.now", "radar.core.now", "radar.feeds.now"):
             self.replace(name, self.clock)
         self.network = self.replace("radar.feeds.urlopen", Mock(side_effect=AssertionError("offline")))
         self.replace("radar.refresh30.INTERVAL", 0)

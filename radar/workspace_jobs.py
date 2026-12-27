@@ -1,13 +1,8 @@
 """Read and prepare quote snapshots and compute closing reviews in cancellable jobs."""
 
-from . import (
-    daily50,
-    expand50,
-    market50,
-    research50,
-    sector50,
-    timing,
-)
+from radar.base import timing
+
+from . import daily50, expand50, market50, research50, sector50
 from .market50 import check, dump, stock
 
 CACHE, WIDE, CLOSE, DETAIL, DEEP = "cache50", "wide50", "close50", "detail50", "reports50"

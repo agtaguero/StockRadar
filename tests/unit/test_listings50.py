@@ -17,13 +17,12 @@ from radar import (
     library_actions,
     market50,
     mood,
-    quote_fields,
     sectors,
     statements28,
-    symbols,
     workspace_jobs,
 )
 from radar import listings50 as listings
+from radar.base import quote_fields, symbols
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, P, S, quote, snapshot
 

@@ -9,7 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import bar_inputs, bars32, demo, formula26, history30, joint30, maintenance, timing
+from radar import bar_inputs, bars32, demo, formula26, history30, joint30, maintenance
+from radar.base import timing
 from radar.core import Core
 from radar.store import Store
 

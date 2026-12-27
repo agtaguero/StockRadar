@@ -8,7 +8,8 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar import feeds, refresh30, timing
+from radar import feeds, refresh30
+from radar.base import timing
 from radar.core import Core
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 

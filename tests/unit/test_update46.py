@@ -15,9 +15,11 @@ from urllib.request import Request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import channels34, host45, safety41, updater46
-from radar import signature45 as sig
+from radar import safety41, updater46
 from radar import update46 as u
+from radar.base import channels as channels34
+from radar.base import host as host45
+from radar.base import release_signature as sig
 
 CDN = (
     "https://release-assets.githubusercontent.com/github-production-release-asset/1494884865/" + "a" * 36

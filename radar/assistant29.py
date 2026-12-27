@@ -10,8 +10,10 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import events29, language29, local20, model29, reports29, signals16, timing
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import timing
+
+from . import events29, language29, local20, model29, reports29, signals16
 
 OPERATIONS = {
     "ai29",

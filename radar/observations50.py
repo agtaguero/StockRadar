@@ -3,7 +3,10 @@
 from datetime import date
 from hashlib import sha256
 
-from . import price_rules, sources17, trading
+from radar.base import price_rules
+from radar.base import sessions as trading
+
+from . import sources17
 from .market50 import INDEX, dump, stock
 
 DURATIONS = (1, 3, 5, 10, 20, 60, 120, 250)

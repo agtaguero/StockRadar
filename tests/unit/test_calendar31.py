@@ -26,7 +26,7 @@ class Calendar(unittest.TestCase):
         self.addCleanup(lambda: self.c.db.close())
         self.path = self.c.home / "live.sqlite3"
         self.db = self.c.db.connection
-        now = patch("radar.timing.now", return_value=datetime(2025, 10, 15, 18))
+        now = patch("radar.base.timing.now", return_value=datetime(2025, 10, 15, 18))
         self.now = now.start()
         self.addCleanup(now.stop)
 

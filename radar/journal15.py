@@ -7,7 +7,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import date, datetime
 
-from .trading import is_session
+from radar.base.sessions import is_session
 
 _STATES = ("条件满足", "等待确认", "持续观察", "风险升高", "数据不足")
 _FINISHED = {"scored", "filtered", "excluded", "short", "suspended"}

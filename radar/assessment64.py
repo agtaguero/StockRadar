@@ -5,7 +5,10 @@ import secrets
 import time
 import zlib
 
-from . import evidence64, execution16, history64, recommend50, sql41, tape64, timing
+from radar.base import database as sql41
+from radar.base import timing
+
+from . import evidence64, execution16, history64, recommend50, tape64
 
 JOB = "audit64"
 OPERATIONS = {JOB, "startAudit64", "stopAudit64", "auditPage64"}

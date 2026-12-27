@@ -4,7 +4,10 @@ import json
 from datetime import date
 from random import Random
 
-from . import demo, finance28, flowfeeds28, funds28, statements28, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import demo, finance28, flowfeeds28, funds28, statements28
 from .history_versions import KINDS, _available, _body
 
 OPERATIONS = {"history30"}

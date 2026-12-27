@@ -8,7 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import sql41, waits66
+from radar.base import database as sql41
+from radar.base import write_metrics as waits66
 from radar.store import Store
 
 

@@ -12,11 +12,11 @@ from radar import (
     market50,
     research50,
     supplement50,
-    timing,
     value50,
     web_bridge,
     work50,
 )
+from radar.base import timing
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.unit.test_daily50 import DATE, D, P, S, quote, report, series, snapshot
 from tests.unit.test_value50 import value

@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .timing import CST, now
+from radar.base.timing import CST, now
 
 _BASE = "https://www.cninfo.com.cn/new/"
 _MAX_BYTES = 2 * 1024 * 1024

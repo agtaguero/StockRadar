@@ -10,7 +10,7 @@ from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR
 from functools import lru_cache
 from pathlib import Path
 
-from . import launch_paths
+from radar.base import launch_paths
 
 _kernel = ct.WinDLL("kernel32", use_last_error=True)
 _security = ct.WinDLL("advapi32", use_last_error=True)

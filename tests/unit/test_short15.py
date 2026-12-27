@@ -2,8 +2,8 @@ import unittest
 from copy import deepcopy
 from datetime import date
 
+from radar.base.sessions import previous_session
 from radar.short15 import evaluate
-from radar.trading import previous_session
 
 
 def candle(day, close=10, volume=1_000_000, **changes):

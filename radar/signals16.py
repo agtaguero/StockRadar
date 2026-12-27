@@ -7,7 +7,10 @@ from contextlib import contextmanager
 from datetime import date
 from itertools import groupby
 
-from . import factors15, history15, journal15, multi15, symbols, trading
+from radar.base import sessions as trading
+from radar.base import symbols
+
+from . import factors15, history15, journal15, multi15
 from .bar_inputs import INDEX as _INDEX
 from .bar_inputs import WINDOW as _WINDOW
 from .bar_inputs import calendar as _calendar

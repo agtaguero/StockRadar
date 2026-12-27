@@ -6,7 +6,10 @@ from datetime import date
 from math import fsum, isfinite, sqrt
 from statistics import stdev
 
-from . import execution16, multi15, price_rules, trading
+from radar.base import price_rules
+from radar.base import sessions as trading
+
+from . import execution16, multi15
 from .bar_inputs import valid_bar
 from .execution16 import amount_fen as _fen
 

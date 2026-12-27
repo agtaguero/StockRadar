@@ -4,7 +4,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import demo, minute18, timeline50, timing, work50, workspace_jobs
+from radar import demo, minute18, timeline50, work50, workspace_jobs
+from radar.base import timing
 from radar.market50 import stamp
 from radar.timeline50 import JOB
 from tests.unit import test_daily50 as fixture

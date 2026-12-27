@@ -10,10 +10,11 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from radar import crosscheck, factors15, feeds, health25, sources17, timing
+from radar import crosscheck, factors15, feeds, health25, sources17
 from radar import opening461 as opening
+from radar.base import timing
+from radar.base.preferences import DEFAULTS
 from radar.core import Core
-from radar.preferences import DEFAULTS
 from radar.web_bridge import Bridge
 from tests.support.opening_samples461 import at, bar, wire
 

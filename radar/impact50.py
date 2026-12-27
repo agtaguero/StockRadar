@@ -1,6 +1,6 @@
 """What changed because of today's executions? A frozen, local-only, one-day comparison."""
 
-from . import price_rules
+from radar.base import price_rules
 
 RULE = (
     "以当天第一笔操作前的现金和原持仓一直不动到收盘为对照。"

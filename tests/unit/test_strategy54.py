@@ -266,7 +266,7 @@ class Forward(unittest.TestCase):
         at = datetime.fromisoformat(DAYS[1] + " 17:00:00")
         k, params = log54.due(self.core, at)
         self.assertEqual(params["start"], DAYS[1])
-        with patch("radar.timing.now", return_value=at):
+        with patch("radar.base.timing.now", return_value=at):
             r = research52.compute(self.path, "live", k, params, Event(), lambda *a: None)
             self.assertEqual(len(log54.complete(self.db, params, r)), 3)
             self.assertFalse(log54.complete(self.db, params, r))
@@ -279,7 +279,7 @@ class Forward(unittest.TestCase):
         for i, d in enumerate(DAYS[:5]):
             at = datetime.fromisoformat(d + " 17:00:00")
             kind, p = log54.due(self.core, at)
-            with patch("radar.timing.now", return_value=at):
+            with patch("radar.base.timing.now", return_value=at):
                 r = research52.compute(self.path, "live", kind, p, Event(), lambda *a: None)
                 self.assertEqual(r["meta"]["last"], d)
                 self.assertEqual(len(p["stamps"]), i + 1)

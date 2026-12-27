@@ -7,8 +7,10 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
 
-from . import feeds, opening461, sources17, timing
-from .timing import now
+from radar.base import timing
+from radar.base.timing import now
+
+from . import feeds, opening461, sources17
 
 _MAX_SKEW = 15
 

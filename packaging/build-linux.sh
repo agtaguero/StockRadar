@@ -5,7 +5,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
 if [[ ${1:-} == --files ]]; then exec "$python" -IB packaging/layout.py; fi
-version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.signature45 import filenames; filenames(VERSION); print(VERSION)')
+version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.base.release_signature import filenames; filenames(VERSION); print(VERSION)')
 grep -Fq "v$version</span>" ui/shared/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
 if [[ ${1:-} == --version ]]; then printf "%s\n" "$version"; exit 0; fi
 out=${1:-"$PWD/../releases/$version"}
@@ -81,7 +81,7 @@ shutil.copyfile(psf, licenses / "Python.txt")
 PY
 
 "$python" -m PyInstaller --log-level WARN --workpath "$stage/build" --distpath "$stage/dist" "$here/StockRadar.spec"
-"$python" -B -m radar.initials50 "$internal/pypinyin"
+"$python" -B -m radar.base.name_initials "$internal/pypinyin"
 )
 mv "$stage/licenses" "$app/"
 cp "$here/"{THIRD-PARTY.md,LINUX.md,dependencies.txt} "$app/"
@@ -118,7 +118,7 @@ install -Dm644 "$here/stockradar.desktop" "$deb/usr/share/applications/stockrada
 install -Dm644 "$src/ui/icon.svg" "$deb/usr/share/icons/hicolor/scalable/apps/stockradar.svg"
 install -Dm644 "$here/THIRD-PARTY.md" "$deb/usr/share/doc/stockradar/copyright"
 install -Dm755 "$here/install-deb.py" "$deb/usr/libexec/stockradar/install-update"
-install -Dm644 "$src/radar/signature45.py" "$deb/usr/libexec/stockradar/signature45.py"
+install -Dm644 "$src/radar/base/release_signature.py" "$deb/usr/libexec/stockradar/signature45.py"
 policy=com.github.agtaguero.stockradar.policy
 install -Dm644 "$here/$policy" "$deb/usr/share/polkit-1/actions/$policy"
 ln -s /opt/stockradar/StockRadar "$deb/usr/bin/stockradar"

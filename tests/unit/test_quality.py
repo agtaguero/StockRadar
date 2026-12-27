@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from radar import demo, feeds, quality, trading
+from radar import demo, feeds, quality
+from radar.base import sessions as trading
 from radar.store import Store
 
 DAY = "2026-12-11"

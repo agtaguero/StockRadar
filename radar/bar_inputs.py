@@ -4,7 +4,8 @@ import json
 from datetime import date, datetime
 from functools import lru_cache
 
-from . import price_rules, timing, trading
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
 
 INDEX = "sh000300"
 WINDOW = 60

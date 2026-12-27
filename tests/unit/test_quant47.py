@@ -19,12 +19,11 @@ from radar import (
     learning47,
     ledger47,
     quant47,
-    quote_fields,
     replay47,
     review47,
     session47,
-    timing,
 )
+from radar.base import quote_fields, timing
 
 CODES = ["600030", "601899", "600547"]
 INDEX = session47.INDEX

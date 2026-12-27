@@ -4,7 +4,9 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50, observations50, timing, trading
+from radar import daily50, observations50
+from radar.base import sessions as trading
+from radar.base import timing
 from radar.market50 import INDEX, stamp
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import P, S, quote, snapshot

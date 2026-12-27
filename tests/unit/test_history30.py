@@ -8,16 +8,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    demo,
-    finance28,
-    flowfeeds28,
-    funds28,
-    history30,
-    history_versions,
-    statements28,
-    timing,
-)
+from radar import demo, finance28, flowfeeds28, funds28, history30, history_versions, statements28
+from radar.base import timing
 
 CODE = "600519"
 OTHER = "000001"
@@ -48,7 +40,7 @@ class Archive(unittest.TestCase):
         self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=self.db), q={})
         finance28.setup(self.db)
         funds28.setup(self.db)
-        clock = patch("radar.timing.now", return_value=datetime(2025, 12, 17, 18))
+        clock = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 18))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
         offline = patch("radar.feeds.urlopen", side_effect=AssertionError("network"))

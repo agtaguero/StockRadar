@@ -14,7 +14,8 @@ from http.client import HTTPConnection, HTTPSConnection
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import model29, scout50, timing, transport29
+from radar import model29, scout50, transport29
+from radar.base import timing
 
 SECRET = "mock-only-credential"
 CLOUD = dict(provider="deepseek", enabled=True, cloud=True, model="deepseek-chat", key=SECRET)

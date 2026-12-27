@@ -7,17 +7,8 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from radar import (
-    core,
-    facts41,
-    flowfeeds28,
-    formula26,
-    history_versions,
-    pool32,
-    replay32,
-    sim32,
-    trading,
-)
+from radar import core, facts41, flowfeeds28, formula26, history_versions, pool32, replay32, sim32
+from radar.base import sessions as trading
 
 
 def run():

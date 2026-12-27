@@ -10,7 +10,8 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import demo, joint30, pool32, rules21, timing
+from radar import demo, joint30, pool32, rules21
+from radar.base import timing
 from radar.core import Core
 
 DAY = "2025-12-15"

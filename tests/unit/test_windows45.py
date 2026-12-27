@@ -12,7 +12,9 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import host45, safety41, signature45
+from radar import safety41
+from radar.base import host as host45
+from radar.base import release_signature as signature45
 
 ROOT = Path(__file__).resolve().parents[2]
 WIN = ROOT / "packaging/windows"
@@ -73,7 +75,7 @@ class WindowsHost(unittest.TestCase):
         ):
             self.assertEqual(host45.command(), [sys.executable])
         with patch.object(sys, "executable", "python.exe"):
-            script = Path(host45.__file__).resolve().parents[1] / "main.py"
+            script = Path(host45.__file__).resolve().parents[2] / "main.py"
             self.assertEqual(host45.command(), ["python.exe", "-B", str(script)])
         self.assertTrue(host45.alive(os.getpid()))
         for pid in (-1, 0, 2**32):

@@ -3,6 +3,10 @@
 import time
 from datetime import datetime, timedelta
 
+from radar.base import name_initials as initials50
+from radar.base import sessions as trading
+from radar.base import timing
+
 from . import (
     board50,
     center17,
@@ -12,7 +16,6 @@ from . import (
     entries50,
     expand50,
     feeds,
-    initials50,
     liveflow50,
     market50,
     personal50,
@@ -20,8 +23,6 @@ from . import (
     sector50,
     session47,
     timeline50,
-    timing,
-    trading,
     viewport50,
     workspace_jobs,
     workspace_requests,

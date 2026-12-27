@@ -13,14 +13,17 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
-from . import backup_media, host45, schema
-from . import sql41 as sqlite3
-from .host45 import owned as _owned
-from .host45 import publish as _publish
-from .launch_paths import APP_ROOT
-from .schema import MODE_IDS as _MODE_IDS
-from .schema import validate as _validate
-from .timing import CST
+from radar.base import database as sqlite3
+from radar.base import host as host45
+from radar.base import schema
+from radar.base.host import owned as _owned
+from radar.base.host import publish as _publish
+from radar.base.launch_paths import APP_ROOT
+from radar.base.schema import MODE_IDS as _MODE_IDS
+from radar.base.schema import validate as _validate
+from radar.base.timing import CST
+
+from . import backup_media
 
 _ENTRY_MARK = b"X-StockRadar-Managed="
 _NAME = re.compile(
@@ -102,7 +105,7 @@ def autostart_enabled():
     """Only report entries that this application can manage. Never create a directory here."""
     try:
         if host45.WINDOWS:
-            from . import win45
+            from radar.base import windows as win45
 
             return win45.autostart()
         return bool(_managed_entry(_desktop_path()))
@@ -115,7 +118,7 @@ def set_autostart(enabled, *, home=None):
     if type(enabled) is not bool:
         raise ValueError("请选择是否登录启动")
     if host45.WINDOWS:
-        from . import win45
+        from radar.base import windows as win45
 
         return win45.autostart(enabled, home)
     entry = _desktop_entry(home) if enabled else None

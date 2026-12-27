@@ -8,10 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import account37, coverage43, delivery43, focus34, gaps43, monitor_state
-from radar import channels34 as ch
+from radar import account37, coverage43, delivery43, focus34, gaps43
 from radar import collector41 as daily
 from radar import sentinel34 as w
+from radar.base import channels as ch
+from radar.base import monitor_state
 from radar.core import Core
 from tests.unit.test_focus34 import C, T, quote
 

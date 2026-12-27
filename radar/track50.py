@@ -4,7 +4,9 @@ import json
 from datetime import date
 from statistics import fmean, median
 
-from . import observations50, recommend50, research50, trading
+from radar.base import sessions as trading
+
+from . import observations50, recommend50, research50
 from .market50 import INDEX, check
 
 WINDOW = 60

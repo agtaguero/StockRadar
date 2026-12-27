@@ -13,10 +13,11 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
-from . import channels34 as ch
-from . import host45, timing
-from . import key_envelope as vault
-from . import sql41 as sql
+from radar.base import channels as ch
+from radar.base import database as sql
+from radar.base import host as host45
+from radar.base import key_envelope as vault
+from radar.base import timing
 
 MAGIC = b"SR41B01\0"
 HEADER = struct.Struct(f">8s4s32s{vault.BOX_SIZE}s32sQ")

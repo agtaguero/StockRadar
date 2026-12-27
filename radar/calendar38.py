@@ -7,9 +7,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from . import account37, channels34, import_files, news29, timing
-from . import sql41 as sqlite3
-from .symbols import STOCK
+from radar.base import channels as channels34
+from radar.base import database as sqlite3
+from radar.base import import_files, timing
+from radar.base.symbols import STOCK
+
+from . import account37, news29
 
 JOB = "notices38"
 JOBS = {JOB}

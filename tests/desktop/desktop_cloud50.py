@@ -18,12 +18,12 @@ from radar import (
     market50,
     research50,
     scout50,
-    timing,
     transport29,
     web_bridge,
     work50,
     workspace_jobs,
 )
+from radar.base import timing
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 from tests.unit.test_cloud50 import LAST, SECRET, SYMBOLS, at, decision, directory, frame, quote
 from tests.unit.test_daily50 import flow

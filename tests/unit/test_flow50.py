@@ -7,7 +7,8 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import daily50, feeds, flow50, funds28, research50, sql41, workspace_jobs
+from radar import daily50, feeds, flow50, funds28, research50, workspace_jobs
+from radar.base import database as sql41
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 

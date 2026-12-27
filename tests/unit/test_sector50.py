@@ -152,7 +152,8 @@ class Eligible(unittest.TestCase):
         from threading import Event
         from unittest.mock import patch
 
-        from radar import decision_protocol, paper50, pilot50, report50, scout50, timing
+        from radar import decision_protocol, paper50, pilot50, report50, scout50
+        from radar.base import timing
         from tests.unit.test_cloud50 import SYMBOLS, at, decision, directory, frame
         from tests.unit.test_cloud50 import quote as tick
 

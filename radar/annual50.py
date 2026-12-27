@@ -3,7 +3,9 @@
 from collections import defaultdict
 from datetime import datetime
 
-from . import feeds, finance28, market50, quote_decoders, research50, statements28, timing
+from radar.base import timing
+
+from . import feeds, finance28, market50, quote_decoders, research50, statements28
 
 KEYS = ("roe", "revenueGrowth", "profitGrowth", "cashflow", "margin", "debt")
 MAX_QUERIES = 2

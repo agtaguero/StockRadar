@@ -19,9 +19,10 @@ if __name__ == "__main__":  # Called by the Linux DEB worker with -I.
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtCore import QObject
 
-from radar import channels34, native41, safety41, update46, updater46
 from radar import deb603 as deb
-from radar import signature45 as sig
+from radar import native41, safety41, update46, updater46
+from radar.base import channels as channels34
+from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture
 
 ROOT = Path(__file__).resolve().parents[2]

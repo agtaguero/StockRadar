@@ -3,7 +3,11 @@
 import hashlib
 import re
 
-from . import channels34, host45, sql41, worker_scope
+from radar.base import channels as channels34
+from radar.base import database as sql41
+from radar.base import host as host45
+
+from . import worker_scope
 
 CONFIG = ".collector41.json"
 LOCK = host45.COLLECTOR_LOCK

@@ -14,7 +14,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import host45, quote_fields, sql41
+from radar.base import database as sql41
+from radar.base import host as host45
+from radar.base import quote_fields
 
 PRIVATE = ".channels34.json"
 MAX_SIZE = 1024 * 1024

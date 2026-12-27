@@ -9,10 +9,10 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from . import trading
-from .import_files import MAX_FILE, digest
-from .import_files import csv_rows as _text
-from .symbols import STOCK
+from radar.base import sessions as trading
+from radar.base.import_files import MAX_FILE, digest
+from radar.base.import_files import csv_rows as _text
+from radar.base.symbols import STOCK
 
 MAX_ROWS = 10000
 MAX_COLS = 90

@@ -17,7 +17,8 @@ from zlib import error as ZlibError
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
-from . import symbols, timing, trading
+from radar.base import sessions as trading
+from radar.base import symbols, timing
 
 SSE = "https://query.sse.com.cn/sseQuery/commonQuery.do?"
 SZSE = "https://www.szse.cn/api/report/ShowReport"

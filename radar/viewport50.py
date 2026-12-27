@@ -3,7 +3,10 @@
 from datetime import timedelta
 from time import monotonic
 
-from . import center17, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import center17
 from .market50 import stamp
 
 KEY = "visibleQuoteSeconds50"

@@ -3,7 +3,8 @@
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
-from radar import feeds, quality30, refresh30, timing
+from radar import feeds, quality30, refresh30
+from radar.base import timing
 from radar.core import Core
 from tests.support.desktop_kit import run
 from tests.unit.test_refresh30 import CODE, quote

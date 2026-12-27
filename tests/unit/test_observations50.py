@@ -7,7 +7,8 @@ import unittest
 from datetime import date, datetime
 from threading import Event
 
-from radar import daily50, observations50, research50, track50, trading
+from radar import daily50, observations50, research50, track50
+from radar.base import sessions as trading
 from radar.market50 import INDEX
 from tests.unit.test_daily50 import P, S, quote
 

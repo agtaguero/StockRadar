@@ -13,7 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import ledger47, quant47, review47, session47, trading
+from radar import ledger47, quant47, review47, session47
+from radar.base import sessions as trading
 
 CODES = [f"600{i:03}" for i in range(50)]
 INTERVAL = timedelta(seconds=30)

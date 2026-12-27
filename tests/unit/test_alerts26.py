@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import alerts26, demo, formula26, service27, timing
+from radar import alerts26, demo, formula26, service27
+from radar.base import timing
 from radar.core import Core
 
 CODE = "600276"

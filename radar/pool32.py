@@ -2,7 +2,10 @@
 
 from datetime import datetime
 
-from . import demo, statements28, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import demo, statements28
 
 OPERATIONS = {"pool32", "capturePool32"}
 _POOLS = ("local", "watch", "positions")

@@ -9,7 +9,8 @@ from statistics import stdev
 from threading import Event
 from unittest.mock import patch
 
-from radar import execution16, trading
+from radar import execution16
+from radar.base import sessions as trading
 from radar.portfolio16 import run
 
 A, B, C, D = "600000", "000001", "300001", "600001"

@@ -8,7 +8,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from . import feeds, quote_decoders, quote_fields, statements28, timing, trading
+from radar.base import quote_fields, timing
+from radar.base import sessions as trading
+
+from . import feeds, quote_decoders, statements28
 
 BOARDS = ("BK0420", "BK0428", "BK0438", "BK0475", "BK0478", "BK0737")
 NAMES = dict(

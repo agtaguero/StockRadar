@@ -3,7 +3,9 @@
 import json
 from datetime import datetime
 
-from . import facts41, quality30, trading
+from radar.base import sessions as trading
+
+from . import facts41, quality30
 
 LIMIT = 60
 

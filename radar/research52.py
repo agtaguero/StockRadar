@@ -2,8 +2,9 @@
 
 from datetime import timedelta
 
+from radar.base.job_policy import BLOCKING
+
 from . import factors53, learning57, log54, point52, research50, strategy54
-from .job_policy import BLOCKING
 
 JOB = "research52"
 JOBS = {JOB}

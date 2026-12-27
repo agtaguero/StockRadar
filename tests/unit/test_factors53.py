@@ -7,8 +7,9 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, finance28, market50, point52, research52, timing
+from radar import core, finance28, market50, point52, research52
 from radar import factors53 as f
+from radar.base import timing
 from tests.unit.test_history30 import report
 from tests.unit.test_sim32 import DAYS
 from tools.scale52 import seed
@@ -139,7 +140,7 @@ class Timeline(unittest.TestCase):
             )
 
         before = read(DAYS[1])
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(DAYS[3] + " 18:00:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(DAYS[3] + " 18:00:00")):
             finance28._save(self.db, [report(DAYS[0], roe=8, code=c) for c in self.codes])
         self.assertEqual(read(DAYS[1])["rows"], before["rows"])
         self.assertFalse(read(DAYS[3], cutoff="17:59")["rows"][0]["proof"]["report"])

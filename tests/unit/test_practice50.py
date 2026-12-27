@@ -9,7 +9,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core, feeds, market50, practice50, replay23, timing
+from radar import core, feeds, market50, practice50, replay23
+from radar.base import timing
 from radar.practice50 import JOB
 from tests.unit.test_cloud50 import directory
 from tests.unit.test_daily50 import quote

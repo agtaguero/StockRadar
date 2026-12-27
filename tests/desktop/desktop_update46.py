@@ -5,9 +5,10 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import deb603, host45, native41
-from radar import signature45 as sig
+from radar import deb603, native41
 from radar import update46 as update
+from radar.base import host as host45
+from radar.base import release_signature as sig
 from tests.support.desktop_kit import run
 from tests.unit.test_update46 import fixture
 

@@ -5,7 +5,9 @@ import hashlib
 import json
 import re
 
-from . import execution16, expr54, formula26, parse29, point52, timing
+from radar.base import timing
+
+from . import execution16, expr54, formula26, parse29, point52
 from . import factors53 as factors
 
 VERSION = "5.4.0"

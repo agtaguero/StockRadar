@@ -5,7 +5,8 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import market50, timing
+from radar import market50
+from radar.base import timing
 from tests.unit.test_cloud50 import SYMBOLS, at, directory, quote
 
 

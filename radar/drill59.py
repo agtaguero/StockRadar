@@ -11,17 +11,9 @@ import json
 import secrets
 from types import SimpleNamespace
 
-from . import (
-    blind55,
-    book54,
-    experiment55,
-    log54,
-    point52,
-    research50,
-    strategy54,
-    timing,
-    trial55,
-)
+from radar.base import timing
+
+from . import blind55, book54, experiment55, log54, point52, research50, strategy54, trial55
 
 PAGE = 16
 SORT = tuple(blind55.LABELS)

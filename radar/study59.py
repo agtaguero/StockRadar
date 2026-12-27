@@ -1,7 +1,8 @@
 """UI gateway for local, independent training and account review."""
 
+from radar.base.job_policy import BLOCKING
+
 from . import behavior59, day59, drill59
-from .job_policy import BLOCKING
 
 JOBS = {"preparing59", "habits59"}
 OPERATIONS = {

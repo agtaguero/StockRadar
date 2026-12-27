@@ -5,7 +5,9 @@ import re
 from datetime import date
 from time import monotonic
 
-from . import news29, timing
+from radar.base import timing
+
+from . import news29
 
 JOB = "eventSearch29"
 JOBS = {JOB}

@@ -2,6 +2,8 @@
 
 from datetime import timedelta
 
+from radar.base import usage as usage50
+
 from . import (
     cloud_policy,
     cloud_schedule,
@@ -14,7 +16,6 @@ from . import (
     pilot50,
     scout50,
     session47,
-    usage50,
 )
 from .market50 import INDEX, dump, stamp
 

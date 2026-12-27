@@ -4,7 +4,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from statistics import StatisticsError, correlation
 
-from . import paper16, price_rules, risk19, sectors, trading
+from radar.base import price_rules
+from radar.base import sessions as trading
+
+from . import paper16, risk19, sectors
 from .risk19 import _amount, _pct
 
 OPERATIONS = {"stress24"}

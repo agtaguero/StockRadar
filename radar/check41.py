@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 
 def initials():
-    from . import initials50
+    from radar.base import name_initials as initials50
 
     compiled = initials50.read(initials50._location())
     if initials50.letters("平安银行 重庆钢铁 *ST长安A") != "payh cqgt *STcaA":
@@ -30,7 +30,9 @@ def security():
     from openpyxl import Workbook
     from xlrd import open_workbook
 
-    from . import account37, broker37, portable41, sql41, vault41
+    from radar.base import database as sql41
+
+    from . import account37, broker37, portable41, vault41
     from .core import Core
 
     if sql41.active() or not callable(open_workbook):

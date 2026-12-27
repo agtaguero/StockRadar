@@ -11,7 +11,10 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 
-from . import channels34, host45, safety41
+from radar.base import channels as channels34
+from radar.base import host as host45
+
+from . import safety41
 from . import update46 as update
 
 

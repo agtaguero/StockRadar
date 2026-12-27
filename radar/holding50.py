@@ -1,6 +1,8 @@
 """Observations during a held position. This module never issues an order."""
 
-from . import execution16, price_rules
+from radar.base import price_rules
+
+from . import execution16
 
 
 def _point(p, q):

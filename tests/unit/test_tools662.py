@@ -23,9 +23,9 @@ from radar import (
     material662,
     paper50,
     protocol662,
-    timing,
     tools662,
 )
+from radar.base import timing
 from tests.unit import test_cloud50 as market
 
 SYMBOLS = ["600519", "002463"]

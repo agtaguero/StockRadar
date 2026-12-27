@@ -2,8 +2,9 @@
 
 import json
 
+from radar.base import database as sqlite3
+
 from . import alert_records
-from . import sql41 as sqlite3
 from .store import _dump, _positive, _time, _trade_price
 
 _STATES = ("持续观察", "等待确认", "条件满足", "风险升高")

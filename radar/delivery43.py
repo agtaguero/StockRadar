@@ -2,7 +2,8 @@
 
 from datetime import datetime, timedelta
 
-from . import channels34 as ch
+from radar.base import channels as ch
+
 from . import gaps43
 
 LABELS = dict(

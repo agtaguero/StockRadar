@@ -7,7 +7,9 @@ from collections import defaultdict
 from datetime import date, datetime
 from statistics import median
 
-from . import listings50, market50, timing
+from radar.base import timing
+
+from . import listings50, market50
 
 # Preserve the exchanges' broad categories. Never merge a vendor's narrower segments here.
 CATEGORIES = (

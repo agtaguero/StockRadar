@@ -11,7 +11,7 @@ from functools import lru_cache
 from threading import Lock
 from time import perf_counter_ns as _now
 
-from .launch_paths import APP_ROOT, LAYERS, PACKAGE
+from radar.base.launch_paths import APP_ROOT, LAYERS, PACKAGE
 
 _SITES = 12
 _MS = 1_000_000

@@ -6,10 +6,19 @@ from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
 from radar import demo
+from radar.base.preferences import DEFAULTS
+from radar.base.timing import (
+    CLOSED,
+    LIVE,
+    NOON,
+    PREVIOUS,
+    STALE,
+    CloseSchedule,
+    finalize_series,
+    quality,
+)
 from radar.core import Core
-from radar.preferences import DEFAULTS
 from radar.quote_jobs import active_codes
-from radar.timing import CLOSED, LIVE, NOON, PREVIOUS, STALE, CloseSchedule, finalize_series, quality
 from radar.web_bridge import Bridge
 
 DAY = demo.AS_OF[:10]

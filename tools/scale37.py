@@ -9,7 +9,7 @@ from resource import RUSAGE_SELF, getrusage
 
 from radar import account37 as a
 from radar import profile40 as prof
-from radar import trading
+from radar.base import sessions as trading
 from radar.core import Core
 
 if __name__ == "__main__":

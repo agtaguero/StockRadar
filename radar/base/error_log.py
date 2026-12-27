@@ -9,8 +9,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import launch_paths, timing
-from .quote_fields import FeedError
+from radar.base import launch_paths, timing
+from radar.base.quote_fields import FeedError
 
 FOLDER = "logs"
 LIMIT = 256 * 1024

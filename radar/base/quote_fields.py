@@ -2,7 +2,7 @@
 
 import re
 
-from .symbols import INDICES
+from radar.base.symbols import INDICES
 
 # A small, local classification for the startup universe. No price data here.
 SECTORS = {

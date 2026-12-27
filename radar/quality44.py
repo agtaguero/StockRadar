@@ -5,7 +5,10 @@ import math
 from collections import Counter, defaultdict
 from datetime import timedelta
 
-from . import forward36, gaps43, store, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import forward36, gaps43, store
 
 SIZE = 20
 BUCKETS = (100, 250, 500, 1000, 2000, 5000, 10000)

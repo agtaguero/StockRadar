@@ -9,9 +9,10 @@ from contextlib import closing
 from pathlib import Path
 from statistics import mean
 
+from radar.base import database as sqlite3
+from radar.base.timing import now
+
 from . import lab16, portfolio16, signals16
-from . import sql41 as sqlite3
-from .timing import now
 
 _MIN_DAYS = 20
 _MIN_TRADES = 5

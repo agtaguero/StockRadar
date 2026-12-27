@@ -15,10 +15,10 @@ from radar import (
     paper50,
     pilot50,
     research50,
-    timing,
     value50,
     workspace_jobs,
 )
+from radar.base import timing
 from tests.unit import test_daily50 as example
 from tests.unit.test_cloud50 import SYMBOLS, at
 from tests.unit.test_cloud50 import quote as tick

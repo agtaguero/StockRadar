@@ -2,7 +2,10 @@
 
 from datetime import datetime, timedelta
 
-from . import center17, collection_settings, quality30, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import center17, collection_settings, quality30
 from .collection_settings import WINDOW_DEFAULT as DEFAULT
 from .collection_settings import validate_window as _validate
 

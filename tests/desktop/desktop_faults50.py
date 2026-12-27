@@ -7,16 +7,8 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QTimer
 
-from radar import (
-    cloud50,
-    core,
-    feeds,
-    market50,
-    pilot50,
-    timing,
-    transport29,
-    web_bridge,
-)
+from radar import cloud50, core, feeds, market50, pilot50, transport29, web_bridge
+from radar.base import timing
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, directory, frame, quote
 

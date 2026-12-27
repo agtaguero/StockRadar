@@ -10,7 +10,9 @@ import math
 import secrets
 import string
 
-from . import book54, factors53, formula26, strategy54, usage50
+from radar.base import usage as usage50
+
+from . import book54, factors53, formula26, strategy54
 
 BATCH = 80
 SHORT = 40

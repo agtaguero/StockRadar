@@ -9,7 +9,9 @@ import hashlib
 import json
 import statistics
 
-from . import book54, execution16, factors53, learning47, log54, point52, strategy54, timing
+from radar.base import timing
+
+from . import book54, execution16, factors53, learning47, log54, point52, strategy54
 
 VERSION = "5.7.0"
 BASE = ("ret20", "volatility", "amount")

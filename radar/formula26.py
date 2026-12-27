@@ -11,9 +11,12 @@ from operator import itemgetter
 from pathlib import Path
 from weakref import ref
 
+from radar.base import database as sqlite3
+from radar.base import price_rules
+from radar.base import sessions as trading
+
 from . import indicators26 as indicators
-from . import price_rules, rules21, signals16, trading
-from . import sql41 as sqlite3
+from . import rules21, signals16
 from .bar_inputs import valid_bar
 
 OPERATIONS = {"formula26", "saveFormula26", "deleteFormula26", "screen26"}

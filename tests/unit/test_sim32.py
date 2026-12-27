@@ -63,13 +63,13 @@ class Simulation(unittest.TestCase):
             volume=10000,
             **kwargs,
         )
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:00:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:00:00")):
             self.store.save_bars(code, [bar], source="临时行情")
 
     def flow(self, i, code=A, value=100, seen=None):
         day = DAYS[i]
         row = flowfeeds28.record("stock", code, "示例", day, [value, 0, 0], "临时资金")
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:30:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:30:00")):
             funds28._save(self.db, [row], False)
 
     def save_pool(self, i, stamp="17:00:00"):
@@ -250,7 +250,7 @@ class Simulation(unittest.TestCase):
         self.bar(4, 10.2, suspended=True)
         self.bar(5, 10.5)
         with (
-            patch("radar.timing.now", return_value=datetime.fromisoformat(DAYS[6] + " 16:10:00")),
+            patch("radar.base.timing.now", return_value=datetime.fromisoformat(DAYS[6] + " 16:10:00")),
             self.db,
         ):
             self.db.execute("DELETE FROM bars WHERE code=? AND date=?", (A, DAYS[5]))
@@ -281,7 +281,7 @@ class Simulation(unittest.TestCase):
         self.bar(2, 10.5, seen=DAYS[2] + " 20:00:00")
         self.store.watch(A, "")
         self.save_pool(2, "21:00:00")
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(DAYS[2] + " 19:00:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(DAYS[2] + " 19:00:00")):
             early = self.compute()
         late = self.compute()
         self.assertTrue(_sample(early, 2)["member"])
@@ -334,12 +334,12 @@ class Simulation(unittest.TestCase):
         bars = demo.history(A)
         days = [b["date"] for b in bars[-6:]]
         for b in bars:
-            with patch("radar.timing.now", return_value=datetime.fromisoformat(b["date"] + " 16:00:00")):
+            with patch("radar.base.timing.now", return_value=datetime.fromisoformat(b["date"] + " 16:00:00")):
                 self.store.save_bars(A, [b])
         for day in days:
             pool32.capture(self.c, datetime.fromisoformat(day + " 17:00:00"))
         previous = bars[-10]
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(days[3] + " 16:10:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(days[3] + " 16:10:00")):
             self.store.save_bars(A, [dict(previous, close=previous["low"])])
         history = bars32.versions(self.db, "live", A, days[-1])
         for rule in formula26.TEMPLATES[:2]:
@@ -360,7 +360,7 @@ class Simulation(unittest.TestCase):
         row = statements28._record(
             "report", A, "示例", "2025-03-31", DAYS[0], "临时财报", seen, dict(roe=9)
         )
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(seen)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen)):
             finance28._save(self.db, [row])
         self.bar(0, 11, seen=DAYS[3] + " 19:00:00")
         result = self.compute(extra=[dict(metric=k, op=">", value=0) for k in ("main", "roe")])

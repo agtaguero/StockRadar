@@ -4,7 +4,9 @@ import json
 import re
 from urllib.parse import urlencode, urlsplit
 
-from . import transport29, usage50
+from radar.base import usage as usage50
+
+from . import transport29
 
 ISSUER = "https://auth.openai.com"
 RESOURCE = "https://api.openai.com/v1"

@@ -5,19 +5,10 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import fsum
 
-from . import (
-    demo,
-    feeds,
-    metric18,
-    price_rules,
-    quote_decoders,
-    quote_fields,
-    sectors,
-    sources17,
-    symbols,
-    timing,
-    trading,
-)
+from radar.base import price_rules, quote_fields, symbols, timing
+from radar.base import sessions as trading
+
+from . import demo, feeds, metric18, quote_decoders, sectors, sources17
 
 _SINA = "新浪财经"
 _EAST = "东方财富"

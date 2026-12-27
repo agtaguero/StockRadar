@@ -4,18 +4,8 @@ from contextlib import ExitStack
 from time import sleep
 from unittest.mock import patch
 
-from radar import (
-    core,
-    dossier50,
-    feeds,
-    flow50,
-    listings50,
-    market50,
-    research50,
-    timing,
-    value50,
-    web_bridge,
-)
+from radar import core, dossier50, feeds, flow50, listings50, market50, research50, value50, web_bridge
+from radar.base import timing
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot

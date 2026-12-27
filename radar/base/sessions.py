@@ -3,7 +3,8 @@
 from datetime import date, timedelta
 from functools import lru_cache
 
-from . import history25, holidays66
+from radar.base import historical_closures as history25
+from radar.base import holidays as holidays66
 
 # Inclusive ranges from the SSE annual notices. Weekend make-up workdays stay closed.
 _RANGES = {

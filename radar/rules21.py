@@ -11,8 +11,11 @@ from math import fsum, isfinite
 from pathlib import Path
 from weakref import ref
 
-from . import demo, price_rules, signals16, strategy, symbols, timing, trading
-from . import sql41 as sqlite3
+from radar.base import database as sqlite3
+from radar.base import price_rules, symbols, timing
+from radar.base import sessions as trading
+
+from . import demo, signals16, strategy
 from .bar_inputs import valid_bar
 
 OPERATIONS = {"rules21", "saveRule21", "deleteRule21", "screen21"}

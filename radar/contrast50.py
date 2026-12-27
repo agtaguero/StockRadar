@@ -9,7 +9,9 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
-from . import market50, price_rules, screen_inputs, session47, timing
+from radar.base import price_rules, timing
+
+from . import market50, screen_inputs, session47
 from .market50 import check, dump
 from .research50 import obj
 

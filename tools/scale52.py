@@ -34,7 +34,7 @@ def seed(home, size=5200, n=5):
             amount=2020000,
         )
         raw = json.dumps(bar)
-        with patch("radar.timing.now", return_value=at):
+        with patch("radar.base.timing.now", return_value=at):
             with db:
                 db.executemany(
                     "INSERT INTO bars(code,date,close,data,finalized) VALUES(?,?,?,?,1)",

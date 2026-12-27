@@ -1,10 +1,11 @@
 """Build the current home and detail views without changing quote or bar ownership."""
 
+from radar.base.quote_fields import tick_bar
+from radar.base.symbols import INDICES
+from radar.base.timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, phase, quality
+
 from . import archive, cockpit35, forward_records, multi15, strategy, watch18
-from .quote_fields import tick_bar
 from .sectors import classify
-from .symbols import INDICES
-from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, phase, quality
 
 
 def quote_labels(quotes, clock, mode):

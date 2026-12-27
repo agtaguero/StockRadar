@@ -4,7 +4,8 @@ import secrets
 import unittest
 from unittest.mock import patch
 
-from radar import core, entries50, market50, sql41
+from radar import core, entries50, market50
+from radar.base import database as sql41
 from tests.unit import test_daily50 as daily
 from tests.unit.test_daily50 import D, P, S, quote, snapshot
 

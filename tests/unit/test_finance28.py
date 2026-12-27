@@ -20,7 +20,7 @@ class Finance28(TestCase):
         self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=db), q={})
         f.setup(db)
         f.setup(self.core.db)
-        fixed = patch("radar.timing.now", return_value=datetime(2025, 12, 17, 16, 0))
+        fixed = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 16, 0))
         fixed.start()
         self.addCleanup(fixed.stop)
 

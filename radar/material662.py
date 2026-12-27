@@ -5,6 +5,8 @@ import json
 import re
 from datetime import datetime, timedelta
 
+from radar.base import timing
+
 from . import (
     demo,
     dossier50,
@@ -19,7 +21,6 @@ from . import (
     sector50,
     sources17,
     strategy,
-    timing,
 )
 from .bar_inputs import signal_bar
 

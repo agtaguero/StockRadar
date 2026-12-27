@@ -68,7 +68,7 @@ class Center(unittest.TestCase):
 
     def test_running_update_validates_against_receipt_time(self):
         later = dict(quote(), time=DAY + " 15:03:00")
-        with patch("radar.timing.now", return_value=datetime(2026, 12, 11, 15, 5)):
+        with patch("radar.base.timing.now", return_value=datetime(2026, 12, 11, 15, 5)):
             self.fetch([bar()], [later], datetime(2026, 12, 11, 15, 1))
         self.assertEqual(self.core.bars(CODE)[0]["close"], 12)
 

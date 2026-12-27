@@ -3,7 +3,10 @@
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import chain
 
-from . import demo, market50, price_rules, sources17, timing, trading
+from radar.base import price_rules, timing
+from radar.base import sessions as trading
+
+from . import demo, market50, sources17
 
 _CENT = Decimal("0.01")
 _TIMELY = {timing.LIVE, timing.NOON, timing.PREVIOUS, timing.CLOSED, timing.DEMO}

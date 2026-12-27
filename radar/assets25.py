@@ -6,7 +6,10 @@ from datetime import date, datetime
 from functools import lru_cache
 from random import Random
 
-from . import demo, feeds, quote_decoders, sources17, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import demo, feeds, quote_decoders, sources17
 
 JOB = "assetQuote25"
 JOBS = {JOB}

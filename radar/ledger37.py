@@ -5,8 +5,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import groupby
 
+from radar.base import sessions as trading
+
 from . import broker37 as broker
-from . import trading
 
 INFLOW = {"deposit", "opening"}
 TRADES = {"buy", "sell"}

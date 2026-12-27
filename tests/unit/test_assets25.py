@@ -10,7 +10,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar import assets25 as a
-from radar import demo, feeds, timing
+from radar import demo, feeds
+from radar.base import timing
 from radar.store import Store
 
 CLOSE = "2026-03-27 15:30:02"
@@ -49,7 +50,7 @@ class Assets(unittest.TestCase):
         self.b = SimpleNamespace(core=self.core, jobs={}, hub=Mock(), send=Mock(), services=Mock())
         self.desk = a.Desk(self.b)
         self.ask = self.desk.request
-        clock = patch("radar.timing.now", return_value=datetime(2026, 3, 28, 10))
+        clock = patch("radar.base.timing.now", return_value=datetime(2026, 3, 28, 10))
         self.clock = clock.start()
         self.addCleanup(clock.stop)
         provider_clock = patch("radar.feeds.now", return_value=self.clock())

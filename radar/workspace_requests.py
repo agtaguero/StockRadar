@@ -2,6 +2,8 @@
 
 import time
 
+from radar.base import timing
+
 from . import (
     board50,
     center17,
@@ -18,7 +20,6 @@ from . import (
     statements28,
     supplement50,
     timeline50,
-    timing,
     track50,
     viewport50,
 )

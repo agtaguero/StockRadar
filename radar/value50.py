@@ -7,7 +7,9 @@ from collections import defaultdict
 from statistics import median
 from urllib.parse import urlencode
 
-from . import feeds, statements28, timing
+from radar.base import timing
+
+from . import feeds, statements28
 from .market50 import MAX_LIST, asof, check, stamp, stock
 
 PAGE = 500

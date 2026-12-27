@@ -17,9 +17,9 @@ from radar import (
     risk19,
     sentinel34,
     store,
-    timing,
-    trading,
 )
+from radar.base import sessions as trading
+from radar.base import timing
 
 C = "600036"
 PEER = "000001"

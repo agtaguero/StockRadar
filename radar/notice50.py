@@ -3,7 +3,9 @@
 import re
 from datetime import datetime, timedelta
 
-from . import market50, statements28, timing
+from radar.base import timing
+
+from . import market50, statements28
 from .market50 import stamp
 
 REFERENCE = re.compile(r"东方财富 · (AN[0-9]{12,25})")

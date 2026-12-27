@@ -5,15 +5,8 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import (
-    channels34,
-    collection_settings,
-    collector41,
-    refresh30,
-    schedule31,
-    sentinel34,
-    updates63,
-)
+from radar import collection_settings, collector41, refresh30, schedule31, sentinel34, updates63
+from radar.base import channels as channels34
 from radar.core import Core
 
 
@@ -130,7 +123,7 @@ class CombinedUpdates(TestCase):
     def test_encryption_change_invalidates_consent_before_launch(self):
         original = self.request(enabled=True, background=True, consent=True)
         self.assertFalse(self.view()["protected"])
-        with patch("radar.sql41.active", return_value=True):
+        with patch("radar.base.database.active", return_value=True):
             self.assertTrue(self.view()["protected"])
             with self.assertRaisesRegex(ValueError, "已变化"):
                 updates63.save(self.desk, original)

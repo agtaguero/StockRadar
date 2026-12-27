@@ -13,22 +13,17 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
-from . import (
-    backup_media,
-    clockcheck,
-    collector41,
-    errorlog,
-    host45,
-    maintenance,
-    sentinel34,
-    signature45,
-    sources17,
-    sql41,
-    timing,
-    trading,
-    waits66,
-)
-from . import channels34 as ch
+from radar.base import channels as ch
+from radar.base import clock_check as clockcheck
+from radar.base import database as sql41
+from radar.base import error_log as errorlog
+from radar.base import host as host45
+from radar.base import release_signature as signature45
+from radar.base import sessions as trading
+from radar.base import timing
+from radar.base import write_metrics as waits66
+
+from . import backup_media, collector41, maintenance, sentinel34, sources17
 
 VERSION = "7.0.0"
 OPTIONS = ".safe41.json"

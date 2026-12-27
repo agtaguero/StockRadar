@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
+from radar.base.job_policy import BLOCKING
+
 from . import replay23, routes66, rules21, stress24, study22
-from .job_policy import BLOCKING
 
 JOB = "study22"
 SCREEN = "screen21"

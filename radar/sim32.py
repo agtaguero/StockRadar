@@ -6,6 +6,9 @@ from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
+from radar.base import database as sqlite3
+from radar.base import sessions as trading
+
 from . import (
     bars32,
     demo,
@@ -18,9 +21,7 @@ from . import (
     rights33,
     signals16,
     sim30,
-    trading,
 )
-from . import sql41 as sqlite3
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000

@@ -7,7 +7,8 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import host45, schema
+from radar.base import host as host45
+from radar.base import schema
 
 _key = None
 _parent = None

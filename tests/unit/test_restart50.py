@@ -14,7 +14,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import audit50, core, market50, sql41, usage50
+from radar import audit50, core, market50
+from radar.base import database as sql41
+from radar.base import usage as usage50
 from tests.unit.test_cloud50 import SECRET, Controlled, at
 from tools.soak_cloud50 import Week
 

@@ -3,7 +3,10 @@
 import time
 from datetime import datetime, timedelta
 
-from . import center17, market50, timing, trading, viewport50
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import center17, market50, viewport50
 
 JOB = "boardCycle50"
 KEY = "marketRanking50"

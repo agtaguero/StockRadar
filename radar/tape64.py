@@ -8,7 +8,9 @@ import math
 from array import array
 from collections import Counter
 
-from . import market50, price_rules, rights42
+from radar.base import price_rules
+
+from . import market50, rights42
 from .bar_inputs import valid_bar
 
 # The base sample predates every reconstructed signal allowed to use this

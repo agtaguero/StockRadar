@@ -4,7 +4,10 @@ import json
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from . import bars32, host45, maintenance, schema, volume50
+from radar.base import host as host45
+from radar.base import schema
+
+from . import bars32, maintenance, volume50
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
 _SCHEMA = (

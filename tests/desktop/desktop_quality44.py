@@ -6,7 +6,7 @@ from tests.support.desktop_kit import run
 from tests.support.sample44 import END, prepare
 
 with (
-    patch("radar.timing.now", return_value=END),
+    patch("radar.base.timing.now", return_value=END),
     patch("radar.sentinel34.start"),
 ):
     run(

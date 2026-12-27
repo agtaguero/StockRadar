@@ -9,7 +9,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import store, timing, volume50
+from radar import store, volume50
+from radar.base import timing
 
 TODAY = datetime(2026, 12, 15, 16, 10)
 DAY = "2026-12-14"

@@ -63,13 +63,13 @@ class Range(unittest.TestCase):
     def flow(self, i, code=A, amount=10, seen=None):
         day = DAYS[i]
         row = flowfeeds28.record("stock", code, "示例", day, [amount, 0, 0], "测试")
-        with patch("radar.timing.now", return_value=datetime.fromisoformat((seen or day) + " 17:00")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat((seen or day) + " 17:00")):
             self.assertEqual(funds28._save(self.db, [row], False), 1)
 
     def finance(self, seen, kind="report", period="2025-03-31", notice=None, **fields):
         stamp = seen + " 20:00:00"
         row = statements28._record(kind, A, "示例", period, notice, "测试", stamp, fields)
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(stamp)):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(stamp)):
             self.assertEqual(finance28._save(self.db, [row]), 1)
 
     def compare(self, **kwargs):
@@ -148,7 +148,7 @@ class Range(unittest.TestCase):
         self.finance(DAYS[6], "value", DAYS[1], pe=0)
         self.assertEqual(self.compare(**args), result)
         # 当日已收盘、估值尚未采集。之后可用的记录也不能提前给本次检查。
-        with patch("radar.timing.now", return_value=datetime.fromisoformat(DAYS[5] + " 19:59:59")):
+        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(DAYS[5] + " 19:59:59")):
             self.assertEqual(self.compare(**args)["last"], DAYS[4])
 
     def test_technical_warmup_break_and_fund_lookback(self):

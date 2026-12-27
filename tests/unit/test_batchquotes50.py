@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import sql41, store
+from radar import store
+from radar.base import database as sql41
 from tests.unit.test_store import tick
 
 

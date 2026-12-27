@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 from threading import Event
 
-from radar import core, learning57, market50, point52, research52, timing
+from radar import core, learning57, market50, point52, research52
+from radar.base import timing
 
 
 def seed(home, size=5200):

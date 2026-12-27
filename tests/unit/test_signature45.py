@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from radar import safety41 as updates
-from radar import signature45 as sig
+from radar.base import release_signature as sig
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("stockradar_release", ROOT / "packaging/release.py")

@@ -5,7 +5,8 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import Mock, patch
 
-from radar import timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
 from radar.web_bridge import Bridge
 
 

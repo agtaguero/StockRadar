@@ -1,8 +1,9 @@
 """Share only the codes of open lots between the ledger and two opt-in workers."""
 
-from . import channels34 as channels
+from radar.base import channels
+from radar.base import monitor_state as focus
+
 from . import collection_settings as daily
-from . import monitor_state as focus
 from .worker_scope import blocked, pool, resolve, selected
 
 

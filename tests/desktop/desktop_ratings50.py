@@ -7,7 +7,8 @@ from datetime import timedelta
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import center17, core, desktop_window, feeds, ratings50, timing, web_bridge
+from radar import center17, core, desktop_window, feeds, ratings50, web_bridge
+from radar.base import timing
 from radar.market50 import dump
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SYMBOLS

@@ -5,8 +5,10 @@ import os
 import secrets
 import threading
 
-from . import blind55, execution16, log54, model29, modelprofile50, point52, strategy54, timing, trial55
-from .job_policy import BLOCKING
+from radar.base import timing
+from radar.base.job_policy import BLOCKING
+
+from . import blind55, execution16, log54, model29, modelprofile50, point52, strategy54, trial55
 
 PREVIEW = "historyPreview55"
 JOB = "historyRun55"

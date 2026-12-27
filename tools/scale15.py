@@ -11,7 +11,8 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import demo, factors15, feeds, journal15, multi15, preferences, screen15
+from radar import demo, factors15, feeds, journal15, multi15, screen15
+from radar.base import preferences
 from radar.store import Store
 from tests.integration.full_replay import CLOCK, CODES, DAY, Replay
 

@@ -2,7 +2,10 @@
 
 from datetime import datetime, time, timedelta
 
-from . import center17, daily50, market50, timing, trading
+from radar.base import sessions as trading
+from radar.base import timing
+
+from . import center17, daily50, market50
 from .market50 import stamp
 
 DELAYS = (5, 20)

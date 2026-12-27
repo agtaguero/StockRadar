@@ -8,16 +8,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    cloud_policy,
-    feeds,
-    market50,
-    paper50,
-    quote_decoders,
-    quote_fields,
-    scout50,
-    timing,
-)
+from radar import cloud_policy, feeds, market50, paper50, quote_decoders, scout50
+from radar.base import quote_fields, timing
 from tests.support.opening_samples461 import at, wire
 from tests.unit.test_cloud50 import FIRST, accept
 

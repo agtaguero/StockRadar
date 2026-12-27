@@ -2,8 +2,8 @@
 
 from math import ceil, fsum, isfinite
 
-from . import price_rules
-from .symbols import STOCK as _STOCK
+from radar.base import price_rules
+from radar.base.symbols import STOCK as _STOCK
 
 _TRIGGERS = {
     "放量突破": "现价突破前 20 日高，现价>MA5>MA20，位于日内上半区，量≥前 5 日均量 1.50 倍",

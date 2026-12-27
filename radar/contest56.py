@@ -6,20 +6,13 @@ import statistics
 import threading
 from dataclasses import replace
 
-from . import (
-    blind55,
-    book54,
-    execution16,
-    expr54,
-    factors53,
-    point52,
-    timing,
-    trial55,
-    usage50,
-)
+from radar.base import timing
+from radar.base import usage as usage50
+from radar.base.job_policy import BLOCKING
+
+from . import blind55, book54, execution16, expr54, factors53, point52, trial55
 from . import experiment55 as lab
 from . import strategy54 as strategy
-from .job_policy import BLOCKING
 
 PREVIEW = "contestPreview56"
 JOB = "contestRun56"

@@ -4,6 +4,9 @@ import secrets
 import time
 from collections import deque
 
+from radar.base import database as sql41
+from radar.base import timing
+
 from . import (
     agent662,
     closeplan50,
@@ -17,9 +20,7 @@ from . import (
     merge60,
     research52,
     sentinel34,
-    sql41,
     study59,
-    timing,
     work50,
     workspace_jobs,
 )

@@ -3,7 +3,8 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar import center17, core, feeds, market50, timing, transport29, web_bridge
+from radar import center17, core, feeds, market50, transport29, web_bridge
+from radar.base import timing
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SYMBOLS, at, directory, frame
 

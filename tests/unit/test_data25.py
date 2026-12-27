@@ -39,7 +39,7 @@ class Data25(unittest.TestCase):
         self.c = Core(self.home)
         self.addCleanup(lambda: self.c.db.close())
         self.db = self.c.db.connection
-        now = patch("radar.timing.now", return_value=NOW)
+        now = patch("radar.base.timing.now", return_value=NOW)
         self.clock = now.start()
         self.addCleanup(now.stop)
         no_network = patch("radar.feeds.urlopen", side_effect=AssertionError("offline"))

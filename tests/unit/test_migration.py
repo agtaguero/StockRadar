@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import sql41
+from radar.base import database as sql41
 from radar.store import Store
 
 LEGACY_SCHEMA = """

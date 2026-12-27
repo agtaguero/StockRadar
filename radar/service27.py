@@ -4,6 +4,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from radar.base.job_policy import BLOCKING
+
 from . import (
     account37,
     agent662,
@@ -49,7 +51,6 @@ from . import (
     updates63,
     work50,
 )
-from .job_policy import BLOCKING
 
 DESKS = (
     agent662,

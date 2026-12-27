@@ -12,7 +12,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from . import host45, responses662, transport29
+from radar.base import host as host45
+
+from . import responses662, transport29
 
 DYNAMIC = "dynamic_agent_client"
 SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"

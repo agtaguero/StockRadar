@@ -2,7 +2,9 @@
 
 from datetime import datetime
 
-from . import price_rules, session47, sources17, symbols
+from radar.base import price_rules, symbols
+
+from . import session47, sources17
 
 MAX_AGE = 30
 UNITS = {

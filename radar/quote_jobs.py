@@ -4,19 +4,12 @@ import threading
 import time
 from datetime import datetime
 
-from radar import (
-    alerts26,
-    errorlog,
-    feeds,
-    opening461,
-    paper16,
-    plan19,
-    trading,
-    watch18,
-)
-from radar.job_policy import BLOCKING
-from radar.symbols import INDICES, STOCK, UNIVERSE
-from radar.timing import CLOSED, phase
+from radar import alerts26, feeds, opening461, paper16, plan19, watch18
+from radar.base import error_log as errorlog
+from radar.base import sessions as trading
+from radar.base.job_policy import BLOCKING
+from radar.base.symbols import INDICES, STOCK, UNIVERSE
+from radar.base.timing import CLOSED, phase
 
 from . import trading_events
 

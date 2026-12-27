@@ -8,7 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, dashboard, frames50, ratings50, timing
+from radar import core, dashboard, frames50, ratings50
+from radar.base import timing
 from tests.unit.test_daily50 import D, quote, series
 
 

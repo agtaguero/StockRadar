@@ -8,9 +8,12 @@ def main():
     import launch
 
     launch.prepare()
-    from radar import core, safety41, strategy54
-
     installed = Path(sys.executable).resolve().parents[1] / "app"
+    # The same script is run inside both the old installation and its replacement.
+    if (installed / "radar/core.py").is_file():
+        from radar import core, safety41, strategy54
+    else:
+        from radar import core, safety41, strategy54
     assert all(Path(m.__file__).resolve().is_relative_to(installed) for m in (core, safety41, strategy54))
     step, version, folder = sys.argv[1:]
     assert safety41.VERSION == version and step in ("seed", "verify")

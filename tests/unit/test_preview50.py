@@ -4,7 +4,8 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import market50, timing, workspace_jobs
+from radar import market50, workspace_jobs
+from radar.base import timing
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 

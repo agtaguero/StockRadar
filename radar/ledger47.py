@@ -1,6 +1,8 @@
 """Pure long-only paper books. All amounts in these books (including price) are integer fen."""
 
-from . import execution16, price_rules
+from radar.base import price_rules
+
+from . import execution16
 
 BOOKS = ("ai", "factor")
 MONEY = ("price", "quote", "amount", "fees", "commission", "stamp", "transfer", "cashFlow", "slippage")

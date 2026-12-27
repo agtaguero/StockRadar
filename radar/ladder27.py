@@ -4,7 +4,10 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import fsum
 
-from . import archive25, metric18, price_rules, sectors, trading
+from radar.base import price_rules
+from radar.base import sessions as trading
+
+from . import archive25, metric18, sectors
 from .bar_inputs import paper_bar
 
 

@@ -4,8 +4,11 @@ from collections import defaultdict
 from datetime import date
 from statistics import mean, median, stdev
 
-from . import demo, finance28, funds28, paper16, price_rules, risk19, symbols, timing, trading
-from .symbols import INDICES
+from radar.base import price_rules, symbols, timing
+from radar.base import sessions as trading
+from radar.base.symbols import INDICES
+
+from . import demo, finance28, funds28, paper16, risk19
 
 _TITLES = {
     "stock": "个股研究报告",
