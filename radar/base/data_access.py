@@ -9,6 +9,8 @@ import re
 from contextlib import contextmanager
 from weakref import WeakSet
 
+from radar.base.transactions import atomic
+
 _SELECT = re.compile(r"\s*SELECT\b", re.I | re.ASCII)
 _CHANGE = re.compile(r"\s*(?:INSERT|REPLACE|UPDATE|DELETE)\b", re.I | re.ASCII)
 
@@ -70,16 +72,34 @@ class _Reader:
         return self._result(self._active().execute(sql, args))
 
 
-class _Session(_Reader):
+class _Changes(_Reader):
+    """DML inside one existing transaction. Transaction control stays with the owner."""
+
+    @property
+    def total_changes(self):
+        return self._active().total_changes
+
+    def _writer(self, sql):
+        db = self._active()
+        if not _CHANGE.match(sql):
+            raise ValueError("请在写入事务中执行增删改")
+        return db
+
+    def execute(self, sql, args=(), /):
+        if _SELECT.match(sql):
+            return super().execute(sql, args)
+        return self._result(self._writer(sql).execute(sql, args))
+
+    def executemany(self, sql, rows, /):
+        return self._result(self._writer(sql).executemany(sql, rows))
+
+
+class _Session(_Changes):
     """A feature must explicitly enter its normal write block before any DML."""
 
     def __init__(self, db):
         super().__init__(db)
         self._depth = 0
-
-    @property
-    def total_changes(self):
-        return self._active().total_changes
 
     def __enter__(self):
         self._active().__enter__()
@@ -91,18 +111,9 @@ class _Session(_Reader):
         return self._active().__exit__(*exc)
 
     def _writer(self, sql):
-        db = self._active()
-        if not self._depth or not _CHANGE.match(sql):
+        if not self._depth:
             raise ValueError("请在写入事务中执行增删改")
-        return db
-
-    def execute(self, sql, args=(), /):
-        if _SELECT.match(sql):
-            return super().execute(sql, args)
-        return self._result(self._writer(sql).execute(sql, args))
-
-    def executemany(self, sql, rows, /):
-        return self._result(self._writer(sql).executemany(sql, rows))
+        return super()._writer(sql)
 
 
 class _WriteScope:
@@ -165,6 +176,16 @@ class LibraryAccess(ReadAccess):
         with self.session() as session:
             return command(session, *args, **kwargs)
 
+    @contextmanager
+    def savepoint(self):
+        """Roll back one operation without committing a surrounding transaction."""
+        with atomic(self._db):
+            changes = _Changes(self._db)
+            try:
+                yield changes
+            finally:
+                changes._expire()
+
     def writing(self):
         """For an existing single 'with db' block at the call site."""
         return _WriteScope(self._db)
@@ -173,5 +194,5 @@ class LibraryAccess(ReadAccess):
 # Slow-write diagnostics should name the caller, never these forwarding frames.
 WRITE_FRAMES = frozenset(
     method.__code__
-    for method in (_Session.execute, _Session.executemany, _Session.__exit__, _WriteScope.__exit__)
+    for method in (_Changes.execute, _Changes.executemany, _Session.__exit__, _WriteScope.__exit__)
 )

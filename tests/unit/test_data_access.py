@@ -117,6 +117,33 @@ class ScopedAccess(unittest.TestCase):
                 raise ValueError("abort")
         self.assertEqual(self.store.one("SELECT item FROM items"), ("a",))
 
+    def test_failed_inner_savepoint_keeps_outer_work_rollbackable(self):
+        statements = []
+        self.db.set_trace_callback(statements.append)
+        self.db.execute("BEGIN")
+        with self.store.savepoint() as outer:
+            outer.execute("INSERT INTO items VALUES ('a')")
+            with self.assertRaisesRegex(ValueError, "abort"):
+                with self.store.savepoint() as inner:
+                    inner.execute("INSERT INTO items VALUES ('b')")
+                    raise ValueError("abort")
+            self.assertEqual(outer.execute("SELECT * FROM items").fetchall(), [("a",)])
+            self.assertFalse(hasattr(outer, "__enter__"))
+        self.assertTrue(self.db.in_transaction)
+        self.assertNotIn("COMMIT", statements)
+        self.assertEqual(
+            [s for s in statements if "plan19_request" in s],
+            [
+                "SAVEPOINT plan19_request",
+                "SAVEPOINT plan19_request",
+                "ROLLBACK TO plan19_request",
+                "RELEASE plan19_request",
+                "RELEASE plan19_request",
+            ],
+        )
+        self.db.rollback()
+        self.assertEqual(self.store.rows("SELECT * FROM items"), [])
+
     def test_opening_transaction_retains_exclusive_control(self):
         self.db.execute("BEGIN")
         staged = LibraryAccess(StagedWrites(self.db))
@@ -149,6 +176,8 @@ class ScopedAccess(unittest.TestCase):
     def test_slow_writes_identify_the_feature_not_the_adapter(self):
         with tempfile.TemporaryDirectory() as temp:
             with closing(Store(Path(temp) / "demo.sqlite3", demo=True)) as store:
+                # Schema creation can also be slow on a loaded machine. Isolate this sample.
+                store.connection.write_waits66 = write_metrics.Writes()
                 path = write_metrics.PACKAGE / "market/store.py"
                 # Model a program frame without an actual wait or query logging.
                 sample = "with store.writing() as view:\n    view.execute('DELETE FROM watch')"
