@@ -31,7 +31,7 @@ window.testResult = '';
     date: '2025-12-' + (15+i), high:12+i, low:9+i, open:10+i, close:11+i, volume:100*(i+1)
   }));
   const intraday = [{time:'09:30',price:10,volume:100}, {time:'09:31',price:11,volume:300}];
-  const dispose = renderChart(target, {bars, intraday, prev:9.5, cost:12, markers:[bars[1].date]});
+  const dispose = RadarUI.renderChart(target, {bars, intraday, prev:9.5, cost:12, markers:[bars[1].date]});
   await frame();
   expect('MA5  13.00');
   expect('成交量  5手');
@@ -60,7 +60,7 @@ window.testResult = '';
   if (canvas.clientWidth !== 460 || canvas.clientHeight < 290) throw new Error('Resize failed');
   dispose();
   if (target.children.length) throw new Error('Dispose failed');
-  renderChart(target, {});
+  RadarUI.renderChart(target, {});
   await frame();
   expect('暂无历史行情');
   window.testResult = 'ok';
@@ -74,7 +74,7 @@ def main():
     view.resize(760, 440)
     chart = (Path(__file__).resolve().parents[2] / 'ui' / 'chart.js').read_text(encoding='utf-8')
     view.setHtml('<!DOCTYPE html><body style="margin:0"><div id="chart" style="height:440px"></div>'
-                 f'<script>{chart}\n{CHECKS}</script>')
+                 f'<script>window.RadarUI={{}};{chart}\n{CHECKS}</script>')
     view.show()
 
     def result(status):

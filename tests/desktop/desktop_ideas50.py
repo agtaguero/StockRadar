@@ -133,7 +133,7 @@ await cancelRule();
 check(countRules()===1,'original price reminder retained');
 const grade=q('.w50-candidate details');
 grade.open=true;
-window.ideas50_receive({viewportChanged50:true});
+RadarUI.Studio.pages.ideas50.receive({viewportChanged50:true});
 await until(()=>latest().includes('9.90'),'independent price refresh');
 check(grade.isConnected&&grade.open,'evidence remains open');
 await act('horizon','long');check(!q('#ideaTape50'),'no watch list after leaving short');

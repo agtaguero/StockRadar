@@ -62,7 +62,7 @@ const bars = Array.from({length:1750}, (_,i)=>{
     open:price,close:price+Math.cos(i)*.21,high:price+.25,low:price-.25,
     volume:200000+i*500, amount:4000000+i*3000};
 });
-const closeChart = renderChart(wrap, {bars, prev:20, cost:19.9, markers:[bars.at(-20).date]});
+const closeChart = RadarUI.renderChart(wrap, {bars, prev:20, cost:19.9, markers:[bars.at(-20).date]});
 const tap = async k=>{wrap.querySelector('[data-sr-chart="'+k+'"]').click();await settle();};
 await tap('macd');
 let canvas, rect, used, paints;

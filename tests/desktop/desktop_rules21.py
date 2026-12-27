@@ -155,7 +155,7 @@ SCRIPT = r"""
   complete();await ready();
   check(rows()===2&&!q('#rules21View').inert,'return after delayed result');
   const previous=await delayScreen();
-  navigate('home');resetRules21();navigate('rules21');await ready();
+  navigate('home');RadarUI.Studio.pages.rules21.reset();navigate('rules21');await ready();
   previous();await wait(70);
   check(rows()===5&&q('#q21Pool').value==='local','ignore stale response after reset');
   window.outcome='OK';

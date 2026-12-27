@@ -37,7 +37,7 @@ await action('idea');
 const input=q('#r662question');
 check(input.value.includes('成交额'),'preset');
 input.focus();input.setSelectionRange(4,6);
-for(let i=0;i<40;i++)Guide51.sync();
+for(let i=0;i<40;i++)RadarUI.Guide51.sync();
 check(document.activeElement===input&&input.selectionStart===4&&input.selectionEnd===6,'selection replaced');
 input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true,bubbles:true}));
 check(q('#r662preview').hidden,'IME started a preview');

@@ -37,13 +37,13 @@ await until(()=>RadarUI.state().preferences35?.reviewSections65?.join()==='portf
 await open('ideas50');await open('review50');
 check(!section('market').open&&section('portfolio').open,'restore only chosen folds');
 const published=(await RadarUI.call('review50',{})).report.personal;
-check(published.dayPnl&&visible().includes(Studio.n(published.dayPnl)),'reference daily profit on');
+check(published.dayPnl&&visible().includes(RadarUI.Studio.n(published.dayPnl)),'reference daily profit on');
 RadarUI.navigate('wallet');
 await click('main [data-a=hide]');await until(()=>RadarUI.hideBalance());
 await open('review50');
 check(section('portfolio').open&&q('.brief65').innerText.includes('金额已隐藏'),'private summary');
 await toggle('notes');
-check(!visible().includes(Studio.n(published.dayPnl))&&!visible().includes('占已定价持仓')&&!visible().includes(Studio.n(published.subtotal)),'no balance or proportions');
+check(!visible().includes(RadarUI.Studio.n(published.dayPnl))&&!visible().includes('占已定价持仓')&&!visible().includes(RadarUI.Studio.n(published.subtotal)),'no balance or proportions');
 await toggle('notes');await toggle('portfolio');
 await until(()=>RadarUI.state().preferences35?.reviewSections65?.length===0,'cleared choice');
 RadarUI.navigate('wallet');await click('main [data-a=hide]');await until(()=>!RadarUI.hideBalance());
@@ -62,7 +62,7 @@ for(const k of ['short','swing','long']){
   for(const [i,r] of records.entries()){
     const b=at(k,i);
     check(b.dataset.value===r.code&&b.textContent.includes(r.name),'publication order '+k);
-    check(b.innerText.includes(Studio.n(r.price))&&b.innerText.includes(Studio.n(r.grade,1)),'price + grade');
+    check(b.innerText.includes(RadarUI.Studio.n(r.price))&&b.innerText.includes(RadarUI.Studio.n(r.grade,1)),'price + grade');
     check(b.querySelector('.why65')?.innerText&&b.querySelector('.risk65')?.innerText,'reason and risk');
     for(const el of b.querySelectorAll('b,.why65,.risk65'))
       check(el.scrollWidth<=el.clientWidth+1,'demo name, reason or risk shortened '+el.textContent);
@@ -138,7 +138,7 @@ try{
     if(op==='market50')data.rows.reverse();
     return data;
   };
-  window.market50_receive({viewportChanged50:true});
+  RadarUI.Studio.pages.market50.receive({viewportChanged50:true});
   await until(()=>marketCode(marketRows().at(-3))===detailCode,'fresh order');
   verifyMarket(marketRows().at(-3));
   check(document.activeElement===activeQuote()&&activeQuote().querySelector('input').checked,'focus follows ticker');
@@ -161,11 +161,11 @@ try{
     }
     return data;
   };
-  window.market50_receive({viewportChanged50:true});
+  RadarUI.Studio.pages.market50.receive({viewportChanged50:true});
   await until(()=>changed&&marketRows()[0].innerText.includes('87.65'),'same order price tick');
   check(heldControl===document.activeElement,'focused toolbar survives a tick');
   drop=true;
-  window.market50_receive({viewportChanged50:true});
+  RadarUI.Studio.pages.market50.receive({viewportChanged50:true});
   await until(()=>!activeQuote()&&!q('#marketActions65 button'),'passive refresh cannot silently retarget');
   check(q('#marketActions65').innerText.includes('重新选'),'explain a lost row');
   marketRows()[1].cells[1].click();

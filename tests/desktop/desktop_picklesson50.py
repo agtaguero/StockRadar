@@ -114,7 +114,7 @@ field('#memoPick50',memo);
 q('#memoPick50').dispatchEvent(new KeyboardEvent('keydown',{key:'F1',bubbles:true}));
 await until(()=>q('.help41 article h2')?.innerText.includes('如何评价五日'));
 await click('.help41 .guide-tools [data-a=close]');
-window.cloud50_receive({reviewNote50:'updated'});
+RadarUI.Studio.pages.cloud50.receive({reviewNote50:'updated'});
 await delay(230);
 await click('[data-pick-sort=price]');
 check(grid().querySelector('tbody tr').innerText.includes('113.00'),'descending');
@@ -145,7 +145,7 @@ check(q('.p50-result tbody tr:first-child').innerText.includes('练习股71'),'s
 check(visible().includes(memo)&&!q('#example-pick')&&visible().includes('确认收盘'),'reveal');
 await shot('evidence');
 await act('lessonNext');field('#memoPick50',memo);
-window.cloud50_receive({cloudReset50:true});
+RadarUI.Studio.pages.cloud50.receive({cloudReset50:true});
 await until(()=>!practice()&&q('[data-do=lessonStart]')&&!q('#cloud50View[aria-busy]'));
 await act('lessonStart');
 check(!q('#memoPick50').value&&visible().includes('第 1 / 5 题'),'cleared on lock');

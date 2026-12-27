@@ -68,7 +68,7 @@ with ExitStack() as stack:
         "opening461",
         r"""
 const {state,navigate}=RadarUI;
-const compare=()=>window.opening461.comparison({references:{tencent:state().opening.rows.find(r=>r.code==='600519')}},'tencent');
+const compare=()=>RadarUI.opening461.comparison({references:{tencent:state().opening.rows.find(r=>r.code==='600519')}},'tencent');
 check(state().opening.label==='盘前'&&q('#firstWide50')&&q('.w50-intro [data-a=lastCloseHelp41]'),'new day before open');
 await click('.w50-intro [data-a=lastCloseHelp41]');await ready('manual41');
 check(q('#guideBody h2').innerText.includes('上次收盘'),'help from empty');

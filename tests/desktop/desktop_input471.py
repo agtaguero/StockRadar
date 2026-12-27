@@ -234,7 +234,7 @@ const guide=q('#guideSearch');guide.focus();compose(guide,'start');edit(guide,'c
 key(guide,'F1',{isComposing:true});
 edit(guide,'持仓',true);compose(guide,'end','持仓');await delay(90);
 check(!q('#overlay .modal')&&guide===document.activeElement&&visible().includes('持仓'),'manual IME');
-window.openFinder35();
+RadarUI.openFinder35();
 const finder=q('#find35');compose(finder,'start');edit(finder,'chicang',true);key(finder,'Enter',{keyCode:229});
 check(finder.isConnected,'finder committed early');
 edit(finder,'持仓',true);compose(finder,'end','持仓');await until(()=>q('[data-find35=wallet]'));

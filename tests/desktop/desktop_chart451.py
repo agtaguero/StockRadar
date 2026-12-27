@@ -48,7 +48,7 @@ const bind=async el=>{
     Math.abs(viewport.height-bounds.height)*devicePixelRatio<=1.02,'plot no longer fills viewport');
 };
 const mount=async (data,view)=>{
-  end=renderChart(bucket,data,view);
+  end=RadarUI.renderChart(bucket,data,view);
   await bind(bucket.querySelector('canvas'));
 };
 const point=(x,y=94)=>({bubbles:true,cancelable:true,clientX:bounds.left+x,clientY:bounds.top+y,pointerId:27});
@@ -215,7 +215,7 @@ count=bodies;pointer('move',211);await settle();check(bodies===count,'minute dra
 pointer('down');window.dispatchEvent(new Event('blur'));pointer('move',401);await settle();
 check(bodies===count,'minute drag stuck after task switch');
 pointer('down');
-window.receiveMinute18({minuteReady:true});
+RadarUI.Studio.pages.minute18.receive({minuteReady:true});
 await delay(120);await settle();
 check(q('#minute18Chart')===canvas,'refresh interrupted minute drag');
 pointer('move',409);pointer('up',409);

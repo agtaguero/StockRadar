@@ -55,7 +55,7 @@ const preview=(overrides)=>{
   const test64=structuredClone(sample),r=test64.reports.replay;
   Object.assign(r.groups.short[0],overrides);
   const host=document.createElement('div');
-  host.innerHTML=Assessment64.view({test64,panel64:{mode:'replay',h:1,draft:test64.defaults}});
+  host.innerHTML=RadarUI.Assessment64.view({test64,panel64:{mode:'replay',h:1,draft:test64.defaults}});
   return host.querySelector('.results64');
 };
 const down=preview({verdict:'历史上领先',net:-.0012,peer:-.1112,excess:.11,low:.0002,high:.15});

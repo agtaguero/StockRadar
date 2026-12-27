@@ -114,7 +114,7 @@ SCRIPT = r"""
     el('main').scrollTop = 170;
     const top = el('main').scrollTop;
     await window.RadarUI.call('saveRisk19', {account:0, settings:{maxStockPct:13}});
-    await window.refreshRisk19();
+    await RadarUI.Studio.pages.plan19.refresh();
     check(el('.p19-history').open && el('main').scrollTop === top, 'refresh retained view');
     check(el('.p19-thresholds').innerText.includes('13.00%'), 'refresh changed threshold');
 

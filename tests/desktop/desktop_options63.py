@@ -55,7 +55,7 @@ RadarUI.call=(name,args={})=>{
 await click('aside [data-section=setup]');
 await until(()=>q('#quality30View:not([aria-busy]) .summary63'));
 check(q('#checks63').hidden&&q('.summary63 h2').innerText==='有 10 项需要处理','summary');
-check(Menu61.keys(Menu61.of('quality30')).includes('tools'),'backup reachable');
+check(RadarUI.Menu61.keys(RadarUI.Menu61.of('quality30')).includes('tools'),'backup reachable');
 await task('schedule31');await settingsReady();checkForm('#s31Editor');
 check(q('#s31Enabled').checked&&q('#s31Background').checked,'old worker retained');
 check(q('#s31Minutes').checked&&q('#s31Hour').value==='18'&&q('#s31Minute').value==='42','old inputs');

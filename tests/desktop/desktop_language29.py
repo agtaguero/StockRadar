@@ -52,7 +52,7 @@ SCRIPT = r"""
   await shot('language29-funds');
   await action('example',5);
   let sent=false;
-  window.requestModel29=async()=>{sent=true;throw Error('unexpected model request')};
+  RadarUI.requestModel29=async()=>{sent=true;throw Error('unexpected model request')};
   await action('model');
   check(!sent&&!q('[role=alert]')&&q('[data-l29=joint]')&&q('[data-l29=run]'),'local mixed conditions');
   const draft=q('.l29-plan').innerText;
@@ -64,9 +64,9 @@ SCRIPT = r"""
   input('涨幅>0%，不要放量');check(!q('#l29Results')&&!q('[data-l29=run]'),'drop stale');
   await action('parse');check(q('[role=alert]').innerText.includes('否定')&&!q('[data-l29=run]'),'negative');
   input('涨幅>0%');
-  window.requestModel29=async()=>'<img src=x onerror="alert(1)">';
+  RadarUI.requestModel29=async()=>'<img src=x onerror="alert(1)">';
   await action('model');check(q('[role=alert]')&&!q('#language29View img')&&!q('[data-l29=run]'),'strict JSON');
-  window.requestModel29=async()=>JSON.stringify({name:'<img src=x>',buy:{logic:'all',conditions:[{metric:'change',days:1,op:'>',value:0}]},sell:null,stopLoss:8,takeProfit:12});
+  RadarUI.requestModel29=async()=>JSON.stringify({name:'<img src=x>',buy:{logic:'all',conditions:[{metric:'change',days:1,op:'>',value:0}]},sell:null,stopLoss:8,takeProfit:12});
   await action('model');
   check(q('#l29Confirm')&&q('[data-l29=run]').disabled&&!q('#language29View img'),'model opt-in');
   await click('#l29Confirm');await action('run');

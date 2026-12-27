@@ -194,7 +194,7 @@ for(const k of ['short','swing','long']){
   target.click();target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
   await delay(90);
   const y=target.getBoundingClientRect().top;
-  const reorder=order=>Work50.preserve(root,()=>{
+  const reorder=order=>RadarUI.Work50.preserve(root,()=>{
     cards().forEach((item,i)=>{if(i>=order.length)item.remove();else item.outerHTML=original[order[i]];});
   });
   reorder([1,0,2,3,4]);await delay(90);
@@ -284,7 +284,7 @@ try{
     if(op==='market50')data.rows[0].price=10.82;
     return data;
   };
-  window.market50_receive({viewportChanged50:true});
+  RadarUI.Studio.pages.market50.receive({viewportChanged50:true});
   await until(()=>q('#marketRows50 .w50-price').innerText==='10.82','in-place paint');
   check(checkBox.isConnected&&checkBox.checked&&scroll.scrollTop===130,'tick preserved checkbox and scroll');
   check(document.activeElement===jumpInput&&jumpInput.value==='126','tick preserved draft page number');
@@ -404,7 +404,7 @@ samples.open=true;samples.scrollIntoView({block:'center'});await shot('industry-
 {
   const root=()=>q('#profile50View');
   const input=q('main [name=term]');input.focus();enter('term','查询草稿');
-  Work50.preserve(root,()=>{
+  RadarUI.Work50.preserve(root,()=>{
     samples.insertAdjacentHTML('beforebegin','<details><summary>新增资料</summary></details>');
     samples.open=false;
   });

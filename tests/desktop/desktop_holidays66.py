@@ -51,7 +51,7 @@ check(!q(pick(5,'start')).getClientRects().length,'combined festival');
 field('#dates66 [name=combined]','');
 check(q(pick(5,'start')).value==='09-25','restore separate intervals');
 const input=q(pick(1,'end'));input.focus();
-window.receiveCenter17({centerReady:true});await delay(350);
+RadarUI.Studio.pages.center17.receive({centerReady:true});await delay(350);
 check(input.isConnected&&document.activeElement===input&&input.value==='02-22','no refresh loss');
 field(pick(1,'end'),'02-29');
 await click('#preview66');await until(()=>q('#error66')?.innerText.includes('日期不存在'));

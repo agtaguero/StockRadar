@@ -20,8 +20,8 @@ const results={stocks:RadarUI.state().quotes.filter(s=>/^\d{6}$/.test(s.code)).l
   footerChanges:0,times:{research:[],chat:[]}};
 check(results.stocks>=5900,'small sample');
 const action=k=>click('[data-r662="'+k+'"]');
-const receive=Guide51.receive;
-Guide51.receive=msg=>{
+const receive=RadarUI.Guide51.receive;
+RadarUI.Guide51.receive=msg=>{
   if(!msg.agentProgress662||Object.keys(msg).length!==1)return receive(msg);
   const section=q('#s51ask').offsetHeight?'chat':'research';
   const observer=new MutationObserver(()=>{});
@@ -39,7 +39,7 @@ Guide51.receive=msg=>{
   receive(msg);
   handled=performance.now();
 };
-Guide51.research();
+RadarUI.Guide51.research();
 await until(()=>q('#r662question')?.offsetHeight,'research');
 await action('exercise');
 await action('start');

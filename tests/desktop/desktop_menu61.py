@@ -27,16 +27,16 @@ check(!shown(q('[data-slot=cloud]'))&&!shown(q('[data-slot=links]')),'quiet defa
 await shot('home');
 
 // The map is complete, without duplicates
-const pages=Object.keys(RadarUI.pages()),mapped=Menu61.list.flatMap(Menu61.keys);
+const pages=Object.keys(RadarUI.pages()),mapped=RadarUI.Menu61.list.flatMap(RadarUI.Menu61.keys);
 check(new Set(mapped).size===mapped.length,'duplicate page');
 check(pages.every(k=>mapped.includes(k))&&mapped.every(k=>pages.includes(k)),'unmapped '+pages.filter(k=>!mapped.includes(k)));
-const entries=Menu61.list.filter(s=>!s.hidden);
+const entries=RadarUI.Menu61.list.filter(s=>!s.hidden);
 check(entries.length===8&&all('aside [data-section]').length===8,'eight entries');
-check(Menu61.list.every(s=>s.tabs.length<=6),'short tab rows');
+check(RadarUI.Menu61.list.every(s=>s.tabs.length<=6),'short tab rows');
 
 // Every page is reachable from the sidebar with at most three clicks
 for(const s of entries){
-  for(const k of Menu61.keys(s)){
+  for(const k of RadarUI.Menu61.keys(s)){
     await click('aside [data-section='+s.id+']');
     check(RadarUI.here()===s.tabs[0]&&active()===s.id,'entry '+s.id);
     if(s.id==='today'){
@@ -50,7 +50,7 @@ for(const s of entries){
       }else check(k==='home'&&q('#title').textContent===RadarUI.pages().home,'home heading');
       continue;
     }
-    const task=Menu61.task(k);
+    const task=RadarUI.Menu61.task(k);
     if(task!==s.tabs[0]){
       if(!s.tabs.includes(task))await click('#subnav [data-a=sectionMore]');
       await click((s.tabs.includes(task)?'#subnav':'#popup')+' [data-v="'+task+'"]');
@@ -87,7 +87,7 @@ check(!q('#popup').innerHTML&&document.activeElement===q('#subnav [data-a=sectio
 // Search by old names and everyday phrases
 const find=async text=>{key(document.body,'k',{ctrlKey:true});await until(()=>q('#find35'));field('#find35',text);};
 await find('');
-check(all('#results35 [data-find35]').length===pages.length&&all('#results35 h3').length===Menu61.list.length,'full directory');
+check(all('#results35 [data-find35]').length===pages.length&&all('#results35 h3').length===RadarUI.Menu61.list.length,'full directory');
 await shot('finder');RadarUI.closeModal();
 // Freeze the last full directory, including the page which became this dialog.
 const legacy={

@@ -45,11 +45,11 @@ SCRIPT = r"""
   input('body','材料正文'.repeat(1800));check(!q('.ev29-summary'),'discard stale');
   await act('analyze');
   let sent;
-  window.requestModel29=async x=>{sent=x;throw Error('取消解读');};
+  RadarUI.requestModel29=async x=>{sent=x;throw Error('取消解读');};
   await act('ai');
   check(q('#events29View [role=alert]').innerText.includes('取消解读')&&field('body').value.length===7200,'cancel');
   check(sent.purpose==='event'&&sent.text.includes('测试报')&&sent.text.includes('2025-10-21')&&sent.text.length<=6000&&sent.text.includes('后文未提交'),'preview');
-  window.requestModel29=async()=>'<a href="https://example.com">模型输出</a>';
+  RadarUI.requestModel29=async()=>'<a href="https://example.com">模型输出</a>';
   await act('ai');check(text().includes('模型输出')&&!q('#events29View a'),'plaintext');
   await act('save');await act('new');await act('tab','saved');
   await act('open');check(field('body').value.length===7200&&!text().includes('模型输出'),'saved result');

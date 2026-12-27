@@ -18,7 +18,7 @@ const bars=Array.from({length:1750},(_,i)=>{
 });
 const highlighted=804;
 bars[918]={...bars[918],open:13,close:13,low:13,high:13};
-const stop=renderChart(box,{bars,markers:[bars[highlighted].date]});
+const stop=RadarUI.renderChart(box,{bars,markers:[bars[highlighted].date]});
 const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d'),front=canvas.nextElementSibling.getContext('2d');
 const marks=[],text=[];
 const rect=ctx.fillRect, label=front.fillText;

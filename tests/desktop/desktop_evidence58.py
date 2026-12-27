@@ -38,7 +38,7 @@ check(q('[name=term]').value==='招商'&&q('.e58-audit tbody').innerText.include
 const term=q('[name=term]');
 term.focus();enter('term','平安');
 const status=await RadarUI.call('audit64');
-window.ideas50_receive({audit64:status});
+RadarUI.Studio.pages.ideas50.receive({audit64:status});
 check(q('[name=term]')===term&&term.value==='平安'&&term===document.activeElement,'completed check leaves search undisturbed');
 await RadarUI.call('refreshClose50',{online:false});
 await until(()=>q('[data-do=new58]'),'new report');

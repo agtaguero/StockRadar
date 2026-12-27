@@ -25,7 +25,7 @@ await save('picker');
 await click('[data-a=finder35]');await until(()=>q('#find35'));
 await save('tools');RadarUI.closeModal();
 await open('profile50',{code:'600519'});
-Guide51.research();
+RadarUI.Guide51.research();
 await until(()=>q('#r662question')?.offsetHeight);
 await click('[data-r662=exercise]');await until(()=>q('[data-r662=start]'));
 await click('[data-r662=start]');await until(()=>q('#r662summary .r662-cite'));

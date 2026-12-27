@@ -48,7 +48,7 @@ RadarUI.render();
 check(document.activeElement===watch&&watch.value==='贵州'&&q('#homeHeat471').innerText.includes('贵州'),'watch focus');
 // Two clicks before the first save replies must not overwrite the other card.
 tab('mine.position');tab('activity.ideas');
-await until(()=>Workspace51.preferences().tabs.mine==='position'&&Workspace51.preferences().tabs.activity==='ideas','both tab changes persisted');
+await until(()=>RadarUI.Workspace51.preferences().tabs.mine==='position'&&RadarUI.Workspace51.preferences().tabs.activity==='ideas','both tab changes persisted');
 check(!q('[data-tab51=position]').hidden&&!q('[data-tab51=ideas]').hidden,'tabs');
 const stored=(await RadarUI.call('pref35',{})).workspace51.tabs;
 check(stored.mine==='position'&&stored.activity==='ideas','read both tabs from database');

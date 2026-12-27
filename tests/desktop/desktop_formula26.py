@@ -135,7 +135,7 @@ SCRIPT = r"""
   });
   await set('#f26Pool','watch');q('[data-f26=run]').click();await until(()=>resolve);
   RadarUI.call=call;
-  navigate('home');resetFormula26();navigate('formula26');await ready();
+  navigate('home');RadarUI.Studio.pages.formula26.reset();navigate('formula26');await ready();
   resolve();await wait(50);
   check(q('#f26Pool').value==='local'&&q('#f26Picker').value==='t0'&&rows()>0,'ignore prior mode');
   window.outcome='OK';

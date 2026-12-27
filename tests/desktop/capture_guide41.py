@@ -102,7 +102,7 @@ await click('[data-m29=provider][data-id=chatgpt]');
 await until(()=>q('[data-m29=plan-login]'));
 await capture('连接 ChatGPT 订阅');
 await page('home');
-Guide51.research();
+RadarUI.Guide51.research();
 await until(()=>q('#r662question')?.offsetHeight);
 await click('[data-r662=exercise]');await until(()=>q('[data-r662=start]'));
 await click('[data-r662=start]');await until(()=>q('#r662summary .r662-cite'));
