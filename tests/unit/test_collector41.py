@@ -7,12 +7,13 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import collector41 as w
-from radar import core, sentinel34
+from radar import core
 from radar.base import channels as ch
 from radar.market import flow_reports as flowfeeds28
 from radar.market import refresh_schedule as schedule31
 from radar.market import watchlist_refresh as refresh30
+from radar.workers import collector as w
+from radar.workers import monitor_worker as sentinel34
 
 T = datetime(2026, 12, 11, 17)
 D = str(T.date())

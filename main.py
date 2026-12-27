@@ -72,11 +72,11 @@ def run():
     if sys.argv[1:] in (["--archive"], ["--monitor"]):
         errorlog.install(HOME, sys.argv[1][2:], safety41.VERSION)
     if sys.argv[1:] == ["--archive"]:
-        from radar.collector41 import serve
+        from radar.workers.collector import serve
 
         return serve(HOME)
     if sys.argv[1:] == ["--monitor"]:
-        from radar.sentinel34 import serve
+        from radar.workers.monitor_worker import serve
 
         return serve(HOME)
     if sys.argv[1:] == ["--check-https"]:

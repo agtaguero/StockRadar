@@ -8,9 +8,11 @@ import time
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import collector41, core, sentinel34
+from radar import core
 from radar.base import database as sql41
 from radar.base import write_metrics as waits66
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 from tests.unit.test_focus34 import quote
 from tests.unit.test_lab39 import minute
 

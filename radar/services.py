@@ -16,8 +16,10 @@ from radar.market import maintenance
 from radar.market import overview as panorama
 from radar.market import sector_rotation as sectors
 from radar.strategy import classic_archive as archive
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 
-from . import collector41, sentinel34, workspace_jobs
+from . import workspace_jobs
 from .service16 import Service
 
 EXTRA_JOBS = {"panorama", "flows", "crosscheck", "quality", "backupLocal"}

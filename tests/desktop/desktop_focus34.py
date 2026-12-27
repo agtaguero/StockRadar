@@ -12,7 +12,7 @@ def prepare(path):
 
 
 with (
-    patch("radar.sentinel34.start"),
+    patch("radar.workers.monitor_worker.start"),
     patch("radar.base.channels.send", return_value="模拟渠道已接收") as sent,
 ):
     run(

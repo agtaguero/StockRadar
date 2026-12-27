@@ -51,8 +51,10 @@ from radar.strategy import session_factors as factors15
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 
-from . import collector41, sentinel34, service18
+from . import service18
 
 # Keep module references so each setup uses the implementation active at startup.
 _FEATURES = (

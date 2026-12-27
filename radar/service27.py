@@ -41,8 +41,9 @@ from radar.strategy import sentiment_cycle as cycle27
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
+from radar.workers import collector as collector41
 
-from . import collector41, focus34, manual41, research52, routes66, updates63, work50
+from . import focus34, manual41, research52, routes66, updates63, work50
 
 DESKS = (
     agent662,

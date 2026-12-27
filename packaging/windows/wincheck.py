@@ -50,9 +50,9 @@ def guide():
 
 
 def locks(home):
-    from radar import sentinel34
     from radar.base import channels as channels34
     from radar.base import host as host45
+    from radar.workers import monitor_worker as sentinel34
 
     home.mkdir(mode=0o700)
     config = home / ".test"

@@ -14,8 +14,10 @@ from radar.base import database as sql41
 from radar.base import timing
 from radar.portfolio import workspace as cockpit35
 from radar.research import close_schedule as closeplan50
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 
-from . import collector41, exchange60, merge60, research52, sentinel34, work50, workspace_jobs
+from . import exchange60, merge60, research52, work50, workspace_jobs
 
 OPERATIONS = {
     "runtime60",

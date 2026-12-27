@@ -24,8 +24,8 @@ from radar.base import timing
 from radar.base import write_metrics as waits66
 from radar.market import backup_media, maintenance
 from radar.market import feed_policy as sources17
-
-from . import collector41, sentinel34
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 
 VERSION = "7.0.0"
 OPTIONS = ".safe41.json"

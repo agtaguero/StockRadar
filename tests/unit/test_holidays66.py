@@ -8,11 +8,13 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from radar import collector41, core, sentinel34, service17
+from radar import core, service17
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.market import bar_quality as quality
 from radar.market import calendar_updates as calendar17
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 

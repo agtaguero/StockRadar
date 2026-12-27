@@ -13,12 +13,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import focus34
-from radar import sentinel34 as w
 from radar.base import channels as ch
 from radar.base import error_log as errorlog
 from radar.base import monitor_state
 from radar.core import Core
 from radar.market import store
+from radar.workers import monitor_worker as w
 from tests.support.file_permissions45 import assert_private
 
 T = datetime(2026, 12, 11, 10)

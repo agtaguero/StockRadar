@@ -7,7 +7,7 @@ from tests.support.sample44 import END, prepare
 
 with (
     patch("radar.base.timing.now", return_value=END),
-    patch("radar.sentinel34.start"),
+    patch("radar.workers.monitor_worker.start"),
 ):
     run(
         "quality44",

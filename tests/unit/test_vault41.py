@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import collector41, core, sentinel34
+from radar import core
 from radar import portable41 as p
 from radar import vault41 as v
 from radar.backtest import historical_universe as replay32
@@ -17,6 +17,8 @@ from radar.base import channels as ch
 from radar.base import database as driver
 from radar.market import backup_media
 from radar.market import maintenance as m
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 from tests.support.file_permissions45 import assert_private, symbolic
 
 PASS = "testing-密码-012"

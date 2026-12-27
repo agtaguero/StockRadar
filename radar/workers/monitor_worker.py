@@ -21,8 +21,8 @@ from radar.market import quote_gaps as gaps43
 from radar.market import quotes as feeds
 from radar.market import store
 from radar.market.worker_scope import resolve
-
-from . import delivery43, quality44
+from radar.workers import outbox as delivery43
+from radar.workers import reliability as quality44
 
 NAMES = (*sources17.NAMES, "授权接口")
 

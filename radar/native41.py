@@ -22,18 +22,10 @@ from radar.base import host as host45
 from radar.base import timing
 from radar.market import backup_media
 from radar.portfolio import workspace as cockpit35
+from radar.workers import collector as collector41
+from radar.workers import monitor_worker as sentinel34
 
-from . import (
-    collector41,
-    companion51,
-    exchange60,
-    merge60,
-    portable41,
-    safety41,
-    sentinel34,
-    update46,
-    vault41,
-)
+from . import companion51, exchange60, merge60, portable41, safety41, update46, vault41
 
 OPS = {
     "vault41",

@@ -23,8 +23,7 @@ from radar.market.collection_settings import CONFIG, DEFAULT, HEART, LIMIT, LOCK
 from radar.market.quote_cache import QuoteCache
 from radar.market.store import Store, advances
 from radar.market.worker_scope import includes, pool
-
-from . import sentinel34
+from radar.workers import monitor_worker as sentinel34
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}
 JOBS = set()

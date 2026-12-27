@@ -20,7 +20,7 @@ def prepare(folder):
     c.db.close()
 
 
-with patch("radar.sentinel34.start"):
+with patch("radar.workers.monitor_worker.start"):
     run(
         "collector41",
         r"""

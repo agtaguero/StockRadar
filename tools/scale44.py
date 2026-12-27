@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import quality44
-from radar import sentinel34 as monitor
 from radar.base import channels as channels34
 from radar.base import monitor_state
 from radar.core import Core
+from radar.workers import monitor_worker as monitor
+from radar.workers import reliability as quality44
 from tests.unit.test_focus34 import quote
 
 
