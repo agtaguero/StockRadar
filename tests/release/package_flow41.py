@@ -1,7 +1,7 @@
 """Exercise a *trusted* DEB in a disposable profile. Default run is entirely offline.
 
 The test adds click instrumentation only to a temporary copy of the UI.
---close YYYY-MM-DD opts in to a manual public quote refresh during a market closure.
+--close YYYY-MM-DD checks public quotes at startup or after a manual refresh during a closure.
 """
 
 import argparse
@@ -84,9 +84,16 @@ DEMO = r"""
 LIVE = r"""
    check(RadarUI.live() && state().phase==='上次收盘' && state().calendar.previousVerified
       && state().calendar.previous==='@CLOSE@','requires verified previous close');
-   await click('main [data-a=refresh]');
+   // On trading mornings the initial refresh can remove the empty-state button.
+   // Quote cards arrive before historical bars. Wait for the entire refresh.
+   const waitForBars=async()=>{
+     for(let i=0;i<400;i++){if(!state().jobs.length)return;await wait(250)}
+     throw Error('history still running: '+state().jobs.join(','));
+   };
+   await waitForBars();
+   if(state().quotes.length<22)await click('#tools [data-a=refresh]');
    await until(()=>state().quotes.length>=22,'quotes');
-   await until(()=>!state().jobs.length,'finalization');
+   await waitForBars();
    await until(()=>el('main [data-code]'),'home page');
    check(!el('main [data-a=lastCloseHelp41]'),'no quotes');
 """
