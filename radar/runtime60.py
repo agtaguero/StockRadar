@@ -8,6 +8,7 @@ from . import (
     agent662,
     closeplan50,
     cloud50,
+    cloud_jobs,
     cockpit35,
     collector41,
     contest56,
@@ -90,7 +91,7 @@ TITLES = {
     "learn47": ("本机模型训练", "quant47"),
     "quotes47": ("本机模拟报价", "quant47"),
     "demo47": ("离线模拟", "quant47"),
-    **{k: ("云端模拟 · " + v, "cloud50") for k, v in cloud50.TITLES.items()},
+    **{k: ("云端模拟 · " + v, "cloud50") for k, v in cloud_jobs.TITLES.items()},
 }
 RESEARCH = {
     "coverage": ("历史数据体检", "coverage52"),

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import audit50, cloud50, decision_protocol, market50, pilot50
+from radar import audit50, cloud_policy, decision_protocol, market50, pilot50
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, SYMBOLS, at, frame, quote
@@ -178,7 +178,7 @@ class Universe(unittest.TestCase):
 
     def test_shortfall_discloses_breaks_and_cutoff(self):
         for hms, text in [("11:42:03", "13:00"), ("14:10:03", "14:10:03"), ("15:03:00", "只跟踪估值")]:
-            self.assertIn(text, cloud50._next_check(stamp(at(hms=hms))))
+            self.assertIn(text, cloud_policy.next_check(stamp(at(hms=hms))))
 
     def test_no_repeat_if_model_declines(self):
         self.empty = True
@@ -212,5 +212,5 @@ class Universe(unittest.TestCase):
         self.assertFalse(s["rescan"])
         self.assertEqual(sum("emptyReview" in x for x in self.b.requests), 1)
         self.assertIn("无法执行", s["message"])
-        self.assertTrue(cloud50._room_for_scan(s, self.now, 2))
-        self.assertFalse(cloud50._room_for_scan(s, at(hms="14:54:00"), 2))
+        self.assertTrue(cloud_policy.room_for_scan(s, self.now, 2))
+        self.assertFalse(cloud_policy.room_for_scan(s, at(hms="14:54:00"), 2))

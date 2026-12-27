@@ -3,7 +3,7 @@
 import unittest
 from datetime import timedelta
 
-from radar import audit50, cloud50, session47
+from radar import audit50, cloud_jobs, session47
 from radar.market50 import INDEX
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, LAST, at, quote
@@ -92,11 +92,11 @@ class Resuming(unittest.TestCase):
         self.assertTrue(self.state()["pending"])
         self.now += timedelta(seconds=8)
         self.d.poll(self.now)
-        old = self.b.jobs[cloud50.TICK]
+        old = self.b.jobs[cloud_jobs.TICK]
         self.now = at(hms="15:11:00")
         self.turn(0)
         self.assertTrue(old.is_set())
-        self.d.receive(cloud50.TICK, "done", [quote(at(hms="09:38:00"), LAST)], old)
+        self.d.receive(cloud_jobs.TICK, "done", [quote(at(hms="09:38:00"), LAST)], old)
         self.turn(5)
         s = self.state()
         self.assertEqual(s["daily"][0]["rejected"], 1)
@@ -205,7 +205,7 @@ class Resuming(unittest.TestCase):
         self.start(dict(config=dict(requests=10)))
         self.b.drain()
         s = self.state()
-        self.d._scan_shortfall(s, self.now, 10)
+        cloud_jobs.scan_shortfall(self.d, s, self.now, 10)
         self.assertEqual(self.state()["status"], "paused")
         self.assertIn("整日上限", self.state()["message"])
         self.assertFalse(self.d.auth)

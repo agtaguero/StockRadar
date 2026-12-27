@@ -10,7 +10,7 @@ from unittest.mock import patch
 from radar import (
     assistant29,
     audit50,
-    cloud50,
+    cloud_policy,
     decision_protocol,
     impact50,
     paper50,
@@ -165,10 +165,10 @@ class HoldingStill(unittest.TestCase):
         )
         self.db.execute("CREATE TABLE watch (code,group_name)")
         with (
-            patch.object(cloud50.quality30, "trading_halts", return_value={}),
-            patch.object(cloud50.dossier50, "price_conflict", return_value=False),
+            patch.object(cloud_policy.quality30, "trading_halts", return_value={}),
+            patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
         ):
-            accepted, conflicts = cloud50._account(core, s, [mark], at_close)
+            accepted, conflicts = cloud_policy.account_quotes(core, s, [mark], at_close)
         self.assertIn(FIRST, accepted)
         self.assertIn((FIRST, sale["sample"]), conflicts)
         paper50.roll(s, at_close, confirmed=True)

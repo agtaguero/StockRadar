@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication
 from radar import (
     audit50,
     cloud50,
+    cloud_jobs,
     core,
     desktop_window,
     feeds,
@@ -144,13 +145,13 @@ def run(home):
         d = start(w)
         ctrl = w.continuity
         book = audit50.read(d.db)
-        assert not d._limited(book, CLOCK)
+        assert not cloud_jobs.limited(d, book, CLOCK)
         assert not w.close()
         original = ctrl.prompt
         assert not w.close() and ctrl.prompt is original
-        assert d._limited(book, CLOCK)
+        assert cloud_jobs.limited(d, book, CLOCK)
         choose(w, "返回应用")
-        assert d.auth and not d._limited(book, CLOCK) and w.isVisible()
+        assert d.auth and not cloud_jobs.limited(d, book, CLOCK) and w.isVisible()
         assert not w.close()
         choose(w, "最小化继续")
         assert w.isMinimized() and d.auth and w.bridge.timer.isActive()
@@ -213,10 +214,10 @@ def run(home):
         d = start(w, id=1)
         book = audit50.read(d.db)
         assert paper50.roll(book, at(hms="15:10:00"))
-        d._commit(book)
+        d.commit(book)
         assert w.tray.messages[-1][1] == tray50._NOTICES["close"]
         assert paper50.roll(book, at("2026-12-18", "15:10:00"))
-        d._commit(book)
+        d.commit(book)
         assert not d.auth and not ctrl.action.isVisible()
         assert w.tray.messages[-1][1] == tray50._NOTICES["finish"]
         assert all(SECRET not in str(row) and "100000" not in str(row) for row in w.tray.messages)

@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from radar import (
     agent662,
-    cloud50,
+    cloud_jobs,
     formula26,
     model29,
     protocol662,
@@ -504,10 +504,10 @@ class Research(DeskCase):
 
     def test_paper_scan_and_rate_limit_waits_are_interruptible(self):
         self.connect()
-        self.b.jobs[cloud50.MARKET] = threading.Event()
+        self.b.jobs[cloud_jobs.MARKET] = threading.Event()
         action = self.begin()
         self.assertTrue(self.agent.priority.is_set())
-        self.b.jobs.pop(cloud50.MARKET)
+        self.b.jobs.pop(cloud_jobs.MARKET)
         self.agent.poll()
         self.assertFalse(self.agent.priority.is_set())
         self.desk._limits.wait = Mock(return_value=30)

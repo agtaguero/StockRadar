@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from radar import (
     audit50,
-    cloud50,
+    cloud_jobs,
     decision_protocol,
     feeds,
     flow50,
@@ -375,16 +375,16 @@ class Pilot(unittest.TestCase):
             self.d.auth.limits.starts.clear()
             self.d.poll(self.now)
             for job in list(self.b.jobs):
-                if job != cloud50.MONEY:
+                if job != cloud_jobs.MONEY:
                     self.b.finish(job)
-        self.assertIn(cloud50.MONEY, self.b.jobs)
+        self.assertIn(cloud_jobs.MONEY, self.b.jobs)
         self.assertNotIn("liveFlowAt", self.actions[0]["rows"][0])
         s = audit50.read(self.db, active=True)
         self.assertEqual(len(s["book"]["trades"]), 1)
         details = audit50.detail(self.db, dict(id=s["id"], number=10))
         self.assertIn("仍在查询", details["item"]["liveFlowHint"])
-        token = self.b.jobs[cloud50.MONEY]
+        token = self.b.jobs[cloud_jobs.MONEY]
         self.control("pause")
         self.assertTrue(token.is_set())
-        self.d.receive(cloud50.MONEY, "done", ({}, False), token)
+        self.d.receive(cloud_jobs.MONEY, "done", ({}, False), token)
         self.assertFalse(self.d.flows.rows)

@@ -6,7 +6,7 @@ import threading
 import time
 
 from . import (
-    cloud50,
+    cloud_jobs,
     formula26,
     model29,
     protocol662,
@@ -25,7 +25,7 @@ ACTIVE = ("running", "paused", "stopping")
 EXPIRED = "研究预览已失效，请核对资料和模型后重新确认"
 STOPPED = "研究已停止，未发起后续请求"
 FAILED = "研究未能完成，请核对本机资料及模型连接后重试"
-TRADING = {cloud50.MARKET, cloud50.LIST, cloud50.INPUTS, cloud50.CALL}
+TRADING = {cloud_jobs.MARKET, cloud_jobs.LIST, cloud_jobs.INPUTS, cloud_jobs.CALL}
 
 
 class Control:

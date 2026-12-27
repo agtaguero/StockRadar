@@ -84,7 +84,7 @@ class Controls:
                 )
             except Exception:
                 # Disarm first even if the on-disk record can't be read or the wall clock changed.
-                self.desk._failure()
+                self.desk.fail_closed()
                 self.win.restore()
 
     def request_exit(self):

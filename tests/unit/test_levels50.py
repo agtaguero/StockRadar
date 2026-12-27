@@ -4,7 +4,16 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from radar import audit50, cloud50, decision_protocol, levels50, paper50, pilot50, report50
+from radar import (
+    audit50,
+    cloud_jobs,
+    cloud_policy,
+    decision_protocol,
+    levels50,
+    paper50,
+    pilot50,
+    report50,
+)
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, packet, quote
@@ -201,7 +210,7 @@ class Trigger(unittest.TestCase):
         self.assertIn("watchLevels", s)
         self.assertNotIn("priceTrigger", self.actions[0])
         self.assertNotIn("priceReview", self.b.requests[0])
-        self.assertIn("观察价位", cloud50._caption(s, self.now))
+        self.assertIn("观察价位", cloud_policy.caption(s, self.now))
         self.assertEqual(s["today"]["calls"], 10)
         self.price = 10.30
         self.turn(80)
@@ -297,8 +306,8 @@ class Trigger(unittest.TestCase):
         self.now += timedelta(seconds=5)
         self.d.auth.limits.starts.clear()
         self.d.poll(self.now)
-        self.b.finish(cloud50.TICK)
-        self.assertIn(cloud50.CALL, self.b.jobs)
+        self.b.finish(cloud_jobs.TICK)
+        self.assertIn(cloud_jobs.CALL, self.b.jobs)
         self.a.db.save_quotes([quote(first, LAST, 10.30)])
         self.a.db.save_quotes([quote(first, LAST, 10.31)])
         self.b.drain()

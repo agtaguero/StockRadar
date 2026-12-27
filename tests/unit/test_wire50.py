@@ -8,7 +8,16 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import cloud50, feeds, market50, paper50, quote_decoders, quote_fields, scout50, timing
+from radar import (
+    cloud_policy,
+    feeds,
+    market50,
+    paper50,
+    quote_decoders,
+    quote_fields,
+    scout50,
+    timing,
+)
 from tests.support.opening_samples461 import at, wire
 from tests.unit.test_cloud50 import FIRST, accept
 
@@ -230,11 +239,11 @@ class PriceIntegrity(unittest.TestCase):
                 patch.object(feeds, "providers", return_value=[0]),
                 patch.object(feeds, "get_text", return_value=body),
                 patch.object(feeds, "now", return_value=NOW),
-                patch.object(cloud50.quality30, "trading_halts", return_value={}),
-                patch.object(cloud50.dossier50, "price_conflict", return_value=False),
+                patch.object(cloud_policy.quality30, "trading_halts", return_value={}),
+                patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
             ):
                 ticks = scout50.quotes([FIRST], Event(), None)
-                accepted, conflicts = cloud50._account(core, s, ticks, NOW)
+                accepted, conflicts = cloud_policy.account_quotes(core, s, ticks, NOW)
             self.assertEqual(FIRST in accepted, clean in body)
             self.assertEqual((FIRST, STAMP) in conflicts, disputed in body)
             self.assertFalse(s["pending"])

@@ -14,6 +14,8 @@ from unittest.mock import patch
 from radar import (
     audit50,
     cloud50,
+    cloud_jobs,
+    cloud_results,
     core,
     decision_protocol,
     feeds,
@@ -1045,11 +1047,11 @@ class Integration(unittest.TestCase):
         self.turn()
         self.now += timedelta(seconds=15)
         self.d.poll(self.now)
-        token = self.b.jobs[cloud50.CALL]
+        token = self.b.jobs[cloud_jobs.CALL]
         self.control("pause")
         self.assertTrue(token.is_set())
         self.assertFalse(self.b.jobs)
-        self.d.receive(cloud50.CALL, "done", (111, {}, ""), token)
+        self.d.receive(cloud_jobs.CALL, "done", (111, {}, ""), token)
         self.assertEqual(self.d.page()["session"]["today"]["decisions"], 0)
         self.d.models.request("saveModel29", dict(self.profile, model="different"))
         with self.assertRaises(ValueError):
@@ -1382,7 +1384,7 @@ class Integration(unittest.TestCase):
             self.d.poll(self.now)
 
             def deciding():
-                job = self.d.tasks.get(cloud50.CALL)
+                job = self.d.tasks.get(cloud_jobs.CALL)
                 return job and job[3]["stage"] == "decide"
 
             for name in list(self.b.jobs):
@@ -1399,8 +1401,8 @@ class Integration(unittest.TestCase):
         self.now = at(hms=when)
         if polled:
             self.d.poll(self.now)
-        self.assertIn(cloud50.CALL, self.b.jobs)
-        self.b.finish(cloud50.CALL)
+        self.assertIn(cloud_jobs.CALL, self.b.jobs)
+        self.b.finish(cloud_jobs.CALL)
         s = audit50.read(self.db)
         self.assertEqual(s["today"]["calls"], 10)
         self.assertEqual(s["today"]["reports"], 10)
@@ -1459,7 +1461,7 @@ class Integration(unittest.TestCase):
         self.a.db.save_quotes([quote(earlier, LAST, 10)])
         self.a.db.save_quotes([quote(earlier, LAST, 10.1)])
         self.now += timedelta(seconds=10)
-        self.d._mark(s, self.now, [], dict(decision=False))
+        cloud_results.mark(self.d, s, self.now, [], dict(decision=False))
         s = audit50.read(self.db, active=True)
         self.assertEqual(s["today"]["rejected"], 1)
         self.assertFalse(s["pending"])
@@ -1476,16 +1478,16 @@ class Integration(unittest.TestCase):
         self.b.drain()
         s = audit50.read(self.db, active=True)
         s["candidates"] = [dict(code=LAST)]
-        self.d._enrich_early(s, self.now)
+        cloud_jobs.enrich_early(self.d, s, self.now)
         self.assertIn(LAST, self.d.attempted)
-        old = self.b.jobs[cloud50.SERIES]
+        old = self.b.jobs[cloud_jobs.SERIES]
         self.now = at(hms="11:31:00")
-        self.d._advance(s, self.now)
+        cloud_jobs.advance(self.d, s, self.now)
         self.assertTrue(old.is_set())
         self.assertNotIn(LAST, self.d.attempted)
         self.now = at(hms="13:10:00")
-        self.d._enrich_early(s, self.now)
-        self.assertIsNot(old, self.b.jobs[cloud50.SERIES])
+        cloud_jobs.enrich_early(self.d, s, self.now)
+        self.assertIsNot(old, self.b.jobs[cloud_jobs.SERIES])
 
     def test_compare_and_swap_rolls_back_account_and_audit_together(self):
         self.start()
