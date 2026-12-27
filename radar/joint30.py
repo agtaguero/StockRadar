@@ -6,7 +6,8 @@ from copy import deepcopy
 from datetime import date
 from itertools import islice
 
-from . import execution16, formula26, lab16, rules21, signals16, sim30, trading
+from . import execution16, formula26, lab16, rules21, sim30, trading
+from .bar_inputs import calendar
 from .job_policy import BLOCKING
 from .statements28 import STOCK
 from .timing import now
@@ -114,7 +115,7 @@ def parameters(core, x, first, last):
         raise ValueError(f"回测起止日须在 {first} 至 {last} 内，结束日晚于开始日")
     if not trading.is_session(start) or not trading.is_session(end):
         raise ValueError("请用交易日作为起止日期")
-    _, days = signals16._calendar(str(start), str(end))
+    _, days = calendar(str(start), str(end))
     return dict(
         version="sr-3.0",
         mode=core.mode,

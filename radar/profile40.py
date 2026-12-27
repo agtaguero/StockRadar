@@ -4,7 +4,8 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import fmean
 
-from . import account37, demo, execution16, facts41, ledger37, portfolio16, sectors, signals16, trading
+from . import account37, demo, execution16, facts41, ledger37, portfolio16, sectors, trading
+from .bar_inputs import signal_bar
 
 OPERATIONS = {"profile40"}
 LABELS = {
@@ -344,7 +345,7 @@ def series(db, mode, code, start, end):
         "SELECT date,close,data FROM bars WHERE code=? AND finalized=1 AND date BETWEEN ? AND ?",
         (code, start, end),
     ):
-        if b := signals16._bar(code, day, price, raw):
+        if b := signal_bar(code, day, price, raw):
             data[day] = b
     return data
 

@@ -8,7 +8,8 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from . import broker37 as fmt
-from . import coverage43, demo, ledger37, risk19, signals16, timing, trading
+from . import coverage43, demo, ledger37, risk19, timing, trading
+from .bar_inputs import signal_bar
 
 OPERATIONS = {
     "account37",
@@ -315,7 +316,7 @@ def prices(db, mode, codes, first, last):
                     "SELECT date,close,data FROM bars WHERE code=? AND finalized=1 AND date BETWEEN ? AND ?",
                     (code, first, last),
                 )
-                if signals16._bar(code, d, close, raw)
+                if signal_bar(code, d, close, raw)
             }
     return out
 

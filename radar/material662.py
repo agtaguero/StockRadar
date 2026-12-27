@@ -17,11 +17,11 @@ from . import (
     press50,
     research50,
     sector50,
-    signals16,
     sources17,
     strategy,
     timing,
 )
+from .bar_inputs import signal_bar
 
 
 def _clock(mode):
@@ -272,7 +272,7 @@ class Materials:
         sources = set()
         for day in sorted(rows):
             row = rows[day]
-            if day in conflicts or not (bar := signals16._bar(code, day, row["close"], json.dumps(row))):
+            if day in conflicts or not (bar := signal_bar(code, day, row["close"], json.dumps(row))):
                 continue
             if bar.get("prev") is not None and not _number(bar["prev"]):
                 continue

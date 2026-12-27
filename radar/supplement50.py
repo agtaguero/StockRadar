@@ -13,6 +13,7 @@ from . import (
     sources17,
     timing,
 )
+from .bar_inputs import valid_bar
 from .feeds import HISTORY_DELAY as DELAY
 from .market50 import check
 from .observations50 import agrees
@@ -23,8 +24,6 @@ CHUNK = 100
 
 
 def _valid(c, b, *, public=True):
-    from .quality import valid_bar
-
     return (
         valid_bar(b, c)
         and b.get("finalized", True) is True

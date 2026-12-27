@@ -7,8 +7,9 @@ from datetime import date
 from itertools import islice
 from pathlib import Path
 
-from . import flowfeeds28, history30, quality30, signals16, statements28, trading
+from . import flowfeeds28, history30, quality30, statements28, trading
 from . import sql41 as sqlite3
+from .bar_inputs import signal_bar
 from .metric_catalog import BACKTEST_METRICS
 
 JOB = "calendar31"
@@ -141,7 +142,7 @@ def _read(db, p, details, check, cancel, progress):
         bars = {}
         for code, day, close, raw, final in rows:
             if day in details:
-                bars[code, day] = 2 if final != 1 else int(not signals16._bar(code, day, close, raw))
+                bars[code, day] = 2 if final != 1 else int(not signal_bar(code, day, close, raw))
         snap = history30.snapshots_db(db, p["mode"], chunk, dates, cancel, window=False, as_of=as_of)
         check()
         if db.execute("PRAGMA data_version").fetchone() != version:

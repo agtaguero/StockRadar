@@ -11,7 +11,6 @@ from . import (
     market50,
     mood,
     observations50,
-    quality,
     replay23,
     research50,
     sources17,
@@ -19,6 +18,7 @@ from . import (
     timing,
     trading,
 )
+from .bar_inputs import valid_bar
 from .market50 import check, stamp, stock
 from .replay23 import NoWindow
 from .transactions import atomic
@@ -97,7 +97,7 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
 
 def _verified_bar(c, bar):
     return (
-        quality.valid_bar(bar, c)
+        valid_bar(bar, c)
         and not bar.get("adjusted")
         and bar.get("finalized", True) is True
         and all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))

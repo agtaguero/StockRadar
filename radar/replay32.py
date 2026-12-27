@@ -6,7 +6,8 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date
 
-from . import joint30, lab16, signals16, sql41, timing, trading
+from . import joint30, lab16, sql41, timing, trading
+from .bar_inputs import calendar
 from .job_policy import BLOCKING
 from .statements28 import STOCK
 
@@ -179,7 +180,7 @@ def archive(params, result, cancel=None):
     """Worker-side compression. One byte per stock-day indexes all report filters."""
     try:
         summary, run = result["summary"], result["run"]
-        _, dates = signals16._calendar(params["start"], params["end"])
+        _, dates = calendar(params["start"], params["end"])
         if (
             params != result["params"]
             or len(dates) != params["dayCount"]

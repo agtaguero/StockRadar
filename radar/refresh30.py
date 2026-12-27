@@ -12,13 +12,13 @@ from . import (
     finance28,
     flowfeeds28,
     funds28,
-    quality,
     quality30,
     schedule31,
     statements28,
     timing,
 )
 from . import sql41 as sqlite3
+from .bar_inputs import close_day, valid_bar
 from .job_policy import BLOCKING
 from .quote_fields import tick_bar
 
@@ -285,11 +285,11 @@ def _bars(core, code, rows, target, clock):
         q = {}
     suspended = ""
     if q.get("suspended") or q.get("volume") == 0:
-        suspended = str(quality.close_day(q, clock) or "")
+        suspended = str(close_day(q, clock) or "")
     candidates = [
         b
         for b in rows
-        if quality.valid_bar(b, code)
+        if valid_bar(b, code)
         and not b.get("adjusted")
         and b.get("finalized", True)
         and b["date"] <= target
@@ -300,7 +300,7 @@ def _bars(core, code, rows, target, clock):
     # supplies turnover too, even when the daily endpoint omits that field.
     if not q.get("suspended") and timing.confirmed(q, clock, today=False) and q["time"][:10] == target:
         bar = tick_bar(q)
-        if quality.valid_bar(bar, code):
+        if valid_bar(bar, code):
             clean[target] = dict(bar, finalized=True, source=q.get("source", "收盘报价"))
     if not clean:
         return "", "", 0

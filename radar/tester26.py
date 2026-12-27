@@ -5,7 +5,8 @@ import zlib
 from copy import deepcopy
 from datetime import date
 
-from . import execution16, formula26, lab16, rules21, signals16, sim26, trading
+from . import execution16, formula26, lab16, rules21, sim26, trading
+from .bar_inputs import calendar
 from .job_policy import BLOCKING
 from .timing import now
 
@@ -85,7 +86,7 @@ def prepare(core, x):
         raise ValueError(f"回测起止日须在 {first} 至 {last} 内，结束日晚于开始日")
     if not trading.is_session(start) or not trading.is_session(end):
         raise ValueError("请选择交易日作为回测起止日期")
-    _, days = signals16._calendar(str(start), str(end))
+    _, days = calendar(str(start), str(end))
     split = len(days) * train // 100 if grid else 0
     if grid and min(split, len(days) - split) < 2:
         raise ValueError("训练与验证各至少需要两个交易日，请扩大区间或调整比例")

@@ -8,7 +8,8 @@ import math
 from array import array
 from collections import Counter
 
-from . import market50, mood, quality, rights42
+from . import market50, mood, rights42
+from .bar_inputs import valid_bar
 
 # The base sample predates every reconstructed signal allowed to use this
 # estimate. Only these aggregate statistics ship. See docs/checks-6.6.md.
@@ -101,7 +102,7 @@ class Tape:
 
     def put(self, i, row, name=""):
         if (
-            not quality.valid_bar(row, self.code)
+            not valid_bar(row, self.code)
             or self.days[i] != row["date"]
             or row.get("finalized", True) is not True
             or row.get("adjusted")

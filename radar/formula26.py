@@ -14,6 +14,7 @@ from weakref import ref
 from . import indicators26 as indicators
 from . import mood, rules21, signals16, trading
 from . import sql41 as sqlite3
+from .bar_inputs import valid_bar
 
 OPERATIONS = {"formula26", "saveFormula26", "deleteFormula26", "screen26"}
 METRICS = indicators.METRICS
@@ -405,8 +406,6 @@ class Series:
 
 def prepare_series(bars, day=None):
     """只采纳升序且已收盘的有效日线。缺口、无效行和昨收矛盾均断开递推。"""
-    from .quality import valid_bar
-
     limit = rules21._cutoff("live")
     if day is not None:
         if not rules21._session(day) or day > limit:

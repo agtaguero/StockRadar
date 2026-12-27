@@ -20,7 +20,6 @@ from . import (
     mood,
     notice50,
     press50,
-    quality,
     quality30,
     research50,
     sources17,
@@ -29,6 +28,7 @@ from . import (
     timing,
     volume50,
 )
+from .bar_inputs import valid_bar
 from .market50 import check, stamp
 
 SECTIONS = {
@@ -281,7 +281,7 @@ def _bars(core, c, rows, counts):
         not isinstance(rows, list)
         or len(rows) > 320
         or any(
-            not quality.valid_bar(b, c) or b.get("source") not in sources17.NAMES or b.get("adjusted")
+            not valid_bar(b, c) or b.get("source") not in sources17.NAMES or b.get("adjusted")
             for b in rows
         )
         or any(a["date"] >= b["date"] for a, b in zip(rows, rows[1:]))

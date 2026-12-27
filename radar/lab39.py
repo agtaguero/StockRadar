@@ -22,6 +22,7 @@ from . import (
 )
 from . import execution16 as market
 from . import sql41 as sqlite3
+from .bar_inputs import signal_bar
 
 JOB = "run39"
 OPERATIONS = {JOB, "lab39", "inspect39", "stop39", "report39", "applyMinutes39"}
@@ -234,13 +235,11 @@ def load(db, p, t):
                 inputs[day] = rows
             if rows[-1]["time"][11:16] == "15:00":
                 marks[day] = rows[-1]["close"]
-        from . import signals16
-
         for day, price, raw in db.execute(
             "SELECT date,close,data FROM bars WHERE code=? AND finalized=1 AND date>=? AND date<?",
             (code, before, p["end"]),
         ):
-            if signals16._bar(code, day, price, raw):
+            if signal_bar(code, day, price, raw):
                 # Conflicting prices cannot be silently used to decide a limit.
                 marks[day] = price if marks.get(day, price) == price else None
     if not any(inputs.values()):

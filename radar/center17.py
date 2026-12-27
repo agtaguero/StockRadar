@@ -4,8 +4,9 @@ import json
 from contextlib import closing
 from datetime import date
 
-from . import feeds, maintenance, quality, timing, trading, volume50
+from . import feeds, maintenance, timing, trading, volume50
 from . import sql41 as sqlite3
+from .bar_inputs import valid_bar
 from .quote_fields import tick_bar
 from .symbols import STOCK
 
@@ -130,11 +131,11 @@ def download(codes, excluded, scope, limit, info, clock, token, post):
                 clean = {
                     b["date"]: b
                     for b in timing.finalize_series(rows, q, check_at)
-                    if b["finalized"] and b["date"] <= day and quality.valid_bar(b, c)
+                    if b["finalized"] and b["date"] <= day and valid_bar(b, c)
                 }
                 if timing.confirmed(q, check_at, today=False) and q["time"][:10] == day:
                     bar = tick_bar(q)
-                    if quality.valid_bar(bar, c):
+                    if valid_bar(bar, c):
                         clean[day] = dict(bar, finalized=True, source=q.get("source") or "收盘报价")
                 if clean:
                     post("store", (c, q, [clean[d] for d in sorted(clean)[-limit:]]))

@@ -13,6 +13,7 @@ from weakref import ref
 
 from . import demo, mood, signals16, strategy, timing, trading
 from . import sql41 as sqlite3
+from .bar_inputs import valid_bar
 
 OPERATIONS = {"rules21", "saveRule21", "deleteRule21", "screen21"}
 _COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt, "=": operator.eq}
@@ -262,8 +263,6 @@ def _window(rows, dates):
 
 def evaluate(rule, bars, day=None):
     """按指定收盘日计算单股；未指定日期时使用该股最近已确认交易日。"""
-    from .quality import valid_bar
-
     rule = normalize(rule)
     limit = _cutoff("live")
     if day is not None and (not _session(day) or day > limit):

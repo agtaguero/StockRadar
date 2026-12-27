@@ -5,7 +5,8 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import adjust17, center17, demo, feeds, metric18, minute18, quality, sources17, timing, trading
+from . import adjust17, center17, demo, feeds, metric18, minute18, sources17, timing, trading
+from .bar_inputs import valid_bar
 from .quote_fields import tick_bar
 from .symbols import STOCK
 from .trading_events import STATES
@@ -284,11 +285,11 @@ def verified_history(code, missing, q, clock, token=None):
     if not isinstance(data, list):
         raise ValueError("历史数据格式异常")
     usable = [
-        b for b in data if quality.valid_bar(b, code) and b["date"] in wanted and not b.get("adjusted")
+        b for b in data if valid_bar(b, code) and b["date"] in wanted and not b.get("adjusted")
     ]
     clean = {r["date"]: r for r in timing.finalize_series(usable, q, clock) if r["finalized"]}
     if timing.confirmed(q, clock, today=False) and q.get("code") == code and q["time"][:10] in wanted:
         bar = tick_bar(q)
-        if quality.valid_bar(bar, code):
+        if valid_bar(bar, code):
             clean[bar["date"]] = dict(bar, finalized=True, source=q.get("source") or "收盘报价")
     return [clean[d] for d in sorted(clean)]
