@@ -2,11 +2,11 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
-## 7.0.1 · 2026-12-28
+## 开发中 · 7.0.1
 
-[下载 7.0.1](https://github.com/agtaguero/StockRadar/releases/tag/v7.0.1) · [工程整理和资料库升级](docs/plan-7.0.md) · [分阶段验收](docs/checks-7.0.md) · [升级与回退](docs/UPGRADING.md)
+[工程整理和资料库升级](docs/plan-7.0.md) · [分阶段验收](docs/checks-7.0.md) · [升级与回退](docs/UPGRADING.md)
 
-本次正式发布为 7.0.1。7.0.0 在 Windows 试装阶段发现测试仍引用旧入口，保留为[候选源码](https://github.com/agtaguero/StockRadar/tree/v7.0.0)。修订后按实际加载的模块核对安装来源，盘前验收也能区分自动获取与手动刷新。
+7.0.1 正在验收。7.0.0 在 Windows 试装阶段发现测试仍引用旧入口，保留为[候选源码](https://github.com/agtaguero/StockRadar/tree/v7.0.0)。修订后按实际加载的模块核对安装来源，盘前验收也能区分自动获取与手动刷新。
 
 - 首次打开已有记录的旧示例库或联网库时，先核对升级前的安全副本，再提交资料格式 2。加密库的副本仍加密。升级前请先退出后台任务，另存包含隐藏文件的完整资料目录。回退需使用升级前的副本。
 - 修复快速切换股票后，上一只股票的搜索或刷新结果覆盖当前页面的问题。切走页面、最小化或收起到托盘时，暂停无用的界面查询。用户启用的独立监测和积累任务照常运行。

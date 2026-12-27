@@ -6,7 +6,7 @@
 
 | 定稿日期 | 版本 | 方案 | 进度与验收 |
 | --- | --- | --- | --- |
-| 2026-12-28 | V7.0.1 | [工程整理、资料库升级和双端验证](plan-7.0.md) | [正式发布](https://github.com/agtaguero/StockRadar/releases/tag/v7.0.1) · [验收记录](checks-7.0.md) · [交付清单](TODO.md) |
+| 2026-12-28 | V7.0.1 | [工程整理、资料库升级和双端验证](plan-7.0.md) | 待验收 · [验收记录](checks-7.0.md) · [交付清单](TODO.md) |
 | 2026-12-27 | V6.6.2 | [ChatGPT 订阅与自主研究](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md) | [正式发布](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [验收](checks-6.6.2.md) · [交付清单](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/TODO.md) |
 
 [7.0.0 候选源码](https://github.com/agtaguero/StockRadar/tree/v7.0.0)保留供追溯。Windows 试装中发现加密窗口测试仍引用旧入口，该候选未作为正式版公开。7.0.1 沿用同一份[实施方案](plan-7.0.md)。
