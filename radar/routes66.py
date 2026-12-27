@@ -4,11 +4,12 @@ from operator import attrgetter
 from types import MappingProxyType
 
 
-def build(*groups):
+def owners(*groups):
+    """Index fixed names once, independent of the currently open profile."""
     actions = {}
     for names, handler in groups:
-        if not callable(handler) or isinstance(names, str):
-            raise TypeError("操作组需提供名称集合和处理函数")
+        if handler is None or isinstance(names, str):
+            raise TypeError("操作组需提供名称集合和归属对象")
         for key in names:
             if not isinstance(key, str) or not key:
                 raise ValueError("操作名称为空")
@@ -16,6 +17,12 @@ def build(*groups):
                 raise ValueError(f"重复登记操作 {key}")
             actions[key] = handler
     return MappingProxyType(actions)
+
+
+def build(*groups):
+    if not all(callable(handler) for _, handler in groups):
+        raise TypeError("操作组需提供处理函数")
+    return owners(*groups)
 
 
 def desk(fixed_path):

@@ -30,6 +30,7 @@ from radar import (
     filepicker66,
     frames50,
     host45,
+    job_results,
     native41,
     notice50,
     opening461,
@@ -59,9 +60,9 @@ from radar import (
     work50,
     workbench15,
 )
-from radar.core import INDICES, STOCK, Core, now, tick_bar
-from radar.services import BLOCKING, EXTRA_JOBS, OPERATIONS, DesktopServices
-from radar.timing import CLOSED, LIVE, CloseSchedule, confirmed, finalize_series, phase
+from radar.core import INDICES, STOCK, Core, now
+from radar.services import BLOCKING, OPERATIONS, DesktopServices
+from radar.timing import CLOSED, LIVE, CloseSchedule, confirmed, phase
 
 ASSETS = Path(__file__).resolve().parent / "ui"
 UNIVERSE = (
@@ -619,147 +620,7 @@ class Bridge(QObject):
 
     @Slot(object)
     def receive(self, packet):
-        name, token, event, arg = packet
-        if token is not self.jobs.get(name):
-            return
-        if isinstance(self.jobs, runtime60.Jobs):
-            self.jobs.received(name, event)
-        core = self.core
-        try:
-            if name == assessment64.JOB:
-                self.audit64.receive(event, arg, token)
-            elif name in service27.JOBS:
-                self.plus.receive(name, event, arg, token)
-                if name == work50.CLOSE and core.mode == "demo" and name not in self.jobs:
-                    self.services.daily(now())
-            elif name == service24.SCREEN:
-                self.workshop.receive_screen(event, arg, token)
-            elif name == service24.JOB:
-                self.workshop.receive(event, arg, token)
-            elif name in service20.JOBS:
-                self.desk20.receive(name, event, arg, token)
-            elif name == service18.JOB:
-                self.minutes.receive(event, arg, token)
-            elif name in service17.JOBS:
-                self.hub.receive(name, event, arg, token)
-                if name == "history17" and event == "done" and not token.is_set():
-                    self.plus.observe(alerts26.codes(core))
-            elif name == service16.JOB:
-                self.services.lab.receive(event, arg, token)
-            elif name in workbench15.JOBS:
-                self.services.multi.receive(name, event, arg)
-            elif name in EXTRA_JOBS:
-                self.services.receive(name, event, arg, token)
-            elif name == "sweep":
-                self.sweep_event(event, arg)
-            elif event == "preview":
-                self.opening.receive(arg, now())
-                if name != "tick":
-                    self.send(state=self.snapshot())
-            elif event in ("market", "quotes"):
-                self.notify(core.accept(arg, evaluate=event == "quotes"))
-                if event == "quotes":
-                    self.check_risk()
-                    self.notify(watch18.observe(core, [q["code"] for q in arg]))
-                if event == "quotes" and name in ("refresh", "scan"):
-                    self.send(state=self.snapshot())
-            elif event == "listing":
-                self.market_list = arg
-                self.list_time = now().isoformat(" ", timespec="seconds")
-            elif event == "bars":
-                code, rows, q, closing = arg
-                t = now()
-                cached = core.q.get(code, {})
-                if (
-                    q.get("time")
-                    and cached.get("time") == q["time"]
-                    and confirmed(cached, t, today=False)
-                ):
-                    q = cached
-                series = finalize_series(rows, q, t)
-                if (
-                    series
-                    and confirmed(q, t, today=False)
-                    and series[-1]["date"] <= q["time"][:10]
-                    and series[-1]["date"]
-                    >= trading.previous_session(datetime.fromisoformat(q["time"]).date()).isoformat()
-                ):
-                    # Post-close tick is authoritative even if the history server still has the partial bar.
-                    bar = dict(tick_bar(q), source=q.get("source") or "收盘报价")
-                    if series[-1]["date"] == bar["date"]:
-                        series[-1] = bar
-                    else:
-                        series.append(bar)
-                core.save_bars(code, series)
-                self.opening.dirty = True
-                if self.bell.active is token and any(
-                    row["date"] == str(trading.previous_session(t.date())) and row["finalized"]
-                    for row in reversed(series)
-                ):
-                    self.bell.received(token, code)
-                if not q:
-                    return
-                self.notify(core.observe(code))
-                self.notify(watch18.observe(core, code))
-                self.plus.observe([code])
-                if (
-                    closing
-                    and series
-                    and confirmed(q, t)
-                    and q["time"][:10] == self.close_schedule.day
-                    and series[-1]["date"] == self.close_schedule.day
-                    and series[-1].get("finalized", True)
-                ):
-                    self.close_schedule.received(code)
-            elif event == "intra":
-                core.intra[arg[0]] = arg[1]
-            elif event == "partial":
-                self.send(state=self.snapshot())
-            elif event == "warning":
-                self.services.record_error(arg)
-                self.send(message=arg)
-            elif event == "progress":
-                self.send(progress=arg)
-            else:
-                del self.jobs[name]
-                opening_job = self.bell.active is token
-                self.bell.finish(token, now())
-                if opening_job and core.config["auto"] and self.bell.next_at:
-                    arg += f" · {self.bell.next_at:%H:%M:%S} 补查 {len(self.bell.pending)} 项"
-                if name == "refresh" and self.close_schedule.day == str(now().date()):
-                    self.close_schedule.finish(now())
-                if event == "error":
-                    self.services.record_error(arg)
-                    core.status = f"更新失败 · {arg}，可用时保留缓存"
-                    self.send(state=self.snapshot(), message=core.status, progress="")
-                elif name == "detail":
-                    self.send(state=self.snapshot(), detail=arg, progress="")
-                else:
-                    core.status = arg
-                    if "缺失" in arg:
-                        if self.services.record_error(arg):
-                            self.send(message=arg)
-                    record = name == "scan" or (
-                        name == "refresh"
-                        and self.close_schedule.complete
-                        and not core.config["autoSweep"]
-                    )
-                    self.send(state=self.snapshot(record=record), progress="")
-        except Exception as exc:
-            traceback.print_exc()
-            token.set()
-            self.bell.finish(token, now())
-            self.jobs.pop(name, None)
-            if name == "sweep":
-                core.scan_busy = False
-                self.scan.update(status="error", stage="结果待核对", message=f"写入或归档失败 · {exc}")
-                self.send(scan=self.scan)
-            if name == "panorama":
-                self.jobs.pop("panoramaWide", None)
-            self.services.record_error(exc)
-            if name == "refresh":
-                self.close_schedule.finish(now())
-            self.send(message=f"更新失败 · {exc}", jobs=list(self.jobs), progress="")
+        job_results.receive(self, packet, now)
 
     @Slot()
     def activity41(self):

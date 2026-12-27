@@ -1,4 +1,4 @@
-"""Dispatch V2.5–3.2 work on the Qt owner thread and its existing worker hub."""
+"""Resolve each operation and worker result against the active desktop services."""
 
 import os
 import tempfile
@@ -27,6 +27,7 @@ from . import (
     formula26,
     forward36,
     funds28,
+    history30,
     joint30,
     lab39,
     language29,
@@ -40,9 +41,12 @@ from . import (
     replay32,
     research52,
     rights33,
+    routes66,
+    schedule31,
     strategy54,
     study59,
     tester26,
+    updates63,
     work50,
 )
 from .services import BLOCKING
@@ -80,20 +84,19 @@ DESKS = (
     tester26,
 )
 SCREEN = "screen26"
-OPERATIONS = (
-    formula26.OPERATIONS
-    | strategy54.OPERATIONS
-    | alerts26.OPERATIONS
-    | pool32.OPERATIONS
-    | bars32.OPERATIONS
-    | rights33.OPERATIONS
-    | manual41.OPERATIONS
-    | profile40.OPERATIONS
-    | cockpit35.OPERATIONS
-    | {"stopScreen26", "history30", "saveUpdates63"}
-    | set.union(*(m.OPERATIONS for m in DESKS))
+# Desk factories and stateless modules share a single checked namespace.
+# Store modules instead of bound methods so switching libraries cannot retain an old desk.
+STATELESS = (
+    strategy54, pool32, cockpit35, profile40, manual41, rights33, bars32, history30, alerts26, formula26,
 )
-JOBS = {SCREEN} | set.union(*(m.JOBS for m in DESKS))
+REQUESTS = routes66.owners(
+    *((module.OPERATIONS, module) for module in (*DESKS, *STATELESS)),
+    ({"saveUpdates63"}, updates63),
+    ({"stopScreen26"}, formula26),
+)
+RESULTS = routes66.owners(*((module.JOBS, module) for module in DESKS), ({SCREEN}, formula26))
+OPERATIONS = frozenset(REQUESTS)
+JOBS = frozenset(RESULTS)
 
 
 def transfer(core, op, x, path):
@@ -195,51 +198,31 @@ class Desk:
         if not isinstance(x, dict):
             raise ValueError("请核对参数")
         if op == "saveUpdates63":
-            from . import schedule31, updates63
-
             updates63.save(self.desks[collector41], x)
             b.send(scheduleChanged31=True, scheduleAlerts31=schedule31.alert_count(c.db))
             return schedule31.snapshot(self.desks[refresh30])
-        if op in strategy54.OPERATIONS:
-            return strategy54.request(c, op, x)
-        if op in pool32.OPERATIONS:
-            return pool32.request(c, op, x)
-        if op in cockpit35.OPERATIONS:
-            return cockpit35.request(c, op, x)
-        if op in profile40.OPERATIONS:
-            return profile40.request(c, op, x)
-        if op in manual41.OPERATIONS:
-            return manual41.request(c, op, x)
-        if op in rights33.OPERATIONS:
-            return rights33.request(c, op, x)
-        if op in bars32.OPERATIONS:
-            return bars32.request(c, op, x)
-        if op == "history30":
-            from . import history30
-
-            return history30.request(c, op, x)
+        owner = REQUESTS.get(op)
+        if owner is None:
+            raise ValueError("不支持的操作")
         if op in {"financeRefresh28", "financeImport28", "refreshFunds28", "importFunds28"} and (
             refresh30.JOB in b.jobs
         ):
             raise ValueError("正在批量更新，请等更新完成或先停止，再单独更新或导入")
-        for m, desk in self.desks.items():
-            if op in m.OPERATIONS:
-                result = desk.request(op, x)
-                if (
-                    m is model29
-                    and x.get("purpose") == "cloud50"
-                    and op in ("saveModel29", "clearModelKey29")
-                ):
-                    self.desks[cloud50].invalidated()
-                return result
-        if op in alerts26.OPERATIONS:
-            return alerts26.request(c, op, x)
+        if owner in self.desks:
+            result = self.desks[owner].request(op, x)
+            if (
+                owner is model29
+                and x.get("purpose") == "cloud50"
+                and op in ("saveModel29", "clearModelKey29")
+            ):
+                self.desks[cloud50].invalidated()
+            return result
         if op == "stopScreen26":
             if SCREEN in b.jobs:
                 b.jobs[SCREEN].set()
             return dict(jobs=list(b.jobs))
         if op != SCREEN:
-            return formula26.request(c, op, x)
+            return owner.request(c, op, x)
         if (BLOCKING | {SCREEN, "backtest16"}).intersection(b.jobs):
             raise ValueError("行情更新或研究计算中，请稍后再试")
         page, task = formula26.prepare(c, x)
@@ -259,14 +242,16 @@ class Desk:
         b = self.b
         if token is not b.jobs.get(name):
             return
-        for m, desk in self.desks.items():
-            if name in m.JOBS:
-                desk.receive(name, event, arg, token)
-                if event in ("done", "error"):
-                    self.desks[model29].access.changed()
-                if name == data25.JOB and event == "done" and not token.is_set():
-                    self.observe(alerts26.codes(b.core))
-                return
+        owner = RESULTS.get(name)
+        if owner is None:
+            return
+        if owner is not formula26:
+            self.desks[owner].receive(name, event, arg, token)
+            if event in ("done", "error"):
+                self.desks[model29].access.changed()
+            if name == data25.JOB and event == "done" and not token.is_set():
+                self.observe(alerts26.codes(b.core))
+            return
         if event == "progress":
             if not token.is_set():
                 b.send(screenProgress26=arg)
