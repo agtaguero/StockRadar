@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from radar.app.services import DesktopServices
 from radar.market import demo
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
@@ -91,10 +92,14 @@ SCRIPT = r"""
     await action('close');
     await nav('tools');
     await click('[data-v=health]');
-    await action('startLogin');
-    check(el('[data-a=startLogin]').getAttribute('data-v')==='off','temporary XDG startup enable');
-    await action('startLogin');
-    check(el('[data-a=startLogin]').getAttribute('data-v')==='on','temporary XDG startup disable');
+    // windows_payload45 isolates registry checks under a temporary key.
+    if(RadarUI.state().platform!=='Windows'){
+      for(const next of ['off','on']){
+        await action('startLogin');
+        await until('[data-a=startLogin][data-v="'+next+'"]');
+        check(el('[data-a=startLogin]').dataset.v===next,'temporary XDG startup '+next);
+      }
+    }
     window.outcome='OK';
   }catch(e){
     window.capture='problem';
@@ -114,6 +119,17 @@ if __name__ == "__main__":
         os.environ["XDG_CONFIG_HOME"] = folder
         app = QApplication([])
         win = Window(folder)
+        login_states = []
+        # Restoring the backup above replaces the instance before the login test.
+        request = DesktopServices.request
+
+        def observe(service, op, data):
+            response = request(service, op, data)
+            if op == "startLogin":
+                entry = Path(folder) / "autostart" / "stockradar.desktop"
+                login_states.append((data["enabled"], entry.is_file(), response["autostart"]))
+            return response
+
         db = win.bridge.core.db.connection
         with db:
             db.execute(
@@ -142,8 +158,11 @@ if __name__ == "__main__":
 
         start_when_ready(page, SCRIPT, poll)
         QTimer.singleShot(52000, win.quit)
-        app.exec()
+        with patch.object(DesktopServices, "request", observe):
+            app.exec()
         print(result)
         assert result == ["OK"]
+        if os.name != "nt":
+            assert login_states == [(True, True, True), (False, False, False)], login_states
         feed.assert_not_called()
         sector_feed.assert_not_called()
