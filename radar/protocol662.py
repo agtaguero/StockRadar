@@ -266,6 +266,33 @@ def missing_targets(codes, summary, items):
     return [c for c in codes if c not in covered]
 
 
+_GROWTH_WORDS = re.compile(
+    r"(?P<field>营业收入|营收|净利润)\s*同比\s*(?P<direction>增长|增加|上升|下降|减少|下滑)"
+    r"\s*(?P<rate>[0-9]+(?:\.[0-9]+)?)\s*%"
+)
+
+
+def _check_growth(text, rows):
+    """Normalize only for numeric comparison. Preserve the quoted sentence for review."""
+
+    def checked(match):
+        fields = ("净利润同比", "净利润增长率") if match["field"] == "净利润" else ("营收同比",)
+        negative = match["direction"] in ("下降", "减少", "下滑")
+        value = ("-" if negative else "") + match["rate"] + "%"
+        # A matching magnitude elsewhere in the table (e.g. gross margin) is
+        # not evidence for this growth rate. Ambiguous comparisons need a ticker.
+        observed = {row[k] for row in rows for k in fields if k in row}
+        if observed != {value} or not re.search("[1-9]", match["rate"]):
+            raise ValueError(BAD_CITATION)
+        return fields[0] + value
+
+    if re.search(r"净利(?:润)?率\s*(?:较|偏|很|过|相对|比.*?更)?[高低]", text) and not any(
+        "净利率" in row or "净利润率" in row for row in rows
+    ):
+        raise ValueError(BAD_CITATION)
+    return _GROWTH_WORDS.sub(checked, unicodedata.normalize("NFKC", text))
+
+
 def findings(args, evidence):
     known = {e["id"]: e for e in evidence}
     result = {}
@@ -314,7 +341,7 @@ def findings(args, evidence):
                 ),
                 ensure_ascii=False,
             )
-            assistant29._safe_numbers(text, source)
+            assistant29._safe_numbers(_check_growth(text, relevant), source)
             lines.append(dict(text=text, evidence=list(used)))
         result[key] = lines
     return result
@@ -380,6 +407,6 @@ def system(allowed, *, structured=False):
             "findings 和 risks 都是对象数组，各一至四项。每项 text 写具体完整的一句话，最多二百字，"
             "evidence 只列已取得的记录 id（如 E1），引用一至四个。findings 解释资料显示了什么，risks 说明具体的风险或缺失。"
             "用简体中文直白解释。数值、单位和股票代码只能原样引用，尽量用定性语言并让读者查看证据。"
-            "正文不要标注证据编号，不得引用问题中的数字。资料不足请明确指出缺口。",
+            "正文不要标注证据编号，不得引用问题中的数字。资料不足请明确指出缺口。净利润同比不等于净利率。",
         ]
     return "\n".join(parts)

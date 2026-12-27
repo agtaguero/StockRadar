@@ -242,6 +242,37 @@ class Protocol(unittest.TestCase):
             protocol662.missing_targets([*SYMBOLS, "600001"], conclusion(), evidence), ["600001"]
         )
 
+    def test_chinese_growth_words_bind_to_the_signed_field_and_stock(self):
+        rows = [
+            {"股票": "002463 沪电股份", "净利润同比": "3.79%", "营收同比": "-3.66%", "毛利率": "3.66%"},
+            {"股票": "600519 贵州茅台", "净利润同比": "-3.66%", "营收同比": "3.66%"},
+        ]
+        record = dict(id="E1", rows=rows, asOf="2025-12-17", gaps=[])
+        isolated = dict(record, rows=[{"股票": "002463 沪电股份", "营收同比": "-3.66%"}])
+        self.assertTrue(protocol662.findings(conclusion("营收同比下降3.66%。"), [isolated]))
+        for text in (
+            "002463 净利润同比增长3.79%，营收同比下降3.66%。",
+            "002463 营业收入同比减少 3.66％。",
+            "600519 营收同比增加3.66%，净利润同比下滑3.66%。",
+            "002463 营收同比为-3.66%。",
+        ):
+            with self.subTest(text=text):
+                result = protocol662.findings(conclusion(text), [record])
+                self.assertEqual(result["findings"][0]["text"], text)
+        for text in (
+            "002463 营收同比增长3.66%",
+            "600519 营收同比下降3.66%",
+            "002463 净利润同比下降3.66%",
+            "002463 营收同比下降3.79%",
+            "002463 营收同比下降3.66元",
+            "002463 营收同比下降3.66个百分点",
+            "002463 营收同比下降3.66%，毛利率为99%",
+            "营收同比下降3.66%",
+            "002463 净利润率较低。",
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                protocol662.findings(conclusion(text), [record])
+
     def test_citations_require_correct_symbol_numbers_units_and_known_id(self):
         evidence = [
             dict(
