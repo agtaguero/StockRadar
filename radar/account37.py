@@ -177,6 +177,30 @@ def _link(item, history):
     )
 
 
+def sample_plan(code, strategy, day):
+    """Strictly an illustrative scenario, only for built-in demo statements."""
+    old = str(trading.previous_session(date.fromisoformat(day)))
+    q = next((b for b in demo.history(code) if b["date"] == old), None)
+    if not q:
+        return None
+    price = q["close"]
+    return dict(
+        lockId="演示-" + day,
+        locked=old + " 18:00:00",
+        code=code,
+        strategy=strategy,
+        entry=price,
+        zoneLow=round(price * 0.99, 2),
+        zoneHigh=round(price * 1.01, 2),
+        stop=round(price * 0.98, 2),
+        target=round(price * 1.03, 2),
+        days=4,
+        confirm="合成样例，仅按价格区间",
+        risks="合成资料，不是个人事前记录",
+        demo=True,
+    )
+
+
 def preview(c, mapping, items, kind):
     db = c.db.connection
     now = clock(c)
@@ -205,8 +229,6 @@ def preview(c, mapping, items, kind):
             known[key] = facts
             plan = _link(row, history)
             if c.mode == "demo" and kind == "演示样例" and row["side"] in ("buy", "sell"):
-                from .profile40 import sample_plan
-
                 if row["side"] == "buy" and row["code"] not in example_plans:
                     example_plans[row["code"]] = sample_plan(row["code"], row["strategy"], row["date"])
                 plan = example_plans.get(row["code"])

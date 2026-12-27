@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import archive, demo, multi15, strategy, trading, watch18
+from . import archive, demo, forward_records, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
 from .preferences import DEFAULTS, POOLS, numeric
 from .quote_cache import QuoteCache
@@ -296,8 +296,6 @@ class Core(QuoteCache):
             ],
         )
         con = self.db.connection
-        from . import forward36
-
         try:
             archive.freeze(
                 con,
@@ -307,7 +305,7 @@ class Core(QuoteCache):
                 self.q,
                 universe=universe,
                 blocked=blocked,
-                on_publish=lambda: forward36.freeze(
+                on_publish=lambda: forward_records.freeze(
                     con,
                     day,
                     "sweep",
@@ -496,10 +494,8 @@ class Core(QuoteCache):
             )
         if record and not progress and not self.scan_busy:
             if self.mode == "live" and t.hour >= 15 and latest == str(t.date()):
-                from . import forward36
-
                 with self.db.connection:
-                    forward36.freeze(
+                    forward_records.freeze(
                         self.db.connection,
                         latest,
                         "daily",

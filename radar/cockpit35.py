@@ -2,16 +2,15 @@
 
 import json
 import re
-from collections import defaultdict
 
 from . import attribution20, focus34, plan19, timing, trading
+from .mood import breadth as market
 from .transactions import atomic
 
 OPERATIONS = {"cockpit35", "pref35", "note35"}
 PINS = ["star", "focus34", "plan19", "review20"]
 QUICK = ["cockpit35", "star", "radar", "account37", "calendar38", "replay32"]
 LAYOUT = dict(finder="k", nav="all", prioritize=False, quick=QUICK)
-STALE = {timing.STALE, timing.UNDATED}
 REVIEW_SECTIONS = {"market", "portfolio", "activity", "breadth", "notes", "plan", "data"}
 CARDS = ("indices", "today", "mine", "activity", "cloud", "strategy", "practice", "links")
 
@@ -150,34 +149,6 @@ def day_of(c, t):
         if c.mode == "live"
         else max((q["time"][:10] for q in c.q.values() if q.get("time")), default=str(t.date()))
     )
-
-
-def market(quotes):
-    stocks = [
-        q
-        for q in quotes
-        if q.get("quality") not in STALE
-        and q.get("prev", 0) > 0
-        and q.get("volume", 0) > 0
-        and len(q["code"]) == 6
-    ]
-    groups = defaultdict(list)
-    ups = downs = 0
-    for q in stocks:
-        pct = 100 * (q["price"] / q["prev"] - 1)
-        ups += pct > 0
-        downs += pct < 0
-        if q.get("sector"):
-            groups[q["sector"]].append(pct)
-    hot = sorted(
-        (dict(name=k, pct=round(sum(v) / len(v), 2), count=len(v)) for k, v in groups.items()),
-        key=lambda r: (-r["pct"], r["name"]),
-    )
-    ratio = 100 * ups / len(stocks) if stocks else None
-    state = (
-        "样本不足" if len(stocks) < 5 else "偏强" if ratio >= 60 else "偏弱" if ratio <= 40 else "分化"
-    )
-    return dict(total=len(stocks), up=ups, down=downs, ratio=ratio, state=state, hot=hot[:4])
 
 
 def period(t):

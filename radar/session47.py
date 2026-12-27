@@ -3,12 +3,11 @@
 from datetime import datetime, time
 
 from . import demo, execution16, ledger47, mood, review47, sources17, timing, trading, volume50
+from .review47 import MODELS, POOLS
 
 INDEX = "sh000300"
 DEFAULTS = dict(capital=100000, slots=5, hold=3, stop=5, take=10, strategy="blend", pool="sample")
 LIMITS = dict(capital=(10000, 10000000), slots=(1, 10), hold=(1, 4), stop=(1, 20), take=(1, 50))
-MODELS = {"blend": "机器学习 + 多因子", "ridge": "岭回归"}
-POOLS = {"sample": "内置样本", "watch": "自选股", "manual": "指定代码"}
 LAST_ENTRY = time(14, 50)
 CUTOFF = time(14, 57)
 FINAL = time(15, 5)

@@ -6,7 +6,7 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
-from . import factors15, journal15, multi15, panorama, scanner
+from . import factors15, forward_records, journal15, multi15, panorama, scanner, timing
 from . import sql41 as sqlite3
 from .timing import STALE, UNDATED, quality
 
@@ -230,11 +230,9 @@ def build(
             )
 
             def freeze_forward():
-                from . import forward36, timing
-
                 if mode == "live":
                     first = [book._read(c)[i] for c, i in sorted(book.picks)]
-                    forward36.freeze(
+                    forward_records.freeze(
                         db,
                         day,
                         "multi",

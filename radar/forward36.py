@@ -10,102 +10,19 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import fmean
 
-from . import bars32, cockpit35, demo, journal15, rights33, rights42, timing, trading
+from . import bars32, demo, journal15, rights33, rights42, timing, trading
 from . import execution16 as market
 from . import sql41 as sqlite3
+from .forward_records import ORIGINS
+from .forward_records import freeze as freeze
+from .forward_records import payload as _payload
+from .forward_records import setup as setup
 
-ORIGINS = {"daily": "关注行情收盘", "sweep": "全市场首轮", "multi": "多策略首轮"}
 HORIZONS = (1, 3, 5, 10, 20)
 INDEX = "sh000300"
 JOB = "measure36"
 OPERATIONS = {"forward36", JOB, "stop36"}
 JOBS = {JOB}
-
-
-def setup(db):
-    with db:
-        db.execute("""CREATE TABLE IF NOT EXISTS forward36(
-        day TEXT,origin TEXT,stamp TEXT,payload TEXT,digest TEXT,PRIMARY KEY(day,origin))""")
-
-
-def _payload(day, picks, quotes, params, *, legacy=False):
-    sample = [
-        r
-        for r in quotes.values()
-        if r.get("time", "")[:10] == day
-        and r.get("time", "")[11:] >= "15:00:00"
-        and not r.get("suspended")
-        and r.get("volume", 0) > 0
-    ]
-    brief = cockpit35.market(sample)
-    members = defaultdict(list)
-    for q in sample:
-        if q.get("sector") and len(q["code"]) == 6:
-            members[q["sector"]].append(q["code"])
-    locked = []
-    for s in picks:
-        code = s["code"]
-        q = quotes.get(code, {})
-        sector = q.get("sector", "")
-        peers = sorted(c for c in members[sector] if c != code)
-        locked.append(
-            dict(
-                code=code,
-                name=s.get("name") or q.get("name", code),
-                sector=sector,
-                peers=peers[:40],
-                peerCount=len(peers),
-                score=s["score"],
-                style=s["style"],
-                strategy=s["strategy"],
-                signal=s,
-                source=q.get("source", ""),
-                price=s.get("price", q.get("price")),
-                time=q.get("time") or s.get("time", ""),
-            )
-        )
-    return dict(
-        rows=locked,
-        params=params,
-        regime=brief["state"] if not legacy else "未归档",
-        breadth=brief["ratio"],
-        count=brief["total"],
-        costs=market.validate_costs(),
-        budget=20000,
-    )
-
-
-def freeze(db, day, origin, picks, quotes, params, mode, clock):
-    """Called inside the first publication transaction on live data only."""
-    if (
-        mode != "live"
-        or origin not in ORIGINS
-        or str(clock.date()) != day
-        or clock.hour < 15
-        or not trading.is_session(clock.date())
-        or not quotes
-    ):
-        return False
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forward36'").fetchone():
-        return False
-    if db.execute("SELECT 1 FROM forward36 WHERE day=? AND origin=?", (day, origin)).fetchone():
-        return False
-    valid = {
-        c: q
-        for c, q in quotes.items()
-        if q.get("source") not in ("本地 CSV", "模拟") and timing.confirmed(q, clock)
-    }
-    if not valid or any(p["code"] not in valid for p in picks):
-        return False
-    payload = _payload(day, picks, valid, params)
-    raw = json.dumps(payload, sort_keys=True, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
-    stamp = clock.isoformat(" ", timespec="microseconds")
-    digest = hashlib.sha256((day + origin + stamp + raw).encode()).hexdigest()
-    return bool(
-        db.execute(
-            "INSERT OR IGNORE INTO forward36 VALUES(?,?,?,?,?)", (day, origin, stamp, raw, digest)
-        ).rowcount
-    )
 
 
 def _example(day, picks):

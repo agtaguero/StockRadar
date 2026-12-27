@@ -1,6 +1,6 @@
 """Market breadth and price-limit estimates from dated local quotes, without network I/O."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime
 from functools import lru_cache
 from math import floor, fsum, isfinite
@@ -259,3 +259,31 @@ def summarize(quotes, history):
         parts=parts,
         rows=rows,
     )
+
+
+def breadth(quotes):
+    stocks = [
+        q
+        for q in quotes
+        if q.get("quality") not in (STALE, UNDATED)
+        and q.get("prev", 0) > 0
+        and q.get("volume", 0) > 0
+        and len(q["code"]) == 6
+    ]
+    groups = defaultdict(list)
+    ups = downs = 0
+    for q in stocks:
+        pct = 100 * (q["price"] / q["prev"] - 1)
+        ups += pct > 0
+        downs += pct < 0
+        if q.get("sector"):
+            groups[q["sector"]].append(pct)
+    hot = sorted(
+        (dict(name=k, pct=round(sum(v) / len(v), 2), count=len(v)) for k, v in groups.items()),
+        key=lambda r: (-r["pct"], r["name"]),
+    )
+    ratio = 100 * ups / len(stocks) if stocks else None
+    state = (
+        "样本不足" if len(stocks) < 5 else "偏强" if ratio >= 60 else "偏弱" if ratio <= 40 else "分化"
+    )
+    return dict(total=len(stocks), up=ups, down=downs, ratio=ratio, state=state, hot=hot[:4])

@@ -24,30 +24,6 @@ GUIDE = {
 INDEX = "sh000300"
 
 
-def sample_plan(code, strategy, day):
-    """Strictly an illustrative scenario, only for built-in demo statements."""
-    old = prev(day)
-    q = next((b for b in demo.history(code) if b["date"] == old), None)
-    if not q:
-        return None
-    price = q["close"]
-    return dict(
-        lockId="演示-" + day,
-        locked=old + " 18:00:00",
-        code=code,
-        strategy=strategy,
-        entry=price,
-        zoneLow=round(price * 0.99, 2),
-        zoneHigh=round(price * 1.01, 2),
-        stop=round(price * 0.98, 2),
-        target=round(price * 1.03, 2),
-        days=4,
-        confirm="合成样例，仅按价格区间",
-        risks="合成资料，不是个人事前记录",
-        demo=True,
-    )
-
-
 def prev(day):
     return str(trading.previous_session(date.fromisoformat(day)))
 

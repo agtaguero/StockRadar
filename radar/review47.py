@@ -4,6 +4,9 @@ from collections import defaultdict
 
 from . import ledger47
 
+MODELS = {"blend": "机器学习 + 多因子", "ridge": "岭回归"}
+POOLS = {"sample": "内置样本", "watch": "自选股", "manual": "指定代码"}
+
 
 def money(cents):
     return f"{cents / 100:,.2f} 元"
@@ -188,8 +191,6 @@ def weekly(state):
 
 def report(state, *, detailed=False):
     """The assistant receives only aggregate evidence. The offline export also includes individual fills."""
-    from .session47 import MODELS, POOLS
-
     cfg = state["config"]
     week = state.get("weekly")
     day = state["clock"][:10]
