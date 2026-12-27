@@ -18,6 +18,7 @@ from radar.ai import market_inputs as scout50
 from radar.ai import providers as model29
 from radar.ai import transport as transport29
 from radar.base import timing
+from radar.base.data_access import LibraryAccess
 
 SECRET = "mock-only-credential"
 CLOUD = dict(provider="deepseek", enabled=True, cloud=True, model="deepseek-chat", key=SECRET)
@@ -40,7 +41,7 @@ class Models(unittest.TestCase):
         self.addCleanup(self.db.close)
         model29.setup(self.db)
         self.b = SimpleNamespace(
-            core=SimpleNamespace(db=SimpleNamespace(connection=self.db)),
+            core=SimpleNamespace(db=LibraryAccess(self.db)),
             jobs={},
             hub=Mock(),
             send=Mock(),

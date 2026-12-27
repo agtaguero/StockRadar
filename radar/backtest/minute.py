@@ -65,23 +65,19 @@ def available(c, code):
         history = demo.history(code)
         return [b["date"] for b in history[-30:]]
     return [
-        r[0]
-        for r in c.db.connection.execute(
-            "SELECT DISTINCT day FROM minute25 WHERE code=? ORDER BY day", (code,)
-        )
+        r[0] for r in c.db.rows("SELECT DISTINCT day FROM minute25 WHERE code=? ORDER BY day", (code,))
     ]
 
 
 def options(c, x):
-    db = c.db.connection
-    default = db.execute("SELECT code FROM minute25 ORDER BY day DESC LIMIT 1").fetchone()
+    default = c.db.one("SELECT code FROM minute25 ORDER BY day DESC LIMIT 1")
     code = archive25.ticker(
         x.get("code") or ("601899" if c.mode == "demo" or not default else default[0])
     )
     dates = available(c, code)
     history = [
         dict(r)
-        for r in db.execute(
+        for r in c.db.rows(
             "SELECT id,stamp,code,rule,period,start,end,net FROM runs39 ORDER BY id DESC LIMIT 100"
         )
     ]
@@ -357,9 +353,9 @@ def read_csv(c, path):
         raise ValueError("没有分钟数据")
     packets = []
     ignored = 0
-    db = c.db.connection
     for code, rows in groups.items():
-        have = {r[0] for r in db.execute("SELECT stamp FROM minute25 WHERE code=?", (code,))}
+        with c.db.reading() as reader:
+            have = {r[0] for r in reader.execute("SELECT stamp FROM minute25 WHERE code=?", (code,))}
         for r in rows:
             if r["time"] in have:
                 ignored += 1
@@ -397,11 +393,10 @@ class Desk:
     def request(self, op, x):
         b = self.b
         c = b.core
-        db = c.db.connection
         if op == "lab39":
             return dict(**options(c, x), busy=JOB in b.jobs)
         if op == "report39":
-            return report(db, x.get("id"))
+            return c.db.read(report, x.get("id"))
         if op == "stop39":
             if JOB in b.jobs:
                 b.jobs[JOB].set()
@@ -414,7 +409,7 @@ class Desk:
                 or c.mode != "live"
             ):
                 raise ValueError("请重新预览后确认导入")
-            count = archive25.import_minutes(db, self.stage[1])
+            count = c.db.run(archive25.import_minutes, self.stage[1])
             self.stage = None
             return dict(count=count)
         p = parameters(c, x)
@@ -432,5 +427,5 @@ class Desk:
         elif event != "done":
             arg = dict(fault="分钟回测未完成 · " + str(arg))
         elif "totals" in arg:
-            arg["id"] = save(b.core.db.connection, arg)
+            arg["id"] = b.core.db.run(save, arg)
         b.send(jobs=list(b.jobs), result39=arg)

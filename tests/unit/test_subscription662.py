@@ -26,6 +26,7 @@ from radar.ai import decision_protocol
 from radar.ai import historical_trials as experiment55
 from radar.ai import providers as model29
 from radar.ai import transport as transport29
+from radar.base.data_access import LibraryAccess
 from tests.support.planfixture662 import (
     ACCESS,
     CATALOG,
@@ -52,7 +53,7 @@ class DeskCase(unittest.TestCase):
         self.addCleanup(self.db.close)
         model29.setup(self.db)
         self.b = SimpleNamespace(
-            core=SimpleNamespace(home=self.home, mode="live", db=SimpleNamespace(connection=self.db)),
+            core=SimpleNamespace(home=self.home, mode="live", db=LibraryAccess(self.db)),
             jobs={},
             send=Mock(),
             hub=SimpleNamespace(run=self.submit),

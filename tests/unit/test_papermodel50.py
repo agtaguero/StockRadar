@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.ai import providers as model29
+from radar.base.data_access import LibraryAccess
 
 RESEARCH = "fixture-test-research-only"
 PAPER = "fixture-test-trading-only"
@@ -22,7 +23,7 @@ class ModelScopes(unittest.TestCase):
         self.addCleanup(self.db.close)
         model29.setup(self.db)
         self.b = SimpleNamespace(
-            core=SimpleNamespace(mode="live", db=SimpleNamespace(connection=self.db)),
+            core=SimpleNamespace(mode="live", db=LibraryAccess(self.db)),
             jobs={},
             hub=Mock(),
             send=Mock(),

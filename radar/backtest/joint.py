@@ -64,7 +64,6 @@ def _bounds(core):
 
 
 def options(core):
-    db = core.db.connection
     pools, blocked = rules21._members(core)
     counts = {k: len(_codes(core, v, blocked)) for k, v in pools.items()}
     first, last = _bounds(core)
@@ -91,10 +90,10 @@ def options(core):
         poolCounts=counts,
         defaults=defaults,
         templates=deepcopy(formula26.TEMPLATES),
-        strategies=formula26.saved(db),
+        strategies=core.db.read(formula26.saved),
         metrics=formula26.METRICS,
         extraMetrics=list(sim30.METRICS.values()),
-        runs=recent(db),
+        runs=core.db.read(recent),
     )
 
 
@@ -331,9 +330,9 @@ class Desk:
                 b.jobs[JOB].set()
             return dict(jobs=list(b.jobs))
         if op == "reportJoint30":
-            return report(b.core.db.connection, x.get("id"))
+            return b.core.db.read(report, x.get("id"))
         if op == "pageJoint30":
-            return page(b.core.db.connection, x)
+            return b.core.db.read(page, x)
         if op not in ("runJoint30", "checkRange31"):
             raise ValueError("未知联合回测操作")
         others = {"backtest16", "detail", "financeFetch28", "fetchFunds28"}
@@ -376,7 +375,7 @@ class Desk:
             reply["range31"] = data
         else:
             try:
-                reply["jointId30"] = save(store.connection, params, data)
+                reply["jointId30"] = store.run(save, params, data)
             except Exception as exc:
                 reply["jointError30"] = f"联合回测报告保存失败 · {exc}"
                 b.services.record_error(exc)

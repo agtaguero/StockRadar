@@ -434,7 +434,7 @@ class Desk:
             raise ValueError("策略名称不能包含尖括号")
         data = dict(self.draft, name=name)
         data.pop("id", None)
-        key = formula26._save(self.b.core.db.connection, data)
+        key = self.b.core.db.run(formula26._save, data)
         self.task.update(saved=key, name=name)
         self.draft = None
         self._emit()

@@ -50,16 +50,15 @@ def options(core):
         trainPct=70,
         objective="risk",
     )
-    db = core.db.connection
     return dict(
         defaults=defaults,
         first=menu["first"],
         last=last,
         poolCounts=menu["poolCounts"],
         templates=formula26.TEMPLATES,
-        strategies=formula26.saved(db),
+        strategies=core.db.read(formula26.saved),
         metrics=formula26.METRICS,
-        runs=recent(db),
+        runs=core.db.read(recent),
     )
 
 
@@ -220,7 +219,7 @@ class Desk:
                 b.jobs[JOB].set()
             return dict(jobs=list(b.jobs))
         if op == "reportTester26":
-            return report(b.core.db.connection, x.get("id"))
+            return b.core.db.read(report, x.get("id"))
         if op != "runTester26":
             raise ValueError("未知回测操作")
         if (BLOCKING | JOBS | {"backtest16", "detail"}).intersection(
@@ -254,7 +253,7 @@ class Desk:
             b.services.record_error(data)
         else:
             try:
-                reply["testerId26"] = save(b.core.db.connection, params, data)
+                reply["testerId26"] = b.core.db.run(save, params, data)
             except Exception as exc:
                 reply["testerError26"] = f"回测报告保存失败 · {exc}"
                 b.services.record_error(exc)

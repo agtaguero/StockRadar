@@ -292,7 +292,7 @@ class Desk:
         return dict(
             report=self.report,
             saved=self.current_id,
-            recent=_recent(b.core.db.connection),
+            recent=b.core.db.read(_recent),
             settings=self.models().snapshot(),
             busy=RESEARCH in b.jobs,
             generating=MODEL in b.jobs,
@@ -301,7 +301,6 @@ class Desk:
     def request(self, op, x):
         b = self.b
         c = b.core
-        db = c.db.connection
         if op == "ai29":
             return self.state()
         if op == "stopResearch29":
@@ -375,7 +374,7 @@ class Desk:
             if self.current_id:
                 raise ValueError("这份报告已保存")
             text = json.dumps(self.report, ensure_ascii=False, allow_nan=False)
-            with db:
+            with c.db.writing() as db:
                 key = db.execute(
                     "INSERT INTO research29(stamp,kind,title,day,body) VALUES(?,?,?,?,?)",
                     (
@@ -390,7 +389,7 @@ class Desk:
             return dict(self.state(), message="已保存报告和原始依据")
         if op in ("openResearch29", "deleteResearch29"):
             key = _id(x)
-            row = db.execute("SELECT body FROM research29 WHERE id=?", (key,)).fetchone()
+            row = c.db.one("SELECT body FROM research29 WHERE id=?", (key,))
             if not row:
                 raise ValueError("这份报告已不存在")
             self.preview = None
@@ -401,7 +400,7 @@ class Desk:
                 self.report = report
                 self.current_id = key
             else:
-                with db:
+                with c.db.writing() as db:
                     db.execute("DELETE FROM research29 WHERE id=?", (key,))
                 if key == self.current_id:
                     self.report = self.current_id = None

@@ -144,7 +144,7 @@ class Desk:
         if op == "open57" and kind == "learn":
             if self.active:
                 raise ValueError("请先等待当前任务结束")
-            raw = learning57.restore(b.core.db.connection, x.get("id"))
+            raw = b.core.db.read(learning57.restore, x.get("id"))
             result = self.results[kind] = Result(raw)
             m = raw["meta"]
             self.params[kind] = dict(
@@ -187,7 +187,7 @@ class Desk:
             if not isinstance(params, dict):
                 raise ValueError("请核对研究参数")
             if kind in ("custom", "validate"):
-                params = strategy54.prepare(b.core.db.connection, params)
+                params = b.core.db.read(strategy54.prepare, params)
             return self.start(kind, params)
         if not result:
             raise ValueError("请先完成一次计算")
@@ -218,9 +218,10 @@ class Desk:
         elif event == "error":
             self.issues[kind] = str(value)[:240]
         if kind in FOLLOW:
-            db = b.core.db.connection
             try:
-                alerts = log54.complete(db, self.params[kind], value, self.issues.get(kind, ""))
+                alerts = b.core.db.run(
+                    log54.complete, self.params[kind], value, self.issues.get(kind, "")
+                )
                 if alerts:
                     b.notify(alerts[:1])
                     b.send(state=b.snapshot())
@@ -229,12 +230,11 @@ class Desk:
         elif kind not in self.issues:
             try:
                 if kind == "validate":
-                    db = b.core.db.connection
-                    with db:
+                    with b.core.db.writing() as db:
                         value["runId"] = log54.save(db, value, "history")
                     value.pop("_blob", None)
                 if kind == "learn":
-                    learning57.save(b.core.db.connection, value)
+                    b.core.db.run(learning57.save, value)
                 self.results[kind] = Result(value)
             except Exception as exc:
                 self.issues[kind] = f"结果未保存 · {str(exc)[:180]}"

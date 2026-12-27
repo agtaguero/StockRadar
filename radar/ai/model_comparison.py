@@ -46,7 +46,6 @@ def periods(start, end, last, rounds):
 
 
 def configure(core, profiles, x):
-    db = core.db.connection
     include = x.get("fixed", [])
     if (
         not isinstance(include, list)
@@ -80,7 +79,7 @@ def configure(core, profiles, x):
     extra = set()
     seen = set()
     for key in include:
-        p = trial55.parameters(db, dict(base, kind="fixed", fixed=key))
+        p = core.db.read(trial55.parameters, dict(base, kind="fixed", fixed=key))
         v = p["local"]["spec"]
         if any(v[k] != value for k, value in RULES.items()):
             raise ValueError(
@@ -96,7 +95,12 @@ def configure(core, profiles, x):
         participants.append((key, v["name"], p, None))
     if x.get("sample"):
         participants.append(
-            ("sample", "演练 · 预设逻辑", trial55.parameters(db, dict(base, kind="sample")), None)
+            (
+                "sample",
+                "演练 · 预设逻辑",
+                core.db.read(trial55.parameters, dict(base, kind="sample")),
+                None,
+            )
         )
     rates = x.get("rates", {})
     if not isinstance(rates, dict):
@@ -113,8 +117,10 @@ def configure(core, profiles, x):
         rate = {} if plan else rates.get(key)
         if not isinstance(rate, dict):
             raise ValueError("请核对每个账户的模型价格")
-        p = trial55.parameters(
-            db, dict(base, kind="cloud", rateIn=rate.get("input"), rateOut=rate.get("output")), plan=plan
+        p = core.db.read(
+            trial55.parameters,
+            dict(base, kind="cloud", rateIn=rate.get("input"), rateOut=rate.get("output")),
+            plan=plan,
         )
         participants.append((key, key + " · " + profile.meta["model"], p, profile))
     if len(participants) < 2:
@@ -477,7 +483,7 @@ class Desk:
         self.discard()
 
     def home(self):
-        db = self.b.core.db.connection
+        store = self.b.core.db
         data = point52.defaults(self.b.core)
         if self.ticket and timing.preview_expired(self.ticket[1]):
             self.discard()
@@ -489,8 +495,8 @@ class Desk:
             slots=lab.SLOTS,
             states=lab.STATES,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
-            fixed={k: v for k, v in trial55.available(db).items() if not k.startswith("rule-")},
-            items=recent(db),
+            fixed={k: v for k, v in store.read(trial55.available).items() if not k.startswith("rule-")},
+            items=store.read(recent),
             active=self.active,
             issue=self.issue,
             progress=self.progress,
@@ -505,7 +511,7 @@ class Desk:
         if op == "contest56":
             return self.home()
         if op == "report56":
-            return report(b.core.db.connection, x.get("id"))
+            return b.core.db.read(report, x.get("id"))
         if op == "stop56":
             if self.active in b.jobs:
                 b.jobs[self.active].set()
@@ -559,7 +565,7 @@ class Desk:
                     or not profile.current()
                 ):
                     raise ValueError("云服务配置已变更或授权不完整，请重新预览")
-            self.key, body = reserve(b.core.db.connection, preview, actors, worlds)
+            self.key, body = b.core.db.run(reserve, preview, actors, worlds)
             self.active = JOB
             self.progress = "各账户已分开，依次执行"
             self.paused.clear()
@@ -581,12 +587,11 @@ class Desk:
             return
         if event == "account" and self.owner is b.core.db:
             key, state, fields, blob = value
-            db = self.owner.connection
-            prior = db.execute("SELECT summary FROM experiments55 WHERE id=?", (key,)).fetchone()
+            prior = self.owner.one("SELECT summary FROM experiments55 WHERE id=?", (key,))
             if prior:
                 entry = json.loads(prior[0])
                 if entry.get("contest") == self.key:
-                    lab.finish(db, key, state, dict(entry, **fields), blob)
+                    self.owner.run(lab.finish, key, state, dict(entry, **fields), blob)
             return
         if event not in ("done", "error"):
             return

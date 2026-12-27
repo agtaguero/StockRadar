@@ -333,12 +333,11 @@ class _Profile:
             if trading
             else ("ollama", *_PROVIDERS["ollama"][1:3], "none")
         )
-        db = b.core.db.connection
-        row = db.execute(
+        row = b.core.db.one(
             "SELECT provider,model,endpoint,auth,0 FROM paper_model50 WHERE id=1"
             if trading
             else "SELECT provider,model,endpoint,auth,local_enabled FROM model_settings29 WHERE id=1"
-        ).fetchone()
+        )
         if row:
             try:
                 self.fields = self._fields(*row[:4])
@@ -468,8 +467,7 @@ class _Profile:
                 secret == model or (len(secret) >= 6 and (secret in address or secret in model))
             ):
                 raise ValueError("请勿将密钥填写在模型名或服务地址中")
-        db = self.b.core.db.connection
-        with db:
+        with self.b.core.db.writing() as db:
             if self.trading:
                 db.execute(
                     """INSERT OR REPLACE INTO paper_model50

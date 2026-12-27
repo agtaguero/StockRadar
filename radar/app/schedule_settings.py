@@ -15,8 +15,7 @@ def save(desk, request):
     core = desk.b.core
     if core.mode != "live":
         raise ValueError("请先切换至联网行情")
-    db = core.db.connection
-    window = schedule31.settings(db)
+    window = core.db.read(schedule31.settings)
     raw = collection_settings.read(core)
     previous = collection_settings.state(window, raw)
     if request.get("revision") != collection_settings.reference(window, raw):
@@ -59,7 +58,7 @@ def save(desk, request):
     replaced = False
     active, deadline = desk.active, desk.next
     try:
-        with db:
+        with core.db.writing() as db:
             schedule31.stage(db, plan)
             if independent or previous["background"]:
                 channels34.write(path, dict(worker, serial=secrets.token_hex(8)))

@@ -40,25 +40,26 @@ class Desk:
 
     def request(self, op, x):
         b = self.b
-        db = b.core.db.connection
+        store = b.core.db
         mode = b.core.mode
         if op == "archive59":
-            return day59.page(db, x)
+            return store.read(day59.page, x)
         if op in ("drill59", "habits59"):
             job = "preparing59" if op == "drill59" else "habits59"
             summary = dict(
                 active=self.active, progress=self.progress, errorText=self.issues.get(job, "")
             )
             if op == "drill59":
-                return dict(drill59.home(db), game=self.game, **summary)
+                return dict(store.read(drill59.home), game=self.game, **summary)
             report = behavior59.page(self.last, {}) if self.last else None
-            return dict(behavior59.menu(db, mode), report=report, **summary)
+            return dict(store.read(behavior59.menu, mode), report=report, **summary)
         if op == "play59":
-            return drill59.view(db, x, self.cache)
+            return store.read(drill59.view, x, self.cache)
         if op == "advance59":
-            return drill59.advance(db, x, self.cache)
+            return store.run(drill59.advance, x, self.cache)
         if op == "retry59":
-            return drill59.view(db, dict(id=drill59.retry(db, x.get("id"))), self.cache)
+            key = store.run(drill59.retry, x.get("id"))
+            return store.read(drill59.view, dict(id=key), self.cache)
         if op == "habitPage59":
             if not self.last or self.last["source"] != x.get("source") or self.last["id"] != x.get("id"):
                 raise ValueError("账本已切换，请重新读取")
@@ -117,7 +118,7 @@ class Desk:
             self.issues[name] = str(value)[:240]
         elif name == "preparing59":
             try:
-                self.game = drill59.begin(b.core.db.connection, value)
+                self.game = b.core.db.run(drill59.begin, value)
             except Exception as exc:
                 self.issues[name] = f"练习未保存 · {str(exc)[:180]}"
         else:

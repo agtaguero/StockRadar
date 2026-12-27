@@ -85,7 +85,7 @@ def options(core, x):
         defaults=default,
         metrics=ordinary["metrics"],
         extraMetrics=ordinary["extraMetrics"],
-        runs=recent(core.db.connection),
+        runs=core.db.read(recent),
     )
 
 
@@ -439,9 +439,9 @@ class Desk:
         if op == JOB:
             return dict(options(b.core, x), busy=JOB in b.jobs, progress=self.progress)
         if op == "reportReplay32":
-            return report(b.core.db.connection, x.get("id"))
+            return b.core.db.read(report, x.get("id"))
         if op == "pageReplay32":
-            return page(b.core.db.connection, x)
+            return b.core.db.read(page, x)
         if op == "stopReplay32":
             if JOB in b.jobs:
                 b.jobs[JOB].set()
@@ -483,7 +483,7 @@ class Desk:
             reply["replayError32"] = str(data)
         else:
             try:
-                reply["replayId32"] = data if type(data) is int else save(store.connection, params, data)
+                reply["replayId32"] = data if type(data) is int else store.run(save, params, data)
             except Exception as exc:
                 reply["replayError32"] = f"保存历史池回测失败 · {exc}"
         if "replayError32" in reply:

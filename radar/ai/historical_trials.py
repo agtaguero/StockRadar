@@ -299,14 +299,14 @@ class Desk:
             raise ValueError("已有计算或维护任务，请稍后再试")
 
     def home(self):
-        db = self.b.core.db.connection
+        store = self.b.core.db
         default = point52.defaults(self.b.core)
         if self.ticket and timing.preview_expired(self.ticket[1]):
             self.ticket = self.prepared = None
             self.issue = "预览已过期，请重新核对当时数据"
         return dict(
             **default,
-            fixed=trial55.available(db),
+            fixed=store.read(trial55.available),
             costs=execution16.DEFAULT_COSTS,
             providers=providers(self.b),
             slots=SLOTS,
@@ -314,7 +314,7 @@ class Desk:
             choices=trial55.CHOICES,
             selections=trial55.SELECTION,
             states=STATES,
-            items=recent(db),
+            items=store.read(recent),
             active=self.active,
             paused=self.paused.is_set(),
             progress=self.progress,
@@ -359,7 +359,7 @@ class Desk:
                 raise ValueError("请先在联网库单独设置历史云模型")
             self.selected = self.profiles[slot]
         plan = self.selected is not None and self.selected.meta["provider"] == "chatgpt"
-        p = trial55.parameters(self.owner.connection, x, plan=plan)
+        p = self.owner.read(trial55.parameters, x, plan=plan)
         self.params = p
         mode = b.core.mode
         path = b.core.home / f"{mode}.sqlite3"
@@ -404,18 +404,18 @@ class Desk:
         self.paused.clear()
         self.record = summary(world, params, profile)
         try:
-            self.key = begin(self.owner.connection, self.record)
+            self.key = self.owner.run(begin, self.record)
             return self.b.hub.run(
                 JOB, lambda token, post: run(world, params, token, post, self.paused, profile)
             )
         except Exception:
             self.active = ""
             if self.key:
-                finish(self.owner.connection, self.key, "error", self.record, None)
+                self.owner.run(finish, self.key, "error", self.record, None)
             raise
 
     def request(self, op, x):
-        db = self.b.core.db.connection
+        store = self.b.core.db
         if op == "experiment55":
             return self.home()
         if op in ("profile55", "forget55"):
@@ -440,7 +440,7 @@ class Desk:
             self.paused.clear()
             return self.home()
         if op in ("report55", "audit55"):
-            item = archived(db, x.get("id"))
+            item = store.read(archived, x.get("id"))
             if op == "audit55":
                 return audit(item, x.get("index"))
             if x.get("tab"):
@@ -467,9 +467,7 @@ class Desk:
         if event == "error" or (name == PREVIEW and token.is_set()):
             if name == JOB:
                 self.issue = "实验异常终止，已保留未完成标记。未写入不可信的服务错误正文。"
-                finish(
-                    self.owner.connection, self.key, "error", dict(self.record, issue=self.issue), None
-                )
+                self.owner.run(finish, self.key, "error", dict(self.record, issue=self.issue), None)
             else:
                 self.issue = "已停止预览" if token.is_set() else str(value)[:220]
         elif name == PREVIEW:
@@ -483,6 +481,6 @@ class Desk:
             item = dict(
                 self.record, issue=report["issue"], usage=report["usage"], metrics=report.get("metrics")
             )
-            finish(self.owner.connection, self.key, report["state"], item, blob)
+            self.owner.run(finish, self.key, report["state"], item, blob)
             self.recent_report = dict(report, id=self.key)
         b.send(experimentReady55=name, jobs=list(b.jobs))

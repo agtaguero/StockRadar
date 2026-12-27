@@ -296,13 +296,12 @@ def comparison(db, a, b):
 
 
 def request(core, op, x):
-    db = core.db.connection
     if op == "strategies54":
         defaults = point52.defaults(core)
         return dict(
             **defaults,
             catalog=factors.catalog(),
-            versions=saved(db),
+            versions=core.db.read(saved),
             presets={k: build(k, defaults["form"]["pool"]) for k in factors.TEMPLATES},
         )
     if op == "textStrategy54":
@@ -311,11 +310,11 @@ def request(core, op, x):
         spec = validate(x.get("spec"))
         return dict(fingerprint=digest(spec), spec=spec)
     if op == "saveStrategy54":
-        return save(db, x.get("spec"), x.get("parent"))
+        return core.db.run(save, x.get("spec"), x.get("parent"))
     if op == "loadStrategy54":
-        return load(db, x.get("id"))
+        return core.db.read(load, x.get("id"))
     if op == "diffStrategy54":
-        return comparison(db, x.get("before"), x.get("after"))
+        return core.db.read(comparison, x.get("before"), x.get("after"))
     raise ValueError("未知策略操作")
 
 

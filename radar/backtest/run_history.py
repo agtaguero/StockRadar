@@ -185,15 +185,14 @@ def subscribe(db, x, t):
 def due(core, t):
     if core.mode != "live":
         return
-    db = core.db.connection
     clock = t.isoformat(" ", timespec="microseconds")
     day = t.date()
     if not trading.is_session(day) or t.hour < 15:
         day = trading.previous_session(day)
-    tasks = db.execute(
+    tasks = core.db.rows(
         "SELECT * FROM follows54 WHERE active=1 AND start<=? AND last<? AND retry<=? ORDER BY last,id",
         (str(day), str(day), clock),
-    ).fetchall()
+    )
     for row in tasks:
         # Catch up one session per poll. Never skip a missing opening in a paper book.
         item = dict(row)
@@ -204,8 +203,8 @@ def due(core, t):
         )
         if target > item["finish"]:
             continue
-        params = strategy54.prepare(
-            db,
+        params = core.db.read(
+            strategy54.prepare,
             dict(
                 id=item["strategy"],
                 start=item["start"] if item["kind"] == "paper" else target,
@@ -272,21 +271,20 @@ def complete(db, x, raw, error=""):
 
 
 def request(core, op, x):
-    db = core.db.connection
     if op == "inspectRun54":
-        value = load(db, x.get("id"))
+        value = core.db.read(load, x.get("id"))
         if x.get("tab"):
             return table(value, x["tab"], x.get("page", 0))
         return dict(**overview(value), runId=x["id"])
     if op == "follow54":
         if core.mode != "live":
             raise ValueError("示例库没有后续交易日，请在联网库启用收盘跟踪")
-        subscribe(db, x, timing.now())
+        core.db.run(subscribe, x, timing.now())
     if op == "stopFollow54":
         if type(x.get("follow")) is not int:
             raise ValueError("请选择跟踪项目")
-        with db:
+        with core.db.writing() as db:
             db.execute(
                 "UPDATE follows54 SET active=0,note='已手动结束' WHERE id=? AND active=1", (x["follow"],)
             )
-    return dict(runs=recent(db), follows=follows(db))
+    return dict(runs=core.db.read(recent), follows=core.db.read(follows))
