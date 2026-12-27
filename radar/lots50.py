@@ -84,10 +84,6 @@ def add(position, fresh, decision):
     return _combine(updated, [*(_checked(position) if position else []), batch])
 
 
-def _fraction(total, qty, full):
-    return (total * qty + full // 2) // full
-
-
 def sell(position, qty, price, fees, day):
     """Return a new position and a reconciled FIFO breakdown. Never mutate older fills."""
     if reason := validate_sale(position, qty, day):
@@ -99,10 +95,10 @@ def sell(position, qty, price, fees, day):
             left.append(p)
             continue
         take = min(remaining, p["qty"])
-        cost = _fraction(p["cost"], take, p["qty"])
+        cost = execution16.prorate_fen(p["cost"], take, p["qty"])
         remaining -= take
         # Allocate one order's fees by cumulative quantity. Every rounded cent is accounted for.
-        fee = _fraction(fees, qty - remaining, qty) - allocated
+        fee = execution16.prorate_fen(fees, qty - remaining, qty) - allocated
         allocated += fee
         split = take != p["qty"] or take != qty or p.get("split", False)
         used.append(
@@ -151,9 +147,9 @@ def _replay(book, capital):
         for part in trade["allocations"]:
             order, count, cost = queue[0]
             take = min(count, qty - moved)
-            share = _fraction(cost, take, count)
+            share = execution16.prorate_fen(cost, take, count)
             moved += take
-            fee = _fraction(fees, moved, qty) - charged
+            fee = execution16.prorate_fen(fees, moved, qty) - charged
             if (
                 take < 1
                 or order["time"][:10] >= trade["time"][:10]

@@ -53,9 +53,14 @@ def _rate(bps):
     return numerator, denominator * 10_000
 
 
+def prorate_fen(total, numerator, denominator):
+    """非负整数分按整数比例分摊，恰好半分向上取整。批次和尾差由各账本处理。"""
+    return (total * numerator + denominator // 2) // denominator
+
+
 def _charge(fen, bps):
     numerator, denominator = _rate(bps)
-    return (fen * numerator + denominator // 2) // denominator
+    return prorate_fen(fen, numerator, denominator)
 
 
 def _fees(amount, sell, costs):

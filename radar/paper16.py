@@ -401,7 +401,7 @@ def _fill(db, book, order, result):
         p["basis"] -= flow
     else:
         p = positions[code]
-        cost = (p["basis"] * qty + p["qty"] // 2) // p["qty"]
+        cost = execution16.prorate_fen(p["basis"], qty, p["qty"])
         p["basis"] -= cost
         p["qty"] -= qty
         if not p["qty"]:
