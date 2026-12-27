@@ -62,7 +62,7 @@ def local_spec(db, key, pool, capital, costs):
     return dict(spec=strategy.validate(spec), rule=rule, fingerprint=strategy.digest(rule or spec))
 
 
-def parameters(db, x):
+def parameters(db, x, *, plan=False):
     if not isinstance(x, dict):
         raise ValueError("请先设定实验参数")
     kind = x.get("kind", "fixed")
@@ -109,7 +109,7 @@ def parameters(db, x):
             ("rateIn", 0, 0, 100000),
             ("rateOut", 0, 0, 100000),
         ):
-            value = x.get(k, default)
+            value = 0 if plan and k in ("rateIn", "rateOut") else x.get(k, default)
             if (
                 not factors.valid_number(value)
                 or k in ("calls", "tokens")
@@ -118,7 +118,9 @@ def parameters(db, x):
             ):
                 raise ValueError("请核对调用次数、令牌上限和百万令牌价格")
             p[k] = value
-        if kind == "cloud" and (p["rateIn"] <= 0 or p["rateOut"] <= 0):
+        if plan:
+            p["plan"] = True
+        if kind == "cloud" and not plan and (p["rateIn"] <= 0 or p["rateOut"] <= 0):
             raise ValueError("请填写当前服务商输入和输出的每百万令牌价格，供本机估算")
         p["sample"] = kind == "sample"
     return p
@@ -255,11 +257,11 @@ def preview(world, p):
         tokens=p["tokens"],
         rateIn=p["rateIn"],
         rateOut=p["rateOut"],
-        estimate=estimated,
+        estimate=None if p.get("plan") else estimated,
         selection=mode,
         system=blind.SYSTEM,
         first=strategy.canonical(packet),
-        limit=2048,
+        limit=None if p.get("plan") else 2048,
         allowed=p["sample"] or cap <= p["calls"],
     )
 

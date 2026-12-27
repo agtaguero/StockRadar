@@ -69,7 +69,10 @@ class Models(unittest.TestCase):
     def test_defaults_and_saved_settings_are_offline_and_never_store_keys(self):
         initial = self.call("model29", {})
         self.assertEqual(initial["provider"], "ollama")
-        self.assertEqual(len(initial["providers"]), 5)
+        self.assertEqual(
+            [row["id"] for row in initial["providers"]],
+            ["ollama", "chatgpt", "deepseek", "qwen", "openai", "compatible"],
+        )
         self.assertFalse(initial["cloud"] or initial["enabled"] or initial["ready"])
         with self.assertRaises(ValueError):
             self.desk.prepare()

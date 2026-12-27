@@ -110,11 +110,12 @@ def configure(core, profiles, x):
         if sig in seen:
             raise ValueError("同一服务同一模型只允许参试一次")
         seen.add(sig)
-        rate = rates.get(key)
+        plan = profile.meta["provider"] == "chatgpt"
+        rate = {} if plan else rates.get(key)
         if not isinstance(rate, dict):
             raise ValueError("请核对每个账户的模型价格")
         p = trial55.parameters(
-            db, dict(base, kind="cloud", rateIn=rate.get("input"), rateOut=rate.get("output"))
+            db, dict(base, kind="cloud", rateIn=rate.get("input"), rateOut=rate.get("output")), plan=plan
         )
         participants.append((key, key + " · " + profile.meta["model"], p, profile))
     if len(participants) < 2:
@@ -186,7 +187,7 @@ def prepare(path, mode, params, token, post):
             preview = trial55.preview(world, dict(p))
             first = preview["first"]
             if profile:
-                budget[k] += preview["estimate"]
+                budget[k] += preview["estimate"] or 0
         rounds.append(
             dict(
                 start=start,
@@ -207,7 +208,7 @@ def prepare(path, mode, params, token, post):
             details.update(
                 profile=profile.meta,
                 calls=cap,
-                estimate=round(budget[k], 6),
+                estimate=None if p.get("plan") else round(budget[k], 6),
                 input=p["rateIn"],
                 output=p["rateOut"],
             )
@@ -358,7 +359,9 @@ def compare(body, items):
                 calls=sum(v.get("attempted", 0) for v in u),
                 missed=sum(v.get("errors", 0) for v in u),
                 reported=sum(v.get("reports", 0) for v in u),
-                cost=round(sum(v.get("estimated") or 0 for v in u), 6),
+                cost=None
+                if (a.get("profile") or {}).get("provider") == "chatgpt"
+                else round(sum(v.get("estimated") or 0 for v in u), 6),
             )
         )
     return dict(results=results, stats=groups, paired=sum(r["paired"] for r in results))
@@ -490,7 +493,7 @@ class Desk:
         return dict(
             **data,
             selections=trial55.SELECTION,
-            providers=lab.providers(),
+            providers=lab.providers(self.b),
             slots=lab.SLOTS,
             states=lab.STATES,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},

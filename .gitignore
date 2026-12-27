@@ -33,6 +33,7 @@ core.[0-9]*
 !packaging/StockRadar-release.pem
 .stockradar-signing/
 .vault41
+.chatgpt-device.json
 .swap41/
 .channels34.json
 .heartbeat34.json

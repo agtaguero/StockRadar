@@ -488,7 +488,11 @@ class Desk:
     def _model_status(self):
         snap = self.models.snapshot()
         reason = snap["reason"]
-        if not snap["cloud"] or transport29.endpoint(snap["endpoint"])[1] or snap["auth"] == "none":
+        if (
+            not snap["cloud"]
+            or (snap["provider"] != "chatgpt" and transport29.endpoint(snap["endpoint"])[1])
+            or snap["auth"] == "none"
+        ):
             reason = "请选择 OpenAI 或其他有密钥的云端模型，本轮不使用本地模型"
         return dict(_model(snap), ready=not reason, reason=reason)
 
@@ -569,7 +573,7 @@ class Desk:
             check=secrets.token_urlsafe(20),
             remaining=existing["today"]["callsLeft"] if existing else cost["daily"],
             fields=pilot50.UNITS,
-            structured=meta["provider"] == "openai"
+            structured=meta["provider"] in ("openai", "chatgpt")
             and pilot50.schema(meta["model"], "scout") is not None,
             scouts=pilot50.SCOUT,
             decisions=pilot50.prompt(
@@ -1210,7 +1214,12 @@ class Desk:
             if not s or s["status"] != "running" or s["id"] != key:
                 return
             if self._locked() or not self.models.current(self.auth):
-                self._pause(s, t, "应用已锁定或本轮授权已失效，未继续操作")
+                problem = (
+                    self.models.snapshot()["reason"]
+                    if self.auth and self.auth.provider == "chatgpt"
+                    else ""
+                )
+                self._pause(s, t, problem or "应用已锁定或本轮授权已失效，未继续操作")
                 return
             if s["today"]["day"] != day or str(t.date()) != day or stamp(t) < s["clock"]:
                 return

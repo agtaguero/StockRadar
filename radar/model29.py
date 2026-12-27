@@ -12,12 +12,13 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from . import local20, modelprofile50, timing, transport29
+from . import access662, local20, modelprofile50, responses662, timing, transport29
 
 JOB = "modelTest29"
 PAPER_JOB = "paperModelTest50"
-JOBS = {JOB, PAPER_JOB}
+JOBS = {JOB, PAPER_JOB} | access662.JOBS
 OPERATIONS = {
+    access662.OP,
     "model29",
     "saveModel29",
     "clearModelKey29",
@@ -28,6 +29,7 @@ OPERATIONS = {
 # URL and environment variable are bound to the provider, never caller-controlled for presets.
 _PROVIDERS = {
     "ollama": ("Ollama", "qwen3:8b", "http://127.0.0.1:11434/api/chat", ""),
+    "chatgpt": ("ChatGPT 订阅", "", responses662.ENDPOINT, ""),
     "deepseek": (
         "DeepSeek",
         "deepseek-chat",
@@ -84,6 +86,8 @@ def _settings(provider, model, address, auth):
     if provider == "ollama":
         if not local20._valid_name(model) or auth != "none":
             raise ValueError("Ollama 仅支持本机非云端模型，无需密钥")
+    elif provider == "chatgpt" and auth != "memory":
+        raise ValueError("ChatGPT 订阅仅支持浏览器授权")
     elif auth not in ("memory", "env") and not (local and auth == "none"):
         raise ValueError("请选择会话密钥或专用环境变量。仅回环地址允许免密")
     return provider, model, address, auth
@@ -123,10 +127,11 @@ class _Limits:
 class _Session:
     """Share a revocable credential, including with outstanding previews in other desks."""
 
-    __slots__ = ("secret", "revoked")
+    __slots__ = ("secret", "revoked", "plan")
 
     def __init__(self):
         self.secret = ""
+        self.plan = None
         self.revoked = threading.Event()
 
     def __reduce_ex__(self, protocol):
@@ -149,10 +154,15 @@ class _Config:
 class _Cancel:
     def __init__(self, cancel, config):
         self.cancel, self.revoked = cancel, config.session.revoked
+        self.plan = config.session.plan
         self.can_send = getattr(cancel, "can_send", None)
 
     def is_set(self):
-        return self.cancel.is_set() or self.revoked.is_set()
+        return (
+            self.cancel.is_set()
+            or self.revoked.is_set()
+            or bool(self.plan and self.plan.closed.is_set())
+        )
 
 
 def _ollama(config, messages, cancel):
@@ -180,6 +190,18 @@ def _ollama(config, messages, cancel):
     if data.get("done") is not True or data.get("done_reason", "stop") != "stop":
         raise RuntimeError("未收到完整的本地回答，请缩短输入或更换模型")
     return data.get("message")
+
+
+def _subscription(config, messages, cancel, **options):
+    plan = config.session.plan
+    if (
+        not plan
+        or config.session.secret
+        or config.auth != "memory"
+        or config.endpoint != responses662.ENDPOINT
+    ):
+        raise ValueError("请先使用 ChatGPT 登录并启用订阅")
+    return plan.generate(config.model, messages, cancel, **options)
 
 
 def _compatible(
@@ -248,7 +270,7 @@ def generate(
             raise ValueError("消息可能包含密钥，已停止发送")
     messages = [dict(role="system", content=system), dict(role="user", content=user)]
     with config.limits:
-        invoke = _ollama if config.provider == "ollama" else _compatible
+        invoke = {"ollama": _ollama, "chatgpt": _subscription}.get(config.provider, _compatible)
         if config.provider != "ollama" and (json_object or usage is not None):
             message = invoke(
                 config,
@@ -357,6 +379,9 @@ class _Profile:
         reason = ""
         if not self.enabled:
             reason = "本次会话尚未授权云端或兼容 API" if cloud else "模型已关闭"
+        elif provider == "chatgpt":
+            plan = self._session.plan
+            reason = plan.reason(model) if plan else "请先连接 ChatGPT 账号"
         elif auth != "none" and not _KEY.fullmatch(key):
             reason = f"请配置有效的 {env} 后重新启动" if auth == "env" else "请填写本次会话的 API 密钥"
         return dict(
@@ -390,6 +415,15 @@ class _Profile:
             and config.session is self._session
             and not config.session.revoked.is_set()
             and config.session.secret == self._key()
+            and (
+                config.provider != "chatgpt"
+                or (
+                    config.session.plan is self.access.plan
+                    and self.access.plan is not None
+                    and not self.access.plan.closed.is_set()
+                    and not self.access.plan.reason(config.model)
+                )
+            )
             and self.enabled
         )
 
@@ -419,7 +453,13 @@ class _Profile:
         ):
             key = self._session.secret
         # Never reuse a session credential on a different endpoint or provider.
-        if enabled and auth == "memory" and not key:
+        plan = None
+        if provider == "chatgpt":
+            if key:
+                raise ValueError("使用 ChatGPT 订阅时请勿输入密钥")
+            if enabled:
+                plan = self.access.authorize(x, model)
+        elif enabled and auth == "memory" and not key:
             raise ValueError("请填写当前服务的 API 密钥。修改地址后须重新输入")
         for secret in (
             key,
@@ -448,6 +488,7 @@ class _Profile:
         self.fields, self.enabled = fields, enabled
         if enabled and auth == "memory":
             self._session.secret = key
+            self._session.plan = plan
 
     def request(self, op, x):
         b = self.b
@@ -532,8 +573,28 @@ class Desk(_Profile):
         limits = _Limits()
         super().__init__(b, limits)
         self.paper = _Profile(b, limits, trading=True)
+        self.access = self.paper.access = access662.Control(b, self)
+
+    def disconnect_plan(self):
+        from . import cloud50, experiment55
+
+        for profile in (self, self.paper):
+            if profile.fields[0] == "chatgpt":
+                profile._revoke()
+                profile.enabled = False
+        if hasattr(self.b, "plus"):
+            desks = self.b.plus.desks
+            if experiment55 in desks:
+                lab = desks[experiment55]
+                for slot, credential in list(lab.profiles.items()):
+                    if credential.config.provider == "chatgpt":
+                        lab.profiles.pop(slot).revoke()
+            if cloud50 in desks and self.paper.fields[0] == "chatgpt":
+                desks[cloud50].invalidated()
 
     def request(self, op, x):
+        if op == access662.OP and isinstance(x, dict):
+            return self.access.request(x)
         if isinstance(x, dict) and "purpose" in x:
             if x["purpose"] != "cloud50":
                 raise ValueError("请检查模型设置用途")
@@ -541,11 +602,14 @@ class Desk(_Profile):
         return super().request(op, x)
 
     def receive(self, name, event, data, token):
+        if name in access662.JOBS:
+            return self.access.receive(name, event, data, token)
         if name == PAPER_JOB:
             return self.paper.receive(name, event, data, token)
         return super().receive(name, event, data, token)
 
     def detach(self):
+        self.access.detach()
         for profile in (self, self.paper):
             profile._revoke()
             if profile.fields[0] != "ollama":

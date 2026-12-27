@@ -40,18 +40,26 @@ def setup(db):
         id INTEGER PRIMARY KEY, created TEXT NOT NULL, state TEXT NOT NULL, summary TEXT NOT NULL, body BLOB)""")
 
 
-def providers():
-    return {
+def providers(b=None):
+    result = {
         k: dict(label=a[0], model=a[1], endpoint=a[2], env=a[3])
         for k, a in model29._PROVIDERS.items()
         if k != "ollama"
     }
+    models = getattr(getattr(b, "plus", None), "desks", {}).get(model29)
+    access = getattr(models, "access", None)
+    if access and access.plan:
+        status = access.plan.status()
+        result["chatgpt"].update(
+            models=status["models"], session=status["session"], problem=status["problem"]
+        )
+    return result
 
 
 class Credential:
     """Session-only, separate from both earlier research and live-trading profiles."""
 
-    def __init__(self, params, limits):
+    def __init__(self, params, limits, access=None):
         if params.get("consent") is not True:
             raise ValueError("请单独启用本次会话的历史模型")
         source = params.get("provider")
@@ -64,15 +72,22 @@ class Credential:
         _, name, address, auth = fields
         if not model29._cloud_address(address) or auth not in ("memory", "env"):
             raise ValueError("历史实验需要云端 HTTPS 地址及密钥")
-        key = os.getenv(preset[3], "") if auth == "env" else params.get("key")
-        if not isinstance(key, str) or not model29._KEY.fullmatch(key) or len(key) < 6:
-            raise ValueError("请检查密钥或指定服务的环境变量")
-        if key in name or key in address:
-            raise ValueError("请勿在地址或模型名内填写密钥")
+        key, plan = "", None
+        if source == "chatgpt":
+            if not access:
+                raise ValueError("请先连接 ChatGPT 账号")
+            plan = access.authorize(params, name)
+        else:
+            key = os.getenv(preset[3], "") if auth == "env" else params.get("key")
+            if not isinstance(key, str) or not model29._KEY.fullmatch(key) or len(key) < 6:
+                raise ValueError("请检查密钥或指定服务的环境变量")
+            if key in name or key in address:
+                raise ValueError("请勿在地址或模型名内填写密钥")
         if any(v in name.lower() for v in ("search", "browsing", "online", "web-preview")):
             raise ValueError("本实验不允许联网检索型模型，请使用纯文本聊天模型")
         self.session = model29._Session()
         self.session.secret = key
+        self.session.plan = plan
         self.config = model29._Config(*fields, self.session, limits)
         self.meta = dict(provider=source, name=preset[0], model=name, auth=auth, endpoint=address)
         self.meta["rates"] = modelprofile50.hints(self.meta)["rates"]
@@ -82,6 +97,8 @@ class Credential:
         self.session.secret = ""
 
     def current(self):
+        if self.session.plan:
+            return not self.session.revoked.is_set() and not self.session.plan.reason(self.config.model)
         return bool(
             self.session.secret
             and not self.session.revoked.is_set()
@@ -274,7 +291,7 @@ class Desk:
             **default,
             fixed=trial55.available(db),
             costs=execution16.DEFAULT_COSTS,
-            providers=providers(),
+            providers=providers(self.b),
             slots=SLOTS,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
             choices=trial55.CHOICES,
@@ -297,7 +314,10 @@ class Desk:
             raise ValueError("请选择历史模型")
         if op == "profile55" and self.b.core.mode != "live":
             raise ValueError("示例库不能授权云端模型")
-        profile = Credential(x, self.b.plus.desks[model29]._limits) if op == "profile55" else None
+        models = self.b.plus.desks[model29]
+        profile = (
+            Credential(x, models._limits, getattr(models, "access", None)) if op == "profile55" else None
+        )
         if slot in self.profiles:
             self.profiles.pop(slot).revoke()
         if profile:
@@ -311,9 +331,7 @@ class Desk:
         b = self.b
         self.reset()
         self.owner = b.core.db
-        p = trial55.parameters(self.owner.connection, x)
-        self.params = p
-        if p["kind"] == "cloud":
+        if x.get("kind") == "cloud":
             slot = x.get("slot", "A")
             if (
                 b.core.mode != "live"
@@ -323,6 +341,9 @@ class Desk:
             ):
                 raise ValueError("请先在联网库单独设置历史云模型")
             self.selected = self.profiles[slot]
+        plan = self.selected is not None and self.selected.meta["provider"] == "chatgpt"
+        p = trial55.parameters(self.owner.connection, x, plan=plan)
+        self.params = p
         mode = b.core.mode
         path = b.core.home / f"{mode}.sqlite3"
 

@@ -322,7 +322,7 @@ def totals():
 
 
 def price(stats, params):
-    if not stats["reports"]:
+    if params.get("plan") or not stats["reports"]:
         return None
     return round(
         (stats["inputTokens"] * params["rateIn"] + stats["outputTokens"] * params["rateOut"])

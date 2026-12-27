@@ -162,6 +162,54 @@ class Cases(unittest.TestCase):
         )
         self.assertTrue(all(o["signal"] < o["date"] for o in raw["ledger"]["orders"]))
 
+    def test_plan_historical_no_tariff_but_still_blinded_and_measured(self):
+        from planfixture662 import ACCESS, MODEL, REFRESH, Routes, connected, historical
+
+        b = SimpleNamespace(core=self.c, jobs={})
+        models = model29.Desk(b)
+        plan = models.access.plan = connected()
+        profile = lab.Credential(
+            dict(consent=True, provider="chatgpt", model=MODEL, session=plan.id),
+            models._limits,
+            models.access,
+        )
+        x = {k: v for k, v in PARAMS.items() if not k.startswith("rate")}
+        with self.assertRaises(ValueError):
+            trial55.parameters(self.db, dict(x, plan=True))
+        params = trial55.parameters(self.db, x, plan=True)
+        preview = trial55.preview(self.world, params)
+        self.assertIsNone(preview["estimate"])
+        self.assertIsNone(preview["limit"])
+        routes = Routes()
+        routes.hook = historical
+        with routes.stub(), patch("radar.transport29.chat", side_effect=AssertionError("fallback")):
+            report, blob = lab.run(self.world, params, Event(), no, Event(), profile)
+        self.assertEqual(report["state"], "done")
+        self.assertEqual(report["usage"]["versions"], [MODEL])
+        self.assertEqual(report["usage"]["reports"], 4)
+        self.assertIsNone(report["usage"]["estimated"])
+        self.assertGreater(report["metrics"]["filled"], 0)
+        self.assertEqual(len(routes.sent), 4)
+        self.assertEqual(
+            json.loads(routes.packet(0)[2]["input"][0]["content"]), json.loads(preview["first"])
+        )
+        for i in range(4):
+            outgoing = json.dumps(routes.packet(i)[2], ensure_ascii=False)
+            for bad in (
+                "私有示例",
+                "600001",
+                "code",
+                "notes",
+                "2025-",
+                "capital",
+                "100000",
+                ACCESS,
+                REFRESH,
+            ):
+                self.assertNotIn(bad, outgoing)
+        for secret in (ACCESS, REFRESH, plan.id, plan.identity):
+            self.assertNotIn(secret, str(lab.log54.unpack(blob)))
+
     def test_missing_usage_cap_and_bad_provider_text(self):
         count = 0
 

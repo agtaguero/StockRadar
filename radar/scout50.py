@@ -354,7 +354,7 @@ def generate(auth, kind, packet, token, *, limit=2048):
             levels=levels,
             rebalance=rebalance,
         )
-        if auth.provider == "openai"
+        if auth.provider in ("openai", "chatgpt")
         else None
     )
     raw = ""

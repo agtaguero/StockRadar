@@ -258,6 +258,8 @@ class Desk:
         for m, desk in self.desks.items():
             if name in m.JOBS:
                 desk.receive(name, event, arg, token)
+                if event in ("done", "error"):
+                    self.desks[model29].access.changed()
                 if name == data25.JOB and event == "done" and not token.is_set():
                     self.observe(alerts26.codes(b.core))
                 return

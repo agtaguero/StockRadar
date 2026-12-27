@@ -46,7 +46,8 @@ class ModelScopes(unittest.TestCase):
         self.assertFalse(paper["enabled"] or paper["hasKey"] or paper["ready"])
         self.assertEqual(paper["provider"], "openai")
         self.assertEqual(
-            [row["id"] for row in paper["providers"]], ["openai", "deepseek", "qwen", "compatible"]
+            [row["id"] for row in paper["providers"]],
+            ["openai", "chatgpt", "deepseek", "qwen", "compatible"],
         )
         with self.assertRaises(ValueError):
             restored.paper.prepare()

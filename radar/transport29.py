@@ -1,4 +1,4 @@
-"""One direct Chat Completions request. No redirects, proxies, retries or error bodies."""
+"""One bounded request. No redirects, proxies or automatic retries."""
 
 import json
 import math
@@ -143,7 +143,7 @@ def _read(conn):
         raise _Failure("模型响应格式错误，请核对 API 地址与协议") from None
 
 
-def _post(url, secret, body, stop, result, finished):
+def _send(url, secret, body, stop, result, finished, reader, timeout, form, stream):
     # DNS lookup can block beyond socket timeouts. After a late connection, never send.
     conn = None
     try:
@@ -156,20 +156,21 @@ def _post(url, secret, body, stop, result, finished):
         conn.set_debuglevel(0)
         conn.connect()
         sock = result["socket"] = conn.sock
-        sock.settimeout(_TIMEOUT)
+        sock.settimeout(timeout)
         headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
+            "Accept": "text/event-stream" if stream else "application/json",
             "Connection": "close",
         }
+        if body is not None:
+            headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
         if secret:
             headers["Authorization"] = "Bearer " + secret
         if stop():
             return
-        conn.request("POST", url.path, body, headers)
-        result["data"] = _read(conn)
+        conn.request("GET" if body is None else "POST", url.path, body, headers)
+        result["data"] = reader(conn)
     except ServiceError as exc:
-        result["service"] = (exc.status, str(exc), exc.delay)
+        result["service"] = exc.with_traceback(None)
     except _Failure as exc:
         result["error"] = str(exc)
     except ssl.SSLError:
@@ -190,8 +191,14 @@ def chat(address, secret, payload, cancel):
     if canonical != address:
         raise ValueError("API 地址已变化，请重新确认")
     body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
+    return request(urlsplit(address), secret, body, cancel, reader=_read)
+
+
+def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stream=False):
+    """Internal adapter. The caller validates the destination and sanitizes all remote errors."""
+    timeout = _TIMEOUT if timeout is None else timeout
     result, finished = {}, threading.Event()
-    deadline = time.monotonic() + _TIMEOUT
+    deadline = time.monotonic() + timeout
 
     def stop():
         return cancel.is_set() or time.monotonic() >= deadline
@@ -210,7 +217,9 @@ def chat(address, secret, payload, cancel):
     if cancel.is_set():
         raise InterruptedError("已取消模型请求")
     worker = threading.Thread(
-        target=_post, args=(urlsplit(address), secret, body, blocked, result, finished), daemon=True
+        target=_send,
+        args=(url, secret, body, blocked, result, finished, reader, timeout, form, stream),
+        daemon=True,
     )
     worker.start()
     while not finished.wait(0.05):
@@ -227,7 +236,7 @@ def chat(address, secret, payload, cancel):
     if time.monotonic() >= deadline:
         raise RuntimeError(_TIMEOUT_MESSAGE)
     if "service" in result:
-        raise ServiceError(*result["service"])
+        raise result["service"] from None
     if "error" in result:
         raise RuntimeError(result["error"])
     return result["data"]

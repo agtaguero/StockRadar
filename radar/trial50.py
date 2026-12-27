@@ -39,6 +39,8 @@ def sample(levels=False, rebalance=False):
 
 
 def _advice(error):
+    if "ChatGPT" in error:
+        return error[:200]
     for key, help_text in (
         ("401", "密钥认证未通过，请核对当前服务和密钥。"),
         ("403", "请检查账号权限、模型权限与服务区域。"),
@@ -156,7 +158,7 @@ class Trial:
             packet=packet,
             chars=len(raw) + len(system),
             schema=pilot50.schema(auth.model, kind, levels=levels, rebalance=rebalance)
-            if auth.provider == "openai"
+            if auth.provider in ("openai", "chatgpt")
             else None,
         )
 

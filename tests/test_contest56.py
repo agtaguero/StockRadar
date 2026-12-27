@@ -114,6 +114,32 @@ class Match(unittest.TestCase):
         self.assertIsNotNone(r["stats"][1]["stability"])
         self.assertNotEqual(r["stats"][1]["cost"], r["stats"][2]["cost"])
 
+    def test_mixed_subscription_and_api_comparison_only_prices_the_api_account(self):
+        from planfixture662 import MODEL, Routes, connected, historical
+
+        desk = model29.Desk(self.b)
+        plan = desk.access.plan = connected()
+        self.profiles["A"] = lab.Credential(
+            dict(consent=True, provider="chatgpt", model=MODEL, session=plan.id),
+            desk._limits,
+            desk.access,
+        )
+        _, preview = self.prepare(rates={"B": self.x["rates"]["B"]})
+        self.assertIsNone(preview["actors"][1]["estimate"])
+        self.assertGreater(preview["actors"][2]["estimate"], 0)
+        with self.assertRaises(ValueError):
+            self.prepare(rates={})
+        routes = Routes()
+        routes.hook = historical
+        with routes.stub():
+            report = self.execute()
+        self.assertEqual(report["paired"], 2)
+        self.assertEqual(len(routes.sent), 4)
+        self.assertEqual(report["stats"][1]["reported"], 4)
+        self.assertIsNone(report["stats"][1]["cost"])
+        self.assertGreater(report["stats"][2]["cost"], 0)
+        self.assertNotIn(plan.id, str(report))
+
     def test_one_model_failure_never_disappears_or_corrupts_another(self):
         self.prepare()
 
