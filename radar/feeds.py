@@ -11,10 +11,15 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from . import clockcheck, opening461, sources17
+from .quote_fields import FeedError
+from .quote_fields import number as _number
+from .quote_fields import ohlc as _ohlc
+from .quote_fields import quote as _quote
+from .quote_fields import symbol as _symbol
+from .symbols import INDICES as _INDICES
 from .timing import CST, STALE, now, quality
 from .trading import is_session, previous_session
 
-_INDICES = {"sh000001", "sz399001", "sz399006", "sh000300"}
 _TENCENT = "https://web.ifzq.gtimg.cn/appstock/app/"
 _SINA_LIST = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
 _SINA_KLINE = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData"
@@ -30,23 +35,6 @@ _MAX_BYTES = 1024 * 1024
 _BAD_DATA = (ValueError, KeyError, IndexError, TypeError, OverflowError, AttributeError, RecursionError)
 _RETRY_AFTER = 90
 _prefer_sina_until: dict[str, float] = {}
-
-
-class FeedError(RuntimeError):
-    """A provider is unavailable or has supplied unusable data."""
-
-
-def _symbol(code: str) -> str:
-    value = str(code).strip().lower()
-    if value in _INDICES:
-        return value
-    match = re.fullmatch(r"(sh|sz|bj)?([0-9]{6})", value)
-    if match:
-        prefix, digits = match.groups()
-        for market, starts in (("sh", ("60", "68")), ("sz", ("00", "30")), ("bj", ("4", "8", "92"))):
-            if prefix in (None, market) and digits.startswith(starts):
-                return market + digits
-    raise ValueError(f"不支持的 A 股代码或指数：{code}")
 
 
 def _get(url: str) -> str:
@@ -92,41 +80,6 @@ def _get(url: str) -> str:
             else "网络或连接异常"
         )
         raise FeedError(f"{host} 获取行情失败（{reason}）") from exc
-
-
-def _number(value) -> float:
-    n = float(value)
-    # Reject nonfinite values and quantities outside the storage range.
-    if isinstance(value, bool) or not 0 <= n <= 1e16:
-        raise ValueError("数值无效")
-    return n
-
-
-def _ohlc(op, high, low, close):
-    op, high, low, close = map(_number, (op, high, low, close))
-    if not (0 < low <= min(op, close) <= max(op, close) <= high):
-        raise ValueError("开高低收价格异常")
-    return op, high, low, close
-
-
-def _quote(symbol, name, price, prev, op, high, low, volume, amount, stamp, source):
-    op, high, low, price = _ohlc(op, high, low, price)
-    prev = _number(prev)
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 32 or not prev:
-        raise ValueError("缺少名称或昨收")
-    return dict(
-        code=symbol if symbol in _INDICES else symbol[2:],
-        name=name.strip(),
-        price=price,
-        prev=prev,
-        open=op,
-        high=high,
-        low=low,
-        volume=int(_number(volume)),
-        amount=_number(amount),
-        time=stamp,
-        source=source,
-    )
 
 
 class _Page(dict):

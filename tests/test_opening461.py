@@ -147,11 +147,11 @@ class Quotes(unittest.TestCase):
                 wire("sh000001", stamp, matched=True, sina=True, price="10.31"),
                 feeds.FeedError("超时"),
             ]
-            self.assertIn("腾讯证券 / 新浪财经 · " + label, sources17.diagnose())
+            self.assertIn("腾讯证券 / 新浪财经 · " + label, crosscheck.diagnose())
 
     def test_diagnostic_distinguishes_indication_transport_and_missing(self):
         self.get.side_effect = [wire("sh000001"), "", feeds.FeedError("网关 HTTP 502")]
-        report = sources17.diagnose()
+        report = crosscheck.diagnose()
         self.assertIn("尚无开盘成交", report)
         self.assertIn("缺少有效报价", report)
         self.assertIn("HTTP 502", report)

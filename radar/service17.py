@@ -4,7 +4,7 @@ import secrets
 import threading
 from datetime import datetime, timedelta
 
-from . import adjust17, calendar17, center17, errorlog, quality, sources17, timing, trading
+from . import adjust17, calendar17, center17, crosscheck, errorlog, quality, sources17, timing, trading
 from .job_policy import BLOCKING
 from .symbols import STOCK
 
@@ -208,7 +208,7 @@ class Hub:
                 raise ValueError("请等待后台任务完成后再更新交易日历")
             return self.run(op, lambda token, post: calendar17.update(home))
         if op == "diagnose17":
-            return self.run(op, lambda token, post: sources17.diagnose())
+            return self.run(op, lambda token, post: crosscheck.diagnose())
         raise ValueError("未知任务")
 
     def _reload_calendar(self):

@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from . import timing
+from .quote_fields import FeedError
 
 FOLDER = "logs"
 LIMIT = 256 * 1024
@@ -63,8 +64,6 @@ def _frames(exc):
 
 def expected(exc):
     """Feed outages, cancellations and Chinese validation messages are normal results."""
-    from .feeds import FeedError
-
     if isinstance(exc, (FeedError, InterruptedError)):
         return True
     return isinstance(exc, ValueError) and bool(exc.args) and bool(_CJK.search(str(exc.args[0])))

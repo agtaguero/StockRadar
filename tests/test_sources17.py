@@ -9,7 +9,7 @@ from datetime import datetime
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from radar import feeds, sources17, timing
+from radar import crosscheck, feeds, sources17, timing
 
 CLOCK = datetime(2026, 12, 12, 9)
 STAMP = int(datetime(2026, 12, 11, 15, 1, tzinfo=timing.CST).timestamp())
@@ -159,7 +159,7 @@ class ThirdSource(unittest.TestCase):
     def test_diagnostics_fixed_public_symbol_independent_sources(self, get):
         sources17.set_enabled(False)
         get.side_effect = [quote(), sina(), single(f43=9.9)]
-        report = sources17.diagnose()
+        report = crosscheck.diagnose()
         self.assertIn("腾讯证券 / 新浪财经 · 一致", report)
         self.assertIn("新浪财经 / 东方财富 · 价格冲突", report)
         self.assertEqual(get.call_count, 3)
@@ -174,7 +174,7 @@ class ThirdSource(unittest.TestCase):
         error = HTTPError("https://example.com", 429, "限流", {"Retry-After": "120"}, None)
         opening.side_effect = [URLError(ssl.SSLCertVerificationError("无效")), io.BytesIO(b""), error]
         with patch("radar.sources17.time.monotonic", return_value=100) as ticks:
-            report = sources17.diagnose()
+            report = crosscheck.diagnose()
             self.assertIn("HTTPS 证书验证失败", report)
             self.assertIn("无法判断一致性", report)
             self.assertEqual(sources17.status()[2]["state"], "暂停请求")

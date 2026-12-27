@@ -60,7 +60,7 @@ class Trail(unittest.TestCase):
             feeds._symbol("invalid")
         except ValueError as exc:
             errorlog.record(exc, fatal=True)
-        self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/feeds\.py:\d+ _symbol$")
+        self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/quote_fields\.py:\d+ symbol$")
 
     def test_normal_results_are_skipped_but_bugs_are_kept(self):
         self.capture(feeds.FeedError("超时"))

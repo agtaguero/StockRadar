@@ -7,10 +7,10 @@ import time
 from collections import deque
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
-from itertools import combinations
 from urllib.error import HTTPError, URLError
 
-from . import opening461, timing
+from . import timing
+from .quote_fields import FeedError
 
 NAMES = ("腾讯证券", "新浪财经", "东方财富")
 _lock = threading.Lock()
@@ -191,8 +191,6 @@ def _error_label(exc):
 
 def observe(index, kind, load, *, retry=False, valid=bool, quote_day=None, cancel=None):
     """Time each attempt until its reply is parsed. Never hold the lock during I/O or backoff."""
-    from .feeds import FeedError
-
     for attempt in range(2 if retry else 1):
         with _lock:
             if _paused.get(index, 0) > time.monotonic():
@@ -235,58 +233,3 @@ def observe(index, kind, load, *, retry=False, valid=bool, quote_day=None, cance
         else:
             _record(index, kind, start, **meta)
         return result
-
-
-def diagnose() -> str:
-    """Check system trust and each provider independently, using only the SSE Composite."""
-    from . import crosscheck, feeds
-
-    symbol = "sh000001"
-    lines = ["公开样本 · 上证指数（sh000001）"]
-    try:
-        context = ssl.create_default_context()
-        count = context.cert_store_stats()["x509_ca"]
-        lines.append(f"系统 HTTPS 信任库已加载 {count} 张 CA 证书，按系统设置校验证书与主机名。")
-    except (OSError, ValueError):
-        lines.append("系统证书库加载失败，请检查程序安装和本机证书。")
-    quotes = {}
-    for i, name in enumerate(NAMES):
-        start = time.monotonic()
-        try:
-            page = feeds._page([symbol], i)
-            q = page.get(symbol)
-        except feeds.FeedError as exc:
-            lines.append(f"{name} · 检查失败 · {exc}")
-            continue
-        elapsed = round(1000 * (time.monotonic() - start))
-        detail = "已响应，缺少有效报价"
-        clock = timing.now()
-        ref = opening461.visible(getattr(page, "references", {}).get(symbol), clock)
-        if ref:
-            status = f"已撮合 {ref['matched']:.2f} 点" if "matched" in ref else "尚无开盘成交"
-            detail = (
-                f"{opening461.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
-            )
-        elif q:
-            quotes[name] = q
-            detail = f"{q['price']:.2f} 点 · {q['time']} · {timing.quality(q, timing.now(), 'live')}"
-        lines.append(f"{name} · HTTPS 证书验证通过 · {elapsed} ms · {detail}")
-    clock = timing.now()
-    if opening461.stage(clock) and len(quotes) < 2:
-        lines.append("盘前参考不参与实时报价一致性核对。")
-    elif len(quotes) < 2:
-        lines.append("可用报价不足两份，无法判断一致性。")
-    for a, b in combinations(quotes, 2):
-        label, reason = crosscheck._compare(quotes[a], quotes[b], clock)
-        # Different ticks during continuous trading need not have the same price.
-        # Keep the stricter crosscheck policy unchanged outside this connectivity report.
-        if (
-            label == "价格冲突"
-            and timing.phase(clock) == timing.LIVE
-            and quotes[a]["time"] != quotes[b]["time"]
-        ):
-            label = "采样时点不同"
-            reason += "，请以同一时刻的价格核对"
-        lines.append(f"{a} / {b} · {label} · {reason}")
-    lines.append(f"北京时间 {clock:%Y-%m-%d %H:%M:%S} · 仅供诊断，不更新行情或监测。")
-    return "\n".join(lines)

@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import feeds, host45, sql41
+from . import host45, quote_fields, sql41
 
 PRIVATE = ".channels34.json"
 MAX_SIZE = 1024 * 1024
@@ -187,11 +187,11 @@ def licensed(config, codes):
         try:
             if r["code"] not in codes:
                 continue
-            symbol = feeds._symbol(r["code"])
+            symbol = quote_fields.symbol(r["code"])
             stamp = datetime.fromisoformat(r["time"])
             if stamp.isoformat(" ", timespec="seconds") != r["time"]:
                 continue
-            row = feeds._quote(
+            row = quote_fields.quote(
                 symbol,
                 *(
                     r[k]
