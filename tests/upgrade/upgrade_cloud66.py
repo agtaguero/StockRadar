@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-def check_restarts(folder, previous, version, current, target, environment):
+def check_restarts(folder, previous, version, current, target, environment, legacy):
     # Both programs run in isolated interpreters. Only the synthetic profile is shared.
     cases = product(((version, previous), (target, current)), (0, 1, 800000, 999999), (False, True))
     for (prior, seed), micros, detach in cases:
@@ -30,6 +30,7 @@ def check_restarts(folder, previous, version, current, target, environment):
                         expected,
                         str(micros),
                         str(int(detach)),
+                        str(legacy),
                     ],
                     cwd=app,
                     env=environment(home),
@@ -71,23 +72,25 @@ def resume(case, read, due):
 
 
 def worker():
-    step, prior, expected, micros, detach = sys.argv[1:]
+    step, prior, expected, micros, detach, legacy = sys.argv[1:]
     home = Path(os.environ["STOCKRADAR_HOME"])
     assert home == home.resolve() and home.name.startswith("sr-cloud66-")
     assert (home / "fixture").read_text(encoding="ascii") == "synthetic"
     assert step in ("save", "resume") and detach in ("0", "1")
-    # Bind only the fixture package, then restrict application imports to the requested tree.
-    fixtures = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(fixtures))
-    import tests
-
-    assert Path(tests.__file__).resolve() == fixtures / "tests/__init__.py"
     source = Path.cwd().resolve()
-    sys.path[0] = str(source)
-    from radar import audit50, cloud50, core, safety41
-    from tests.unit import test_cloud50
+    sys.path.insert(0, str(source))
+    if step == "save" and expected in {"6.6.0", "6.6.1", "6.6.2"}:
+        from radar import audit50, cloud50, core, safety41
 
-    assert Path(test_cloud50.__file__).resolve() == fixtures / "tests/unit/test_cloud50.py"
+        fixtures = Path(legacy).resolve()
+        sys.path.insert(1, str(fixtures))
+        import test_cloud50
+    else:
+        from radar import audit50, cloud50, core, safety41
+        from tests.unit import test_cloud50
+
+        fixtures = source / "tests/unit"
+    assert Path(test_cloud50.__file__).resolve() == fixtures / "test_cloud50.py"
     at = test_cloud50.at
     assert safety41.VERSION == expected
     for module in (audit50, cloud50, core, safety41):

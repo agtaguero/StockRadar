@@ -518,7 +518,12 @@ def upgrade(args, release, folder, exe):
     if release in {"6.6.0", "6.6.1", "6.6.2"} and exe is None and args.source.resolve() == ROOT:
         from tests.upgrade.upgrade_cloud66 import check_restarts
 
-        check_restarts(folder, source, release, ROOT, TARGET, environment)
+        # 6.6.0 and 6.6.1 predate the restart fixture. Only load the two test
+        # helpers from a verified 6.6.2 tree, never its application modules.
+        fixtures = source if release == "6.6.2" else unpack(
+            args.releases, "6.6.2", folder / "fixtures", args.baseline
+        )
+        check_restarts(folder, source, release, ROOT, TARGET, environment, fixtures / "tests")
     home = folder / "home"
     (home / "runtime").mkdir(mode=0o700, parents=True)
     run_core(source, home, version, True)
