@@ -40,6 +40,20 @@
 - **保护旧资料**　`radar/market/store.py` 通过 `radar/market/migrations.py` 的 `opening` 启动写事务，取得写锁后重查版本。升级非空旧库时先暂停其他写入并保留安全副本。恢复流程在已核验的临时副本上试开，原件另有保留。
 - **提交变更**　业务表由所属模块维护。`radar/app/library_setup.py` 按顺序初始化各模块，和基础表变更共用事务。升级检查通过后才写入新版本号。新增步骤不要在中途提交，失败时应能回滚并重新打开。回退操作见[升级与恢复](UPGRADING.md)。
 
+### 业务代码怎样读写
+
+`radar/base/data_access.py` 给业务提供限时使用的接口。直接拿到连接的旧模块名单由 `tests/unit/test_architecture.py` 核对。每次收拢一处，删除相应的名单项。写入归属由 `tests/unit/test_table_ownership.py` 检查。
+
+| 操作 | 建议调用 | 事务约定 |
+| --- | --- | --- |
+| 读取一行或有上限的多行 | `store.one(sql, args)` 和 `store.rows(sql, args)` | 只接受 SELECT，不提交已有改动 |
+| 一组关联查询 | `store.read(query, *args)` 或 `with store.reading() as db` | 返回结果在作用域内取完，不能把游标留给下一次操作 |
+| 单个写入单元 | `with store.writing() as db` | 使用原来的驱动提交或回滚边界 |
+| 命令已有独立写入段 | `store.run(command, *args)` 或 `with store.session() as db` | 仅在命令自己的 `with db` 中执行增删改 |
+| 一次操作需要局部回滚 | `with store.savepoint() as db` | 保留外层事务，不提前提交 |
+
+这些接口只传给受信任的业务函数。表名和查询语句由代码定义，输入用参数绑定。不得让模型、界面或导入文件指定 SQL。后台任务使用自己的连接或冻结的值，切库后先检查任务归属再处理结果。
+
 ## 核对本地和后台授权
 
 - **前台与切库**　`radar/app/native_dialogs.py` 的 `Guard` 管理窗口锁定，`radar/app/dispatch.py` 负责服务的接入和退出。操作登记表保存处理方式，调用时才取得当前服务。切库后不要把旧连接、预览或迟到的任务结果交给新库。
