@@ -19,9 +19,16 @@
     data25:'数据中心和行情',quality30:'数据状态和覆盖',review20:'复盘助手和交易日志',
     language29:'条件选股',lab16:'策略回测、方案',manual41:'用户手册与快捷键'
   };
+  function modelTopic(){
+    // Use the visible selection, including provider changes not yet saved.
+    const form=byId('m29-root');
+    const selected=form?.querySelector('[data-m29=provider][aria-pressed=true]');
+    if(selected?.dataset.id==='chatgpt')return '连接 ChatGPT 订阅';
+    return form?.dataset.purpose==='cloud50'?'云端 AI 操盘与五日报告':'本地与云端模型';
+  }
   function topic(k){
-    if(k==='model29'&&byId('m29-root')?.dataset.purpose==='cloud50')return topic('cloud50');
     const name=api().pages()[k];
+    const preferred=k==='model29'?modelTopic():topics[k];
     const action=k==='cloud50'?'section':'tab';
     const tab=k==='cloud50'&&document.querySelector('#cloud50View .c50-practice')?'review':
       document.querySelector('#'+k+'View [data-do="'+action+'"].on')?.dataset.value;
@@ -32,7 +39,7 @@
       vault41:{backup:'跨电脑迁移',check:'版本更新',layout:'快捷键'}})[k]?.[tab];
     if(detail){const id=chapters.findIndex(c=>c.title.includes(detail)&&c.pages.includes(name));if(id>=0)return id;}
     if(k==='home'&&api().live())return chapters.findIndex(c=>c.title.includes('周末和节假日'));
-    for(const test of [c=>topics[k]&&c.title.includes(topics[k]),c=>c.title.includes(name),c=>c.pages[0]===name,c=>c.pages.includes(name)]){
+    for(const test of [c=>preferred&&c.title.includes(preferred),c=>c.title.includes(name),c=>c.pages[0]===name,c=>c.pages.includes(name)]){
       const id=chapters.findIndex(test);if(id>=0)return id;
     }
     return 0;
@@ -76,7 +83,9 @@
     const shortcuts=c.pages.map(name=>{
       const key=keyOf(name);
       if(!key||key==='manual41'||(modal&&key===api().here()))return '';
-      return `<button class="btn" data-guidego="${e(key)}">${mark(name,q)}${api().icon('right',13)}</button>`;
+      // Only chapters led by the five-day experiment link to its trading profile.
+      const trading=key==='model29'&&c.pages[0]===api().pages().cloud50;
+      return `<button class="btn" data-guidego="${e(key)}"${trading?' data-guide-cloud':''}>${mark(trading?'操盘'+name:name,q)}${api().icon('right',13)}</button>`;
     }).join('');
     return `<article class="guide-prose"><small>${e(c.group)}　/　${String(index+1).padStart(2,'0')}</small>
       <h2>${mark(c.title,q)}</h2>${lines}
@@ -134,6 +143,10 @@
     if(!b)return;
     if(b.dataset.guidego&&Object.hasOwn(api().pages(),b.dataset.guidego)){
       if(b.dataset.guidego===api().here()){api().closeModal();return;}
+      if(b.dataset.guidego==='model29'&&b.hasAttribute('data-guide-cloud')){
+        if(!api().live())return api().toast('请先切换到联网行情，再设置操盘模型');
+        return api().navigate('model29',{from:'cloud50'});
+      }
       return api().navigate(b.dataset.guidego);
     }
     if(b.hasAttribute('data-guidefull'))return api().navigate('manual41',{chapter:Number(b.dataset.guidefull)});

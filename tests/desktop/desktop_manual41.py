@@ -44,10 +44,95 @@ check(q('#guideBody h2').innerText.includes('交易驾驶舱'),'full article');
 await click('#nav [data-v=home]');await click('[data-a=dismissGuide41]');await until(()=>!q('.welcome41'));
 await click('#local [data-v=manual41]');await ready('manual41');
 await click('#nav [data-v=home]');check(!q('.welcome41'),'dismissal');
+
+// Trading settings are live-only. A guide shortcut must never switch libraries.
+const trading='云端 AI 操盘与五日报告', subscription='连接 ChatGPT 订阅';
+const modelLink='[data-guidego=model29]', request=RadarUI.call;
+const purposes=[], unexpected=[];
+function observeHelp(op,args={}){
+  if(op==='model29')purposes.push(args.purpose||'ai29');
+  // The tour uses only local reads, including the list of accounts on this device.
+  if(!['manual41','cloud50','model29'].includes(op)&&!(op==='account662'&&args.action==='state')){
+    unexpected.push(op);
+    return Promise.reject(Error('unexpected operation during help '+op));
+  }
+  return request(op,args);
+}
+RadarUI.call=observeHelp;
+await open('manual41',{topic:trading});
+await click('#guideBody '+modelLink);
+check(!RadarUI.live()&&RadarUI.here()==='manual41'&&q('#toast').innerText.includes('联网行情'),
+      'trading settings need live mode');
+await open('cloud50');
+enter('capital','125000');
+press('F1');
+await click('.help41 '+modelLink);
+check(q('.help41')&&!purposes.length&&!RadarUI.live(),'demo help opened a model');
+press('Escape');
+check(q('main [name=capital]').value==='125000','demo plan overwritten');
+RadarUI.call=request;
+RadarUI.navigate('home');
 await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
 await until(()=>q('[data-a=lastCloseHelp41]'));await shot('empty');
 await click('[data-a=lastCloseHelp41]');await ready('manual41');
 check(q('#guideBody h2').innerText.includes('周末'),'last close');
+
+// Both the help dialog and the full manual must select the intended model profile.
+RadarUI.call=observeHelp;
+const providers='#m29-root [data-m29=provider]';
+async function checkSettings(scope){
+  await until(()=>q(providers+'[aria-pressed=true]'),'provider list');
+  check(q('#m29-root').dataset.purpose===scope&&purposes.at(-1)===scope,'model purpose '+scope);
+}
+async function modelHelp(title,input){
+  const before=purposes.length;
+  press('F1',input);
+  await until(()=>q('.help41 article h2'));
+  check(q('.help41 article h2').innerText===title,'expected model help '+title);
+  check(!q('.help41 '+modelLink),'self link would reload model settings');
+  press('Escape');
+  check(purposes.length===before&&input.isConnected,'model settings reloaded');
+}
+async function providerHelp(scope){
+  const ids=all(providers).map(b=>b.dataset.id);
+  check(ids.includes('chatgpt')&&ids.includes('openai')&&ids.includes('ollama')===(scope==='ai29'),
+        'unexpected model choices '+scope);
+  for(const id of ids){
+    await click(providers+'[data-id="'+id+'"]');
+    await until(()=>q(providers+'[aria-pressed=true]:not(:disabled)')?.dataset.id===id,'select '+id);
+    const plan=id==='chatgpt', input=q(plan?'#m29-network':'#m29-model');
+    if(plan)input.open=true;
+    else field('#m29-model','draft-'+id);
+    await modelHelp(plan?subscription:scope==='cloud50'?trading:'本地与云端模型',input);
+    check(plan?input.open:input.value==='draft-'+id,'help overwrote unsaved model settings '+id);
+  }
+}
+for(const topic of [trading,'初选范围、复查频率','同方案对照与复用参数']){
+  await open('manual41',{topic});
+  await click('#guideBody '+modelLink);
+  await checkSettings('cloud50');
+}
+await open('cloud50');
+enter('capital','115000');
+press('F1');
+await click('.help41 '+modelLink);
+await checkSettings('cloud50');
+check(!q('#m29-enabled').checked,'help enabled a trading model');
+await providerHelp('cloud50');
+await click('[data-m29=back]');await ready('cloud50');
+check(q('main [name=capital]').value==='115000','trading shortcut lost plan draft');
+await open('manual41',{topic:subscription});
+await click('#guideBody '+modelLink);
+await checkSettings('ai29');
+await providerHelp('ai29');
+for(const from of ['lab55','arena56']){
+  RadarUI.navigate('model29',{from,provider:'chatgpt'});
+  await checkSettings('ai29');
+  await until(()=>q('#m29-root [data-m29=plan-login]'),'subscription from '+from);
+  await modelHelp(subscription,q('#m29-network'));
+}
+RadarUI.call=request;
+check(!unexpected.length,'non-read operations from help '+unexpected);
 """,
     welcome=True,
     prepare=offline_libraries,
