@@ -6,7 +6,7 @@ from copy import copy
 from datetime import date, datetime
 from pathlib import Path
 
-from . import migrations, rights42, waits66
+from . import alert_records, migrations, rights42, waits66
 from . import sql41 as sqlite3
 
 _HORIZONS = (1, 3, 5, 10, 20)
@@ -417,7 +417,7 @@ class Store:
 
     def read_all(self):
         with self._db:
-            self._db.execute("UPDATE alerts SET read=1 WHERE read=0")
+            alert_records.mark_read(self._db)
 
     def record(self, quote, signal):
         now, price = _time(quote), _trade_price(quote)
@@ -570,20 +570,9 @@ def evaluate_rules(db, quotes):
                 condition = _message(rule, price, prev) if rule["enabled"] and ready else None
                 if condition:
                     message = f"{quote.get('name') or code} · {condition}，现价 {price:.2f} 元"
-                    cursor = db.execute(
-                        "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)",
-                        (code, stamp, message),
-                    )
-                    db.execute("INSERT OR IGNORE INTO price_ids43 VALUES(?)", (cursor.lastrowid,))
-                    alerts.append(
-                        dict(
-                            id=cursor.lastrowid,
-                            code=code,
-                            time=stamp,
-                            message=message,
-                            read=False,
-                        )
-                    )
+                    alert = alert_records.append(db, code, stamp, message)
+                    db.execute("INSERT OR IGNORE INTO price_ids43 VALUES(?)", (alert["id"],))
+                    alerts.append(alert)
                     rule["last_alert"] = stamp
                 # Commit cursor, peak and cooldown atomically with any alerts.
                 db.execute(
