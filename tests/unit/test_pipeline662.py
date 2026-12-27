@@ -7,9 +7,9 @@ from unittest.mock import patch
 from radar import (
     assistant29,
     audit50,
+    decision_protocol,
     language29,
     model29,
-    pilot50,
     responses662,
     transport29,
     trial50,
@@ -119,9 +119,9 @@ class Paper(Wire):
                 else market.decision(orders=[], next=45)
             )
         self.assertEqual(
-            payload["text"], dict(format={"type": "json_schema", **pilot50.schema(MODEL, stage)})
+            payload["text"], dict(format={"type": "json_schema", **decision_protocol.schema(MODEL, stage)})
         )
-        self.assertEqual(payload["instructions"], pilot50.prompt(stage))
+        self.assertEqual(payload["instructions"], decision_protocol.prompt(stage))
         return http(stream(market.dump(answer), usage=dict(input_tokens=1000, output_tokens=200)))
 
     def test_full_five_day_contract_without_api(self):

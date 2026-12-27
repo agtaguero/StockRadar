@@ -19,9 +19,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from radar import (
     access662,
+    decision_protocol,
     experiment55,
     model29,
-    pilot50,
     route662,
     signin662,
     subscription662,
@@ -494,7 +494,7 @@ class Inference(DeskCase):
     def test_one_shot_stream_protocol_schema_usage_and_no_billable_fallback(self):
         plan = self.connect()
         self.routes.replies.append(http(stream('{"ok":true}')))
-        schema = pilot50.schema(MODEL, "scout")
+        schema = decision_protocol.schema(MODEL, "scout")
         config, counts = self.desk.prepare(), {}
         with patch.object(transport29, "chat", side_effect=AssertionError("unexpected API")):
             answer = model29.generate(

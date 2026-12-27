@@ -20,7 +20,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from radar import model29, paper50, pilot50, scout50, transport29
+from radar import decision_protocol, model29, paper50, pilot50, scout50, transport29
 from radar.market50 import dump
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 
@@ -221,7 +221,7 @@ class Connection(unittest.TestCase):
                 self.assertNotIn(SECRET, dump(payload))
                 self.assertNotIn(PRIVATE, dump(payload))
                 self.assertEqual(
-                    payload["response_format"]["json_schema"], pilot50.schema(cfg.model, kind)
+                    payload["response_format"]["json_schema"], decision_protocol.schema(cfg.model, kind)
                 )
                 shape = payload["response_format"]["json_schema"]["schema"]
                 key = "picks" if kind == "scout" else "orders"
@@ -256,7 +256,7 @@ class Connection(unittest.TestCase):
             payload = server.calls[4][2]
             self.assertEqual(
                 payload["response_format"]["json_schema"],
-                pilot50.schema(cfg.model, "decide", levels=True),
+                decision_protocol.schema(cfg.model, "decide", levels=True),
             )
             self.assertIn("观察价", payload["messages"][0]["content"])
             # A fresh isolated client per provider also verifies parameter separation over TLS.

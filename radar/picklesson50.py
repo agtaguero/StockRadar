@@ -5,10 +5,10 @@ import math
 import secrets
 from datetime import datetime, time
 
-from . import audit50, example50, market50, pilot50, session47
+from . import audit50, decision_protocol, example50, market50, screen_inputs, session47
 
 OP = "pickLesson50"
-LIMIT = pilot50.MAX_ORDERS
+LIMIT = decision_protocol.MAX_ORDERS
 # No strings from a provider or a model, dates, ranks, holdings, or subsequent quotes in a question.
 FIELDS = (
     "price",
@@ -71,8 +71,8 @@ def _basis(order, row):
     results = []
     for fact in facts:
         k = fact["field"]
-        _valid(k in pilot50.DECISION_UNITS and _number(row[k]) and row[k] == fact["value"])
-        results.append(dict(label=pilot50.DECISION_UNITS[k], value=row[k], asof=fact.get("asof", "")))
+        _valid(k in decision_protocol.DECISION_UNITS and _number(row[k]) and row[k] == fact["value"])
+        results.append(dict(label=decision_protocol.DECISION_UNITS[k], value=row[k], asof=fact.get("asof", "")))
     return results
 
 
@@ -99,7 +99,7 @@ def _pair(day, records, example):
     orders = _indexed(answer["orders"])
     endings = _indexed(comp["rows"])
     _valid(
-        0 < len(endings) <= pilot50.MAX_RESEARCH
+        0 < len(endings) <= screen_inputs.MAX_RESEARCH
         and len(endings) == choice["buy"]["total"] + choice["other"]["total"]
     )
     _valid(orders.keys() <= inputs.keys() and len(orders) <= LIMIT)
@@ -112,7 +112,7 @@ def _pair(day, records, example):
             code not in held
             and (time(9, 30) <= tick.time() < time(11, 30) or time(13) <= tick.time() < session47.CUTOFF)
             and tick <= now
-            and 0 <= (accepted - tick).total_seconds() <= pilot50.STALE_SECONDS
+            and 0 <= (accepted - tick).total_seconds() <= screen_inputs.STALE_SECONDS
         )
         _valid(r["at"] == record["at"] and r["name"] == record["name"] and r["price"] == record["start"])
         _valid(

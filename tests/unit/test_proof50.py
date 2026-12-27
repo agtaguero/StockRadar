@@ -6,7 +6,7 @@ from copy import deepcopy
 from threading import Event
 from unittest.mock import patch
 
-from radar import model29, paper50, pilot50, report50, scout50
+from radar import decision_protocol, model29, paper50, pilot50, report50, scout50
 from radar.market50 import dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 
@@ -23,7 +23,7 @@ class Assertions(unittest.TestCase):
 
     def parse(self, sentence, fields=("price", "pct"), risk="可能回撤"):
         o = dict(self.o, why=sentence, basis=list(fields), risk=risk)
-        return pilot50.parse(dump(decision(orders=[o])), "decide", self.data)["orders"][0]
+        return decision_protocol.parse(dump(decision(orders=[o])), "decide", self.data)["orders"][0]
 
     def test_explicit_prices_percentages_and_lot_size_do_not_use_other_symbols(self):
         for claim in (
@@ -139,12 +139,12 @@ class Assertions(unittest.TestCase):
         good, bad = self.o, dict(self.o, code=LAST, why="现价10.25元")
         msg = decision(orders=[good, bad])
         with self.assertRaisesRegex(ValueError, LAST):
-            pilot50.parse(dump(msg), "decide", self.data)
+            decision_protocol.parse(dump(msg), "decide", self.data)
         watch = dict(
             code=FIRST, direction="above", price=10.5, why="当前价10.5元", basis=["price", "pct"]
         )
         with self.assertRaisesRegex(ValueError, FIRST):
-            pilot50.parse(dump(decision(levels=[watch])), "decide", dict(self.data, priceReview=True))
+            decision_protocol.parse(dump(decision(levels=[watch])), "decide", dict(self.data, priceReview=True))
         self.assertFalse(self.s["pending"])
         self.assertFalse(self.s["book"]["trades"])
 
@@ -178,7 +178,7 @@ class Assertions(unittest.TestCase):
         original = deepcopy(message)
 
         def result(why):
-            return pilot50.parse(
+            return decision_protocol.parse(
                 dump(dict(view="同批观察", picks=[dict(code=FIRST, basis=["price", "pct"], why=why)])),
                 "scout",
                 message,

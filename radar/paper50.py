@@ -15,6 +15,7 @@ from . import (
     pilot50,
     repeat50,
     score50,
+    screen_inputs,
     session47,
     trace50,
     trading,
@@ -456,7 +457,7 @@ def accept(s, decision, packet, t, *, sources=None):
             continue
         tick = datetime.fromisoformat(row["at"])
         if (
-            not 0 <= (t - tick).total_seconds() <= pilot50.STALE_SECONDS
+            not 0 <= (t - tick).total_seconds() <= screen_inputs.STALE_SECONDS
             or row["at"] < s["since"]
             or row["at"] > packet["now"]
             or session47.window(tick) != "live"
@@ -492,7 +493,7 @@ def accept(s, decision, packet, t, *, sources=None):
         expected = dict(
             order,
             accepted=stamp(t),
-            expires=stamp(t + timedelta(seconds=pilot50.STALE_SECONDS)),
+            expires=stamp(t + timedelta(seconds=screen_inputs.STALE_SECONDS)),
             proposal=detail["price"],
             sample=detail["at"],
             sampleSource=(sources or {}).get(order["code"], ""),

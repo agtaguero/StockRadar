@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 from functools import partial
 
-from . import batchtrial50, modelprofile50, paper50, pilot50, scout50
+from . import batchtrial50, decision_protocol, modelprofile50, paper50, pilot50, scout50
 from .market50 import dump, stamp
 
 JOB = "trialCloud50"
@@ -144,7 +144,7 @@ class Trial:
     def _ready(self, auth, meta, t, limit, kind, packet):
         levels = packet.get("priceReview") is True
         rebalance = packet.get("rebalance") is True
-        system = pilot50.prompt(kind, levels=levels, rebalance=rebalance)
+        system = decision_protocol.prompt(kind, levels=levels, rebalance=rebalance)
         raw = dump(packet)
         key = secrets.token_urlsafe(20)
         self.ticket = (auth, kind, raw, limit, key, time.monotonic(), t)
@@ -157,7 +157,7 @@ class Trial:
             parameters=modelprofile50.hints(meta),
             packet=packet,
             chars=len(raw) + len(system),
-            schema=pilot50.schema(auth.model, kind, levels=levels, rebalance=rebalance)
+            schema=decision_protocol.schema(auth.model, kind, levels=levels, rebalance=rebalance)
             if auth.provider in ("openai", "chatgpt")
             else None,
         )

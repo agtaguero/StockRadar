@@ -4,7 +4,7 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from radar import audit50, cloud50, levels50, paper50, pilot50, report50
+from radar import audit50, cloud50, decision_protocol, levels50, paper50, pilot50, report50
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, packet, quote
@@ -36,10 +36,10 @@ class Levels(unittest.TestCase):
         s = paper50.new({}, {}, self.t)
         self.assertNotIn("priceReview", packet(s, self.t))
         self.assertTrue(self.p["priceReview"])
-        self.assertEqual(pilot50.prompt("decide"), pilot50.DECIDE)
-        self.assertEqual(pilot50.prompt("scout", levels=True), pilot50.SCOUT)
-        self.assertNotIn("levels", pilot50.schema("gpt-4o-mini", "decide")["schema"]["required"])
-        m = pilot50.schema("gpt-4o-mini", "decide", levels=True)["schema"]
+        self.assertEqual(decision_protocol.prompt("decide"), decision_protocol.DECIDE)
+        self.assertEqual(decision_protocol.prompt("scout", levels=True), decision_protocol.SCOUT)
+        self.assertNotIn("levels", decision_protocol.schema("gpt-4o-mini", "decide")["schema"]["required"])
+        m = decision_protocol.schema("gpt-4o-mini", "decide", levels=True)["schema"]
         self.assertIn("levels", m["required"])
         self.assertEqual(
             m["properties"]["levels"]["items"]["properties"]["direction"]["enum"], ["above", "below"]
@@ -165,13 +165,13 @@ class Trigger(unittest.TestCase):
 
     def chat(self, address, key, payload, cancel):
         system, user = payload["messages"]
-        if system["content"] == pilot50.SCOUT:
+        if system["content"] == decision_protocol.SCOUT:
             return fixture.Integration.chat(self, address, key, payload, cancel)
         data = json.loads(user["content"])
         self.assertNotIn(SECRET, dump(payload))
         self.assertNotIn(PRIVATE, dump(payload))
         self.assertIn("levels", payload["response_format"]["json_schema"]["schema"]["required"])
-        self.assertEqual(system["content"], pilot50.prompt("decide", levels=True))
+        self.assertEqual(system["content"], decision_protocol.prompt("decide", levels=True))
         self.assertIn("priceReview", data)
         self.b.requests.append(data)
         if not self.actions:

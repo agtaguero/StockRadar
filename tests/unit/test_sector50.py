@@ -152,7 +152,7 @@ class Eligible(unittest.TestCase):
         from threading import Event
         from unittest.mock import patch
 
-        from radar import paper50, pilot50, report50, scout50, timing
+        from radar import decision_protocol, paper50, pilot50, report50, scout50, timing
         from tests.unit.test_cloud50 import SYMBOLS, at, decision, directory, frame
         from tests.unit.test_cloud50 import quote as tick
 
@@ -198,7 +198,7 @@ class Eligible(unittest.TestCase):
                     self.assertEqual(row[-2:], ["A", 3.5])
         self.assertEqual(seen, set(SYMBOLS) - {SYMBOLS[19]})
         pick = dict(code=target, why="同行差值3.5个百分点，报价相对强", basis=["industryGap", "pct"])
-        chosen = pilot50.parse(market50.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
+        chosen = decision_protocol.parse(market50.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
             "picks"
         ][0]
         self.assertEqual(chosen["origin"]["price"], 10.35)
@@ -206,7 +206,7 @@ class Eligible(unittest.TestCase):
         self.assertIn("A 农林牧渔", report50._proof(chosen))
         for bad in (dict(why="同行差值-1个百分点"), dict(basis=["industry", "price"])):
             with self.assertRaises(ValueError):
-                pilot50.parse(
+                decision_protocol.parse(
                     market50.dump(dict(view="待核实", picks=[dict(pick, **bad)])), "scout", original
                 )
         chosen["why"] = chosen["origin"]["category"] = hidden
@@ -230,13 +230,13 @@ class Eligible(unittest.TestCase):
         ask["orders"][0].update(
             why="入围价10.35元，入围后涨幅4.35%", basis=["scanPrice", "sinceScanPct"]
         )
-        result = pilot50.parse(market50.dump(ask), "decide", now)["orders"][0]
+        result = decision_protocol.parse(market50.dump(ask), "decide", now)["orders"][0]
         self.assertEqual(result["evidence"][0]["asof"], market50.stamp(t))
         self.assertEqual(result["evidence"][1]["asof"], market50.stamp(n))
         self.assertIn("本次 10.8 元", report50._proof(result))
         ask["orders"][0].update(why="入围价10.57元")
         with self.assertRaises(ValueError):
-            pilot50.parse(market50.dump(ask), "decide", now)
+            decision_protocol.parse(market50.dump(ask), "decide", now)
         for invalid in (
             current(t, 10.8),
             current(t - timedelta(seconds=3), 10.3),

@@ -8,7 +8,7 @@ from json import dumps, loads
 from math import isfinite
 from statistics import median
 
-from . import evaluate50, modelprofile50, pilot50
+from . import decision_protocol, evaluate50, modelprofile50, pilot50
 
 LIMIT = 200
 # Increment when portfolio rules, decision inputs or market filters change materially.
@@ -27,8 +27,8 @@ def signature(model, cfg):
         model["endpoint"],
         cfg,
         pilot50.REMINDERS,
-        pilot50.SCOUT,
-        pilot50.prompt(
+        decision_protocol.SCOUT,
+        decision_protocol.prompt(
             "decide",
             levels=bool(cfg.get("priceReview")),
             rebalance=bool(cfg.get("rebalance")),

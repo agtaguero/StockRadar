@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from radar import audit50, batchtrial50, market50, pilot50, trial50
+from radar import audit50, batchtrial50, decision_protocol, market50, screen_inputs, trial50
 from radar.market50 import dump
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import PRIVATE, SECRET
@@ -19,7 +19,7 @@ class Packet(unittest.TestCase):
             self.assertLessEqual(abs(len(rows) - batchtrial50.SIZE / p["parts"]), 1)
             self.assertEqual(len({r[0] for r in rows}), len(rows))
             self.assertEqual(sum(r["count"] for r in p["industries"].values()), batchtrial50.SIZE)
-            self.assertEqual(p["columns"], pilot50.EXTENDED_COLUMNS)
+            self.assertEqual(p["columns"], screen_inputs.EXTENDED_COLUMNS)
             self.assertEqual(p["snapshot"]["valid"], batchtrial50.SIZE)
             self.assertEqual(sum(p["snapshot"][k] for k in ("up", "flat", "down")), batchtrial50.SIZE)
             self.assertTrue(all(market50.stock(r[0]) and r[1].startswith("示例") for r in rows))
@@ -41,10 +41,10 @@ class Trial(unittest.TestCase):
         self.assertEqual(payload["max_completion_tokens"], 4096)
         self.assertEqual(payload["reasoning_effort"], "none")
         self.assertEqual(
-            payload["response_format"]["json_schema"], pilot50.schema("gpt-6-luna", "scout")
+            payload["response_format"]["json_schema"], decision_protocol.schema("gpt-6-luna", "scout")
         )
         system, user = payload["messages"]
-        self.assertEqual(system["content"], pilot50.SCOUT)
+        self.assertEqual(system["content"], decision_protocol.SCOUT)
         p = json.loads(user["content"])
         self.assertEqual(dump(p), self.wanted)
         self.actions.append(p)

@@ -7,7 +7,17 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import depth50, feeds, paper50, pilot50, quote_decoders, quote_fields, scout50, work50
+from radar import (
+    decision_protocol,
+    depth50,
+    feeds,
+    paper50,
+    pilot50,
+    quote_decoders,
+    quote_fields,
+    scout50,
+    work50,
+)
 from radar.market50 import dump
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, accept, at, decision, packet, quote
 
@@ -138,7 +148,7 @@ class Levels(unittest.TestCase):
         def read(keys, why, data=p):
             msg = decision()
             msg["orders"][0].update(why=why, basis=keys)
-            return pilot50.parse(dump(msg), "decide", data)["orders"][0]["evidence"][1]
+            return decision_protocol.parse(dump(msg), "decide", data)["orders"][0]["evidence"][1]
 
         for field, good, bad in (
             ("bid1", "买一价9.99元", "买一价10元"),

@@ -4,7 +4,7 @@ import json
 import unittest
 from datetime import timedelta
 
-from radar import audit50, model29, pilot50, trial50
+from radar import audit50, decision_protocol, model29, trial50
 from radar.market50 import dump
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import PRIVATE, SECRET, decision
@@ -21,10 +21,10 @@ class Trial(unittest.TestCase):
         self.assertNotIn(SECRET, dump(payload))
         self.assertNotIn(PRIVATE, dump(payload))
         self.assertEqual(
-            payload["response_format"]["json_schema"], pilot50.schema("gpt-4o-mini", "decide")
+            payload["response_format"]["json_schema"], decision_protocol.schema("gpt-4o-mini", "decide")
         )
         prompt, body = payload["messages"]
-        self.assertEqual(prompt["content"], pilot50.DECIDE)
+        self.assertEqual(prompt["content"], decision_protocol.DECIDE)
         packet = json.loads(body["content"])
         self.assertEqual(packet, trial50.sample())
         self.actions.append(packet)

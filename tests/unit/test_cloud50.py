@@ -15,6 +15,7 @@ from radar import (
     audit50,
     cloud50,
     core,
+    decision_protocol,
     feeds,
     market50,
     model29,
@@ -22,6 +23,7 @@ from radar import (
     pilot50,
     research50,
     scout50,
+    screen_inputs,
     timing,
     transport29,
     usage50,
@@ -103,7 +105,7 @@ def packet(s, t, code=FIRST, **params):
 
 def accept(s, t, *, msg=None, data=None):
     p = data or packet(s, t)
-    answer = pilot50.parse(dump(msg or decision()), "decide", p)
+    answer = decision_protocol.parse(dump(msg or decision()), "decide", p)
     paper50.accept(s, answer, p, t)
 
 
@@ -143,10 +145,10 @@ class Protocol(unittest.TestCase):
                 msg = pilot50.scout_message(dict(index=i, day=DAY, parts=len(groups)), g)
                 self.assertLess(len(dump(msg)), 65536)
                 self.assertNotIn(PRIVATE, dump(msg))
-                self.assertLessEqual(len(groups) * msg["limit"], pilot50.MAX_RESEARCH)
+                self.assertLessEqual(len(groups) * msg["limit"], screen_inputs.MAX_RESEARCH)
                 if any(row[0] == LAST for row in g):
                     last_packet = msg
-            response = pilot50.parse(
+            response = decision_protocol.parse(
                 dump(
                     dict(
                         view="偏向流动性",
@@ -186,7 +188,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(p["rows"][0]["roe"], 4)
         good = decision()
         o = good["orders"][0]
-        result = pilot50.parse(dump(good), "decide", p)
+        result = decision_protocol.parse(dump(good), "decide", p)
         self.assertEqual(result["orders"][0]["evidence"][0]["value"], 10)
         for raw in (
             "[]",
@@ -213,12 +215,12 @@ class Protocol(unittest.TestCase):
             dump(decision(orders=[dict(o, risk="")])),
         ):
             with self.subTest(raw=raw[:100]), self.assertRaises(ValueError):
-                pilot50.parse(raw, "decide", p)
-        self.assertEqual(pilot50.parse(dump(decision(orders=[])), "decide", p)["orders"], [])
+                decision_protocol.parse(raw, "decide", p)
+        self.assertEqual(decision_protocol.parse(dump(decision(orders=[])), "decide", p)["orders"], [])
 
     def test_server_structured_output_matches_supported_protocol(self):
         for kind, name in (("scout", "picks"), ("decide", "orders")):
-            shape = pilot50.schema("gpt-4o-mini", kind)
+            shape = decision_protocol.schema("gpt-4o-mini", kind)
             self.assertTrue(shape["strict"])
             schema = shape["schema"]
             self.assertEqual(set(schema["required"]), set(schema["properties"]))
@@ -232,9 +234,9 @@ class Protocol(unittest.TestCase):
             self.assertEqual("roe" in basis, kind == "decide")
             self.assertEqual("industryGap" in basis, kind == "scout")
             self.assertEqual("scanPrice" in basis, kind == "decide")
-            for key in pilot50.UNITS:
-                self.assertEqual(f'"{key}":' in pilot50.prompt(kind), key in basis, key)
-            self.assertIsNone(pilot50.schema("other-api-model", kind))
+            for key in decision_protocol.UNITS:
+                self.assertEqual(f'"{key}":' in decision_protocol.prompt(kind), key in basis, key)
+            self.assertIsNone(decision_protocol.schema("other-api-model", kind))
 
     def test_usage_only_permits_independent_unsigned_provider_numbers(self):
         a = dict(
@@ -650,7 +652,7 @@ class Integration(unittest.TestCase):
         reserved = audit50.read(self.db, active=True)
         self.assertEqual(reserved["serial"], self.prior_calls + len(self.b.requests) + 1)
         self.b.requests.append(data)
-        if system["content"] == pilot50.SCOUT:
+        if system["content"] == decision_protocol.SCOUT:
             codes = [r[0] for r in data["rows"]]
             self.seen.extend(codes)
             picks = (
@@ -660,7 +662,7 @@ class Integration(unittest.TestCase):
             )
             answer = dict(view="比较振幅与换手", picks=picks)
         else:
-            self.assertEqual(system["content"], pilot50.DECIDE)
+            self.assertEqual(system["content"], decision_protocol.DECIDE)
             self.assertEqual([r["code"] for r in data["rows"]], [LAST])
             self.actions.append(data)
             if self.wait or data["day"] >= 3:

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import audit50, cloud50, market50, pilot50
+from radar import audit50, cloud50, decision_protocol, market50, pilot50
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import DAY, FIRST, LAST, SYMBOLS, at, frame, quote
@@ -66,14 +66,14 @@ class Distribution(unittest.TestCase):
         answer = dict(view="等待更广泛的成交确认", picks=[])
         for bad in (True, None, "10", 1, -35, 61, 2.5):
             with self.assertRaises(ValueError):
-                pilot50.parse(dump(dict(answer, revisit=bad)), "scout", approved)
+                decision_protocol.parse(dump(dict(answer, revisit=bad)), "scout", approved)
         for minutes in (0, 2, 15, 60):
             raw = dump(dict(answer, revisit=minutes))
-            self.assertEqual(pilot50.parse(raw, "scout", approved)["revisit"], minutes)
+            self.assertEqual(decision_protocol.parse(raw, "scout", approved)["revisit"], minutes)
             with self.assertRaises(ValueError):
-                pilot50.parse(raw, "scout", msg)
+                decision_protocol.parse(raw, "scout", msg)
         with self.assertRaises(ValueError):
-            pilot50.parse(dump(answer), "scout", approved)
+            decision_protocol.parse(dump(answer), "scout", approved)
         for bad in (True, -1, 2, "1", None):
             with self.assertRaises(ValueError):
                 pilot50.configuration(dict(strictCoverage=bad))

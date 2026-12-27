@@ -3,7 +3,16 @@
 import unittest
 from datetime import timedelta
 
-from radar import market50, paper50, pilot50, proof50, quote_decoders, session47, volume50
+from radar import (
+    decision_protocol,
+    market50,
+    paper50,
+    pilot50,
+    proof50,
+    quote_decoders,
+    session47,
+    volume50,
+)
 from tests.unit.test_cloud50 import FIRST, accept, at, decision, quote
 from tests.unit.test_tradeunits50 import tencent
 
@@ -19,7 +28,7 @@ class QuoteMeans(unittest.TestCase):
 
     def order(self, why, basis=("vwap", "vwapGapPct")):
         order = dict(decision()["orders"][0], basis=list(basis), why=why)
-        return pilot50.parse(market50.dump(decision(orders=[order])), "decide", self.packet())["orders"][
+        return decision_protocol.parse(market50.dump(decision(orders=[order])), "decide", self.packet())["orders"][
             0
         ]
 
@@ -53,8 +62,8 @@ class QuoteMeans(unittest.TestCase):
         ):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, "数据证据"):
                 self.order(text)
-        self.assertNotIn("volumeShares", pilot50.SCOUT_UNITS)
-        self.assertIn("volumeShares", pilot50.DECISION_UNITS)
+        self.assertNotIn("volumeShares", decision_protocol.SCOUT_UNITS)
+        self.assertIn("volumeShares", decision_protocol.DECISION_UNITS)
 
     def test_partial_older_row_does_not_infer_or_require_a_reference(self):
         row = self.packet()["rows"][0]

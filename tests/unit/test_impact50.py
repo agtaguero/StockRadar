@@ -7,7 +7,16 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import assistant29, audit50, cloud50, impact50, paper50, pilot50, report50, score50
+from radar import (
+    assistant29,
+    audit50,
+    cloud50,
+    decision_protocol,
+    impact50,
+    paper50,
+    report50,
+    score50,
+)
 from radar.market50 import INDEX, dump
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote
 
@@ -28,7 +37,7 @@ class HoldingStill(unittest.TestCase):
         t = self.when(hms)
         data = packet(s, t, price=proposal, prev=self.prev)
         msg = decision(side=side, amount=amount if side == "buy" else 0)
-        answer = pilot50.parse(dump(msg), "decide", data)
+        answer = decision_protocol.parse(dump(msg), "decide", data)
         s["serial"] += 1
         paper50.accept(s, answer, data, t + timedelta(seconds=4), sources={FIRST: "新浪财经"})
         t += timedelta(seconds=11)

@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from . import mood, pilot50, session47, usage50
+from . import decision_protocol, mood, pilot50, session47, usage50
 from .market50 import stamp
 
 
@@ -18,7 +18,7 @@ def register(s, decision, rows, t):
         return "已安排重新初选，不提前复查"
     if not s["today"]["callsLeft"] or usage50.stop(s):
         return "无剩余用量，不提前复查"
-    earliest = stamp(t + timedelta(minutes=pilot50.FREQUENCY[0]))
+    earliest = stamp(t + timedelta(minutes=decision_protocol.FREQUENCY[0]))
     stop = min(s["decisionDue"], stamp(pilot50.session_end(t)))
     if stop <= earliest:
         return "距复查或本段交易结束不足两分钟，不提前复查"

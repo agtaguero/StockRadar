@@ -4,7 +4,7 @@ import sqlite3
 import unittest
 from datetime import timedelta
 
-from radar import assistant29, audit50, paper50, pilot50, report50, trace50
+from radar import assistant29, audit50, decision_protocol, paper50, pilot50, report50, trace50
 from radar.market50 import INDEX, dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 
@@ -23,7 +23,7 @@ class Trajectory(unittest.TestCase):
         t = self.t
         data = pilot50.decision_message(s, {c: quote(t, c) for c in codes}, t, {})
         answer = decision(orders=[decision(c)["orders"][0] for c in codes])
-        paper50.accept(s, pilot50.parse(dump(answer), "decide", data), data, t + timedelta(seconds=2))
+        paper50.accept(s, decision_protocol.parse(dump(answer), "decide", data), data, t + timedelta(seconds=2))
         self.mark(7, [quote(t + timedelta(seconds=5), c) for c in codes])
         self.assertEqual(len(s["book"]["trades"]), len(codes))
 

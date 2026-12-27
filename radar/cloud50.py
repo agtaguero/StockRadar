@@ -8,6 +8,7 @@ from . import (
     audit50,
     cloud_schedule,
     contrast50,
+    decision_protocol,
     dossier50,
     example50,
     flow50,
@@ -23,6 +24,7 @@ from . import (
     quality30,
     score50,
     scout50,
+    screen_inputs,
     session47,
     sql41,
     timing,
@@ -570,11 +572,11 @@ class Desk:
             listed=size,
             check=secrets.token_urlsafe(20),
             remaining=existing["today"]["callsLeft"] if existing else cost["daily"],
-            fields=pilot50.UNITS,
+            fields=decision_protocol.UNITS,
             structured=meta["provider"] in ("openai", "chatgpt")
-            and pilot50.schema(meta["model"], "scout") is not None,
-            scouts=pilot50.SCOUT,
-            decisions=pilot50.prompt(
+            and decision_protocol.schema(meta["model"], "scout") is not None,
+            scouts=decision_protocol.SCOUT,
+            decisions=decision_protocol.prompt(
                 "decide", levels=bool(cfg.get("priceReview")), rebalance=bool(cfg.get("rebalance"))
             ),
         )
@@ -754,7 +756,7 @@ class Desk:
         raw = dump(packet)
         if len(raw) > 65536:
             raise ValueError("本次研究材料超出消息限制，请减小每批数量")
-        prompt = pilot50.prompt(
+        prompt = decision_protocol.prompt(
             kind, levels=packet.get("priceReview") is True, rebalance=packet.get("rebalance") is True
         )
         # Persist a reservation BEFORE any socket may be opened. Never replay an ambiguous request.
@@ -1071,7 +1073,7 @@ class Desk:
                     return
                 request = pilot50.scout_message(scan, self.parts[scan["index"]])
                 if request["part"] == scan["parts"] and _room_for_scan(
-                    s, t, pilot50.FREQUENCY[0], before_final=True
+                    s, t, decision_protocol.FREQUENCY[0], before_final=True
                 ):
                     # This flag only depends on the approved budget and public time.
                     # Even the last batch has no information about previous picks or the book.
@@ -1294,7 +1296,7 @@ class Desk:
         self._commit(s)
 
     def _start_scan(self, s, t, frame, scan, parts):
-        if _elapsed(t, scan["observed"]) > pilot50.STALE_SECONDS:
+        if _elapsed(t, scan["observed"]) > screen_inputs.STALE_SECONDS:
             self._report_error(s, t, MARKET, "市场报价已过期，待重新获取", {})
             return
         if s["config"].get("strictCoverage") and scan["valid"] < market50.MIN_LIST:

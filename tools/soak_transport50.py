@@ -23,7 +23,7 @@ from http.server import HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import audit50, market50, modelprofile50, pilot50, transport29
+from radar import audit50, decision_protocol, market50, modelprofile50, pilot50, transport29
 from tests.integration.cloud_transport50 import HOST, PATH, Reply, temporary_server_cert
 from tests.unit.test_cloud50 import PRIVATE, SECRET, SYMBOLS, decision
 from tools.soak_desktop50 import Trial
@@ -220,7 +220,7 @@ class Wired(Trial):
         stage = "scout" if "part" in data else "decide"
         staged = self.rebalance and stage == "decide"
         assert bool(data.get("rebalance")) == staged
-        target = pilot50.schema(
+        target = decision_protocol.schema(
             payload["model"], stage, empty_review=data.get("emptyReview") is True, rebalance=staged
         )
         assert payload["response_format"] == dict(type="json_schema", json_schema=target)

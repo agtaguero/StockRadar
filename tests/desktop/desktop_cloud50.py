@@ -13,10 +13,10 @@ from radar import (
     audit50,
     cloud50,
     core,
+    decision_protocol,
     feeds,
     listings50,
     market50,
-    pilot50,
     research50,
     scout50,
     timing,
@@ -55,7 +55,7 @@ def chat(address, key, payload, cancel):
     assert payload["reasoning_effort"] == ("none" if "part" in request else "low")
     assert payload["max_completion_tokens"] == (2048 if request.get("sample") else 4096)
     calls.append(request)
-    if system["content"] == pilot50.SCOUT:
+    if system["content"] == decision_protocol.SCOUT:
         rows = request["rows"]
         picks = (
             [dict(code=LAST, why="成交活跃且报价可核实", basis=["price", "amountYi", "industryGap"])]

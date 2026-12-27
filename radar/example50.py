@@ -6,7 +6,7 @@ Nothing here populates a cloud history or grants authority to the scheduling des
 
 from datetime import datetime, timedelta
 
-from . import demo, market50, paper50, pilot50, session47, trace50
+from . import decision_protocol, demo, market50, paper50, pilot50, session47, trace50
 
 # Valid lot sizes for the exercise. These internal identifiers never reach the UI.
 A, B = "600001", "000002"
@@ -89,7 +89,7 @@ def _choice(s, t, samples, case):
         )
     packet = pilot50.decision_message(s, samples, t, {})
     raw = dict(orders=orders, next=60, view=view, risk=risk)
-    answer = pilot50.parse(market50.dump(raw), "decide", packet)
+    answer = decision_protocol.parse(market50.dump(raw), "decide", packet)
     s["serial"] += 1
     paper50.accept(
         s,

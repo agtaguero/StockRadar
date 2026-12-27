@@ -6,7 +6,17 @@ from threading import Event
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import annual50, feeds, finance28, paper50, pilot50, recommend50, research50, statements28
+from radar import (
+    annual50,
+    decision_protocol,
+    feeds,
+    finance28,
+    paper50,
+    pilot50,
+    recommend50,
+    research50,
+    statements28,
+)
 from radar.market50 import dump
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_daily50 as daily
@@ -103,14 +113,14 @@ class Original(unittest.TestCase):
         self.assertEqual(r["revenueYi"], 505.0123456789)
         self.assertEqual(r["basicEps"], 0)
         self.assertNotIn("revenue", r)
-        self.assertFalse(set(research50.DISCLOSURE_UNITS) & set(pilot50.SCOUT_UNITS))
+        self.assertFalse(set(research50.DISCLOSURE_UNITS) & set(decision_protocol.SCOUT_UNITS))
         idea = cloud.decision()
         order = idea["orders"][0]
         order.update(
             basis=["coreProfitYi", "parentProfitYi", "coreGrowth", "basicEps"],
             why="归母净利润60亿，扣非净利-35000万元，扣非净利润同比下降131.09%，基本每股收益0元",
         )
-        parsed = pilot50.parse(dump(idea), "decide", p)
+        parsed = decision_protocol.parse(dump(idea), "decide", p)
         for fact in parsed["orders"][0]["evidence"]:
             self.assertEqual(fact["asof"], PERIOD)
             self.assertEqual(fact["published"], WHEN)
@@ -126,14 +136,14 @@ class Original(unittest.TestCase):
         ):
             order["why"] = why
             with self.assertRaises(ValueError, msg=why):
-                pilot50.parse(dump(idea), "decide", p)
+                decision_protocol.parse(dump(idea), "decide", p)
         order.update(basis=["revenueYi", "bookPerShare"], why="营业总收入505.01亿元，每股净资产7.52元")
-        self.assertTrue(pilot50.parse(dump(idea), "decide", p)["orders"])
+        self.assertTrue(decision_protocol.parse(dump(idea), "decide", p)["orders"])
         order.update(
             basis=["revenueGrowth", "coreGrowth", "profitGrowth"],
             why="营收增长7.5%，归母净利润增长20.1%，扣非归母净利润下滑131.09%",
         )
-        self.assertTrue(pilot50.parse(dump(idea), "decide", p)["orders"])
+        self.assertTrue(decision_protocol.parse(dump(idea), "decide", p)["orders"])
         self.assertNotIn("coreProfitYi", pilot50._fit(dict(rows=p["rows"], held=" " * 65537))["rows"][0])
 
 

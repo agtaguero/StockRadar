@@ -3,7 +3,7 @@
 from datetime import datetime
 from math import fsum
 
-from . import pilot50, session47
+from . import screen_inputs, session47
 
 RULE = (
     "仅比较当天首次有效判断时尚未持有的候选。从提供给模型的价格到当日确认收盘等权计算，"
@@ -25,7 +25,7 @@ def freeze(session, packet, decision, t):
             or when.date() != t.date()
             or session47.window(when) != "live"
             or not session["since"] <= r["at"] <= packet["now"]
-            or not 0 <= (t - when).total_seconds() <= pilot50.STALE_SECONDS
+            or not 0 <= (t - when).total_seconds() <= screen_inputs.STALE_SECONDS
         ):
             continue
         sample[r["code"]] = dict(

@@ -20,6 +20,7 @@ from radar import (
     audit50,
     core,
     daily50,
+    decision_protocol,
     feeds,
     listings50,
     market50,
@@ -28,6 +29,7 @@ from radar import (
     pilot50,
     research50,
     scout50,
+    screen_inputs,
     sector50,
     session47,
     timing,
@@ -108,7 +110,7 @@ class Week:
         data = json.loads(user["content"])
         self.largest = max(self.largest, len(user["content"]))
         self.calls += 1
-        if system["content"] == pilot50.SCOUT:
+        if system["content"] == decision_protocol.SCOUT:
             assert len(data["industries"]) == len(sector50.CATEGORIES)
             assert sum(g["count"] for g in data["industries"].values()) == len(SYMBOLS)
             assert all(v[-1] == 0 and v[-2] in data["industries"] for v in data["rows"])
@@ -150,7 +152,7 @@ class Week:
         after = time.perf_counter()
         item = desk.page()["contrasts"]["rows"][-1]
         assert item["total"] == item["matched"] == len(SYMBOLS)
-        assert item["selected"] == item["parts"] * pilot50.SHORTLIST
+        assert item["selected"] == item["parts"] * screen_inputs.SHORTLIST
         assert item["day"] == day and item["difference"] == 0 and item["wins"] == 0
         print(
             day,

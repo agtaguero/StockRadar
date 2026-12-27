@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import audit50, market50, pilot50, responses662, subscription662
+from radar import audit50, decision_protocol, market50, responses662, subscription662
 from tests.support.planfixture662 import ACCESS, CLIENT, MODEL, REFRESH, connected, stream, tokens
 from tools.soak_transport50 import HOST, Stub, Wired
 
@@ -111,8 +111,8 @@ class Subscription(Wired):
         stage = "scout" if "part" in data else "decide"
         staged = self.rebalance and stage == "decide"
         assert bool(data.get("rebalance")) == staged
-        assert payload["instructions"] == pilot50.prompt(stage, rebalance=staged)
-        target = pilot50.schema(
+        assert payload["instructions"] == decision_protocol.prompt(stage, rebalance=staged)
+        target = decision_protocol.schema(
             MODEL, stage, empty_review=data.get("emptyReview") is True, rebalance=staged
         )
         assert payload["text"] == dict(format={"type": "json_schema", **target})

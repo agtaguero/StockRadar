@@ -7,7 +7,7 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar import audit50, holding50, lots50, paper50, pilot50, trial50
+from radar import audit50, decision_protocol, holding50, lots50, paper50, pilot50, trial50
 from radar.market50 import INDEX, dump
 from tests.unit import test_impact50 as impact
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, packet, quote
@@ -31,12 +31,12 @@ class Controls(unittest.TestCase):
                 pilot50.configuration(dict(rebalance=value))
         for enabled in (True, False):
             for levels in (True, False):
-                prompt = pilot50.prompt("decide", levels=levels, rebalance=enabled)
+                prompt = decision_protocol.prompt("decide", levels=levels, rebalance=enabled)
                 self.assertEqual("sellQty" in prompt, enabled)
                 self.assertEqual("不加仓" in prompt, not enabled)
                 self.assertNotIn("{rules}", prompt)
                 self.assertNotIn("{qty}", prompt)
-                schema = pilot50.schema("gpt-4o-mini", "decide", levels=levels, rebalance=enabled)[
+                schema = decision_protocol.schema("gpt-4o-mini", "decide", levels=levels, rebalance=enabled)[
                     "schema"
                 ]
                 self.assertEqual("levels" in schema["required"], levels)
@@ -52,15 +52,15 @@ class Controls(unittest.TestCase):
             *((order("sell", 0, n, c), staged) for n in (0, 2.1, -1, "100", True, 10**9 + 1)),
         ):
             with self.subTest(orders=msg["orders"]), self.assertRaises(ValueError):
-                pilot50.parse(dump(msg), "decide", data)
+                decision_protocol.parse(dump(msg), "decide", data)
         for msg in (order(code=c), order("sell", 0, 100, c)):
-            parsed = pilot50.parse(dump(msg), "decide", staged)
+            parsed = decision_protocol.parse(dump(msg), "decide", staged)
             self.assertEqual(parsed["orders"][0]["sellQty"], msg["orders"][0]["sellQty"])
 
     def test_no_silent_switch_after_authorization(self):
         s = paper50.new({}, {}, at())
         p = packet(s, at())
-        a = pilot50.parse(dump(decision()), "decide", p)
+        a = decision_protocol.parse(dump(decision()), "decide", p)
         for m, obj in (
             (dict(p, rebalance=True), a),
             (p, dict(a, orders=[dict(a["orders"][0], sellQty=0)])),
@@ -166,7 +166,7 @@ class Staged(unittest.TestCase):
         tick = packet(s, t, code, price=proposal, prev=self.prev)
         msg = order("sell" if qty else "buy", amount, qty, code)
         tick_copy = deepcopy(tick)
-        data = pilot50.parse(dump(msg), "decide", tick)
+        data = decision_protocol.parse(dump(msg), "decide", tick)
         before = len(s["book"]["trades"])
         s["serial"] += 1
         paper50.accept(s, data, tick, t + timedelta(seconds=4), sources={code: "腾讯证券"})

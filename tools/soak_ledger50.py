@@ -13,7 +13,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from radar import audit50, paper50, picklesson50, pilot50
+from radar import audit50, decision_protocol, paper50, picklesson50, pilot50
 from radar.market50 import INDEX, dump
 from tests.unit.test_cloud50 import decision, quote
 
@@ -341,7 +341,7 @@ class Session:
         if tm == TIMES[0]:
             wanted = {r["code"] for r in orders if r["side"] == "buy"}
             self.first = {c: (prices[c] / 100, c in wanted) for c in NAMES if c not in book.assets}
-        parsed = pilot50.parse(dump(decision(orders=orders)), "decide", packet)
+        parsed = decision_protocol.parse(dump(decision(orders=orders)), "decide", packet)
         s["serial"] += 1
         today = s["today"]
         today["calls"] += 1

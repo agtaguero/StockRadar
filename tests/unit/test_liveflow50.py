@@ -5,7 +5,17 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import audit50, cloud50, feeds, flow50, liveflow50, paper50, pilot50, timing
+from radar import (
+    audit50,
+    cloud50,
+    decision_protocol,
+    feeds,
+    flow50,
+    liveflow50,
+    paper50,
+    pilot50,
+    timing,
+)
 from radar.market50 import dump, stamp
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_daily50 as daily
@@ -158,7 +168,7 @@ class Reasons(unittest.TestCase):
     def parse(self, text, field="liveMainWan"):
         action = decision(FIRST)
         action["orders"][0].update(why=text, basis=["price", field])
-        return pilot50.parse(dump(action), "decide", self.data)["orders"][0]
+        return decision_protocol.parse(dump(action), "decide", self.data)["orders"][0]
 
     def test_prior_and_current_flows_have_separate_evidence(self):
         row = self.data["rows"][0]
@@ -189,7 +199,7 @@ class Reasons(unittest.TestCase):
                 self.parse(why, basis)
 
     def test_disabled_stale_or_untrusted_snapshot_cannot_supply_a_claim(self):
-        self.assertNotIn("liveMainWan", pilot50.SCOUT_UNITS)
+        self.assertNotIn("liveMainWan", decision_protocol.SCOUT_UNITS)
         self.assertNotIn("liveMainWan", self.packet(TIME + timedelta(seconds=91))["rows"][0])
         self.s["config"]["liveFlow"] = 0
         self.data = self.packet()

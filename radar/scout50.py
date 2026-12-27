@@ -6,6 +6,7 @@ from datetime import datetime
 from statistics import median
 
 from . import (
+    decision_protocol,
     dossier50,
     feeds,
     flow50,
@@ -14,6 +15,7 @@ from . import (
     notice50,
     pilot50,
     research50,
+    screen_inputs,
     sector50,
     session47,
     supplement50,
@@ -36,7 +38,7 @@ def _split(directory, frame, rows, batch):
         if comp := sectors.comparison(row["code"]):
             row.update(industry=comp["key"], industryGap=comp["gap"])
     parts = pilot50.chunks(rows, batch)
-    if not parts or len(parts) > pilot50.MAX_RESEARCH:
+    if not parts or len(parts) > screen_inputs.MAX_RESEARCH:
         raise ValueError("初选批次超出可用范围，已停止。请增大每批数量")
     return sectors, parts
 
@@ -344,10 +346,10 @@ def generate(auth, kind, packet, token, *, limit=2048):
     check(token)
     levels = packet.get("priceReview") is True
     rebalance = packet.get("rebalance") is True
-    prompt = pilot50.prompt(kind, levels=levels, rebalance=rebalance)
+    prompt = decision_protocol.prompt(kind, levels=levels, rebalance=rebalance)
     usage = {}
     schema = (
-        pilot50.schema(
+        decision_protocol.schema(
             auth.model,
             kind,
             empty_review=packet.get("emptyReview") is True,
@@ -371,7 +373,7 @@ def generate(auth, kind, packet, token, *, limit=2048):
             limit=limit,
         )
         check(token)
-        return Reply(len(raw), pilot50.parse(raw, kind, packet), "", usage)
+        return Reply(len(raw), decision_protocol.parse(raw, kind, packet), "", usage)
     except transport29.ServiceError as exc:
         check(token)
         return Reply(0, None, str(exc), usage, exc.status, exc.delay)

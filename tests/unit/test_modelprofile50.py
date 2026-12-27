@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from radar import (
     audit50,
+    decision_protocol,
     model29,
     modelprofile50,
     pilot50,
@@ -30,7 +31,7 @@ class Profile(unittest.TestCase):
     def test_supported_aliases_and_nonexistent_names(self):
         for name in ("gpt-6-luna", "gpt-5.4-mini-2026-03-17", "gpt-5.5", "gpt-6.2-sol", "gpt-6.3-astra"):
             info = modelprofile50.hints(dict(provider="openai", model=name))
-            self.assertTrue(pilot50.schema(name, "scout")["strict"])
+            self.assertTrue(decision_protocol.schema(name, "scout")["strict"])
             self.assertEqual(info["decide"], "low")
             self.assertEqual(info["scout"], "low" if name.startswith("gpt-6.") else "none")
         for name in (
@@ -40,7 +41,7 @@ class Profile(unittest.TestCase):
             "gpt-5.4-mini-2025-12-01",
         ):
             info = modelprofile50.hints(dict(provider="openai", model=name))
-            self.assertIsNone(pilot50.schema(name, "decide"))
+            self.assertIsNone(decision_protocol.schema(name, "decide"))
             self.assertEqual(set(info.values()), {None})
         self.assertEqual(
             modelprofile50.hints(dict(provider="openai", model="gpt-6-luna"))["rates"]["input"], 0.1
@@ -129,7 +130,7 @@ class Budgets(unittest.TestCase):
         preview = self.d.request(trial50.PREVIEW, dict(priceReview=True, outputLimit=4096))
         self.assertIn("levels", preview["schema"]["schema"]["required"])
         self.assertTrue(preview["packet"]["priceReview"])
-        self.assertEqual(preview["system"], pilot50.prompt("decide", levels=True))
+        self.assertEqual(preview["system"], decision_protocol.prompt("decide", levels=True))
         self.assertEqual(preview["parameters"]["decide"], "low")
         self.assertEqual(preview["outputLimit"], 4096)
         preview["outputLimit"] = 8192

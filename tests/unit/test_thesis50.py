@@ -5,7 +5,7 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar import assistant29, audit50, paper50, pilot50, proof50, report50, thesis50
+from radar import assistant29, audit50, decision_protocol, paper50, pilot50, proof50, report50, thesis50
 from radar.market50 import dump, stamp
 from tests.unit import test_lots50
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SYMBOLS, accept, at, decision, packet, quote
@@ -59,14 +59,14 @@ class Thesis(unittest.TestCase):
         self.assertEqual(row["heldPeakAt"], stamp(at(hms="09:41:00")))
         self.assertEqual(row["heldTroughAt"], check["opened"])
         self.assertNotIn("roe", row)
-        item = thesis50.compare(p, pilot50.DECISION_UNITS)[0]
+        item = thesis50.compare(p, decision_protocol.DECISION_UNITS)[0]
         self.assertEqual(item["pairs"][0]["current"], 10.26)
         self.assertNotIn("current", item["pairs"][2])
 
         def parse(fields, why):
             msg = decision(FIRST, "sell", 0)
             msg["orders"][0].update(basis=fields, why=why)
-            return pilot50.parse(dump(msg), "decide", p)["orders"][0]
+            return decision_protocol.parse(dump(msg), "decide", p)["orders"][0]
 
         data = parse(["heldPeak", "fromHeldPeakPct"], "持仓采样高点10.80元，现价较持仓采样高点-5%")
         self.assertIn("未必可成交", data["evidence"][0]["reference"])
@@ -80,8 +80,8 @@ class Thesis(unittest.TestCase):
         ):
             with self.subTest(why=why), self.assertRaises(ValueError):
                 parse(fields, why)
-        self.assertNotIn("entryChecks", pilot50.SCOUT)
-        self.assertIn("entryChecks", pilot50.DECIDE)
+        self.assertNotIn("entryChecks", decision_protocol.SCOUT)
+        self.assertIn("entryChecks", decision_protocol.DECIDE)
 
     def test_older_than_ten_fills_and_frozen_stale_missing_omitted(self):
         self.purchase()
@@ -162,7 +162,7 @@ class Thesis(unittest.TestCase):
             with self.subTest(path=path):
                 rows = [dict(code=FIRST, at=pos["asof"], price=10)]
                 pos["path"] = path
-                thesis50.attach(self.s, rows, pilot50.DECISION_UNITS, at(hms="09:32:00"), 120)
+                thesis50.attach(self.s, rows, decision_protocol.DECISION_UNITS, at(hms="09:32:00"), 120)
                 self.assertNotIn("heldPeak", rows[0])
 
     def test_clipping_first_omits_whole_context_but_preserves_cash_and_quotes(self):

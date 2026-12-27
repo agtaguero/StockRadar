@@ -4,7 +4,7 @@ from contextlib import ExitStack
 from math import fsum
 from unittest.mock import patch
 
-from radar import audit50, center17, feeds, pilot50, transport29
+from radar import audit50, center17, feeds, screen_inputs, transport29
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_picklesson50 import event
 from tests.unit.test_repeat50 import simulate
@@ -22,7 +22,7 @@ def prepare(path):
         choices = event(s, "compare")
         packet = event(s, "decision")["request"]
         other = next(r for r in choices["rows"] if not r["buy"])
-        for i in range(2, pilot50.MAX_RESEARCH):
+        for i in range(2, screen_inputs.MAX_RESEARCH):
             name, code, price = f"练习股{i}", str(600100 + i), 42 + i
             close = price + 2
             row = dict(

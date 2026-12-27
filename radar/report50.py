@@ -4,7 +4,16 @@ import json
 import re
 import unicodedata
 
-from . import audit50, contrast50, impact50, paper50, pilot50, score50, thesis50, trace50
+from . import (
+    audit50,
+    contrast50,
+    decision_protocol,
+    impact50,
+    paper50,
+    score50,
+    thesis50,
+    trace50,
+)
 from .review47 import money
 
 
@@ -313,7 +322,7 @@ def report(db, key):
             rows = {x["code"]: x for x in e["request"]["rows"]}
             # Limit the export to stocks with orders. The journal also covers hold decisions.
             selected = {order["code"] for order in answer["orders"]}
-            for check in thesis50.compare(e["request"], pilot50.DECISION_UNITS):
+            for check in thesis50.compare(e["request"], decision_protocol.DECISION_UNITS):
                 if check["code"] not in selected:
                     continue
                 item(
