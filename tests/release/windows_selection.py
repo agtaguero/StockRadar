@@ -16,6 +16,7 @@ NEW_SHARED = (
     "test_job_routes",
     "test_layout",
     "test_ledger_parity",
+    "test_packaged_workers",
     "test_position_writes",
     "test_schema",
     "test_service_routes",

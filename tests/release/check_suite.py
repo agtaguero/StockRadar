@@ -13,6 +13,7 @@ import tarfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from pkgutil import resolve_name
 from tempfile import TemporaryDirectory
 
 from tests.release.windows_selection import TagTests
@@ -99,6 +100,41 @@ def check_imports():
         check(name == ".".join(source.relative_to(ROOT).parts), f"夹具导入名不一致 {name} · {file}")
 
 
+def check_patch_targets():
+    """Find dangling dotted names even in branches exercised on the other platform."""
+    targets = {}
+    for folder in (ROOT / "tests", ROOT / "tools"):
+        for path in folder.rglob("*.py"):
+            for call in ast.walk(ast.parse(path.read_bytes())):
+                if not isinstance(call, ast.Call) or not call.args:
+                    continue
+                func = call.func
+                if not (
+                    isinstance(func, ast.Name)
+                    and func.id == "patch"
+                    or isinstance(func, ast.Attribute)
+                    and func.attr == "patch"
+                ):
+                    continue
+                arg = call.args[0]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    if arg.value.startswith(("radar.", "main.")):
+                        targets.setdefault(arg.value, f"{path.relative_to(ROOT)}:{arg.lineno}")
+
+    for name, location in targets.items():
+        if name.startswith("radar.base.windows.") and sys.platform != "win32":
+            # The Windows host depends on msvcrt. Check its declaration without loading it.
+            module = ast.parse((ROOT / "radar/base/windows.py").read_bytes())
+            declared = {n.name for n in module.body if isinstance(n, (ast.ClassDef, ast.FunctionDef))}
+            check(name.removeprefix("radar.base.windows.") in declared, f"{location} 缺少 {name}")
+        else:
+            try:
+                resolve_name(name)
+            except (AttributeError, ImportError, ValueError) as exc:
+                raise AssertionError(f"{location} 找不到测试替换目标 {name}") from exc
+    print(f"Checked {len(targets)} named application patch targets")
+
+
 def windows(tree):
     def short(name):
         if tree.grouped:
@@ -142,6 +178,7 @@ def main():
         check_windows(files)
         current = discovery()
         check_imports()
+        check_patch_targets()
         check(old <= current, f"遗漏旧版用例 {sorted(old - current)}")
         print(f"{len(current)} unique tests, including all {len(old)} from 6.6.2")
 
