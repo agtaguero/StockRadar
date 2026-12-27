@@ -132,6 +132,55 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tools662.capture(app, dict(question="研究", **fields))
 
+    def test_transport_table_keeps_the_original_rows_and_excludes_free_form_arguments(self):
+        rows = [
+            {"股票": "600519", "周期": "日", "收": 22, "成交股数": 103},
+            {"周期": "日", "股票": "600519", "成交股数": 102, "收": 23},
+            {"股票": "600519", "周期": "日", "收": 24, "成交股数": 104},
+        ]
+        item = dict(tool="candles", id="E2", reason="omit", args="omit", rows=rows)
+        record = agent662._record(item)
+        self.assertNotIn("omit", str(record))
+        table = record["rows"]
+        self.assertEqual(table["列名"], ["收", "成交股数"])
+        self.assertEqual(
+            [{**table["共同字段"], **dict(zip(table["列名"], values))} for values in table["数据"]], rows
+        )
+        self.assertEqual(item["rows"], rows)
+        rows[-1]["额外资料"] = "明细"
+        self.assertEqual(agent662._record(item)["rows"], rows)
+
+    def test_decoder_can_only_reference_actual_evidence_in_this_request(self):
+        def valid_refs(ids):
+            obj = protocol662.schema(("finish",), ids)["schema"]["properties"]["step"]
+            line = obj["properties"]["args"]["properties"]["findings"]["items"]
+            return line["properties"]["evidence"]["items"].get("enum")
+
+        self.assertEqual(valid_refs(("E1", "E2")), ["E1", "E2"])
+        self.assertEqual(valid_refs(("E1",)), ["E1"])
+        self.assertIsNone(valid_refs(()))
+
+    def test_placeholders_are_not_a_summary_even_if_the_evidence_exists(self):
+        for text in ("结论", "局限与风险。", "Findings", "研究结论…"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                protocol662.findings(conclusion(text), [dict(id="E1", rows=[{"代码": "600519"}])])
+
+    def test_coverage_uses_stock_fields_in_cited_rows_only(self):
+        self.assertEqual(
+            protocol662.targets(
+                "６００５１９、002463、600519 成本 600001元，持有 600002 股。"
+                "日期 20261210 价格 0.600003，成交 600004.50 元"
+            ),
+            SYMBOLS,
+        )
+        evidence = [
+            dict(id="E1", rows=[{"样本": "、".join(SYMBOLS), "本金": "600001元"}]),
+            dict(id="E2", rows=[{"代码": "600001"}]),
+        ]
+        self.assertEqual(
+            protocol662.missing_targets([*SYMBOLS, "600001"], conclusion(), evidence), ["600001"]
+        )
+
     def test_citations_require_correct_symbol_numbers_units_and_known_id(self):
         evidence = [
             dict(

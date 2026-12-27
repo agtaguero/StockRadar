@@ -124,17 +124,45 @@ def _exercise(evidence):
     )
 
 
+def _options(seed, items, targets):
+    # Give an explicit stock question a company-level starting point. Keep strategy
+    # and replay available even in a three-turn task. Widen again after the first step.
+    once = {"sectors", "paper", "holdings"}
+    skip = {item["tool"] for item in items if item["tool"] in once}
+    if targets and not items and not seed.exercise:
+        skip.update(("screen", "sectors"))
+    return tuple(t for t in seed.allowed() if t not in skip) + (("finish",) if items else ())
+
+
+def _record(item):
+    """Keep every cell and its order. Do not repeat the same headings on every bar."""
+    record = {k: v for k, v in item.items() if k not in ("reason", "args")}
+    rows = item["rows"]
+    if len(rows) >= 3 and all(row.keys() == rows[0].keys() for row in rows):
+        common = {}
+        if item["tool"] == "candles":
+            for name in ("股票", "周期"):
+                if name in rows[0] and all(row[name] == rows[0][name] for row in rows):
+                    common[name] = rows[0][name]
+        columns = [k for k in rows[0] if k not in common]
+        record["rows"] = dict(
+            共同字段=common, 列名=columns, 数据=[[row[k] for k in columns] for row in rows]
+        )
+    return record
+
+
 def _input(seed, intro, items, index, correction):
     # The model gets our projections. Do not loop its earlier reasoning or text into the next prompt.
     return json.dumps(
         dict(
             问题=seed.question,
+            题中股票代码=protocol662.targets(seed.question),
             资料=intro,
             本轮=index,
             最多轮数=seed.steps,
             最后一轮=index == seed.steps,
             提醒=correction or "按问题选择下一步。证据足够时可提前完成。",
-            研究记录=[{k: v for k, v in item.items() if k not in ("reason", "args")} for item in items],
+            研究记录=[_record(item) for item in items],
         ),
         ensure_ascii=False,
         allow_nan=False,
@@ -142,13 +170,15 @@ def _input(seed, intro, items, index, correction):
     )
 
 
-def _ask(config, options, payload, control, usage):
+def _ask(config, options, payload, control, usage, refs=()):
     if len(payload) > 65536:
         raise ValueError("研究资料过多，请缩小股票和周期范围")
-    schema = protocol662.schema(options) if config.provider in ("chatgpt", "openai") else None
+    schema = (
+        protocol662.schema(options, refs) if config.provider in ("chatgpt", "openai", "ollama") else None
+    )
     return model29.generate(
         config,
-        protocol662.system(options),
+        protocol662.system(options, structured=bool(schema)),
         payload,
         control,
         json_object=True,
@@ -205,6 +235,7 @@ def _outcome(seed, config, control, post):
     control.checkpoint()
     post("progress", dict(intro=intro))
     items = []
+    targets = protocol662.targets(seed.question)
     correction = ""
     counts = usage50.counts()
     for number in range(1, seed.steps + 1):
@@ -212,7 +243,7 @@ def _outcome(seed, config, control, post):
         if correction or number == seed.steps:
             options = ("finish",)
         else:
-            options = seed.allowed() + (("finish",) if items else ())
+            options = _options(seed, items, targets)
         if seed.exercise:
             post("progress", dict(turn=number, stage="本机演练"))
             raw = json.dumps(dict(step=_exercise(items)), ensure_ascii=False)
@@ -229,7 +260,9 @@ def _outcome(seed, config, control, post):
                 )
                 usage = {}
                 try:
-                    raw = _ask(config, options, payload, control, usage)
+                    raw = _ask(
+                        config, options, payload, control, usage, tuple(item["id"] for item in items)
+                    )
                     break
                 except transport29.SendBlocked:
                     # Paused while connecting. Only this condition proves the
@@ -241,6 +274,10 @@ def _outcome(seed, config, control, post):
         control.checkpoint()
         step = protocol662.parse(raw, options)
         if step["tool"] == "finish":
+            if not any(item["rows"] for item in items):
+                return dict(
+                    problem="工具没有取得可核对的记录。请展开查看缺口，更新行情或调整范围后再试。"
+                )
             try:
                 result = protocol662.findings(step["args"], items)
             except ValueError:
@@ -250,7 +287,16 @@ def _outcome(seed, config, control, post):
                 progress("引用校验未通过，在剩余轮数内重新核对")
                 continue
             control.checkpoint()
+            missing = protocol662.missing_targets(targets, result, items)
+            if missing:
+                result["missing"] = missing
             return dict(summary=result, draft=tools.draft, draftId=tools.draft_id)
+        # No fresh data can have arrived between consecutive identical calls.
+        # A later screen after a fundamentals lookup remains useful.
+        if items and all(step[key] == items[-1][key] for key in ("tool", "args")):
+            correction = "这项查询已有记录。请根据已有依据总结，写明没有取得的资料。"
+            progress("已跳过重复查询，正在核对现有资料")
+            continue
         progress(protocol662.TOOLS[step["tool"]])
         item = tools.run(step, len(items) + 1)
         items.append(item)

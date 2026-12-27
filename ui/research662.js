@@ -111,11 +111,12 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
       <small>只读研究。不会修改持仓、启动模拟或执行交易。授权仅本次有效，收起后可在后台继续，三十分钟后停止。</small>
     </div><div class="r662-foot">${btn('edit','返回修改','btn')}${btn('start',p.exercise?'开始演练':m.cloud?'确认发送并开始':'确认本机研究','primary')}</div>`;
   }
-  function evidence(item){
+  const sensitive=t=>ui.hideBalance()&&(t.scope.holdings||t.scope.paper);
+  function evidence(item,t){
     const privacy=['paper','holdings'].includes(item.tool);
     return `<details class="r662-evidence" id="r662ev${e(item.id)}"><summary><span>${e(item.id)}</span>
       <b>${e(item.title)}</b><i>${item.rows.length?item.rows.length+' 条':'资料不足'}</i></summary>
-      <div class="r662-facts"><p>${e(item.reason)}</p><small>${e(item.source)} · ${e(item.asOf)}</small>
+      <div class="r662-facts"><p>${sensitive(t)?'已隐藏本步说明':e(item.reason)}</p><small>${e(item.source)} · ${e(item.asOf)}</small>
       ${item.note?`<small>${e(item.note)}</small>`:''}
       ${item.rows.map(row=>plainFields(row,privacy)).join('')}
       ${item.gaps.map(g=>`<p class="r662-gap">${e(g)}</p>`).join('')}</div>
@@ -123,9 +124,11 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
   }
   function report(t){
     if(!t.summary)return '';
-    if(ui.hideBalance()&&(t.scope.holdings||t.scope.paper))return '<small>当前已隐藏金额。这份报告涉及个人资料，关闭金额隐藏后可查看。</small>';
+    if(sensitive(t))return '<small>当前已隐藏金额。这份报告涉及个人资料，关闭金额隐藏后可查看。</small>';
     const lines=items=>items.map(line=>`<p>${e(line.text)} ${line.evidence.map(id=>btn('cite',e(id),'r662-cite',`data-ref="${e(id)}" aria-label="查看证据 ${e(id)}"`)).join('')}</p>`).join('');
-    return `<div class="r662-report"><b>${t.exercise?'演练小结':'研究结论'}</b>${lines(t.summary.findings)}
+    const gaps=t.summary.missing||[];
+    const note=gaps.length?`<p class="r662-gap" role="note">引用的记录没有覆盖 ${e(gaps.join('、'))}。请先补查这些股票，暂时无法据此比较。</p>`:'';
+    return `<div class="r662-report">${note}<b>${t.exercise?'演练小结':gaps.length?'部分结果':'研究结论'}</b>${lines(t.summary.findings)}
       <b class="r662-caution">风险与局限</b>${lines(t.summary.risks)}</div>`;
   }
   function saveView(t){
@@ -172,7 +175,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
           <div role="status" id="r662stage"></div>
         </div>
         <div class="r662-scroll"><div id="r662summary">${report(t)}</div>
-          <details id="r662limits"><summary>问题与资料范围</summary><p>${e(t.question)}</p><div id="r662intro"></div></details>
+          <details id="r662limits"><summary>问题与资料范围</summary><p>${sensitive(t)?'已隐藏问题':e(t.question)}</p><div id="r662intro"></div></details>
           <div class="r662-line"><b>工具记录</b><small>点击展开原始依据</small></div>
           <div id="r662items"></div>
           <div id="r662save">${saveView(t)}</div>
@@ -183,7 +186,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
         <div class="r662-foot">${running?(stopping?'<small>正在安全停止…</small>':
           btn('stop','停止研究','btn')+btn(paused?'resume':'pause',paused?'继续研究':'暂停','primary')):
           (t.status==='error'?btn('models','模型设置'):t.draftId&&!t.saved?btn('review','审阅策略草案'):btn('formula','策略工坊'))+btn('clear','清除并新建','btn')}</div>`;
-      for(const item of t.items)$('items').insertAdjacentHTML('beforeend',evidence(item));
+      for(const item of t.items)$('items').insertAdjacentHTML('beforeend',evidence(item,t));
       for(const id of keep){const el=document.getElementById(id);if(el)el.open=true;}
       if(same&&typeof name==='string'&&$('name'))$('name').value=name;
       if(!t.summary||same)view.querySelector('.r662-scroll').scrollTop=y;
@@ -196,7 +199,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
         ${a.限制.map(s=>`<p class="r662-gap">${e(s)}</p>`).join('')}`;
       if(!t.exercise&&!t.summary&&a.限制.length)$('limits').open=true;
     }
-    for(let i=$('items').childElementCount;i<t.items.length;i++)$('items').insertAdjacentHTML('beforeend',evidence(t.items[i]));
+    for(let i=$('items').childElementCount;i<t.items.length;i++)$('items').insertAdjacentHTML('beforeend',evidence(t.items[i],t));
     status(t);
   }
   let trader;

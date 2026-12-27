@@ -210,6 +210,71 @@ class Research(DeskCase):
                 self.assertNotIn(agent662.JOB, self.b.jobs)
                 self.assertFalse(self.routes.sent)
 
+    def test_query_once_and_warn_if_only_one_of_the_named_stocks_has_cited_data(self):
+        self.connect()
+        self.begin(question="对比 600519 和 002463 的报价。", steps=5)
+        self.queue(
+            raw("quote", dict(codes=["600519"])),
+            raw("quote", dict(codes=["600519"]), "同样的查询换个目的"),
+            raw("finish", conclusion()),
+        )
+        task = self.perform()
+        self.assertEqual(task["status"], "done", task)
+        self.assertEqual(len(task["items"]), 1)
+        self.assertEqual(task["summary"]["missing"], ["002463"])
+        first = self.routes.packet(0)[2]
+        self.assertNotIn('"screen"', json.dumps(first["text"]["format"]))
+        self.assertEqual(json.loads(first["input"][0]["content"])["题中股票代码"], SYMBOLS)
+        third = self.routes.packet(2)[2]
+        self.assertEqual(
+            third["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+        )
+        self.assertNotIn("同样的查询换个目的", str(third))
+
+    def test_missing_data_cannot_substantiate_a_report(self):
+        self.connect()
+        self.begin(steps=3)
+        self.queue(raw("quote", dict(codes=["600999"])), raw("finish", conclusion()))
+        task = self.perform()
+        self.assertEqual(task["status"], "error", task)
+        self.assertIn("没有取得可核对的记录", task["stage"])
+        self.assertNotIn("summary", task)
+        self.assertTrue(task["items"][0]["gaps"])
+
+    def test_context_includes_only_once_available_private_tools_and_cited_stocks(self):
+        self.connect()
+        self.begin(steps=5, holdings=True, question="比较 600519 和 002463 在 20261225 的报价。")
+        self.queue(
+            raw("holdings", {}),
+            raw("quote", dict(codes=["600519"])),
+            raw("finish", conclusion(ref="E2")),
+        )
+        task = self.perform()
+        self.assertEqual(task["status"], "done", task)
+        self.assertEqual(task["summary"]["missing"], ["002463"])
+        second = self.routes.packet(1)[2]
+        self.assertNotIn('"holdings"', json.dumps(second["text"]["format"]))
+        self.assertIn('"screen"', json.dumps(second["text"]["format"]))
+
+    def test_ollama_only_receives_current_step_format_after_local_weight_check(self):
+        config = model29._Config("ollama", "local:1b", "", "none", model29._Session(), model29._Limits())
+        control = agent662.Control(threading.Event(), threading.Event(), threading.Event(), config)
+        entry = dict(name=config.model, details=dict(format="gguf"))
+        reply = raw("quote", dict(codes=SYMBOLS))
+        with patch(
+            "radar.local20._request",
+            side_effect=[
+                dict(models=[entry]),
+                dict(entry, model_info=dict(architecture="qwen")),
+                dict(done=True, message=dict(role="assistant", content=reply)),
+            ],
+        ) as route:
+            self.assertEqual(agent662._ask(config, ("quote",), "核对报价", control, {}), reply)
+        request = route.call_args.args[2]
+        self.assertEqual(request["format"], protocol662.schema(("quote",))["schema"])
+        self.assertNotIn("holdings", json.dumps(request))
+        self.assertFalse(self.routes.sent)
+
     def test_bad_reference_can_only_retry_synthesis_once_within_bound(self):
         self.connect()
         self.begin(steps=5)
@@ -222,7 +287,9 @@ class Research(DeskCase):
         self.assertEqual(task["status"], "done", task)
         third = self.routes.packet(2)[2]
         self.assertNotIn("123456.557", str(third))
-        self.assertEqual(third["text"]["format"]["schema"], protocol662.schema(("finish",))["schema"])
+        self.assertEqual(
+            third["text"]["format"]["schema"], protocol662.schema(("finish",), ("E1",))["schema"]
+        )
         self.assertEqual(len(self.routes.sent), 3)
         self.assertEqual(task["usage"]["inputTokens"], 42)
 

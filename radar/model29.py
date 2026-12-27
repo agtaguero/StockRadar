@@ -165,7 +165,7 @@ class _Cancel:
         )
 
 
-def _ollama(config, messages, cancel):
+def _ollama(config, messages, cancel, *, schema=None):
     model = config.model
     if model not in local20.models(cancel):
         raise ValueError("本机没有这一模型，请用 ollama list 核对已安装名称及标签")
@@ -186,6 +186,8 @@ def _ollama(config, messages, cancel):
         messages=messages,
         options=dict(temperature=0.1, num_predict=2048, num_ctx=16384),
     )
+    if schema is not None:
+        payload["format"] = schema["schema"]
     data = local20._request("/api/chat", cancel, payload)
     if data.get("done") is not True or data.get("done_reason", "stop") != "stop":
         raise RuntimeError("未收到完整的本地回答，请缩短输入或更换模型")
@@ -271,7 +273,9 @@ def generate(
     messages = [dict(role="system", content=system), dict(role="user", content=user)]
     with config.limits:
         invoke = {"ollama": _ollama, "chatgpt": _subscription}.get(config.provider, _compatible)
-        if config.provider != "ollama" and (json_object or usage is not None):
+        if config.provider == "ollama" and json_object and schema is not None:
+            message = invoke(config, messages, cancel, schema=schema)
+        elif config.provider != "ollama" and (json_object or usage is not None):
             message = invoke(
                 config,
                 messages,
