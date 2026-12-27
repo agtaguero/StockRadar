@@ -29,6 +29,7 @@ _NAMES = sources17.NAMES
 _EAST = "https://push2.eastmoney.com/api/qt/"
 _EAST_HISTORY = "https://push2his.eastmoney.com/api/qt/stock/kline/get?"
 _PAGE_SIZE = 80
+HISTORY_DELAY = 0.75
 # Only for complete-market Tencent/Sina requests. Below 1,850 URL characters with exchange prefixes.
 WIDE_PAGE = 200
 _MAX_BYTES = 1024 * 1024

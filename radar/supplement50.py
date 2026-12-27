@@ -7,18 +7,18 @@ from . import (
     feeds,
     market50,
     mood,
-    observations50,
     quality30,
     recommend50,
     research50,
     sources17,
     timing,
 )
+from .feeds import HISTORY_DELAY as DELAY
 from .market50 import check
+from .observations50 import agrees
 
 SCOPES = ("personal", "next", "all")
 SIZE = 200
-DELAY = 0.75
 CHUNK = 100
 
 
@@ -80,21 +80,6 @@ def checked(c, rows, day, q, *, public=True):
     return usable[::-1] if len(usable) >= 21 else []
 
 
-def agrees(db, c, rows):
-    """Do not use a network supplement to rank through a known historical contradiction."""
-    values = {b["date"]: b["close"] for b in rows}
-    args = (c, rows[0]["date"], rows[-1]["date"])
-    for d, p in db.execute(
-        "SELECT date,close FROM bars WHERE code=? AND date BETWEEN ? AND ? AND finalized=1", args
-    ):
-        if d in values and p != values[d]:
-            return False
-    for d, p, _, _, ex, bad in observations50.window(db, *args):
-        if d in values and (bad or ex or values[d] != p):
-            return False
-    return True
-
-
 def save(core, c, rows):
     """Recheck today's stored values on the owner thread. Preserve every confirmed bar and import."""
     db = core.db.connection
@@ -151,12 +136,10 @@ def _observed(db, c, q, day):
 
 
 def universe(db, frame, cfg, t):
-    from . import daily50
-
     day = market50.asof(t)
     if frame.get("phase") not in (timing.CLOSED, timing.PREVIOUS):
         frame = market50.stored(db, "closing")
-    raw, _ = daily50._eod(db, frame, t, day, False)
+    raw, _ = research50.closing_quotes(db, frame, t, day, False)
     got = {c: q for c, q in raw.items() if market50.stock(c) and q["source"] in sources17.NAMES}
     blocked = set()
     personal = {c for (c,) in db.execute("SELECT code FROM positions WHERE qty>0")}
@@ -177,8 +160,6 @@ def universe(db, frame, cfg, t):
 
 
 def _plan(db, frame, cfg, t, scope, token, *, automatic=False):
-    from . import daily50
-
     day, got, eligible, watched, absent = universe(db, frame, cfg, t)
     subset = watched if scope == "personal" else watched | eligible
     # During an optional nightly fill, vary the rest of the sample to avoid repeatedly
@@ -186,7 +167,7 @@ def _plan(db, frame, cfg, t, scope, token, *, automatic=False):
     if automatic:
         ordered = sorted(subset, key=lambda c: (c not in watched, rotation(day, c)))
     else:
-        ordered = sorted(subset, key=lambda c: (c not in watched, daily50._score_order(got[c])))
+        ordered = sorted(subset, key=lambda c: (c not in watched, research50.score_order(got[c])))
     if not ordered:
         if scope == "personal":
             raise ValueError("自选和持仓里没有可核对的公共收盘。请先同步最近收盘，或扩大补充范围")

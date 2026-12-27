@@ -33,6 +33,9 @@ from . import (
 )
 from .market50 import BENCHMARKS, check, dump, pct, stamp, stock
 from .research50 import chart_data, history, number
+from .research50 import close_quote as _close
+from .research50 import closing_quotes as _eod
+from .research50 import score_order as _score_order
 
 CLOSE = time(15, 5)
 COLD_BARS = 18
@@ -55,50 +58,6 @@ def due(t):
         if trading.is_session(t.date()) and t.time() >= CLOSE
         else trading.previous_session(t.date())
     )
-
-
-def _close(q, day, t, simulated):
-    if not market50.valid(q) or q.get("adjusted") or not timing.confirmed(q, t, today=False):
-        return False
-    tick = q["time"]
-    if tick[:10] != day or tick[11:] < "15:00:00":
-        return False
-    return q["source"] == demo.SOURCE if simulated else q.get("source") in (*sources17.NAMES, "本地 CSV")
-
-
-def _eod(db, frame, t, day, simulated):
-    """Merge only exact-date closes. Do not overwrite a cached close with a live quote."""
-    got = {}
-    conflict = set()
-
-    def add(c, q):
-        if q.get("code") != c or not _close(q, day, t, simulated):
-            return
-        prev = got.get(c)
-        if prev and prev["time"] == q["time"] and prev["price"] != q["price"]:
-            conflict.add(c)
-        if not prev or q["time"] > prev["time"] or (q["time"] == prev["time"] and "peHint" in q):
-            got[c] = q
-
-    for c, q in frame.get("quotes", {}).items():
-        add(c, q)
-    for code, raw in db.execute(
-        "SELECT code,data FROM quotes WHERE time BETWEEN ? AND ?", (day + " 15:00:00", day + " 23:59:59")
-    ):
-        add(code, research50.obj(raw))
-    for code, tick in db.execute(
-        "SELECT code,stamp FROM conflicts42 WHERE stamp BETWEEN ? AND ?", (day, day + " 23:59:59")
-    ):
-        if code in got and got[code]["time"] == tick:
-            conflict.add(code)
-    conflict.update(c for c, q in got.items() if q.get("priceConflict"))
-    for code in conflict:
-        got.pop(code, None)
-    clean, checks = observations50.reconcile(db, day, got, conflict)
-    if conflict:
-        # Conflicts with no previous observation still explain an absent symbol.
-        checks["conflictCodes"] = sorted(conflict)
-    return clean, checks
 
 
 def _snapshot(q):
@@ -206,10 +165,6 @@ def portfolio(db, qs, watch, day, detail=None):
         unusual=sum(abs(r["change"]) >= 3 for r in moves),
         changed=len(changed),
     )
-
-
-def _score_order(q):
-    return (abs(market50.pct(q) - 1.5) * 0.08 - min(q["amount"] / 1e10, 1), -q["amount"], q["code"])
 
 
 def _series(db, eligible, day, token):

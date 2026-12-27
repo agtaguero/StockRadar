@@ -10,12 +10,12 @@ from . import (
     feeds,
     market50,
     mood,
+    observations50,
     quality,
     replay23,
     research50,
     sources17,
     sql41,
-    supplement50,
     timing,
     trading,
 )
@@ -141,7 +141,7 @@ def select(rows, q, c, start, end, cfg, t, rng):
 
 def _agrees(db, c, bars):
     # Execution depends on the opening price and price limits, not only the frozen close.
-    if not supplement50.agrees(db, c, bars):
+    if not observations50.agrees(db, c, bars):
         return False
     chosen = {r["date"]: r for r in bars}
     for day, raw in db.execute(
@@ -175,7 +175,7 @@ def _download(db, cfg, names, t, token, post, cached):
     group = basket50.Common(size, replay23._WARMUP + cfg["days"], rng) if size > 1 else None
     errors = 0
     for i, candidate in enumerate(options):
-        if i and token.wait(supplement50.DELAY):
+        if i and token.wait(feeds.HISTORY_DELAY):
             raise InterruptedError()
         check(token)
         post("progress", f"正在核对历史日线 · 第 {i + 1} 只，最多 {len(options)} 只")

@@ -8,10 +8,10 @@ from . import (
     basket50,
     demo,
     execution16,
-    ideas50,
     lessons50,
     mood,
     paper16,
+    practice_origin,
     risk19,
     timing,
     trading,
@@ -318,14 +318,14 @@ def plan(db, x, cutoff):
     if "origin" in x:
         if not config["fixed"] or config["watch"]:
             raise ValueError("练习原有推荐时请固定首日和股票")
-        ideas50.validate(db, x["origin"], config["codes"] or [config["code"]], x["start"], config["end"])
+        practice_origin.validate(db, x["origin"], config["codes"] or [config["code"]], x["start"], config["end"])
         config["origin"] = dict(x["origin"])
     return config
 
 
 def open_exercise(core, config, snap, stamp):
     if "origin" in config:
-        ideas50.attach(core, config["origin"], snap, config["days"], _WARMUP)
+        practice_origin.attach(core, config["origin"], snap, config["days"], _WARMUP)
     return _create(core, snap, config["days"], config["initial"], stamp)
 
 

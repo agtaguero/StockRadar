@@ -263,3 +263,18 @@ def attach(db, report):
             if data:
                 last = next(reversed(data))
                 p["follow"] = _comparison(data[last], idx[last])
+
+
+def agrees(db, c, rows):
+    """Do not use a network supplement to rank through a known historical contradiction."""
+    values = {b["date"]: b["close"] for b in rows}
+    args = (c, rows[0]["date"], rows[-1]["date"])
+    for d, p in db.execute(
+        "SELECT date,close FROM bars WHERE code=? AND date BETWEEN ? AND ? AND finalized=1", args
+    ):
+        if d in values and p != values[d]:
+            return False
+    for d, p, _, _, ex, bad in window(db, *args):
+        if d in values and (bad or ex or values[d] != p):
+            return False
+    return True
