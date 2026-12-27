@@ -15,6 +15,10 @@ MONITOR_LOCK = ".focus34.lock"
 COLLECTOR_LOCK = ".collector41.lock"
 
 
+class WritersRunning(ValueError):
+    """A live library needs both independent workers to release their locks."""
+
+
 def configure_input_method():
     """Select Qt input contexts for this process before QApplication starts."""
     env = os.environ
@@ -105,7 +109,7 @@ def pause_writers(home, mode):
                 try:
                     exclusive(handle)
                 except BlockingIOError:
-                    raise ValueError("请先停止独立监测和后台积累，再打开联网资料库") from None
+                    raise WritersRunning("请先停止独立监测和后台积累，再打开联网资料库") from None
         yield
 
 

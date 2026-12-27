@@ -36,6 +36,7 @@ from radar import (
     safety41,
     scanner,
     schedule31,
+    schema,
     service16,
     service17,
     service18,
@@ -52,6 +53,16 @@ from radar.job_policy import BLOCKING
 from radar.services import OPERATIONS, DesktopServices
 from radar.symbols import INDICES, UNIVERSE
 from radar.timing import CLOSED, LIVE, CloseSchedule, confirmed, now, phase
+
+
+def library_error(exc, *, switching=False):
+    """Only these library exceptions carry a user-safe reason without file paths."""
+    known = isinstance(exc, (schema.UnsupportedVersion, host45.WritersRunning))
+    if switching:
+        reason = str(exc) if known else "请检查目标库的权限、磁盘空间和完整性。"
+        return "切换失败，已保留原行情库。" + reason
+    reason = str(exc) + "。" if known else "未能加载行情库。请检查磁盘空间、文件权限及备份。"
+    return reason + "请保留原数据目录，切勿删除数据库、加密密钥或恢复点。"
 
 
 def encode(data):
@@ -442,7 +453,7 @@ class Bridge(QObject):
         except Exception as exc:
             self.plus.attach()
             self.send(jobs=list(self.jobs))
-            raise ValueError("切换失败，已保留原行情库。请检查目标库的权限、磁盘空间和完整性。") from exc
+            raise ValueError(library_error(exc, switching=True)) from exc
         self.reset_schedule()
         return True
 

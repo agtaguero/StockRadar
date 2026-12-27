@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtGui import QDesktopServices
 
-from radar import notice50, press50, web_bridge
+from radar import host45, notice50, press50, schema, web_bridge
 
 # Freeze the names and target families independently of future registry edits.
 GROUPS = {
@@ -272,6 +272,18 @@ class Requests(unittest.TestCase):
         self.assertEqual(
             self.call("refresh"), dict(message="示例数据固定在模拟收盘日，切换到联网行情可获取新数据")
         )
+
+    def test_safe_library_diagnostics_for_launch_and_switch(self):
+        for error in (
+            schema.UnsupportedVersion("请使用与资料匹配的新版观潮"),
+            host45.WritersRunning("请先停止独立监测和后台积累"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                self.b.core.switch.side_effect = error
+                self.assertIn(str(error), web_bridge.library_error(error))
+                self.assertEqual(self.call("mode"), {"error": "切换失败，已保留原行情库。" + str(error)})
+                self.assertFalse(self.b.reset_schedule.called)
+        self.assertNotIn("private", web_bridge.library_error(ValueError("private data")))
 
     def test_scan_and_risk_checks(self):
         b = self.b

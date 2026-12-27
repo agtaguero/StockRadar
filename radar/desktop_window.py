@@ -19,7 +19,7 @@ from radar import (
     tray50,
     updater46,
 )
-from radar.web_bridge import Bridge
+from radar.web_bridge import Bridge, library_error
 
 ASSETS = Path(__file__).resolve().parents[1] / "ui"
 
@@ -192,8 +192,7 @@ def start(home, argv):
         QMessageBox.critical(
             None,
             "观潮 · 无法打开本机资料",
-            "未能加载行情库。请保留原数据目录，检查磁盘空间、文件权限及备份。"
-            "切勿删除数据库、加密密钥或恢复点。",
+            library_error(exc),
         )
         return 1
     window.show()
