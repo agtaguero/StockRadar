@@ -276,8 +276,9 @@ class Store(LibraryAccess):
         return waits66.snapshot(self._db)
 
     def page_bytes(self):
-        pages = self._db.execute("PRAGMA page_count").fetchone()[0]
-        return pages * self._db.execute("PRAGMA page_size").fetchone()[0]
+        # Some SQLCipher builds report page_size as text.
+        pages = int(self._db.execute("PRAGMA page_count").fetchone()[0])
+        return pages * int(self._db.execute("PRAGMA page_size").fetchone()[0])
 
     def close(self):
         self._db.close()

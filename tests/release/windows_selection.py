@@ -11,6 +11,7 @@ LINUX_ONLY = {"test_release_assets", "test_signature45"}
 NEW_SHARED = (
     "test_alert_records",
     "test_cloud_schedule",
+    "test_data_access",
     "test_financial_contracts",
     "test_job_routes",
     "test_layout",
