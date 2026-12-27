@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import sql41, waits66
@@ -12,6 +13,25 @@ from radar.store import Store
 
 
 class ConnectionMetrics(unittest.TestCase):
+    def test_frozen_and_source_calls_preserve_only_known_locations(self):
+        def frame(location, parent=None):
+            return SimpleNamespace(
+                f_code=SimpleNamespace(co_filename=location), f_lineno=41, f_back=parent
+            )
+
+        for caller, expected in (
+            ("main.py", "main.py:41"),
+            ("radar/market/store.py", "store.py:41"),
+            (str(waits66.APP_ROOT / "radar/market/store.py"), "store.py:41"),
+            ("radar/private/account.py", "other:0"),
+            ("../user.py", "other:0"),
+        ):
+            wrapper = frame(waits66._site.__code__.co_filename, frame(caller))
+            with self.subTest(caller=caller), patch.object(waits66, "__file__", "internal.py"):
+                getframe = SimpleNamespace(_getframe=lambda depth: wrapper)
+                with patch.object(waits66, "sys", getframe):
+                    self.assertEqual(waits66._site(), expected)
+
     def test_busy_timeout_on_real_store_and_recovery(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

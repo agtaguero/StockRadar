@@ -8,7 +8,6 @@ Never trace statements, retain arguments, or persist diagnostics here.
 import re
 import sys
 from functools import lru_cache
-from pathlib import Path
 from threading import Lock
 from time import perf_counter_ns as _now
 
@@ -23,10 +22,11 @@ def _site():
         frame = sys._getframe(1)
     except (AttributeError, RuntimeError, ValueError):
         return "other:0"
-    while frame and frame.f_code.co_filename == __file__:
+    # Frozen files carry relative code locations even when __file__ is absolute.
+    while frame and frame.f_code.co_filename == _site.__code__.co_filename:
         frame = frame.f_back
     if frame:
-        source = Path(frame.f_code.co_filename)
+        source = APP_ROOT / frame.f_code.co_filename
         folder = source.parent
         known = folder == PACKAGE or (folder.parent == PACKAGE and folder.name in LAYERS)
         if (
