@@ -8,7 +8,7 @@
 
 | 定稿日期 | 版本 | 方案 | 当前状态 |
 | --- | --- | --- | --- |
-| 2026-12-27 | V6.6.2 | [ChatGPT 订阅与自主研究](plan-6.6.2.md) | [开发中](TODO.md) |
+| 2026-12-27 | V6.6.2 | [ChatGPT 订阅与自主研究](plan-6.6.2.md) | [验收中](checks-6.6.2.md) · [清单](TODO.md) |
 | 2026-12-26 | V6.6.1 | [云端模拟的最短等待](plan-6.6.md#v661) | [双端验收](checks-6.6.md#release661) · [五日复测](checks-6.6.md#cloud66) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.1) |
 | 2026-12-26 | V6.6 | [写库等待、日历补录与入口整理](plan-6.6.md#v66) | [双端验收](checks-6.6.md#release66) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) |
 | 2026-12-26 | V6.5 | [精简每天看的页面](plan-6.6.md#v65) | [桌面实测](checks-6.6.md#qa65) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.5.0-rc.1) · 随 6.6.0 交付 |

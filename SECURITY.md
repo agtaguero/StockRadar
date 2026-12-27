@@ -23,10 +23,16 @@ e320a6b5a4623474a635ad894046ec9249098676613d98880a0d846637a9555c
 ```sh
 openssl pkey -pubin -in StockRadar-release.pem -outform DER | openssl dgst -sha256
 openssl pkeyutl -verify -pubin -inkey StockRadar-release.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
-sha256sum stockradar_6.6.1_amd64.deb
+sha256sum stockradar_6.6.2_amd64.deb
 ```
 
 请将最后一条输出与**已验证签名**的 `SHA256SUMS` 中对应文件逐字比对。Windows 的 ZIP 和 EXE 另有独立签名，详见 [PowerShell 核验步骤](docs/WINDOWS.md)。项目签名与 Windows Authenticode 分开，当前未配置后者。请勿关闭系统安全防护。核验失败请停止安装，并从正式渠道重新获取。
+
+## 连接 ChatGPT 和本机研究工具
+
+请只在由本机系统浏览器打开的 OpenAI 官方登录页确认权限。观潮不要求粘贴浏览器地址、验证码、Cookies、订阅令牌或其他应用的登录文件。切换电脑后重新授权。拒绝授权、登录过期、模型不可用时，应用不会自动转到其他账号或 API 计费。怀疑账号异常请在 ChatGPT 设置中断开相应应用，勿在 Issues 中发布授权页面或请求日志。
+
+研究工具接受固定名称和有界参数。模型不能要求运行终端命令、任意 SQL、脚本、文件操作或指定网络地址。行业和财务等资料可能延迟，公告和新闻只向研究模型提供统计摘要。证据编号用来核对来源，不能代替人工判断。研究不修改持仓，不连接真实交易服务。[发送范围与本机数据](PRIVACY.md)
 
 ## 报告安全问题
 

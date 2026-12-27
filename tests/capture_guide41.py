@@ -99,6 +99,17 @@ await page('rights33');await act('show',0);await capture('分红、送转和复�
 await page('lab39');enter('period','5');await submit('run');
 await until(()=>visible().includes('日末权益'));await capture('分钟回测');
 await screen('AI 报告与证据核查','ai29');await screen('本地与云端模型','model29');
+await click('[data-m29=provider][data-id=chatgpt]');
+await until(()=>q('[data-m29=plan-login]'));
+await capture('连接 ChatGPT 订阅');
+await page('home');
+Guide51.research();
+await until(()=>q('#r662question')?.offsetHeight);
+await click('[data-r662=exercise]');await until(()=>q('[data-r662=start]'));
+await click('[data-r662=start]');await until(()=>q('#r662summary .r662-cite'));
+await capture('让模型自主研究');
+await click('[data-r662=clear]');
+await click('[data-g51=min]');
 await screen('日常与偏好设置','settings');
 await screen('数据中心和行情增强','center17');await screen('数据状态和覆盖日历','quality30');await screen('股票池与日线版本','ledger32');
 await screen('自动更新与后台记录','schedule31');await screen('数据管理、本机备份和恢复','tools');
