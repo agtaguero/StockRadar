@@ -72,7 +72,7 @@ def main():
     app = QApplication(sys.argv)
     view = QWebEngineView()
     view.resize(760, 440)
-    chart = (Path(__file__).resolve().parents[2] / 'ui' / 'chart.js').read_text(encoding='utf-8')
+    chart = (Path(__file__).resolve().parents[2] / 'ui' / 'pages/stocks/price-chart.js').read_text(encoding='utf-8')
     view.setHtml('<!DOCTYPE html><body style="margin:0"><div id="chart" style="height:440px"></div>'
                  f'<script>window.RadarUI={{}};{chart}\n{CHECKS}</script>')
     view.show()

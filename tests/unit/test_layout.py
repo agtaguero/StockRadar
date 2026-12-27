@@ -44,6 +44,8 @@ class DistributionLayout(unittest.TestCase):
             "tools/measure.py",
         )
         private = (
+            "ui/unused.js",
+            "ui/unused.css",
             "ui/pages/unreviewed/module.js",
             "ui/pages/portfolio/.old.js",
             "ui/shared/notes.md",

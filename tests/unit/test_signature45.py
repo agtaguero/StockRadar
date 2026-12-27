@@ -193,7 +193,7 @@ class Authenticity(unittest.TestCase):
         self.assertIn(
             "from radar.safety41 import VERSION", (ROOT / "packaging/build-linux.sh").read_text()
         )
-        self.assertIn("v" + updates.VERSION + "</span>", (ROOT / "ui/app.js").read_text())
+        self.assertIn("v" + updates.VERSION + "</span>", (ROOT / "ui/shared/app.js").read_text())
         for doc in (
             "README.md",
             "packaging/README.md",

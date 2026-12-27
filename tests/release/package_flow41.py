@@ -100,7 +100,7 @@ def exercise(program, home, live):
     home.mkdir(mode=0o700)
     (home / "runtime").mkdir(mode=0o700)
     (home / "mode").write_text("live" if live else "demo")
-    with (program / "_internal/ui/app.js").open("a") as handle:
+    with (program / "_internal/ui/shared/app.js").open("a") as handle:
         handle.write(BEFORE.replace("@VERSION@", VERSION) + scenario(live) + AFTER)
     env = dict(os.environ, HOME=str(home), STOCKRADAR_HOME=str(home), QT_QPA_PLATFORM="offscreen")
     for k in ("CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "STATE_HOME", "RUNTIME_DIR"):

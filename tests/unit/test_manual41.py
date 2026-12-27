@@ -26,7 +26,7 @@ class OfflineGuide(unittest.TestCase):
         )
 
     def test_all_destinations_resolve_and_all_pages_have_topics(self):
-        js = (ROOT / "ui" / "app.js").read_text()
+        js = (ROOT / "ui" / "shared/app.js").read_text()
         names = re.findall(
             r"\b\w+:\s*'([^']+)'", js.split("const pages = {")[1].split("const extensions=")[0]
         )

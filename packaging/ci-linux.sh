@@ -7,7 +7,8 @@ python="${PYTHON:-python3}"
 case "${1:-test}" in
   test)
     "${RUFF:-ruff}" check --no-cache .
-    for script in ui/*.js; do node --check "$script"; done
+    shopt -s globstar
+    for script in ui/**/*.js; do node --check "$script"; done
     "$python" -B -m tests.release.check_suite
     "$python" -B -m unittest discover -s tests/unit -t . -q
     "$python" -B -m tests.integration.cloud_transport50

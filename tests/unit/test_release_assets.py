@@ -32,9 +32,13 @@ class ReleaseResources(unittest.TestCase):
     def test_complete_local_assets(self):
         page = Resources()
         page.feed((UI / "index.html").read_text(encoding="utf-8"))
-        expected = [f.name for f in UI.iterdir() if f.suffix in (".css", ".js")]
+        expected = [
+            f.relative_to(UI).as_posix()
+            for f in UI.rglob("*")
+            if f.is_file() and f.suffix in (".css", ".js")
+        ]
         self.assertEqual(Counter(page.files), Counter(expected))
-        self.assertEqual(page.files[-1], "app.js")
+        self.assertEqual(page.files[-1], "shared/app.js")
 
     def test_same_build_version(self):
         version = subprocess.check_output(
@@ -51,7 +55,7 @@ class ReleaseResources(unittest.TestCase):
         ):
             with self.subTest(name=rel):
                 self.assertIn(version, (ROOT / rel).read_text(encoding="utf-8").splitlines()[0])
-        code = (UI / "app.js").read_text(encoding="utf-8")
+        code = (UI / "shared/app.js").read_text(encoding="utf-8")
         self.assertIn(f"v{version}</span>", code)
         self.assertIn(f"StockRadar {version}", code)
         self.assertIn(

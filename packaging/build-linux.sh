@@ -6,7 +6,7 @@ cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
 if [[ ${1:-} == --files ]]; then exec "$python" -IB packaging/layout.py; fi
 version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.signature45 import filenames; filenames(VERSION); print(VERSION)')
-grep -Fq "v$version</span>" ui/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
+grep -Fq "v$version</span>" ui/shared/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
 if [[ ${1:-} == --version ]]; then printf "%s\n" "$version"; exit 0; fi
 out=${1:-"$PWD/../releases/$version"}
 archive="StockRadar-$version-linux-x86_64.tar.gz"
@@ -19,7 +19,7 @@ for file in "${outputs[@]}"; do
         exit 1
     fi
 done
-for file in main.py ui/index.html ui/icon.svg ui/app.js README.md tests/release/verify_release.py; do
+for file in main.py ui/index.html ui/icon.svg ui/shared/app.js README.md tests/release/verify_release.py; do
     [[ -s "$file" ]] || { echo "缺少 $file" >&2; exit 1; }
 done
 [[ $(uname -sm) == "Linux x86_64" ]] || { echo '请使用 x86-64 Linux 构建。' >&2; exit 1; }

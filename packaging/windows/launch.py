@@ -32,7 +32,7 @@ def prepare(software=False):
     for required in (
         ROOT / "app/main.py",
         ROOT / "app/ui/index.html",
-        ROOT / "app/ui/app.js",
+        ROOT / "app/ui/shared/app.js",
         QT / "QtWebEngineProcess.exe",
         QT / "resources/icudtl.dat",
         QT / "resources/qtwebengine_resources.pak",

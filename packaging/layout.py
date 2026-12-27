@@ -55,7 +55,6 @@ CODE = {
     "radar": ("py",),
     **{f"radar/{layer}": ("py",) for layer in LAYERS},
     "docs": ("md",),
-    "ui": ("js", "css"),
     "ui/shared": ("js", "css"),
     **{f"ui/pages/{page}": ("js", "css") for page in PAGES},
 }
