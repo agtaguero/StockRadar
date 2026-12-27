@@ -13,14 +13,13 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from radar.app import vault as vault41
 from radar.base import database as sql41
 from radar.base import timing
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import STOCK
 from radar.portfolio import workspace as cockpit35
 from radar.strategy import versions as strategy54
-
-from . import vault41
 
 MAGIC = b"SR60SYNC\x01"
 SUFFIX = ".srsync"

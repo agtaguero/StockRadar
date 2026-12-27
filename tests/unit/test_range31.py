@@ -9,7 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, service27
+from radar.app import core
+from radar.app import dispatch as service27
 from radar.backtest import joint as joint30
 from radar.backtest import joint_engine as sim30
 from radar.market import capital_flows as funds28

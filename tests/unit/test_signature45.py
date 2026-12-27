@@ -12,7 +12,7 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import safety41 as updates
+from radar.app import diagnostics as updates
 from radar.base import release_signature as sig
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -191,7 +191,7 @@ class Authenticity(unittest.TestCase):
 
         self.assertEqual((VERSION, TARGET), (updates.VERSION, updates.VERSION))
         self.assertIn(
-            "from radar.safety41 import VERSION", (ROOT / "packaging/build-linux.sh").read_text()
+            "from radar.app.diagnostics import VERSION", (ROOT / "packaging/build-linux.sh").read_text()
         )
         self.assertIn("v" + updates.VERSION + "</span>", (ROOT / "ui/shared/app.js").read_text())
         for doc in (

@@ -3,8 +3,8 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
-from radar import service17
-from radar.core import Core
+from radar.app import data_hub as service17
+from radar.app.core import Core
 from radar.market import data_center as center17
 from radar.market import feed_policy as sources17
 from radar.market import maintenance

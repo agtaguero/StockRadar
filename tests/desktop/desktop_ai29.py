@@ -89,7 +89,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as exported,
         patch("radar.ai.providers.generate", side_effect=generator) as model,
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exported) / "report.md"), "MD")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exported) / "report.md"), "MD")
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,

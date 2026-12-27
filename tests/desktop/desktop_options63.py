@@ -2,8 +2,8 @@
 
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.base import channels as channels34
-from radar.core import Core
 from radar.market import quotes as feeds
 from radar.workers import collector as collector41
 from radar.workers import monitor_worker as sentinel34

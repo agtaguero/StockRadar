@@ -9,11 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import native41, service27, web_bridge
 from radar.ai import quant_controller as quant47
 from radar.ai import report as report50
 from radar.ai import research_chat as assistant29
 from radar.ai import session_controller as cloud50
+from radar.app import dispatch as service27
+from radar.app import native_dialogs as native41
+from radar.app import web_bridge
 from radar.backtest import daily as lab16
 from radar.backtest import minute as lab39
 from radar.base import database as sql41
@@ -231,7 +233,7 @@ class Dialogs(unittest.TestCase):
         self.save.assert_not_called()
 
     def test_file_groups_are_explicit(self):
-        from radar import fileops66
+        from radar.app import file_actions as fileops66
 
         self.assertEqual(set(fileops66.ROUTES), set(OPEN) | set(SAVE))
         self.assertTrue(all(callable(handler) for handler in fileops66.ROUTES.values()))

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.market import demo
 from radar.research import forward_tracking as f
 from radar.strategy import forward_records
@@ -144,7 +144,7 @@ class Archive(unittest.TestCase):
         self.c.switch("live")
         q = next(q for q in demo.quotes() if q["code"] == "601899")
         t = datetime.fromisoformat(q["time"]) + timedelta(minutes=2)
-        with patch("radar.core.now", return_value=t):
+        with patch("radar.app.core.now", return_value=t):
             self.c.accept([dict(q, source="公开源测试")])
             self.c.save_bars(q["code"], demo.history(q["code"]))
             self.c.state(record=True)

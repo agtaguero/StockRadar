@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.base import timing
-from radar.core import Core
 from radar.market import fundamentals as finance28
 from radar.market import minute_archive as archive25
 from radar.market import quotes as feeds

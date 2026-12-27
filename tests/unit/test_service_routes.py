@@ -4,7 +4,10 @@ import unittest
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import fileops66, service17, service20, service24
+from radar.app import data_hub as service17
+from radar.app import file_actions as fileops66
+from radar.app import review_service as service20
+from radar.app import strategy_workshop as service24
 from radar.market import chart_adjustments as adjust17
 from radar.market import data_center as center17
 from radar.market import feed_policy as sources17

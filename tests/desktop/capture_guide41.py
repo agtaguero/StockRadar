@@ -4,10 +4,10 @@ import json
 import os
 from unittest.mock import patch
 
-from radar import manual41
 from radar.ai import audit as audit50
 from radar.ai import transport as transport29
-from radar.core import Core
+from radar.app import manual as manual41
+from radar.app.core import Core
 from radar.market import data_center as center17
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import run

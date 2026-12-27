@@ -2,12 +2,12 @@
 
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market.store import Store
 from tests.support.desktop_kit import run
 
 
-@patch("radar.core.Store", Store)
+@patch("radar.app.core.Store", Store)
 def seed(path):
     c = Core(path)
     c.switch("live")
@@ -27,7 +27,7 @@ def fail_first(path, **kwargs):
     return Store(path, **kwargs)
 
 
-with patch("radar.core.Store", side_effect=fail_first):
+with patch("radar.app.core.Store", side_effect=fail_first):
     run(
         "switch41",
         r"""

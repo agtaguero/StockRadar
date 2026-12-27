@@ -4,6 +4,8 @@ import secrets
 import threading
 from datetime import datetime, timedelta
 
+from radar.app import diagnostics as safety41
+from radar.app import routes as routes66
 from radar.base import error_log as errorlog
 from radar.base import sessions as trading
 from radar.base import timing
@@ -15,8 +17,6 @@ from radar.market import chart_adjustments as adjust17
 from radar.market import crosscheck
 from radar.market import data_center as center17
 from radar.market import feed_policy as sources17
-
-from . import routes66, safety41
 
 # Not an operation. Only the poll below may start this quiet lookup.
 AUTO_CALENDAR = "calendarAuto"

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import safety41
+from radar.app import diagnostics as safety41
 from radar.base import host as host45
 from radar.base import release_signature as signature45
 

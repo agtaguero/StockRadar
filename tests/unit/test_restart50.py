@@ -14,8 +14,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import core
 from radar.ai import audit as audit50
+from radar.app import core
 from radar.base import database as sql41
 from radar.base import usage as usage50
 from radar.market import snapshots as market50

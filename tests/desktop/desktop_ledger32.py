@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.base import timing
-from radar.core import Core
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -142,8 +142,8 @@ def run():
     with (
         tempfile.TemporaryDirectory() as folder,
         patch.object(timing, "now", return_value=closed),
-        patch("radar.web_bridge.now", return_value=closed),
-        patch("radar.core.now", return_value=closed),
+        patch("radar.app.web_bridge.now", return_value=closed),
+        patch("radar.app.core.now", return_value=closed),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.flow_reports.urlopen", side_effect=AssertionError("network")) as flow,
         patch("radar.market.statements._read", side_effect=AssertionError("network")) as finance,

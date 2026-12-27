@@ -8,7 +8,7 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import database as sql41
 from radar.market import demo
 from radar.market.store import Store

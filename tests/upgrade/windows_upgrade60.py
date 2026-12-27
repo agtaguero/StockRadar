@@ -13,7 +13,8 @@ def main():
     if (installed / "radar/core.py").is_file():
         from radar import core, safety41, strategy54
     else:
-        from radar import core, safety41
+        from radar.app import core
+        from radar.app import diagnostics as safety41
         from radar.strategy import versions as strategy54
     assert all(Path(m.__file__).resolve().is_relative_to(installed) for m in (core, safety41, strategy54))
     step, version, folder = sys.argv[1:]

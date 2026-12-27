@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import capital_flows as funds28
 from radar.market import chart_adjustments as adjust17
 from radar.market import demo

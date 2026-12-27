@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.strategy import formulas as formula26
 from radar.strategy import rules as rules21
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
@@ -164,10 +164,10 @@ if __name__ == "__main__":
         patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
         patch("radar.strategy.formulas.compute", side_effect=until_cancelled),
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
         ),
         patch(
-            "radar.web_bridge.QFileDialog.getOpenFileName",
+            "radar.app.web_bridge.QFileDialog.getOpenFileName",
             side_effect=[("", ""), (str(Path(exports) / "strategy.json"), "")],
         ),
     ):

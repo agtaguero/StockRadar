@@ -7,12 +7,12 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
-from radar import service17
+from radar.app import data_hub as service17
+from radar.app.core import Core
+from radar.app.services import BLOCKING
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.core import Core
 from radar.market import calendar_updates as calendar
-from radar.services import BLOCKING
 
 PATH = "/disclosure/announcement/general/c/c_20251222_10802507.shtml"
 TITLE = "关于上海证券交易所2026年部分节假日休市安排的通知"

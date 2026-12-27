@@ -5,10 +5,10 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import workspace_jobs
 from radar.ai import decision_inputs as pilot50
 from radar.ai import market_inputs as scout50
 from radar.ai import transport as transport29
+from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market import listings as listings50
 from radar.market import quotes as feeds

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.portfolio import account as a
 from radar.portfolio import broker_statements as f
 from radar.portfolio import cash_ledger as l

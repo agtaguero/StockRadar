@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import channels as ch
 from radar.market import flow_reports as flowfeeds28
 from radar.market import refresh_schedule as schedule31
@@ -242,7 +242,7 @@ class Collect(unittest.TestCase):
         quote = dict(
             code=C, name="临时证券", price=9.8, prev=10, time=D + " 15:00:00", source="临时来源", **bar
         )
-        with patch("radar.base.timing.now", return_value=T), patch("radar.core.now", return_value=T):
+        with patch("radar.base.timing.now", return_value=T), patch("radar.app.core.now", return_value=T):
             for kind, row in (("quote", quote), ("bars", bar), ("stock", stock)):
                 self.assertTrue(self.work((C, kind, 0), lambda *a: [row]))
         self.assertEqual(

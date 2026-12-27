@@ -16,10 +16,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from radar.app import diagnostics as safety41
 from radar.base import host as host45
 from radar.base import release_signature as sig
-
-from . import safety41
 
 RELEASES = "https://github.com/agtaguero/StockRadar/releases"
 ASSET = re.compile(r"/github-production-release-asset/1494884865/[0-9a-fA-F-]{36}")

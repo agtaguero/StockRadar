@@ -4,6 +4,8 @@ import sys
 import threading
 from datetime import date, timedelta
 
+from radar.app import workspace_jobs
+from radar.app.backtest_service import Service
 from radar.backtest.screening_service import Workbench
 from radar.base import error_log as errorlog
 from radar.base import sessions as trading
@@ -18,9 +20,6 @@ from radar.market import sector_rotation as sectors
 from radar.strategy import classic_archive as archive
 from radar.workers import collector as collector41
 from radar.workers import monitor_worker as sentinel34
-
-from . import workspace_jobs
-from .service16 import Service
 
 EXTRA_JOBS = {"panorama", "flows", "crosscheck", "quality", "backupLocal"}
 OPERATIONS = EXTRA_JOBS | {"archive", "tools", "startLogin", "testNotify", "restoreBackup", "cancelTool"}

@@ -9,9 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.backtest import joint as joint30
 from radar.base import timing
-from radar.core import Core
 from radar.market import bar_inputs, demo, maintenance
 from radar.market import bar_versions as bars32
 from radar.market import disclosures as history30

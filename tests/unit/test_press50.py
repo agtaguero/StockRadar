@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import workspace_jobs
+from radar.app import workspace_jobs
 from radar.base import quote_fields
 from radar.market import articles as press50
 from radar.market import event_review as events29

@@ -9,10 +9,11 @@ from tempfile import TemporaryDirectory
 
 if os.name != "nt":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from radar import portable41, vault41
+from radar.app import migration_archive as portable41
+from radar.app import vault as vault41
+from radar.app.core import Core
 from radar.base import channels as channels34
 from radar.base import database as sql41
-from radar.core import Core
 from radar.market import maintenance
 
 SYMBOL = "600036"

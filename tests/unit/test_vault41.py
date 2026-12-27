@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core
-from radar import portable41 as p
-from radar import vault41 as v
+from radar.app import core
+from radar.app import migration_archive as p
+from radar.app import vault as v
 from radar.backtest import historical_universe as replay32
 from radar.backtest import historical_universe_engine as sim32
 from radar.base import channels as ch
@@ -168,7 +168,7 @@ class Vault(unittest.TestCase):
 
     def test_low_space_and_hardlinks(self):
         with (
-            patch("radar.vault41.shutil.disk_usage", return_value=type("Fake", (), dict(free=1))()),
+            patch("radar.app.vault.shutil.disk_usage", return_value=type("Fake", (), dict(free=1))()),
             self.assertRaisesRegex(ValueError, "空间"),
         ):
             v.transition(self.home, PASS, enable=True)

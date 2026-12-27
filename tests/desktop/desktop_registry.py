@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from PySide6.QtWebEngineCore import QWebEngineScript
 
-from radar import desktop_window
+from radar.app import desktop_window
 from tests.support.desktop_kit import run
 
 PROBE = r"""

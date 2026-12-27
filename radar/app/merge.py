@@ -5,6 +5,7 @@ import time
 from collections import Counter, defaultdict
 from contextlib import closing
 
+from radar.app import exchange as exchange60
 from radar.base import database as sql41
 from radar.base import timing
 from radar.market import dataset as point52
@@ -13,8 +14,6 @@ from radar.portfolio import workspace as cockpit35
 from radar.strategy import factors as factors53
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import versions as strategy54
-
-from . import exchange60
 
 TTL = 600
 PAGE = 14

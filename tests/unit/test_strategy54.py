@@ -8,7 +8,9 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, research52, service27
+from radar.app import core
+from radar.app import dispatch as service27
+from radar.app import research_desk as research52
 from radar.backtest import portfolio_book as book54
 from radar.backtest import run_history as log54
 from radar.market import dataset as point52

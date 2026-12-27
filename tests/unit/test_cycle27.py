@@ -8,7 +8,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import breadth as mood
 from radar.market import chart_adjustments as adjust17
 from radar.market import demo

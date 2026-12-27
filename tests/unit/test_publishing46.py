@@ -15,7 +15,8 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import safety41, update46
+from radar.app import diagnostics as safety41
+from radar.app import releases as update46
 from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture
 

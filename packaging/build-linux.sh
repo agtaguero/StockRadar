@@ -5,7 +5,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
 if [[ ${1:-} == --files ]]; then exec "$python" -IB packaging/layout.py; fi
-version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.base.release_signature import filenames; filenames(VERSION); print(VERSION)')
+version=$("$python" -B -c 'from radar.app.diagnostics import VERSION; from radar.base.release_signature import filenames; filenames(VERSION); print(VERSION)')
 grep -Fq "v$version</span>" ui/shared/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
 if [[ ${1:-} == --version ]]; then printf "%s\n" "$version"; exit 0; fi
 out=${1:-"$PWD/../releases/$version"}

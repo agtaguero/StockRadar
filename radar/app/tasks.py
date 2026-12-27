@@ -10,14 +10,17 @@ from radar.ai import historical_trials as experiment55
 from radar.ai import model_comparison as contest56
 from radar.ai import session_controller as cloud50
 from radar.ai import training_desk as study59
+from radar.app import exchange as exchange60
+from radar.app import market_desk as work50
+from radar.app import merge as merge60
+from radar.app import research_desk as research52
+from radar.app import workspace_jobs
 from radar.base import database as sql41
 from radar.base import timing
 from radar.portfolio import workspace as cockpit35
 from radar.research import close_schedule as closeplan50
 from radar.workers import collector as collector41
 from radar.workers import monitor_worker as sentinel34
-
-from . import exchange60, merge60, research52, work50, workspace_jobs
 
 OPERATIONS = {
     "runtime60",

@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import sessions as trading
 from radar.market import demo
 from radar.strategy import formulas as formula26

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from radar import library_actions, workspace_jobs
+from radar.app import library_actions, workspace_jobs
 from radar.base import quote_fields, symbols
 from radar.market import breadth as mood
 from radar.market import capital_flows as funds28

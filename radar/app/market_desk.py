@@ -3,6 +3,8 @@
 import time
 from datetime import datetime, timedelta
 
+from radar.app import workspace_jobs, workspace_requests, workspace_results
+from radar.app.workspace_jobs import BULK, CACHE, CLOSE, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 from radar.backtest import five_sessions as session47
 from radar.backtest import intraday_flows as liveflow50
 from radar.base import name_initials as initials50
@@ -23,9 +25,6 @@ from radar.research import close_review as daily50
 from radar.research import close_schedule as closeplan50
 from radar.research import company_profile as dossier50
 from radar.research import intraday_timeline as timeline50
-
-from . import workspace_jobs, workspace_requests, workspace_results
-from .workspace_jobs import BULK, CACHE, CLOSE, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 JOBS = {board50.JOB, CACHE, DETAIL, VIEW, TRACK, timeline50.JOB, liveflow50.JOB, *BULK}
 OPERATIONS = {

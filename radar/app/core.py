@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from radar.app import close_screen, dashboard, library_actions, library_setup
 from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.base.preferences import DEFAULTS
@@ -18,8 +19,6 @@ from radar.strategy import classic as strategy
 from radar.strategy import classic_archive as archive
 from radar.strategy import multi_strategy as multi15
 from radar.strategy.signal_lifecycle import Lifecycle
-
-from . import close_screen, dashboard, library_actions, library_setup
 
 
 class Core(QuoteCache):

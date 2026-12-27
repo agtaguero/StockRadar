@@ -8,10 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import focus34
+from radar.app import monitor_desk as focus34
+from radar.app.core import Core
 from radar.base import channels as ch
 from radar.base import monitor_state
-from radar.core import Core
 from radar.market import quote_gaps as gaps43
 from radar.portfolio import account as account37
 from radar.portfolio import held_symbols as coverage43

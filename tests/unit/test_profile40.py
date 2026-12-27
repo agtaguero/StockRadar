@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from copy import deepcopy
 
-from radar import core
+from radar.app import core
 from radar.portfolio import account as a
 from radar.portfolio import execution_review as p
 

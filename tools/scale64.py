@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 
-from radar import core
+from radar.app import core
 from radar.research import price_tape as tape64
 from radar.research import study_inputs as history64
 from radar.research import study_results as evidence64

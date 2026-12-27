@@ -17,7 +17,7 @@ from threading import Event
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.market import demo
 from radar.market import market_scan as scanner
 from radar.market import quotes as feeds

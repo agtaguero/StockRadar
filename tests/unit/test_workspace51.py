@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from radar.ai import research_chat as assistant29
-from radar.core import Core
+from radar.app.core import Core
 from radar.portfolio import workspace as cockpit35
 
 

@@ -6,7 +6,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core
+from radar.app import core
 from radar.market import cninfo as news29
 from radar.portfolio import event_calendar as cal
 

@@ -7,6 +7,7 @@ from radar.ai import model_comparison as contest56
 from radar.ai import providers as model29
 from radar.ai import quant_controller as quant47
 from radar.ai import research_chat as assistant29
+from radar.app import intraday_monitor as service18
 from radar.backtest import daily as lab16
 from radar.backtest import daily_account as paper16
 from radar.backtest import event_study as study22
@@ -53,8 +54,6 @@ from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
 from radar.workers import collector as collector41
 from radar.workers import monitor_worker as sentinel34
-
-from . import service18
 
 # Keep module references so each setup uses the implementation active at startup.
 _FEATURES = (

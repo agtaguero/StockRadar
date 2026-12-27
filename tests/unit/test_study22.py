@@ -9,7 +9,7 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import event_study as study22
 from radar.market import demo
 from radar.strategy import rules as rules21

@@ -7,7 +7,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import daily_account as paper16
 from radar.base import timing
 from radar.market import capital_flows as funds28

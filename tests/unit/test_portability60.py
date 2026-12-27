@@ -11,7 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from radar import exchange60, merge60
+from radar.app import exchange as exchange60
+from radar.app import merge as merge60
 from radar.market import maintenance
 from radar.portfolio import workspace as cockpit35
 from radar.strategy import versions as strategy54

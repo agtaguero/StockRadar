@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from tests.support.desktop_kit import run
 
 

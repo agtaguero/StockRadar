@@ -6,9 +6,9 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import workspace_jobs
 from radar.ai import cloud_engine as paper50
 from radar.ai import decision_inputs as pilot50
+from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market import fundamentals as finance28
 from radar.market import inputs as research50

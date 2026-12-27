@@ -5,7 +5,7 @@ import unittest
 from datetime import date, datetime
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import corporate_actions as rights33

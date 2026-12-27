@@ -12,15 +12,16 @@ from PySide6.QtWidgets import QApplication
 import radar
 
 # The comparison harness also runs on the installed 6.3.0 baseline.
-if (Path(radar.__file__).parent / "desktop_window.py").is_file():
-    from radar.core import Core
-    from radar.desktop_window import LocalPage as LocalPage
-    from radar.desktop_window import Window
-    from radar.safety41 import VERSION as VERSION
+if (Path(radar.__file__).parent / "app/desktop_window.py").is_file():
+    from radar.app.core import Core
+    from radar.app.desktop_window import LocalPage as LocalPage
+    from radar.app.desktop_window import Window
+    from radar.app.diagnostics import VERSION as VERSION
 else:
+    from radar.safety41 import VERSION as VERSION
+
     from main import Core, Window
     from main import LocalPage as LocalPage
-    from radar.safety41 import VERSION as VERSION
 
 if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():
     root = Path(sys.executable).resolve().parents[1] / "app"

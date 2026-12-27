@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import strategy_grid as tester26
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 

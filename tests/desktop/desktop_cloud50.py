@@ -8,12 +8,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import core, web_bridge, work50, workspace_jobs
 from radar.ai import audit as audit50
 from radar.ai import decision_protocol
 from radar.ai import market_inputs as scout50
 from radar.ai import session_controller as cloud50
 from radar.ai import transport as transport29
+from radar.app import core, web_bridge, workspace_jobs
+from radar.app import market_desk as work50
 from radar.base import timing
 from radar.market import inputs as research50
 from radar.market import listings as listings50

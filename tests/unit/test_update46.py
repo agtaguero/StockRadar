@@ -15,8 +15,9 @@ from urllib.request import Request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import safety41, updater46
-from radar import update46 as u
+from radar.app import diagnostics as safety41
+from radar.app import releases as u
+from radar.app import update_controller as updater46
 from radar.base import channels as channels34
 from radar.base import host as host45
 from radar.base import release_signature as sig

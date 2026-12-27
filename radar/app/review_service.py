@@ -4,6 +4,7 @@ from pathlib import Path
 from secrets import token_hex
 
 from radar.ai import ollama as local20
+from radar.app import routes as routes66
 from radar.backtest import daily as lab16
 from radar.backtest import validation as validation20
 from radar.base import timing
@@ -11,8 +12,6 @@ from radar.portfolio import journal as diary20
 from radar.portfolio import plans as plan19
 from radar.research import daily_brief as brief20
 from radar.research import review_archive as review20
-
-from . import routes66
 
 CHECK = "validation20"
 MODEL = "local20"

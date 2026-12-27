@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.market import minute_archive as archive25
 from radar.market import security_status as f
 from tests.unit import test_sim32 as previous

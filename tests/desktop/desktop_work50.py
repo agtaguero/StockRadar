@@ -4,7 +4,7 @@ from contextlib import ExitStack
 from time import sleep
 from unittest.mock import patch
 
-from radar import core, web_bridge
+from radar.app import core, web_bridge
 from radar.base import timing
 from radar.market import flow_evidence as flow50
 from radar.market import inputs as research50

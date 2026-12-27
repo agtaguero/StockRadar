@@ -3,7 +3,7 @@
 import statistics
 import tempfile
 
-from radar import core
+from radar.app import core
 from radar.backtest import portfolio_book as book54
 from radar.backtest import ridge as learning47
 from radar.backtest import walk_forward as learning57

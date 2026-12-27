@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import updates63
+from radar.app import schedule_settings as updates63
+from radar.app.core import Core
 from radar.base import channels as channels34
-from radar.core import Core
 from radar.market import collection_settings
 from radar.market import refresh_schedule as schedule31
 from radar.market import watchlist_refresh as refresh30

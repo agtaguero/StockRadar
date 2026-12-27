@@ -19,7 +19,7 @@ def flow(home, close):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
-    from radar.desktop_window import Window
+    from radar.app.desktop_window import Window
     from tests.release import package_flow41 as steps
 
     home.mkdir(mode=0o700)

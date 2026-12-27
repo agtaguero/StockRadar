@@ -8,7 +8,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 
-from radar import core, work50, workspace_jobs, workspace_results
+from radar.app import core, workspace_jobs, workspace_results
+from radar.app import market_desk as work50
 from radar.base import sessions as trading
 from radar.base import timing
 from radar.market import capital_flows as funds28
@@ -270,7 +271,7 @@ class Screens(unittest.TestCase):
 
 class StartupBackup(unittest.TestCase):
     def setup_bridge(self, mode="demo"):
-        from radar.services import DesktopServices
+        from radar.app.services import DesktopServices
 
         b = Mock()
         b.jobs = {workspace_jobs.CLOSE: Event()}
@@ -281,10 +282,10 @@ class StartupBackup(unittest.TestCase):
         return b
 
     def test_demo_waits_for_completion_or_error_then_backs_up_only_once(self):
-        from radar.web_bridge import Bridge
+        from radar.app.web_bridge import Bridge
 
         for result in ("done", "error"):
-            with self.subTest(result=result), patch("radar.web_bridge.now", return_value=D):
+            with self.subTest(result=result), patch("radar.app.web_bridge.now", return_value=D):
                 b = self.setup_bridge()
                 token = b.jobs[workspace_jobs.CLOSE]
                 b.services.daily(D)

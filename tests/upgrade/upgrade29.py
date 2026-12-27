@@ -308,11 +308,12 @@ def use_core(version, prepare):
     check(Path(radar.__file__).resolve().parent == Path.cwd() / "radar", "未加载指定版本")
     # Seeding runs in the unpacked historical release. Verification uses this release.
     if prepare:
+        from radar.core import Core
+
         from radar import maintenance
-        from radar.core import Core
     else:
+        from radar.app.core import Core
         from radar.backtest import daily as lab16
-        from radar.core import Core
 
     home = Path(os.environ["STOCKRADAR_HOME"])
     check(prepare == (not (home / "demo.sqlite3").exists()), "测试库状态异常")
@@ -408,7 +409,8 @@ def environment(home):
 
 
 def run_core(source, home, version, prepare):
-    check((source / "radar/core.py").is_file(), source)
+    entry = "radar/core.py" if prepare else "radar/app/core.py"
+    check((source / entry).is_file(), source)
     program = f"import runpy, sys; runpy.run_path(sys.argv[1])['use_core']({version!r}, {prepare!r})"
     subprocess.run(
         [sys.executable, "-I", "-B", "-c", program, Path(__file__).resolve()],

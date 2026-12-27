@@ -7,12 +7,12 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core, workspace_results
 from radar.ai import behavior as b
 from radar.ai import experiment_replay as d
 from radar.ai import historical_engine as trial55
 from radar.ai import historical_trials as ep
 from radar.ai import training_desk as study59
+from radar.app import core, workspace_results
 from radar.market import dataset as point52
 from radar.portfolio import account as account37
 from radar.portfolio import personal_evidence as day59
@@ -413,7 +413,7 @@ class Strategy(unittest.TestCase):
     setUp = strategy.Forward.setUp
 
     def test_custom_ledger(self):
-        from radar import research52
+        from radar.app import research_desk as research52
         from radar.backtest import run_history as log54
         from radar.strategy import versions as s
 

@@ -4,7 +4,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import work50, workspace_jobs
+from radar.app import market_desk as work50
+from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market import demo
 from radar.market import intraday as minute18

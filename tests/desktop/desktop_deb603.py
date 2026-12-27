@@ -16,8 +16,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtWidgets import QApplication
 
 import main
-from radar import deb603, desktop_window, native41, workspace_jobs
-from radar import update46 as update
+from radar.app import deb_install as deb603
+from radar.app import desktop_window, workspace_jobs
+from radar.app import native_dialogs as native41
+from radar.app import releases as update
 from radar.base import release_signature as sig
 from tests.support.desktop_kit import PRELUDE, QTimer
 from tests.unit.test_deb603 import VERSION, isolated_host, package, pipe_args

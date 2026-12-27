@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.base import timing
-from radar.core import Core
 from radar.market import data_center as center17
 from tests.support.desktop_kit import run
 

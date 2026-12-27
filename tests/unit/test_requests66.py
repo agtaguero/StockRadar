@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtGui import QDesktopServices
 
-from radar import web_bridge
+from radar.app import web_bridge
 from radar.base import host as host45
 from radar.base import schema
 from radar.market import announcements as notice50
@@ -328,7 +328,7 @@ class Requests(unittest.TestCase):
         old_services.multi.request.assert_called_once_with(nested_op, PAYLOAD)
 
     def test_read_only_routes_and_duplicate_registration(self):
-        from radar import routes66
+        from radar.app import routes as routes66
 
         with self.assertRaises(ValueError):
             routes66.build((("a", "b"), echo("A")), (("b",), echo("B")))

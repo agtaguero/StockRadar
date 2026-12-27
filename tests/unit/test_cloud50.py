@@ -11,7 +11,6 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
 from radar.ai import audit as audit50
 from radar.ai import cloud_engine as paper50
 from radar.ai import cloud_jobs, cloud_results, decision_protocol
@@ -20,6 +19,7 @@ from radar.ai import market_inputs as scout50
 from radar.ai import providers as model29
 from radar.ai import session_controller as cloud50
 from radar.ai import transport as transport29
+from radar.app import core
 from radar.base import timing
 from radar.base import usage as usage50
 from radar.market import inputs as research50

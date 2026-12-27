@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, workspace_jobs
+from radar.app import core, workspace_jobs
 from radar.base import timing
 from radar.market import maintenance
 from radar.market import snapshots as market50
@@ -303,7 +303,7 @@ class Personal(unittest.TestCase):
         self.assertEqual(result["positions"][S], dict(status=timing.STALE))
 
     def test_only_complete_updates_advance_the_personal_reference(self):
-        from radar import frames50
+        from radar.app import channel_frames as frames50
 
         stream = frames50.Stream()
         stream.enabled = True

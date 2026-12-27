@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 
-from radar import core
+from radar.app import core
 from radar.backtest import minute as lab
 from radar.backtest import minute_engine as eng
 from radar.market import execution as execution16

@@ -5,6 +5,9 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
+from radar.app.core import Core
+from radar.app.quote_jobs import active_codes
+from radar.app.web_bridge import Bridge
 from radar.base.preferences import DEFAULTS
 from radar.base.timing import (
     CLOSED,
@@ -16,10 +19,7 @@ from radar.base.timing import (
     finalize_series,
     quality,
 )
-from radar.core import Core
 from radar.market import demo
-from radar.quote_jobs import active_codes
-from radar.web_bridge import Bridge
 
 DAY = demo.AS_OF[:10]
 
@@ -89,7 +89,7 @@ class TimingTests(unittest.TestCase):
         mock.auto_started = ""
         mock.scan = {"status": "idle"}
         mock.close_schedule = CloseSchedule()
-        with patch("radar.web_bridge.now", return_value=at("15:31:00")) as clock:
+        with patch("radar.app.web_bridge.now", return_value=at("15:31:00")) as clock:
             Bridge.poll(mock)
             mock.launch.assert_called_once_with("refresh", retry=False)
             mock.launch_sweep.assert_not_called()
@@ -120,7 +120,7 @@ class IntegrationTests(unittest.TestCase):
         self.addCleanup(self.core.db.close)
         self.core.switch("live")
         self.addCleanup(self.core.db.close)
-        now = patch("radar.core.now", return_value=at("14:57:00"))
+        now = patch("radar.app.core.now", return_value=at("14:57:00"))
         self.clock = now.start()
         self.addCleanup(now.stop)
 

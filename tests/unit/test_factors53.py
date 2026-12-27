@@ -7,7 +7,8 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, research52
+from radar.app import core
+from radar.app import research_desk as research52
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import fundamentals as finance28

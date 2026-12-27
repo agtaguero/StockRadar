@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import historical_universe as replay32
 from radar.backtest import historical_universe_engine as sim32
 from radar.market import bar_versions as bars32

@@ -7,7 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from radar import core
+from radar.app import core
 from radar.backtest import historical_universe as replay
 from radar.backtest import historical_universe_engine as sim32
 from radar.market import demo

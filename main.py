@@ -5,7 +5,7 @@ import sys
 import threading
 from pathlib import Path
 
-from radar import safety41
+from radar.app import diagnostics as safety41
 from radar.base import database as sql41
 from radar.base import error_log as errorlog
 from radar.base import host as host45
@@ -21,7 +21,7 @@ def run():
         os.environ["STOCKRADAR_HOME"] = sys.argv[3]
         HOME = host45.profile()
     if sys.argv[1:] == ["--check-updates"]:
-        from radar import update46
+        from radar.app import releases as update46
 
         try:
             raw = update46.latest(host45.WINDOWS, threading.Event())
@@ -55,12 +55,12 @@ def run():
             print("核验未通过", err, file=sys.stderr)
             return 1
     if sys.argv[1:] == ["--check-initials"]:
-        from radar import check41
+        from radar.app import package_checks as check41
 
         print("INITIALS OK", check41.initials())
         return 0
     if sys.argv[1:] in (["--check-security"], ["--check-guide"]):
-        from radar import check41
+        from radar.app import package_checks as check41
 
         if sys.argv[1] == "--check-guide":
             check41.guide()
@@ -91,7 +91,7 @@ def run():
         print("HTTPS OK")
         return 0
     # Leave Qt and the web engine unloaded for the independent workers and checks.
-    from radar.desktop_window import start
+    from radar.app.desktop_window import start
 
     return start(HOME, sys.argv)
 

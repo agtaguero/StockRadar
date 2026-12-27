@@ -4,7 +4,7 @@ import secrets
 import unittest
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import database as sql41
 from radar.market import snapshots as market50
 from radar.portfolio import manual_entries as entries50

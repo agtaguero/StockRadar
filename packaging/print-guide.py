@@ -17,7 +17,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from radar.manual41 import guide
+from radar.app.manual import guide
 
 ROOT = Path(__file__).resolve().parents[1]
 

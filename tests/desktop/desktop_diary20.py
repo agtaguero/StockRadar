@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.portfolio import journal as diary20
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
@@ -201,7 +201,7 @@ if __name__ == "__main__":
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sectors,
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "trades.csv"), "CSV")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "trades.csv"), "CSV")
         ),
     ):
         os.environ.update(XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder, STOCKRADAR_HOME=folder)

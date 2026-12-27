@@ -3,8 +3,8 @@
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
+from radar.app.core import Core
 from radar.base import timing
-from radar.core import Core
 from radar.market import quotes as feeds
 from radar.market import watchlist_quality as quality30
 from radar.market import watchlist_refresh as refresh30
@@ -35,8 +35,8 @@ def inspect(*args, **kwargs):
 
 with (
     patch.object(timing, "now", clock),
-    patch("radar.core.now", clock),
-    patch("radar.web_bridge.now", clock),
+    patch("radar.app.core.now", clock),
+    patch("radar.app.web_bridge.now", clock),
     patch.object(quality30, "snapshot", side_effect=inspect),
     patch.object(refresh30, "INTERVAL", 0),
     patch.object(refresh30, "_fetch", return_value=[]) as provider,

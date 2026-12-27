@@ -122,7 +122,7 @@ if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName",
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
             return_value=(str(Path(folder) / "export.zip"), "ZIP (*.zip)"),
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,

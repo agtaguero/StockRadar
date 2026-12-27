@@ -6,7 +6,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core, exchange60, native41
+from radar.app import core
+from radar.app import exchange as exchange60
+from radar.app import native_dialogs as native41
 from radar.strategy import versions as strategy54
 from tests.support.desktop_kit import run
 

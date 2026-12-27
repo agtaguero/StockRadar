@@ -7,8 +7,8 @@ from datetime import date
 from pathlib import Path
 from resource import RUSAGE_SELF, getrusage
 
+from radar.app.core import Core
 from radar.base import sessions as trading
-from radar.core import Core
 from radar.portfolio import account as a
 from radar.portfolio import execution_review as prof
 

@@ -7,7 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import capital_flows as funds
 from radar.market import flow_reports as source
 from radar.market import quotes as feeds

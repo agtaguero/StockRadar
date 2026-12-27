@@ -7,7 +7,7 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import research52
+from radar.app import research_desk as research52
 from radar.backtest import historical_universe as replay32
 from radar.backtest import historical_universe_engine as sim32
 from radar.base import timing

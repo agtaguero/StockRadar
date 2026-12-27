@@ -11,11 +11,10 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 
+from radar.app import diagnostics as safety41
+from radar.app import releases as update
 from radar.base import channels as channels34
 from radar.base import host as host45
-
-from . import safety41
-from . import update46 as update
 
 
 def settings(path):
@@ -102,7 +101,7 @@ class Updater(QObject):
         stamp = self.prefs["checked"]
         direct = False
         if self.phase == "ready" and self.index == 0 and not self.windows:
-            from . import deb603
+            from radar.app import deb_install as deb603
 
             direct = deb603.supported()
         return dict(

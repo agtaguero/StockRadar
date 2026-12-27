@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.portfolio import workspace as cp
 
 

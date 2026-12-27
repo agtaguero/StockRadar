@@ -76,7 +76,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as folder,
         tempfile.TemporaryDirectory() as exported,
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName",
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
             return_value=(str(Path(exported) / "report.csv"), "CSV"),
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
@@ -122,8 +122,8 @@ if __name__ == "__main__":
         with (Path(exported) / "report.csv").open(encoding="utf-8-sig") as file:
             rows = list(csv.reader(file))
         assert len(rows) == 79, len(rows)
+        from radar.app.core import Core
         from radar.backtest import event_study as study22
-        from radar.core import Core
 
         c = Core(folder)
         try:

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import check41
+from radar.app import package_checks as check41
 from radar.base import name_initials as initials50
 from radar.market import snapshots as market50
 

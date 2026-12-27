@@ -14,7 +14,9 @@ from threading import Barrier
 from unittest.mock import patch
 
 import radar
-from radar import core, portable41, vault41
+from radar.app import core
+from radar.app import migration_archive as portable41
+from radar.app import vault as vault41
 from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import schema

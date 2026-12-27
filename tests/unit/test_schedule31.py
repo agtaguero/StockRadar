@@ -10,9 +10,10 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from radar import service17, service27
+from radar.app import data_hub as service17
+from radar.app import dispatch as service27
+from radar.app.core import Core
 from radar.base import sessions as trading
-from radar.core import Core
 from radar.market import data_center as center17
 from radar.market import quotes as feeds
 from radar.market import refresh_schedule as schedule31
@@ -38,7 +39,7 @@ class Schedule31(TestCase):
         home = Path(folder.name)
         (home / "mode").write_text("live")
         self.clock = Mock(return_value=CLOSE)
-        for name in ("radar.base.timing.now", "radar.core.now", "radar.market.quotes.now"):
+        for name in ("radar.base.timing.now", "radar.app.core.now", "radar.market.quotes.now"):
             self.replace(name, self.clock)
         self.network = self.replace("radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline")))
         self.replace("radar.market.watchlist_refresh.INTERVAL", 0)

@@ -12,6 +12,12 @@ from radar.ai import quant_controller as quant47
 from radar.ai import research_chat as assistant29
 from radar.ai import session_controller as cloud50
 from radar.ai import training_desk as study59
+from radar.app import manual as manual41
+from radar.app import market_desk as work50
+from radar.app import monitor_desk as focus34
+from radar.app import research_desk as research52
+from radar.app import routes as routes66
+from radar.app import schedule_settings as updates63
 from radar.backtest import historical_universe as replay32
 from radar.backtest import joint as joint30
 from radar.backtest import minute as lab39
@@ -42,8 +48,6 @@ from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
 from radar.workers import collector as collector41
-
-from . import focus34, manual41, research52, routes66, updates63, work50
 
 DESKS = (
     agent662,

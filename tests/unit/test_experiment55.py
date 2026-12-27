@@ -8,11 +8,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core
 from radar.ai import anonymous_protocol as blind
 from radar.ai import historical_engine as trial55
 from radar.ai import historical_trials as lab
 from radar.ai import providers as model29
+from radar.app import core
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import snapshots as market50

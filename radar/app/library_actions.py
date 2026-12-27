@@ -1,5 +1,6 @@
 """Validated changes to the active library, also used by headless clients."""
 
+from radar.app import routes as routes66
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import INDICES, STOCK
 from radar.base.timing import fresh
@@ -8,8 +9,6 @@ from radar.market.store import write_watch
 from radar.portfolio import workspace as cockpit35
 from radar.strategy import classic as strategy
 from radar.strategy import strategy_alerts as alerts26
-
-from . import routes66
 
 
 def _validate(core, op, data):

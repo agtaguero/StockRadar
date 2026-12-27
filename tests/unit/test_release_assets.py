@@ -9,7 +9,7 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-from radar.safety41 import VERSION
+from radar.app.diagnostics import VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "ui"

@@ -9,6 +9,15 @@ from datetime import datetime
 from operator import attrgetter
 from typing import NamedTuple
 
+from radar.app import backtest_service as service16
+from radar.app import data_hub as service17
+from radar.app import dispatch as service27
+from radar.app import intraday_monitor as service18
+from radar.app import review_service as service20
+from radar.app import routes as routes66
+from radar.app import services, workspace_jobs
+from radar.app import strategy_workshop as service24
+from radar.app import tasks as runtime60
 from radar.backtest import screening_service as workbench15
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
@@ -16,19 +25,6 @@ from radar.base.timing import confirmed, finalize_series
 from radar.research import assessment as assessment64
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import subscriptions as watch18
-
-from . import (
-    routes66,
-    runtime60,
-    service16,
-    service17,
-    service18,
-    service20,
-    service24,
-    service27,
-    services,
-    workspace_jobs,
-)
 
 
 class Reply(NamedTuple):

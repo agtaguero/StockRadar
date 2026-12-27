@@ -6,8 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.base.timing import fresh
-from radar.core import Core
 from radar.market.daily_csv import read_csv
 from radar.strategy.classic import candidates
 
@@ -67,7 +67,7 @@ class Workflow(unittest.TestCase):
         self.core.switch("live")
         q.update(source="测试", time="2026-12-11 09:57:00")
         self.core.db.rule(q["code"], "above", 1)
-        with patch("radar.core.now", return_value=datetime(2026, 12, 11, 10)):
+        with patch("radar.app.core.now", return_value=datetime(2026, 12, 11, 10)):
             self.assertEqual(self.core.accept([q]), [])
             tick = {**q, "time": "2026-12-11 09:59:59"}
             self.assertEqual(len(self.core.accept([tick])), 1)

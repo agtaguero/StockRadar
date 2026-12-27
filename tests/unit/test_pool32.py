@@ -10,9 +10,9 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
+from radar.app.core import Core
 from radar.backtest import joint as joint30
 from radar.base import timing
-from radar.core import Core
 from radar.market import demo
 from radar.market import universe_versions as pool32
 from radar.strategy import rules as rules21

@@ -7,7 +7,7 @@ from datetime import timedelta
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import core, desktop_window, web_bridge
+from radar.app import core, desktop_window, web_bridge
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import quotes as feeds

@@ -5,7 +5,7 @@ import statistics
 import unittest
 from datetime import timedelta
 
-from radar import workspace_jobs
+from radar.app import workspace_jobs
 from radar.market import industry_groups as sector50
 from radar.market import listings as listings50
 from radar.market import snapshots as market50

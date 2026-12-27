@@ -5,8 +5,9 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from radar import deb603, native41
-from radar import update46 as update
+from radar.app import deb_install as deb603
+from radar.app import native_dialogs as native41
+from radar.app import releases as update
 from radar.base import host as host45
 from radar.base import release_signature as sig
 from tests.support.desktop_kit import run

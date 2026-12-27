@@ -4,9 +4,9 @@ import json
 import unittest
 from threading import Event
 
-from radar import workspace_jobs
 from radar.ai import audit as audit50
 from radar.ai import report as report50
+from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market.snapshots import dump, stamp
 from radar.research import close_review as daily50

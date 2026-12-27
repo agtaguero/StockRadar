@@ -36,14 +36,15 @@ def tls():
 
 
 def security():
-    from radar import check41
+    from radar.app import package_checks as check41
 
     check41.security()
     return "10 条样例交割记录"
 
 
 def guide():
-    from radar import check41, manual41
+    from radar.app import manual as manual41
+    from radar.app import package_checks as check41
 
     check41.guide()
     return f"{len(manual41.guide()['chapters'])} 章"
@@ -72,7 +73,7 @@ def render(home):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
-    from radar.desktop_window import Window
+    from radar.app.desktop_window import Window
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName("StockRadarCheck")
@@ -130,7 +131,7 @@ def checks(root):
         yield "程序文件", lambda: files(root)
         yield "本机资料", lambda: locks(home)
         yield "HTTPS 校验配置", tls
-        from radar import check41
+        from radar.app import package_checks as check41
 
         yield "拼音检索", check41.initials
         yield "离线手册", guide

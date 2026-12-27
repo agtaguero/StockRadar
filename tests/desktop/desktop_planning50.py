@@ -4,9 +4,9 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, desktop_window, web_bridge
 from radar.ai import session_controller as cloud50
 from radar.ai import transport as transport29
+from radar.app import core, desktop_window, web_bridge
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import quotes as feeds

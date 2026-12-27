@@ -7,7 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import service17, services
+from radar.app import data_hub as service17
+from radar.app import services
 
 
 class Stop(unittest.TestCase):
@@ -63,7 +64,7 @@ class Stop(unittest.TestCase):
             kw["progress"]("late")
             return {"status": "cancelled"}
 
-        with patch("radar.services.quality.run", side_effect=run):
+        with patch("radar.app.services.quality.run", side_effect=run):
             self.bridge.services.start("quality", {})
             token = self.jobs["quality"]
             token.set()
@@ -78,7 +79,7 @@ class Stop(unittest.TestCase):
             self.go.wait(3)
             return Path("finished")
 
-        with patch("radar.services.maintenance.create_backup", side_effect=save):
+        with patch("radar.app.services.maintenance.create_backup", side_effect=save):
             self.bridge.services.start("backupLocal", {})
             self.jobs["backupLocal"].set()
             self.jobs.clear()

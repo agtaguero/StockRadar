@@ -12,9 +12,9 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 from urllib.parse import unquote_plus
 
-from radar import service17
+from radar.app import data_hub as service17
+from radar.app.core import Core
 from radar.base import timing
-from radar.core import Core
 from radar.market import capital_flows as funds28
 from radar.market import feed_policy as sources17
 from radar.market import flow_reports as flowfeeds28
@@ -88,7 +88,7 @@ class Refresh30(TestCase):
         home = Path(folder.name)
         (home / "mode").write_text("live")
         self.clock = Mock(return_value=NOW)
-        for name in ("radar.base.timing.now", "radar.core.now", "radar.market.quotes.now"):
+        for name in ("radar.base.timing.now", "radar.app.core.now", "radar.market.quotes.now"):
             self.replace(name, self.clock)
         self.network = self.replace("radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline")))
         self.replace("radar.market.watchlist_refresh.INTERVAL", 0)

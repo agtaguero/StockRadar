@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import maintenance as m
 from radar.market.store import Store
 from tests.support.file_permissions45 import assert_private, symbolic

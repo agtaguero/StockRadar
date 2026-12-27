@@ -17,7 +17,7 @@ from contextlib import ExitStack, closing
 from unittest.mock import patch
 
 from radar.ai import transport as transport29
-from radar.desktop_window import LocalPage
+from radar.app.desktop_window import LocalPage
 from radar.market import data_center as center17
 from radar.market import quotes as feeds
 from radar.research import assessment as assessment64

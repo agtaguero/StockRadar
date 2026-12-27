@@ -86,7 +86,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as folder,
         tempfile.TemporaryDirectory() as exported,
         patch(
-            "radar.web_bridge.QFileDialog.getSaveFileName",
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
             return_value=(str(Path(exported) / "report.md"), "Markdown"),
         ),
         patch("radar.ai.ollama.models", return_value=["demo"]) as lookup,

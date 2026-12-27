@@ -8,7 +8,7 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import daily as lab16
 from radar.backtest import daily_portfolio as portfolio16
 from radar.backtest import validation as validation20

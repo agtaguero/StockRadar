@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 
 
 class ChangeMode(unittest.TestCase):

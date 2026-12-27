@@ -4,7 +4,7 @@ from tests.support.desktop_kit import run
 
 
 def prepare(path):
-    from radar import core
+    from radar.app import core
     from tests.unit.test_study59 import experiment, statement
 
     c = core.Core(path)

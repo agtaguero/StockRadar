@@ -3,8 +3,8 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock
 
-from radar import service18
-from radar.core import Core
+from radar.app import intraday_monitor as service18
+from radar.app.core import Core
 
 
 class Service(unittest.TestCase):

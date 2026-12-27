@@ -5,7 +5,8 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, web_bridge, work50
+from radar.app import core, web_bridge
+from radar.app import market_desk as work50
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import quotes as feeds

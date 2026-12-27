@@ -5,11 +5,11 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from radar.app.market_desk import DETAIL, VIEW
 from radar.market import data_center as center17
 from radar.market import foreground_refresh as viewport50
 from radar.market import quotes as feeds
 from radar.market.snapshots import stamp
-from radar.work50 import DETAIL, VIEW
 from tests.unit import test_daily50 as f
 from tests.unit.test_daily50 import DATE, P, S, quote
 

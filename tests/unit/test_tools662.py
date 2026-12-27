@@ -11,7 +11,6 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core
 from radar.ai import agent as agent662
 from radar.ai import analysis as analysis662
 from radar.ai import audit as audit50
@@ -19,6 +18,7 @@ from radar.ai import cloud_engine as paper50
 from radar.ai import materials as material662
 from radar.ai import tool_protocol as protocol662
 from radar.ai import tools as tools662
+from radar.app import core
 from radar.base import timing
 from radar.market import demo
 from radar.market import listings as listings50

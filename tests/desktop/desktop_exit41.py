@@ -12,7 +12,7 @@ from unittest.mock import patch
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog
 
-from radar.desktop_window import Window
+from radar.app.desktop_window import Window
 from radar.market import maintenance
 
 

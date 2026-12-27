@@ -7,7 +7,7 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import demo
 from radar.strategy import classic as strategy
 from radar.strategy import classic_archive as archive

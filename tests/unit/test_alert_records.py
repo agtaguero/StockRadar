@@ -7,10 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import merge60, service18
+from radar.app import intraday_monitor as service18
+from radar.app import merge as merge60
+from radar.app.core import Core
 from radar.backtest import run_history as log54
 from radar.base import timing
-from radar.core import Core
 from radar.market import alert_records
 from radar.portfolio import workspace as cockpit35
 from radar.strategy import strategy_alerts as alerts26

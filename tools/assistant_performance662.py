@@ -11,7 +11,7 @@ from statistics import median
 from unittest.mock import patch
 
 from radar.ai import agent as agent662
-from radar.desktop_window import LocalPage
+from radar.app.desktop_window import LocalPage
 from tests.support.desktop_kit import offline_libraries, run
 from tools.input_performance471 import configure
 

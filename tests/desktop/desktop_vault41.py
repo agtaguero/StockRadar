@@ -5,13 +5,14 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import native41, safety41
+from radar.app import diagnostics as safety41
+from radar.app import native_dialogs as native41
 from radar.base import database as sql41
 from tests.support.desktop_kit import run
 
 
 def prepare(path):
-    from radar.core import Core
+    from radar.app.core import Core
 
     c = Core(path)
     c.db.configure(dict(dailyBackup=False))

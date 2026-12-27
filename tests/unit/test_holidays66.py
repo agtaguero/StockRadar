@@ -8,7 +8,8 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from radar import core, service17
+from radar.app import core
+from radar.app import data_hub as service17
 from radar.base import monitor_state, timing
 from radar.base import sessions as trading
 from radar.market import bar_quality as quality

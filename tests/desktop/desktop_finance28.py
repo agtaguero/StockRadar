@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import quotes as feeds
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 

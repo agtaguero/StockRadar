@@ -9,7 +9,8 @@ import zipfile
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, service16
+from radar.app import backtest_service as service16
+from radar.app import core
 from radar.backtest import daily as lab16
 from radar.backtest import daily_account as paper16
 from radar.market import demo, maintenance

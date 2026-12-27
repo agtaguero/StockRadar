@@ -3,7 +3,7 @@
 import os
 from unittest.mock import patch
 
-from radar import native41
+from radar.app import native_dialogs as native41
 from tests.support.desktop_kit import run
 
 if os.name == "nt":

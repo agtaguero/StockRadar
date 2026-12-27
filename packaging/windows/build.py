@@ -16,9 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from radar.app.diagnostics import VERSION
 from radar.base import name_initials as initials50
 from radar.base import release_signature as signature45
-from radar.safety41 import VERSION
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]

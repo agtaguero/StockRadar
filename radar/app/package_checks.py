@@ -17,7 +17,7 @@ def initials():
 
 
 def guide():
-    from .manual41 import guide as read
+    from radar.app.manual import guide as read
 
     topics = read()["chapters"]
     pages = {p for t in topics for p in t["pages"]}
@@ -30,12 +30,12 @@ def security():
     from openpyxl import Workbook
     from xlrd import open_workbook
 
+    from radar.app import migration_archive as portable41
+    from radar.app import vault as vault41
+    from radar.app.core import Core
     from radar.base import database as sql41
     from radar.portfolio import account as account37
     from radar.portfolio import broker_statements as broker37
-
-    from . import portable41, vault41
-    from .core import Core
 
     if sql41.active() or not callable(open_workbook):
         raise RuntimeError("请从独立进程执行自检")

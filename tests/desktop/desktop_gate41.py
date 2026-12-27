@@ -10,10 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMessageBox
 
-from radar import native41, vault41
+from radar.app import native_dialogs as native41
+from radar.app import vault as vault41
+from radar.app.core import Core
+from radar.app.desktop_window import Window
 from radar.base import database as sql41
-from radar.core import Core
-from radar.desktop_window import Window
 
 
 def run(home):

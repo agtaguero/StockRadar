@@ -1,4 +1,4 @@
-from radar import core
+from radar.app import core
 from radar.portfolio import workspace as cockpit35
 from tests.support.desktop_kit import run
 

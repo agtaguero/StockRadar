@@ -7,7 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import workspace_jobs
+from radar.app import workspace_jobs
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import rankings as board50

@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import timing
 from radar.market import breadth as mood
 from radar.market import demo

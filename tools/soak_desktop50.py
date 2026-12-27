@@ -27,13 +27,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core, vault41, web_bridge, work50, workspace_jobs
 from radar.ai import audit as audit50
 from radar.ai import market_inputs as scout50
 from radar.ai import providers as model29
 from radar.ai import selection_exercise as picklesson50
 from radar.ai import session_controller as cloud50
 from radar.ai import transport as transport29
+from radar.app import core, web_bridge, workspace_jobs
+from radar.app import market_desk as work50
+from radar.app import vault as vault41
 from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.base import timing

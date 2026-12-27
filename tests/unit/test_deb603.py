@@ -19,8 +19,11 @@ if __name__ == "__main__":  # Called by the Linux DEB worker with -I.
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtCore import QObject
 
-from radar import deb603 as deb
-from radar import native41, safety41, update46, updater46
+from radar.app import deb_install as deb
+from radar.app import diagnostics as safety41
+from radar.app import native_dialogs as native41
+from radar.app import releases as update46
+from radar.app import update_controller as updater46
 from radar.base import channels as channels34
 from radar.base import release_signature as sig
 from tests.unit.test_update46 import fixture

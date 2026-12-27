@@ -7,9 +7,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from radar import service24
+from radar.app import strategy_workshop as service24
+from radar.app.core import Core
 from radar.backtest import event_study as study22
-from radar.core import Core
 
 
 class Workshop(unittest.TestCase):

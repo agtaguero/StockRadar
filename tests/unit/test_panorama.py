@@ -8,16 +8,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from radar.app.core import Core
+from radar.app.services import DesktopServices
+from radar.app.web_bridge import Bridge
 from radar.base.preferences import DEFAULTS
 from radar.base.timing import LIVE, PREVIOUS, CloseSchedule
-from radar.core import Core
 from radar.market import demo
 from radar.market import overview as panorama
 from radar.market import quotes as feeds
 from radar.market.daily_csv import read_csv
-from radar.services import DesktopServices
 from radar.strategy import classic_archive as archive
-from radar.web_bridge import Bridge
 
 
 class Samples(unittest.TestCase):
@@ -167,7 +167,7 @@ class Polling(unittest.TestCase):
     def test_wake_refreshes_once(self):
         t = datetime(2026, 12, 11, 10)
         self.b.services.last_seen = t - timedelta(hours=2)
-        with patch("radar.web_bridge.now", return_value=t):
+        with patch("radar.app.web_bridge.now", return_value=t):
             Bridge.poll(self.b)
         self.b.launch.assert_called_once_with("refresh")
         self.assertEqual(self.b.services.wake, str(t))
@@ -177,7 +177,7 @@ class Polling(unittest.TestCase):
         t = datetime(2026, 10, 1, 10)
         self.b.services.last_seen = t - timedelta(hours=2)
         self.b.last_phase = PREVIOUS
-        with patch("radar.web_bridge.now", return_value=t):
+        with patch("radar.app.web_bridge.now", return_value=t):
             Bridge.poll(self.b)
         self.b.launch.assert_not_called()
         self.b.launch_sweep.assert_not_called()
@@ -185,7 +185,7 @@ class Polling(unittest.TestCase):
 
     def test_wake_respects_repair_and_disabled_auto(self):
         t = datetime(2026, 12, 11, 10)
-        with patch("radar.web_bridge.now", return_value=t):
+        with patch("radar.app.web_bridge.now", return_value=t):
             for auto in (True, False):
                 self.b.services.last_seen = t - timedelta(hours=2)
                 self.b.core.config["auto"] = auto

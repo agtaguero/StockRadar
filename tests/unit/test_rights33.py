@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.backtest import daily_portfolio as portfolio16
 from radar.backtest import historical_universe as replay32
 from radar.backtest import historical_universe_engine as sim32

@@ -22,7 +22,7 @@ def check(width, height, home):
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
-    from radar.desktop_window import Window
+    from radar.app.desktop_window import Window
 
     app = QApplication([])
     win = Window(home)

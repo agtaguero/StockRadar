@@ -9,28 +9,26 @@ from PySide6 import QtGui
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
 
-from radar import (
-    companion51,
-    fileops66,
-    filepicker66,
-    frames50,
-    job_results,
-    library_actions,
-    native41,
-    quote_jobs,
-    routes66,
-    runtime60,
-    safety41,
-    service16,
-    service17,
-    service18,
-    service20,
-    service24,
-    service27,
-    work50,
-)
 from radar.ai import quant_controller as quant47
 from radar.ai import session_controller as cloud50
+from radar.app import backtest_service as service16
+from radar.app import channel_frames as frames50
+from radar.app import companion as companion51
+from radar.app import data_hub as service17
+from radar.app import diagnostics as safety41
+from radar.app import dispatch as service27
+from radar.app import file_actions as fileops66
+from radar.app import file_picker as filepicker66
+from radar.app import intraday_monitor as service18
+from radar.app import job_results, library_actions, quote_jobs
+from radar.app import market_desk as work50
+from radar.app import native_dialogs as native41
+from radar.app import review_service as service20
+from radar.app import routes as routes66
+from radar.app import strategy_workshop as service24
+from radar.app import tasks as runtime60
+from radar.app.core import Core
+from radar.app.services import OPERATIONS, DesktopServices
 from radar.backtest import screening_service as workbench15
 from radar.base import clock_check as clockcheck
 from radar.base import error_log as errorlog
@@ -40,7 +38,6 @@ from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES, UNIVERSE
 from radar.base.timing import CLOSED, LIVE, CloseSchedule, confirmed, now, phase
-from radar.core import Core
 from radar.market import announcements as notice50
 from radar.market import articles as press50
 from radar.market import market_scan as scanner
@@ -51,7 +48,6 @@ from radar.market import universe_versions as pool32
 from radar.portfolio import event_calendar as calendar38
 from radar.portfolio import plans as plan19
 from radar.research import assessment as assessment64
-from radar.services import OPERATIONS, DesktopServices
 from radar.strategy import rating_warmup as ratings50
 from radar.strategy import subscriptions as watch18
 

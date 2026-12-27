@@ -9,7 +9,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import data_center as center17
 from radar.market import gap_repair as data25
 from radar.market import minute_archive as archive25

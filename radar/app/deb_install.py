@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import update46
+from radar.app import releases as update46
 
 PROGRAM = Path("/opt/stockradar/StockRadar")
 PKEXEC = Path("/usr/bin/pkexec")

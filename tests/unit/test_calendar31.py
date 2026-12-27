@@ -9,7 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, service27
+from radar.app import core
+from radar.app import dispatch as service27
 from radar.market import demo, history_versions
 from radar.market import flow_reports as flowfeeds28
 from radar.market import statements as statements28

@@ -17,6 +17,13 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
+from radar.app import companion as companion51
+from radar.app import diagnostics as safety41
+from radar.app import exchange as exchange60
+from radar.app import merge as merge60
+from radar.app import migration_archive as portable41
+from radar.app import releases as update46
+from radar.app import vault as vault41
 from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import timing
@@ -24,8 +31,6 @@ from radar.market import backup_media
 from radar.portfolio import workspace as cockpit35
 from radar.workers import collector as collector41
 from radar.workers import monitor_worker as sentinel34
-
-from . import companion51, exchange60, merge60, portable41, safety41, update46, vault41
 
 OPS = {
     "vault41",
@@ -209,7 +214,7 @@ def _invalid(updater):
 
 
 def _direct_deb(b, path, version, item):
-    from . import deb603
+    from radar.app import deb_install as deb603
 
     win = b.window
     updater = win.updater
@@ -255,7 +260,7 @@ def _close_after_reply(b):
 
 def finish_install(updater, lock):
     """The profile remains exclusively locked until dpkg has finished."""
-    from . import deb603
+    from radar.app import deb_install as deb603
 
     proc = updater.pending_install
     if not updater.install_ready:
@@ -283,7 +288,7 @@ def finish_install(updater, lock):
 
 def finish_gdebi(process, lock):
     """The ordinary caller outlives GDebi. The window and database are already closed."""
-    from . import deb603
+    from radar.app import deb_install as deb603
 
     status = deb603.wait_for_gdebi(process, lock)
     if status == 127:
@@ -348,7 +353,7 @@ def install_update(b, *, copy_command=False, external=False):
         if host45.WINDOWS:
             subprocess.Popen([str(path), "/WAITFORSTOCKRADAR"], cwd=path.parent, close_fds=True)
         else:
-            from . import deb603
+            from radar.app import deb_install as deb603
 
             updater.gdebi = deb603.open_installer(path)
             if updater.gdebi is not None:

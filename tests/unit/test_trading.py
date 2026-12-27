@@ -5,9 +5,9 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import Mock, patch
 
+from radar.app.web_bridge import Bridge
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.web_bridge import Bridge
 
 
 class TradingDays(unittest.TestCase):
@@ -107,7 +107,7 @@ class HolidayTiming(unittest.TestCase):
         bridge.services.woke.return_value = True
         bridge.close_schedule = timing.CloseSchedule()
         bridge.close_schedule.complete = True
-        with patch("radar.web_bridge.now") as now:
+        with patch("radar.app.web_bridge.now") as now:
             for hour in (10, 16):
                 now.return_value = datetime(2026, 2, 16, hour)
                 self.assertNotIn("error", json.loads(Bridge.request(bridge, '["init",{}]')))

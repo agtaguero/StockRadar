@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.core import Core
+from radar.app.core import Core
 from radar.market import demo
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import subscriptions as watch18

@@ -4,7 +4,8 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import work50, workspace_jobs, workspace_requests
+from radar.app import market_desk as work50
+from radar.app import workspace_jobs, workspace_requests
 from radar.market import flow_evidence as flow50
 from radar.market import inputs as research50
 from radar.market import quotes as feeds

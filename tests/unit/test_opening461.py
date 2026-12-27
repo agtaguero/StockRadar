@@ -10,15 +10,15 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
+from radar.app.core import Core
+from radar.app.web_bridge import Bridge
 from radar.base import timing
 from radar.base.preferences import DEFAULTS
-from radar.core import Core
 from radar.market import crosscheck, opening
 from radar.market import feed_health as health25
 from radar.market import feed_policy as sources17
 from radar.market import quotes as feeds
 from radar.strategy import session_factors as factors15
-from radar.web_bridge import Bridge
 from tests.support.opening_samples461 import at, bar, wire
 
 
@@ -321,7 +321,7 @@ class MorningBoard(unittest.TestCase):
         self.assertEqual(self.core.q, {})
         self.assertEqual(self.core.db.quotes(), [])
         self.assertEqual(factors15.capture_auctions(self.db, view["rows"], at("09:26")), 0)
-        with patch("radar.core.now", return_value=self.t):
+        with patch("radar.app.core.now", return_value=self.t):
             state = self.core.state(record=True)
         for k in ("quotes", "picks", "signals", "indices"):
             self.assertFalse(state[k])
@@ -454,14 +454,14 @@ class MorningSchedule(unittest.TestCase):
         b.services.woke.return_value = False
         b.close_schedule = timing.CloseSchedule()
         b.bell = opening.Schedule(at("09:18"))
-        with patch("radar.web_bridge.now", return_value=at("09:25:10")):
+        with patch("radar.app.web_bridge.now", return_value=at("09:25:10")):
             b.jobs = {"refresh": Event()}
             Bridge.poll(b)
             b.jobs = {}
             b.core.config["auto"] = False
             Bridge.poll(b)
             b.core.config["auto"] = True
-            with patch("radar.web_bridge.trading.automatic", return_value=False):
+            with patch("radar.app.web_bridge.trading.automatic", return_value=False):
                 Bridge.poll(b)
             b.launch.assert_not_called()
             Bridge.poll(b)

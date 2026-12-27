@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import core
+from radar.app import core
 from radar.base import database as sql41
 from radar.base import write_metrics as waits66
 from radar.workers import collector as collector41
