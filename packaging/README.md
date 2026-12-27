@@ -266,7 +266,7 @@ python3 -B packaging/print-guide.py "$SR_SHOTS" ../releases/7.0.1/StockRadar-7.0
 
 断言只检查行为和结果，执行超时会报错。不同运行器的速度不能直接横比。Windows 指定单测和安装包内的测试不附加这两项源码检查。手动运行需使用开发环境，并让源码根目录在 Python 导入路径中。
 
-工作流 `.github/workflows/ci.yml` 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions、可用的 Linux 运行器与额度。运行器未分配时，先到 Actions 的具体任务查看说明。本地离线回归需要完整 Git 历史与 `tests/upgrade/upgrade29.py` 的 `BASELINES` 对应标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
+[StockRadar CI](https://github.com/agtaguero/StockRadar/actions/workflows/ci.yml) 在主分支推送、面向主分支的拉取请求以及手动触发时运行，权限只读，不存储凭据，不使用发布私钥，不发布未签名的测试构建。需要启用 Actions，备有可用的 Linux 和 Windows 运行器与额度。Linux 负责单测、集成、两种窗口和打包，Windows 运行共享源码和桌面测试。[StockRadar Windows](https://github.com/agtaguero/StockRadar/actions/workflows/windows.yml) 另行验证签名后的安装程序与 ZIP。运行器未分配时，先到 Actions 的具体任务查看说明。本地离线回归需要完整 Git 历史与 `tests/upgrade/upgrade29.py` 的 `BASELINES` 对应标签，另装 Node.js、OpenSSL 3、Ruff 0.17.7 和中文字体。
 
 ```sh
 export PYTHON="$PWD/.venv/bin/python"

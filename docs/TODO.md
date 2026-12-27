@@ -18,7 +18,8 @@
 - [x] 补测报告切换、模型编辑、切库失败和旧版持有分批仓位时的恢复
 - [x] 7.0.0 候选试装，保留源码标签和验证记录，修正 7.0.1 安装包测试的启动时机和模块位置核对
 - [x] Linux 与 Windows 构建、实际安装、升级、画面与离线手册
-- [ ] 两端签名、GitHub Actions、正式发布与公开下载回读
+- [x] 两端签名、GitHub Actions、[正式发布与公开下载回读](checks-7.0.md#release-701)
+- [ ] 正式下载后的两组 Windows 试装、五日合成演练及主分支复测
 
 ## 2026-12-27 · [V6.6.2 ChatGPT 订阅与自主研究](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md)
 
