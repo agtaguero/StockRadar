@@ -9,7 +9,6 @@ from . import broker37 as broker
 from . import trading
 
 INFLOW = {"deposit", "opening"}
-OUTFLOW = {"withdraw"}
 TRADES = {"buy", "sell"}
 
 
