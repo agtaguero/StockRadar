@@ -9,9 +9,9 @@ from statistics import stdev
 from threading import Event
 from unittest.mock import patch
 
+from radar.backtest.daily_portfolio import run
 from radar.base import sessions as trading
 from radar.market import execution as execution16
-from radar.portfolio16 import run
 
 A, B, C, D = "600000", "000001", "300001", "600001"
 INDEX = "sh000300"

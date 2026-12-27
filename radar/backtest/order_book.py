@@ -2,10 +2,9 @@
 
 from datetime import datetime
 
+from radar.backtest import five_sessions as session47
 from radar.base import price_rules, symbols
 from radar.market import feed_policy as sources17
-
-from . import session47
 
 MAX_AGE = 30
 UNITS = {

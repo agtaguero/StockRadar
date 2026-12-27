@@ -9,12 +9,13 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
+from radar.backtest import five_sessions as session47
 from radar.base import price_rules, timing
 from radar.market import snapshots as market50
 from radar.market.inputs import obj
 from radar.market.snapshots import check, dump
 
-from . import screen_inputs, session47
+from . import screen_inputs
 
 RULE = (
     "每天只取首次完整的全市场初选，按各股输入报价至当日收盘的涨跌幅等权计算。"

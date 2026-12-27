@@ -2,11 +2,12 @@
 
 from datetime import datetime, timedelta
 
+from radar.backtest import five_sessions as session47
 from radar.base import price_rules
 from radar.base import usage as usage50
 from radar.market.snapshots import stamp
 
-from . import decision_protocol, pilot50, session47
+from . import decision_protocol, pilot50
 
 
 def register(s, decision, rows, t):

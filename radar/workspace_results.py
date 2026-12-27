@@ -1,5 +1,6 @@
 """Apply workspace results and persist complete snapshots on the owner thread."""
 
+from radar.backtest import intraday_flows as liveflow50
 from radar.base import timing
 from radar.market import capital_flows as funds28
 from radar.market import dataset as point52
@@ -8,7 +9,7 @@ from radar.market import fundamentals as finance28
 from radar.market import rankings as board50
 from radar.market import snapshots as market50
 
-from . import closeplan50, daily50, liveflow50, supplement50, timeline50, track50
+from . import closeplan50, daily50, supplement50, timeline50, track50
 from .workspace_jobs import BARS, CACHE, CLOSE, DEEP, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 

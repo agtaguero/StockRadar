@@ -4,6 +4,8 @@ import secrets
 import time as clock
 from datetime import datetime
 
+from radar.backtest import five_sessions as session47
+from radar.backtest import intraday_flows as liveflow50
 from radar.base import database as sql41
 from radar.base import timing
 from radar.market import flow_evidence as flow50
@@ -19,13 +21,11 @@ from . import (
     contrast50,
     decision_protocol,
     example50,
-    liveflow50,
     model29,
     modelprofile50,
     paper50,
     picklesson50,
     pilot50,
-    session47,
     transport29,
     trial50,
 )

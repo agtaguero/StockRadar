@@ -6,8 +6,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import book54, core, learning47, research52
-from radar import learning57 as ml
+from radar import core, research52
+from radar.backtest import portfolio_book as book54
+from radar.backtest import ridge as learning47
+from radar.backtest import walk_forward as ml
 from radar.market import dataset as point52
 
 

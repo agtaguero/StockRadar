@@ -7,6 +7,9 @@ from datetime import date
 from math import isfinite
 from pathlib import Path
 
+from radar.backtest import daily as lab16
+from radar.backtest import daily_portfolio as portfolio16
+from radar.backtest import signal_coverage as range31
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.market import demo
@@ -15,8 +18,6 @@ from radar.strategy import formulas as formula26
 from radar.strategy import rules as rules21
 from radar.strategy import signals as signals16
 from radar.strategy.metric_catalog import BACKTEST_METRICS as METRICS
-
-from . import lab16, portfolio16, range31
 
 BLOCK_SIZE = 32
 

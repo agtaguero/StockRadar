@@ -3,7 +3,8 @@
 import unittest
 from datetime import timedelta
 
-from radar import decision_protocol, paper50, pilot50, proof50, session47
+from radar import decision_protocol, paper50, pilot50, proof50
+from radar.backtest import five_sessions as session47
 from radar.market import quote_decoders
 from radar.market import snapshots as market50
 from radar.market import volume_units as volume50

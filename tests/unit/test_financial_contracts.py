@@ -3,7 +3,12 @@
 import unittest
 from datetime import timedelta
 
-from radar import book54, engine39, ledger37, lots50, paper16, paper50, session47
+from radar import ledger37, paper50
+from radar.backtest import daily_account as paper16
+from radar.backtest import five_sessions as session47
+from radar.backtest import lots as lots50
+from radar.backtest import minute_engine as engine39
+from radar.backtest import portfolio_book as book54
 from radar.market.store import Store
 from tests.unit import test_cloud50 as cloud
 from tests.unit import test_lab39 as minutes

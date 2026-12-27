@@ -2,12 +2,13 @@
 
 from datetime import datetime, time, timedelta
 
+from radar.backtest import five_sessions as session47
 from radar.base import usage as usage50
 from radar.market import snapshots as market50
 from radar.market import trading_events
 from radar.market.snapshots import INDEX, stamp
 
-from . import dossier50, impact50, levels50, paper50, pilot50, score50, session47
+from . import dossier50, impact50, levels50, paper50, pilot50, score50
 
 
 def elapsed(t, stamp):

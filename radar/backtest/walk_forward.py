@@ -9,13 +9,14 @@ import hashlib
 import json
 import statistics
 
+from radar.backtest import portfolio_book as book54
+from radar.backtest import ridge as learning47
+from radar.backtest import run_history as log54
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import execution as execution16
 from radar.strategy import factors as factors53
 from radar.strategy import versions as strategy54
-
-from . import book54, learning47, log54
 
 VERSION = "5.7.0"
 BASE = ("ret20", "volatility", "amount")

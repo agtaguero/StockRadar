@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
-from . import session47
+from radar.backtest import five_sessions as session47
 
 QUOTE_INTERVAL = 45
 FLOW_LEAD = 15

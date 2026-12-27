@@ -6,6 +6,7 @@ first request. A preview and its execution share exactly one immutable snapshot.
 
 from dataclasses import dataclass
 
+from radar.backtest import portfolio_book as book54
 from radar.market import dataset as point52
 from radar.market import execution as execution16
 from radar.market import inputs as research50
@@ -15,7 +16,6 @@ from radar.strategy import formulas as formula26
 from radar.strategy import versions as strategy
 
 from . import blind55 as blind
-from . import book54
 
 CHOICES = {"fixed": "固定规则 · 本机回放", "sample": "协议演练 · 不联网", "cloud": "云模型 · 逐日操盘"}
 SELECTION = {"short": "公开指标预筛 · 最多 40 只", "all": "全部可用股票 · 分组评审"}

@@ -8,7 +8,8 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar import core, replay32, research52
+from radar import core, research52
+from radar.backtest import historical_universe as replay32
 from radar.market import capital_flows as funds28
 from radar.market import universe_versions as pool32
 from tests.unit.test_history30 import flow

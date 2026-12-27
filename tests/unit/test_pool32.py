@@ -10,7 +10,7 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import joint30
+from radar.backtest import joint as joint30
 from radar.base import timing
 from radar.core import Core
 from radar.market import demo

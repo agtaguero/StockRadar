@@ -122,7 +122,7 @@ if __name__ == "__main__":
         with (Path(exported) / "report.csv").open(encoding="utf-8-sig") as file:
             rows = list(csv.reader(file))
         assert len(rows) == 79, len(rows)
-        from radar import study22
+        from radar.backtest import event_study as study22
         from radar.core import Core
 
         c = Core(folder)

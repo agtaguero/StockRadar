@@ -7,7 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from radar import service24, study22
+from radar import service24
+from radar.backtest import event_study as study22
 from radar.core import Core
 
 

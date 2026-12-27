@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from . import ledger47
+from radar.backtest import execution_ledger as ledger47
 
 MODELS = {"blend": "机器学习 + 多因子", "ridge": "岭回归"}
 POOLS = {"sample": "内置样本", "watch": "自选股", "manual": "指定代码"}

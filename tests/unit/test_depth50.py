@@ -7,7 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import decision_protocol, depth50, paper50, pilot50, scout50, work50
+from radar import decision_protocol, paper50, pilot50, scout50, work50
+from radar.backtest import order_book as depth50
 from radar.base import quote_fields
 from radar.market import quote_decoders
 from radar.market import quotes as feeds

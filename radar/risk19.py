@@ -7,14 +7,13 @@ from decimal import Decimal
 from itertools import combinations
 from statistics import StatisticsError, correlation
 
+from radar.backtest import daily_account as paper16
 from radar.base import price_rules, timing
 from radar.base import sessions as trading
 from radar.market import execution as execution16
 from radar.market import reference_adjustments as rights42
 from radar.market import sector_rotation as sectors
 from radar.market.bar_inputs import valid_bar
-
-from . import paper16
 
 DEFAULTS = dict(
     equity=None,

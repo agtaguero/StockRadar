@@ -26,9 +26,9 @@ from radar import (
     pilot50,
     scout50,
     screen_inputs,
-    session47,
     transport29,
 )
+from radar.backtest import five_sessions as session47
 from radar.base import timing
 from radar.market import industry_groups as sector50
 from radar.market import inputs as research50

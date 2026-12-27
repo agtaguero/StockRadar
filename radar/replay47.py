@@ -3,9 +3,9 @@
 from datetime import datetime
 from math import sin
 
+from radar.backtest import five_sessions as session47
+from radar.backtest import ridge as learning47
 from radar.market import demo
-
-from . import learning47, session47
 
 
 def _row(code, name, rows, i, clock):

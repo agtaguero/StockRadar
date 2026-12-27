@@ -7,8 +7,8 @@ from threading import Event
 from types import SimpleNamespace
 
 from radar import core
-from radar import engine39 as eng
-from radar import lab39 as lab
+from radar.backtest import minute as lab
+from radar.backtest import minute_engine as eng
 from radar.market import execution as execution16
 from radar.market import minute_bars as metric18
 

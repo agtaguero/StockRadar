@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 from statistics import mean, median, stdev
 
+from radar.backtest import daily_account as paper16
 from radar.base import price_rules, symbols, timing
 from radar.base import sessions as trading
 from radar.base.symbols import INDICES
@@ -11,7 +12,7 @@ from radar.market import capital_flows as funds28
 from radar.market import demo
 from radar.market import fundamentals as finance28
 
-from . import paper16, risk19
+from . import risk19
 
 _TITLES = {
     "stock": "个股研究报告",

@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import fmean
 
+from radar.backtest import daily_portfolio as portfolio16
 from radar.base import sessions as trading
 from radar.market import demo
 from radar.market import execution as execution16
@@ -11,7 +12,7 @@ from radar.market import sector_rotation as sectors
 from radar.market import security_status as facts41
 from radar.market.bar_inputs import signal_bar
 
-from . import account37, ledger37, portfolio16
+from . import account37, ledger37
 
 OPERATIONS = {"profile40"}
 LABELS = {

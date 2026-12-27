@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 from threading import Event
 
-from radar import core, learning57, research52
+from radar import core, research52
+from radar.backtest import walk_forward as learning57
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import snapshots as market50

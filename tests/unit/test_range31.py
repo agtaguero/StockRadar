@@ -9,7 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, joint30, service27, sim30
+from radar import core, service27
+from radar.backtest import joint as joint30
+from radar.backtest import joint_engine as sim30
 from radar.market import capital_flows as funds28
 from radar.market import flow_reports as flowfeeds28
 from radar.market import fundamentals as finance28
@@ -79,8 +81,8 @@ class Range(unittest.TestCase):
     def compare(self, **kwargs):
         params = joint30.prepare(self.core, dict(self.draft, **kwargs))
         with (
-            patch("radar.sim30.portfolio16.run", side_effect=AssertionError("不应撮合")),
-            patch("radar.sim30.zlib.compress", side_effect=AssertionError("不应压缩证据")),
+            patch("radar.backtest.joint_engine.portfolio16.run", side_effect=AssertionError("不应撮合")),
+            patch("radar.backtest.joint_engine.zlib.compress", side_effect=AssertionError("不应压缩证据")),
         ):
             result = sim30.compute(self.path, params, check_range=True)
         actual = sim30.compute(self.path, params)

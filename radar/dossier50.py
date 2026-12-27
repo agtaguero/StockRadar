@@ -7,6 +7,8 @@ from datetime import datetime
 from queue import SimpleQueue
 from urllib.parse import urlencode
 
+from radar.backtest import intraday_flows as liveflow50
+from radar.backtest import order_book as depth50
 from radar.base import price_rules, timing
 from radar.market import announcements as notice50
 from radar.market import articles as press50
@@ -24,7 +26,7 @@ from radar.market import watchlist_quality as quality30
 from radar.market.bar_inputs import valid_bar
 from radar.market.snapshots import check, stamp
 
-from . import depth50, evidence58, liveflow50, supplement50
+from . import evidence58, supplement50
 
 SECTIONS = {
     "quote": "行情与盘口",

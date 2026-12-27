@@ -1,8 +1,8 @@
 """A small, numeric feedback loop. Never replay model prose, broker data or diagnostics."""
 
+from radar.backtest import execution_ledger as ledger47
+from radar.backtest import lots as lots50
 from radar.market.snapshots import INDEX, stamp, stock
-
-from . import ledger47, lots50
 
 # Local explanations may contain private filters, a note, or an upstream error.
 # Only publish predetermined outcomes for the immediately preceding decision.

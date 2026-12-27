@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import paper16
+from radar.backtest import daily_account as paper16
 from radar.market import demo
 from radar.market import execution as execution16
 from radar.market.store import Store

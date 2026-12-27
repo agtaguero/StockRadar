@@ -5,13 +5,14 @@ import os
 import secrets
 import threading
 
+from radar.backtest import run_history as log54
 from radar.base import timing
 from radar.base.job_policy import BLOCKING
 from radar.market import dataset as point52
 from radar.market import execution as execution16
 from radar.strategy import versions as strategy54
 
-from . import blind55, log54, model29, modelprofile50, trial55
+from . import blind55, model29, modelprofile50, trial55
 
 PREVIEW = "historyPreview55"
 JOB = "historyRun55"

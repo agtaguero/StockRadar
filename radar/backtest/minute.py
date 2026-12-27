@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from random import Random
 
+from radar.backtest import minute_engine as engine39
 from radar.base import database as sqlite3
 from radar.base import import_files, timing
 from radar.base import sessions as trading
@@ -19,8 +20,6 @@ from radar.market import intraday as minute18
 from radar.market import minute_archive as archive25
 from radar.market import minute_bars as metric18
 from radar.market.bar_inputs import signal_bar
-
-from . import engine39
 
 JOB = "run39"
 OPERATIONS = {JOB, "lab39", "inspect39", "stop39", "report39", "applyMinutes39"}

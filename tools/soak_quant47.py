@@ -13,7 +13,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import ledger47, quant47, review47, session47
+from radar import quant47
+from radar.backtest import execution_ledger as ledger47
+from radar.backtest import five_sessions as session47
+from radar.backtest import review as review47
 from radar.base import sessions as trading
 
 CODES = [f"600{i:03}" for i in range(50)]

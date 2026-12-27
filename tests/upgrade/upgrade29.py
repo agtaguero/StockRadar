@@ -311,7 +311,7 @@ def use_core(version, prepare):
         from radar import maintenance
         from radar.core import Core
     else:
-        from radar import lab16
+        from radar.backtest import daily as lab16
         from radar.core import Core
 
     home = Path(os.environ["STOCKRADAR_HOME"])
@@ -333,7 +333,7 @@ def use_core(version, prepare):
             db = core.db.connection
             pool = pool32.request(core, "pool32", dict(day="2025-12-15", pool="watch"))
             if version >= (3, 2):
-                from radar import replay32
+                from radar.backtest import historical_universe as replay32
 
                 old = replay32.report(db, 1)
                 check(
@@ -361,15 +361,15 @@ def use_core(version, prepare):
                 )
             lab16.report(db, 1)
             if version >= (2, 0):
-                from radar import validation20
+                from radar.backtest import validation as validation20
 
                 validation20.report(db, 1)
             if version >= (2, 4):
-                from radar import study22
+                from radar.backtest import event_study as study22
 
                 study22.report(db, 1)
             if version >= (2, 7):
-                from radar import tester26
+                from radar.backtest import strategy_grid as tester26
                 from radar.market import minute_archive as archive25
                 from radar.strategy import strategy_alerts as alerts26
 
@@ -378,7 +378,7 @@ def use_core(version, prepare):
                 check(archive25.minutes(core, dict(code="600519"))["count"] == 240, "无法读取分钟归档")
                 tester26.report(db, 1)
             if version >= (3, 0):
-                from radar import joint30
+                from radar.backtest import joint as joint30
                 from radar.market import data_center as center17
                 from radar.market import watchlist_refresh as refresh30
 

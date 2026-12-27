@@ -14,14 +14,14 @@ from radar import (
     assistant29,
     calendar38,
     cloud50,
-    lab16,
-    lab39,
     native41,
     quant47,
     report50,
     service27,
     web_bridge,
 )
+from radar.backtest import daily as lab16
+from radar.backtest import minute as lab39
 from radar.base import database as sql41
 from radar.market import maintenance
 from radar.market import security_status as facts41

@@ -4,7 +4,8 @@ import threading
 import time
 from datetime import datetime
 
-from radar import paper16, plan19
+from radar import plan19
+from radar.backtest import daily_account as paper16
 from radar.base import error_log as errorlog
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING

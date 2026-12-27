@@ -2,10 +2,10 @@
 
 import threading
 
+from radar.backtest import daily as lab16
+from radar.backtest import daily_account as paper16
 from radar.base import database as sqlite3
 from radar.base import error_log as errorlog
-
-from . import lab16, paper16
 
 PAPER = {"paper16", "openPaper16", "orderPaper16", "cancelPaper16", "stepPaper16"}
 OPERATIONS = PAPER | {"lab16", "run16", "cancel16", "batch16", "report16", "runs16"}

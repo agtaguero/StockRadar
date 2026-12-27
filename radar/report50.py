@@ -4,17 +4,9 @@ import json
 import re
 import unicodedata
 
-from . import (
-    audit50,
-    contrast50,
-    decision_protocol,
-    impact50,
-    paper50,
-    score50,
-    thesis50,
-    trace50,
-)
-from .review47 import money
+from radar.backtest.review import money
+
+from . import audit50, contrast50, decision_protocol, impact50, paper50, score50, thesis50, trace50
 
 
 def _clean(text):

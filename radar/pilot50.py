@@ -6,6 +6,9 @@ import re
 import unicodedata
 from datetime import datetime
 
+from radar.backtest import five_sessions as session47
+from radar.backtest import lots as lots50
+from radar.backtest import order_book as depth50
 from radar.base import price_rules, timing
 from radar.market import execution as execution16
 from radar.market import industry_groups as sector50
@@ -14,7 +17,7 @@ from radar.market import snapshots as market
 from radar.market import volume_units as volume50
 from radar.market.snapshots import dump
 
-from . import decision_protocol, depth50, feedback50, lots50, modelprofile50, session47, thesis50
+from . import decision_protocol, feedback50, modelprofile50, thesis50
 from .screen_inputs import (
     BATCH_SIZE,
     COLUMNS,

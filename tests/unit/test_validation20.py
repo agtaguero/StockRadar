@@ -8,7 +8,10 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, lab16, portfolio16, validation20
+from radar import core
+from radar.backtest import daily as lab16
+from radar.backtest import daily_portfolio as portfolio16
+from radar.backtest import validation as validation20
 from radar.market import execution as execution16
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import ranking_archive as journal15
@@ -242,9 +245,9 @@ class Validation(unittest.TestCase):
         values = dict(start=DAYS[0], end=DAYS[-1], strategies=[A])
         before = datetime(2025, 8, 20, 14, 59, 59)
         closed = datetime(2025, 8, 20, 15, 0, 0)
-        with patch("radar.lab16.now", return_value=before), self.assertRaises(ValueError):
+        with patch("radar.backtest.daily.now", return_value=before), self.assertRaises(ValueError):
             self.params(**values)
-        with patch("radar.lab16.now", return_value=closed), patch("radar.base.timing.now", return_value=closed):
+        with patch("radar.backtest.daily.now", return_value=closed), patch("radar.base.timing.now", return_value=closed):
             p = self.params(**values)
             self.assertEqual(self.compute(p)["folds"][-1]["test"]["end"], DAYS[-1])
         with (
@@ -315,7 +318,7 @@ class Validation(unittest.TestCase):
         self.assertEqual([row["训练入选"] for row in rows[:3]], ["是", "是", "否"])
         self.assertEqual(float(rows[1]["收益率（%）"]), -5)
         old = path.read_bytes()
-        with patch("radar.validation20.os.replace", side_effect=OSError), self.assertRaises(OSError):
+        with patch("radar.backtest.validation.os.replace", side_effect=OSError), self.assertRaises(OSError):
             validation20.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):

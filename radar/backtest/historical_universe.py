@@ -6,6 +6,9 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date
 
+from radar.backtest import daily as lab16
+from radar.backtest import historical_universe_engine as sim32
+from radar.backtest import joint as joint30
 from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.base import timing
@@ -16,8 +19,6 @@ from radar.market import security_status as facts41
 from radar.market import universe_versions as pool32
 from radar.market.bar_inputs import calendar
 from radar.market.statements import STOCK
-
-from . import joint30, lab16, sim32
 
 JOB = "replay32"
 JOBS = {JOB}

@@ -7,7 +7,9 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-from radar import replay32, research52, sim32
+from radar import research52
+from radar.backtest import historical_universe as replay32
+from radar.backtest import historical_universe_engine as sim32
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import fundamentals as finance28

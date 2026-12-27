@@ -195,7 +195,8 @@ class Exercise(unittest.TestCase):
     def test_realtime_ledgers_local_and_cloud(self):
         from datetime import timedelta
 
-        from radar import audit50, ledger47, paper50, quant47
+        from radar import audit50, paper50, quant47
+        from radar.backtest import execution_ledger as ledger47
         from tests.unit import test_cloud50 as cloud
         from tests.unit import test_quant47 as q
 
@@ -249,7 +250,7 @@ class Exercise(unittest.TestCase):
         self.assertEqual(cache["stamp"][1], 1)
 
     def test_learning_account_is_selected_not_baseline(self):
-        from radar import learning57 as ml
+        from radar.backtest import walk_forward as ml
 
         x = ml.home(self.c)["form"]
         v = ml.research(point52.Dataset(self.db, "demo", x), x)
@@ -406,7 +407,8 @@ class Strategy(unittest.TestCase):
     setUp = strategy.Forward.setUp
 
     def test_custom_ledger(self):
-        from radar import log54, research52
+        from radar import research52
+        from radar.backtest import run_history as log54
         from radar.strategy import versions as s
 
         p = s.prepare(self.db, dict(id=1, start=strategy.DAYS[0], end=strategy.DAYS[4]))

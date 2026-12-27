@@ -140,7 +140,7 @@ class Collect(unittest.TestCase):
             self.assertIn("归档 1 条", note)
 
     def test_full_day_and_incomplete_closes(self):
-        from radar.engine39 import grade
+        from radar.backtest.minute_engine import grade
 
         with patch("radar.base.timing.now", return_value=T):
             for absent in (set(), {239}, {238}, {237, 239}, {237, 238, 239}, {238, 239, 240}, {1, 120}):

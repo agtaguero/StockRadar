@@ -9,7 +9,8 @@ from copy import deepcopy
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, study22
+from radar import core
+from radar.backtest import event_study as study22
 from radar.market import demo
 from radar.strategy import rules as rules21
 
@@ -187,7 +188,7 @@ class Study(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "尚未收盘"),
         ):
             self.compute(p)
-        with patch("radar.lab16.now", return_value=before), self.assertRaises(ValueError):
+        with patch("radar.backtest.daily.now", return_value=before), self.assertRaises(ValueError):
             self.params()
 
     def test_cancellation_and_partial_runs_do_not_save(self):
@@ -246,7 +247,7 @@ class Study(unittest.TestCase):
         self.assertEqual(float(row["1日涨跌幅（%）"]), 10)
         self.assertEqual(row["入选依据"], saved["rows"][0]["reason"])
         old = path.read_bytes()
-        with patch("radar.study22.os.replace", side_effect=OSError), self.assertRaises(OSError):
+        with patch("radar.backtest.event_study.os.replace", side_effect=OSError), self.assertRaises(OSError):
             study22.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):

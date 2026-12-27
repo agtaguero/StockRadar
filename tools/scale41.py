@@ -7,7 +7,9 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from radar import core, replay32, sim32
+from radar import core
+from radar.backtest import historical_universe as replay32
+from radar.backtest import historical_universe_engine as sim32
 from radar.base import sessions as trading
 from radar.market import flow_reports as flowfeeds28
 from radar.market import history_versions

@@ -3,9 +3,11 @@
 from pathlib import Path
 from secrets import token_hex
 
+from radar.backtest import daily as lab16
+from radar.backtest import validation as validation20
 from radar.base import timing
 
-from . import brief20, diary20, lab16, local20, plan19, review20, routes66, validation20
+from . import brief20, diary20, local20, plan19, review20, routes66
 
 CHECK = "validation20"
 MODEL = "local20"

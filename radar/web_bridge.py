@@ -33,8 +33,8 @@ from radar import (
     service24,
     service27,
     work50,
-    workbench15,
 )
+from radar.backtest import screening_service as workbench15
 from radar.base import clock_check as clockcheck
 from radar.base import error_log as errorlog
 from radar.base import host as host45

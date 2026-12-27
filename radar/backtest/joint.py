@@ -6,6 +6,8 @@ from copy import deepcopy
 from datetime import date
 from itertools import islice
 
+from radar.backtest import daily as lab16
+from radar.backtest import joint_engine as sim30
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.timing import now
@@ -14,8 +16,6 @@ from radar.market.bar_inputs import calendar
 from radar.market.statements import STOCK
 from radar.strategy import formulas as formula26
 from radar.strategy import rules as rules21
-
-from . import lab16, sim30
 
 JOB = "joint30"
 JOBS = {JOB}

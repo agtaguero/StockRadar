@@ -5,7 +5,8 @@ from datetime import datetime
 from statistics import correlation
 from unittest.mock import patch
 
-from radar import core, paper16, stress24
+from radar import core, stress24
+from radar.backtest import daily_account as paper16
 from radar.base import timing
 from radar.market import demo
 

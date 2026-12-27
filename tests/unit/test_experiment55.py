@@ -377,7 +377,7 @@ class Protocol(unittest.TestCase):
                 blind.request(1, "scout", [k], {k: [1] * len(blind.FEATURES)}, portfolio)
 
     def test_all_members_scouted_once_at_first_level(self):
-        from radar import book54
+        from radar.backtest import portfolio_book as book54
 
         ids = blind.Identifiers()
         data = {ids.alias(str(i)): [5] * len(blind.FEATURES) for i in range(5200)}

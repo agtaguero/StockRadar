@@ -8,12 +8,11 @@ from itertools import product
 from pathlib import Path
 from statistics import fmean
 
+from radar.backtest import daily_portfolio as portfolio16
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.strategy import formulas as formula26
 from radar.strategy import signals as signals16
-
-from . import portfolio16
 
 
 def _targets(strategy):

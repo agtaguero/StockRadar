@@ -6,6 +6,7 @@ import statistics
 import threading
 from dataclasses import replace
 
+from radar.backtest import portfolio_book as book54
 from radar.base import timing
 from radar.base import usage as usage50
 from radar.base.job_policy import BLOCKING
@@ -15,7 +16,7 @@ from radar.strategy import expressions as expr54
 from radar.strategy import factors as factors53
 from radar.strategy import versions as strategy
 
-from . import blind55, book54, trial55
+from . import blind55, trial55
 from . import experiment55 as lab
 
 PREVIEW = "contestPreview56"

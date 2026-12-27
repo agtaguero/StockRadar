@@ -7,7 +7,9 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar import audit50, decision_protocol, holding50, lots50, paper50, pilot50, trial50
+from radar import audit50, decision_protocol, paper50, pilot50, trial50
+from radar.backtest import holding_review as holding50
+from radar.backtest import lots as lots50
 from radar.market.snapshots import INDEX, dump
 from tests.unit import test_impact50 as impact
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, packet, quote

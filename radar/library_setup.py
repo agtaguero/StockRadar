@@ -1,5 +1,15 @@
 """Ordered feature setup on the caller's existing initialization transaction."""
 
+from radar.backtest import daily as lab16
+from radar.backtest import daily_account as paper16
+from radar.backtest import event_study as study22
+from radar.backtest import historical_universe as replay32
+from radar.backtest import joint as joint30
+from radar.backtest import minute as lab39
+from radar.backtest import run_history as log54
+from radar.backtest import strategy_grid as tester26
+from radar.backtest import validation as validation20
+from radar.backtest import walk_forward as learning57
 from radar.base.preferences import POOLS
 from radar.base.symbols import INDICES
 from radar.market import capital_flows as funds28
@@ -39,23 +49,13 @@ from . import (
     diary20,
     drill59,
     experiment55,
-    joint30,
-    lab16,
-    lab39,
-    learning57,
-    log54,
     model29,
-    paper16,
     plan19,
     quant47,
     replay23,
-    replay32,
     review20,
     sentinel34,
     service18,
-    study22,
-    tester26,
-    validation20,
 )
 
 # Keep module references so each setup uses the implementation active at startup.

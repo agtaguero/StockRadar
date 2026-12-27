@@ -10,12 +10,11 @@ import math
 import secrets
 import string
 
+from radar.backtest import portfolio_book as book54
 from radar.base import usage as usage50
 from radar.strategy import factors as factors53
 from radar.strategy import formulas as formula26
 from radar.strategy import versions as strategy54
-
-from . import book54
 
 BATCH = 80
 SHORT = 40

@@ -4,6 +4,10 @@ import os
 import tempfile
 from pathlib import Path
 
+from radar.backtest import historical_universe as replay32
+from radar.backtest import joint as joint30
+from radar.backtest import minute as lab39
+from radar.backtest import strategy_grid as tester26
 from radar.base.job_policy import BLOCKING
 from radar.market import bar_versions as bars32
 from radar.market import capital_flows as funds28
@@ -36,18 +40,14 @@ from . import (
     experiment55,
     focus34,
     forward36,
-    joint30,
-    lab39,
     manual41,
     model29,
     practice50,
     profile40,
     quant47,
-    replay32,
     research52,
     routes66,
     study59,
-    tester26,
     updates63,
     work50,
 )

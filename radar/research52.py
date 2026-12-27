@@ -2,13 +2,13 @@
 
 from datetime import timedelta
 
+from radar.backtest import run_history as log54
+from radar.backtest import walk_forward as learning57
 from radar.base.job_policy import BLOCKING
 from radar.market import dataset as point52
 from radar.market import inputs as research50
 from radar.strategy import factors as factors53
 from radar.strategy import versions as strategy54
-
-from . import learning57, log54
 
 JOB = "research52"
 JOBS = {JOB}

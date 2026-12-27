@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from statistics import median
 
+from radar.backtest import five_sessions as session47
 from radar.base import timing
 from radar.market import announcements as notice50
 from radar.market import flow_evidence as flow50
@@ -14,16 +15,7 @@ from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, check, dump, stock
 
-from . import (
-    decision_protocol,
-    dossier50,
-    model29,
-    pilot50,
-    screen_inputs,
-    session47,
-    supplement50,
-    transport29,
-)
+from . import decision_protocol, dossier50, model29, pilot50, screen_inputs, supplement50, transport29
 
 
 def collect(previous, token, post):

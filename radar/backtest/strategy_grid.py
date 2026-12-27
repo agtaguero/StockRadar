@@ -5,6 +5,8 @@ import zlib
 from copy import deepcopy
 from datetime import date
 
+from radar.backtest import daily as lab16
+from radar.backtest import strategy_engine as sim26
 from radar.base import sessions as trading
 from radar.base.job_policy import BLOCKING
 from radar.base.timing import now
@@ -12,8 +14,6 @@ from radar.market import execution as execution16
 from radar.market.bar_inputs import calendar
 from radar.strategy import formulas as formula26
 from radar.strategy import rules as rules21
-
-from . import lab16, sim26
 
 JOB = "tester26"
 JOBS = {JOB}

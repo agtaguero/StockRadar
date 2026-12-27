@@ -9,7 +9,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, workbench15
+from radar import core
+from radar.backtest import screening_service as workbench15
 from radar.base import preferences
 from radar.market import demo
 from radar.market import quotes as feeds

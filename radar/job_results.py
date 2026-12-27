@@ -9,6 +9,7 @@ from datetime import datetime
 from operator import attrgetter
 from typing import NamedTuple
 
+from radar.backtest import screening_service as workbench15
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.timing import confirmed, finalize_series
@@ -26,7 +27,6 @@ from . import (
     service24,
     service27,
     services,
-    workbench15,
     workspace_jobs,
 )
 

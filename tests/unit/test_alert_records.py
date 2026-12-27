@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import cockpit35, delivery43, log54, merge60, service18
+from radar import cockpit35, delivery43, merge60, service18
+from radar.backtest import run_history as log54
 from radar.base import timing
 from radar.core import Core
 from radar.market import alert_records

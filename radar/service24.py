@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
+from radar.backtest import event_study as study22
 from radar.base.job_policy import BLOCKING
 from radar.strategy import rules as rules21
 
-from . import replay23, routes66, stress24, study22
+from . import replay23, routes66, stress24
 
 JOB = "study22"
 SCREEN = "screen21"

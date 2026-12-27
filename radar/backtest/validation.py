@@ -9,11 +9,11 @@ from contextlib import closing
 from pathlib import Path
 from statistics import mean
 
+from radar.backtest import daily as lab16
+from radar.backtest import daily_portfolio as portfolio16
 from radar.base import database as sqlite3
 from radar.base.timing import now
 from radar.strategy import signals as signals16
-
-from . import lab16, portfolio16
 
 _MIN_DAYS = 20
 _MIN_TRADES = 5

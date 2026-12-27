@@ -3,13 +3,14 @@
 import math
 import re
 
+from radar.backtest import order_book as depth50
 from radar.base import price_rules
 from radar.market import industry_groups as sector50
 from radar.market import inputs as research50
 from radar.market import snapshots as market
 from radar.market.snapshots import dump
 
-from . import depth50, modelprofile50, proof50, thesis50, transport29
+from . import modelprofile50, proof50, thesis50, transport29
 from .screen_inputs import EXTENDED_COLUMNS, SHORTLIST
 
 MAX_ORDERS = 5

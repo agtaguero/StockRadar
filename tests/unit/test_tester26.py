@@ -7,7 +7,9 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, sim26, tester26
+from radar import core
+from radar.backtest import strategy_engine as sim26
+from radar.backtest import strategy_grid as tester26
 from radar.market import demo
 from radar.market import execution as execution16
 from radar.strategy import formulas as formula26

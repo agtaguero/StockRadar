@@ -6,6 +6,8 @@ from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
+from radar.backtest import daily_portfolio as portfolio16
+from radar.backtest import joint_engine as sim30
 from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.market import bar_versions as bars32
@@ -17,8 +19,6 @@ from radar.market import universe_versions as pool32
 from radar.strategy import formulas as formula26
 from radar.strategy import indicators as indicators26
 from radar.strategy import signals as signals16
-
-from . import portfolio16, sim30
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000

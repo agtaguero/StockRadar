@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from radar.backtest import five_sessions as session47
 from radar.base import timing
 from radar.base import usage as usage50
 from radar.market import flow_evidence as flow50
@@ -18,7 +19,6 @@ from . import (
     pilot50,
     scout50,
     screen_inputs,
-    session47,
     trial50,
 )
 
