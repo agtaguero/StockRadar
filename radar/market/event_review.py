@@ -299,14 +299,14 @@ def request(core, op, x):
         raise ValueError("请核对事件参数")
     if op == "eventAnalyze29":
         return analyze(x)
-    db = core.db.connection
+    store = core.db
     if op == "events29":
         page = x.get("page", 0)
         if type(page) is not int or page < 0:
             raise ValueError("页码错误")
-        count = db.execute("SELECT count(*) FROM events29").fetchone()[0]
+        count = store.one("SELECT count(*) FROM events29")[0]
         page = min(page, max(0, (count - 1) // _PAGE))
-        rows = db.execute(
+        rows = store.rows(
             "SELECT id,saved,code,title FROM events29 ORDER BY id DESC LIMIT ? OFFSET ?",
             (_PAGE, page * _PAGE),
         )
@@ -320,7 +320,7 @@ def request(core, op, x):
         result = analyze(x)
         m = result["material"]
         saved = timing.now().isoformat(" ", timespec="seconds")
-        with db:
+        with store.writing() as db:
             key = db.execute(
                 "INSERT INTO events29(saved,code,title,payload) VALUES (?,?,?,?)",
                 (saved, m["code"], m["title"], json.dumps(result, ensure_ascii=False)),
@@ -330,11 +330,11 @@ def request(core, op, x):
     if type(key) is not int or not 0 < key < 2**63:
         raise ValueError("请选择记录")
     if op == "eventOpen29":
-        row = db.execute("SELECT payload,saved FROM events29 WHERE id=?", (key,)).fetchone()
+        row = store.one("SELECT payload,saved FROM events29 WHERE id=?", (key,))
         if row:
             return dict(result=json.loads(row[0]), saved=row[1], id=key)
     elif op == "eventDelete29":
-        with db:
+        with store.writing() as db:
             if db.execute("DELETE FROM events29 WHERE id=?", (key,)).rowcount:
                 return dict(deleted=key)
     raise ValueError("未找到记录")

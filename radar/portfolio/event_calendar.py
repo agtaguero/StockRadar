@@ -408,9 +408,8 @@ def accept(db, t, code, rows, hours):
 
 
 def view(c):
-    db = c.db.connection
     t = account37.clock(c)
-    held, watched = targets(db)
+    held, watched = c.db.read(targets)
     return dict(
         demo=c.mode == "demo",
         today=str(t.date()),
@@ -418,8 +417,8 @@ def view(c):
         policy=policy(c),
         targets=len(held | watched),
         held=len(held),
-        rows=agenda(db, t.date(), include_void=True),
-        checks=[dict(r) for r in db.execute("SELECT * FROM check38 ORDER BY stamp DESC LIMIT 150")],
+        rows=c.db.read(agenda, t.date(), include_void=True),
+        checks=[dict(r) for r in c.db.rows("SELECT * FROM check38 ORDER BY stamp DESC LIMIT 150")],
         columns=list(HEADERS.values()),
     )
 
@@ -448,7 +447,7 @@ class Desk:
         try:
             if time.monotonic() >= self.alerted:
                 self.alerted = time.monotonic() + 60
-                self.b.notify(notify(self.b.core.db.connection, t))
+                self.b.notify(self.b.core.db.run(notify, t))
             if JOB in self.b.jobs or time.monotonic() < self.refresh:
                 return
             self.refresh = time.monotonic() + 90
@@ -463,7 +462,7 @@ class Desk:
             raise ValueError("示例库不能联网更新")
         if time.monotonic() < self.next or JOB in b.jobs:
             raise ValueError("请等待上一批公告检查完成")
-        codes = queue(b.core.db.connection, t, manual=manual)
+        codes = b.core.db.read(queue, t, manual=manual)
         if not codes:
             if manual:
                 raise ValueError("请先添加自选或持仓")
@@ -493,9 +492,7 @@ class Desk:
             if token.is_set():
                 return
             code, rows = arg
-            self.changed += accept(
-                b.core.db.connection, timing.now(), code, rows, policy(b.core)["hours"]
-            )
+            self.changed += b.core.db.run(accept, timing.now(), code, rows, policy(b.core)["hours"])
             self.failed += rows is None
             b.send(progress="公告检查 · " + code)
             return
@@ -519,7 +516,6 @@ class Desk:
     def request(self, op, x):
         b = self.b
         c = b.core
-        db = c.db.connection
         t = account37.clock(c)
         if op == JOB:
             self.start(t, True)
@@ -537,13 +533,13 @@ class Desk:
             if not enabled and JOB in b.jobs:
                 b.jobs[JOB].set()
         elif op == "read38":
-            with db:
+            with c.db.writing() as db:
                 db.execute(
                     "UPDATE notices38 SET seen=? WHERE id=?", (int(x.get("seen") is True), x.get("id"))
                 )
         elif op == "save38":
             r = normalize(x)
-            with db:
+            with c.db.writing() as db:
                 store(db, r, t)
         elif op == "import38":
             if x.get("sample") is True and c.mode == "demo":
@@ -552,12 +548,12 @@ class Desk:
                 items = self.preview[1]
             else:
                 raise ValueError("请先预览并确认导入")
-            with db:
+            with c.db.writing() as db:
                 for r in items:
                     store(db, r, t)
             self.preview = None
         elif op in ("verify38", "void38"):
-            ref, version, r = _row(db, x.get("id"))
+            ref, version, r = c.db.read(_row, x.get("id"))
             if op == "verify38":
                 r.update(
                     event=_day(x.get("event"), "事件日期", True), note=plain(x.get("note", ""), 600)
@@ -570,17 +566,18 @@ class Desk:
                 if x.get("confirm") is not True:
                     raise ValueError("请确认撤回")
                 r["void"] = True
-            with db:
+            with c.db.writing() as db:
                 store(db, r, t, expected=version)
         elif op == "history38":
-            ref, _, r = _row(db, x.get("id"))
-            return dict(
-                versions=[
-                    dict(json.loads(body), version=n, stamp=stamp)
-                    for n, stamp, body in db.execute(
-                        "SELECT version,stamp,body FROM notices38 WHERE ref=? ORDER BY version DESC",
-                        (ref,),
-                    )
-                ]
-            )
+            with c.db.reading() as db:
+                ref, _, r = _row(db, x.get("id"))
+                return dict(
+                    versions=[
+                        dict(json.loads(body), version=n, stamp=stamp)
+                        for n, stamp, body in db.execute(
+                            "SELECT version,stamp,body FROM notices38 WHERE ref=? ORDER BY version DESC",
+                            (ref,),
+                        )
+                    ]
+                )
         return dict(**view(c), busy=JOB in b.jobs)

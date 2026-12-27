@@ -21,10 +21,9 @@ CAP = 40
 
 def selection(core, x):
     pool = x.get("pool", "watch")
-    held = [
-        r[0] for r in core.db.connection.execute("SELECT code FROM positions WHERE qty>0 ORDER BY code")
-    ]
-    watches = dict(core.db.connection.execute("SELECT code,group_name FROM watch ORDER BY code"))
+    with core.db.reading() as db:
+        held = [r[0] for r in db.execute("SELECT code FROM positions WHERE qty>0 ORDER BY code")]
+        watches = dict(db.execute("SELECT code,group_name FROM watch ORDER BY code"))
     if pool == "custom":
         raw = x.get("codes")
         if not isinstance(raw, str) or len(raw) > 1000:
@@ -112,11 +111,10 @@ class Desk:
         self.day = ""
         self.cursor = 1
         self.failures = False
-        self.settings = dict(DEFAULT, **center17.read(b.core.db.connection, "maintenance25", {}))
+        self.settings = dict(DEFAULT, **b.core.db.read(center17.read, "maintenance25", {}))
 
     def panel(self, x):
         c = self.b.core
-        db = c.db.connection
         codes, total, page, pages = selection(c, x)
         start, end = archive25.bounds(c, x.get("years", self.settings["years"]))
         days = archive25.calendar(start, end)
@@ -140,7 +138,7 @@ class Desk:
             sources=health25.snapshot() if c.mode == "live" else None,
             pairs=self.pairs,
             settings=self.settings,
-            report=center17.read(db, "log25"),
+            report=c.db.read(center17.read, "log25"),
             busy=JOB in self.b.jobs,
             progress=self.progress,
         )
@@ -171,8 +169,8 @@ class Desk:
             ):
                 raise ValueError("设置不完整")
             archive25.bounds(core, prefs["years"])
-            center17.write(core.db.connection, "maintenance25", prefs)
-            center17.write(core.db.connection, "maintained25", "")
+            core.db.run(center17.write, "maintenance25", prefs)
+            core.db.run(center17.write, "maintained25", "")
             self.settings = prefs.copy()
             self.failures = False
             self.backoff = None
@@ -235,7 +233,7 @@ class Desk:
             self.failures = False
         if self.attempts >= 3 or (self.backoff and t < self.backoff):
             return
-        if center17.read(core.db.connection, "maintained25", "") == today:
+        if core.db.read(center17.read, "maintained25", "") == today:
             return
         x = dict(pool="watch", page=self.cursor, years=self.settings["years"])
         if not selection(core, x)[0]:
@@ -246,7 +244,7 @@ class Desk:
         b = self.b
         if name != JOB or b.jobs.get(JOB) is not token:
             return
-        db = b.core.db.connection
+        store = b.core.db
         task = self.task
         if event not in ("error", "done"):
             if token.is_set():
@@ -263,7 +261,7 @@ class Desk:
                         b.core.accept([q], evaluate=False)
                     task["daily"] += len(rows)
                 elif event == "actions":
-                    adjust17.save_online(db, data)
+                    store.run(adjust17.save_online, data)
                     task["actions"] += 1
                 elif event == "minutes":
                     task["minutes"] += archive25.record_minutes(b.core, data)
@@ -288,7 +286,7 @@ class Desk:
             else:
                 self.cursor = 1
                 if not self.failures:
-                    center17.write(db, "maintained25", task["day"])
+                    store.run(center17.write, "maintained25", task["day"])
                 else:
                     self.attempts += 1
                     self.backoff = clock + timedelta(minutes=5 * self.attempts)
@@ -297,5 +295,5 @@ class Desk:
             b.services.record_error(errors[0])
         status = "已暂停" if cancelled else "有待核对项" if errors else "完成"
         task.update(status=status, at=str(clock)[:19], errors=errors[:50], errorCount=len(errors))
-        center17.write(db, "log25", task)
+        store.run(center17.write, "log25", task)
         b.send(state=b.snapshot(), ready25=True, message=f"{task['kind']} · {status}")

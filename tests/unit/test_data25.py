@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.app.core import Core
+from radar.base import database
 from radar.market import data_center as center17
 from radar.market import gap_repair as data25
 from radar.market import minute_archive as archive25
@@ -219,6 +220,33 @@ class Data25(unittest.TestCase):
             archive25.minutes(self.c, dict(code=CODE, day="2026-03-26", period=1))["count"], 1
         )
         self.assertEqual(self.c.bars(CODE), [])
+
+    def test_mid_batch_archive_failure_rolls_back_and_retry_counts_only_new_rows(self):
+        rows = [packet(minute("09:31"), minute("09:32"))]
+        self.db.execute("""CREATE TEMP TRIGGER fail_second BEFORE INSERT ON minute25
+                          WHEN EXISTS(SELECT 1 FROM minute25)
+                          BEGIN SELECT RAISE(ABORT, 'second minute'); END""")
+        with self.assertRaisesRegex(database.IntegrityError, "second minute"):
+            archive25.record_minutes(self.c, rows)
+        self.assertFalse(self.db.in_transaction)
+        self.assertEqual(archive25.minutes(self.c, {"code": CODE})["count"], 0)
+        self.db.execute("DROP TRIGGER fail_second")
+        self.assertEqual(archive25.record_minutes(self.c, rows), 2)
+        self.assertEqual(archive25.record_minutes(self.c, rows), 0)
+
+    def test_archive_reads_leave_the_callers_transaction_open(self):
+        self.db.execute("BEGIN")
+        try:
+            self.db.execute(
+                "INSERT INTO states25(code,day,kind,source) VALUES(?,?,?,?)", (CODE, DAY, "停牌", "样例")
+            )
+            detail, _ = archive25.coverage(self.c, CODE, [DAY], deep=True)
+            self.assertEqual(detail["state"], "停牌")
+            archive25.minutes(self.c, {"code": CODE})
+            self.assertTrue(self.db.in_transaction)
+        finally:
+            self.db.rollback()
+        self.assertIsNone(self.c.db.one("SELECT 1 FROM states25 WHERE code=?", (CODE,)))
 
     def test_bad_minute_packet_is_atomic(self):
         for bad in (

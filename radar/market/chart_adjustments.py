@@ -262,13 +262,12 @@ def request(core, op, x):
     _symbol(code)
     if code not in core.q:
         raise ValueError("请先加载该股票")
-    db = core.db.connection
     if op == "importActions17":
-        count = import_actions(db, code, x["csv"])
+        count = core.db.run(import_actions, code, x["csv"])
         return dict(message=f"{code} 已保存 {count} 条本地记录")
     if op == "deleteAction17":
         kind, day = x["kind"], _date(x["date"])
-        with db:
+        with core.db.writing() as db:
             db.execute(
                 "DELETE FROM actions17 WHERE code=? AND kind=? AND day=?",
                 (code, kind, "" if kind == "上市" else day),
@@ -276,7 +275,7 @@ def request(core, op, x):
         return dict(message="已移除本地记录")
     if op != "adjust17":
         raise ValueError("未知请求")
-    info = records(db, code)
+    info = core.db.read(records, code)
     mode = x.get("mode", "raw")
     if mode != "raw":
         info.update(project(core.detail(code)["bars"], info["factors"], info["events"], mode))

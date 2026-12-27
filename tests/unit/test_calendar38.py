@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar.app import core
+from radar.base import database
 from radar.market import cninfo as news29
 from radar.portfolio import event_calendar as cal
 
@@ -123,6 +124,23 @@ class Events(unittest.TestCase):
         self.desk.request("void38", dict(id=3, confirm=True))
         self.assertFalse(cal.agenda(self.db, T.date()))
         self.assertEqual(len(self.desk.request("history38", dict(id=3))["versions"]), 4)
+
+    def test_issuer_rows_and_next_poll_checkpoint_commit_together(self):
+        token = self.b.jobs[cal.JOB] = Event()
+        item = (C, [local()])
+        self.db.execute("""CREATE TEMP TRIGGER fail_checkpoint BEFORE INSERT ON check38
+                          BEGIN SELECT RAISE(ABORT, 'checkpoint failed'); END""")
+        with self.assertRaisesRegex(database.IntegrityError, "checkpoint failed"):
+            self.desk.receive(cal.JOB, "issuer", item, token)
+        self.assertEqual(self.desk.changed, 0)
+        self.b.send.assert_not_called()
+        self.assertFalse(self.db.in_transaction)
+        self.assertIsNone(self.c.db.one("SELECT 1 FROM notices38"))
+        self.db.execute("DROP TRIGGER fail_checkpoint")
+        self.desk.receive(cal.JOB, "issuer", item, token)
+        self.assertEqual(self.desk.changed, 1)
+        self.assertEqual(self.c.db.one("SELECT count(*) FROM notices38")[0], 1)
+        self.assertEqual(self.c.db.one("SELECT code FROM check38")[0], C)
 
     def test_retry_and_scope(self):
         self.c.db.position(C, 10, 100)

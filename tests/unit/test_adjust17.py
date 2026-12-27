@@ -6,6 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from radar.base.data_access import LibraryAccess
 from radar.market import chart_adjustments as adj
 from radar.market import quotes as feeds
 
@@ -33,7 +34,7 @@ class AdjustmentTest(unittest.TestCase):
         self.addCleanup(db.close)
         self.raw = copy.deepcopy(BARS)
         self.core = SimpleNamespace(
-            q={CODE: {}}, db=SimpleNamespace(connection=db), detail=lambda c: {"bars": self.raw}
+            q={CODE: {}}, db=LibraryAccess(db), detail=lambda c: {"bars": self.raw}
         )
 
     def req(self, op="adjust17", **kwargs):

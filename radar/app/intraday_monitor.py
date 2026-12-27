@@ -61,9 +61,8 @@ def select(core, settings, focus):
 def notices(core, events):
     if core.mode != "live":
         return []
-    db = core.db.connection
     result = []
-    with db:
+    with core.db.writing() as db:
         for e in events:
             c, kind, stamp = e["code"], e["kind"], e["time"]
             if not e["eligible"] or c not in core.q:
@@ -102,7 +101,7 @@ class Monitor:
     def __init__(self, b):
         self.b = b
         core = b.core
-        self.settings = validate(core, center17.read(core.db.connection, "minutes18", DEFAULTS))
+        self.settings = validate(core, core.db.read(center17.read, "minutes18", DEFAULTS))
         self.focus = ""
         self.packets = []
         self.progress = ""
@@ -110,7 +109,7 @@ class Monitor:
         self.last = None
         self.cached = set()
         if core.mode == "live":
-            cache = center17.read(core.db.connection, "cache18", [])
+            cache = core.db.read(center17.read, "cache18", [])
             self.packets = [p for p in cache if p.get("code") in core.q and p.get("mode") == "live"]
             self.cached = {p["code"] for p in self.packets}
 
@@ -164,7 +163,7 @@ class Monitor:
             raise ValueError("请等待本轮更新结束或先停止")
         settings = validate(core, x.get("settings", self.settings))
         if settings != self.settings:
-            center17.write(core.db.connection, "minutes18", settings)
+            core.db.run(center17.write, "minutes18", settings)
             self.settings = settings
         if op == "settingsMinute18":
             self.focus = ""
@@ -210,7 +209,7 @@ class Monitor:
                 self.packets = [latest[c] for c in self.codes if c in latest]
                 self.cached.intersection_update(latest)
                 if b.core.mode == "live":
-                    center17.write(b.core.db.connection, "cache18", self.packets)
+                    b.core.db.run(center17.write, "cache18", self.packets)
                     if self.settings["notify"]:
                         alerts = notices(b.core, self.view()["events"])
                         if alerts:

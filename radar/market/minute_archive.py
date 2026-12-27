@@ -46,7 +46,6 @@ def import_minutes(db, rows):
 
 
 def record_minutes(core, packets):
-    db = core.db.connection
     cutoff = timing.now() if core.mode == "live" else datetime.fromisoformat(demo.AS_OF)
     values = []
     for packet in packets:
@@ -73,18 +72,19 @@ def record_minutes(core, packets):
                     source,
                 )
             )
-    before = db.total_changes
-    with db:
-        db.executemany(
-            """INSERT INTO minute25 VALUES(?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(code,stamp) DO UPDATE SET high=excluded.high,close=excluded.close,
-            open=excluded.open,low=excluded.low,volume=excluded.volume,amount=excluded.amount,source=excluded.source
-            WHERE minute25.source=excluded.source AND
-              (minute25.high,minute25.close,minute25.open,minute25.low,minute25.volume,minute25.amount)
-              IS NOT (excluded.high,excluded.close,excluded.open,excluded.low,excluded.volume,excluded.amount)""",
-            values,
-        )
-    return db.total_changes - before
+    with core.db.session() as db:
+        before = db.total_changes
+        with db:
+            db.executemany(
+                """INSERT INTO minute25 VALUES(?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(code,stamp) DO UPDATE SET high=excluded.high,close=excluded.close,
+                open=excluded.open,low=excluded.low,volume=excluded.volume,amount=excluded.amount,source=excluded.source
+                WHERE minute25.source=excluded.source AND
+                  (minute25.high,minute25.close,minute25.open,minute25.low,minute25.volume,minute25.amount)
+                  IS NOT (excluded.high,excluded.close,excluded.open,excluded.low,excluded.volume,excluded.amount)""",
+                values,
+            )
+        return db.total_changes - before
 
 
 def fetch_minutes(code):
@@ -118,30 +118,31 @@ def fetch_minutes(code):
 
 
 def minutes(core, x):
-    db = core.db.connection
     c = ticker(x.get("code"))
     period = x.get("period", 5)
     if type(period) is not int or period not in metric18.PERIODS:
         raise ValueError("不支持的分钟周期")
-    dates = [
-        dict(row)
-        for row in db.execute(
-            "SELECT day,count(*) AS n FROM minute25 WHERE code=? GROUP BY day ORDER BY day DESC", (c,)
-        )
-    ]
-    if x.get("day") and (
-        not isinstance(x["day"], str) or not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", x["day"])
-    ):
-        raise ValueError("归档日应为 YYYY-MM-DD")
-    day = x.get("day") or (dates[0]["day"] if dates else "")
-    rows = [
-        dict(r)
-        for r in db.execute(
-            """SELECT stamp AS time,open,high,low,close,volume,amount,source
-        FROM minute25 WHERE code=? AND day=? ORDER BY stamp""",
-            (c, day),
-        )
-    ]
+    with core.db.reading() as db:
+        dates = [
+            dict(row)
+            for row in db.execute(
+                "SELECT day,count(*) AS n FROM minute25 WHERE code=? GROUP BY day ORDER BY day DESC",
+                (c,),
+            )
+        ]
+        if x.get("day") and (
+            not isinstance(x["day"], str) or not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", x["day"])
+        ):
+            raise ValueError("归档日应为 YYYY-MM-DD")
+        day = x.get("day") or (dates[0]["day"] if dates else "")
+        rows = [
+            dict(r)
+            for r in db.execute(
+                """SELECT stamp AS time,open,high,low,close,volume,amount,source
+            FROM minute25 WHERE code=? AND day=? ORDER BY stamp""",
+                (c, day),
+            )
+        ]
     sources = sorted({r["source"] for r in rows})
     if (
         not rows
@@ -179,9 +180,8 @@ def states(db, c):
 
 
 def change_state(core, x):
-    db = core.db.connection
     code = ticker(x.get("code"))
-    with db:
+    with core.db.writing() as db:
         key = x.get("remove")
         if key is not None:
             if (
@@ -237,13 +237,10 @@ def calendar(start, end):
 
 
 def coverage(core, c, days, deep=False):
-    db = core.db.connection
-    events, old = states(db, c)
+    events, old = core.db.read(states, c)
     first = min((r["day"] for r in events if r["kind"] == "上市"), default="")
     if core.mode == "demo":
-        first = max(
-            first, db.execute("SELECT min(date) FROM bars WHERE code=?", (c,)).fetchone()[0] or ""
-        )
+        first = max(first, core.db.one("SELECT min(date) FROM bars WHERE code=?", (c,))[0] or "")
     valid = set()
     blocked = set()
     state = "正常区间"
@@ -256,13 +253,14 @@ def coverage(core, c, days, deep=False):
             valid.add(d)
         else:
             blocked.add(d)
-    actual = {
-        r[0]
-        for r in db.execute(
-            "SELECT date FROM bars WHERE code=? AND finalized=1 AND date BETWEEN ? AND ?",
-            (c, days[0], days[-1]),
-        )
-    }
+    with core.db.reading() as db:
+        actual = {
+            r[0]
+            for r in db.execute(
+                "SELECT date FROM bars WHERE code=? AND finalized=1 AND date BETWEEN ? AND ?",
+                (c, days[0], days[-1]),
+            )
+        }
     missing = sorted(valid - actual)
     q = core.q.get(c, {})
     if state == "正常区间":
@@ -300,9 +298,7 @@ def verified_history(code, missing, q, clock, token=None):
     data = feeds.fetch_history_range(code, min(wanted), max(wanted), cancel=token, include_source=True)
     if not isinstance(data, list):
         raise ValueError("历史数据格式异常")
-    usable = [
-        b for b in data if valid_bar(b, code) and b["date"] in wanted and not b.get("adjusted")
-    ]
+    usable = [b for b in data if valid_bar(b, code) and b["date"] in wanted and not b.get("adjusted")]
     clean = {r["date"]: r for r in timing.finalize_series(usable, q, clock) if r["finalized"]}
     if timing.confirmed(q, clock, today=False) and q.get("code") == code and q["time"][:10] in wanted:
         bar = tick_bar(q)

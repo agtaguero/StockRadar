@@ -5,7 +5,7 @@ import time
 import unittest
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from radar.app import core
 from radar.base import channels as ch
@@ -234,6 +234,19 @@ class Collect(unittest.TestCase):
         self.assertFalse(self.work(item, remove))
         self.assertIsNone(w.next_item(self.db, D, CFG, scope, T))
         self.assertEqual(self.db.execute("SELECT sum(tries) FROM collect41").fetchone()[0], 0)
+
+    def test_schedule_enabled_during_a_read_prevents_worker_writes(self):
+        scope = self.prepare()
+        item = self.x.db.read(w.next_item, D, CFG, scope, T)
+        writer = Mock()
+
+        def enable_schedule(*args):
+            schedule31.save(self.db, dict(schedule31.DEFAULT, enabled=True))
+            return []
+
+        self.assertFalse(self.work(item, enable_schedule, writer=writer))
+        writer.assert_not_called()
+        self.assertEqual(self.x.db.one("SELECT sum(tries) FROM collect41")[0], 0)
 
     def test_actual_write_path(self):
         self.prepare()

@@ -37,7 +37,10 @@ def _blocked(db):
 
 
 def listing(core):
-    db = core.db.connection
+    return core.db.read(_listing)
+
+
+def _listing(db):
     blocked = _blocked(db)
     result = []
     for code, strategy, enabled, close, state, stamp, stop in db.execute(
@@ -73,22 +76,21 @@ def save(core, x):
         raise ValueError("请选择有效的多策略名称")
     if any(type(x[k]) is not bool for k in ("enabled", "closeOnly", "remove") if k in x):
         raise ValueError("订阅开关无效")
-    db = core.db.connection
     if x.get("remove"):
-        with db:
+        with core.db.writing() as db:
             db.execute("DELETE FROM watch18_subscriptions WHERE code=? AND strategy=?", (code, strategy))
         return listing(core)
-    old = db.execute(
+    old = core.db.one(
         "SELECT close_only FROM watch18_subscriptions WHERE code=? AND strategy=?", (code, strategy)
-    ).fetchone()
+    )
     enabled = x.get("enabled", True)
     close = x.get("closeOnly", bool(old and old[0]))
     if enabled or not old:
         if code not in core.q:
             raise ValueError("请先加载个股行情")
-        if code in _blocked(db):
+        if code in core.db.read(_blocked):
             raise ValueError("黑名单股票暂停订阅")
-    with db:
+    with core.db.writing() as db:
         changed = db.execute(
             """INSERT INTO watch18_subscriptions(code,strategy,enabled,close_only) VALUES(?,?,?,?)
                ON CONFLICT(code,strategy) DO UPDATE SET enabled=excluded.enabled,
@@ -99,7 +101,7 @@ def save(core, x):
         ).rowcount
         if changed and enabled:
             # 只尝试为刚修改的订阅建基线，不推进该股票的其他策略。
-            _observe(core, {code}, strategy)
+            _observe(db, core, {code}, strategy)
     return listing(core)
 
 
@@ -162,7 +164,7 @@ def _contexts(core, clock, blocked, history, final):
         sample,
         bars,
         benchmark=benchmark,
-        auctions=factors15.load_auctions(core.db.connection, day) if day else {},
+        auctions=core.db.read(factors15.load_auctions, day) if day else {},
         market=core.market_info,
     )
 
@@ -229,9 +231,8 @@ def _advance(db, row, q, signal, final, live):
     return result
 
 
-def _observe(core, wanted, baseline=""):
+def _observe(db, core, wanted, baseline=""):
     clock = now()
-    db = core.db.connection
     blocked = _blocked(db)
     pending = defaultdict(list)
     for row in db.execute("SELECT * FROM watch18_subscriptions WHERE enabled=1"):
@@ -293,5 +294,5 @@ def observe(core, codes):
     wanted = {codes} if isinstance(codes, str) else set(codes)
     if not wanted:
         return []
-    with core.db.connection:
-        return _observe(core, wanted)
+    with core.db.writing() as db:
+        return _observe(db, core, wanted)

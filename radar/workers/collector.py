@@ -99,8 +99,7 @@ def member(db, cfg, code):
 
 
 def prepare(c, cfg, day, t):
-    db = c.db.connection
-    if schedule31.settings(db)["enabled"]:
+    if c.db.read(schedule31.settings)["enabled"]:
         raise ValueError("收盘自动更新已启用")
     codes = pool(c, cfg)
     if len(codes) > LIMIT:
@@ -109,7 +108,7 @@ def prepare(c, cfg, day, t):
     if str(t.date()) == day and t.hour >= 15:
         pool32.capture(c, t)
     kinds = list(KINDS) if cfg["minutes"] else list(refresh30._ORDER)
-    with db:
+    with c.db.writing() as db:
         db.executemany(
             "INSERT OR IGNORE INTO collect41(target,code,kind,seq) VALUES(?,?,?,?)",
             ((day, code, kind, i) for code in codes for i, kind in enumerate(kinds)),
@@ -143,13 +142,14 @@ def save(c, code, kind, rows, day):
             if p.get("code") == code and p.get("rows") and all(r["time"][:10] <= day for r in p["rows"])
         ]
         count = archive25.record_minutes(c, valid)
-        stamps = [
-            stamp
-            for (stamp,) in c.db.connection.execute(
-                "SELECT stamp FROM minute25 WHERE code=? AND day=?", (code, day)
-            )
-            if stamp[:10] == day
-        ]
+        with c.db.reading() as db:
+            stamps = [
+                stamp
+                for (stamp,) in db.execute(
+                    "SELECT stamp FROM minute25 WHERE code=? AND day=?", (code, day)
+                )
+                if stamp[:10] == day
+            ]
         missing, auction = metric18.coverage(stamps)
         note = f"归档 {count} 条，目标日 {len(stamps)} 分钟"
         if auction:
@@ -163,15 +163,15 @@ def save(c, code, kind, rows, day):
 
 def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calendar=None):
     code, kind, tries = item
-    db = c.db.connection
+    store = c.db
 
     def same():
         return (
             (calendar is None or calendar.current())
             and current(c.home) == cfg
             and target(cfg, clock()) == day
-            and member(db, cfg, code)
-            and not schedule31.settings(db)["enabled"]
+            and store.read(member, cfg, code)
+            and not store.read(schedule31.settings)["enabled"]
         )
 
     if not same():
@@ -190,7 +190,7 @@ def work(c, cfg, day, item, *, reader=read, writer=save, clock=timing.now, calen
     stamp = clock()
     retry = cfg["retry"] and state in ("missing", "failed") and tries < 2
     due = sentinel34.stamp(stamp + timedelta(minutes=(15, 45)[tries])) if retry else ""
-    with db:
+    with store.writing() as db:
         db.execute(
             """UPDATE collect41 SET state=?,tries=tries+1,stamp=?,due=?,note=?
             WHERE target=? AND code=? AND kind=?""",
@@ -237,7 +237,7 @@ def serve(home):
                             scope = prepare(c, cfg, day, t)
                             serial = (day, cfg)
                             last_refresh = time.monotonic()
-                        item = next_item(c.db.connection, day, cfg, scope, t)
+                        item = c.db.read(next_item, day, cfg, scope, t)
                         if item:
                             book.update(status="积累中 · " + KINDS[item[1]], beat=sentinel34.stamp(t))
                             ch.write(home / HEART, book)
@@ -265,11 +265,10 @@ def serve(home):
 
 def snapshot(c, x):
     t = timing.now()
-    db = c.db.connection
     live = c.mode == "live"
     cfg = {**DEFAULT, **(ch.read(c.home / CONFIG, strict=True) if live else {})}
     dates = [
-        r[0] for r in db.execute("SELECT DISTINCT target FROM collect41 ORDER BY target DESC LIMIT 90")
+        r[0] for r in c.db.rows("SELECT DISTINCT target FROM collect41 ORDER BY target DESC LIMIT 90")
     ]
     last = center17.latest(t)
     day = x.get("day") or (dates[0] if dates else last)
@@ -277,13 +276,14 @@ def snapshot(c, x):
         raise ValueError("请选择已有积累日期")
     if last not in dates:
         dates.insert(0, last)
-    items = [
-        dict(r)
-        for r in db.execute(
-            "SELECT * FROM collect41 WHERE target=? ORDER BY CASE state WHEN 'failed' THEN 0 WHEN 'missing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,seq,code",
-            (day,),
-        )
-    ]
+    with c.db.reading() as db:
+        items = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM collect41 WHERE target=? ORDER BY CASE state WHEN 'failed' THEN 0 WHEN 'missing' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END,seq,code",
+                (day,),
+            )
+        ]
     active = running(c.home) if live else False
     book = ch.read(c.home / HEART) if live else {}
     enabled = cfg["enabled"]
@@ -302,7 +302,7 @@ def snapshot(c, x):
         verified=trading.verified(t.date()),
         workerAllowed=trading.worker_allowed(t.date()),
         manualNotice=trading.describe(t.date())["notice"] if live and trading.manual(t.date()) else "",
-        other=schedule31.settings(db)["enabled"],
+        other=c.db.read(schedule31.settings)["enabled"],
         running=active,
         beat=book.get("beat", ""),
         kinds=KINDS,
@@ -378,7 +378,6 @@ class Desk:
             raise ValueError("请先切换至联网行情")
         path = c.home / CONFIG
         cfg = ch.read(path)
-        db = c.db.connection
         if op == "pauseCollector41":
             ch.write(path, DEFAULT | {k: cfg[k] for k in DEFAULT if k in cfg and k != "enabled"})
             self.active = False
@@ -387,7 +386,7 @@ class Desk:
             if prefs["enabled"]:
                 if x.get("consent") is not True:
                     raise ValueError("请确认允许独立进程联网并在退出后继续")
-                if schedule31.settings(db)["enabled"]:
+                if c.db.read(schedule31.settings)["enabled"]:
                     raise ValueError("请先关闭「自动更新」中的收盘后更新，避免重复请求")
                 if len(pool(c, prefs)) > LIMIT:
                     raise ValueError("请选择较小的自选或持仓范围")
@@ -401,7 +400,7 @@ class Desk:
             if not trading.worker_allowed(t.date()):
                 raise ValueError("请先核验今年的交易日历")
             ch.write(path, dict(cfg, manual=day, requested=str(t.date()), serial=secrets.token_hex(8)))
-            with db:
+            with c.db.writing() as db:
                 db.execute(
                     "UPDATE collect41 SET state='pending',tries=0,due='' WHERE target=? AND state IN ('failed','missing')",
                     (day,),

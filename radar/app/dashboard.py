@@ -136,9 +136,9 @@ def state(core, record, *, prepare, clock):
         )
     if record and not progress and not core.scan_busy:
         if core.mode == "live" and t.hour >= 15 and latest == str(t.date()):
-            with core.db.connection:
+            with core.db.writing() as db:
                 forward_records.freeze(
-                    core.db.connection,
+                    db,
                     latest,
                     "daily",
                     picks,
@@ -196,7 +196,7 @@ def state(core, record, *, prepare, clock):
         **data,
         scoreStatus=progress,
         config=cfg,
-        preferences35=cockpit35.preferences(core.db.connection),
+        preferences35=core.db.read(cockpit35.preferences),
         watchLines51=mini,
         mode=core.mode,
         quotes=[dict(q, quality=labels[c]) for c, q in core.q.items()],

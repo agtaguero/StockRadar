@@ -71,11 +71,10 @@ def _observation(db, previous):
 def summary(core, t=None):
     t = t or timing.now()
     home = core.home
-    db = core.db.connection
     live = core.mode == "live"
     state = monitor_state.read(home, live, t)
     cfg, book, active = state.cfg, state.book, state.running
-    targets = worker.resolve(db, cfg)
+    targets = core.db.read(worker.resolve, cfg)
     quotes = []
     for c in targets[: worker.LIMIT]:
         q = max(
@@ -106,7 +105,7 @@ def summary(core, t=None):
                 gap=gap,
             )
         )
-    logs = [dict(r) for r in db.execute("SELECT * FROM focuslog34 ORDER BY id DESC LIMIT 100")]
+    logs = [dict(r) for r in core.db.rows("SELECT * FROM focuslog34 ORDER BY id DESC LIMIT 100")]
     return dict(
         demo=not live,
         phase=timing.phase(t),
@@ -125,7 +124,7 @@ def summary(core, t=None):
         next=book.get("next", ""),
         channel=state.channel,
         logs=logs,
-        receipts=delivery43.summary(db),
+        receipts=core.db.read(delivery43.summary),
         protected=sql41.active(),
     )
 
@@ -143,11 +142,11 @@ class Desk:
         c = self.b.core
         if c.mode != "live":
             return
-        self.logid = c.db.connection.execute("SELECT COALESCE(MAX(id),0) FROM focuslog34").fetchone()[0]
+        self.logid = c.db.one("SELECT COALESCE(MAX(id),0) FROM focuslog34")[0]
         path = c.home / worker.CONFIG
         cfg = ch.read(path)
         if cfg.get("enabled"):
-            cfg.update(_observation(c.db.connection, cfg))
+            cfg.update(c.db.read(_observation, cfg))
             cfg.update(attached=os.getpid(), suspended=False, east=sources17.enabled())
             ch.write(path, cfg)
             self.active = True
@@ -163,7 +162,7 @@ class Desk:
             cfg.update(attached=0, suspended=switch)
             ch.write(path, cfg)
             if switch or not cfg.get("background"):
-                delivery43.cancel(self.b.core.db.connection)
+                self.b.core.db.run(delivery43.cancel)
 
     def ensure(self):
         if not self.active or time.monotonic() < self.next_attempt:
@@ -195,12 +194,11 @@ class Desk:
         if rows:
             b.check_risk()
             alarms.extend(watch18.observe(c, [q["code"] for q in rows]))
-        for a in c.db.connection.execute(
-            "SELECT * FROM focuslog34 WHERE id>? ORDER BY id", (self.logid,)
-        ):
-            self.logid = a["id"]
-            if a["kind"] != "推送":
-                alarms.append(dict(message=a["message"]))
+        with c.db.reading() as db:
+            for a in db.execute("SELECT * FROM focuslog34 WHERE id>? ORDER BY id", (self.logid,)):
+                self.logid = a["id"]
+                if a["kind"] != "推送":
+                    alarms.append(dict(message=a["message"]))
         if alarms:
             b.notify(alarms)
         if rows or alarms:
@@ -230,10 +228,10 @@ class Desk:
         if op == "channel34":
             if JOB in b.jobs:
                 raise ValueError("请等待渠道测试结束")
-            alert = c.db.connection.execute("SELECT COALESCE(MAX(id),0) FROM alerts").fetchone()[0]
+            alert = c.db.one("SELECT COALESCE(MAX(id),0) FROM alerts")[0]
             ch.set_channel(c.home, x, alert)
             if x.get("type") == "phone":
-                delivery43.cancel(c.db.connection)
+                c.db.run(delivery43.cancel)
             return summary(c)
         if op == JOB:
             if x.get("confirm") is not True:
@@ -248,19 +246,19 @@ class Desk:
             cfg.update(enabled=False, attached=0, background=False)
             ch.write(path, cfg)
             self.active = False
-            delivery43.cancel(c.db.connection)
+            c.db.run(delivery43.cancel)
         elif op == "saveFocus34":
             cfg = parse(x, x.get("enabled") is True)
             if sql41.active():
                 cfg["background"] = False
-            if cfg["enabled"] and not worker.resolve(c.db.connection, cfg):
+            if cfg["enabled"] and not c.db.read(worker.resolve, cfg):
                 raise ValueError("没有重点股票。请填写代码或选择持仓、重点关注，黑名单将排除")
             if cfg["enabled"]:
-                cfg.update(_observation(c.db.connection, ch.read(path, strict=True)))
+                cfg.update(c.db.read(_observation, ch.read(path, strict=True)))
             ch.write(path, cfg)
             self.active = cfg["enabled"]
             if not self.active:
-                delivery43.cancel(c.db.connection)
+                c.db.run(delivery43.cancel)
             if self.active:
                 self.next_attempt = 0
                 self.ensure()

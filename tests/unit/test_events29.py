@@ -7,6 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from radar.base.data_access import LibraryAccess
 from radar.market import cninfo as news29
 from radar.market import event_review as events29
 
@@ -108,7 +109,7 @@ class Storage(unittest.TestCase):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
         self.db = db
-        self.core = SimpleNamespace(db=SimpleNamespace(connection=db), mode="demo")
+        self.core = SimpleNamespace(db=LibraryAccess(db), mode="demo")
         events29.setup(db)
         self.b = SimpleNamespace(core=self.core, jobs={}, hub=Mock(), send=Mock())
         self.desk = events29.Desk(self.b)

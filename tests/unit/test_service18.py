@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from datetime import datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from radar.app import intraday_monitor as service18
 from radar.app.core import Core
@@ -64,6 +64,12 @@ class Service(unittest.TestCase):
         self.assertFalse(service18.notices(self.core, [e]))
         self.core.switch("live")
         self.core.q[c] = dict(code=c)
+        with (
+            patch("radar.market.alert_records.append", side_effect=OSError("alert failed")),
+            self.assertRaisesRegex(OSError, "alert failed"),
+        ):
+            service18.notices(self.core, [e])
+        self.assertIsNone(self.core.db.one("SELECT 1 FROM minute18_notices"))
         self.assertEqual(len(service18.notices(self.core, [e, e])), 1)
         self.assertFalse(service18.notices(self.core, [dict(e, time="2026-12-11 10:35:00")]))
         self.assertTrue(service18.notices(self.core, [dict(e, time="2026-12-11 10:36:00")]))

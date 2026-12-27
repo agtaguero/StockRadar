@@ -55,7 +55,7 @@ class Workshop:
         return dict(jobs=list(jobs))
 
     def _report(self, op, x):
-        return study22.report(self.b.core.db.connection, x.get("id"))
+        return self.b.core.db.read(study22.report, x.get("id"))
 
     def _run(self, op, x):
         b = self.b
@@ -114,7 +114,7 @@ class Workshop:
             b.services.record_error(data)
         else:
             try:
-                result["studyId22"] = study22.save(b.core.db.connection, params, data)
+                result["studyId22"] = b.core.db.run(study22.save, params, data)
             except Exception as exc:
                 result["studyError22"] = f"报告未保存 · {exc}"
                 b.services.record_error(exc)
@@ -127,7 +127,7 @@ class Workshop:
         dest = Path(path)
         if dest.resolve().is_relative_to(core.home.resolve()) or dest.suffix.lower() != ".csv":
             raise ValueError("请在应用数据目录以外选择 CSV 文件")
-        study22.export_csv(core.db.connection, x.get("id"), path)
+        core.db.read(study22.export_csv, x.get("id"), path)
         return dict(message="已导出历史信号与各期涨跌明细")
 
 

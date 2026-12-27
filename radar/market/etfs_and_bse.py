@@ -308,8 +308,8 @@ def _save(db, result):
     return message
 
 
-def _view(core, x):
-    db, simulated = core.db.connection, core.mode == "demo"
+def _view(db, mode, x):
+    simulated = mode == "demo"
     clock = datetime.fromisoformat(demo.AS_OF) if simulated else timing.now()
     tab, query = x.get("tab", "etf"), x.get("query", "")
     if tab not in ("etf", "bj", "watch") or not isinstance(query, str) or len(query) > 40:
@@ -346,9 +346,7 @@ def _view(core, x):
         if query and query not in f"{market}{code} {name} {old} {(q or {}).get('name', '')}".lower():
             continue
         if q:
-            q = dict(
-                q, quality=timing.quality(q, clock, core.mode), pct=100 * (q["price"] / q["prev"] - 1)
-            )
+            q = dict(q, quality=timing.quality(q, clock, mode), pct=100 * (q["price"] / q["prev"] - 1))
         items.append(
             dict(
                 code=code,
@@ -414,12 +412,11 @@ def request(core, op, x):
     if not isinstance(x, dict):
         raise ValueError("请检查行情参数")
     if op == "assets25":
-        return _view(core, x)
+        return core.db.read(_view, core.mode, x)
     if op not in ("assetAdd25", "assetRemove25"):
         raise ValueError("未知行情操作")
     code = symbol(x.get("code"))[2:]
-    db = core.db.connection
-    with db:
+    with core.db.writing() as db:
         if not db.execute(
             "UPDATE assets25 SET watched=? WHERE code=?", (int(op == "assetAdd25"), code)
         ).rowcount:
@@ -489,7 +486,7 @@ class Desk:
             message, error = "", str(data)
         else:
             try:
-                message = _save(b.core.db.connection, data)
+                message = b.core.db.run(_save, data)
             except Exception as exc:
                 message, error = "", f"缓存未保存 · {exc}"
         self.owner = None
