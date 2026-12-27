@@ -41,3 +41,9 @@
 [登录流程](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [模型和推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) · [配置和会话](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) · [服务限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) · [异常处理](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
 
 交付时区分公开协议核对、替身服务实测、本机真实模型实测及用户个人账户授权。无个人账户授权时，列出首次登录验收方法，不宣称已使用个人额度。公开仓库、收费应用和远程托管资格是独立问题。本版限本机应用场景，不调整项目许可证或代用户签署条款。
+## 2026-12-27 · 根据桌面与本机模型测试调整
+
+- 发现周末和收盘日的行业分类关联丢失，以最近有效报价日匹配，并标明行业与资金各自覆盖范围。
+- 在大量报价下，研究进度消息原先会重复更新状态栏。仅把独立的研究进度交给助手处理。用两个窗口尺寸核对中途切换、中文组合输入和完成后的草稿。
+- 本地小模型实测会重复请求相同资料，有时照抄格式示例。含明确股票代码的问题先开放针对个股的查询、策略和相关已授权工具。无参数的同一资料只查一次，跳过连续相同的查询，后续总结仍占原有轮数。无可核对数据时不采纳结论，校验占位文字，引用有遗漏时在报告上方列出缺失的股票代码。
+- 本地 Ollama 自主研究也传入当轮的结构化输出格式。连续多行同列的结果可以按列名和逐行数据传递，保留每个单元格和完整本地证据。弱模型和低性能设备仍可能超时、输出无效或误读资料。上述均为既定范围内的实现决定。

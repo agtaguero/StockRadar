@@ -11,6 +11,16 @@
 - 在本机离线回放五个交易日，核对 50 次推理请求及回报、2 笔虚拟成交、资金账和周报。另查获准的投研、问答、自然语言策略、历史操盘和模型对照路径。此处数字属于固定测试场景。
 - 相关用例见 [登录与流式协议](https://github.com/agtaguero/StockRadar/blob/main/tests/test_subscription662.py)、[工具数据口径](https://github.com/agtaguero/StockRadar/blob/main/tests/test_tools662.py)、[研究任务](https://github.com/agtaguero/StockRadar/blob/main/tests/test_agent662.py)、[既有业务入口](https://github.com/agtaguero/StockRadar/blob/main/tests/test_pipeline662.py)、[桌面登录](https://github.com/agtaguero/StockRadar/blob/main/tests/desktop_plan662.py)和[助手](https://github.com/agtaguero/StockRadar/blob/main/tests/desktop_agent662.py)。
 
+## 公开行情与桌面响应
+
+2026-12-27 在北京时间周日用空白临时库读公开数据。最近收盘日为 12 月 25 日。这组验证未连接模型或私人资料，也未写入日常资料库。
+
+- 沪深交易所名录有 5,224 只股票，另取 4 个指数。5,216 只股票有可用报价，5,027 只通过当前筛选范围检查。含网络等待的第二次全流程约 52 秒，数据就绪后一次本地筛选约 23 毫秒。网络与电脑不同会有差异。
+- 首次测试发现周末查询不到周五对应的行业。按最近有效报价日关联交易所名录后重测，5,027 只样本均匹配到行业，按金融业筛选有返回。新库没有完整资金明细，行业结果列出资金日与覆盖数，不把缺失当成零流入。
+- 单只样本核对报价、320 条日线、指标、风险、财务、公告及资讯统计、主力与大单流向和 60 日模拟。只能说明当次能取到的字段，不代表每只股票都有完整历史。
+- Linux 离屏桌面，1,024 × 720，工作台有 5,948 条合成行情。演练期间经实际工作线程额外推送 64 个阶段提示，再计入正常进度共收到 78 条独立进度消息。改动前触发 78 次无关的状态栏写入，改动后为 0 次。相同测试中，研究页与问答页处理进度至强制布局的中位耗时由 15.4 和 13 毫秒降至 1.2 和 0.1 毫秒。1,440 × 960 复测分别为 0.8 和 0.1 毫秒。测量不包括屏幕合成和模型等待。
+- [中文输入测试](https://github.com/agtaguero/StockRadar/blob/main/tests/assistant_performance662.py)对组合输入、回车、选区和焦点做事件回放，检查研究完成后问答草稿仍在。此测试不替代具体系统、输入法和显卡的实机体验。验收以交互正确和不写入无关区域为准，耗时作观察记录。
+
 ## 个人账号首次核对
 
 上述离线验证没有使用个人订阅或真实交易账户，不能证明特定账号能获得套餐权限，也不反映模型在真实行情下的收益。首次使用按以下步骤检查。
