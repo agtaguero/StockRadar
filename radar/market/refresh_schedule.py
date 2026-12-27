@@ -1,4 +1,4 @@
-"""Opt-in post-close scheduling and local reminders for refresh30 batches."""
+"""Opt-in post-close scheduling and local reminders for watchlist refreshes."""
 
 from datetime import datetime, timedelta
 
@@ -15,7 +15,7 @@ DELAY = timedelta(minutes=30)
 
 def setup(db):
     # One durable claim per session. Item details and the retry chain stay in
-    # refresh30, even after a reminder is dismissed or a retry replaces it.
+    # refresh30_runs, even after a reminder is dismissed or a retry replaces it.
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS schedule31(
             day TEXT PRIMARY KEY,

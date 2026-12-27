@@ -1,4 +1,4 @@
-"""SQLite outbox owned by the local monitor. Credentials and target identifiers stay in channels34."""
+"""SQLite outbox owned by the local monitor. Credentials and target identifiers stay in base.channels."""
 
 from datetime import datetime, timedelta
 

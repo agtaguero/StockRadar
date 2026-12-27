@@ -38,7 +38,7 @@ def _time(mode, as_of=None):
         raise ValueError("无效的行情库")
     if as_of is None:
         as_of = demo.AS_OF if mode == "demo" else timing.now()
-    if isinstance(as_of, tuple):  # 与 history30._clock 共用同一截止时刻
+    if isinstance(as_of, tuple):  # 与 disclosures._clock 共用同一截止时刻
         as_of = as_of[0]
     if isinstance(as_of, str):
         as_of = datetime.fromisoformat(as_of)

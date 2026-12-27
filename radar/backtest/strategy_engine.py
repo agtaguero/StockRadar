@@ -73,7 +73,7 @@ def validate_grid(strategy, grid):
 
 
 def _snapshot(path, p, days, info, check, progress):
-    # 用库中全部可用前史预热递推指标，沿用 signals16 的 40 万条读取上限。
+    # 用库中全部可用前史预热递推指标，沿用 strategy.signals 的 40 万条读取上限。
     first = date.fromisoformat(p["first"])
     day = date.fromisoformat(days[0])
     before = []

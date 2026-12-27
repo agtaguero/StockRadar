@@ -147,7 +147,7 @@ def compute(path, p, cancel, progress):
     with closing(database.connect(url, uri=True, timeout=8)) as db:
         db.row_factory = database.Row
         if p["source"] == "journal":
-            # 档案覆盖率和信号使用同一读快照。历史重算仍让 signals16 在评分前释放快照。
+            # 档案覆盖率和信号使用同一读快照。历史重算仍让 strategy.signals 在评分前释放快照。
             db.execute("BEGIN")
             archive = {
                 day

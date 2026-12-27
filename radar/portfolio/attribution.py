@@ -76,7 +76,7 @@ def manual(db, mode):
 
 
 def paper(db, mode, account):
-    """还原整个账户再筛选。与 paper16._execute 一致，同日先卖后买。"""
+    """还原整个账户再筛选。与 daily_account._execute 一致，同日先卖后买。"""
     trades = db.execute(
         """SELECT o.code,o.name,o.target AS day,o.side,o.qty,o.strategy,t.*,n.data
            FROM paper16_orders o JOIN paper16_trades t ON t.id=o.id

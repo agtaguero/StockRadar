@@ -1,6 +1,6 @@
 """OS differences for the desktop and its independent workers. No Qt dependency."""
 
-# Load win45 only inside Windows branches. It requires msvcrt and winreg.
+# Load base.windows only inside Windows branches. It requires msvcrt and winreg.
 import os
 import shutil
 import stat

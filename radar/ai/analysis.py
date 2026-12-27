@@ -48,7 +48,7 @@ def series(rows, period="D"):
 
 
 def macd(bars):
-    """Same 12/26/9 EMA initialization as the crossover in indicators26."""
+    """Same 12/26/9 EMA initialization as the crossover in strategy.indicators."""
     if len(bars) < 35:
         return {}
     fast = slow = bars[0]["close"]

@@ -129,7 +129,7 @@ def _read_bars(db, code):
 
 
 def migrate(db):
-    """Run only once per live database and only after bars32 has installed its revision triggers."""
+    """Run only once per live database and only after bar_versions has installed its revision triggers."""
     db.execute("CREATE TABLE IF NOT EXISTS volume50(key TEXT PRIMARY KEY,data TEXT NOT NULL)")
     if db.execute("SELECT 1 FROM volume50 WHERE key='summary'").fetchone():
         return

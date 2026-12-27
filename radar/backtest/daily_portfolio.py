@@ -1,4 +1,4 @@
-"""逐交易日回放收盘信号。组合按分记账，所有撮合均委托给 execution16。"""
+"""逐交易日回放收盘信号。组合按分记账，所有撮合均委托给 market.execution。"""
 
 from collections import Counter
 from dataclasses import dataclass

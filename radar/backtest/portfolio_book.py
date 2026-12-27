@@ -1,7 +1,7 @@
 """Single-portfolio daily replay. Research, cloud and forward accounts share this ledger.
 
 Signals can only queue an instruction for the next opening. All amounts inside
-the book are integer fen. Commission and slippage go through execution16.match.
+the book are integer fen. Commission and slippage go through market.execution.match.
 """
 
 import copy
