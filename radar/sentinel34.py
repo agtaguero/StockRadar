@@ -22,6 +22,7 @@ from . import (
 )
 from . import channels34 as ch
 from . import sql41 as sqlite3
+from .quote_fields import SECTORS
 
 CONFIG = ".focus34.json"
 HEART = ".heartbeat34.json"
@@ -207,8 +208,6 @@ def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
         from . import initials50
-        from .core import SECTORS
-
         for q in rows:
             cached = db.execute("SELECT data FROM quotes WHERE code=?", (q["code"],)).fetchone()
             last = json.loads(cached[0]) if cached else {}

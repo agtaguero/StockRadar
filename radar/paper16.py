@@ -5,7 +5,7 @@ import unicodedata
 from datetime import date, datetime, time
 from decimal import Decimal
 
-from . import execution16, mood, trading
+from . import execution16, mood, timing, trading
 
 _MONEY = ("price", "open", "amount", "commission", "stamp", "transfer", "fees", "slippage", "cashFlow")
 _EMPTY = dict(cash=0, market=0, realized=0, fees=0, slippage=0, positions={})
@@ -86,14 +86,12 @@ def _next(day):
 
 def _timestamp(today):
     # today 是测试时钟，仅由 Python 调用方提供，绝不从界面参数读取。
-    from .core import CST, now
-
     if today is None:
-        return now()
+        return timing.now()
     if isinstance(today, str):
         today = date.fromisoformat(today) if len(today) == 10 else datetime.fromisoformat(today)
     if isinstance(today, datetime):
-        return today.astimezone(CST).replace(tzinfo=None) if today.tzinfo else today
+        return today.astimezone(timing.CST).replace(tzinfo=None) if today.tzinfo else today
     return datetime.combine(today, time(15))
 
 

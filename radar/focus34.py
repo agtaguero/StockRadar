@@ -7,8 +7,8 @@ import time
 from . import channels34 as ch
 from . import delivery43, gaps43, quality44, sources17, sql41, store, timing, trading, watch18
 from . import sentinel34 as worker
-from .core import STOCK
 from .sentinel34 import setup as setup
+from .symbols import STOCK
 
 JOB = "tryChannel34"
 OPERATIONS = {

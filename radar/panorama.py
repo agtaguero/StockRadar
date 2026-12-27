@@ -6,8 +6,9 @@ from pathlib import Path
 
 from . import feeds, mood, sectors, trading
 from . import sql41 as sqlite3
-from .core import SECTORS, STOCK, now
-from .timing import PREVIOUS, STALE, UNDATED, phase, quality
+from .quote_fields import SECTORS
+from .symbols import STOCK
+from .timing import PREVIOUS, STALE, UNDATED, now, phase, quality
 
 
 def select_sample(quotes, mode, clock):

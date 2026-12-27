@@ -11,8 +11,10 @@ from unicodedata import normalize
 
 from . import demo, feeds
 from . import sql41 as sqlite3
-from .core import STOCK, now, tick_bar
 from .quality import close_day, valid_bar
+from .quote_fields import tick_bar
+from .symbols import STOCK
+from .timing import now
 from .trading import is_session, previous_session
 
 _INTERVAL = 0.5

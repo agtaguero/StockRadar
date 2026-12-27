@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import date
 
 from . import joint30, lab16, signals16, sql41, timing, trading
-from .services import BLOCKING
+from .job_policy import BLOCKING
 from .statements28 import STOCK
 
 JOB = "replay32"

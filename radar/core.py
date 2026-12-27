@@ -2,7 +2,6 @@
 
 import csv
 import json
-import math
 from copy import copy
 from datetime import datetime
 from pathlib import Path
@@ -10,53 +9,13 @@ from tempfile import NamedTemporaryFile
 
 from . import archive, demo, factors15, initials50, journal15, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
+from .preferences import DEFAULTS, POOLS, numeric
+from .quote_fields import SECTORS, tick_bar
 from .store import Store, advances
-from .symbols import STOCK
+from .symbols import INDICES, STOCK
 from .timing import CST as CST
 from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
 from .timing import now as now
-
-INDICES = ("sh000001", "sz399001", "sz399006", "sh000300")
-DEFAULTS = dict(
-    minScore=75,
-    growth=False,
-    tech=False,
-    interval=30,
-    desktop=True,
-    sound=False,
-    tray=False,
-    auto=True,
-    autoSweep=False,
-    auctionAuto=False,
-    dailyBackup=True,
-)
-POOLS = ("自选", "重点关注", "等待回调", "等待突破", "黑名单")
-
-
-# A small, local classification for the startup universe. No price data here.
-SECTORS = {
-    code: sector
-    for sector, items in {
-        "食品饮料": "600519 000858",
-        "银行": "600036 000001",
-        "医药生物": "600276 603259",
-        "非银金融": "601318 600030",
-        "通信设备": "300308 000063",
-        "电子元件": "002463 002475",
-        "汽车整车": "002594",
-        "有色金属": "601899 600547",
-        "电力设备": "300750 600580",
-        "公用事业": "600900",
-    }.items()
-    for code in items.split()
-}
-
-
-def numeric(value, high=1e9):
-    x = float(value)
-    if not math.isfinite(x) or x <= 0 or x > high:
-        raise ValueError("数值超出范围")
-    return x
 
 
 def read_csv(path):
@@ -97,14 +56,6 @@ def read_csv(path):
     if not rows or any(len(r[2]) < 2 for r in rows.values()):
         raise ValueError("每只股票至少需要 2 个不同日期的日线数据")
     return rows
-
-
-def tick_bar(q):
-    return dict(
-        date=q["time"][:10],
-        close=q["price"],
-        **{k: q.get(k, 0) for k in ("open", "high", "low", "volume", "amount")},
-    )
 
 
 def _labels(quotes, clock, mode):

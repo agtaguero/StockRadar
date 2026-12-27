@@ -49,7 +49,7 @@ from . import (
     updates63,
     work50,
 )
-from .services import BLOCKING
+from .job_policy import BLOCKING
 
 DESKS = (
     agent662,

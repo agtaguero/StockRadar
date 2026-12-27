@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from . import timing, trading
-from .core import STOCK
+from .symbols import STOCK
 
 
 def setup(db):

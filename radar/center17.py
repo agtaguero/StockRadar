@@ -6,7 +6,8 @@ from datetime import date
 
 from . import feeds, maintenance, quality, timing, trading, volume50
 from . import sql41 as sqlite3
-from .core import STOCK, tick_bar
+from .quote_fields import tick_bar
+from .symbols import STOCK
 
 
 def setup(db):

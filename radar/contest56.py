@@ -19,6 +19,7 @@ from . import (
 )
 from . import experiment55 as lab
 from . import strategy54 as strategy
+from .job_policy import BLOCKING
 
 PREVIEW = "contestPreview56"
 JOB = "contestRun56"
@@ -529,8 +530,6 @@ class Desk:
             self.discard()
             self.issue = ""
             return self.home()
-        from .services import BLOCKING
-
         if self.active or set(b.jobs) & BLOCKING or b.services.scanner_active():
             raise ValueError("当前有计算或维护任务，请稍后再试")
         if op == "preview56":

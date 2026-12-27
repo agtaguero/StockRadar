@@ -1,7 +1,7 @@
 """UI gateway for local, independent training and account review."""
 
 from . import behavior59, day59, drill59
-from .services import BLOCKING
+from .job_policy import BLOCKING
 
 JOBS = {"preparing59", "habits59"}
 OPERATIONS = {

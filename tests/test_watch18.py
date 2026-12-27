@@ -25,7 +25,7 @@ class Watch(unittest.TestCase):
         self.addCleanup(lambda: self.c.db.close())
         watch18.setup(self.c.db.connection)
         self.c.db.save_bars(CODE, demo.history(CODE)[:-1])
-        fake = patch("radar.core.now")
+        fake = patch("radar.watch18.now")
         self.clock = fake.start()
         self.addCleanup(fake.stop)
         self.tick(0, volume=Q["volume"] // 2)

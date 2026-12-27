@@ -5,7 +5,8 @@ import threading
 from datetime import datetime, timedelta
 
 from . import adjust17, calendar17, center17, errorlog, quality, sources17, timing, trading
-from .core import STOCK
+from .job_policy import BLOCKING
+from .symbols import STOCK
 
 # Not an operation. Only the poll below may start this quiet lookup.
 AUTO_CALENDAR = "calendarAuto"
@@ -103,8 +104,6 @@ class Hub:
         return dict(jobs=list(b.jobs))
 
     def request(self, op, x):
-        from .services import BLOCKING
-
         b = self.b
         core = b.core
         home, mode = core.home, core.mode

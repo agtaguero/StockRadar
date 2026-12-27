@@ -3,7 +3,7 @@
 import json
 
 from . import formula26, plan19, timing, watch18
-from .core import STOCK
+from .symbols import STOCK
 
 OPERATIONS = {"alerts26", "addAlert26", "toggleAlert26", "removeAlert26"}
 SIDES = {"buy": "买入条件", "sell": "卖出条件"}

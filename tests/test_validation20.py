@@ -240,11 +240,11 @@ class Validation(unittest.TestCase):
         closed = datetime(2025, 8, 20, 15, 0, 0)
         with patch("radar.lab16.now", return_value=before), self.assertRaises(ValueError):
             self.params(**values)
-        with patch("radar.lab16.now", return_value=closed), patch("radar.core.now", return_value=closed):
+        with patch("radar.lab16.now", return_value=closed), patch("radar.timing.now", return_value=closed):
             p = self.params(**values)
             self.assertEqual(self.compute(p)["folds"][-1]["test"]["end"], DAYS[-1])
         with (
-            patch("radar.core.now", return_value=before),
+            patch("radar.timing.now", return_value=before),
             self.assertRaisesRegex(ValueError, "尚未收盘"),
         ):
             self.compute(p)

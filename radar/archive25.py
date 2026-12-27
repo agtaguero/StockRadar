@@ -6,7 +6,8 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from . import adjust17, center17, demo, feeds, metric18, minute18, quality, sources17, timing, trading
-from .core import STOCK
+from .quote_fields import tick_bar
+from .symbols import STOCK
 
 STATES = ("停牌", "复牌", "退市", "上市")
 
@@ -288,8 +289,6 @@ def verified_history(code, missing, q, clock, token=None):
     ]
     clean = {r["date"]: r for r in timing.finalize_series(usable, q, clock) if r["finalized"]}
     if timing.confirmed(q, clock, today=False) and q.get("code") == code and q["time"][:10] in wanted:
-        from .core import tick_bar
-
         bar = tick_bar(q)
         if quality.valid_bar(bar, code):
             clean[bar["date"]] = dict(bar, finalized=True, source=q.get("source") or "收盘报价")

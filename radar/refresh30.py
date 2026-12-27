@@ -18,7 +18,8 @@ from . import (
     timing,
 )
 from . import sql41 as sqlite3
-from .core import tick_bar
+from .job_policy import BLOCKING
+from .quote_fields import tick_bar
 
 JOB = "refresh30"
 JOBS = {JOB}
@@ -531,8 +532,6 @@ class Desk:
         return self._start(scope, retry, timing.now())
 
     def _start(self, scope, retry, clock, *, automatic=False, allow_retry=False, repair=None):
-        from .services import BLOCKING
-
         b = self.b
         core = b.core
         db = core.db.connection

@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from . import demo, factors15, mood, multi15, sources17, timing, trading
 from .store import _dump, _time
+from .timing import now
 
 _MATCH = "条件满足"
 _RISK = "风险升高"
@@ -227,8 +228,6 @@ def _advance(db, row, q, signal, final, live):
 
 
 def _observe(core, wanted, baseline=""):
-    from .core import now
-
     clock = now()
     db = core.db.connection
     blocked = _blocked(db)

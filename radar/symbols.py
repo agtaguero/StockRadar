@@ -2,6 +2,8 @@
 
 import re
 
+INDICES = ("sh000001", "sz399001", "sz399006", "sh000300")
+
 # Keep previously accepted 689 instruments readable in historical portfolios.
 STOCK = re.compile(r"(?:00[0123]|30[012]|60[0135]|68[89])[0-9]{3}")
 

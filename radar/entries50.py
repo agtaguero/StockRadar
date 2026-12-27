@@ -9,7 +9,7 @@ import time
 from collections import Counter
 
 from . import cockpit35, timing
-from .core import POOLS
+from .preferences import POOLS
 from .symbols import STOCK
 
 COLUMNS = {

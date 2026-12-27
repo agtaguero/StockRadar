@@ -4,7 +4,7 @@ import time
 from datetime import datetime
 
 from . import archive25, center17, minute18, timing, watch18
-from .core import STOCK
+from .symbols import STOCK
 
 JOB = "minutes18"
 OPERATIONS = {"minute18", "settingsMinute18", "refreshMinute18", "stopMinute18", "watch18"}

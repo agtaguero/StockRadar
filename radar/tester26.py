@@ -6,8 +6,8 @@ from copy import deepcopy
 from datetime import date
 
 from . import execution16, formula26, lab16, rules21, signals16, sim26, trading
-from .core import now
-from .services import BLOCKING
+from .job_policy import BLOCKING
+from .timing import now
 
 JOB = "tester26"
 JOBS = {JOB}

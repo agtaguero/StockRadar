@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from . import archive25, center17, demo, finance28, funds28, quality, statements28, timing, trading
-from .core import tick_bar
+from .quote_fields import tick_bar
 from .store import _time
 
 KINDS = dict(quote="实时报价", bars="收盘日线", stock="个股资金", value="估值", report="财报")

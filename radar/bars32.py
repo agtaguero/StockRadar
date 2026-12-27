@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from . import demo, timing
+from .symbols import INDICES
 
 OPERATIONS = {"bars32"}
 _PAGE = 20
@@ -276,7 +277,6 @@ def bounds(core):
 
 
 def request(core, op, x):
-    from .core import INDICES
     from .statements28 import STOCK, _day
 
     if op != "bars32" or not isinstance(x, dict):

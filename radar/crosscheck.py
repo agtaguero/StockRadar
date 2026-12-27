@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import feeds, opening461, timing
-from .core import now
+from .timing import now
 
 _MAX_SKEW = 15
 

@@ -7,9 +7,9 @@ from datetime import date
 from itertools import islice
 
 from . import execution16, formula26, lab16, rules21, signals16, sim30, trading
-from .core import now
-from .services import BLOCKING
+from .job_policy import BLOCKING
 from .statements28 import STOCK
+from .timing import now
 
 JOB = "joint30"
 JOBS = {JOB}

@@ -13,7 +13,9 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from . import cockpit35, core, sql41, strategy54, timing, vault41
+from . import cockpit35, sql41, strategy54, timing, vault41
+from .preferences import POOLS, numeric
+from .symbols import STOCK
 
 MAGIC = b"SR60SYNC\x01"
 SUFFIX = ".srsync"
@@ -150,10 +152,10 @@ def validate(payload):
                 spec = strategy54.validate(value)
                 _require(value == spec and strategy54.digest(spec) == code)
                 continue
-            _require(core.STOCK.fullmatch(code))
+            _require(STOCK.fullmatch(code))
             if k == "watch":
                 _require(set(value) == ({"group", "note"} if payload["notes"] else {"group"}))
-                _require(value["group"] in core.POOLS)
+                _require(value["group"] in POOLS)
                 note = value.get("note", "")
                 _require(
                     isinstance(note, str)
@@ -167,7 +169,7 @@ def validate(payload):
                     and 0 < value["qty"] <= 1_000_000_000
                 )
                 _require(type(value["cost"]) in (int, float))
-                core.numeric(value["cost"])
+                numeric(value["cost"])
     if not total:
         raise ValueError("这些分类还没有可导出的资料")
     return payload

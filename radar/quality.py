@@ -10,7 +10,9 @@ from pathlib import Path
 
 from . import demo, feeds, trading
 from . import sql41 as sqlite3
-from .core import STOCK, now, tick_bar
+from .quote_fields import tick_bar
+from .symbols import STOCK
+from .timing import now
 
 _INTERVAL = 0.5
 _BATCH = 8

@@ -9,7 +9,7 @@ from urllib.parse import urlencode, urlsplit
 
 from . import account37, broker37, channels34, news29, timing
 from . import sql41 as sqlite3
-from .core import STOCK
+from .symbols import STOCK
 
 JOB = "notices38"
 JOBS = {JOB}

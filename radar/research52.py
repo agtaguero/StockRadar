@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from . import factors53, learning57, log54, point52, research50, strategy54
-from .services import BLOCKING
+from .job_policy import BLOCKING
 
 JOB = "research52"
 JOBS = {JOB}

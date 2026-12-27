@@ -6,6 +6,7 @@ import secrets
 import threading
 
 from . import blind55, execution16, log54, model29, modelprofile50, point52, strategy54, timing, trial55
+from .job_policy import BLOCKING
 
 PREVIEW = "historyPreview55"
 JOB = "historyRun55"
@@ -276,8 +277,6 @@ class Desk:
         self.paused.clear()
 
     def busy(self):
-        from .services import BLOCKING
-
         if self.active or (set(self.b.jobs) & BLOCKING) or self.b.services.scanner_active():
             raise ValueError("已有计算或维护任务，请稍后再试")
 

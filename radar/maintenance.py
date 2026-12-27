@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 
 from . import host45
 from . import sql41 as sqlite3
-from .core import CST
+from .timing import CST
 
 _ENTRY_MARK = b"X-StockRadar-Managed="
 _MODE_IDS = {"demo": 0x53524444, "live": 0x5352444C}

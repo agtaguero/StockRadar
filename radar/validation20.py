@@ -11,7 +11,7 @@ from statistics import mean
 
 from . import lab16, portfolio16, signals16
 from . import sql41 as sqlite3
-from .core import now
+from .timing import now
 
 _MIN_DAYS = 20
 _MIN_TRADES = 5

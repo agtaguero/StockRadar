@@ -5,38 +5,13 @@ import threading
 from datetime import date, timedelta
 
 from . import archive, errorlog, health25, maintenance, panorama, quality, sectors, trading, work50
-from .core import INDICES, now
+from .job_policy import BLOCKING
 from .service16 import Service
+from .symbols import INDICES
+from .timing import now
 from .workbench15 import Workbench
 
 EXTRA_JOBS = {"panorama", "flows", "crosscheck", "quality", "backupLocal"}
-BLOCKING = {
-    "preparing59",
-    "habits59",
-    "contestPreview56",
-    "contestRun56",
-    "historyPreview55",
-    "historyRun55",
-    "research52",
-    "replay32",
-    "refresh30",
-    "joint30",
-    "tester26",
-    "screen26",
-    "maintain25",
-    "validation20",
-    "study22",
-    "history17",
-    "compact17",
-    "calendar17",
-    "rank15",
-    "refresh",
-    "scan",
-    "market",
-    "sweep",
-    "quality",
-    "panoramaWide",
-}
 OPERATIONS = EXTRA_JOBS | {"archive", "tools", "startLogin", "testNotify", "restoreBackup", "cancelTool"}
 
 

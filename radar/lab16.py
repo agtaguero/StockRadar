@@ -15,8 +15,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from . import execution16, multi15, portfolio16, signals16, trading
 from . import sql41 as sqlite3
-from .core import STOCK, now
 from .strategy import _excluded
+from .symbols import STOCK
+from .timing import now
 
 VERSION = "sr-1.6"
 _POOL_NAMES = {"local": "本地股票", "watch": "自选股票", "custom": "指定股票", "archive": "全部归档股票"}

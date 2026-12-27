@@ -16,7 +16,7 @@ from . import (
     timing,
     trading,
 )
-from .core import SECTORS
+from .quote_fields import SECTORS
 
 TRAIN, QUOTES, PLAY = "learn47", "quotes47", "demo47"
 JOBS = {TRAIN, QUOTES, PLAY}

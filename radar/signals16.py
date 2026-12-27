@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import date
 from itertools import groupby
 
-from . import factors15, history15, journal15, mood, multi15, trading
+from . import factors15, history15, journal15, mood, multi15, timing, trading
 
 _INDEX = "sh000300"
 _WINDOW = 60
@@ -29,8 +29,6 @@ def _snapshot(db):
 
 
 def _calendar(start, end):
-    from .core import now
-
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
         if first.isoformat() != start or last.isoformat() != end or first > last:
@@ -47,7 +45,7 @@ def _calendar(start, end):
             d = trading.next_session(d)
         if not days:
             raise ValueError("回测区间内没有交易日")
-        if days[-1] + " 15:00:00" > now().isoformat(" "):
+        if days[-1] + " 15:00:00" > timing.now().isoformat(" "):
             raise ValueError("回测区间包含尚未收盘或未来的交易日")
         before = []
         d = date.fromisoformat(days[0])

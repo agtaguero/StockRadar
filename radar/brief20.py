@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from math import fsum
 
 from . import factors15, mood, multi15, panorama, plan19, quality, scanner, screen15, sectors, timing
-from .core import INDICES, STOCK
+from .symbols import INDICES, STOCK
 
 _MARKET = (
     "up",

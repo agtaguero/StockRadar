@@ -5,7 +5,7 @@ from datetime import date
 from statistics import mean, median, stdev
 
 from . import demo, mood, risk19, timing, trading
-from .core import INDICES
+from .symbols import INDICES
 
 _TITLES = {
     "stock": "个股研究报告",

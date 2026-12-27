@@ -12,7 +12,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from . import trading
-from .core import STOCK
+from .symbols import STOCK
 
 MAX_ROWS = 10000
 MAX_COLS = 90

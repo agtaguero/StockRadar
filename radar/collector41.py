@@ -23,7 +23,8 @@ from . import (
 )
 from . import channels34 as ch
 from . import sql41 as sqlite3
-from .core import DEFAULTS, Core
+from .core import Core
+from .preferences import DEFAULTS
 from .store import Store, advances
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}

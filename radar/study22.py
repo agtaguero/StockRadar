@@ -13,7 +13,7 @@ from statistics import median
 
 from . import lab16, rules21, signals16, trading
 from . import sql41 as sqlite3
-from .core import now
+from .timing import now
 
 _PERIODS = (1, 3, 5, 10, 20)
 _POOLS = dict(local="本地股票", watch="我的自选", positions="手动持仓", custom="指定代码")

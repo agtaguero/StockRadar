@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import archive25, demo, history30, pool32
 from . import statements28 as fmt
+from .quote_fields import SECTORS
 
 JOBS = set()
 OPERATIONS = {"facts41", "stageFacts41", "writeFacts41", "voidFacts41", "legacyFacts41"}
@@ -115,8 +116,6 @@ def _sample(code):
     stock = next((v for v in demo._UNIVERSE if v.code == code), None)
     if not stock:
         return []
-    from .core import SECTORS
-
     common = "2024-12-31"
     types = [
         ("listed", "上市", ""),

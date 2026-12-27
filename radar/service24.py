@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from . import replay23, rules21, stress24, study22
-from .services import BLOCKING
+from .job_policy import BLOCKING
 
 JOB = "study22"
 SCREEN = "screen21"

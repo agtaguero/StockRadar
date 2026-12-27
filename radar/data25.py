@@ -4,7 +4,7 @@ import re
 from datetime import timedelta
 
 from . import adjust17, archive25, center17, feeds, health25, timing, trading
-from .services import BLOCKING
+from .job_policy import BLOCKING
 
 OPERATIONS = {"data25", "minuteHistory25", "state25", "settings25", "startData25", "stopData25"}
 JOBS = {"maintain25"}
