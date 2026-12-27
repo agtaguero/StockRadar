@@ -2,7 +2,8 @@
 
 from decimal import Decimal
 
-from . import mood
+from . import mood, rights33
+from .rights33 import ratio, reference
 
 _DELETE_DAY = "DELETE FROM peak_days42 WHERE owner=?"
 
@@ -55,7 +56,6 @@ def known(db, code, after, through, clock):
         ).fetchone()
     ):
         return {}, set()
-    from . import rights33
 
     if not db.execute(
         "SELECT 1 FROM rights33 WHERE code=? AND ex>? AND ex<=? LIMIT 1", (code, after, through)
@@ -84,7 +84,6 @@ def peak(db, key, q, prior, initial=""):
         uncertain.add(day)
     adjusted = prior
     if actions:
-        from .rights33 import reference
 
         for ex in sorted(actions):
             try:
@@ -103,7 +102,6 @@ def peak(db, key, q, prior, initial=""):
 
 def comparable(code, current, previous, action):
     """Exclude obvious unexplained gaps. Do not price a split as a one-day loss."""
-    from .rights33 import reference
 
     if not previous or not current or not current.get("volume"):
         return False
@@ -124,7 +122,6 @@ def comparable(code, current, previous, action):
 
 def peer_return(code, series, dates, h, actions, uncertain):
     """One opening notional per peer. Include later rights, even if cash has not settled."""
-    from .rights33 import ratio
 
     first = series.get(dates[1])
     if not first or not first.get("volume") or not first.get("open"):

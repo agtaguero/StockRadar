@@ -7,12 +7,26 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import archive, demo, forward_records, multi15, strategy, trading, watch18
+from . import (
+    alerts26,
+    archive,
+    calendar17,
+    cockpit35,
+    demo,
+    forward_records,
+    library_setup,
+    multi15,
+    sql41,
+    strategy,
+    trading,
+    watch18,
+)
 from .lifecycle import Lifecycle
 from .preferences import DEFAULTS, POOLS, numeric
 from .quote_cache import QuoteCache
 from .quote_fields import SECTORS as SECTORS
 from .quote_fields import tick_bar
+from .sectors import classify
 from .store import Store, write_watch
 from .symbols import INDICES, STOCK
 from .timing import CST as CST
@@ -94,13 +108,11 @@ def candidates(signals, config):
 
 class Core(QuoteCache):
     def __init__(self, home):
-        from . import sql41
 
         self.home = Path(home)
         if sql41.protected(self.home) and not sql41.active():
             raise ValueError("资料已加密，请先解锁")
         self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
-        from . import calendar17
 
         calendar17.load(self.home)
         self.pref = self.home / "mode"
@@ -186,7 +198,6 @@ class Core(QuoteCache):
         # its later writes. Its constructor only creates its two tables.
         self.lifecycle = Lifecycle(connection)
         db = store.connection
-        from . import library_setup
 
         library_setup.setup(db, fresh=fresh)
         if self.mode == "demo" and not db.execute("SELECT 1 FROM quotes LIMIT 1").fetchone():
@@ -406,7 +417,6 @@ class Core(QuoteCache):
         return self.cache[code]
 
     def detail(self, code):
-        from .sectors import classify
 
         q = self.q[code]
         market = self.market_info if self.market_info.get("day") == q["time"][:10] else None
@@ -471,7 +481,6 @@ class Core(QuoteCache):
         return result
 
     def state(self, record=False, *, prepare=None):
-        from . import cockpit35
 
         cfg = self.config
         data = self.db.snapshot()
@@ -626,7 +635,6 @@ class Core(QuoteCache):
             with atomic(connection):
                 write_watch(connection, code, x["group"], str(x.get("note", ""))[:300])
                 if x["group"] == "黑名单":
-                    from . import alerts26
 
                     alerts26.reset_blocked(connection, code)
         elif op == "position":
@@ -638,7 +646,6 @@ class Core(QuoteCache):
             qty = float(x["qty"])
             if not qty.is_integer() or not 0 <= qty <= 1e9 or manual and not qty:
                 raise ValueError("持股数必须是非负整数")
-            from . import cockpit35
 
             clock = now()
             db.position(

@@ -2,7 +2,7 @@
 
 import json
 
-from . import alert_records, execution16, factors15, multi15, paper16, risk19
+from . import alert_records, execution16, factors15, multi15, panorama, paper16, risk19, screen15
 from .transactions import atomic as _atomic
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
@@ -31,7 +31,6 @@ def _plans(account):
 
 
 def _signals(account, code, q):
-    from . import panorama, screen15
 
     core, db, day = account.core, account.db, account.day
     auctions = factors15.load_auctions(db, day)

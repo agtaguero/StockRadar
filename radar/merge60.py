@@ -5,7 +5,18 @@ import time
 from collections import Counter, defaultdict
 from contextlib import closing
 
-from . import alerts26, cockpit35, exchange60, maintenance, sql41, store, strategy54, timing
+from . import (
+    alerts26,
+    cockpit35,
+    exchange60,
+    factors53,
+    maintenance,
+    point52,
+    sql41,
+    store,
+    strategy54,
+    timing,
+)
 
 TTL = 600
 PAGE = 14
@@ -166,7 +177,6 @@ class Review:
         if row["group"] == "positions" and hide:
             return dict(**data, hidden=True)
         if row["group"] == "strategies":
-            from . import factors53, point52
 
             data["fields"] = factors53.FIELDS
             data["pools"] = point52.POOLS

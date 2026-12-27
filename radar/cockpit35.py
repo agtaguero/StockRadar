@@ -3,7 +3,7 @@
 import json
 import re
 
-from . import attribution20, monitor_state, plan19, timing, trading
+from . import attribution20, calendar38, monitor_state, plan19, risk19, timing, trading
 from .mood import breadth as market
 from .transactions import atomic
 
@@ -205,7 +205,6 @@ def request(c, op, x):
         flag(1, "行情缺口", f"{state['stale']} 只报价过期或没有日期，已排除出市场统计。", "quality30")
     try:
         with atomic(db):
-            from . import risk19
 
             account = risk19.Account(c, 0)
             plans = [p for p in plan19._plans(account) if p["status"] != "已结束"]
@@ -333,7 +332,6 @@ def request(c, op, x):
         )
     from datetime import date
 
-    from . import calendar38
 
     alerts = calendar38.agenda(db, date.fromisoformat(day))
     for item in [r for r in alerts if r["near"] or (r["high"] and r["held"] and not r["seen"])][:6]:
