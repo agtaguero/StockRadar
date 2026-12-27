@@ -588,7 +588,7 @@ def _fill(s, o, q, t, blocked):
         else:
             del book["holdings"][code]
             pnl = amount_fen(fill["cashFlow"]) - basis
-    trade = ledger47._record(book, q, fill, o["why"], pnl=pnl)
+    trade = ledger47.record_trade(book, q, fill, o["why"], pnl=pnl)
     trade.update(
         decision=o["number"],
         decided=o["accepted"],
@@ -600,18 +600,7 @@ def _fill(s, o, q, t, blocked):
         budget=o["amount"],
     )
     if buy:
-        fresh = dict(
-            code=code,
-            name=q["name"],
-            qty=trade["qty"],
-            price=trade["price"],
-            cost=-trade["cashFlow"],
-            entry=number,
-            opened=q["time"],
-            mark=trade["quote"],
-            asof=q["time"],
-            source=q["source"],
-        )
+        fresh = ledger47.new_holding(code, trade, number)
         holding50.opening(fresh, q, o["number"])
         book["holdings"][code] = lots50.add(p, fresh, o["number"]) if staged else fresh
     else:

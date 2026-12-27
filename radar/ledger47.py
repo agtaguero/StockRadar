@@ -64,7 +64,8 @@ def _blocked(book, code, reason, stamp):
     book["blocks"][stamp[:10] + code] = dict(time=stamp, code=code, reason=reason)
 
 
-def _record(book, q, fill, reason, *, pnl=None, signal=None):
+def record_trade(book, q, fill, reason, *, pnl=None, signal=None):
+    """记入已撮合的盘中成交。卖出损益由调用方按该账本的持仓成本结转。"""
     amounts = execution16.fill_amounts_fen(fill, MONEY)
     book["cash"] += amounts["cashFlow"]
     trade = dict(
@@ -82,6 +83,22 @@ def _record(book, q, fill, reason, *, pnl=None, signal=None):
     )
     book["trades"].append(trade)
     return trade
+
+
+def new_holding(code, trade, session_number):
+    """保留成交价、含费成本和报价估值，按实际成交时间起算持仓。"""
+    return dict(
+        code=code,
+        name=trade["name"],
+        qty=trade["qty"],
+        price=trade["price"],
+        cost=-trade["cashFlow"],
+        entry=session_number,
+        opened=trade["time"],
+        mark=trade["quote"],
+        asof=trade["time"],
+        source=trade["source"],
+    )
 
 
 def _sells(book, cfg, number, quotes, liquidate):
@@ -114,7 +131,7 @@ def _sells(book, cfg, number, quotes, liquidate):
             continue
         del book["holdings"][code]
         pnl = execution16.amount_fen(fill["cashFlow"]) - pos["cost"]
-        trade = _record(book, q, fill, pos["trigger"], pnl=pnl)
+        trade = record_trade(book, q, fill, pos["trigger"], pnl=pnl)
         trade.update(entryTime=pos["opened"], invested=pos["cost"], age=age)
 
 
@@ -147,19 +164,8 @@ def _buys(book, cfg, number, quotes, model, blacklist, key):
             continue
         detail = sig["why"] if key == "ai" else sig["factorWhy"]
         reason = f"第 {rank} 名 · {sig[field]:.2f} 分 · {detail} · 预算 {budget / 100:.2f} 元"
-        trade = _record(book, q, fill, reason, signal=dict(day=day, rank=rank, score=sig[field]))
-        book["holdings"][code] = dict(
-            code=code,
-            name=q["name"],
-            qty=trade["qty"],
-            price=trade["price"],
-            cost=-trade["cashFlow"],
-            entry=number,
-            opened=q["time"],
-            mark=trade["quote"],
-            asof=q["time"],
-            source=q["source"],
-        )
+        trade = record_trade(book, q, fill, reason, signal=dict(day=day, rank=rank, score=sig[field]))
+        book["holdings"][code] = new_holding(code, trade, number)
 
 
 def transact(state, quotes, number, model, blacklist, *, buy, liquidate):
