@@ -19,6 +19,7 @@ from radar import (
     core,
     demo,
     formula26,
+    listings50,
     market50,
     material662,
     paper50,
@@ -337,12 +338,13 @@ class LocalDatabase(unittest.TestCase):
         snapshot["quotes"]["000005"]["name"] = "*ST测试"
         snapshot["quotes"]["000007"]["priceConflict"] = True
         snapshot["quotes"]["000008"]["conflict"] = True
+        snapshot["quotes"]["000009"]["preview"] = True
         with (
             patch.object(market50, "for_quotes", return_value=directory),
             patch.object(market50, "fetch", return_value=snapshot),
         ):
             t = self.tools(fresh=True)
-        self.assertEqual(len(t.data.pool), len(market.SYMBOLS) - 7)
+        self.assertEqual(len(t.data.pool), len(market.SYMBOLS) - 8)
         result = step(t, "screen", dict(SCREEN, by="amount", filters=[]))
         self.assertEqual(result["rows"][0]["代码"], "000006")
         self.assertNotIn("invalid", str(result))
@@ -375,6 +377,43 @@ class LocalDatabase(unittest.TestCase):
             for symbol in market.SYMBOLS[:30]:
                 t.data.fetch(symbol, "stock")
             self.assertEqual(len(t.data._extra_codes), 7)
+
+    def test_exchange_directory_at_weekend_and_missing_flow_are_not_misattributed(self):
+        at = market.at("2026-12-11", "15:00:00")
+        observed = market.at("2026-12-13", "15:00:00")
+        codes = list(market.SYMBOLS[:5])
+        names = dict.fromkeys(codes, "样本")
+        d = dict(
+            day="2026-12-11",
+            names=names,
+            complete=True,
+            source=listings50.SOURCE,
+            profiles={c: dict(industry="金融业", listed="2005-05-20") for c in codes},
+        )
+        frame = dict(
+            date=d["day"],
+            observed=market.stamp(observed),
+            phase=timing.PREVIOUS,
+            complete=True,
+            source=listings50.SOURCE,
+            quotes={c: market.quote(at, c) for c in codes},
+        )
+        with (
+            patch.object(timing, "now", return_value=observed),
+            patch.object(market50, "for_quotes", return_value=d),
+            patch.object(market50, "fetch", return_value=frame),
+        ):
+            t = self.tools(fresh=True)
+        grouped = step(t, "sectors", {})
+        self.assertEqual(grouped["rows"][0]["股票数"], 5)
+        self.assertEqual(grouped["rows"][0]["主力净额"], "缺失")
+        self.assertIn("0/5", str(grouped["gaps"]))
+        self.assertNotIn("东方财富", grouped["source"])
+        found = step(t, "screen", dict(SCREEN, by="amount", sector="金融", filters=[]))
+        self.assertTrue(found["rows"])
+        self.assertIn("交易所", found["source"])
+        skipped = step(t, "screen", dict(SCREEN, by="main", filters=[]))
+        self.assertIn("缩小范围", str(skipped["gaps"]))
 
     def test_stale_headlines_are_left_unknown_instead_of_counting_a_silent_week(self):
         data = self.tools().data

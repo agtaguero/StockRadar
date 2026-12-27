@@ -87,6 +87,23 @@ class Exchange(unittest.TestCase):
         self.assertEqual(s.profile(C)["directoryDay"], "2026-12-15")
         self.assertEqual(s.profile(C)["at"][:10], DATE)
 
+    def test_weekend_and_premarket_accept_only_the_last_confirmed_exchange_session(self):
+        friday = D - timedelta(days=3, minutes=5)
+        d, f = specimen(dict.fromkeys(CODES[:5], 10), day=friday)
+        d["day"] = f["date"] = str(friday.date())
+        d["profiles"][A]["listed"] = DATE
+        f["phase"] = "上次收盘"
+        for at in ("2026-12-12 14:01:00", "2026-12-13 16:20:00", "2026-12-14 09:29:59"):
+            f["observed"] = at
+            with self.subTest(observed=at):
+                self.assertEqual(sector50.Snapshot(d, f).codes("J"), {B, C, D4, E})
+        for at in ("2026-12-14 09:30:00", "2026-12-15 08:00:00", "bad", None):
+            self.assertFalse(sector50._profiles(d, dict(f, observed=at)))
+        self.assertFalse(sector50._profiles(d, dict(f, phase="盘中")))
+        self.assertFalse(sector50._profiles(dict(d, complete=False), f))
+        self.assertFalse(sector50._profiles(dict(d, source="用户标签"), f))
+        self.assertFalse(sector50._profiles(dict(d, day="2026-12-10"), dict(f, date="2026-12-10")))
+
     def test_exclusion_matches_brute_force_with_ties(self):
         rng = random.Random(500)
         for n in (4, 5, 6, 13, 14, 45, 96, 99, 100):

@@ -278,6 +278,8 @@ def system(allowed):
             + str(SCREEN)
             + "。"
             "比较符为 " + " ".join(rules21._COMPARE) + "。筛选日行情、财报和资金可能有不同时间口径。",
+            "筛选只用已有数据。财务或资金缺失时可先用公开行情缩小样本，再按代码核对并重查原条件。"
+            "不可把样本结果说成全市场结论，不可把缺报当成零或放宽用户的最终条件。",
             "strategy 生成技术规则，参数 buy 买入条件数组全部满足、sell 卖出数组任一满足，各一至五项，"
             "每项为 {metric,days,period,op,value}，value 数字。另传 stopLoss（0 至 100）和 takeProfit（0 至 1000）两个百分数，0 表示关闭。"
             "metric 和 days 范围为 "

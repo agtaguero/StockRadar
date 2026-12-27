@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from statistics import median
 
-from . import listings50, market50
+from . import listings50, market50, timing
 
 # Preserve the exchanges' broad categories. Never merge a vendor's narrower segments here.
 CATEGORIES = (
@@ -49,14 +49,29 @@ def industry(profile, day):
 
 
 def _profiles(directory, frame):
-    if (
+    day = directory.get("day")
+    if not (
         frame.get("complete") is True
         and directory.get("complete") is True
         and directory.get("source") == frame.get("source") == listings50.SOURCE
-        and directory.get("day") == frame.get("date")
-        and directory.get("day") == frame.get("observed", "")[:10]
+        and day == frame.get("date")
+        and isinstance(directory.get("profiles"), dict)
     ):
-        return directory.get("profiles") or {}
+        return {}
+    try:
+        observed = datetime.fromisoformat(frame["observed"])
+    except (KeyError, TypeError, ValueError):
+        return {}
+    if observed.tzinfo is not None:
+        return {}
+    # for_quotes() dates a close-only exchange directory to the latest
+    # completed session. On weekends its date differs from acquisition time.
+    if day == str(observed.date()) or (
+        frame.get("phase") == timing.PREVIOUS
+        and timing.phase(observed) == timing.PREVIOUS
+        and day == market50.asof(observed)
+    ):
+        return directory["profiles"]
     return {}
 
 

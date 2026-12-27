@@ -46,6 +46,7 @@ def _quote(raw, code, t, example):
         or raw.get("code") != code
         or not market50.valid(raw)
         or raw.get("adjusted")
+        or raw.get("preview")
         or raw.get("priceConflict")
         or raw.get("conflict")
         or (not example and raw.get("source") not in sources17.NAMES)
@@ -141,7 +142,7 @@ class Materials:
             if not market50.stock(code) or not (q := _quote(raw, code, self.anchor, self.example)):
                 continue
             self.quotes[code] = q
-            self.sectors[code] = q.get("sector") or sector50.industry(profiles.get(code), self.day)
+            self.sectors[code] = q.get("sector") or sector50.industry(profiles.get(code), q["time"][:10])
             if q["name"] and len(q["name"]) >= 2 and q["name"] in seed.question:
                 found.add(code)
         # A personal quote is looked up only for an explicitly mentioned or authorized ticker.
@@ -152,7 +153,7 @@ class Materials:
                 code not in self.quotes or q["time"] > self.quotes[code]["time"]
             ):
                 self.quotes[code] = q
-                self.sectors[code] = sector50.industry(profiles.get(code), self.day)
+                self.sectors[code] = sector50.industry(profiles.get(code), q["time"][:10])
         self.named = sorted(c for c in found if market50.stock(c))[:8]
         self.allowed = set(self.quotes) | {c for c in names if market50.stock(c)}
         if not self.example:

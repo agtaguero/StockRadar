@@ -225,7 +225,7 @@ class Tools:
         gaps = []
         source = data.source or "无行情"
         if need_report or "main" in keys:
-            if not data.example:
+            if not data.example and (flow or any(reports.values())):
                 source += " · 东方财富"
             gaps.append("筛选使用已取得的财务或资金资料，不为全市场逐只补取。")
         if "main" in keys and data.quote_day > data.day:
@@ -296,8 +296,12 @@ class Tools:
                     row["报告期"] = r["reportDay"]
                     row["披露日"] = r["reportPublished"]
             rows.append(row)
+        if rows and not data.example and any("行业" in row for row in rows):
+            source += " · 沪深交易所名录"
         if not rows:
             gaps.append("没有满足全部条件的可验证候选。")
+            if missing and data.fresh and (need_report or "main" in keys):
+                gaps.append("可先按公开行情缩小范围，再逐只核对财务或资金条件。结果只代表核对过的样本。")
         return dict(
             source=source,
             rows=rows,
@@ -479,13 +483,27 @@ class Tools:
         elif tool == "sectors":
             rows = self.data.sectors_view()
             source = self.data.source or "本机行情"
+            covered = sum(bool(self.data.sectors.get(c)) for c in self.data.pool)
+            total = sum(r["股票数"] for r in rows)
+            with_flow = sum(r["有资金数据"] for r in rows)
+            gaps = []
+            if not rows:
+                gaps.append("缺少同日行业分类或报价。")
+            elif with_flow < total:
+                gaps.append(f"所示行业资金覆盖 {with_flow}/{total} 只，缺失不按零计算。")
+            if not self.data.example:
+                if rows:
+                    source += " · 沪深交易所名录"
+                if with_flow:
+                    source += " · 东方财富"
             result = dict(
                 rows=rows,
-                source=source + (" · 东方财富" if not self.data.example else ""),
-                note="有行业分类的样本，按数量展示前十组。涨跌等权，资金日 "
+                source=source,
+                note=f"行业分类覆盖 {covered}/{len(self.data.pool)} 只，按数量展示前十组。"
+                + "涨跌等权，资金日 "
                 + self.data.day
                 + "，仅合计有数据的股票。",
-                gaps=[] if rows else ["缺少同日行业分类或报价。"],
+                gaps=gaps,
             )
         elif tool == "strategy":
             self.draft = protocol662.rule(a)
