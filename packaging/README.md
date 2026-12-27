@@ -34,6 +34,8 @@ python3 packaging/print-guide.py ../windows-shots ../StockRadar-Guide.pdf --plat
 "$PYTHON" packaging/windows/distribute.py audit "$out"
 ```
 
+Windows 覆盖安装按完整版本号选择允许移除的旧文件。`packaging/windows/legacy.txt` 记录 4.5.0 至 6.6.2 各次 ZIP 首次引入的路径，`ownership.py` 生成 NSIS 指令。发布新版本前，从上版正式 ZIP 验证完整清单。若有删除、改名或分组变化，须保存各版的实际差异，不能简单累加所有路径。更新清单与 `tests/unit/test_layout.py` 中对应的版本和摘要，同时实测额外文件、未知版本和重装。
+
 在独立测试用户下分别试用 ZIP 和安装程序。核对安装前后当前用户目录与登录项，升级、占用拦截和卸载必须保留测试资料。下面的 PowerShell 从源码根目录调用已解压目录里的程序，所有子进程限于测试用户。需要真实联网时，另用 `flow --close YYYY-MM-DD` 核实休市日对应的上次收盘。
 
 ```powershell
