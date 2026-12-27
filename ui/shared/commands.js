@@ -119,11 +119,9 @@ RadarUI.bindCommands = ({
         try{return await handle('switch','live',el);}
         finally{if(model.data.mode===current&&model.page==='home')render();}
       }
-      case 'dismissGuide41': {
-        const current=model.data.mode,prefs=await call('pref35',{guide41:true});
-        if(model.data.mode===current){model.data.preferences35=prefs;if(model.page==='home')render();}
-        return;
-      }
+      case 'dismissGuide41':
+        if(live())return;
+        return changeLibrary('demo',el);
       case 'nav':
         return navigate(v);
       case 'home':

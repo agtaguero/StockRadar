@@ -27,7 +27,8 @@ SCRIPT = r"""
   const main=()=>el('main').innerText;
   try{
     await until('[data-a=dismissGuide41]');
-    await action('dismissGuide41');
+    await action('mode');
+    await click('[data-a=switch][data-v=demo]');
     await until('.srMarketBar');
     check(!el('.welcome41')&&RadarUI.state().mode==='demo','visible example market');
     await nav('multi');await until('[data-p15-row]');

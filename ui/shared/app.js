@@ -441,8 +441,23 @@
     if (msg) toast(msg);
   }
 
+  function acceptDemoChoice() {
+    if(live()||D.preferences35?.guide41)return false;
+    // A menu selection has the same meaning as the example button on the welcome page.
+    // Persist only this flag. A late reply must not replace newer preferences.
+    const prefs=D.preferences35={...D.preferences35,guide41:true};
+    call('pref35',{guide41:true}).catch(err=>{
+      if(D.preferences35===prefs)toast('已进入示例，未能记住选择 · '+err.message);
+    });
+    return true;
+  }
+
   async function changeLibrary(v, el) {
-    if (v === D.mode||changingMode) return;
+    if(changingMode)return;
+    if(v===D.mode){
+      if(acceptDemoChoice()&&page==='home')render();
+      return;
+    }
     const transition=changingMode={next:el.dataset.a==='switchDesk50'?page:''};
     const shell=$('shell');
     const main=$('main'),previous=document.createDocumentFragment();
@@ -471,6 +486,7 @@
       shell.removeAttribute('aria-busy');
       if(transition.restored)extensions[page].switchFailed?.();
     }
+    acceptDemoChoice();
     navigate(transition.next||(D.preferences35?.home==='cockpit35'?'cockpit35':'home'));
   }
 

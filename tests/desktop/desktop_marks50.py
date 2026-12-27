@@ -138,10 +138,21 @@ check(foot().includes('已估值 2/2')&&foot().includes('10:00:02–10:00:03')&&
 check(!body().includes('333')&&!body().includes('2,040.00'),'mask all amounts');
 RadarUI.navigate('home');
 check(foot().includes('本地报价')&&foot().includes('10:00:02'),'home identifies local data');
+const showBalance=async()=>{
+  await click('[data-w51=tab][data-id="mine.position"]');
+  await until(()=>q('.balance')?.getClientRects().length,'visible position card');
+};
+await showBalance();
 check(!q('.balance .scalebar')&&q('.balance').innerText.includes('••••'),'no proportions in hidden mode');
 await click('#tools [data-a=mode]');await click('[data-a=switch][data-v=demo]');
 await until(()=>!RadarUI.live()&&!q('#shell').inert);
+check(!q('.welcome41')&&q('.srMarketBar')?.getClientRects().length,'menu choice must enter the demo home');
+await showBalance();
 check(!mark().quotes[last]&&!q('.balance').innerText.includes('••••'),'no cross-library marks/masks');
+const chosen=RadarUI.state();
+await RadarUI.call('restoreFrame50');
+await until(()=>RadarUI.state()!==chosen,'read saved demo preferences');
+check(RadarUI.state().preferences35.guide41&&!q('.welcome41'),'lost demo selection after refresh');
 await click('#tools [data-a=mode]');await click('[data-a=switch][data-v=live]');
 await until(()=>RadarUI.live()&&!q('#shell').inert);
 RadarUI.navigate('wallet');
