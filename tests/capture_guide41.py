@@ -151,6 +151,7 @@ if __name__ == "__main__":
         patch("radar.timing.now", return_value=END),
         patch.object(feeds, "_get", side_effect=AssertionError("network")) as feed,
         patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
+        patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,
         patch("urllib.request.urlopen", side_effect=AssertionError("network")) as request,
     ):
         titles = [chapter["title"] for chapter in manual41.guide()["chapters"]]
@@ -161,4 +162,4 @@ if __name__ == "__main__":
             configure=lambda win: win.updater.timer.stop(),
             timeout=240000,
         )
-        assert not (feed.called or request.called or chat.called), "guide must remain offline"
+        assert not (feed.called or request.called or chat.called or plan.called), "guide must remain offline"

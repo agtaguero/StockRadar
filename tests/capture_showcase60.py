@@ -26,10 +26,13 @@ await save('picker');
 await click('[data-a=finder35]');await until(()=>q('#find35'));
 await save('tools');RadarUI.closeModal();
 await open('profile50',{code:'600519'});
-await click('#s51launch');
-field('#s51ask','这只股票的报价如何？');
-await click('[data-g51=ask]');
+Guide51.research();
+await until(()=>q('#r662question')?.offsetHeight);
+await click('[data-r662=exercise]');await until(()=>q('[data-r662=start]'));
+await click('[data-r662=start]');await until(()=>q('#r662summary .r662-cite'));
+check(q('#r662summary').innerText.includes('演练小结'),'offline example');
 await save('assistant');
+await click('[data-r662=clear]');
 await click('[data-g51=min]');
 RadarUI.navigate('market');await until(()=>q('main [data-code]'));
 await click('main [data-code]');await until(()=>q('#chart canvas'));
@@ -71,6 +74,7 @@ def capture():
     with (
         patch.object(feeds, "_get", side_effect=AssertionError("network")) as quotes,
         patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
+        patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,
         patch("urllib.request.urlopen", side_effect=AssertionError("network")) as network,
     ):
         run(
@@ -80,7 +84,7 @@ def capture():
             configure=lambda w: w.updater.timer.stop(),
             timeout=95000,
         )
-        assert not (quotes.called or chat.called or network.called)
+        assert not (quotes.called or chat.called or plan.called or network.called)
     page = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     expected = set(re.findall(r"!\[[^\]]*\]\(docs/images/([\w-]+\.png)\)", page))
     found = {p.name.removeprefix("demo60-") for p in folder.glob("demo60-*.png") if p.stat().st_size}

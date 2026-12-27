@@ -59,7 +59,7 @@
 
 ![按八个入口列出全部功能，也可按原名或日常说法搜索](docs/images/tools.png)
 
-![在个股资料页用悬浮助手核对合成行情](docs/images/assistant.png)
+![悬浮助手在自主研究的离线演练中展示合成行情、回测与证据编号](docs/images/assistant.png)
 
 ![在首页分别筛选持仓和监测动态，核对匹配的股票代码](docs/images/picker.png)
 
