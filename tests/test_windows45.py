@@ -117,7 +117,7 @@ class WindowsHost(unittest.TestCase):
         self.assertNotIn("RMDir /r", setup)
         self.assertNotIn("HKLM", setup)
         self.assertNotIn("--no-sandbox", (WIN / "launch.py").read_text())
-        self.assertIn("packaging/windows/", (ROOT / "packaging/build-linux.sh").read_text())
+        self.assertIn("packaging/windows", (ROOT / "packaging/layout.py").read_text())
 
 
 class WindowsRelease(unittest.TestCase):

@@ -3,23 +3,8 @@ set -euo pipefail
 umask 022
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
-# One explicit list for source auditing, packaging and signature checks.
-sources=(
-    .gitattributes .gitignore AGENTS.md README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PRIVACY.md
-    .github/workflows/{ci,release,windows}.yml .github/PULL_REQUEST_TEMPLATE.md
-    .github/ISSUE_TEMPLATE/{config,bug,feature}.yml
-    pyproject.toml requirements.txt main.py radar/*.py tests/*.py ui/*.{html,js,css,svg}
-    docs/*.md docs/images/{overview,chart,screener,picker,week,curve,ideas,practice,assistant,tools,review,scorecard}.png
-    docs/images/plan60-{Workbench-Market,Workbench-Settings,Workbench-Floating,Workbench-Explain,Design-Tools,Design-Strategy,Design-Privacy}.png
-    packaging/{build-linux.sh,ci-linux.sh,release.py,publish.py,check_tree.py,StockRadar-release.pem}
-    packaging/windows/{build.py,distribute.py,launch.py,runtime.py,wincheck.py,launcher.c,setup.nsi}
-    packaging/windows/{StockRadar.manifest,StockRadar.rc,lock.json,NOTICE.txt,README.txt,system.txt}
-    packaging/{StockRadar.spec,requirements-build.txt,requirements-test.txt,dependencies.txt,stockradar.desktop,print-guide.py}
-    packaging/{install-deb.py,com.github.agtaguero.stockradar.policy}
-    packaging/{README,LINUX,THIRD-PARTY}.md packaging/licenses/{Chromium,ICU-73.2,SQLCipher}.txt
-)
-if [[ ${1:-} == --files ]]; then printf "%s\0" "${sources[@]}"; exit 0; fi
 python=$("${PYTHON:-python3}" -c 'import sys; print(sys.executable)')
+if [[ ${1:-} == --files ]]; then exec "$python" -IB packaging/layout.py; fi
 version=$("$python" -B -c 'from radar.safety41 import VERSION; from radar.signature45 import filenames; filenames(VERSION); print(VERSION)')
 grep -Fq "v$version</span>" ui/app.js || { echo '界面与发行版本不一致' >&2; exit 1; }
 if [[ ${1:-} == --version ]]; then printf "%s\n" "$version"; exit 0; fi
@@ -48,6 +33,8 @@ internal="$app/_internal"
 # Freeze the exact source distributed to the user. Never recursively copy the
 # checkout, which may contain local settings, databases, caches or old builds.
 src="$stage/source/StockRadar"
+"$python" -IB packaging/layout.py > "$stage/sources"
+mapfile -d '' -t sources < "$stage/sources"
 for file in "${sources[@]}"; do
     [[ -f "$file" && ! -L "$file" && ! -L "${file%/*}" ]] || { echo "无效源码 $file" >&2; exit 1; }
     install -Dm644 "$file" "$src/$file"

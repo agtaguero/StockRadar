@@ -74,7 +74,9 @@ def payload(file, *, checkout=False, installed=None):
             "runtime/python313.dll",
             "runtime/site-packages/PySide6/QtWebEngineProcess.exe",
             "app/docs/USER-GUIDE.md",
-            "app/docs/plan-windows-4.5.md",
+            "app/docs/WINDOWS.md",
+            "app/docs/UPGRADING.md",
+            "app/PRIVACY.md",
             "app/docs/TODO.md",
         ):
             require(name in hashes, "缺少 " + name)

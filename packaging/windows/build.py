@@ -11,6 +11,9 @@ from tempfile import TemporaryDirectory
 
 import runtime
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import layout
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from radar import initials50, signature45
 from radar.safety41 import VERSION
@@ -101,9 +104,8 @@ def sources():
         "StockRadar-release.pem": ROOT / "packaging/StockRadar-release.pem",
         "licenses/lock.json": HERE / "lock.json",
     }
-    for pattern in ("radar/*.py", "docs/*.md", "docs/images/*.png", "ui/*.html", "ui/*.css", "ui/*.js", "ui/*.svg"):
-        for item in sorted(ROOT.glob(pattern)):
-            result["app/" + item.relative_to(ROOT).as_posix()] = item
+    for name in layout.desktop_files(ROOT):
+        result["app/" + name] = ROOT / name
     for name in ("Chromium", "ICU-73.2", "SQLCipher"):
         result[f"licenses/{name}.txt"] = ROOT / f"packaging/licenses/{name}.txt"
     for name in ("LINUX.md", "THIRD-PARTY.md", "dependencies.txt"):
