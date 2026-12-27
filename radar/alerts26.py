@@ -2,8 +2,9 @@
 
 import json
 
-from . import formula26, plan19, timing, watch18
+from . import formula26, timing, watch18
 from .symbols import STOCK
+from .transactions import atomic
 
 OPERATIONS = {"alerts26", "addAlert26", "toggleAlert26", "removeAlert26"}
 SIDES = {"buy": "买入条件", "sell": "卖出条件"}
@@ -60,7 +61,7 @@ def observe(core, wanted, baseline=None):
     output = []
     if not wanted:
         return []
-    with plan19._atomic(db):
+    with atomic(db):
         for row in db.execute("SELECT * FROM alert_rules26 WHERE enabled=1").fetchall():
             c = row["code"]
             if c not in wanted or c in blocked or (baseline is not None and row["id"] != baseline):
@@ -115,7 +116,7 @@ def request(core, op, x):
     db = core.db.connection
     if op == "alerts26":
         return panel(core)
-    with plan19._atomic(db):
+    with atomic(db):
         if op == "addAlert26":
             c = x.get("code")
             side = x.get("side")

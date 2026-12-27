@@ -12,11 +12,11 @@ from . import (
     lessons50,
     mood,
     paper16,
-    plan19,
     risk19,
     timing,
     trading,
 )
+from .transactions import atomic
 
 _WARMUP = 60
 _PAGE = 30
@@ -522,7 +522,7 @@ def request(core, op, x):
         raise ValueError("行情模式已切换，请重新打开盲盘训练")
     db, clock = core.db.connection, timing.now()
     stamp = clock.isoformat(" ", timespec="seconds")
-    with plan19._atomic(db):
+    with atomic(db):
         if op == "replayHome":
             return _home(core, x, _cutoff(core, clock))
         if op == "replayStart":

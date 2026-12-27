@@ -1,9 +1,7 @@
 """Bounded, local broker-statement readers. No formula evaluation, macros or external links."""
 
 import csv
-import hashlib
 import io
-import json
 import re
 from collections import Counter
 from datetime import date, datetime, time
@@ -12,11 +10,12 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from . import trading
+from .import_files import MAX_FILE, digest
+from .import_files import csv_rows as _text
 from .symbols import STOCK
 
 MAX_ROWS = 10000
 MAX_COLS = 90
-MAX_FILE = 12 * 1024**2
 SIDES = dict(
     deposit="入金",
     withdraw="出金",
@@ -121,20 +120,6 @@ def _xls(raw):
             ]
     finally:
         book.release_resources()
-
-
-def _text(raw):
-    try:
-        s = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        s = raw.decode("gb18030")
-    if "\x00" in s:
-        raise ValueError("请使用 UTF-8 或 GB18030 编码的 CSV")
-    sep = max(
-        (",", "\t", ";"),
-        key=lambda sep: max((line.count(sep) for line in s.splitlines()[:25]), default=0),
-    )
-    yield from csv.reader(io.StringIO(s), delimiter=sep, strict=True)
 
 
 def file_rows(path):
@@ -349,12 +334,6 @@ def normalize(x, t):
         ref=ref,
         strategy=strategy,
     )
-
-
-def digest(obj):
-    return hashlib.sha256(
-        json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-    ).hexdigest()
 
 
 def fingerprint(row, counters):

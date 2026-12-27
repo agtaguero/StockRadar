@@ -7,8 +7,9 @@ from datetime import date
 from itertools import islice
 from pathlib import Path
 
-from . import flowfeeds28, history30, quality30, signals16, sim30, statements28, trading
+from . import flowfeeds28, history30, quality30, signals16, statements28, trading
 from . import sql41 as sqlite3
+from .metric_catalog import BACKTEST_METRICS
 
 JOB = "calendar31"
 JOBS = {JOB}
@@ -216,7 +217,7 @@ def _reason(kind, n):
     label = quality30.KINDS[kind]
     if n == _ABSENT:
         return f"当时无可用{label}"
-    fields = [sim30.METRICS[k]["label"] for i, k in enumerate(_FIELDS[kind]) if n & (1 << i)]
+    fields = [BACKTEST_METRICS[k]["label"] for i, k in enumerate(_FIELDS[kind]) if n & (1 << i)]
     return f"{label}缺{'、'.join(fields)}"
 
 

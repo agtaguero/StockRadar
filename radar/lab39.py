@@ -11,9 +11,9 @@ from random import Random
 
 from . import (
     archive25,
-    broker37,
     demo,
     engine39,
+    import_files,
     metric18,
     minute18,
     rights33,
@@ -316,10 +316,10 @@ def read_csv(c, path):
         not p.is_file()
         or p.is_symlink()
         or p.suffix.lower() != ".csv"
-        or p.stat().st_size > broker37.MAX_FILE
+        or p.stat().st_size > import_files.MAX_FILE
     ):
         raise ValueError("请使用不超过 12 MiB 的 CSV 文件")
-    data = iter(broker37._text(p.read_bytes()))
+    data = iter(import_files.csv_rows(p.read_bytes()))
     aliases = dict(
         证券代码="code",
         代码="code",
@@ -383,7 +383,7 @@ def read_csv(c, path):
                 )
             )
     return dict(
-        codes=sorted(groups), count=len(packets), ignored=ignored, token=broker37.digest(packets)
+        codes=sorted(groups), count=len(packets), ignored=ignored, token=import_files.digest(packets)
     ), packets
 
 

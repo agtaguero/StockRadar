@@ -7,7 +7,8 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from . import attribution20, execution16, multi15, paper16, plan19, risk19, timing, trading
+from . import attribution20, execution16, multi15, paper16, risk19, timing, trading
+from .transactions import atomic
 
 _FIELDS = {"diary20": set(), "saveDiary20": {"entry"}, "deleteDiary20": {"id"}}
 OPERATIONS = set(_FIELDS)
@@ -62,7 +63,7 @@ def _rows(core, account):
 
 def summary(core, account=0):
     """首页概览。只读当前账户，所有比率均基于已卖出交易。"""
-    with plan19._atomic(core.db.connection):
+    with atomic(core.db.connection):
         rows = _rows(core, _account(core, account))
         return attribution20.analyze(rows, details=False)[0]
 
@@ -228,7 +229,7 @@ def request(core, op, x):
     db, clock = core.db.connection, timing.now()
     filters = _filters(x.get("filters", {}))
     key = x.get("account", 0)
-    with plan19._atomic(db):
+    with atomic(db):
         account = _account(core, key)
         plans = [
             dict(json.loads(raw), id=i)

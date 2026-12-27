@@ -12,7 +12,6 @@ from . import (
     formula26,
     history30,
     lab16,
-    parse29,
     portfolio16,
     range31,
     rules21,
@@ -20,19 +19,9 @@ from . import (
     trading,
 )
 from . import sql41 as sqlite3
+from .metric_catalog import BACKTEST_METRICS as METRICS
 
 BLOCK_SIZE = 32
-_FIELDS = {
-    "stock": ("main", "big", "super", "net5", "streak"),
-    "report": ("roe", "revenueGrowth", "profitGrowth", "debt", "cashflow", "margin"),
-    "value": ("pe", "pb", "industry"),
-}
-_LABELS = dict(parse29.EXTRA, net5=("近 5 日主力净流入", "元"))
-METRICS = {
-    key: dict(key=key, label=_LABELS[key][0], unit=_LABELS[key][1], kind=kind)
-    for kind, keys in _FIELDS.items()
-    for key in keys
-}
 
 
 def normalize(extra):

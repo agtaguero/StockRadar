@@ -5,28 +5,8 @@ from decimal import Decimal
 from unicodedata import normalize
 
 from . import formula26, indicators26
+from .metric_catalog import EXTRA, FUNDS
 
-FUNDS = {
-    "main": ("主力净流入", "元"),
-    "big": ("大单净流入", "元"),
-    "super": ("超大单净流入", "元"),
-    "streak": ("主力连续净流入", "日"),
-}
-EXTRA = {
-    **FUNDS,
-    "industry": ("行业", ""),
-    "pe": ("市盈率 PE", "倍"),
-    "pb": ("市净率 PB", "倍"),
-    "roe": ("净资产收益率 ROE", "%"),
-    "profitGrowth": ("净利润同比", "%"),
-    "revenueGrowth": ("营收同比", "%"),
-    "debt": ("资产负债率", "%"),
-    "cashflow": ("经营现金流", "元"),
-    "margin": ("毛利率", "%"),
-    "holders": ("股东户数", "户"),
-    "holderChange": ("股东户数变化率", "%"),
-    "institution": ("机构持股占流通股", "%"),
-}
 _INDUSTRIES = set(
     "银行 医药生物 医药 半导体 电力设备 房地产 食品饮料 非银金融 电子元件 软件服务 汽车整车 通信设备 有色金属 公用事业 白酒 电子 传媒 航天航空 电力 煤炭 计算机 钢铁 机械设备 保险 证券".split()
 )

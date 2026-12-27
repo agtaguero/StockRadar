@@ -10,7 +10,6 @@ from . import (
     feeds,
     market50,
     mood,
-    plan19,
     quality,
     replay23,
     research50,
@@ -22,6 +21,7 @@ from . import (
 )
 from .market50 import check, stamp, stock
 from .replay23 import NoWindow
+from .transactions import atomic
 
 JOB = "practice50"
 JOBS = {JOB}
@@ -301,7 +301,7 @@ def _commit(core, cfg, snap, t):
     ):
         raise ValueError("训练组合与所选范围不符，请重新准备")
     db = core.db.connection
-    with plan19._atomic(db):
+    with atomic(db):
         days = [b["date"] for b in assets[0]["bars"]]
         for asset in assets:
             validate(asset, days, cfg, db, min(cfg["end"], replay23._cutoff(core, t)))

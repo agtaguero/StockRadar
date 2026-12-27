@@ -1,9 +1,9 @@
 """交易计划、仓位估算和本地风控提醒。任何操作均不会提交真实或模拟委托。"""
 
 import json
-from contextlib import contextmanager
 
 from . import execution16, factors15, multi15, paper16, risk19
+from .transactions import atomic as _atomic
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
 _STATES = ("观察中", "已确认", "持有中", "已结束")
@@ -19,19 +19,6 @@ def setup(db):
     db.execute("""CREATE TABLE IF NOT EXISTS notices19 (
         account INTEGER NOT NULL, day TEXT NOT NULL, event TEXT NOT NULL,
         message TEXT NOT NULL, PRIMARY KEY (account,day,event))""")
-
-
-@contextmanager
-def _atomic(db):
-    db.execute("SAVEPOINT plan19_request")
-    try:
-        yield
-        db.execute("RELEASE plan19_request")
-    except BaseException:
-        if db.in_transaction:
-            db.execute("ROLLBACK TO plan19_request")
-            db.execute("RELEASE plan19_request")
-        raise
 
 
 def _plans(account):

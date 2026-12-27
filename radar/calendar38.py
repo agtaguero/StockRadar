@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from . import account37, broker37, channels34, news29, timing
+from . import account37, channels34, import_files, news29, timing
 from . import sql41 as sqlite3
 from .symbols import STOCK
 
@@ -138,7 +138,7 @@ def normalize(x):
         raise ValueError("事件类别无效")
     ref = (
         plain(x.get("ref", ""), 90)
-        or broker37.digest([title, source, disclosed, event if not disclosed else ""])[:30]
+        or import_files.digest([title, source, disclosed, event if not disclosed else ""])[:30]
     )
     return dict(
         code=code,
@@ -258,7 +258,7 @@ def material(path):
     p = Path(path)
     if not p.is_file() or p.is_symlink() or p.suffix.lower() != ".csv" or p.stat().st_size > 2 * 1024**2:
         raise ValueError("请使用小于 2 MiB 的 CSV")
-    lines = list(broker37._text(p.read_bytes()))
+    lines = list(import_files.csv_rows(p.read_bytes()))
     if not lines or len(lines) > 2001 or len(lines) < 2:
         raise ValueError("请选择 1 至 2000 条记录")
     mapping = {title: key for key, title in HEADERS.items()}
@@ -510,7 +510,7 @@ class Desk:
     def prepare(self, path):
         self.preview = None
         items = material(path)
-        self.preview = (broker37.digest(items), items)
+        self.preview = (import_files.digest(items), items)
         return dict(token=self.preview[0], items=items)
 
     def request(self, op, x):

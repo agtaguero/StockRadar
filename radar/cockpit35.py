@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 
 from . import attribution20, focus34, plan19, timing, trading
+from .transactions import atomic
 
 OPERATIONS = {"cockpit35", "pref35", "note35"}
 PINS = ["star", "focus34", "plan19", "review20"]
@@ -217,7 +218,7 @@ def request(c, op, x):
     elif state["stale"]:
         flag(1, "行情缺口", f"{state['stale']} 只报价过期或没有日期，已排除出市场统计。", "quality30")
     try:
-        with plan19._atomic(db):
+        with atomic(db):
             from . import risk19
 
             account = risk19.Account(c, 0)
