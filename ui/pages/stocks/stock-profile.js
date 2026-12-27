@@ -325,9 +325,9 @@
   }
   RadarUI.guideStock51=()=>profile.root()&&!profile.state().data?.items?profile.state().data?.quote:null;
   const profile=register('profile50',{
-    leave(_s,next){if(next!=='profile50')leave();},
+    // A new lookup replaces the old company even if the destination key is unchanged.
+    leave(s){clearTimeout(s.tick);clearTimeout(s.resumeLine);s.visibleTick=null;leave();},
     willEnter(s){
-      clearTimeout(s.tick);
       s.lastCode=s.data?.code||s.query?.code;
       s.data=null;s.line=null;
       ++s.changed;++s.lineSeq;
@@ -383,6 +383,7 @@
       const stale=()=>!root()||profile.state()!==s||s.changed!==serial;
       const tick=async()=>{
         if(stale())return;
+        if(document.hidden){s.visibleTick=tick;return;}
         if(s.busy){s.tick=setTimeout(tick,120);return;}
         const seq=s.seq;
         const overtaken=()=>{
@@ -409,7 +410,11 @@
     }
   });
   RadarUI.events.onPage('profile50', 'visibilitychange',()=>{
-    if(!document.hidden&&profile.root())setTimeout(()=>refreshLine(profile.state()),100);
+    const s=profile.state();
+    clearTimeout(s.resumeLine);
+    if(document.hidden||!profile.root())return;
+    s.visibleTick?.();s.visibleTick=null;
+    s.resumeLine=setTimeout(()=>refreshLine(s),100);
   });
   RadarUI.events.onPage('profile50', 'input',ev=>{
     if(ev.target.matches('#profile50View [name=term]'))profile.state().draft=ev.target.value;

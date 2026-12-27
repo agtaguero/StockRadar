@@ -212,11 +212,10 @@
   async function request(op='schedule31',args={}){
     const s=state;
     const reading=op==='schedule31';
-    if(s.pending&&(reading||s.pending!=='schedule31')){
-      if(reading)s.reload=true;
-      return;
-    }
-    if(!reading&&(!s.data||!live(s.data)))return;
+    if(reading){
+      if(s.pending||document.hidden){s.reload=true;return;}
+      s.reload=false;
+    }else if((s.pending&&s.pending!=='schedule31')||!s.data||!live(s.data))return;
     const serial=++s.serial;
     s.pending=op;s.error='';
     if(!reading)draw();
@@ -243,7 +242,7 @@
     s.pending='';
     draw();
     // A short job may finish before its start acknowledgement reaches WebChannel.
-    if(s.reload&&root()){s.reload=false;request();}
+    if(s.reload&&root()&&!document.hidden)request();
   }
 
   const pageHtml=()=>{
@@ -260,9 +259,6 @@
     }
     if(msg.scheduleChanged31||msg.collectorTick41||msg.refreshDone30||msg.refreshProgress30&&!d?.busy)request();
   };
-  // Only read local state while this view is open, including across midnight.
-  setInterval(()=>{if(root()&&ui().live()&&!state.pending)request();},60000);
-
   RadarUI.events.onPage('schedule31', 'change',event=>{
     const s=state,el=event.target;
     if(!el.closest('#s31Editor')||el.disabled||!s.draft||!live(s.data))return;
@@ -312,6 +308,7 @@
   });
 
   RadarUI.Studio.register('schedule31', {
-    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage,
+    onMinute(){if(root()&&(ui().live()||state.reload)&&!state.pending)request();}
   });
 })();

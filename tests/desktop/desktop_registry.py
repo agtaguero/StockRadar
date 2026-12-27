@@ -5,7 +5,7 @@ from unittest.mock import patch
 from PySide6.QtWebEngineCore import QWebEngineScript
 
 from radar.app import desktop_window
-from tests.support.desktop_kit import run
+from tests.support.desktop_kit import offline_libraries, run
 
 PROBE = r"""
 (() => {
@@ -33,7 +33,15 @@ PROBE = r"""
         return result;
       };
     }
+    const timers = new Set(), start = window.setInterval, stop = window.clearInterval;
+    window.setInterval = (...args) => {
+      const id = start(...args);
+      timers.add(id);
+      return id;
+    };
+    window.clearInterval = id => { timers.delete(id); stop(id); };
     document.registryProbe = {
+      timers: () => timers.size,
       globals: () => keys().filter(k => !initial.has(k) && k !== 'keepWelcome'),
       counts: () => [...listeners].map(([name, sets]) => [name, sets[0].size + sets[1].size])
         .filter(([, count]) => count).sort()
@@ -118,5 +126,132 @@ entries.funds28.receive({fundsProgress28:'读取流向'});
 check(fundsStatus.textContent==='读取流向','funds update');
 entries.finance28.receive({financeProgress28:'读取指标'});
 check(fundsStatus.textContent==='读取流向','hidden finance progress changed visible funds status');
+
+// Reopening a chart must dispose of its temporary window handlers on Escape.
+RadarUI.navigate('home');
+const key=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+const first='600519', second='600000';
+for(let pass=0;pass<2;pass++){
+  key(document.body,'/');
+  check(document.activeElement===q('#query'),'keyboard search');
+  field('#query',first);
+  await click('#popup [data-code="'+first+'"]');
+  await until(()=>q('#chart canvas'));
+  const canvas=q('#chart canvas');
+  canvas.focus();
+  key(canvas,'ArrowLeft');
+  key(canvas,'Escape');
+  await until(()=>!q('#overlay .modal'));
+  check(JSON.stringify(probe.counts())===JSON.stringify(initial),'chart listener leak');
+}
+
+// Exercise the real live-library bridge offline. Simulate a delayed read and a failed lookup.
+await click('[data-a=mode]');
+await click('[data-a=switch][data-v=live]');
+await until(()=>RadarUI.live()&&!q('#shell').inert);
+const baseline=probe.timers(), original=RadarUI.call;
+const watches=[], reads=[], requests=[];
+let releaseRead, releaseProfile, fail=false, hold=false;
+RadarUI.call=(op,args={})=>{
+  requests.push(op);
+  if(op==='watchQuotes50')watches.push(args.codes.join());
+  if(op==='readVisible50'){
+    reads.push(args.code);
+    if(reads.length===1)return new Promise(done=>{releaseRead=done;});
+    return Promise.resolve({});
+  }
+  if(op==='profile50'&&fail&&args.code===second)return Promise.reject(Error('个股暂时不可用'));
+  const value=original(op,args);
+  if(op==='profile50'&&hold&&args.code===first){
+    hold=false;
+    return value.then(data=>new Promise(done=>{releaseProfile=()=>done(data);}));
+  }
+  return value;
+};
+// Drive visibility deterministically regardless of the CI desktop or window manager.
+const hide=value=>{
+  Object.defineProperty(document,'hidden',{value,configurable:true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  check(probe.timers()===baseline+(value?0:1),'timer leak on '+RadarUI.here());
+};
+const count=op=>requests.filter(item=>item===op).length;
+async function resume(op,message){
+  const before=count(op), page=entries[RadarUI.here()];
+  hide(true);
+  page.receive(message);
+  page.receive(message);
+  await delay(250);
+  check(count(op)===before,'hidden query '+op);
+  hide(false);
+  await until(()=>count(op)>before,'resume '+op);
+  hide(false);
+  await delay(200);
+  check(count(op)===before+1,'duplicate resume '+op);
+}
+RadarUI.state().workBadge50.autoProfile=true;
+await open('profile50',{code:first});
+await until(()=>releaseRead,'visible column read');
+await resume('profileTicks50',{viewportChanged50:true});
+check(watches.join('|')===first+'||'+first,'one watch per visit '+watches);
+releaseRead({wait:1});
+await until(()=>reads.length>=2,'restored column read');
+await delay(900);
+check(reads.length===2,'stale read scheduled an extra retry');
+
+fail=true;
+RadarUI.navigate('profile50',{code:second});
+await until(()=>q('#profile50View .sr-alert')?.innerText.includes('暂时不可用'));
+check(!watches.at(-1)&&probe.timers()===baseline,'previous stock still subscribed after failure');
+fail=false;
+await act('retry');
+check(watches.at(-1)===second,'retry did not follow second stock');
+hold=true;
+RadarUI.navigate('profile50',{code:first});
+await until(()=>releaseProfile,'delayed first stock');
+RadarUI.navigate('home');
+await open('profile50',{code:second});
+const accepted=watches.length;
+releaseProfile();
+await delay(100);
+check(watches.length===accepted&&watches.at(-1)===second&&visible().includes(second),
+      'late reply replaced current stock');
+enter('term',first);
+await submit('lookup');
+check(watches.at(-1)===first&&visible().includes(first),'same-page stock lookup');
+
+await open('market50');
+const marketWatches=watches.length;
+await resume('market50',{viewportChanged50:true});
+check(watches.length===marketWatches+2,'expected a single pause and resume for market quotes');
+RadarUI.navigate('assets25');
+await until(()=>q('#a25-query'));
+q('#a25-query').focus();
+field('#a25-query','5103');
+await resume('assets25',{assetDone25:true});
+check(document.activeElement===q('#a25-query')&&q('#a25-query').value==='5103','lost ETF query');
+const before=count('assets25');
+field('#a25-query','510300');
+RadarUI.navigate('home');
+RadarUI.navigate('assets25');
+await until(()=>q('#a25-query')?.value==='510300');
+await delay(250);
+check(count('assets25')===before+1,'search ran again after leaving');
+
+RadarUI.navigate('schedule31');
+await until(()=>q('#schedule31View:not([aria-busy]) #s31Editor'));
+await click('#s31Enabled');
+const minute=q('#s31Minute');
+minute.focus();
+field('#s31Minute','31');
+await resume('schedule31',{scheduleChanged31:true});
+check(document.activeElement===minute&&minute.value==='31'&&!q('[data-s31=save]').disabled,
+      'restoring window replaced unsaved settings');
+RadarUI.navigate('home');
+delete document.hidden;
+RadarUI.call=original;
+check(probe.timers()===baseline,'background polling after leaving');
+check(JSON.stringify(probe.counts())===JSON.stringify(initial),'listeners left behind');
+checkGlobals();
 """,
+        prepare=offline_libraries,
     )

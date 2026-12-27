@@ -155,13 +155,17 @@
     };
   }
   async function load(s,reset=false){
-    const version=++s.version;
+    if(s!==state||!root())return;
+    if(document.hidden){s.deferred={reset};return;}
+    s.deferred=null;
+    const version=s.loading=++s.version;
     try{
       const d=await ui().call('assets25',{tab:s.tab,code:s.code,query:s.query,page:s.page});
       if(s!==state||version!==s.version)return;
       Object.assign(s,{data:d,code:d.focus,tab:d.tab,page:d.page,busy:d.busy,progress:d.progress});
       draw(reset);
     }catch(e){if(s===state&&version===s.version){s.error=e.message;draw();}}
+    finally{if(s.loading===version)s.loading=null;}
   }
   const pageHtml=()=>`<div id="assets25View">${markup()}</div>`;
   const openPage=(params={})=>{
@@ -177,21 +181,24 @@
       if(root())load(s);
     }
   };
+  function cancelSearch(){
+    clearTimeout(state.timer);state.timer=null;
+  }
   function search(input){
-    const s=state;clearTimeout(s.timer);
+    const s=state;cancelSearch();
     Object.assign(s,{query:input.value,page:0,code:'',error:'',note:''});
     s.version++;
-    s.timer=setTimeout(()=>load(s,true),120);
+    s.timer=setTimeout(()=>{s.timer=null;load(s,true);},120);
   }
   RadarUI.events.onPage('assets25', 'input',e=>{if(e.target.id==='a25-query'&&!e.isComposing)search(e.target);});
   RadarUI.events.onPage('assets25', 'compositionend',e=>{if(e.target.id==='a25-query')search(e.target);});
   RadarUI.events.onPage('assets25', 'submit',e=>{
-    if(e.target.id==='a25-search'){e.preventDefault();clearTimeout(state.timer);load(state,true);}
+    if(e.target.id==='a25-search'){e.preventDefault();cancelSearch();load(state,true);}
   });
   RadarUI.events.onPage('assets25', 'click',async e=>{
     const btn=e.target.closest('#assets25View [data-as25]');if(!btn)return;
     const s=state,{as25:key,val:v}=btn.dataset;
-    clearTimeout(s.timer);s.error=s.note='';
+    cancelSearch();s.error=s.note='';
     try{
       switch(key){
         case 'tab':case 'clear':
@@ -211,10 +218,12 @@
       }
     }catch(e){if(s===state){s.busy=s.stopping=false;s.error=e.message;draw();}}
   });
-  // Re-evaluate expiry at the exchange clock without initiating network traffic.
-  setInterval(()=>{if(root()&&state.data&&!state.busy&&!state.data.demo&&document.activeElement!==$('a25-query'))load(state);},60000);
-
   RadarUI.Studio.register('assets25', {
-    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+    page: pageHtml, enter: openPage, leave: cancelSearch, receive: onMessage, reset: resetPage,
+    onMinute(){
+      const s=state;
+      if(s.deferred)load(s,s.deferred.reset);
+      else if(s.data&&!s.data.demo&&!s.busy&&!s.loading&&!s.timer&&document.activeElement!==$('a25-query'))load(s);
+    }
   });
 })();

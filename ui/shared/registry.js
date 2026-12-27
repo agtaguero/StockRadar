@@ -4,6 +4,27 @@
   const pages = Object.create(null);
   const Studio = {pages, register, prepare};
 
+  // Local expiry checks belong to the visible view. The desktop owns scheduled work.
+  function pollVisible(key, entry, check) {
+    const {enter, leave} = entry;
+    let timer;
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+    }
+    function start() {
+      if (timer || document.hidden) return false;
+      timer = setInterval(check, 60000);
+      return true;
+    }
+    entry.enter = (...args) => { start(); return enter?.(...args); };
+    entry.leave = (...args) => { stop(); return leave?.(...args); };
+    RadarUI.events.onPage(key, 'visibilitychange', () => {
+      if (document.hidden) stop();
+      else if (start()) check();
+    });
+  }
+
   // A page can supply its own markup, update an existing list in place, or use
   // the managed form, request state and error controls provided by Studio.
   function register(key, spec) {
@@ -11,6 +32,7 @@
     const managed = spec.view ? Studio.manage(key, spec) : null;
     const entry = managed ? managed.entry : spec;
     if (!entry.paint && !entry.page) throw Error('页面缺少绘制方法 ' + key);
+    if (spec.onMinute) pollVisible(key, entry, spec.onMinute);
     pages[key] = entry;
     // Keep private form data, job state and write helpers with the owning module.
     return managed ? managed.controller : entry;
