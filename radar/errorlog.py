@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import timing
+from . import launch_paths, timing
 from .quote_fields import FeedError
 
 FOLDER = "logs"
@@ -17,7 +17,7 @@ LIMIT = 256 * 1024
 REPEAT = 600
 FRAMES = 12
 KINDS = ("app", "archive", "monitor")
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = launch_paths.APP_ROOT
 _THREAD = re.compile(
     r"MainThread|market-sweep|strategy-backtest|local-maintenance|refresh|detail|history17"
     r"|calendar(?:Auto|17)|release-(?:checking|downloading|verifying)|other"
@@ -36,7 +36,11 @@ def _place(filename):
         path = path.resolve().relative_to(ROOT) if path.is_absolute() else path
     except (OSError, ValueError):
         return "lib/" + path.name
-    if path.parts == ("main.py",) or (len(path.parts) == 2 and path.parts[0] == "radar"):
+    if path.parts == ("main.py",):
+        return path.name
+    if path.parts[:1] == ("radar",) and (
+        len(path.parts) == 2 or len(path.parts) == 3 and path.parts[1] in launch_paths.LAYERS
+    ):
         return path.as_posix()
     return "lib/" + path.name
 
@@ -158,8 +162,11 @@ _ENTRY = {
     "version": re.compile(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}"),
     "thread": _THREAD,
 }
+# The flat form remains readable for diagnostic records written before 7.0.
+_LAYER = "|".join(launch_paths.LAYERS)
 _LINE = re.compile(
-    r"(?:main\.py|(?:radar|lib)/[A-Za-z_][A-Za-z0-9_]{0,70}\.py|lib/<[A-Za-z_]{1,40}>)"
+    rf"(?:main\.py|(?:radar(?:/(?:{_LAYER}))?|lib)/"
+    r"[A-Za-z_][A-Za-z0-9_]{0,70}\.py|lib/<[A-Za-z_]{1,40}>)"
     r":[0-9]{1,7} [A-Za-z_<>][A-Za-z0-9_<>]{0,119}"
 )
 _TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_.<>]{0,119}(?: [A-Z][A-Z0-9_]{0,59})?")

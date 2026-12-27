@@ -63,6 +63,14 @@ class Trail(unittest.TestCase):
             errorlog.record(exc, fatal=True)
         self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/quote_fields\.py:\d+ symbol$")
 
+    def test_known_layers_and_legacy_frames_only(self):
+        for filename in ("radar/feeds.py", "radar/market/quotes.py", "radar/base/quote_fields.py"):
+            self.assertEqual(errorlog._place(str(ROOT / filename)), filename)
+            self.assertRegex(filename + ":17 read", errorlog._LINE)
+        for filename in ("radar/private/notes.py", "radar/base/sub/notes.py", "radar/../notes.py"):
+            self.assertEqual(errorlog._place(filename), "lib/notes.py")
+            self.assertNotRegex(filename + ":17 read", errorlog._LINE)
+
     def test_normal_results_are_skipped_but_bugs_are_kept(self):
         self.capture(feeds.FeedError("超时"))
         self.capture(InterruptedError("stop"))

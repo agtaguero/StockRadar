@@ -3,15 +3,13 @@
 import sys
 from pathlib import Path
 
+from .launch_paths import APP_ROOT
+
 OPERATIONS = {"manual41"}
 
 
 def guide():
-    root = (
-        Path(sys.executable).resolve().parent
-        if getattr(sys, "frozen", False)
-        else Path(__file__).resolve().parents[1]
-    )
+    root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else APP_ROOT
     try:
         blocks = (root / "docs" / "USER-GUIDE.md").read_text(encoding="utf-8").split("\n## ")[1:]
         chapters = []

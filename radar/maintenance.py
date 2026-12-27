@@ -17,6 +17,7 @@ from . import backup_media, host45, schema
 from . import sql41 as sqlite3
 from .host45 import owned as _owned
 from .host45 import publish as _publish
+from .launch_paths import APP_ROOT
 from .schema import MODE_IDS as _MODE_IDS
 from .schema import validate as _validate
 from .timing import CST
@@ -74,7 +75,7 @@ def _desktop_entry(home):
         raise ValueError("登录启动的程序路径不能含等号")
     args = [str(exe)]
     if not getattr(sys, "frozen", False):
-        script = Path(__file__).resolve().parents[1] / "main.py"
+        script = APP_ROOT / "main.py"
         if not script.is_file():
             raise ValueError("无法找到源码入口 main.py")
         args.append(str(script))

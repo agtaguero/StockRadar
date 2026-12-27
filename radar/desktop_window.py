@@ -19,9 +19,10 @@ from radar import (
     tray50,
     updater46,
 )
+from radar.launch_paths import APP_ROOT
 from radar.web_bridge import Bridge, library_error
 
-ASSETS = Path(__file__).resolve().parents[1] / "ui"
+ASSETS = APP_ROOT / "ui"
 
 
 class LocalPage(QWebEnginePage):

@@ -12,7 +12,8 @@ from pathlib import Path
 from threading import Lock
 from time import perf_counter_ns as _now
 
-_PACKAGE = Path(__file__).parent
+from .launch_paths import APP_ROOT, LAYERS, PACKAGE
+
 _SITES = 12
 _MS = 1_000_000
 
@@ -26,9 +27,11 @@ def _site():
         frame = frame.f_back
     if frame:
         source = Path(frame.f_code.co_filename)
+        folder = source.parent
+        known = folder == PACKAGE or (folder.parent == PACKAGE and folder.name in LAYERS)
         if (
-            source.parent == _PACKAGE and re.fullmatch("[a-z][a-z0-9_]*[.]py", source.name)
-        ) or source == _PACKAGE.parent / "main.py":
+            known and re.fullmatch("[a-z][a-z0-9_]*[.]py", source.name)
+        ) or source == APP_ROOT / "main.py":
             return f"{source.name}:{frame.f_lineno}"
     return "other:0"
 

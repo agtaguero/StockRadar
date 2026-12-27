@@ -4,6 +4,11 @@ import os
 import sys
 from pathlib import Path
 
+# Source trees and both desktop payloads keep the Python and UI trees together.
+APP_ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = APP_ROOT / "radar"
+LAYERS = ("base", "market", "strategy", "backtest", "portfolio", "research", "ai", "workers", "app")
+
 
 def windows_default():
     return Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData/Local") / "StockRadar"
@@ -22,4 +27,4 @@ def command(*, windows):
         windows and Path(sys.executable).name.lower() == "stockradar.exe"
     ):
         return [sys.executable]
-    return [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "main.py")]
+    return [sys.executable, "-B", str(APP_ROOT / "main.py")]
