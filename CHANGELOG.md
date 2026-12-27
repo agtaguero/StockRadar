@@ -2,6 +2,10 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
+## 7.0.0 · 开发中
+
+[工程整理和资料库升级](docs/plan-7.0.md) · [分阶段验收](docs/checks-7.0.md)
+
 ## 6.6.2 · 2026-12-27
 
 [下载 6.6.2](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [接入说明](docs/plan-6.6.2.md) · [使用步骤](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md) · [升级说明](docs/UPGRADING.md)
