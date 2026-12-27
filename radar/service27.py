@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import (
     account37,
+    agent662,
     alerts26,
     assets25,
     assistant29,
@@ -47,6 +48,7 @@ from . import (
 from .services import BLOCKING
 
 DESKS = (
+    agent662,
     study59,
     contest56,
     experiment55,
@@ -143,6 +145,7 @@ class Desk:
             self.b.send(modelReset50=True)
 
     def detach(self, switch=False):
+        self.desks[agent662].detach()
         self.desks[study59].detach()
         self.desks[research52].detach()
         self.desks[contest56].detach()
@@ -164,6 +167,7 @@ class Desk:
     def poll(self, t):
         # The authorized full-universe scan reserves its quote jobs before optional ranking refresh.
         self.desks[cloud50].poll(t)
+        self.desks[agent662].poll()
         self.desks[work50].poll(t)
         self.desks[quant47].poll(t)
         self.desks[focus34].poll(t)

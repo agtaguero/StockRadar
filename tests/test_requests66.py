@@ -24,7 +24,7 @@ GROUPS = {
     ).split(),
     "console60": "discard60 exchangePage60 pauseAccount60 pauseTask60 runtime60 stopTask60 tray60".split(),
     "plus": (
-        "account37 account662 addAlert26 adopt50 advance59 ai29 alerts26 applyMinutes39 archive59 assetAdd25 "
+        "account37 account662 addAlert26 adopt50 advance59 agent662 ai29 alerts26 applyMinutes39 archive59 assetAdd25 "
         "assetCatalog25 assetRefresh25 assetRemove25 assetStop25 assets25 audit55 authorizeCloud50 "
         "autoProfile50 bars32 buildResearch29 calc59 calendar31 calendar38 cancel37 cancelAI29 "
         "cancelRetry50 capturePool32 channel34 checkPool50 checkRange31 checkStrategy54 "
@@ -175,7 +175,7 @@ class Requests(unittest.TestCase):
         return json.loads(main.Bridge.request(self.b, json.dumps([op, data])))
 
     def test_all_receivers_and_payloads(self):
-        self.assertEqual(len(NAMES), 397)
+        self.assertEqual(len(NAMES), 398)
         self.assertEqual(sum(map(len, GROUPS.values())), len(NAMES))
         for target, names in GROUPS.items():
             if target == "local":

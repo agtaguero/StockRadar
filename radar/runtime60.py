@@ -5,6 +5,7 @@ import time
 from collections import deque
 
 from . import (
+    agent662,
     closeplan50,
     cloud50,
     cockpit35,
@@ -77,6 +78,7 @@ TITLES = {
     "minutes18": ("盘中异动", "minute18"),
     "study22": ("信号检验", "study22"),
     "research52": ("策略研究", "factor53"),
+    agent662.JOB: ("助手 · 自主研究", ""),
     "planLogin662": ("ChatGPT 登录", "model29"),
     "planModels662": ("刷新订阅模型", "model29"),
     "planLogout662": ("断开订阅会话", "model29"),
@@ -104,8 +106,9 @@ STOP = (
     | experiment55.JOBS
     | contest56.JOBS
     | study59.JOBS
+    | agent662.JOBS
 )
-PAUSE = {experiment55.JOB, contest56.JOB}
+PAUSE = {experiment55.JOB, contest56.JOB, agent662.JOB}
 
 
 def timestamp():
@@ -222,8 +225,12 @@ class Desk:
             stop = b.jobs[name].is_set()
             paused = False
             if name in PAUSE:
-                desk = b.plus.desks[contest56 if name in contest56.JOBS else experiment55]
-                paused = desk.paused.is_set()
+                module = {
+                    contest56.JOB: contest56,
+                    experiment55.JOB: experiment55,
+                    agent662.JOB: agent662,
+                }[name]
+                paused = b.plus.desks[module].paused.is_set()
             rows.append(
                 dict(
                     id=v["id"],
@@ -289,11 +296,16 @@ class Desk:
         if op == "pauseTask60":
             if name not in PAUSE or type(x.get("paused")) is not bool:
                 raise ValueError("这项任务不支持暂停")
-            b.plus.request(
-                "pause55" if name == experiment55.JOB else "pause56", dict(paused=x["paused"])
-            )
+            if name == agent662.JOB:
+                b.plus.desks[agent662].control("pause" if x["paused"] else "resume")
+            else:
+                b.plus.request(
+                    "pause55" if name == experiment55.JOB else "pause56", dict(paused=x["paused"])
+                )
         elif name not in STOP or x.get("confirm") is not True:
             raise ValueError("请确认停止当前任务")
+        elif name == agent662.JOB:
+            b.plus.desks[agent662].control("stop")
         elif name in experiment55.JOBS:
             b.plus.request("stop55", {})
         elif name in contest56.JOBS:
