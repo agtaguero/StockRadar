@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 
 from . import (
     audit50,
+    cloud_schedule,
     contrast50,
     dossier50,
     example50,
@@ -294,6 +295,7 @@ class Desk:
         return self.b.plus.desks[model29].paper
 
     def _reset(self):
+        self.wake = None
         self.flows.clear()
         self.reminder = None
         self.parts = []
@@ -403,6 +405,7 @@ class Desk:
             self.controls.sync()
 
     def _active(self, s):
+        self.wake = None
         self.active = s["id"] if s and s["status"] in paper50.ACTIVE else None
         self.status = s["status"] if s else ""
         self.days = len(s["daily"]) if s else 0
@@ -838,7 +841,9 @@ class Desk:
     def _ticks(self, s, t, decision=False):
         if TICK in self.tasks:
             return
-        interval = 5 if s["pending"] else (20 if session47.window(t) == "close" else 45)
+        interval = 5 if s["pending"] else (
+            20 if session47.window(t) == "close" else cloud_schedule.QUOTE_INTERVAL
+        )
         if (
             not decision
             and self.last_tick
@@ -945,6 +950,15 @@ class Desk:
         if not self.active:
             return
         try:
+            version = audit50.change_token(self.db)
+            if (
+                self.wake
+                and not self.tasks
+                and self.wake.idle(t, version)
+                and (self.status == "paused" or self.models.current(self.auth))
+            ):
+                return
+            self.wake = None
             s = audit50.read(self.db, active=True)
             if not s:
                 self._active(None)
@@ -956,6 +970,10 @@ class Desk:
                 return
             if self._rotate(s, t):
                 self._advance(s, t)
+            if self.active and self.status == s["status"] and not self.tasks:
+                self.wake = cloud_schedule.next_check(
+                    s, t, version, listed=self.directory.get("day") == str(t.date()), last_tick=self.last_tick
+                )
         except Exception:
             self._failure()
 
@@ -1006,7 +1024,7 @@ class Desk:
         # Establish the daily universe around opening, with a new attempt on an incomplete list.
         if self.directory.get("day") != day["day"]:
             if (
-                time(9, 10) <= t.time() < session47.CUTOFF
+                cloud_schedule.DIRECTORY_START <= t.time() < session47.CUTOFF
                 and LIST not in self.tasks
                 and stamp(t) >= s["retry"]
             ):
@@ -1075,7 +1093,7 @@ class Desk:
             and not s["rescan"]
             and not scan.get("abandoned")
             and MONEY not in self.tasks
-            and (_elapsed(t, s["decisionDue"]) >= -15 or levels50.requested(s, t))
+            and (_elapsed(t, s["decisionDue"]) >= -cloud_schedule.FLOW_LEAD or levels50.requested(s, t))
         ):
             codes = sorted(set(s["book"]["holdings"]) | {p["code"] for p in s["candidates"]})
             if codes and self.flows.start(t):

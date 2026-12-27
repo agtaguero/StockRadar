@@ -32,6 +32,13 @@ def _id(value):
     return value
 
 
+def change_token(db):
+    """Detect writes on this connection and committed changes from other processes."""
+    if db.in_transaction:
+        return None
+    return id(db), db.total_changes, db.execute("PRAGMA data_version").fetchone()[0]
+
+
 def read(db, key=None, *, active=False):
     query = "SELECT id,revision,body FROM experiments50"
     params = ()
