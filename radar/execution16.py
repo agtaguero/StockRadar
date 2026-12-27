@@ -4,9 +4,9 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
-from . import trading
+from . import price_rules, trading
 from .bar_inputs import valid_bar
-from .mood import _STOCK, _bounds, _exception, _fen
+from .symbols import STOCK as _STOCK
 
 DEFAULT_COSTS = dict(commissionBps=2.5, minCommission=5, stampBps=5, transferBps=0.1, slippageBps=5)
 # 限制单笔规模，确保传入界面再读回时仍可区分每一分。
@@ -96,7 +96,7 @@ def _affordable(price, increment, budget, costs):
 def _check_name(name):
     if not isinstance(name, str):
         raise ValueError("股票简称无效")
-    if name and (issue := _exception(name)):
+    if name and (issue := price_rules.name_warning(name)):
         raise ValueError(f"特殊股票暂停撮合（{issue}）")
 
 
@@ -112,7 +112,7 @@ def _check_bar(code, bar, day, label):
     if bar.get("adjusted") or bar.get("exRight"):
         raise ValueError(f"{label}为复权或除权数据")
     _check_name(bar.get("name", ""))
-    if not valid_bar(bar, code) or not all(_fen(bar[k]) for k in ("open", "high", "low", "close")):
+    if not valid_bar(bar, code) or not all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close")):
         raise ValueError(f"{label}日线量价无效或价格未按分报价")
 
 
@@ -127,7 +127,7 @@ def _previous_day(day):
 
 
 def _price(code, sell, opening, close, costs):
-    upper, lower = _bounds(close, 20 if code.startswith(("30", "68")) else 10)
+    upper, lower = price_rules.bounds(close, 20 if code.startswith(("30", "68")) else 10)
     if lower <= 0 or not lower <= opening <= upper:
         raise ValueError("开盘价超出涨跌停估算范围或限价无效，疑似除权或特殊交易")
     if not sell and opening == upper:
@@ -205,7 +205,7 @@ def match_tick(quote, *, sell_qty=None, budget=None, costs=None):
         code = quote["code"]
         minimum(code)
         _check_name(quote["name"])
-        price, prev = _fen(quote["price"]), _fen(quote["prev"])
+        price, prev = price_rules.price_fen(quote["price"]), price_rules.price_fen(quote["prev"])
         if not price or not prev or not quote["name"] or quote.get("suspended"):
             raise ValueError("报价无效或停牌")
         sell = sell_qty is not None
@@ -251,16 +251,16 @@ def match(
         _check_name(name)
         _check_bar(code, bar, day, "执行日")
         _check_bar(code, previous, before, "上一交易日")
-        close = _fen(previous["close"])
+        close = price_rules.price_fen(previous["close"])
         actual = close
         if reference is not None:
-            close = _fen(reference)
+            close = price_rules.price_fen(reference)
             if not close:
                 raise ValueError("无效的除权参考价")
-        if "prev" in bar and _fen(bar["prev"]) not in (actual, close):
+        if "prev" in bar and price_rules.price_fen(bar["prev"]) not in (actual, close):
             raise ValueError("昨收与上一交易日收盘不符，疑似除权或日线异常")
         # 仅将昨收和开盘价用于盘口判断，不能根据全天是否开板、盘中价差等回填成交通知。
-        return _fill(code, side == "sell", _fen(bar["open"]), close, costs, qty, budget, available)
+        return _fill(code, side == "sell", price_rules.price_fen(bar["open"]), close, costs, qty, budget, available)
     except ValueError as error:
         return _reject(error)
 
@@ -272,7 +272,7 @@ def estimate_buy(code, previous, qty, *, costs=None, budget=None, name=""):
         _check_name(name)
         day = previous.get("date") if isinstance(previous, dict) else None
         _check_bar(code, previous, day, "决策日")
-        close = _fen(previous["close"])
+        close = price_rules.price_fen(previous["close"])
         return _fill(code, False, close, close, costs, qty, budget, 0)
     except ValueError as error:
         return _reject(error)

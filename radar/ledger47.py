@@ -1,6 +1,6 @@
 """Pure long-only paper books. All amounts in these books (including price) are integer fen."""
 
-from . import execution16, mood
+from . import execution16, price_rules
 
 BOOKS = ("ai", "factor")
 MONEY = ("price", "quote", "amount", "fees", "commission", "stamp", "transfer", "cashFlow", "slippage")
@@ -50,7 +50,7 @@ def mark(book, quotes):
     for code, pos in book["holdings"].items():
         q = quotes.get(code)
         if q and q["time"] > pos["asof"]:
-            pos.update(mark=mood._fen(q["price"]), asof=q["time"], source=q["source"])
+            pos.update(mark=price_rules.price_fen(q["price"]), asof=q["time"], source=q["source"])
 
 
 def measure(book, capital):
@@ -151,7 +151,7 @@ def _buys(book, cfg, number, quotes, model, blacklist, key):
         if code in blacklist:
             _blocked(book, code, "已列入黑名单", q["time"])
             continue
-        if mood._fen(q["prev"]) != mood._fen(sig["prev"]):
+        if price_rules.price_fen(q["prev"]) != price_rules.price_fen(sig["prev"]):
             _blocked(book, code, "报价昨收与训练日线不一致，核查除权或数据源", q["time"])
             continue
         budget = min(book["cash"], cfg["capital"] * 100 // cfg["slots"])

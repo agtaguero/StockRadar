@@ -5,7 +5,7 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 
-from . import demo, ladder27, mood, rules21, trading
+from . import demo, ladder27, mood, price_rules, rules21, symbols, trading
 from . import sql41 as sqlite3
 from .ladder27 import mean, ratio
 
@@ -59,7 +59,7 @@ def _summary(day, rows, earlier, total, score_before):
     first = sum(r["streak"] == 1 and not r["floor"] for r in pool)
     uncertain = sum(r["streak"] == 1 and r["floor"] for r in pool)
     yesterday = [rows[c] for c, r in earlier.items() if r["streak"] and c in rows]
-    mood_score, parts = mood._score(items, up, flat, len(pool), lower, touched, yesterday)
+    mood_score, parts = mood.breadth_score(items, up, flat, len(pool), lower, touched, yesterday)
     score = mood_score if valid else None
     height = max((r["streak"] for r in pool), default=0)
     rate = ratio(broken, touched)
@@ -183,7 +183,7 @@ def _bounds(db, end, blocked):
     starts = {}
     last = ""
     for code, first, latest in rows:
-        if not isinstance(code, str) or not mood._STOCK.fullmatch(code) or not first or code in blocked:
+        if not isinstance(code, str) or not symbols.STOCK.fullmatch(code) or not first or code in blocked:
             continue
         if not rules21._session(first) or not rules21._session(latest):
             valid = [
@@ -214,7 +214,7 @@ def _snapshot(db, p, blocked, cancel, progress):
     ):
         if (
             not isinstance(c, str)
-            or not mood._STOCK.fullmatch(c)
+            or not symbols.STOCK.fullmatch(c)
             or c in blocked
             or not isinstance(stamp, str)
             or not rules21._session(stamp[:10])
@@ -302,7 +302,7 @@ def _example(db):
         prev = 1000
         for ago in reversed(range(60)):
             day = dates[ago]
-            upper, lower = mood._bounds(prev, 10)
+            upper, lower = price_rules.bounds(prev, 10)
             move = (i * 3 + ago * 5) % 9 - 4
             hit = (i < 4 and ago < 4 - i) or (i in (6, 7) and ago == 1) or (i in (8, 9) and ago == 0)
             close = upper if hit else round(prev * (100 + move) / 100)

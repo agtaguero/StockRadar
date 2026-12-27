@@ -11,7 +11,7 @@ from math import fsum, isfinite
 from pathlib import Path
 from weakref import ref
 
-from . import demo, mood, signals16, strategy, timing, trading
+from . import demo, price_rules, signals16, strategy, symbols, timing, trading
 from . import sql41 as sqlite3
 from .bar_inputs import valid_bar
 
@@ -287,7 +287,7 @@ def evaluate(rule, bars, day=None):
             valid_bar(bar, code)
             and not bar.get("adjusted")
             and not bar.get("exRight")
-            and all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))
+            and all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close"))
         )
         selected.append((stamp, bar if valid else None))
     day = day or last
@@ -301,7 +301,7 @@ def _custom(codes):
     if (
         not isinstance(codes, list)
         or not codes
-        or any(not isinstance(c, str) or not mood._STOCK.fullmatch(c) for c in codes)
+        or any(not isinstance(c, str) or not symbols.STOCK.fullmatch(c) for c in codes)
     ):
         raise ValueError("请输入沪深 A 股六位代码，多个代码用空格或逗号分隔")
     if len(set(codes)) > 500:
@@ -319,7 +319,7 @@ def _members(core):
 
 
 def _select(core, candidates, blocked):
-    stocks = {c for c in candidates if isinstance(c, str) and mood._STOCK.fullmatch(c)}
+    stocks = {c for c in candidates if isinstance(c, str) and symbols.STOCK.fullmatch(c)}
     denied = stocks & blocked
     codes = sorted(
         c
@@ -355,7 +355,7 @@ def _bounds(core):
            FROM (SELECT DISTINCT code FROM bars) AS codes""",
         (limit, limit),
     ):
-        if not start or not isinstance(code, str) or not mood._STOCK.fullmatch(code):
+        if not start or not isinstance(code, str) or not symbols.STOCK.fullmatch(code):
             continue
         if not _session(start) or not _session(end):
             # 若损坏的日期位于边界，仅重新读取这只股票的交易日期。

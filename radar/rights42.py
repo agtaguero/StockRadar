@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from . import mood, rights33
+from . import price_rules, rights33
 from .rights33 import ratio, reference
 
 _DELETE_DAY = "DELETE FROM peak_days42 WHERE owner=?"
@@ -112,10 +112,10 @@ def comparable(code, current, previous, action):
     try:
         before = previous["close"]
         ex = reference(before, action) if action else before
-        if "prev" in current and mood._fen(current["prev"]) not in (mood._fen(before), mood._fen(ex)):
+        if "prev" in current and price_rules.price_fen(current["prev"]) not in (price_rules.price_fen(before), price_rules.price_fen(ex)):
             return False
-        upper, lower = mood._bounds(mood._fen(ex), 20 if code.startswith(("30", "68")) else 10)
-        return all(lower <= mood._fen(current[key]) <= upper for key in ("open", "close"))
+        upper, lower = price_rules.bounds(price_rules.price_fen(ex), 20 if code.startswith(("30", "68")) else 10)
+        return all(lower <= price_rules.price_fen(current[key]) <= upper for key in ("open", "close"))
     except (TypeError, ValueError, KeyError, ArithmeticError):
         return False
 

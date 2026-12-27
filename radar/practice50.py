@@ -9,8 +9,8 @@ from . import (
     execution16,
     feeds,
     market50,
-    mood,
     observations50,
+    price_rules,
     replay23,
     research50,
     sources17,
@@ -84,7 +84,7 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
             not isinstance(name, str)
             or not name.isprintable()
             or len(name) > 32
-            or mood._exception(name)
+            or price_rules.name_warning(name)
         ):
             continue
         options.append(dict(code=c, name=name))
@@ -100,7 +100,7 @@ def _verified_bar(c, bar):
         valid_bar(bar, c)
         and not bar.get("adjusted")
         and bar.get("finalized", True) is True
-        and all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))
+        and all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close"))
         and int(bar["volume"]) == bar["volume"]
     )
 
@@ -155,7 +155,7 @@ def _agrees(db, c, bars):
             prior.get("adjusted")
             or prior.get("exRight")
             or prior.get("suspended")
-            or any(mood._fen(prior.get(k)) != mood._fen(chosen[day][k]) for k in ("open", "high", "low"))
+            or any(price_rules.price_fen(prior.get(k)) != price_rules.price_fen(chosen[day][k]) for k in ("open", "high", "low"))
         ):
             return False
     return not any(
@@ -199,7 +199,7 @@ def _download(db, cfg, names, t, token, post, cached):
                 except feeds.FeedError:
                     pass
                 if q and (
-                    mood._exception(q["name"]) or not q["name"].isprintable() or len(q["name"]) > 32
+                    price_rules.name_warning(q["name"]) or not q["name"].isprintable() or len(q["name"]) > 32
                 ):
                     continue
                 if q.get("name"):

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from statistics import StatisticsError, correlation
 
-from . import mood, paper16, risk19, sectors, trading
+from . import paper16, price_rules, risk19, sectors, trading
 from .risk19 import _amount, _pct
 
 OPERATIONS = {"stress24"}
@@ -37,7 +37,7 @@ def _manual_price(a, code):
         return None
     if stamp.isoformat(" ") != q["time"] or not trading.is_session(stamp.date()):
         return None
-    return mood._fen(q.get("price"))
+    return price_rules.price_fen(q.get("price"))
 
 
 def _holdings(a, notes):
@@ -151,12 +151,12 @@ def _series(db, code, days):
         b, prior = bars.get(day), bars.get(previous)
         if not b or not prior:
             continue
-        last = mood._fen(prior["close"])
-        close = mood._fen(b["close"])
-        if not last or not close or mood._fen(b.get("prev", prior["close"])) != last:
+        last = price_rules.price_fen(prior["close"])
+        close = price_rules.price_fen(b["close"])
+        if not last or not close or price_rules.price_fen(b.get("prev", prior["close"])) != last:
             continue
-        upper, lower = mood._bounds(last, rate)
-        if mood._range_ok(b, close, upper, lower):
+        upper, lower = price_rules.bounds(last, rate)
+        if price_rules.valid_range(b, close, upper, lower):
             result[day] = close / last - 1
     return result
 

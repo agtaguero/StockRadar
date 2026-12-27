@@ -2,7 +2,8 @@
 
 from math import ceil, fsum, isfinite
 
-from .mood import _STOCK, _bounds, _exception, _fen, _previous, _range_ok
+from . import price_rules
+from .symbols import STOCK as _STOCK
 
 _TRIGGERS = {
     "放量突破": "现价突破前 20 日高，现价>MA5>MA20，位于日内上半区，量≥前 5 日均量 1.50 倍",
@@ -62,28 +63,28 @@ def _expansion(ratio):
 def _first_board(bars, rate, upper, peak, ratio, volume_text):
     name = "首板突破"
     before, yesterday, today = bars[-3:]
-    if yesterday["date"] != _previous(today["date"]) or before["date"] != _previous(yesterday["date"]):
+    if yesterday["date"] != price_rules.previous_session_iso(today["date"]) or before["date"] != price_rules.previous_session_iso(yesterday["date"]):
         return _missing(name, "缺少相邻的前两个交易日，不能排除连板")
-    base, last = _fen(before["close"]), _fen(yesterday["close"])
+    base, last = price_rules.price_fen(before["close"]), price_rules.price_fen(yesterday["close"])
     if (
         not base
         or not before.get("finalized", True)
         or not yesterday.get("finalized", True)
-        or (yesterday.get("name") and _exception(str(yesterday["name"])))
-        or ("prev" in yesterday and _fen(yesterday["prev"]) != base)
+        or (yesterday.get("name") and price_rules.name_warning(str(yesterday["name"])))
+        or ("prev" in yesterday and price_rules.price_fen(yesterday["prev"]) != base)
     ):
         return _missing(name, "近两日收盘或昨日限价依据不可核验，不能排除连板")
-    prior_upper, prior_lower = _bounds(base, rate)
-    if prior_lower <= 0 or not _range_ok(yesterday, last, prior_upper, prior_lower):
+    prior_upper, prior_lower = price_rules.bounds(base, rate)
+    if prior_lower <= 0 or not price_rules.valid_range(yesterday, last, prior_upper, prior_lower):
         return _missing(name, "昨日价格超出估算范围，需核实除权或特殊交易")
 
-    first, at_limit, breakout = last < prior_upper, _fen(today["close"]) == upper, today["close"] > peak
+    first, at_limit, breakout = last < prior_upper, price_rules.price_fen(today["close"]) == upper, today["close"] > peak
     risks = []
     if not first:
         risks.append("昨日已收在估算涨停价，今日再涨停属于连板")
     if at_limit:
         risks.append("现价处于估算涨停价，可能无法成交，也可能开板回落")
-    elif _fen(today["high"]) == upper:
+    elif price_rules.price_fen(today["high"]) == upper:
         risks.append("盘中触及估算涨停价后回落，当前未封板")
     return _signal(
         name,
@@ -173,8 +174,8 @@ def _auction(entry, today, prev, mean_volume, stamp):
         return _missing(name, "报价早于 09:25 开盘集合竞价成交时点")
     if not isinstance(entry, dict) or entry.get("date") != today["date"]:
         return _missing(name, "缺少当日 09:25 集合竞价成交价量，不能用日线推算")
-    price, volume = _fen(entry.get("price")), entry.get("volume")
-    if not price or price != _fen(today["open"]):
+    price, volume = price_rules.price_fen(entry.get("price")), entry.get("volume")
+    if not price or price != price_rules.price_fen(today["open"]):
         return _missing(name, "竞价成交价无效或与当日开盘价不符")
     if type(volume) not in (int, float) or not 0 < volume <= today["volume"] or volume != int(volume):
         return _missing(name, "竞价成交量缺失、非整股或超过当日累计成交量")
@@ -210,18 +211,18 @@ def evaluate(q: dict, bars: list[dict], ctx: dict) -> list[dict]:
         return [_missing(name, "缺少截至报价日的 60 根日线") for name in _TRIGGERS]
     today = bars[-1]
     code = str(q.get("code") or "")
-    problem = _exception(str(q.get("name") or ""))
-    prev_fen, price_fen = _fen(q.get("prev")), _fen(today["close"])
+    problem = price_rules.name_warning(str(q.get("name") or ""))
+    prev_fen, price_fen = price_rules.price_fen(q.get("prev")), price_rules.price_fen(today["close"])
     rate = 20 if code.startswith(("30", "68")) else 10
     if not _STOCK.fullmatch(code):
         problem = "缺少有效沪深 A 股代码"
-    elif not prev_fen or prev_fen != _fen(bars[-2]["close"]):
+    elif not prev_fen or prev_fen != price_rules.price_fen(bars[-2]["close"]):
         problem = "昨收缺失或与上根日线不符，需核实除权及日线缺口"
     elif not problem:
-        upper, lower = _bounds(prev_fen, rate)
-        if not price_fen or lower <= 0 or not _range_ok(today, price_fen, upper, lower):
+        upper, lower = price_rules.bounds(prev_fen, rate)
+        if not price_fen or lower <= 0 or not price_rules.valid_range(today, price_fen, upper, lower):
             problem = "价格无效或超过估算涨跌停范围，需核实除权及特殊交易"
-        elif _fen(today["high"]) == _fen(today["low"]) and price_fen in (upper, lower):
+        elif price_rules.price_fen(today["high"]) == price_rules.price_fen(today["low"]) and price_fen in (upper, lower):
             problem = "一字涨跌停，成交受限"
     if problem:
         return [_missing(name, problem) for name in _TRIGGERS]

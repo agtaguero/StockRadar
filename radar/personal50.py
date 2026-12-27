@@ -3,7 +3,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import chain
 
-from . import demo, market50, mood, sources17, timing, trading
+from . import demo, market50, price_rules, sources17, timing, trading
 
 _CENT = Decimal("0.01")
 _TIMELY = {timing.LIVE, timing.NOON, timing.PREVIOUS, timing.CLOSED, timing.DEMO}
@@ -17,7 +17,7 @@ def mark(q, cost, qty, changed):
     def total(diff):
         return float((quantity * diff).quantize(_CENT, rounding=ROUND_HALF_UP))
 
-    ex = q.get("exRight") or mood._exception(q["name"]) == "除权除息"
+    ex = q.get("exRight") or price_rules.name_warning(q["name"]) == "除权除息"
     return dict(
         value=total(price),
         floating=None if ex else total(price - Decimal(str(cost))),
@@ -109,7 +109,7 @@ def view(desk, t):
                 and not new.get("priceConflict")
                 and (c, tick) not in conflicts
             ):
-                if tick[:10] != day or not mood._positive(new.get("volume")):
+                if tick[:10] != day or not price_rules.positive(new.get("volume")):
                     continue
                 quality = _quality(new, t, mode, labels)
                 if quality not in _TIMELY:
@@ -131,7 +131,7 @@ def view(desk, t):
             issue = timing.STALE
         if c in positions:
             cost, qty = positions[c]
-            if not mood._positive(cost) or not mood._positive(qty) or cost > 1e9 or qty > 1e9:
+            if not price_rules.positive(cost) or not price_rules.positive(qty) or cost > 1e9 or qty > 1e9:
                 issue = "成本或股数待核对"
             if issue:
                 output["positions"][c] = {"status": issue}

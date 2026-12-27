@@ -4,7 +4,7 @@ from datetime import date
 from hashlib import sha256
 from math import fsum, isfinite, sqrt, tanh
 
-from . import mood, trading
+from . import price_rules, trading
 
 VERSION = "Ridge 1.0"
 FEATURES = ("单日动量", "五日动量", "二十日动量", "均线偏离", "波动率", "量能", "距近期高点")
@@ -18,9 +18,9 @@ def _valid(row):
         return False
     if row.get("adjusted") or row.get("adjustment") not in (None, "", "raw", "不复权"):
         return False
-    if not mood._positive(row.get("volume")):
+    if not price_rules.positive(row.get("volume")):
         return False
-    op, high, low, close = (mood._fen(row.get(k)) for k in ("open", "high", "low", "close"))
+    op, high, low, close = (price_rules.price_fen(row.get(k)) for k in ("open", "high", "low", "close"))
     return bool(op and high and low and close and low <= min(op, close) <= max(op, close) <= high)
 
 
@@ -38,11 +38,11 @@ def history(code, rows, cutoff):
         if not _valid(row) or row.get("code", code) != code or row.get("exRight"):
             break
         if segment:
-            upper, lower = mood._bounds(
-                mood._fen(row["close"]), 20 if code.startswith(("30", "68")) else 10
+            upper, lower = price_rules.bounds(
+                price_rules.price_fen(row["close"]), 20 if code.startswith(("30", "68")) else 10
             )
             following = segment[-1]
-            if not mood._range_ok(following, mood._fen(following["close"]), upper, lower):
+            if not price_rules.valid_range(following, price_rules.price_fen(following["close"]), upper, lower):
                 break
         segment.append(row)
         day = trading.previous_session(day)

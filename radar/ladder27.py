@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import fsum
 
-from . import archive25, metric18, mood, sectors, trading
+from . import archive25, metric18, price_rules, sectors, trading
 from .bar_inputs import paper_bar
 
 
@@ -64,29 +64,29 @@ def collect(db, code, dates, quote, output, omitted):
         name = _label(b.get("name") if b else None) or _label(local.get("name"))
         if (
             not b
-            or (name and mood._exception(name))
+            or (name and price_rules.name_warning(name))
             or (
                 local.get("time", "")[:10] == day
                 and (
-                    local.get("suspended") or (local.get("name") and mood._exception(str(local["name"])))
+                    local.get("suspended") or (local.get("name") and price_rules.name_warning(str(local["name"])))
                 )
             )
         ):
             window.clear()
             prior = None
             continue
-        close = mood._fen(b["close"])
+        close = price_rules.price_fen(b["close"])
         if window:
             prev = window[-1]
-            upper, lower = mood._bounds(prev, rate)
+            upper, lower = price_rules.bounds(prev, rate)
             if (
                 lower <= 0
-                or not mood._range_ok(b, close, upper, lower)
-                or ("prev" in b and mood._fen(b["prev"]) != prev)
+                or not price_rules.valid_range(b, close, upper, lower)
+                or ("prev" in b and price_rules.price_fen(b["prev"]) != prev)
                 or (
                     local.get("time", "")[:10] == day
                     and "prev" in local
-                    and mood._fen(local["prev"]) != prev
+                    and price_rules.price_fen(local["prev"]) != prev
                 )
             ):
                 window.clear()
@@ -113,15 +113,15 @@ def collect(db, code, dates, quote, output, omitted):
             sector=industry,
             change=round(100 * (close - prev) / prev, 6),
             close=b["close"],
-            amount=mood._positive(b.get("amount")),
+            amount=price_rules.positive(b.get("amount")),
             lower=lower / 100,
             upper=upper / 100,
             low=b["low"],
             streak=streak,
             floor=floor,
-            broken=not limit and mood._fen(b["high"]) == upper,
+            broken=not limit and price_rules.price_fen(b["high"]) == upper,
             down=close == lower,
-            locked=limit and mood._fen(b["low"]) == upper,
+            locked=limit and price_rules.price_fen(b["low"]) == upper,
             trend=trend,
             prior5=round(100 * (prev / window[-7] - 1), 4) if len(window) >= 7 else None,
         )
@@ -284,7 +284,7 @@ def times(db, day, pool, broken):
                 or dt.isoformat(" ") != stamp
                 or dt.second
                 or dt.date().isoformat() != day
-                or not all(mood._fen(v) for v in (opening, high, low, close))
+                or not all(price_rules.price_fen(v) for v in (opening, high, low, close))
                 or not (
                     row["low"]
                     <= low

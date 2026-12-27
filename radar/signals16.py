@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import date
 from itertools import groupby
 
-from . import factors15, history15, journal15, mood, multi15, trading
+from . import factors15, history15, journal15, multi15, symbols, trading
 from .bar_inputs import INDEX as _INDEX
 from .bar_inputs import WINDOW as _WINDOW
 from .bar_inputs import calendar as _calendar
@@ -285,7 +285,7 @@ def prepare(db, params, *, cancel=None, progress=lambda msg: None):
     if source not in ("history", "journal"):
         raise ValueError("请选择历史重算或多策略档案")
     if not isinstance(codes, (list, tuple)) or any(
-        not isinstance(c, str) or not mood._STOCK.fullmatch(c) for c in codes
+        not isinstance(c, str) or not symbols.STOCK.fullmatch(c) for c in codes
     ):
         raise ValueError("请填写有效的六位沪深 A 股代码")
     codes = sorted(set(codes))

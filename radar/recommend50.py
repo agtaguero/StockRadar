@@ -4,7 +4,7 @@ import math
 from collections import Counter
 from datetime import date
 
-from . import market50, mood, quality30
+from . import market50, price_rules, quality30
 from .research50 import number
 from .screen_inputs import features
 
@@ -116,7 +116,7 @@ def universe(quotes, cfg, blocked, halted, *, declined=None):
     for c, q in quotes.items():
         if not market50.stock(c):
             continue
-        reason = mood._exception(q["name"])
+        reason = price_rules.name_warning(q["name"])
         if c in blocked:
             reason = "黑名单"
         elif c in halted:
@@ -126,12 +126,12 @@ def universe(quotes, cfg, blocked, halted, *, declined=None):
         elif q.get("exRight") or q.get("adjusted"):
             reason = "除权或特殊报价"
         elif not reason:
-            prev = mood._fen(q["prev"])
-            price = mood._fen(q["price"])
+            prev = price_rules.price_fen(q["prev"])
+            price = price_rules.price_fen(q["price"])
             upper, lower = (
-                mood._bounds(prev, 20 if c.startswith(("30", "68")) else 10) if prev else (0, 0)
+                price_rules.bounds(prev, 20 if c.startswith(("30", "68")) else 10) if prev else (0, 0)
             )
-            if not (price and prev and mood._range_ok(q, price, upper, lower)):
+            if not (price and prev and price_rules.valid_range(q, price, upper, lower)):
                 reason = "量价异常"
             elif price in (upper, lower):
                 reason = "触及涨跌停"

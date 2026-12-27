@@ -4,7 +4,7 @@ import json
 from datetime import date, datetime
 from functools import lru_cache
 
-from . import mood, timing, trading
+from . import price_rules, timing, trading
 
 INDEX = "sh000300"
 WINDOW = 60
@@ -108,7 +108,7 @@ def signal_bar(code, day, close, raw):
         or b.get("finalized", True) is not True
         or b.get("adjusted")
         or b.get("exRight")
-        or (code != INDEX and not all(mood._fen(b[k]) for k in ("open", "high", "low", "close")))
+        or (code != INDEX and not all(price_rules.price_fen(b[k]) for k in ("open", "high", "low", "close")))
     ):
         return None
     # 共享日期字符串和固定键，避免在大批日线中常驻重复的 JSON 字段名。
@@ -137,7 +137,7 @@ def paper_bar(row):
         and bar.get("finalized", True) is True
         and not bar.get("adjusted")
         and valid_bar(bar, code)
-        and all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))
+        and all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close"))
     ):
         return bar
     return None

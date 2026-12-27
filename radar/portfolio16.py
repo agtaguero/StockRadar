@@ -6,7 +6,7 @@ from datetime import date
 from math import fsum, isfinite, sqrt
 from statistics import stdev
 
-from . import execution16, mood, multi15, trading
+from . import execution16, multi15, price_rules, trading
 from .bar_inputs import valid_bar
 from .execution16 import amount_fen as _fen
 
@@ -58,7 +58,7 @@ def _close(series, code, day):
         and not bar.get("adjusted")
         and not bar.get("exRight")
         and valid_bar(bar, code)
-        and (code == _INDEX or mood._fen(bar["close"]))
+        and (code == _INDEX or price_rules.price_fen(bar["close"]))
     ):
         return bar["close"]
     return None

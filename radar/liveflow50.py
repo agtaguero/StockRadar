@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import feeds, flow50, market50, mood, quote_decoders, session47, timing, viewport50
+from . import feeds, flow50, market50, price_rules, quote_decoders, session47, timing, viewport50
 
 MAX_BATCH = 100
 FRESH = 90
@@ -51,7 +51,7 @@ class Reading:
             and q.get("quality") != "报价冲突"
             and q["code"] == self.code
             and q["name"].replace(" ", "") == self.name.replace(" ", "")
-            and mood._fen(q["price"]) == self.cents
+            and price_rules.price_fen(q["price"]) == self.cents
             and abs(q["amount"] - self.amount) <= max(10000, self.amount * 0.05)
         ):
             return False
@@ -91,8 +91,8 @@ def parse(raw, codes, t):
             ):
                 continue
             tick = datetime.fromtimestamp(row["f124"], flow50._CHINA).replace(tzinfo=None)
-            cents = mood._fen(row["f2"])
-            amount = mood._positive(row["f6"])
+            cents = price_rules.price_fen(row["f2"])
+            amount = price_rules.positive(row["f6"])
             parts = dict(main=row["f62"], big=row["f72"], super=row["f66"])
             if (
                 not _fresh(tick, t)

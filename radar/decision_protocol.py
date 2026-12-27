@@ -3,7 +3,16 @@
 import math
 import re
 
-from . import depth50, modelprofile50, mood, proof50, research50, sector50, thesis50, transport29
+from . import (
+    depth50,
+    modelprofile50,
+    price_rules,
+    proof50,
+    research50,
+    sector50,
+    thesis50,
+    transport29,
+)
 from . import market50 as market
 from .market50 import dump
 from .screen_inputs import EXTENDED_COLUMNS, SHORTLIST
@@ -333,7 +342,7 @@ def _evidence(items, rows, kind, day=None, *, rebalance=False):
         item["name"] = r.get("name", "")
         item["evidence"] = [proof50.describe(k, units[k], r, rows, kind, day) for k in fields]
         if kind == "level":
-            price, base = mood._fen(item["price"]), mood._fen(r.get("price"))
+            price, base = price_rules.price_fen(item["price"]), price_rules.price_fen(r.get("price"))
             if (
                 "price" not in fields
                 or not price

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from . import mood, session47, sources17, symbols
+from . import price_rules, session47, sources17, symbols
 
 MAX_AGE = 30
 UNITS = {
@@ -22,7 +22,7 @@ def _side(rows, lower, upper, reverse):
     for r in rows:
         if not isinstance(r, dict):
             return None
-        price, qty = mood._fen(r.get("price")), r.get("qty")
+        price, qty = price_rules.price_fen(r.get("price")), r.get("qty")
         if not price or not lower <= price <= upper or type(qty) is not int or not 0 < qty <= 10**12:
             return None
         total += qty
@@ -37,7 +37,7 @@ def snapshot(q):
     if not isinstance(q, dict):
         return {}
     code, sides = q.get("code"), q.get("depth")
-    prev, last = mood._fen(q.get("prev")), mood._fen(q.get("price"))
+    prev, last = price_rules.price_fen(q.get("prev")), price_rules.price_fen(q.get("price"))
     if (
         not isinstance(code, str)
         or not symbols.STOCK.fullmatch(code)
@@ -48,11 +48,11 @@ def snapshot(q):
         or not last
     ):
         return {}
-    high, low = mood._bounds(prev, 20 if code.startswith(("30", "68")) else 10)
+    high, low = price_rules.bounds(prev, 20 if code.startswith(("30", "68")) else 10)
     for field in ("limitDown", "limitUp"):
         if field not in q:
             continue
-        n = mood._fen(q[field])
+        n = price_rules.price_fen(q[field])
         if not n:
             return {}
         if field == "limitDown":

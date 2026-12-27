@@ -13,7 +13,7 @@ from . import (
     feedback50,
     lots50,
     modelprofile50,
-    mood,
+    price_rules,
     research50,
     sector50,
     session47,
@@ -351,8 +351,8 @@ def _execution_facts(row, q, state):
         estimated = execution16._fill(
             code,
             False,
-            mood._fen(q["price"]),
-            mood._fen(q["prev"]),
+            price_rules.price_fen(q["price"]),
+            price_rules.price_fen(q["prev"]),
             state["config"]["costs"],
             qty,
             None,
@@ -407,7 +407,7 @@ def _since_scan(row, q, pick):
         and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}", when)
         and when[:10] == current[:10]
         and when <= current
-        and mood._fen(value)
+        and price_rules.price_fen(value)
         and (when < current or value == q["price"])
         and round((value / q["prev"] - 1) * 100, 3) == start.get("pct")
     ):
@@ -439,7 +439,7 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             positions[c].update(
                 sellable=bool(qty),
                 sellableQty=qty,
-                extraYuan=lots50.capacity(state["config"], h, mood._fen(quotes[c]["price"])) // 100
+                extraYuan=lots50.capacity(state["config"], h, price_rules.price_fen(quotes[c]["price"])) // 100
                 if fresh
                 else 0,
             )
@@ -461,8 +461,8 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
         extra = extras.get(code, {})
         matches = (
             extra.get("seriesDay") == market.asof(t)
-            and mood._fen(q["prev"])
-            and mood._fen(extra.get("seriesClose")) == mood._fen(q["prev"])
+            and price_rules.price_fen(q["prev"])
+            and price_rules.price_fen(extra.get("seriesClose")) == price_rules.price_fen(q["prev"])
         )
         for k in (*EXTRA, "seriesDay", "flowDay", "reportDay", "reportPublished", "valuationDay"):
             if k in (*PEERS, "pe", "pb", "valuationDay") and extra.get("valuationDay") != market.asof(t):

@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from statistics import mean, median, stdev
 
-from . import demo, finance28, funds28, mood, paper16, risk19, timing, trading
+from . import demo, finance28, funds28, paper16, price_rules, risk19, symbols, timing, trading
 from .symbols import INDICES
 
 _TITLES = {
@@ -32,7 +32,7 @@ def _move(bars, n=1):
 
 
 def _code(code):
-    return isinstance(code, str) and mood._STOCK.fullmatch(code)
+    return isinstance(code, str) and symbols.STOCK.fullmatch(code)
 
 
 def _series(db, code, cutoff, limit=21):
@@ -45,7 +45,7 @@ def _series(db, code, cutoff, limit=21):
         if result and result[-1].get("prev", bar["close"]) != bar["close"]:
             break
         result.append(bar)
-        day = mood._previous(day)
+        day = price_rules.previous_session_iso(day)
     return result
 
 
@@ -453,7 +453,7 @@ def _risk(r):
     positions = {
         code: (qty, cost)
         for code, qty, cost in r.db.execute("SELECT code,qty,cost FROM positions ORDER BY code")
-        if _code(code) and type(qty) is int and qty > 0 and mood._positive(cost)
+        if _code(code) and type(qty) is int and qty > 0 and price_rules.positive(cost)
     }
     source = "手动持仓、" + _BARS
     r.section("组合敞口 · 当前手动持仓")

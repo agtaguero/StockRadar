@@ -7,7 +7,7 @@ from decimal import Decimal
 from itertools import combinations
 from statistics import StatisticsError, correlation
 
-from . import execution16, mood, paper16, rights42, sectors, timing, trading
+from . import execution16, paper16, price_rules, rights42, sectors, timing, trading
 from .bar_inputs import valid_bar
 
 DEFAULTS = dict(
@@ -100,9 +100,9 @@ def _returns(db, code, day):
         before = trading.previous_session(d)
         bar, prev = bars.get(str(d)), bars.get(str(before))
         if bar and prev and bar.get("prev", prev["close"]) == prev["close"]:
-            close, last = mood._fen(bar["close"]), mood._fen(prev["close"])
+            close, last = price_rules.price_fen(bar["close"]), price_rules.price_fen(prev["close"])
             if close and last:
-                upper, lower = mood._bounds(last, 20 if code.startswith(("30", "68")) else 10)
+                upper, lower = price_rules.bounds(last, 20 if code.startswith(("30", "68")) else 10)
                 if lower <= close <= upper:
                     result[str(d)] = close / last - 1
         d = before
@@ -182,8 +182,8 @@ class Account:
         if (
             (q.get("time") or "")[:10] == self.day
             and not q.get("suspended")
-            and mood._positive(q.get("volume"))
-            and mood._positive(q.get("price"))
+            and price_rules.positive(q.get("volume"))
+            and price_rules.positive(q.get("price"))
             and timing.quality(q, self.clock, self.core.mode) not in (timing.STALE, timing.UNDATED)
         ):
             return q
@@ -202,10 +202,10 @@ class Account:
         peaks = dict(self.db.execute("SELECT code,price FROM peaks19"))
         for code, qty, cost in self.db.execute("SELECT code,qty,cost FROM positions ORDER BY code"):
             q = self.quote(code)
-            price = mood._fen(q.get("price"))
+            price = price_rules.price_fen(q.get("price"))
             peak = peaks.get(code)
             if price and self.core.mode == "live":
-                peak = mood._fen(rights42.peak(self.db, "position:" + code, q, _amount(peak)))
+                peak = price_rules.price_fen(rights42.peak(self.db, "position:" + code, q, _amount(peak)))
             if price and (price > (peak or 0) or peak != peaks.get(code)):
                 peak = max(price, peak or 0)
                 rights42.save_position_peak(self.db, code, peak)
@@ -328,8 +328,8 @@ class Account:
         exposure = 0
         uncovered = 0
         for code, p in self.positions.items():
-            price = mood._fen(p["price"])
-            peak = mood._fen(p["peak"])
+            price = price_rules.price_fen(p["price"])
+            peak = price_rules.price_fen(p["peak"])
             level = _allow(peak, 100 - s["trailPct"]) if peak else 0
             level = level if level > p["cost"] * 100 else None
             sector = self.industry(code)
@@ -415,7 +415,7 @@ class Account:
         index = self.quote("sh000300")
         market = (
             _pct(index["price"] - index["prev"], index["prev"])
-            if mood._positive(index.get("prev"))
+            if price_rules.positive(index.get("prev"))
             else None
         )
         if market is None:

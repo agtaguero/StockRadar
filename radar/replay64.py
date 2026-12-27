@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import execution16, mood, recommend50, research50, rights33, tape64
+from . import execution16, price_rules, recommend50, research50, rights33, tape64
 from .tape64 import HALTED, PRICE
 
 BUDGET = 20_000
@@ -149,9 +149,9 @@ def _match(line, i, side, costs, **args):
 
 
 def _value(entry, end, qty, cash, *, sale=None, mark=0):
-    after = round(sale["cashFlow"] * 100) if sale else mood._fen(mark) * qty
+    after = round(sale["cashFlow"] * 100) if sale else price_rules.price_fen(mark) * qty
     gross = (
-        mood._fen(sale["open"] if sale else mark) * qty + cash - mood._fen(entry["open"]) * entry["qty"]
+        price_rules.price_fen(sale["open"] if sale else mark) * qty + cash - price_rules.price_fen(entry["open"]) * entry["qty"]
     )
     return Outcome(
         "closed" if sale else "marked",
@@ -190,7 +190,7 @@ def _exit(line, due, entry, costs, first_change):
                 qty += int(bonus)
         if line.state[i] == HALTED or listed > line.days[i]:
             continue
-        if mood._exception(line.names[i]) not in ("", "简称缺失", "除权除息"):
+        if price_rules.name_warning(line.names[i]) not in ("", "简称缺失", "除权除息"):
             return Outcome("gap", i, "卖出日证券状态待核", qty, buy=entry)
         sale = _match(line, i, "sell", costs, qty=qty, available=qty)
         if sale["ok"]:
@@ -215,7 +215,7 @@ def outcomes(line, i, horizons, costs):
         state, reason = issue
     elif line.state[buy] == HALTED:
         state, reason = "rejected", "开盘停牌"
-    elif mood._exception(line.names[buy]) not in ("", "简称缺失", "除权除息"):
+    elif price_rules.name_warning(line.names[buy]) not in ("", "简称缺失", "除权除息"):
         state, reason = "rejected", "特殊股票暂停撮合"
     else:
         entry = _match(line, buy, "buy", costs, budget=BUDGET)

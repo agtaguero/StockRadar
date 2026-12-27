@@ -12,7 +12,7 @@ from pathlib import Path
 from weakref import ref
 
 from . import indicators26 as indicators
-from . import mood, rules21, signals16, trading
+from . import price_rules, rules21, signals16, trading
 from . import sql41 as sqlite3
 from .bar_inputs import valid_bar
 
@@ -432,7 +432,7 @@ def prepare_series(bars, day=None):
             not valid_bar(bar, code)
             or bar.get("adjusted")
             or bar.get("exRight")
-            or not all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))
+            or not all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close"))
         ):
             current = []
             continue

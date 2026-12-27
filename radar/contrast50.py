@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
-from . import market50, mood, screen_inputs, session47, timing
+from . import market50, price_rules, screen_inputs, session47, timing
 from .market50 import check, dump
 from .research50 import obj
 
@@ -160,7 +160,7 @@ def _score(db, key, end, scan, confirmed, conflicts, token):
             if (
                 not market50.stock(c)
                 or c in seen
-                or not mood._fen(price)
+                or not price_rules.price_fen(price)
                 or not 0 <= (observed - when).total_seconds() <= screen_inputs.STALE_SECONDS
                 or session47.window(when) != "live"
                 or not isinstance(name, str)

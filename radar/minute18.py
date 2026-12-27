@@ -9,11 +9,12 @@ from . import (
     demo,
     feeds,
     metric18,
-    mood,
+    price_rules,
     quote_decoders,
     quote_fields,
     sectors,
     sources17,
+    symbols,
     timing,
     trading,
 )
@@ -58,7 +59,7 @@ def _raw(code, provider):
     name = data.get("name", "")
     if not isinstance(name, str) or len(name) > 32:
         raise ValueError("证券简称异常")
-    return rows, mood._positive(data.get("preClose")), name.strip()
+    return rows, price_rules.positive(data.get("preClose")), name.strip()
 
 
 def _normalize(raw, clock):
@@ -76,7 +77,7 @@ def _normalize(raw, clock):
         ):
             continue
         op, high, low, close = quote_fields.ohlc(row["open"], row["high"], row["low"], row["close"])
-        if high > 1e9 or not all(mood._fen(price) for price in (op, high, low, close)):
+        if high > 1e9 or not all(price_rules.price_fen(price) for price in (op, high, low, close)):
             raise ValueError("分钟价格不符合股票报价单位")
         volume = quote_fields.number(row["volume"])
         if not volume.is_integer() or stamp in points:
@@ -196,7 +197,7 @@ def _volume_base(code, bars, day):
     for b in bars or ():
         d = b.get("date")
         if b.get("code", code) == code and b.get("finalized", True) and not b.get("suspended"):
-            history[d] = mood._positive(b.get("volume")) if d not in history else None
+            history[d] = price_rules.positive(b.get("volume")) if d not in history else None
     volumes = []
     for _ in range(5):
         day = trading.previous_session(day)
@@ -209,7 +210,7 @@ def _volume_base(code, bars, day):
 
 def fetch(code, q, bars, mode, clock=None):
     """可缓存原始包。缺日线时量比不可用，缺同日昨收时停用涉及昨收的判据。"""
-    if not isinstance(code, str) or not mood._STOCK.fullmatch(code) or mode not in ("live", "demo"):
+    if not isinstance(code, str) or not symbols.STOCK.fullmatch(code) or mode not in ("live", "demo"):
         raise ValueError("分钟雷达仅支持沪深 A 股和有效行情模式")
     clock = clock or timing.now()
     if mode == "demo":
@@ -233,8 +234,8 @@ def fetch(code, q, bars, mode, clock=None):
     except (TypeError, KeyError, ValueError):
         same_day = False
     if mode == "demo" or (same_day and q.get("source") not in ("本地 CSV", demo.SOURCE)):
-        prev = prev or mood._positive(q.get("prev"))
-    if not mood._fen(prev):
+        prev = prev or price_rules.positive(q.get("prev"))
+    if not price_rules.price_fen(prev):
         prev = None
     name = name or q.get("name") or ""
     industry, _ = sectors.classify(code, name, q.get("sector", ""))
@@ -277,10 +278,10 @@ def _event(stock, row, kind, label, detail, direction):
 
 def _limits(packet):
     code, name = packet["code"], packet["name"]
-    prev = mood._fen(packet["prev"])
-    if not prev or name == code or mood._exception(name):
+    prev = price_rules.price_fen(packet["prev"])
+    if not prev or name == code or price_rules.name_warning(name):
         return None
-    upper, lower = mood._bounds(prev, 20 if code.startswith(("30", "68")) else 10)
+    upper, lower = price_rules.bounds(prev, 20 if code.startswith(("30", "68")) else 10)
     return (upper / 100, lower / 100)
 
 

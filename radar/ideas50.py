@@ -6,8 +6,8 @@ from . import (
     demo,
     dossier50,
     market50,
-    mood,
     observations50,
+    price_rules,
     research50,
     timing,
     trading,
@@ -46,12 +46,12 @@ def _quote(desk, p, t, day):
     proof = dict(time=q["time"], source=q["source"])
     if tick["priceFlags"]:
         return dict(row, **proof, issue=tick["priceFlags"][0])
-    prev = mood._fen(p["price"])
-    if mood._fen(q["prev"]) != prev:
+    prev = price_rules.price_fen(p["price"])
+    if price_rules.price_fen(q["prev"]) != prev:
         return dict(row, **proof, issue="昨收与入选价不符")
-    actual = mood._fen(q["price"])
+    actual = price_rules.price_fen(q["price"])
     rate = 20 if code.startswith(("30", "68")) else 10
-    if not actual or not mood._range_ok(q, actual, *mood._bounds(prev, rate)):
+    if not actual or not price_rules.valid_range(q, actual, *price_rules.bounds(prev, rate)):
         return dict(row, **proof, issue="超出量价范围")
     return dict(
         row,
@@ -100,7 +100,7 @@ def reminder(desk, ref, code, t):
         _contested(desk.db, [pick], day, day)
         or q.get("adjusted")
         or q.get("priceConflict")
-        or (tick[:10] == day and mood._fen(q["price"]) != mood._fen(pick["price"]))
+        or (tick[:10] == day and price_rules.price_fen(q["price"]) != price_rules.price_fen(pick["price"]))
     ):
         return invalid
     level = pick.get("threshold")

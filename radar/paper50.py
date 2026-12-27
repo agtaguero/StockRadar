@@ -11,8 +11,8 @@ from . import (
     ledger47,
     levels50,
     lots50,
-    mood,
     pilot50,
+    price_rules,
     repeat50,
     score50,
     screen_inputs,
@@ -535,7 +535,7 @@ def _budget(s, o, t, blocked, *, price=None):
         if pos:
             if not cfg.get("rebalance"):
                 return "本轮不重复加仓"
-            cap = lots50.capacity(cfg, pos, price or mood._fen(o["proposal"]))
+            cap = lots50.capacity(cfg, pos, price or price_rules.price_fen(o["proposal"]))
             if o["amount"] * 100 > cap:
                 return lots50.EXCEEDS
         if c in blocked:
@@ -547,7 +547,7 @@ def _budget(s, o, t, blocked, *, price=None):
 
 def _fill(s, o, q, t, blocked):
     code = o["code"]
-    why = _budget(s, o, t, blocked, price=mood._fen(q["price"]))
+    why = _budget(s, o, t, blocked, price=price_rules.price_fen(q["price"]))
     if why:
         return why
     buy = o["side"] == "buy"
@@ -642,8 +642,8 @@ def admissible(s, t, rows, *, halted=None, conflicts=()):
         if (
             not violation
             and close
-            and close["day"] == mood._previous(str(t.date()))
-            and mood._fen(q["prev"]) != close["price"]
+            and close["day"] == price_rules.previous_session_iso(str(t.date()))
+            and price_rules.price_fen(q["prev"]) != close["price"]
         ):
             s["frozen"][c] = "持仓昨收与前一交易日确认收盘不符，冻结并保留原估值"
             violation = "昨收不连续"
@@ -696,7 +696,7 @@ def _account_tick(s, t, phase, quotes, missing, halted, conflicts, blocked):
     previous, count = book["drawdown"], len(book["trades"])
     for c, p in book["holdings"].items():
         if c in quotes and quotes[c]["time"] <= p["asof"]:
-            if quotes[c]["time"] < p["asof"] or mood._fen(quotes[c]["price"]) != p["mark"]:
+            if quotes[c]["time"] < p["asof"] or price_rules.price_fen(quotes[c]["price"]) != p["mark"]:
                 missing[c] = "逆序或同秒报价冲突"
                 del quotes[c]
     for c, q in quotes.items():

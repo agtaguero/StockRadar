@@ -9,10 +9,11 @@ from . import (
     demo,
     execution16,
     lessons50,
-    mood,
     paper16,
     practice_origin,
+    price_rules,
     risk19,
+    symbols,
     timing,
     trading,
 )
@@ -91,7 +92,7 @@ def _universe(core, cutoff, code="", watch=False):
         else [(code, "", cutoff)]
     )
     for symbol, first, last in rows:
-        if not isinstance(symbol, str) or not mood._STOCK.fullmatch(symbol) or not last:
+        if not isinstance(symbol, str) or not symbols.STOCK.fullmatch(symbol) or not last:
             continue
         if groups.get(symbol) == "黑名单" or (watch and symbol not in groups):
             continue
@@ -100,7 +101,7 @@ def _universe(core, cutoff, code="", watch=False):
             not isinstance(name, str)
             or not name.isprintable()
             or len(name) > 32
-            or mood._exception(name)
+            or price_rules.name_warning(name)
         ):
             continue
         yield dict(code=symbol, name=name), symbol in groups, first, last
@@ -186,7 +187,7 @@ def _window(code, checked, days, rng, *, grouped=False):
             not bar
             or bar.get("exRight")
             or not isinstance(bar.get("name", ""), str)
-            or (bar.get("name") and mood._exception(bar["name"]))
+            or (bar.get("name") and price_rules.name_warning(bar["name"]))
         ):
             previous = None
             continue
@@ -194,13 +195,13 @@ def _window(code, checked, days, rng, *, grouped=False):
         if previous is None or paper16._next(previous["date"]) != day:
             count = 0
         else:
-            prev = mood._fen(previous["close"])
-            upper, lower = mood._bounds(prev, 20 if code.startswith(("30", "68")) else 10)
+            prev = price_rules.price_fen(previous["close"])
+            upper, lower = price_rules.bounds(prev, 20 if code.startswith(("30", "68")) else 10)
             if (
-                mood._fen(bar.get("prev", previous["close"])) != prev
+                price_rules.price_fen(bar.get("prev", previous["close"])) != prev
                 or lower <= 0
-                or mood._fen(bar["low"]) < lower
-                or mood._fen(bar["high"]) > upper
+                or price_rules.price_fen(bar["low"]) < lower
+                or price_rules.price_fen(bar["high"]) > upper
             ):
                 count = 0
         previous = bar
@@ -453,7 +454,7 @@ def _step(x, info, snap, decisions):
             for key in ("fees", "slippage"):
                 info[key] = (round(info[key] * 100) + round(fill[key] * 100)) / 100
     initial = round(info["initial"] * 100)
-    equity = cash + shares * mood._fen(bar["close"])
+    equity = cash + shares * price_rules.price_fen(bar["close"])
     gain = round((equity - initial) * 100 / initial, 6)
     benchmark = round((bar["close"] / bars[_WARMUP]["open"] - 1) * 100, 6)
     point = dict(

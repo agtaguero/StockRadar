@@ -6,7 +6,7 @@ from datetime import datetime
 from . import (
     feeds,
     market50,
-    mood,
+    price_rules,
     quality30,
     recommend50,
     research50,
@@ -30,7 +30,7 @@ def _valid(c, b, *, public=True):
         and not b.get("adjusted")
         and not b.get("exRight")
         and (not public or b.get("source") in sources17.NAMES)
-        and all(mood._fen(b[k]) is not None for k in ("open", "high", "low", "close"))
+        and all(price_rules.price_fen(b[k]) is not None for k in ("open", "high", "low", "close"))
     )
 
 
@@ -58,24 +58,24 @@ def checked(c, rows, day, q, *, public=True):
             continue
         if b["date"] != expected or not _valid(c, b, public=public):
             break
-        close = mood._fen(b["close"])
-        if q is not None and not usable and mood._fen(q["price"]) != close:
+        close = price_rules.price_fen(b["close"])
+        if q is not None and not usable and price_rules.price_fen(q["price"]) != close:
             return []
-        if q is not None and len(usable) == 1 and mood._fen(q["prev"]) != close:
+        if q is not None and len(usable) == 1 and price_rules.price_fen(q["prev"]) != close:
             return []
         if usable:
             newer = usable[-1]
-            hi, lo = mood._bounds(close, rate)
+            hi, lo = price_rules.bounds(close, rate)
             if (
-                mood._fen(newer.get("prev", b["close"])) != close
-                or mood._fen(newer["low"]) < lo
-                or mood._fen(newer["high"]) > hi
+                price_rules.price_fen(newer.get("prev", b["close"])) != close
+                or price_rules.price_fen(newer["low"]) < lo
+                or price_rules.price_fen(newer["high"]) > hi
             ):
                 break
         usable.append(b)
         if len(usable) >= SIZE:
             break
-        expected = mood._previous(expected)
+        expected = price_rules.previous_session_iso(expected)
     return usable[::-1] if len(usable) >= 21 else []
 
 
@@ -128,8 +128,8 @@ def _observed(db, c, q, day):
     rows = research50.history(db, c, day, 21, public=True)
     return (
         len(rows) == 21
-        and mood._fen(rows[-1]["close"]) == mood._fen(q["price"])
-        and mood._fen(rows[-2]["close"]) == mood._fen(q["prev"])
+        and price_rules.price_fen(rows[-1]["close"]) == price_rules.price_fen(q["price"])
+        and price_rules.price_fen(rows[-2]["close"]) == price_rules.price_fen(q["prev"])
         and "pct20" in research50.chart_data(rows, day)
     )
 
@@ -153,7 +153,7 @@ def universe(db, frame, cfg, t):
     watched = {
         c
         for c in personal & got.keys() - blocked - halted.keys()
-        if not got[c].get("exRight") and not mood._exception(got[c]["name"])
+        if not got[c].get("exRight") and not price_rules.name_warning(got[c]["name"])
     }
     return day, got, set(eligible), watched, len(personal - blocked - watched)
 

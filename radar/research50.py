@@ -11,8 +11,8 @@ from . import (
     feeds,
     flow50,
     market50,
-    mood,
     observations50,
+    price_rules,
     quality30,
     sources17,
     sql41,
@@ -132,8 +132,8 @@ def _history(db, code, until, limit, rows, *, public, observed):
             and _day(day)
             and not b.get("suspended")
             and not b.get("adjusted")
-            and mood._positive(b.get("volume"))
-            and mood._positive(b.get("close"))
+            and price_rules.positive(b.get("volume"))
+            and price_rules.positive(b.get("close"))
             and (not public or b.get("source") in sources17.NAMES)
         ):
             out.append(b)
@@ -151,20 +151,20 @@ def chart_data(rows, day):
             b["date"] != expected
             or not b.get("finalized", True)
             or b.get("suspended")
-            or not mood._positive(b.get("volume"))
-            or not mood._positive(b.get("close"))
+            or not price_rules.positive(b.get("volume"))
+            or not price_rules.positive(b.get("close"))
         ):
             break
         if (
             usable
             and usable[-1].get("prev") is not None
-            and (not (cents := mood._fen(usable[-1]["prev"])) or cents != mood._fen(b["close"]))
+            and (not (cents := price_rules.price_fen(usable[-1]["prev"])) or cents != price_rules.price_fen(b["close"]))
         ):
             break
         usable.append(b)
         if b.get("exRight") or len(usable) >= 61:
             break
-        expected = mood._previous(expected)
+        expected = price_rules.previous_session_iso(expected)
     if not usable:
         return {}
     last = usable[0]

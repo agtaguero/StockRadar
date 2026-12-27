@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 
 from . import execution16 as market
-from . import metric18, mood, rights33
+from . import metric18, price_rules, rights33
 
 RULES = {
     "opening": ("早盘突破", "09:45 后至 10:45，收盘首次向上突破当日首 15 分钟高点。"),
@@ -73,7 +73,7 @@ def match(p, side, m, previous, cash, available):
     minimum = market.minimum(code)
     sell = side == "sell"
     try:
-        if not mood._fen(previous):
+        if not price_rules.price_fen(previous):
             raise ValueError("缺少已确认的相邻昨收")
         if slot(m) > 237:
             raise ValueError("收盘集合竞价不模拟排队")
@@ -82,10 +82,10 @@ def match(p, side, m, previous, cash, available):
         if not m["volume"]:
             raise ValueError("该分钟无成交")
         cap = int(m["volume"] * p["participation"] / 100)
-        op = mood._fen(m["open"])
+        op = price_rules.price_fen(m["open"])
         if not op:
             raise ValueError("分钟开盘价无效")
-        price = market._price(code, sell, op, mood._fen(previous), p["costs"])
+        price = market._price(code, sell, op, price_rules.price_fen(previous), p["costs"])
         wanted = (
             available
             if sell
@@ -97,7 +97,7 @@ def match(p, side, m, previous, cash, available):
         if qty <= 0 or (qty < minimum and not (sell and qty == available)):
             raise ValueError("分钟量能上限不足最小申报股数")
         result = market._fill(
-            code, sell, op, mood._fen(previous), p["costs"], qty, None if sell else cash / 100, available
+            code, sell, op, price_rules.price_fen(previous), p["costs"], qty, None if sell else cash / 100, available
         )
         return dict(result, wanted=wanted, capacity=cap, partial=qty < wanted)
     except ValueError as err:

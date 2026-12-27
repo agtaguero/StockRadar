@@ -286,7 +286,7 @@ def _standings(changes):
 def _snapshot(quotes, history):
     # Use the existing market-breadth sample rules, including cent prices and deduplication.
     cutoff = _clock().isoformat(" ", timespec="seconds")
-    day, sample = mood._sample(
+    day, sample = mood.daily_sample(
         q
         for q in quotes
         if isinstance(q, dict)

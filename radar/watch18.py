@@ -3,7 +3,7 @@
 import json
 from collections import defaultdict
 
-from . import demo, factors15, lifecycle, mood, multi15, sources17, timing, trading
+from . import demo, factors15, lifecycle, multi15, price_rules, sources17, symbols, timing, trading
 from .store import _dump, _time
 from .timing import now
 
@@ -61,7 +61,7 @@ def save(core, x):
     if not isinstance(x, dict):
         raise ValueError("订阅参数无效")
     code, strategy = x.get("code"), x.get("strategy")
-    if not isinstance(code, str) or not mood._STOCK.fullmatch(code):
+    if not isinstance(code, str) or not symbols.STOCK.fullmatch(code):
         raise ValueError("请选择沪深 A 股")
     if strategy not in multi15.STRATEGIES:
         raise ValueError("请选择有效的多策略名称")
@@ -105,10 +105,10 @@ def _qualified(q, clock, mode):
         not ts
         or q.get("suspended")
         or q.get("quality") in (timing.STALE, timing.UNDATED)
-        or not mood._positive(q.get("volume"))
-        or not mood._fen(q.get("price"))
-        or not mood._fen(q.get("prev"))
-        or not all(mood._positive(x) for x in (low, high, opening))
+        or not price_rules.positive(q.get("volume"))
+        or not price_rules.price_fen(q.get("price"))
+        or not price_rules.price_fen(q.get("prev"))
+        or not all(price_rules.positive(x) for x in (low, high, opening))
         or not (low <= q["price"] <= high and low <= opening <= high)
     ):
         return None
@@ -142,7 +142,7 @@ def _contexts(core, clock, blocked, history, final):
             continue
         if code == _BENCHMARK:
             benchmark = q
-        elif mood._STOCK.fullmatch(code):
+        elif symbols.STOCK.fullmatch(code):
             sample.append(q)
 
     def bars(code):
@@ -203,7 +203,7 @@ def _advance(db, row, q, signal, final, live):
     elif status == _RISK and old and old != status:
         reason = f"{old} → {_RISK}"
     elif status == _MATCH and old != status and stop is None:
-        stop = mood._positive(signal.get("stop"))
+        stop = price_rules.positive(signal.get("stop"))
         if not stop or stop >= q["price"]:
             return None
         confirmed, basis = stamp, _dump(signal)

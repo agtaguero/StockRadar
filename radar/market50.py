@@ -9,7 +9,17 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 
-from . import feeds, initials50, listings50, mood, sources17, symbols, timing, trading, volume50
+from . import (
+    feeds,
+    initials50,
+    listings50,
+    price_rules,
+    sources17,
+    symbols,
+    timing,
+    trading,
+    volume50,
+)
 
 INDEX = "sh000300"
 BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
@@ -100,7 +110,7 @@ def classify(code):
 
 
 def stock(code):
-    return isinstance(code, str) and bool(mood._STOCK.fullmatch(code))
+    return isinstance(code, str) and bool(symbols.STOCK.fullmatch(code))
 
 
 def valid(q):
@@ -109,7 +119,7 @@ def valid(q):
     if not isinstance(q.get("name"), str) or not 0 < len(q["name"].strip()) <= 32:
         return False
     if not all(
-        mood._positive(q.get(k)) for k in ("open", "high", "low", "price", "prev", "volume", "amount")
+        price_rules.positive(q.get(k)) for k in ("open", "high", "low", "price", "prev", "volume", "amount")
     ):
         return False
     return q["low"] <= min(q["price"], q["open"]) <= max(q["price"], q["open"]) <= q[

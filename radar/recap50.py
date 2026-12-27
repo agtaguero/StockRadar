@@ -3,7 +3,7 @@
 from collections import defaultdict
 from statistics import median
 
-from . import listings50, market50, mood, research50
+from . import listings50, market50, price_rules, research50
 from .market50 import classify, pct, stock
 from .sector50 import industry
 
@@ -75,7 +75,7 @@ def _gap(q, r):
     """Signed gross difference from the day's close. It is neither realized nor tradable P/L."""
     if not q:
         return "缺收盘"
-    if q.get("exRight") or mood._exception(q["name"]) == "除权除息":
+    if q.get("exRight") or price_rules.name_warning(q["name"]) == "除权除息":
         return "除权除息"
     t = r.get("time", "")
     if not r.get("hasTime") or not (
@@ -84,7 +84,7 @@ def _gap(q, r):
         return "成交时点待核"
     if not research50.number(r.get("price")) or not q["low"] <= r["price"] <= q["high"]:
         return "成交价待核"
-    close = mood._fen(q["price"])
+    close = price_rules.price_fen(q["price"])
     if not close:
         return "收盘价待核"
     value = close * r["qty"] - r["gross"]

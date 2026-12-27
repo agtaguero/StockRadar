@@ -17,9 +17,9 @@ from . import (
     funds28,
     liveflow50,
     market50,
-    mood,
     notice50,
     press50,
+    price_rules,
     quality30,
     research50,
     sources17,
@@ -393,7 +393,7 @@ def ticker(core, c, q, t, *, name=""):
             flags.append("成交量与成交额单位冲突，均价不可用，请换源核对")
         else:
             quote.update(volume50.average(quote))
-    unusual = mood._exception(quote.get("name") or name or c)
+    unusual = price_rules.name_warning(quote.get("name") or name or c)
     if quote.get("exRight") or unusual:
         flags.append(unusual or "除权除息")
     if core.mode != "demo":

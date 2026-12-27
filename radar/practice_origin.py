@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from . import market50, mood, observations50, research50, trading
+from . import market50, observations50, price_rules, research50, trading
 
 HORIZONS = ("short", "swing", "long")
 KEYS = {"day", "revision", "kind"}
@@ -32,7 +32,7 @@ def edition(db, ref):
         or not isinstance(picks, list)
         or not 1 <= len(picks) <= 5
         or not all(
-            isinstance(p, dict) and market50.stock(p.get("code")) and mood._fen(p.get("price"))
+            isinstance(p, dict) and market50.stock(p.get("code")) and price_rules.price_fen(p.get("price"))
             for p in picks
         )
         or len({p["code"] for p in picks}) != len(picks)
@@ -96,8 +96,8 @@ def attach(core, ref, snap, size, warmup):
         raise ValueError("请按推荐名单和首个交易日练习，或先解除关联")
     if any(not trading.automatic(date.fromisoformat(b["date"])) for b in assets[0]["bars"][warmup:]):
         raise ValueError("训练中有日期未经交易所日历核验")
-    prices = {p["code"]: mood._fen(p["price"]) for p in picks}
-    if any(mood._fen(a["bars"][warmup - 1]["close"]) != prices[a["code"]] for a in assets):
+    prices = {p["code"]: price_rules.price_fen(p["price"]) for p in picks}
+    if any(price_rules.price_fen(a["bars"][warmup - 1]["close"]) != prices[a["code"]] for a in assets):
         raise ValueError("训练日线与原版入选收盘价不一致，请核对后重试")
     if issue := _contested(core.db.connection, picks, ref["day"], assets[0]["bars"][-1]["date"]):
         raise ValueError(issue)

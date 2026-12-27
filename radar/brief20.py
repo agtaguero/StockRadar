@@ -3,7 +3,19 @@
 from collections import Counter, defaultdict
 from math import fsum
 
-from . import factors15, mood, multi15, panorama, plan19, quality, scanner, screen15, sectors, timing
+from . import (
+    factors15,
+    mood,
+    multi15,
+    panorama,
+    plan19,
+    price_rules,
+    quality,
+    scanner,
+    screen15,
+    sectors,
+    timing,
+)
 from .symbols import INDICES, STOCK
 
 _MARKET = (
@@ -31,7 +43,7 @@ def _valid(q, clock):
         and tick <= clock
         and q["time"][11:] >= "09:30:00"
         and q.get("quality") not in (timing.STALE, timing.UNDATED)
-        and all(mood._positive(q.get(k)) for k in ("price", "prev", "volume"))
+        and all(price_rules.positive(q.get(k)) for k in ("price", "prev", "volume"))
     )
 
 
@@ -51,7 +63,7 @@ def _excluded(core, stocks, day, clock):
             reason = "停牌"
         elif not tick or tick > clock:
             reason = "时点缺失或异常"
-        elif not mood._positive(q.get("volume")):
+        elif not price_rules.positive(q.get("volume")):
             reason = "无有效成交"
         elif (
             (day and q["time"][:10] != day)
@@ -78,8 +90,8 @@ def _recent(db, sample):
     history = defaultdict(list)
     if not sample:
         return history
-    last = mood._previous(sample[0]["time"][:10])
-    before = mood._previous(last)
+    last = price_rules.previous_session_iso(sample[0]["time"][:10])
+    before = price_rules.previous_session_iso(last)
     codes = [q["code"] for q in sample]
     for start in range(0, len(codes), 256):
         batch = codes[start : start + 256]
@@ -338,7 +350,7 @@ def stock(core, code):
     industry, themes = sectors.classify(code, q.get("name"), q.get("sector"), market)
     label = (
         timing.quality(q, clock, core.mode)
-        if stamp and mood._positive(q.get("volume"))
+        if stamp and price_rules.positive(q.get("volume"))
         else timing.UNDATED
     )
     metrics = dict.fromkeys(
@@ -378,7 +390,7 @@ def stock(core, code):
         return unavailable("该股在黑名单中，暂停诊断和候选展示")
     if not q or not stamp:
         return unavailable("缺少带交易日期的本地行情，请先加载个股报价")
-    if q.get("suspended") or not mood._positive(q.get("volume")):
+    if q.get("suspended") or not price_rules.positive(q.get("volume")):
         return unavailable("停牌或缺少有效成交，无法评估当前策略")
     if (
         label == timing.STALE
@@ -387,7 +399,7 @@ def stock(core, code):
     ):
         out["quality"] = timing.STALE
         return unavailable("行情已过期或时点异常，请刷新后再诊断")
-    if not _valid(q, clock) or not mood._fen(q.get("price")) or not mood._fen(q.get("prev")):
+    if not _valid(q, clock) or not price_rules.price_fen(q.get("price")) or not price_rules.price_fen(q.get("prev")):
         return unavailable("报价时点、现价或昨收无效，请先核对行情")
     _, sample = _sample(core, clock)
     if not sample or sample[0]["time"][:10] != day:
@@ -419,7 +431,7 @@ def stock(core, code):
         return unavailable(problem or signals[0]["missing"] or "当前没有可评估的策略")
     best = min(valid, key=lambda s: (plan19._ORDER.index(s["status"]), -s["score"]))
     out.update(price=q["price"], change=best["change"], scored=len(valid))
-    metrics.update(_metrics(window, best), amount=mood._positive(q.get("amount")))
+    metrics.update(_metrics(window, best), amount=price_rules.positive(q.get("amount")))
     out["gaps"].extend(f"{s['strategy']} · {s['missing']}" for s in signals if not s["available"])
     if scanner._excluded(q, core.config, set()):
         out["gaps"].append("当前筛选设置未包含该股票所属市场，个股诊断独立计算")

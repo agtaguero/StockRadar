@@ -2,7 +2,18 @@
 
 from datetime import datetime, time
 
-from . import demo, execution16, ledger47, mood, review47, sources17, timing, trading, volume50
+from . import (
+    demo,
+    execution16,
+    ledger47,
+    price_rules,
+    review47,
+    sources17,
+    symbols,
+    timing,
+    trading,
+    volume50,
+)
 from .review47 import MODELS, POOLS
 
 INDEX = "sh000300"
@@ -38,7 +49,7 @@ def configuration(params, codes):
     if (
         not 1 <= len(codes) <= 50
         or len(set(codes)) != len(codes)
-        or any(not isinstance(c, str) or not mood._STOCK.fullmatch(c) for c in codes)
+        or any(not isinstance(c, str) or not symbols.STOCK.fullmatch(c) for c in codes)
     ):
         raise ValueError("股票池须有 1–50 只不重复的沪深 A 股")
     return dict(**cfg, codes=list(codes), costs=execution16.validate_costs())
@@ -90,7 +101,7 @@ def _check(q, t, simulated, period):
         return "非本轮行情源"
     if q.get("suspended") or q.get("adjusted"):
         return "停牌或特殊报价"
-    if not (mood._positive(q.get("volume")) and mood._positive(q.get("amount"))):
+    if not (price_rules.positive(q.get("volume")) and price_rules.positive(q.get("amount"))):
         return "无有效成交"
     if period == "live":
         if not timing.fresh(q, t) or window(datetime.fromisoformat(q["time"])) != period:
@@ -102,21 +113,21 @@ def _check(q, t, simulated, period):
     if q["code"] != INDEX:
         if q.get("exRight"):
             return "除权除息"
-        if reason := mood._exception(q["name"]):
+        if reason := price_rules.name_warning(q["name"]):
             return reason
     price, prev, op, high, low = (
-        mood._positive(q.get(k)) for k in ("price", "prev", "open", "high", "low")
+        price_rules.positive(q.get(k)) for k in ("price", "prev", "open", "high", "low")
     )
     if not (price and prev and op and high and low and low <= min(op, price) <= max(op, price) <= high):
         return "量价异常"
     if q["code"] != INDEX:
         if not simulated and period == "live" and volume50.unit_conflict(q):
             return "成交量与成交额单位冲突"
-        close, last = mood._fen(price), mood._fen(prev)
+        close, last = price_rules.price_fen(price), price_rules.price_fen(prev)
         if not close or not last:
             return "报价精度异常"
-        upper, lower = mood._bounds(last, 20 if q["code"].startswith(("30", "68")) else 10)
-        if not mood._range_ok(q, close, upper, lower):
+        upper, lower = price_rules.bounds(last, 20 if q["code"].startswith(("30", "68")) else 10)
+        if not price_rules.valid_range(q, close, upper, lower):
             return "超出估算涨跌停范围"
     return ""
 

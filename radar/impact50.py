@@ -1,6 +1,6 @@
 """What changed because of today's executions? A frozen, local-only, one-day comparison."""
 
-from . import mood
+from . import price_rules
 
 RULE = (
     "以当天第一笔操作前的现金和原持仓一直不动到收盘为对照。"
@@ -49,7 +49,7 @@ def watch(s, conflicts, missing):
 def _execution(r, price, issue):
     side = 1 if r["side"] == "买入" else -1
     qty = r["qty"]
-    sample = mood._fen(r.get("proposal"))
+    sample = price_rules.price_fen(r.get("proposal"))
     result = dict(
         **{
             k: r[k]
@@ -103,7 +103,7 @@ def compare(s, result):
     positions = s["book"]["holdings"]
     for c in sorted(set(base["shares"]) | set(positions) | {r["code"] for r in items}):
         q = s["observations"].get(c, {})
-        p = mood._fen(q.get("price"))
+        p = price_rules.price_fen(q.get("price"))
         if c in s["frozen"]:
             issues[c] = "持仓估值已冻结"
         elif not (c in ready and p and q["time"][:10] == day and q["time"][11:] >= "15:00:00"):

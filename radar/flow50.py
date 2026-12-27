@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from . import feeds, flowfeeds28, market50, mood, quote_decoders, timing, trading
+from . import feeds, flowfeeds28, market50, price_rules, quote_decoders, timing, trading
 
 _CHINA = timezone(timedelta(hours=8))
 FIELDS = "f12,f13,f14,f2,f6,f62,f66,f72,f124,f297"
@@ -55,11 +55,11 @@ def _parse(raw, wanted, day, now):
             ):
                 continue
             q = wanted[c]
-            price = mood._fen(row["f2"])
-            amount = mood._positive(row["f6"])
+            price = price_rules.price_fen(row["f2"])
+            amount = price_rules.positive(row["f6"])
             if (
                 not price
-                or price != mood._fen(q.get("price"))
+                or price != price_rules.price_fen(q.get("price"))
                 or q.get("code") != c
                 or not amount
                 or (q.get("time") or "")[:10] != day

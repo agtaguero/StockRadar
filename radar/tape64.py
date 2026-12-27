@@ -8,7 +8,7 @@ import math
 from array import array
 from collections import Counter
 
-from . import market50, mood, rights42
+from . import market50, price_rules, rights42
 from .bar_inputs import valid_bar
 
 # The base sample predates every reconstructed signal allowed to use this
@@ -108,7 +108,7 @@ class Tape:
             or row.get("adjusted")
             or (
                 self.code != INDEX
-                and not all(mood._fen(row[k]) for k in ("open", "high", "low", "close"))
+                and not all(price_rules.price_fen(row[k]) for k in ("open", "high", "low", "close"))
             )
         ):
             self.state[i] = INVALID
@@ -120,12 +120,12 @@ class Tape:
         if i and label == self.names[i - 1]:
             label = self.names[i - 1]
         self.names[i] = label if isinstance(label, str) else ""
-        self.special[i] = bool(row.get("exRight") or mood._exception(self.names[i]) == "除权除息")
+        self.special[i] = bool(row.get("exRight") or price_rules.name_warning(self.names[i]) == "除权除息")
         self.open[i], self.high[i], self.low[i], self.close[i] = (
             row[k] for k in ("open", "high", "low", "close")
         )
         self.volume[i], self.amount[i] = row["volume"], row.get("amount", 0)
-        self.prev[i] = 0 if "prev" not in row else row["prev"] if mood._fen(row["prev"]) else -1
+        self.prev[i] = 0 if "prev" not in row else row["prev"] if price_rules.price_fen(row["prev"]) else -1
 
     def halt(self, i):
         self.state[i] = HALTED

@@ -3,7 +3,17 @@
 from datetime import datetime, time
 from functools import partial
 
-from . import demo, dossier50, market50, metric18, minute18, mood, sources17, timing, trading
+from . import (
+    demo,
+    dossier50,
+    market50,
+    metric18,
+    minute18,
+    price_rules,
+    sources17,
+    timing,
+    trading,
+)
 
 JOB = "timeline50"
 CACHE = 8
@@ -52,7 +62,7 @@ def shape(code, packet, t, simulated=False):
         code=code,
         source=source,
         time=packet["time"],
-        prev=prev if mood._fen(prev) else None,
+        prev=prev if price_rules.price_fen(prev) else None,
         points=points,
         auction=auction,
         gaps=len(gaps),
@@ -94,14 +104,14 @@ def describe(data, q, t, simulated):
         and not q.get("priceConflict")
         and q.get("source") in ((demo.SOURCE,) if simulated else sources17.NAMES)
         and market50.valid(q)
-        and mood._fen(q["prev"])
+        and price_rules.price_fen(q["prev"])
     ):
-        if prev and mood._fen(prev) != mood._fen(q["prev"]):
+        if prev and price_rules.price_fen(prev) != price_rules.price_fen(q["prev"]):
             note = "分时与盘口昨收不一致，暂不标涨跌幅"
             prev = None
         else:
             prev = q["prev"]
-        if row[0] == 240 and q["time"] >= latest and mood._fen(row[5]) != mood._fen(q["price"]):
+        if row[0] == 240 and q["time"] >= latest and price_rules.price_fen(row[5]) != price_rules.price_fen(q["price"]):
             note = "末分钟与盘口收盘价有差异，请核对来源"
     return dict(data, quality=quality, prev=prev, notice=note)
 

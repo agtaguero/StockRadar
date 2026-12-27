@@ -3,7 +3,7 @@
 from datetime import date
 from hashlib import sha256
 
-from . import mood, sources17, trading
+from . import price_rules, sources17, trading
 from .market50 import INDEX, dump, stock
 
 DURATIONS = (1, 3, 5, 10, 20, 60, 120, 250)
@@ -21,7 +21,7 @@ def setup(db):
 
 
 def _special(q):
-    return int(bool(q.get("exRight")) or mood._exception(q["name"]) == "除权除息")
+    return int(bool(q.get("exRight")) or price_rules.name_warning(q["name"]) == "除权除息")
 
 
 def reconcile(db, day, quotes, crossed):
@@ -203,7 +203,7 @@ def _changes(tape, sessions, day, price, through, late, *, index=False, final_on
                 issue = "价格冲突 " + d
             elif entry[3]:
                 issue = "除权除息 " + d
-            elif not index and (not (cents := mood._fen(prior)) or cents != mood._fen(entry[1])):
+            elif not index and (not (cents := price_rules.price_fen(prior)) or cents != price_rules.price_fen(entry[1])):
                 issue = "昨收不连续 " + d
             elif index and abs(entry[1] - prior) > 0.01:
                 issue = "指数昨收不连续 " + d

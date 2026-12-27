@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from . import decision_protocol, mood, pilot50, session47, usage50
+from . import decision_protocol, pilot50, price_rules, session47, usage50
 from .market50 import stamp
 
 
@@ -65,7 +65,7 @@ def requested(s, t):
 
 
 def _crossed(item, price):
-    actual, threshold = mood._fen(price), mood._fen(item["price"])
+    actual, threshold = price_rules.price_fen(price), price_rules.price_fen(item["price"])
     return bool(
         actual
         and threshold

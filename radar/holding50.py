@@ -1,10 +1,10 @@
 """Observations during a held position. This module never issues an order."""
 
-from . import execution16, mood
+from . import execution16, price_rules
 
 
 def _point(p, q):
-    cents = mood._fen(q["price"])
+    cents = price_rules.price_fen(q["price"])
     return dict(
         time=q["time"],
         source=q["source"],

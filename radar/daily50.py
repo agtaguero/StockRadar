@@ -17,9 +17,9 @@ from . import (
     finance28,
     flow50,
     market50,
-    mood,
     observations50,
     personal50,
+    price_rules,
     quality30,
     recap50,
     recommend50,
@@ -175,7 +175,7 @@ def _series(db, eligible, day, token):
     bulk = len(ordered) >= 500
     if bulk:
         for _ in range(60):
-            start = mood._previous(start)
+            start = price_rules.previous_session_iso(start)
     page = {}
     # Walk adjacent codes within each trading day's pages, regardless of feed arrival order.
     for n, c in enumerate(ordered):
@@ -188,11 +188,11 @@ def _series(db, eligible, day, token):
         if not rows:
             continue
         if rows[-1]["date"] == day:
-            if mood._fen(rows[-1]["close"]) != mood._fen(q["price"]):
+            if price_rules.price_fen(rows[-1]["close"]) != price_rules.price_fen(q["price"]):
                 continue
             rows[-1] = dict(rows[-1], prev=q["prev"])
-        elif rows[-1]["date"] == mood._previous(day):
-            if mood._fen(rows[-1]["close"]) != mood._fen(q["prev"]):
+        elif rows[-1]["date"] == price_rules.previous_session_iso(day):
+            if price_rules.price_fen(rows[-1]["close"]) != price_rules.price_fen(q["prev"]):
                 continue
             rows.append(dict(date=day, close=q["price"], prev=q["prev"], volume=q["volume"]))
         data = chart_data(rows, day)

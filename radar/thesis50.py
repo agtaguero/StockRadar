@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from . import mood, proof50
+from . import price_rules, proof50
 from .liveflow50 import SKEW
 from .market50 import asof, stamp, stock
 
@@ -35,7 +35,7 @@ def _range(lot, row):
     peak, trough, last = (path.get(k, {}) for k in ("high", "low", "last"))
     if not all(isinstance(item, dict) for item in (peak, trough, last)):
         return {}
-    high, low, now = peak.get("price"), trough.get("price"), mood._fen(row.get("price"))
+    high, low, now = peak.get("price"), trough.get("price"), price_rules.price_fen(row.get("price"))
     if not (
         _positive(high)
         and _positive(low)

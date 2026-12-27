@@ -5,9 +5,10 @@ import unicodedata
 from datetime import date, datetime, time
 from decimal import Decimal
 
-from . import execution16, mood, timing, trading
+from . import execution16, price_rules, timing, trading
 from .bar_inputs import json_object as _object
 from .bar_inputs import paper_bar as _usable
+from .symbols import STOCK
 
 _MONEY = ("price", "open", "amount", "commission", "stamp", "transfer", "fees", "slippage", "cashFlow")
 _EMPTY = dict(cash=0, market=0, realized=0, fees=0, slippage=0, positions={})
@@ -61,7 +62,7 @@ def follow_codes(db):
            WHERE a.mode='live'"""
     ):
         codes.update(_object(raw))
-    return sorted(c for c in codes if isinstance(c, str) and mood._STOCK.fullmatch(c))
+    return sorted(c for c in codes if isinstance(c, str) and STOCK.fullmatch(c))
 
 
 def _valid_session(day):
@@ -122,7 +123,7 @@ class _Market:
                 # 回放只需知道哪些交易日可以选择，不能预先读出未来价格。
                 rows = db.execute("SELECT code,date FROM bars WHERE finalized=1")
             for code, day in rows:
-                if isinstance(code, str) and mood._STOCK.fullmatch(code) and _valid_session(day):
+                if isinstance(code, str) and STOCK.fullmatch(code) and _valid_session(day):
                     self.codes.add(code)
                     days.add(day)
         self.latest = max(days, default="")
@@ -163,7 +164,7 @@ class _Market:
             bar = bars[code]
             name = bar.get("name") or names.get(code)
             name = name.strip()[:32] if isinstance(name, str) else ""
-            if (name and mood._exception(name)) or bar.get("exRight"):
+            if (name and price_rules.name_warning(name)) or bar.get("exRight"):
                 continue
             symbols[code] = dict(
                 code=code,
@@ -487,7 +488,7 @@ def _advance(db, a, market, x):
         pending = []
         for code, p in positions.items():
             if code in bars:
-                p.update(price=mood._fen(bars[code]["close"]), day=day)
+                p.update(price=price_rules.price_fen(bars[code]["close"]), day=day)
         _snapshot(db, a["id"], day, book, missing)
         n += 1
         day = _next(day)
