@@ -21,6 +21,7 @@ from . import (
     trading,
     usage50,
 )
+from .execution16 import amount_fen
 from .market50 import INDEX, stamp, stock
 
 ACTIVE = ("running", "paused")
@@ -576,9 +577,9 @@ def _fill(s, o, q, t, blocked):
         basis = p["cost"]
         if staged:
             updated, allocations, basis, pnl = lots50.sell(
-                p, fill["qty"], round(fill["price"] * 100), round(fill["fees"] * 100), str(t.date())
+                p, fill["qty"], amount_fen(fill["price"]), amount_fen(fill["fees"]), str(t.date())
             )
-            if pnl != round(fill["cashFlow"] * 100) - basis:
+            if pnl != amount_fen(fill["cashFlow"]) - basis:
                 raise ValueError(lots50.CORRUPT)
             if updated:
                 book["holdings"][code] = updated
@@ -586,7 +587,7 @@ def _fill(s, o, q, t, blocked):
                 del book["holdings"][code]
         else:
             del book["holdings"][code]
-            pnl = round(fill["cashFlow"] * 100) - basis
+            pnl = amount_fen(fill["cashFlow"]) - basis
     trade = ledger47._record(book, q, fill, o["why"], pnl=pnl)
     trade.update(
         decision=o["number"],

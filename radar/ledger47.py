@@ -65,7 +65,7 @@ def _blocked(book, code, reason, stamp):
 
 
 def _record(book, q, fill, reason, *, pnl=None, signal=None):
-    amounts = {k: round(fill[k] * 100) for k in MONEY}
+    amounts = execution16.fill_amounts_fen(fill, MONEY)
     book["cash"] += amounts["cashFlow"]
     trade = dict(
         time=q["time"],
@@ -113,7 +113,7 @@ def _sells(book, cfg, number, quotes, liquidate):
             _blocked(book, code, fill["reason"] + " · " + pos["trigger"], q["time"])
             continue
         del book["holdings"][code]
-        pnl = round(fill["cashFlow"] * 100) - pos["cost"]
+        pnl = execution16.amount_fen(fill["cashFlow"]) - pos["cost"]
         trade = _record(book, q, fill, pos["trigger"], pnl=pnl)
         trade.update(entryTime=pos["opened"], invested=pos["cost"], age=age)
 

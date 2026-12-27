@@ -11,10 +11,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from . import execution16, expr54, factors53, point52, rights33, strategy54
-
-
-def fen(n):
-    return round(100 * n)
+from .execution16 import amount_fen as fen
 
 
 def percent(gain, base):

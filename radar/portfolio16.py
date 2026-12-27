@@ -8,16 +8,13 @@ from statistics import stdev
 
 from . import execution16, mood, multi15, trading
 from .bar_inputs import valid_bar
+from .execution16 import amount_fen as _fen
 
 _INDEX = "sh000300"
 _YEAR = 250
 _REGIMES = ("上涨", "震荡", "下跌", "样本不足")
 _STRATEGIES = {name: i for i, name in enumerate(multi15.STRATEGIES)}
 _COSTS = ("fees", "commission", "stamp", "transfer", "slippage")
-
-
-def _fen(yuan):
-    return round(yuan * 100)
 
 
 def _pct(change, base):

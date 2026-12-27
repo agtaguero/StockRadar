@@ -175,8 +175,9 @@ class Engine:
             if sell:
                 self.pending = pending
             return
-        self.cash += round(fill["cashFlow"] * 100)
-        self.roundPnl += round(fill["cashFlow"] * 100)
+        flow = market.amount_fen(fill["cashFlow"])
+        self.cash += flow
+        self.roundPnl += flow
         if sell:
             self.available -= fill["qty"]
             self.qty -= fill["qty"]

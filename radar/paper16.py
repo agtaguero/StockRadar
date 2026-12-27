@@ -370,7 +370,7 @@ def _order(db, a, market, x):
         )
         if not estimate["ok"]:
             raise ValueError(estimate["reason"])
-        reserved = -round(estimate["cashFlow"] * 100)
+        reserved = -execution16.amount_fen(estimate["cashFlow"])
     else:
         available = book["positions"].get(code, {}).get("qty", 0) - held_qty.get(code, 0)
         if qty > available:
@@ -389,7 +389,7 @@ def _order(db, a, market, x):
 
 def _fill(db, book, order, result):
     """成交单不可改写。卖出按移动平均分摊买入成本，清仓时带走全部尾差。"""
-    values = {key: round(result[key] * 100) for key in _MONEY}
+    values = execution16.fill_amounts_fen(result, _MONEY)
     qty, code = order["qty"], order["code"]
     flow = values["cashFlow"]
     positions = book["positions"]

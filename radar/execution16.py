@@ -13,6 +13,16 @@ DEFAULT_COSTS = dict(commissionBps=2.5, minCommission=5, stampBps=5, transferBps
 _MAX_FEN = 10**15
 
 
+def amount_fen(n):
+    """将已经按分计价的元金额还原为整数分，保留现金流方向。报价和预算另行校验。"""
+    return round(n * 100)
+
+
+def fill_amounts_fen(fill, fields):
+    """按账本给定的列顺序还原成交金额。滑点已含在成交价中。"""
+    return {key: amount_fen(fill[key]) for key in fields}
+
+
 def validate_costs(costs=None):
     """支持只改部分费用，返回独立、可序列化的完整配置。"""
     if costs is None:
