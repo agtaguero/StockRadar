@@ -40,6 +40,14 @@ def ticker(value):
     return value
 
 
+def import_minutes(db, rows):
+    """A confirmed CSV may fill gaps, never replace an observation already on file."""
+    before = db.total_changes
+    with db:
+        db.executemany("INSERT OR IGNORE INTO minute25 VALUES(?,?,?,?,?,?,?,?,?,?)", rows)
+    return db.total_changes - before
+
+
 def record_minutes(core, packets):
     db = core.db.connection
     cutoff = timing.now() if core.mode == "live" else datetime.fromisoformat(demo.AS_OF)

@@ -165,12 +165,17 @@ def summary(case, params, profile):
     )
 
 
+def reserve(db, record):
+    """Join the caller's transaction so a failed comparison leaves no orphan runs."""
+    return db.execute(
+        "INSERT INTO experiments55(created,state,summary) VALUES(?,?,?)",
+        (timing.now().isoformat(" ", timespec="seconds"), "running", strategy54.canonical(record)),
+    ).lastrowid
+
+
 def begin(db, record):
     with db:
-        return db.execute(
-            "INSERT INTO experiments55(created,state,summary) VALUES(?,?,?)",
-            (timing.now().isoformat(" ", timespec="seconds"), "running", strategy54.canonical(record)),
-        ).lastrowid
+        return reserve(db, record)
 
 
 def finish(db, key, state, record, blob):

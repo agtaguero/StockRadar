@@ -274,14 +274,7 @@ def reserve(db, preview, actors, worlds):
                     selection=p["selection"],
                     constraints=alignment(preview["base"]),
                 )
-                rid = db.execute(
-                    "INSERT INTO experiments55(created,state,summary) VALUES(?,?,?)",
-                    (
-                        timing.now().isoformat(" ", timespec="seconds"),
-                        "running",
-                        strategy.canonical(summary),
-                    ),
-                ).lastrowid
+                rid = lab.reserve(db, summary)
                 body["runs"].append(dict(id=rid, actor=actor, round=i))
         db.execute("UPDATE contests56 SET body=? WHERE id=?", (strategy.canonical(body), key))
     return key, body

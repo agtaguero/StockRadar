@@ -417,13 +417,9 @@ class Desk:
                 or c.mode != "live"
             ):
                 raise ValueError("请重新预览后确认导入")
-            before = db.total_changes
-            with db:
-                db.executemany(
-                    "INSERT OR IGNORE INTO minute25 VALUES(?,?,?,?,?,?,?,?,?,?)", self.stage[1]
-                )
+            count = archive25.import_minutes(db, self.stage[1])
             self.stage = None
-            return dict(count=db.total_changes - before)
+            return dict(count=count)
         p = parameters(c, x)
         path = c.home / f"{c.mode}.sqlite3"
         b.hub.run(JOB, lambda token, post: compute(path, p, token, op == "inspect39"))

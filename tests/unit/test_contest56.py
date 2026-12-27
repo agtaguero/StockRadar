@@ -77,6 +77,30 @@ class Match(unittest.TestCase):
         post("done", None)
         return ar.report(self.db, key)
 
+    def test_failed_comparison_reservation_rolls_back_all_experiments(self):
+        worlds, preview = self.prepare()
+        db = self.db
+
+        def ids():
+            return [
+                db.execute(f"SELECT id FROM {table} ORDER BY id").fetchall()
+                for table in ("contests56", "experiments55")
+            ]
+
+        before = ids()
+        reserve = lab.reserve
+
+        def stop_after_first(db, record):
+            if ids()[1] != before[1]:
+                raise ValueError("interrupted")
+            return reserve(db, record)
+
+        with patch.object(lab, "reserve", side_effect=stop_after_first):
+            with self.assertRaisesRegex(ValueError, "interrupted"):
+                ar.reserve(db, preview, self.p["participants"], worlds)
+        self.assertEqual(ids(), before)
+        self.assertFalse(db.in_transaction)
+
     def test_identical_inputs_separate_calls_no_cross_account_data(self):
         worlds, preview = self.prepare()
         self.assertEqual(preview["cap"], 4)
