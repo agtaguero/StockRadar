@@ -86,6 +86,7 @@ class ScopedAccess(unittest.TestCase):
             with session:
                 result = session.executemany("INSERT INTO items VALUES (?)", ((i,) for i in ("a", "b")))
                 self.assertEqual(result.rowcount, 2)
+                self.assertEqual(session.total_changes, 2)
             with session:
                 self.assertEqual(session.execute("INSERT INTO items VALUES ('c')").lastrowid, 3)
                 session.execute("INSERT INTO items VALUES ('b')")

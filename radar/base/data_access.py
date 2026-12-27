@@ -77,6 +77,10 @@ class _Session(_Reader):
         super().__init__(db)
         self._depth = 0
 
+    @property
+    def total_changes(self):
+        return self._active().total_changes
+
     def __enter__(self):
         self._active().__enter__()
         self._depth += 1
