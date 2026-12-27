@@ -153,9 +153,13 @@
     draw();
     load(state);
   }
+  const originOf=s=>({
+    from:s.fromLab||(s.fromCloud?'cloud50':''),
+    provider:s.preferPlan?'chatgpt':undefined
+  });
   const onMessage=msg=>{
     if(msg.modelReset50){
-      const origin=state.reopen||{from:state.fromLab||(state.fromCloud?'cloud50':'')};
+      const origin=state.reopen||originOf(state);
       if($('root'))openPage(origin);
       else{
         // The editor is detached during a library switch. If it returns after a

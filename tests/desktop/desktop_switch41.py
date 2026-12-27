@@ -17,7 +17,7 @@ def seed(path):
     c.db.close()
 
 
-failures = ["live.sqlite3", "demo.sqlite3"]
+failures = ["live.sqlite3", "demo.sqlite3", "live.sqlite3"]
 
 
 def fail_target(path, **kwargs):
@@ -71,6 +71,15 @@ check(q('#m29-root').dataset.purpose==='cloud50'&&!q('#m29-key').value&&!q('#m29
 await change('demo','pick','holdings');
 await open('profile40');check(visible().includes('尚无买入'),'demo remains empty');
 await shot('isolated');
+// Returning to a subscription shortcut keeps its provider, without authorizing it.
+RadarUI.navigate('model29',{from:'lab55',provider:'chatgpt'});
+await until(()=>q('[data-m29=plan-login]'),'subscription shortcut');
+const original=q('[data-m29=plan-login]');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
+await until(()=>!q('#shell').inert&&!original.isConnected&&q(provider('chatgpt')),'shortcut restored');
+check(!RadarUI.live()&&q('[data-m29=back]').innerText.includes('历史实验'),'lost history context');
+check(q(provider('chatgpt')).getAttribute('aria-pressed')==='true'&&q('[data-m29=plan-login]'),
+      'lost preferred subscription on failure');
 """,
         prepare=seed,
     )
