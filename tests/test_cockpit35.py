@@ -70,7 +70,7 @@ class DayDesk(unittest.TestCase):
         self.assertEqual(
             cp.market([dict(code="600036", prev=1, price=2, volume=100, quality="已过期")])["total"], 0
         )
-        with patch("radar.cockpit35.focus34.summary", side_effect=ValueError):
+        with patch("radar.cockpit35.monitor_state.read", side_effect=ValueError):
             self.assertTrue(self.page()["picks"])
 
     def test_change_only_once(self):

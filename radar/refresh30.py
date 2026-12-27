@@ -7,6 +7,7 @@ from threading import Event
 from . import (
     archive25,
     center17,
+    collection_settings,
     feeds,
     finance28,
     flowfeeds28,
@@ -468,9 +469,7 @@ class Desk:
             if op != "schedule31" and core.mode != "live":
                 raise ValueError("请切换到联网行情库后操作")
             if op == "saveSchedule31":
-                from . import collector41
-
-                if x.get("enabled") and collector41.configured(core.home):
+                if x.get("enabled") and collection_settings.configured(core.home):
                     raise ValueError("后台积累已启用，请先暂停该独立任务，避免重复更新")
                 schedule31.save(db, x)
                 b.send(**self._changed())

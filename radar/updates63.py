@@ -1,63 +1,11 @@
 """One opt-in editor over the existing in-app and independent close jobs."""
 
-import hashlib
 import secrets
 
-from . import channels34, collector41, coverage43, refresh30, schedule31, sql41
+from . import channels34, collection_settings, collector41, refresh30, schedule31
+from .collection_settings import preview as preview
 
 _FIELDS = {"enabled", "scope", "time", "autoRetry", "background", "ledger", "minutes"}
-
-
-def _read(core):
-    if core.mode != "live":
-        return {}
-    return channels34.read(core.home / collector41.CONFIG, strict=True)
-
-
-def _state(window, raw):
-    worker = collector41.validate(collector41.DEFAULT | raw)
-    background = worker["enabled"]
-    if background and window["enabled"]:
-        raise ValueError("检测到两项收盘任务，请先在后台记录暂停独立任务")
-    active = worker if background else window
-    return dict(
-        enabled=active["enabled"],
-        scope=active["scope"],
-        time=active["time"],
-        autoRetry=worker["retry"] if background else window["autoRetry"],
-        background=background,
-        minutes=worker["minutes"],
-        ledger=worker["ledger"],
-    )
-
-
-def _reference(window, raw):
-    # Only return a revision, never the worker's private config or job identifiers.
-    revision = sorted(window.items()), sorted(raw.items()), sql41.active()
-    return hashlib.sha256(repr(revision).encode()).hexdigest()
-
-
-def preview(core, window):
-    try:
-        raw = _read(core)
-        selection = _state(window, raw)
-    except (ValueError, TypeError, RecursionError):
-        return dict(error="收盘任务设置无法核对，请检查后台记录和本机配置。原设置保持不变。")
-    db = core.db.connection
-    # The UI can show the scope including ledger positions, without sending holdings.
-    extra = set(coverage43.selected(db, {"ledger": True})) - coverage43.blocked(db)
-    counts = {}
-    if extra:
-        for scope in ("watch", "positions", "all"):
-            counts[scope] = len(extra.union(collector41.pool(core, {"scope": scope})))
-    return dict(
-        selection=selection,
-        revision=_reference(window, raw),
-        protected=sql41.active(),
-        running=core.mode == "live" and collector41.running(core.home),
-        limit=collector41.LIMIT,
-        withLedger=counts,
-    )
 
 
 def save(desk, request):
@@ -66,9 +14,9 @@ def save(desk, request):
         raise ValueError("请先切换至联网行情")
     db = core.db.connection
     window = schedule31.settings(db)
-    raw = _read(core)
-    previous = _state(window, raw)
-    if request.get("revision") != _reference(window, raw):
+    raw = collection_settings.read(core)
+    previous = collection_settings.state(window, raw)
+    if request.get("revision") != collection_settings.reference(window, raw):
         raise ValueError("收盘任务已变化，请撤销修改并刷新状态后重新设置")
     selection = request.get("selection")
     if (

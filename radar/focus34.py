@@ -5,7 +5,18 @@ import re
 import time
 
 from . import channels34 as ch
-from . import delivery43, gaps43, quality44, sources17, sql41, store, timing, trading, watch18
+from . import (
+    delivery43,
+    gaps43,
+    monitor_state,
+    quality44,
+    sources17,
+    sql41,
+    store,
+    timing,
+    trading,
+    watch18,
+)
 from . import sentinel34 as worker
 from .sentinel34 import setup as setup
 from .symbols import STOCK
@@ -66,9 +77,8 @@ def summary(core, t=None):
     home = core.home
     db = core.db.connection
     live = core.mode == "live"
-    cfg = {**worker.DEFAULT, **(ch.read(home / worker.CONFIG, strict=True) if live else {})}
-    book = ch.read(home / worker.HEART) if live else {}
-    active = live and worker.running(home)
+    state = monitor_state.read(home, live, t)
+    cfg, book, active = state.cfg, state.book, state.running
     targets = worker.resolve(db, cfg)
     quotes = []
     for c in targets[: worker.LIMIT]:
@@ -100,20 +110,6 @@ def summary(core, t=None):
                 gap=gap,
             )
         )
-    elapsed = worker.seconds(t, book.get("beat"))
-    status = (
-        "示例数据"
-        if not live
-        else "暂停中"
-        if not cfg["enabled"] and active
-        else "已暂停"
-        if not cfg["enabled"]
-        else "等待启动"
-        if not active
-        else "心跳延迟"
-        if elapsed is not None and elapsed > 40
-        else book.get("status", "正在启动")
-    )
     logs = [dict(r) for r in db.execute("SELECT * FROM focuslog34 ORDER BY id DESC LIMIT 100")]
     return dict(
         demo=not live,
@@ -121,7 +117,7 @@ def summary(core, t=None):
         manualNotice=trading.describe(t.date())["notice"] if live and trading.manual(t.date()) else "",
         now=worker.stamp(t),
         cfg={k: cfg[k] for k in worker.DEFAULT},
-        status=status,
+        status=state.status,
         running=active,
         metrics=list(book.get("metrics", {}).values()),
         quotes=quotes,
@@ -131,7 +127,7 @@ def summary(core, t=None):
         beat=book.get("beat", ""),
         checked=book.get("checked", ""),
         next=book.get("next", ""),
-        channel=ch.public(home) if live else dict(quote=False, phone="", detail=False),
+        channel=state.channel,
         logs=logs,
         receipts=delivery43.summary(db),
         protected=sql41.active(),

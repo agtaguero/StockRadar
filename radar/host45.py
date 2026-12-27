@@ -179,3 +179,16 @@ def write_private(path, data):
             sync_directory(path.parent)
         finally:
             temp.unlink(missing_ok=True)
+
+
+def locked(path):
+    if not path.exists():
+        return False
+    try:
+        with path.open("rb") as f:
+            exclusive(f)
+        return False
+    except BlockingIOError:
+        return True
+    except FileNotFoundError:
+        return False

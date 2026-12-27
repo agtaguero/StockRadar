@@ -3,7 +3,7 @@
 import json
 import re
 
-from . import attribution20, focus34, plan19, timing, trading
+from . import attribution20, monitor_state, plan19, timing, trading
 from .mood import breadth as market
 from .transactions import atomic
 
@@ -204,12 +204,12 @@ def request(c, op, x):
         risk = dict(positions=[])
         flag(0, "手工持仓", "暂不能完整估值，请核对持仓与价格。", "wallet")
     try:
-        monitor = focus34.summary(c, t)
-        if monitor["cfg"]["enabled"] and (
-            not monitor["running"] or monitor["status"] in ("心跳延迟", "连接中断")
+        monitor = monitor_state.read(c.home, c.mode == "live", t)
+        if monitor.cfg["enabled"] and (
+            not monitor.running or monitor.status in ("心跳延迟", "连接中断")
         ):
-            flag(0, "重点监测", monitor["status"], "focus34")
-        monitor = monitor["status"]
+            flag(0, "重点监测", monitor.status, "focus34")
+        monitor = monitor.status
     except (ValueError, OSError):
         monitor = "检查配置"
         flag(1, "重点监测", "配置不可读，请检查本机权限。", "focus34")

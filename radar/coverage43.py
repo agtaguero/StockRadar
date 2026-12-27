@@ -1,6 +1,9 @@
 """Share only the codes of open lots between the ledger and two opt-in workers."""
 
 from . import channels34 as channels
+from . import collection_settings as daily
+from . import monitor_state as focus
+from .worker_scope import blocked, pool, resolve, selected
 
 
 def update(db, codes):
@@ -9,38 +12,15 @@ def update(db, codes):
     db.executemany("INSERT INTO holdings43(code) VALUES(?)", ((code,) for code in sorted(codes)))
 
 
-def blocked(db):
-    return {r[0] for r in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
-
-
-def selected(db, cfg):
-    if cfg.get("ledger") is not True:
-        return []
-    return [r[0] for r in db.execute("SELECT code FROM holdings43 ORDER BY code")]
-
-
-def includes(db, cfg, code):
-    return cfg.get("ledger") is True and bool(
-        db.execute(
-            """SELECT 1 FROM holdings43 WHERE code=?
-                       AND NOT EXISTS (SELECT 1 FROM watch WHERE code=? AND group_name='黑名单')""",
-            (code, code),
-        ).fetchone()
-    )
-
-
 def ledger_view(c):
-    from . import collector41 as daily
-    from . import sentinel34 as focus
-
     db = c.db.connection
     held = selected(db, dict(ledger=True))
     if not held or c.mode != "live":
         return []
     watch = focus.DEFAULT | channels.read(c.home / focus.CONFIG)
     collect = daily.DEFAULT | channels.read(c.home / daily.CONFIG)
-    realtime = focus.resolve(db, watch)
-    archive = daily.pool(c, collect)
+    realtime = resolve(db, watch)
+    archive = pool(c, collect)
     deny = blocked(db)
 
     def state(code, cfg, values, limit, all_or_none):

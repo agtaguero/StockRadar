@@ -1,12 +1,12 @@
 """Opt-in post-close scheduling and local reminders for refresh30 batches."""
 
-import re
 from datetime import datetime, timedelta
 
-from . import center17, quality30, timing, trading
+from . import center17, collection_settings, quality30, timing, trading
+from .collection_settings import WINDOW_DEFAULT as DEFAULT
+from .collection_settings import validate_window as _validate
 
 OPERATIONS = {"schedule31", "saveSchedule31", "retrySchedule31", "dismissSchedule31"}
-DEFAULT = dict(enabled=False, scope="all", time="16:30", autoRetry=False)
 DELAY = timedelta(minutes=30)
 
 
@@ -22,20 +22,6 @@ def setup(db):
             retry_at TEXT NOT NULL DEFAULT '')""")
         db.execute("""CREATE INDEX IF NOT EXISTS schedule31_alerts ON schedule31(run)
                        WHERE issue=1 AND dismissed=0""")
-
-
-def _validate(x):
-    if (
-        not isinstance(x, dict)
-        or set(x) != set(DEFAULT)
-        or type(x["enabled"]) is not bool
-        or type(x["autoRetry"]) is not bool
-        or x["scope"] not in ("all", "watch", "positions")
-    ):
-        raise ValueError("请核对自动更新范围和开关")
-    if not isinstance(x["time"], str) or not re.fullmatch(r"(?:1[5-9]|2[0-3]):[0-5][0-9]", x["time"]):
-        raise ValueError("请填写北京时间 15:00 至 23:59，格式为 HH:MM")
-    return dict(x, autoRetry=x["enabled"] and x["autoRetry"])
 
 
 def settings(db):
@@ -202,8 +188,6 @@ def busy(b):
 
 
 def snapshot(desk):
-    from . import updates63
-
     b = desk.b
     core = b.core
     db = core.db.connection
@@ -220,7 +204,7 @@ def snapshot(desk):
     running = desk.key is not None and desk.owner is core.db
     return dict(
         **prefs,
-        updates=updates63.preview(core, prefs),
+        updates=collection_settings.preview(core, prefs),
         mode=core.mode,
         total=total,
         counts=counts,

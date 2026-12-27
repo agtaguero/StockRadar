@@ -5,11 +5,10 @@ import json
 import os
 import subprocess
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from . import (
     calendar17,
-    coverage43,
     delivery43,
     feeds,
     gaps43,
@@ -22,23 +21,12 @@ from . import (
 )
 from . import channels34 as ch
 from . import sql41 as sqlite3
+from .monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
+from .monitor_state import DEFAULT as DEFAULT
 from .quote_fields import SECTORS
+from .worker_scope import resolve
 
-CONFIG = ".focus34.json"
-HEART = ".heartbeat34.json"
-LOCK = ".focus34.lock"
-DEFAULT = dict(
-    enabled=False,
-    background=False,
-    interval=5,
-    codes=[],
-    watch=True,
-    positions=True,
-    ledger=False,
-    authorizedFirst=False,
-)
 NAMES = (*sources17.NAMES, "授权接口")
-LIMIT = 30
 
 
 def setup(db):
@@ -50,28 +38,8 @@ def setup(db):
         db.execute("CREATE TABLE IF NOT EXISTS pushed34(id INTEGER PRIMARY KEY, time TEXT)")
 
 
-def resolve(db, config):
-    codes = list(config.get("codes", []))
-    if config.get("positions"):
-        codes.extend(r[0] for r in db.execute("SELECT code FROM positions WHERE qty>0 ORDER BY rowid"))
-    codes.extend(coverage43.selected(db, config))
-    if config.get("watch"):
-        codes.extend(
-            r[0] for r in db.execute("SELECT code FROM watch WHERE group_name='重点关注' ORDER BY rowid")
-        )
-    denied = coverage43.blocked(db)
-    return [code for code in dict.fromkeys(codes) if code not in denied]
-
-
 def stamp(t):
     return t.isoformat(" ", timespec="seconds")
-
-
-def seconds(t, then):
-    try:
-        return round((t - datetime.fromisoformat(then)).total_seconds())
-    except (ValueError, TypeError, OverflowError):
-        return None
 
 
 def interval(t, setting, failures):
@@ -243,17 +211,7 @@ def deliver(db, book, phone, t, guard):
 
 
 def running(home, lock=LOCK):
-    path = home / lock
-    if not path.exists():
-        return False
-    try:
-        with path.open("rb") as f:
-            host45.exclusive(f)
-        return False
-    except BlockingIOError:
-        return True
-    except FileNotFoundError:
-        return False
+    return host45.locked(home / lock)
 
 
 def attached(cfg):

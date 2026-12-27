@@ -41,6 +41,18 @@ class CombinedUpdates(TestCase):
             consent=consent,
         )
 
+    def test_schedule_preview_and_worker_share_scope_without_starting_jobs(self):
+        with self.db:
+            self.db.execute("INSERT INTO holdings43(code) VALUES('600519')")
+        cfg = dict(collector41.DEFAULT, enabled=True, ledger=True, scope="watch")
+        channels34.write(self.path, cfg)
+        desk = refresh30.Desk(self.desk.b)
+        preview = desk.request("schedule31", {})["updates"]
+        self.assertEqual(preview, self.view())
+        self.assertEqual(preview["withLedger"]["watch"], len(collector41.pool(self.core, cfg)))
+        self.assertEqual(preview["withLedger"]["watch"], 2)
+        self.start.assert_not_called()
+
     def test_existing_window_and_worker_are_read_without_writes_or_launches(self):
         self.assertFalse(self.view()["selection"]["enabled"])
         self.assertFalse(self.path.exists())

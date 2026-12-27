@@ -10,11 +10,9 @@ from . import (
     archive25,
     calendar17,
     center17,
-    coverage43,
     host45,
     metric18,
     pool32,
-    quality30,
     refresh30,
     schedule31,
     sentinel34,
@@ -23,20 +21,18 @@ from . import (
 )
 from . import channels34 as ch
 from . import sql41 as sqlite3
+from .collection_settings import CONFIG, DEFAULT, HEART, LIMIT, LOCK, validate
+from .collection_settings import configured as configured
 from .preferences import DEFAULTS
 from .quote_cache import QuoteCache
 from .store import Store, advances
+from .worker_scope import includes, pool
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}
 JOBS = set()
-CONFIG = ".collector41.json"
-LOCK = ".collector41.lock"
-HEART = ".collector41.status"
-DEFAULT = dict(enabled=False, time="16:45", scope="all", ledger=False, minutes=False, retry=True)
 KINDS = dict(
     quote="收盘报价", bars="日线", stock="资金流向", value="估值", report="财报", minutes="分钟线"
 )
-LIMIT = 600
 
 
 def setup(db):
@@ -50,30 +46,6 @@ def setup(db):
 
 def running(home):
     return sentinel34.running(home, LOCK)
-
-
-def validate(x):
-    settings = schedule31._validate(
-        dict(
-            enabled=x.get("enabled"), scope=x.get("scope"), time=x.get("time"), autoRetry=x.get("retry")
-        )
-    )
-    if type(x.get("ledger", False)) is not bool:
-        raise ValueError("请选择是否纳入交割单持仓")
-    if type(x.get("minutes")) is not bool:
-        raise ValueError("请选择是否纳入分钟线")
-    return dict(
-        enabled=settings["enabled"],
-        scope=settings["scope"],
-        time=settings["time"],
-        minutes=x["minutes"],
-        ledger=x.get("ledger", False),
-        retry=x["retry"],
-    )
-
-
-def configured(home):
-    return ch.read(home / CONFIG).get("enabled") is True
 
 
 def current(home):
@@ -126,15 +98,8 @@ class Context(QuoteCache):
         return []
 
 
-def pool(c, cfg):
-    db = c.db.connection
-    normal = quality30.pool(c, cfg["scope"])
-    ledger = coverage43.selected(db, cfg)
-    return sorted((set(normal) | set(ledger)) - coverage43.blocked(db)) if ledger else normal
-
-
 def member(db, cfg, code):
-    return refresh30._member(db, cfg["scope"], code) or coverage43.includes(db, cfg, code)
+    return refresh30._member(db, cfg["scope"], code) or includes(db, cfg, code)
 
 
 def prepare(c, cfg, day, t):
