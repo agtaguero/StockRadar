@@ -169,6 +169,8 @@ def check_files(folder, temp):
 
 def smoke(app, home):
     """Only run explicitly trusted builds. The web channel writes the latest demo records."""
+    from tests.release.frozen_window import disable_update_checks
+
     (home / "runtime").mkdir(mode=0o700, parents=True)
     env = dict(
         os.environ,
@@ -198,6 +200,7 @@ def smoke(app, home):
         check(result.returncode == 0 and expected in result.stdout, f"{option} {result.stderr[-1500:]}")
         check(not any(home.glob("*.sqlite3")), "离线自检意外访问用户库")
         print(f"{app.name} {result.stdout.strip()}", flush=True)
+    disable_update_checks(home)
     with (home / "console.log").open("w+") as log:
         proc = subprocess.Popen([app / "StockRadar"], env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -324,12 +327,17 @@ def smoke(app, home):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?", default=DEFAULT)
-    parser.add_argument("--smoke", action="store_true", help="离屏启动两份本机可信程序并检查模拟库")
+    parser.add_argument(
+        "--smoke", action="store_true", help="离屏启动两份本机可信程序，检查模拟库、页面和 F1"
+    )
     args = parser.parse_args()
     check_hashes(args.folder)
     with TemporaryDirectory() as directory:
         temp = Path(directory).resolve()
         apps = check_files(args.folder, temp)
         if args.smoke:
+            from tests.release.frozen_window import tour
+
             for index, bundle in enumerate(apps):
                 smoke(bundle, temp / f"home{index}")
+                tour(bundle, temp / f"tour{index}")

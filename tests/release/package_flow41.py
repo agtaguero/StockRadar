@@ -10,11 +10,11 @@ import os
 import sqlite3
 import subprocess
 import tempfile
-import time
 from contextlib import closing
 from datetime import date
 from pathlib import Path
 
+from tests.release.frozen_window import run_window
 from tests.release.verify_release import DEBIAN, DEFAULT, VERSION, check
 
 BEFORE = r"""
@@ -98,32 +98,9 @@ def scenario(close):
 
 def exercise(program, home, live):
     home.mkdir(mode=0o700)
-    (home / "runtime").mkdir(mode=0o700)
     (home / "mode").write_text("live" if live else "demo")
-    with (program / "_internal/ui/shared/app.js").open("a") as handle:
-        handle.write(BEFORE.replace("@VERSION@", VERSION) + scenario(live) + AFTER)
-    env = dict(os.environ, HOME=str(home), STOCKRADAR_HOME=str(home), QT_QPA_PLATFORM="offscreen")
-    for k in ("CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "STATE_HOME", "RUNTIME_DIR"):
-        env["XDG_" + k] = str(home / k.split("_")[0].lower())
-    log = home / "console.log"
-    with (
-        log.open("w") as f,
-        subprocess.Popen(
-            [program / "StockRadar"], cwd=home, env=env, stdout=f, stderr=subprocess.STDOUT
-        ) as proc,
-    ):
-        try:
-            deadline = time.monotonic() + 150
-            while proc.poll() is None and time.monotonic() < deadline:
-                if "FLOW41 " in log.read_text(errors="replace"):
-                    break
-                time.sleep(0.25)
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-            proc.wait(timeout=10)
-    text = log.read_text(errors="replace")
-    check("FLOW41 OK" in text and "FLOW41 FAIL" not in text, text[-1800:])
+    script = BEFORE.replace("@VERSION@", VERSION) + scenario(live) + AFTER
+    run_window(program, home, script, "FLOW41")
 
 
 def validate(home, close):
