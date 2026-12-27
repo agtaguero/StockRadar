@@ -8,7 +8,7 @@
 
 ## 6.6.2 · 2026-12-27
 
-[下载 6.6.2](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [接入说明](docs/plan-6.6.2.md) · [使用步骤](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md) · [升级说明](docs/UPGRADING.md)
+[下载 6.6.2](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [接入说明](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md) · [使用步骤](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md) · [升级说明](docs/UPGRADING.md)
 
 - 新增「ChatGPT 订阅」预览。在系统浏览器授权后选择账号可用的模型。可用于问答、投研、自然语言策略、五日虚拟操盘、历史实验和同场对照。套餐权限与使用场景分别确认，遇到授权或额度问题不会改用付费 API。
 - 登录前可单独检查 OpenAI 身份服务网络。默认直连，可为当前订阅会话选择可信系统代理。连接失败不会自动换线路或改用 API。
@@ -28,7 +28,7 @@
 
 ## 6.6.0 · 2026-12-26
 
-本次合并交付 6.3.1、6.4、6.5 和 6.6。已有安装可直接升级。[下载 6.6.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) · [正式包验证](docs/checks-6.6.md#release66) · [版本计划](docs/plan-6.6.md#continue) · [阶段验收](docs/checks-6.6.md)
+本次合并交付 6.3.1、6.4、6.5 和 6.6。已有安装可直接升级。[下载 6.6.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) · [正式包验证](docs/checks-6.6.md#release66) · [版本计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.md#continue) · [阶段验收](docs/checks-6.6.md)
 
 - 6.3.1　盘中查看检查结果时，原股票范围内行情重新过期或部分已补齐都可直接修复。统一「数据状态」等四个标题和「示例数据」来源名称，保留旧名检索。
 - 6.4　点每日推荐各周期的「检验表现」，可在本机对比扣费后的推荐、同日合格股和沪深 300。新增费用、年份、逐笔资料和可停止的后台检验。回放与真实名单分开，长线仅看已保存的真实名单。
@@ -49,7 +49,7 @@
 - 「偏好设置」同时提供日常和系统选项。「安全与备份」集中提供密码保护、备份恢复和换机入口。Ctrl + K 仍能找到旧名称，F1 打开对应的新手册。
 - 修复首次启动或本地资料读取较慢时过早点搜索框、按斜杠或 Ctrl + Shift + B 可能触发的错误。就绪后搜索和快捷键自动可用。
 
-[数据与设置方案](docs/plan-6.3.md#v63) · [修复与授权验收](docs/checks-6.3.md#qa63)
+[数据与设置方案](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.3.md#v63) · [修复与授权验收](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa63)
 
 ## 6.2.0 · 2026-12-26
 
@@ -58,7 +58,7 @@
 - 「AI 模拟」集中提供实时五日、历史操盘和同场对照。「自己练习」提供模拟交易、盲盘训练和对照练习。账户独立，切换页面不会授权或扣款。
 - 1024 × 720 小窗口内可直接运行联合和历史池回测。旧版名称、报告、收藏和经典功能仍可使用。
 
-[简化计划](docs/plan-6.3.md#v62) · [双版本逐笔对照](docs/checks-6.3.md#qa62)
+[简化计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.3.md#v62) · [双版本逐笔对照](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa62)
 
 ## 6.1.0 · 2026-12-26
 
@@ -68,7 +68,7 @@
 - 「模拟行情、模拟库、演示库」统一称为「示例数据」和「示例库」，避免与模拟交易混淆。
 - 修复在工作台快速连续切换两张卡片时，后一个选择可能覆盖前一个的问题。原有计算方法和资料格式保持不变。
 
-[简化计划](docs/plan-6.3.md#v61) · [验证记录](docs/checks-6.3.md#qa61)
+[简化计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.3.md#v61) · [验证记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa61)
 
 ## 6.0.6 · 2026-12-26
 
@@ -77,7 +77,7 @@
 - 出错时在本机记录异常类型和代码位置，文件大小有上限。不记录错误原文、股票、金额或路径，不上传。导出脱敏诊断时一并包含。
 - 向主分支提交或发起合并请求时，在 Windows 上运行离线测试。
 
-[简化计划](docs/plan-6.3.md) · [验证记录](docs/checks-6.3.md#release606)
+[简化计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.3.md) · [验证记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#release606)
 
 ## 6.0.5 · 2026-12-17
 
@@ -107,7 +107,7 @@
 - Windows 分时页在有效显示比例为 125% 时分别绘制主区域和侧栏。关闭或离开分时图时释放。保留其他比例和 Linux 原有行为。
 - 修正 Windows 小桌面上专项测试的实际像素比。增加分时图退出、页面缩放及目标尺寸核对。日常窗口仍会根据屏幕大小自动适配。
 
-[分时图对照和显示条件](docs/performance-6.0.md#perf602) · [升级说明](docs/UPGRADING.md) · [试装与下载验证](docs/checks-6.0.md#release602)
+[分时图对照和显示条件](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/performance-6.0.md#perf602) · [升级说明](docs/UPGRADING.md) · [试装与下载验证](docs/checks-6.0.md#release602)
 
 ## 6.0.1 · 2026-12-17 · 未公开的候选版
 
@@ -117,11 +117,11 @@ Windows 高分屏检查发现回放没有达到要求的实际像素比，保留
 - Windows 在 125% 及以上显示缩放下，从个股资料打开的 K 线单独绘制。保留旧行情入口、普通分辨率和 Linux 的图表绘制方式。
 - 增加旧版和新版入口的绘制检查，以及从 6.0.0 升级时对自定义策略、每日推荐和复盘原始依据的核对。已有数据结构、策略及授权方式保持不变。
 
-见[切换与图表实测](docs/performance-6.0.md#perf601)。
+见[切换与图表实测](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/performance-6.0.md#perf601)。
 
 ## 6.0.0 · 2026-12-17
 
-[下载 6.0.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.0) · [如何升级](docs/UPGRADING.md) · [十个开发阶段与界面方案](docs/plan-6.0.md) · [验证记录](docs/checks-6.0.md)
+[下载 6.0.0](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.0) · [如何升级](docs/UPGRADING.md) · [十个开发阶段与界面方案](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md) · [验证记录](docs/checks-6.0.md)
 
 本次将 V5.1 至 V6.0 汇总为一个正式版本。旧版使用者可直接升级，专业工具可按旧名称搜索。请先备份资料，暂停独立任务并从托盘退出。
 
@@ -145,7 +145,7 @@ V5.2 · 新增历史数据体检、当时可见和当前资料重建两种口径
 
 V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找工具按六类十二项任务整理旧页面。助手可悬浮、拖放、固定资料、切换到独立窗口，调用模型前单次授权。
 
-[记录工作台与量化模拟研发计划](docs/plan-6.0.md)，包含交互设计图、旧功能去向、模型授权与验证边界。
+[记录工作台与量化模拟研发计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md)，包含交互设计图、旧功能去向、模型授权与验证边界。
 
 ## 5.0.3 · 2026-12-16
 
@@ -164,7 +164,7 @@ V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找
 
 升级前请备份资料。原「AI 自动交易」的本地实验保留。升级本身不会授权或调用云模型。实验须提供账号可用的云服务，可能产生费用。免费行情可能延迟，模拟结果不保证收益。
 
-[下载 5.0.3](https://github.com/agtaguero/StockRadar/releases/tag/v5.0.3) · [如何开始](README.md) · [方案与实测](docs/plan-5.0.md)
+[下载 5.0.3](https://github.com/agtaguero/StockRadar/releases/tag/v5.0.3) · [如何开始](README.md) · [方案与实测](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md)
 
 ## 4.7.1 · 2026-12-14
 
@@ -172,7 +172,7 @@ V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找
 - 市场总览的「监测动态」和「持仓概览」可直接输入、筛选和录入。股票支持名称、代码或简拼，动态可按内容查找。卡片最多列出 3 只匹配股票，完整弹窗每页最多 12 只。自选、策略提醒、研究与历史筛选等入口同步改进。
 - 减少弹窗与行情刷新的重复绘制。编辑时暂缓更新被覆盖的页面，保存前重新核对已载入的股票。保留原有账户与交易规则。
 
-[下载 4.7.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.7.1) · [Linux 输入法排查](packaging/LINUX.md#ime) · [设计与验收](docs/plan-4.7.1.md)
+[下载 4.7.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.7.1) · [Linux 输入法排查](packaging/LINUX.md#ime) · [设计与验收](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.7.1.md)
 
 ## 4.7.0 · 2026-12-14
 
@@ -181,7 +181,7 @@ V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找
 - 新鲜盘中报价驱动买卖，检查 T+1、涨跌停、黑名单、已知停牌、资金、费用和滑点。支持暂停、重启与提前结束，错过的时段不补单。
 - 自动生成日报和周报，列出已实现和浮动盈亏、费用、回撤、退出原因、缺报与沪深 300 对照。支持本地导出、合成回放和可选投研助手解读。
 
-[下载 4.7.0](https://github.com/agtaguero/StockRadar/releases/tag/v4.7.0) · [使用指南](docs/quant47.md) · [设计与验收](docs/plan-4.7.md)
+[下载 4.7.0](https://github.com/agtaguero/StockRadar/releases/tag/v4.7.0) · [使用指南](docs/ref-backtest.md#quant47) · [设计与验收](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.7.md)
 
 ## 4.6.1 · 2026-12-14
 
@@ -190,7 +190,7 @@ V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找
 - 开启联网自动刷新时，进入连续竞价后同步报价和日线，缺项有限补查。手动模式保留「获取行情」入口。
 - 数据中心区分盘前参考、时效不符、数据缺失和连接错误。可选东方财富单证券报价遇部分网关错误时，使用原有重试次数向批量接口核对。
 
-[下载 4.6.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.6.1) · [版本设计与验收](docs/plan-4.6.1.md#results461) · [升级说明](docs/UPGRADING.md)
+[下载 4.6.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.6.1) · [版本设计与验收](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.6.1.md#results461) · [升级说明](docs/UPGRADING.md)
 
 ## 4.6.0 · 2026-12-14
 
@@ -199,23 +199,23 @@ V5.1 · 新增日常、短线盯盘、AI 操盘和量化研究四套布局。找
 - 安装程序启动前会再次校验，检查写入任务并请求确认。免安装包可以直接打开所在文件夹。
 - Windows 和 Linux 程序、手册、签名清单和构建源码统一从 [GitHub Releases](https://github.com/agtaguero/StockRadar/releases) 获取。4.5.1 及更早版本需手动升级一次。
 
-[版本设计与验证](docs/plan-4.6.md)
+[版本设计与验证](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.6.md)
 
 ## 4.5.1 · 2026-12-13
 
 - 光标移动时复用 K 线图层。滚轮围绕指针缩放，图外松开鼠标也能结束拖动。
 - 优化高分屏读数、复权切换与详情页重复开关，Windows 增加图形兼容启动方式。
 
-[下载 4.5.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.1) · [性能对照](docs/plan-4.5.1.md#results451)
+[下载 4.5.1](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.1) · [性能对照](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.1.md#results451)
 
 ## 4.5.0 · 2026-12-13
 
-[交易可靠性、持仓联动、20 日质量与签名](docs/plan-4.5.md)，另提供 [Windows x64 桌面适配](docs/plan-windows-4.5.md)。
+[交易可靠性、持仓联动、20 日质量与签名](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.md)，另提供 [Windows x64 桌面适配](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-windows-4.5.md)。
 
 ## 更早版本
 
-- [3.3 至 4.1](docs/plan-4.1.md)　分红复权、重点监测、交易驾驶舱、交割单、风险日历、分钟回测、交易画像、本机加密。
-- [3.2](docs/plan-3.2.md)　历史股票池和行情版本追溯。
-- [3.1](docs/plan-3.1.md)　自动维护和历史积累。
-- [3.0](docs/plan-3.0.md)　数据质量与历史验证。
-- [2.8 至 2.9](docs/plan-2.8-2.9.md)　资金与基本面、AI 辅助研究。
+- [3.3 至 4.1](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.1.md)　分红复权、重点监测、交易驾驶舱、交割单、风险日历、分钟回测、交易画像、本机加密。
+- [3.2](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.2.md)　历史股票池和行情版本追溯。
+- [3.1](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.1.md)　自动维护和历史积累。
+- [3.0](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.0.md)　数据质量与历史验证。
+- [2.8 至 2.9](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-2.8-2.9.md)　资金与基本面、AI 辅助研究。

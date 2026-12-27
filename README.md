@@ -84,7 +84,7 @@
 2. 进入「自主研究」，例如输入「比较 600519 和 002463 的趋势和风险，设计一条带止损的均线规则，用历史行情检验」。核对使用哪个模型、准备用哪些资料、最多问几轮，再确认。模型可以逐步选择工具，筛选、计算和回测都在本机执行。
 3. 点击结论后的编号对照原始结果。资料不足时可补充资料重新研究。研究只读，策略草案需要另行确认才能保存。「自主操盘」进入五日虚拟实验，有独立的模型设置和授权。
 
-浏览器能登录，软件却连接失败时，可在「连接选项 → 检查登录网络」核对身份服务，无需登录或消耗模型额度。默认直连，另可选择可信的[系统 HTTPS 代理](docs/model29.md#662-新增个人-chatgpt-订阅)。
+浏览器能登录，软件却连接失败时，可在「连接选项 → 检查登录网络」核对身份服务，无需登录或消耗模型额度。默认直连，另可选择可信的[系统 HTTPS 代理](docs/ref-ai.md#subscription)。
 
 套餐接入属于[官方预览](https://developers.openai.com/siwc/token-sharing-open-source)，可用性以账号、地区与工作区权限为准。请求由云端处理，与其他应用共享额度，也可能使用账号余额。可以在 [ChatGPT 用量设置](https://chatgpt.com/settings/usage) 管理。遇到限额或权限问题不会自动使用 API 计费。[操作与隐私](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md)
 
@@ -93,13 +93,13 @@
 **每日推荐的排序有用吗？** [固定样本实测](docs/checks-6.6.md#qa64)中，2023 至 2025 年有行情的 142 只股票里，短线 1、3、5 日扣费后每期平均分别落后同日合格组 0.203、0.372、0.413 个百分点。波段未证实优势。样本未含期内退市股，无法代表全市场或未来结果。另对 2026 年的 5,497 个沪深编号[扩大检验范围](docs/checks-6.6.md#coverage66)，因资料缺口分散在许多日期，六个期限均证据不足。规则与门槛保持不变。
 
 1. **从一个问题开始。** 点「设置与数据 → 更多 → 历史数据体检」核对当时能看到的股票池、交易日、价格和财报。只有今天的清单时，先了解退市股票缺失对结果的影响。
-2. **把想法写成可核对的规则。** 打开「多因子策略库」，看每只股票为什么入选或被排除。在「我的策略」修改因子、退出条件与资金限制，保存为新版本。机器学习需另看[未参与训练的时段](docs/validation-57.md)。
+2. **把想法写成可核对的规则。** 打开「多因子策略库」，看每只股票为什么入选或被排除。在「我的策略」修改因子、退出条件与资金限制，保存为新版本。机器学习需另看[未参与训练的时段](docs/ref-backtest.md#validation-57)。
 3. **先试离线演练。** 在「AI 历史操盘」选择「协议演练 · 不联网」，逐日对照决策和成交。再到「同场对照」比较同一时段内的策略和模型，查看费用、回撤与失败轮次。使用云模型需单独授权，发送前可预览临时编号和分档特征。[数据去向与限制](PRIVACY.md)
 4. **换自己试一次。** 从已完成的实验进入「实验对照练习」，先记录选择再揭示行情。到「交易行为复盘」分开查看模拟与个人记录。一周的盈亏只说明这个区间内的表现。
 
 ## 让云端 AI 模拟操盘五个交易日
 
-[五日试用指南](docs/FIVE-DAYS.md)　·　[为什么还没成交](docs/FIVE-DAYS.md#waiting)　·　[5,022 只股票分批实测和用量估算](docs/plan-5.0.md#exposure503)
+[五日试用指南](docs/FIVE-DAYS.md)　·　[为什么还没成交](docs/FIVE-DAYS.md#waiting)　·　[5,022 只股票分批实测和用量估算](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md#exposure503)
 
 **先看示例。** 打开「模拟与回测 → AI 模拟 → 看示例周报」。逐笔对照决策时的报价、下一笔模拟成交和收盘价，看看为什么卖出赚了钱却可能跑输继续持有。示例完全离线，使用虚构数据和人工预设的操作。点「自己选一次 · 示例」可先看匿名候选，提交后再对照结果。已结束的实验也能用原判断快照练习。
 
@@ -121,7 +121,7 @@
 ![五日示例曲线，选择成交点查看时间、数量、价格和费用](docs/images/curve.png)
 </details>
 
-旧版「AI 自动交易」在「模拟与回测 → 更多 → 经典功能」，运行[本地量化策略](docs/quant47.md)，默认用 18 只样本训练，无需云服务。两个实验彼此独立。
+旧版「AI 自动交易」在「模拟与回测 → 更多 → 经典功能」，运行[本地量化策略](docs/ref-backtest.md#quant47)，默认用 18 只样本训练，无需云服务。两个实验彼此独立。
 
 **数据与风险**　截图为合成数据。免费行情可能延迟、限流或缺失。分批选股、模型误判及模拟成交条件都会影响结果。五天只能检验这一段表现，不能证明长期可靠。默认资料留在本机，云端服务默认关闭。授权前请查看[隐私说明](PRIVACY.md)。
 
@@ -129,18 +129,7 @@
 
 [完整功能速查](docs/FEATURES.md) · [6.6.2 双端验收](docs/checks-6.6.2.md) · [云端模拟实测](docs/checks-6.6.md#cloud66) · [中文输入](docs/checks-6.6.md#ime66) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
 
-<details>
-<summary>查看历次方案与性能实测</summary>
-
-- [7.0 工程整理与资料库升级](docs/plan-7.0.md)
-- [6.6.2 ChatGPT 订阅与自主研究计划](docs/plan-6.6.2.md)
-- [6.6.1 云端模拟的最短等待](docs/plan-6.6.md#v661) · [锁定和恢复](docs/checks-6.6.md#idle661) · [小屏与桌面缩放](docs/checks-6.6.md#scale661) · [6.6.0 双端验收](docs/checks-6.6.md#release66)
-- [6.3.1 至 6.6 迭代计划](docs/plan-6.6.md#continue) · [分阶段验收](docs/checks-6.6.md) · [2026 年扩大样本检验](docs/checks-6.6.md#coverage66) · [日常响应实测](docs/checks-6.6.md#timings66) · [原生 Windows 对照](docs/checks-6.6.md#paired66) · [逐日复算](docs/checks-6.6.md#recount66)
-- [6.0.6 至 6.3 简化计划](docs/plan-6.3.md) · [接续开发与交付](docs/plan-6.3.md#relay) · [选股、回测与模拟](docs/plan-6.3.md#v62) · [设置与数据](docs/plan-6.3.md#v63)
-- [5.1 至 6.0 界面方案](docs/plan-6.0.md) · [流畅性实测](docs/performance-6.0.md) · [Windows 个股切换与高分屏 K 线](docs/performance-6.0.md#perf601) · [分时图优化](docs/performance-6.0.md#perf602)
-- [五日模拟与收盘复盘](docs/plan-5.0.md) · [中文输入与股票选择](docs/plan-4.7.1.md) · [本地自动模拟交易](docs/plan-4.7.md) · [盘前行情](docs/plan-4.6.1.md)
-
-</details>
+[文档导航](docs/README.md) · [7.0 工程整理和资料库升级](docs/plan-7.0.md) · [工程结构](docs/ARCHITECTURE.md) · [设计决定](docs/DECISIONS.md) · [历次方案与实测](docs/ROADMAP.md#早期版本)
 
 [本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 

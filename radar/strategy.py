@@ -1,4 +1,4 @@
-"""可解释的 A 股日线筛选及单标的历史信号统计。规则详见 docs/strategy.md。"""
+"""可解释的 A 股日线筛选及单标的历史信号统计。规则详见 docs/ref-strategy.md#strategy。"""
 
 from dataclasses import dataclass
 from math import fsum, isfinite

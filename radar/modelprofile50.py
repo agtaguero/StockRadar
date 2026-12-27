@@ -1,7 +1,7 @@
 """Public API capabilities only. Never probe accounts or switch models on failure.
 
-Checked 2026-12-15 against the model pages linked in docs/plan-5.0.md. Prices are
-editable examples in USD per million standard text tokens, never billing rules.
+Checked 2026-12-15 against the model pages in the v6.6.2 plan for 5.0.
+Prices are editable examples in USD per million standard text tokens, never billing rules.
 """
 
 import re

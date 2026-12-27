@@ -1,4 +1,4 @@
-"""Mainland benchmark weekday closures, 2016–2023. See docs/history25.md."""
+"""Mainland benchmark weekday closures, 2016–2023. See docs/trading.md#history25."""
 
 YEARS = frozenset(range(2016, 2024))
 CLOSED = frozenset(

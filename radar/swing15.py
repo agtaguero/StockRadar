@@ -1,4 +1,4 @@
-"""V1.5 波段规则。输入为内核校验、合并快照后的升序日线，口径见 docs/swing15.md。"""
+"""V1.5 波段规则。输入为内核校验、合并快照后的升序日线，口径见 docs/ref-strategy.md#swing15。"""
 
 from datetime import date, timedelta
 from functools import lru_cache
