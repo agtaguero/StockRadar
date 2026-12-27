@@ -17,6 +17,7 @@ NEW_SHARED = (
     "test_ledger_parity",
     "test_position_writes",
     "test_schema",
+    "test_service_routes",
 )
 
 
@@ -99,7 +100,7 @@ class TagTests:
                 names.append("desktop_cockpit35")
         names.extend(["desktop_replay23", "desktop_language29"])
         if self.grouped:
-            names.append("desktop_registry")
+            names.extend(["desktop_registry", "desktop_tour41", "desktop15", "desktop_validation20"])
         for name in names:
             if self.has("desktop", name):
                 yield self.module("desktop", name), ()

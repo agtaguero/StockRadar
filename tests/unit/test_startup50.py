@@ -8,7 +8,7 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import cockpit35, core, demo, focus34, sql41
+from radar import cockpit35, core, demo, sentinel34, sql41
 from radar.store import Store
 
 
@@ -99,7 +99,7 @@ class Startup(unittest.TestCase):
             raise ValueError("setup stopped")
 
         with (
-            patch.object(focus34, "setup", failing),
+            patch.object(sentinel34, "setup", failing),
             self.assertRaisesRegex(ValueError, "setup stopped"),
         ):
             c.switch("live")
@@ -117,7 +117,7 @@ class Startup(unittest.TestCase):
         sql41.activate(bytes(range(32)))
         (self.home / "mode").write_text("live")
         with (
-            patch.object(focus34, "setup", side_effect=RuntimeError("interrupted")),
+            patch.object(sentinel34, "setup", side_effect=RuntimeError("interrupted")),
             self.assertRaises(RuntimeError),
         ):
             core.Core(self.home)
