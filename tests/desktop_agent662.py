@@ -1,5 +1,6 @@
 """Exercise the floating assistant, including the real worker hub and a synthetic SSE route."""
 
+from threading import Event
 from unittest.mock import patch
 
 from desktop_kit import offline_libraries, run
@@ -67,7 +68,7 @@ check(q('#s51launch').innerText.includes('暂停'),'hidden progress');
 await open('runtime60');await act('agent662');
 check(q('#r662items').childElementCount===0,'premature tool execution');
 await action('resume');
-await until(()=>q('#r662summary .r662-cite'),'final citations');
+await until(()=>q('#r662summary .r662-cite')||q('#r662turn')?.innerText.includes('未完成'),'final citations');
 const state=await status();
 check(state.task.status==='done'&&state.task.items.length===3,'bad research state '+JSON.stringify(state.task));
 check(state.task.usage.reports===4,'unknown usage');
@@ -117,6 +118,7 @@ check(!errors.length,errors.join(' | '));
 
 if __name__ == "__main__":
     routes = Routes()
+    pause_observed = Event()
     desks = []
     messages = [
         raw("quote", dict(codes=SYMBOLS)),
@@ -127,7 +129,17 @@ if __name__ == "__main__":
 
     def configure(win):
         desk = win.bridge.plus.desks[model29]
-        desks.append(win.bridge.plus.desks[agent662])
+        agent = win.bridge.plus.desks[agent662]
+        desks.append(agent)
+        control = agent.control
+
+        def observe(action):
+            state = control(action)
+            if action == "pause":
+                pause_observed.set()
+            return state
+
+        agent.control = observe
         plan = desk.access.plan = connected()
         desk.request(
             "saveModel29",
@@ -136,11 +148,17 @@ if __name__ == "__main__":
             ),
         )
 
+    def submissions():
+        # A pause during TLS can leave an empty connection in the fixture.
+        # Only a posted request consumes an answer in this synthetic conversation.
+        return sum(bool(buf) for _, buf in routes.sent)
+
     def response(host, data):
-        assert host == "api.openai.com"
-        index = len(routes.sent) - 1
+        assert host == "api.openai.com" and data.startswith(b"POST /v1/responses ")
+        index = submissions() - 1
         if index == 0:
-            assert desks[0].paused.wait(9)
+            # Resume may already have cleared the worker's current pause flag.
+            assert pause_observed.wait(9)
         if index >= 4:
             token = desks[0].b.jobs.get(agent662.JOB)
             if token:
@@ -155,4 +173,4 @@ if __name__ == "__main__":
     ):
         run("agent662", SCRIPT, offline_libraries, configure)
         fallback.assert_not_called()
-        assert 4 <= len(routes.sent) <= 5
+        assert 4 <= submissions() <= 5
