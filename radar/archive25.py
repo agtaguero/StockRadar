@@ -8,8 +8,7 @@ from datetime import date, datetime, timedelta
 from . import adjust17, center17, demo, feeds, metric18, minute18, quality, sources17, timing, trading
 from .quote_fields import tick_bar
 from .symbols import STOCK
-
-STATES = ("停牌", "复牌", "退市", "上市")
+from .trading_events import STATES
 
 
 def setup(db):

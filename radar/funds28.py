@@ -8,7 +8,7 @@ from datetime import date
 from functools import lru_cache
 from random import Random
 
-from . import assets25, demo, history30, trading
+from . import assets25, demo, history_versions, trading
 from . import flowfeeds28 as feed
 from .symbols import STOCK
 
@@ -133,7 +133,7 @@ def _parse(kind, text):
 
 def _save(db, rows, imported):
     count = 0
-    with history30.write(db) as stamp:
+    with history_versions.write(db) as stamp:
         for r in rows:
             saved = db.execute(
                 """INSERT INTO funds28 VALUES (?,?,?,?,?,?,?)
@@ -150,7 +150,7 @@ def _save(db, rows, imported):
                 ),
             )
             if saved.rowcount:
-                history30.append(db, r, stamp, imported)
+                history_versions.append(db, r, stamp, imported)
                 count += 1
     return count
 

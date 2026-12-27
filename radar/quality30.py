@@ -1,12 +1,15 @@
 """Read-only checklist for the current watch list and manual holdings."""
 
-import json
-from collections import defaultdict
 from datetime import date, datetime
 
 from . import archive25, center17, demo, finance28, funds28, quality, statements28, timing, trading
 from .quote_fields import tick_bar
 from .store import _time
+from .trading_events import documented
+from .trading_events import event_date as _date
+from .trading_events import events_by_code as _events
+from .trading_events import source_text as _text
+from .trading_events import trading_halts as trading_halts
 
 KINDS = dict(quote="实时报价", bars="收盘日线", stock="个股资金", value="估值", report="财报")
 _FIELDS = {
@@ -47,10 +50,6 @@ def report_target(day: date) -> str:
     return f"{day.year}-09-30"
 
 
-def _text(value):
-    return value.strip()[:100] if isinstance(value, str) and value.isprintable() else ""
-
-
 def _clock(core, clock):
     if core.mode == "demo":
         return datetime.fromisoformat(demo.AS_OF)
@@ -60,56 +59,6 @@ def _clock(core, clock):
 
 def _quote_day(clock):
     return center17.latest(clock) if timing.phase(clock) == timing.PREVIOUS else str(clock.date())
-
-
-def _date(value):
-    try:
-        parsed = date.fromisoformat(value)
-        if parsed.year >= 1990 and parsed.isoformat() == value:
-            return parsed
-    except (TypeError, ValueError):
-        pass
-    return None
-
-
-def _events(db, codes):
-    """Read only trading status events, skipping adjustment factors and dividends."""
-    result = defaultdict(list)
-    marks = ",".join("?" for _ in codes)
-
-    def add(code, day, kind, source):
-        if kind in archive25.STATES and _date(day):
-            result[code].append((day, kind, _text(source)))
-
-    for code, raw in db.execute(
-        f"""SELECT code,data FROM actions17 WHERE code IN ({marks}) AND kind IN ('上市','停牌')
-        UNION ALL SELECT code,data FROM adjust_online17 WHERE code IN ({marks}) AND kind='listing'""",
-        (*codes, *codes),
-    ):
-        try:
-            data = json.loads(raw)
-        except (ValueError, TypeError, RecursionError):
-            continue
-        for r in data if isinstance(data, list) else [data]:
-            if isinstance(r, dict):
-                add(code, r.get("date"), r.get("kind"), r.get("source"))
-                if r.get("resume"):
-                    add(code, r["resume"], "复牌", r.get("source"))
-    for row in db.execute(f"SELECT code,day,kind,source FROM states25 WHERE code IN ({marks})", codes):
-        add(*row)
-    return result
-
-
-def trading_halts(db, codes, clock):
-    """Only report locally documented halts. Missing quotes alone prove nothing."""
-    day = str(clock.date())
-    result = {}
-    for offset in range(0, len(codes), _CHUNK):
-        for code, events in _events(db, codes[offset : offset + _CHUNK]).items():
-            rule = _excluded(events, [day], {}, clock, code, False).get(day, "")
-            if rule.startswith(("停牌", "退市")):
-                result[code] = rule
-    return result
 
 
 def _load(core, codes, days, checked):
@@ -184,16 +133,7 @@ def _load(core, codes, days, checked):
 
 
 def _excluded(events, days, quote, clock, code, simulate):
-    listed = min((d for d, k, _ in events if k == "上市"), default="")
-    ordered = sorted(events, key=lambda e: e[0])
-    excluded = {}
-    for day in days:
-        if day < listed:
-            excluded[day] = "上市前"
-            continue
-        current = next((e for e in reversed(ordered) if e[0] <= day), None)
-        if current and current[1] in ("停牌", "退市"):
-            excluded[day] = " · ".join(filter(None, (current[1], current[2])))
+    excluded = documented(events, days)
     if quote.get("code") != code or (quote.get("source") == demo.SOURCE) != simulate:
         return excluded
     stamp = _time(quote)

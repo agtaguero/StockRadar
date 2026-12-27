@@ -5,6 +5,7 @@ import math
 from datetime import datetime, time, timedelta
 
 from . import timing, trading
+from .trading_events import trading_halts
 
 BEFORE = "盘前"
 CALL = "开盘集合竞价"
@@ -122,8 +123,6 @@ class Board:
         self.dirty = True
 
     def prepare(self, core, clock, codes=None):
-        from .quality30 import trading_halts
-
         if self.day != clock.date():
             self.day = clock.date()
             self.rows.clear()

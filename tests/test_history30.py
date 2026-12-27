@@ -8,7 +8,16 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import demo, finance28, flowfeeds28, funds28, history30, statements28, timing
+from radar import (
+    demo,
+    finance28,
+    flowfeeds28,
+    funds28,
+    history30,
+    history_versions,
+    statements28,
+    timing,
+)
 
 CODE = "600519"
 OTHER = "000001"
@@ -313,7 +322,7 @@ class Archive(unittest.TestCase):
     def test_failure_rolls_back_cache_and_versions_together(self):
         history30.setup(self.db)
         flow1, flow2 = flow("2025-12-17", 4), flow("2025-12-16", 8)
-        original = history30.append
+        original = history_versions.append
 
         def abort(*args):
             original(*args)
@@ -321,7 +330,7 @@ class Archive(unittest.TestCase):
                 raise sqlite3.OperationalError("模拟失败")
 
         with (
-            patch.object(history30, "append", side_effect=abort),
+            patch.object(history_versions, "append", side_effect=abort),
             self.assertRaises(sqlite3.OperationalError),
         ):
             funds28._save(self.db, [flow1, flow2], False)

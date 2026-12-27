@@ -5,7 +5,7 @@ from collections import defaultdict
 from functools import lru_cache
 from random import Random
 
-from . import demo, history30, sectors, timing, value50
+from . import demo, history_versions, sectors, timing, value50
 from . import statements28 as source
 
 JOB = "financeFetch28"
@@ -24,7 +24,7 @@ def setup(db):
 
 def _save(db, rows):
     count = 0
-    with history30.write(db) as seen:
+    with history_versions.write(db) as seen:
         for r in rows:
             saved = db.execute(
                 """INSERT INTO finance28 VALUES(?,?,?,?,?,?)
@@ -47,7 +47,7 @@ def _save(db, rows):
                 ),
             )
             if saved.rowcount:
-                history30.append(db, r, seen, r["source"].startswith("CSV · "))
+                history_versions.append(db, r, seen, r["source"].startswith("CSV · "))
                 count += 1
     return count
 
