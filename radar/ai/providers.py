@@ -62,7 +62,6 @@ _KEY = re.compile(r"[!-~]{1,1024}")
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS model_settings29(
             id INTEGER PRIMARY KEY CHECK(id=1), provider TEXT NOT NULL, model TEXT NOT NULL,

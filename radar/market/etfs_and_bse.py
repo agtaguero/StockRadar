@@ -98,7 +98,6 @@ def symbol(value):
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS assets25(
             code TEXT PRIMARY KEY, name TEXT NOT NULL, listed TEXT, watched INTEGER NOT NULL DEFAULT 0)""")

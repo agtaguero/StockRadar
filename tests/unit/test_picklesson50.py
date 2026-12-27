@@ -12,6 +12,7 @@ from radar.ai import providers as model29
 from radar.ai import selection_exercise as picklesson50
 from radar.ai import transport as transport29
 from radar.market import quotes as feeds
+from radar.market.store import Store
 from tests.unit.test_cloud50 import PRIVATE, Controlled
 
 
@@ -231,8 +232,11 @@ class PickLesson(unittest.TestCase):
                 self.lesson.request(self.db, bad)
 
     def test_desk_detach_and_lock_remove_hidden_material(self):
-        model29.setup(self.db)
-        fake = SimpleNamespace(db=SimpleNamespace(connection=self.db), mode="demo", config={})
+        store = Store(":memory:", demo=True)
+        self.addCleanup(store.close)
+        audit50.setup(store.connection)
+        model29.setup(store.connection)
+        fake = SimpleNamespace(db=store, mode="demo", config={})
         b = Controlled(fake)
         b.d.auth = object()
         a = b.d.request(picklesson50.OP, dict(example=True))

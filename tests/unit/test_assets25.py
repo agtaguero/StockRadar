@@ -46,8 +46,8 @@ class Assets(unittest.TestCase):
         self.path = Path(tmp.name) / "assets.sqlite3"
         self.core = SimpleNamespace(db=Store(self.path), mode="live")
         self.addCleanup(lambda: self.core.db.close())
-        a.setup(self.core.db)
         self.db = self.core.db.connection
+        a.setup(self.db)
         self.b = SimpleNamespace(core=self.core, jobs={}, hub=Mock(), send=Mock(), services=Mock())
         self.desk = a.Desk(self.b)
         self.ask = self.desk.request

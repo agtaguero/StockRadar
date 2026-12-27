@@ -287,7 +287,6 @@ def analyze(x):
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS events29(
             id INTEGER PRIMARY KEY AUTOINCREMENT, saved TEXT NOT NULL, code TEXT NOT NULL,

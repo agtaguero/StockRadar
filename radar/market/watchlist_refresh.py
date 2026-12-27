@@ -40,7 +40,6 @@ def _now():
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS refresh30_runs(
             id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL,

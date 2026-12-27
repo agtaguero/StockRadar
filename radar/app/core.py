@@ -170,7 +170,7 @@ class Core(QuoteCache):
         return close_screen.publish(self, summary, codes, universe=universe, blocked=blocked, clock=now)
 
     def last_report(self):
-        return archive.last_report(self.db.connection)
+        return self.db.read(archive.last_report)
 
     def import_daily(self, path):
         if self.mode != "live":
