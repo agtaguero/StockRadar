@@ -94,7 +94,8 @@
 
 - 标签 [v6.6.2](https://github.com/agtaguero/StockRadar/tree/v6.6.2) 的 [GitHub Actions](https://github.com/agtaguero/StockRadar/actions/runs/52106891599) 直接使用构建提交。Linux 完成 1,812 条离线用例和两条传输检查、构建与升级。原生 Windows 的源码检查运行 1,801 项，按环境条件跳过 23 项。另开原生窗口验证订阅授权、自主研究、页面显示与中文输入。研究页面 65 条消息，中位数 0.9 毫秒、P95 为 7.3 毫秒、最长 8.5 毫秒，额外状态栏变动为零。这次使用托管的 Windows Server 运行器，和个人电脑的硬件及输入法可能有差异。
 - 两端均以项目 Ed25519 公钥核对签名。[草稿附件检查](https://github.com/agtaguero/StockRadar/actions/runs/52107081120) 后对照本地，核对说明文字及 10 个附件的名称、长度和 SHA-256，总计 610,747,860 字节。
-- [公开前的原生 Windows 试装](https://github.com/agtaguero/StockRadar/actions/runs/52107081070) 核对 6.0.0 资料升级、安装版与 ZIP 对应文件、89 个共享测试模块、桌面操作与卸载。触发时主分支的旧验证器没有选择以 662 结尾的安装测试。标签的源代码任务已测新增场景，安装后还需用新版选择器从公开渠道复测。
+- [公开前的原生 Windows 试装](https://github.com/agtaguero/StockRadar/actions/runs/52107081070) 核对 6.0.0 资料升级、安装版与 ZIP 对应文件、89 个共享测试模块、桌面操作与卸载。触发时主分支的旧验证器没有选择以 662 结尾的安装测试。为完整覆盖订阅和自主研究，发布后用新版选择器从公开渠道复测，结果见下。
 - Linux、Windows 源码、桌面和构建各项均通过。GitHub Linux 桌面记录了 65 次研究进度更新，强制布局耗时中位数 0.4 毫秒，P95 为 4.4 毫秒，最大值 5.7 毫秒。另测 K 线 100% 和 150% 缩放、日常页面、推荐检验和小窗口。
 - [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) 公开后，使用普通下载地址匿名回读全部 10 项文件，逐件核对字节数与摘要，用 OpenSSL 另验五份签名及两端版本清单。DEB 的 SHA-256 为 `5b152fecfb86fd7636dfb4ff928d99ac6aaeec4a6fde10b65fd784d8f653927a`。
 - 分别从已打包的 Linux 和 Windows 程序发起版本检查。两端的 6.3.0、6.6.1 都返回「有新版本」，6.6.2 返回「无更高版本」。六次均验证 Ed25519 签名和标签对应的提交。Windows 这一步在 Wine 内执行。
+- [主分支源码回归](https://github.com/agtaguero/StockRadar/actions/runs/52109662433)、[正式版自动试装](https://github.com/agtaguero/StockRadar/actions/runs/52109395766)和[再次从公开渠道试装](https://github.com/agtaguero/StockRadar/actions/runs/52109679610)均通过。两轮原生 Windows 试装分别核对 93 个共享测试模块、ZIP 与安装目录内容、订阅和自主研究界面。研究进度 65 次和 66 次，P95 分别为 5.5 和 8.7 毫秒，最长分别为 5.8 和 10.5 毫秒。均未发现进度消息引起的额外状态栏变化。使用隔离资料和模拟授权。
