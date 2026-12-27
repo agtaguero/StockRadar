@@ -3,15 +3,14 @@
 import unittest
 from datetime import timedelta
 
-import test_cloud50 as cloud
-import test_lab39 as minutes
-import test_quant47 as local
-from test_account37 import D, E, F, row
-from test_lots50 import order
-from test_strategy54 import DAYS, ZERO, frame, price_spec
-
 from radar import book54, engine39, ledger37, lots50, paper16, paper50, session47
 from radar.store import Store
+from tests.unit import test_cloud50 as cloud
+from tests.unit import test_lab39 as minutes
+from tests.unit import test_quant47 as local
+from tests.unit.test_account37 import D, E, F, row
+from tests.unit.test_lots50 import order
+from tests.unit.test_strategy54 import DAYS, ZERO, frame, price_spec
 
 CODE = "000001"
 
