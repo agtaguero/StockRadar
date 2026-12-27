@@ -8,7 +8,17 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from radar import calendar17, collector41, core, quality, sentinel34, service17, timing, trading
+from radar import (
+    calendar17,
+    collector41,
+    core,
+    monitor_state,
+    quality,
+    sentinel34,
+    service17,
+    timing,
+    trading,
+)
 from tests.unit.test_calendar17 import ARTICLE, INDEX
 
 
@@ -370,7 +380,7 @@ class Manual(unittest.TestCase):
         self.assertTrue(observer.refresh())
         self.confirm(self.preview(workers=True))
         self.assertTrue(observer.refresh())
-        config = dict(sentinel34.DEFAULT, enabled=True, codes=["600036"], background=True)
+        config = dict(monitor_state.DEFAULT, enabled=True, codes=["600036"], background=True)
         sentinel34.ch.write(self.home / sentinel34.CONFIG, config)
 
         def discard(*args):

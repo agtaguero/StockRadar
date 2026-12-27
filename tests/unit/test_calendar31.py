@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar import calendar31 as cal
-from radar import core, demo, flowfeeds28, history30, service27, statements28
+from radar import core, demo, flowfeeds28, history_versions, service27, statements28
 
 A, B, C = "000001", "000002", "300308"
 DAYS = ["2025-10-09", "2025-10-10", "2025-10-13", "2025-10-14", "2025-10-15"]
@@ -46,12 +46,12 @@ class Calendar(unittest.TestCase):
     def flow(self, day, seen=None):
         row = flowfeeds28.record("stock", A, "样本", day, [0, -10, 10], "样本资金")
         with self.db:
-            history30.append(self.db, row, seen or day + " 16:00:00", False)
+            history_versions.append(self.db, row, seen or day + " 16:00:00", False)
 
     def finance(self, kind, period, seen, notice=None, **fields):
         row = statements28._record(kind, A, "样本", period, notice, "样本财报", seen, fields)
         with self.db:
-            history30.append(self.db, row, seen, False)
+            history_versions.append(self.db, row, seen, False)
 
     def test_preclose_holidays_and_empty_scope(self):
         self.now.return_value = datetime(2025, 10, 9, 14, 59, 59)

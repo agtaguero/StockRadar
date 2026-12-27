@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import account37, coverage43, delivery43, focus34, gaps43
+from radar import account37, coverage43, delivery43, focus34, gaps43, monitor_state
 from radar import channels34 as ch
 from radar import collector41 as daily
 from radar import sentinel34 as w
@@ -48,10 +48,10 @@ class Local(unittest.TestCase):
 class Link(Local):
     def test_opt_in_independent_and_undo(self):
         self.batch()
-        self.assertEqual(w.resolve(self.db, w.DEFAULT), [])
+        self.assertEqual(w.resolve(self.db, monitor_state.DEFAULT), [])
         self.assertEqual(daily.pool(self.core, daily.DEFAULT), [])
         self.assertEqual(coverage43.ledger_view(self.core)[0]["focus"], "未纳入")
-        f = dict(w.DEFAULT, enabled=True, ledger=True)
+        f = dict(monitor_state.DEFAULT, enabled=True, ledger=True)
         ch.write(self.home / w.CONFIG, f)
         self.assertEqual(w.resolve(self.db, f), [C])
         row = coverage43.ledger_view(self.core)[0]
@@ -76,7 +76,7 @@ class Link(Local):
         self.batch()
         self.core.db.watch(C, "重点关注")
         self.core.db.position(C, 10, 100)
-        f = dict(w.DEFAULT, enabled=True, ledger=True, codes=[C, B])
+        f = dict(monitor_state.DEFAULT, enabled=True, ledger=True, codes=[C, B])
         self.assertEqual(w.resolve(self.db, f), [C, B])
         f["codes"] = [str(601000 + i) for i in range(30)]
         ch.write(self.home / w.CONFIG, f)
@@ -198,7 +198,7 @@ class Episodes(Local):
 
     def test_actual_monitor_rejects_changed_scope(self):
         key = self.batch()
-        cfg = dict(w.DEFAULT, background=True, enabled=True, ledger=True)
+        cfg = dict(monitor_state.DEFAULT, background=True, enabled=True, ledger=True)
         ch.write(self.home / w.CONFIG, cfg)
         book = {}
 

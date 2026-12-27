@@ -26,6 +26,7 @@ from . import (
     statements28,
     supplement50,
     timing,
+    trading_events,
     volume50,
 )
 from .bar_inputs import valid_bar
@@ -397,7 +398,7 @@ def ticker(core, c, q, t, *, name=""):
     if quote.get("exRight") or unusual:
         flags.append(unusual or "除权除息")
     if core.mode != "demo":
-        flags.extend(quality30.trading_halts(core.db.connection, [c], t).values())
+        flags.extend(trading_events.trading_halts(core.db.connection, [c], t).values())
     if core.mode == "live" and not flags and (book := depth50.snapshot(quote)):
         quote["bookStats"] = book
     return dict(code=c, quote=quote, priceFlags=flags)

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import core, demo
+from radar import core, demo, forward_records
 from radar import forward36 as f
 
 C = "600036"
@@ -113,7 +113,7 @@ class Archive(unittest.TestCase):
 
         def submit(t, params, quotes=QUOTES, mode="live"):
             with db:
-                return f.freeze(db, DAY, "daily", [PICK], quotes, params, mode, t)
+                return forward_records.freeze(db, DAY, "daily", [PICK], quotes, params, mode, t)
 
         self.assertFalse(submit(T + timedelta(days=1), {}))
         self.assertFalse(submit(T, {}, mode="demo"))

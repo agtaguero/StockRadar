@@ -9,7 +9,6 @@ from .trading_events import documented
 from .trading_events import event_date as _date
 from .trading_events import events_by_code as _events
 from .trading_events import source_text as _text
-from .trading_events import trading_halts as trading_halts
 
 KINDS = dict(quote="实时报价", bars="收盘日线", stock="个股资金", value="估值", report="财报")
 _FIELDS = {

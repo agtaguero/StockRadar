@@ -10,12 +10,12 @@ from . import (
     demo,
     feeds,
     learning47,
-    quality30,
     replay47,
     review47,
     session47,
     timing,
     trading,
+    trading_events,
 )
 from .quote_fields import SECTORS
 
@@ -169,7 +169,7 @@ def _fetch(rows, needed, token):
 def _apply(core, state, t, rows, error):
     db = core.db.connection
     codes = state["config"]["codes"]
-    halted = quality30.trading_halts(db, codes, t)
+    halted = trading_events.trading_halts(db, codes, t)
     blocked = {c for c, group in _watch(db).items() if group == "黑名单"}
     conflicts = set()
     for row in rows:

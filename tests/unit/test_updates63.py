@@ -5,7 +5,15 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import channels34, collector41, refresh30, schedule31, sentinel34, updates63
+from radar import (
+    channels34,
+    collection_settings,
+    collector41,
+    refresh30,
+    schedule31,
+    sentinel34,
+    updates63,
+)
 from radar.core import Core
 
 
@@ -31,7 +39,7 @@ class CombinedUpdates(TestCase):
             schedule31.claim(self.db, 71, "2026-12-11", None, True, True)
 
     def view(self):
-        return updates63.preview(self.core, schedule31.settings(self.core.db))
+        return collection_settings.preview(self.core, schedule31.settings(self.core.db))
 
     def request(self, *, consent=False, **changes):
         info = self.view()
@@ -103,7 +111,7 @@ class CombinedUpdates(TestCase):
         self.desk.b.jobs.clear()
         updates63.save(self.desk, request)
         self.assertFalse(schedule31.settings(self.db)["enabled"])
-        self.assertTrue(collector41.configured(self.core.home))
+        self.assertTrue(collection_settings.configured(self.core.home))
         self.assertTrue(self.desk.active)
         self.start.assert_called_once()
         self.assertEqual(self.view()["selection"], request["selection"])
@@ -111,7 +119,7 @@ class CombinedUpdates(TestCase):
         with self.assertRaisesRegex(ValueError, "已变化"):
             updates63.save(self.desk, request)
         updates63.save(self.desk, self.request(background=False))
-        self.assertFalse(self.desk.active or collector41.configured(self.core.home))
+        self.assertFalse(self.desk.active or collection_settings.configured(self.core.home))
         self.assertTrue(schedule31.settings(self.db)["enabled"])
         self.assertTrue(self.view()["selection"]["minutes"])
         updates63.save(self.desk, self.request(enabled=False))
@@ -172,7 +180,7 @@ class CombinedUpdates(TestCase):
         updates63.save(self.desk, self.request(enabled=False))
         self.assertFalse(self.desk.active)
         self.assertFalse(self.view()["selection"]["enabled"])
-        self.assertFalse(collector41.configured(self.core.home))
+        self.assertFalse(collection_settings.configured(self.core.home))
         self.start.assert_not_called()
 
     def test_corrupt_preferences_dont_enable_a_replacement_task(self):

@@ -7,7 +7,17 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from radar import core, facts41, flowfeeds28, formula26, history30, pool32, replay32, sim32, trading
+from radar import (
+    core,
+    facts41,
+    flowfeeds28,
+    formula26,
+    history_versions,
+    pool32,
+    replay32,
+    sim32,
+    trading,
+)
 
 
 def run():
@@ -49,7 +59,7 @@ def run():
                         [(k, d, d + " 15:10:00.000000", data) for k in codes],
                     )
                     for k in codes:
-                        history30.append(
+                        history_versions.append(
                             db,
                             flowfeeds28.record("stock", k, "样例", d, [100, 0, 0], "临时"),
                             d + " 16:00:00",

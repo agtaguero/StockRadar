@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import (
+    backup_media,
     cockpit35,
     collector41,
     companion51,
@@ -446,10 +447,10 @@ def _action(b, op, x):
             if not path:
                 raise Cancel
             password = new_password(win, "为此目录以后生成的迁移包设置密码")
-            portable41.directory(home, path, password)
+            backup_media.directory(home, path, password)
             return dict(message="已设置备份目录，下一次本机备份时会生成加密副本")
         confirm(win, "停用额外备份", "已有文件会保留，以后仅自动保存本机恢复点。确认继续？")
-        portable41.forget(home)
+        backup_media.forget(home)
         return dict(message="已停用额外目录")
     if op == "inspect41":
         return dict(

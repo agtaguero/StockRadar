@@ -11,13 +11,14 @@ from radar import (
     opening461,
     paper16,
     plan19,
-    quality30,
     trading,
     watch18,
 )
 from radar.job_policy import BLOCKING
 from radar.symbols import INDICES, STOCK, UNIVERSE
 from radar.timing import CLOSED, phase
+
+from . import trading_events
 
 
 def active_codes(listing, tracked, config, excluded):
@@ -82,7 +83,7 @@ def launch(bridge, name, code, *, retry, clock):
         bridge.opening.prepare(core, t, shown)
         halted = bridge.opening.halted
     else:
-        halted = quality30.trading_halts(core.db.connection, [code] if name == "detail" else codes, t)
+        halted = trading_events.trading_halts(core.db.connection, [code] if name == "detail" else codes, t)
     bridge.jobs[name] = token
     if name in ("tick", "refresh"):
         bridge.last_tick = time.monotonic()

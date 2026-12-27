@@ -5,7 +5,7 @@ from threading import Event
 from unittest.mock import patch
 
 from radar import channels34 as ch
-from radar import forward36
+from radar import forward36, forward_records, monitor_state
 from radar import quality44 as quality
 from radar import sentinel34 as w
 from tests.unit import test_forward36 as old
@@ -120,7 +120,7 @@ class Quality(Local):
         self.assertEqual(self.report()["totals"]["matched"], 1)
 
     def test_real_heartbeat_and_delivery(self):
-        cfg = dict(w.DEFAULT, codes=[C, B], background=True, enabled=True)
+        cfg = dict(monitor_state.DEFAULT, codes=[C, B], background=True, enabled=True)
         ch.write(self.home / w.CONFIG, cfg)
         ch.set_channel(
             self.home, dict(type="phone", kind="wechat", token="synthetic-channel", consent=True), 0
@@ -149,7 +149,7 @@ class Quality(Local):
     def test_only_mature_locked_samples(self):
         with self.db:
             self.assertTrue(
-                forward36.freeze(self.db, old.DAY, "daily", [old.PICK], old.QUOTES, {}, "live", old.T)
+                forward_records.freeze(self.db, old.DAY, "daily", [old.PICK], old.QUOTES, {}, "live", old.T)
             )
         t = old.T + timedelta(days=7)
         path = self.home / "live.sqlite3"

@@ -25,7 +25,6 @@ from . import (
 from . import channels34 as ch
 from . import sql41 as sqlite3
 from .monitor_state import CONFIG, HEART, LIMIT, LOCK, seconds
-from .monitor_state import DEFAULT as DEFAULT
 from .quote_fields import SECTORS
 from .worker_scope import resolve
 

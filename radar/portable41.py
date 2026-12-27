@@ -1,12 +1,7 @@
 """Coordinate portable archives with the selected library and its local snapshots."""
 
 from . import maintenance as m
-from .backup_media import CONFIG as CONFIG
 from .backup_media import _package, _path, recipient, unpack
-from .backup_media import directory as directory
-from .backup_media import forget as forget
-from .backup_media import info as info
-from .backup_media import mirror as mirror
 
 
 def export(home, mode, path, password):

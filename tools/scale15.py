@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import core, demo, factors15, feeds, journal15, multi15, screen15
+from radar import demo, factors15, feeds, journal15, multi15, preferences, screen15
 from radar.store import Store
 from tests.integration.full_replay import CLOCK, CODES, DAY, Replay
 
@@ -79,7 +79,7 @@ def run(path):
             path,
             quotes,
             "live",
-            dict(core.DEFAULTS, minScore=minimum),
+            dict(preferences.DEFAULTS, minScore=minimum),
             set(),
             None,
             None,

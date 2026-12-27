@@ -9,7 +9,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, demo, feeds, journal15, multi15, screen15, workbench15
+from radar import core, demo, feeds, journal15, multi15, preferences, screen15, workbench15
 
 NOW = datetime.fromisoformat(demo.AS_OF).replace(hour=16)
 DAY = demo.AS_OF[:10]
@@ -88,7 +88,7 @@ class Scoring(unittest.TestCase):
         records = multi15.evaluate(q, self.bars, {})
         self.assertTrue(records[1]["matched"])
         self.assertTrue(all(r["risk"] == "高" for r in records if r["available"]))
-        book = screen15.Book("demo", DAY, None, core.DEFAULTS)
+        book = screen15.Book("demo", DAY, None, preferences.DEFAULTS)
         book.add(q, records)
         self.assertEqual(book.finish().page()["total"], 0)
 

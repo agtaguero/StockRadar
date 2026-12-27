@@ -3,7 +3,6 @@
 import secrets
 
 from . import channels34, collection_settings, collector41, refresh30, schedule31
-from .collection_settings import preview as preview
 
 _FIELDS = {"enabled", "scope", "time", "autoRetry", "background", "ledger", "minutes"}
 

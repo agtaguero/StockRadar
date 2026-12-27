@@ -81,9 +81,9 @@ class Archive(unittest.TestCase):
                 ("stock", CODE, "2025-04-23", "", 0, json.dumps(flow("2025-04-23", 1)), f["observed"]),
             )
         self.at("2025-08-05 16:00:00")
-        history30.setup(self.core.db)
+        history_versions.setup(self.core.db)
         self.at("2025-08-06 18:00:00")
-        history30.setup(self.db)
+        history_versions.setup(self.db)
         self.assertEqual(
             self.db.execute("SELECT data FROM finance28 WHERE code=?", (CODE,)).fetchone()[0], raw
         )
@@ -320,7 +320,7 @@ class Archive(unittest.TestCase):
                 self.view(**options)
 
     def test_failure_rolls_back_cache_and_versions_together(self):
-        history30.setup(self.db)
+        history_versions.setup(self.db)
         flow1, flow2 = flow("2025-12-17", 4), flow("2025-12-16", 8)
         original = history_versions.append
 
@@ -344,7 +344,7 @@ class Archive(unittest.TestCase):
         self.assertEqual(self.view("stock")["total"], 0)
 
     def test_demo_is_separate_and_read_only(self):
-        history30.setup(self.db)
+        history_versions.setup(self.db)
         self.db.execute("PRAGMA query_only=1")
         self.core.mode = "demo"
         days = [b["date"] for b in demo.history(CODE)]

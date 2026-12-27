@@ -24,14 +24,11 @@ from . import (
 from .lifecycle import Lifecycle
 from .preferences import DEFAULTS, POOLS, numeric
 from .quote_cache import QuoteCache
-from .quote_fields import SECTORS as SECTORS
 from .quote_fields import tick_bar
 from .sectors import classify
 from .store import Store, write_watch
 from .symbols import INDICES, STOCK
-from .timing import CST as CST
-from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
-from .timing import now as now
+from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, now, phase, quality
 from .transactions import atomic
 
 

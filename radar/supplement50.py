@@ -7,11 +7,11 @@ from . import (
     feeds,
     market50,
     price_rules,
-    quality30,
     recommend50,
     research50,
     sources17,
     timing,
+    trading_events,
 )
 from .bar_inputs import valid_bar
 from .feeds import HISTORY_DELAY as DELAY
@@ -148,7 +148,7 @@ def universe(db, frame, cfg, t):
         else:
             personal.add(c)
     clock = datetime.fromisoformat(day + " 15:00:00")
-    halted = quality30.trading_halts(db, list(got), clock)
+    halted = trading_events.trading_halts(db, list(got), clock)
     eligible, _ = recommend50.universe(got, cfg, blocked, halted)
     watched = {
         c

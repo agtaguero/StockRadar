@@ -15,10 +15,10 @@ from unittest.mock import patch
 
 import radar
 from radar import (
+    backup_media,
     collector41,
     core,
     demo,
-    focus34,
     host45,
     maintenance,
     portable41,
@@ -84,7 +84,7 @@ class LibraryVersions(unittest.TestCase):
         self.old()
         other = self.old("demo")
         original = other.read_bytes()
-        with patch.object(portable41, "mirror", side_effect=AssertionError):
+        with patch.object(backup_media, "mirror", side_effect=AssertionError):
             app = core.Core(self.home)
             self.addCleanup(lambda: app.db.close())
             self.assertEqual(other.read_bytes(), original)
@@ -102,7 +102,7 @@ class LibraryVersions(unittest.TestCase):
 
     def wal_upgrade(self):
         self.old()
-        setup = focus34.setup
+        setup = sentinel34.setup
         with closing(sql41.connect(self.path, timeout=0.01)) as writer:
             self.assertEqual(writer.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
             writer.execute("PRAGMA wal_autocheckpoint=0")
@@ -127,7 +127,7 @@ class LibraryVersions(unittest.TestCase):
                         self.assertFalse(saved.execute("PRAGMA cipher_integrity_check").fetchall())
                 setup(db)
 
-            with patch.object(focus34, "setup", check), closing(core.Core(self.home).db) as store:
+            with patch.object(sentinel34, "setup", check), closing(core.Core(self.home).db) as store:
                 self.assertEqual(schema.version(store.connection), 2)
             self.assertFalse(sentinel34.running(self.home))
             self.assertFalse(collector41.running(self.home))
@@ -359,7 +359,7 @@ class LibraryVersions(unittest.TestCase):
         scan = self.home / "live.scan.sqlite3"
         scan.write_bytes(b"paused")
         with (
-            patch.object(focus34, "setup", side_effect=RuntimeError("interrupted")),
+            patch.object(sentinel34, "setup", side_effect=RuntimeError("interrupted")),
             self.assertRaisesRegex(RuntimeError, "interrupted"),
         ):
             maintenance.restore_backup(self.home, "live", backup.name, prepare=app.prepare_restore)

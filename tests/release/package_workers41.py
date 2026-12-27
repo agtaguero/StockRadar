@@ -19,8 +19,10 @@ from radar import (
     account37,
     center17,
     channels34,
+    collection_settings,
     collector41,
     host45,
+    monitor_state,
     schedule31,
     sentinel34,
     sql41,
@@ -49,7 +51,7 @@ def switch_worker(exe, home):
     desk = collector41.Desk(SimpleNamespace(core=core, jobs={}))
 
     def apply(background, consent):
-        state = updates63.preview(core, schedule31.settings(core.db))
+        state = collection_settings.preview(core, schedule31.settings(core.db))
         check(state["protected"], "未识别加密资料")
         request = dict(
             revision=state["revision"],
@@ -58,7 +60,7 @@ def switch_worker(exe, home):
         )
         updates63.save(desk, request)
         check(schedule31.settings(core.db)["enabled"] != background, "两种任务未正确切换")
-        check(collector41.configured(home) == background, "独立任务配置不符")
+        check(collection_settings.configured(home) == background, "独立任务配置不符")
 
     try:
         check(not collector41.pool(core, collector41.DEFAULT), "应当使用空范围离线检查")
@@ -97,7 +99,7 @@ def run(exe, home, sample, minutes=False):
             preview, stage = account37.preview(core, {}, [(1, item)], "合成期初")
             check(not preview["errors"], "合成账本预览")
             account37.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
-            check(not sentinel34.resolve(core.db.connection, sentinel34.DEFAULT), "未授权的重点监测")
+            check(not sentinel34.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测")
             check(not collector41.pool(core, collector41.DEFAULT), "未授权的独立积累")
     finally:
         core.db.close()
@@ -115,7 +117,7 @@ def run(exe, home, sample, minutes=False):
     )
     channels34.write(home / collector41.CONFIG, settings)
     channels34.write(
-        home / sentinel34.CONFIG, dict(sentinel34.DEFAULT, enabled=True, background=True, ledger=sample)
+        home / sentinel34.CONFIG, dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample)
     )
     procs = []
     try:

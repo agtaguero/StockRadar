@@ -29,6 +29,7 @@ from . import (
     supplement50,
     timing,
     trading,
+    trading_events,
     value50,
 )
 from .market50 import BENCHMARKS, check, dump, pct, stamp, stock
@@ -252,7 +253,7 @@ def _local(db, frame, t, day, simulated, cfg, token):
     user["detail59"] = archive["digest"]
     blocked = {c for c, v in watch.items() if v == "黑名单"}
     clock = datetime.fromisoformat(day + " 15:00:00")
-    halted = quality30.trading_halts(db, list(got), clock)
+    halted = trading_events.trading_halts(db, list(got), clock)
     declined = {}
     eligible, excluded = recommend50.universe(got, cfg, blocked, halted, declined=declined)
     finance = {}

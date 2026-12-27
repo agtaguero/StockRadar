@@ -13,14 +13,13 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
-from . import channels34 as ch
 from . import (
+    backup_media,
     clockcheck,
     collector41,
     errorlog,
     host45,
     maintenance,
-    portable41,
     sentinel34,
     signature45,
     sources17,
@@ -29,6 +28,7 @@ from . import (
     trading,
     waits66,
 )
+from . import channels34 as ch
 
 VERSION = "7.0.0"
 OPTIONS = ".safe41.json"
@@ -184,7 +184,7 @@ def summary(b):
         idle=timeout(c.home),
         space=sizes(c.home),
         copies=maintenance.list_backups(c.home, c.mode),
-        external=portable41.info(c.home),
+        external=backup_media.info(c.home),
         checks=health(c.home),
         writeWait=waits66.snapshot(c.db.connection),
         active=sentinel34.running(c.home) or collector41.running(c.home),

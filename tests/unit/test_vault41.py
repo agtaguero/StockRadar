@@ -253,11 +253,11 @@ class Vault(unittest.TestCase):
         self.assertEqual(m.list_backups(self.home, "live"), [])
 
     def test_external_daily_directory_offline_retry(self):
-        p.directory(self.home, self.root, PASS)
-        self.assertNotIn(PASS.encode(), (self.home / p.CONFIG).read_bytes())
+        backup_media.directory(self.home, self.root, PASS)
+        self.assertNotIn(PASS.encode(), (self.home / backup_media.CONFIG).read_bytes())
         local = m.create_backup(self.home, "live", daily=True)
         self.assertTrue(local.exists())
-        saved = p.info(self.home)
+        saved = backup_media.info(self.home)
         self.assertTrue((self.root / saved["lastFile"]).exists())
         self.assertEqual(saved["state"], "已保存")
         self.assertIsNone(m.create_backup(self.home, "live", daily=True))
@@ -268,8 +268,8 @@ class Vault(unittest.TestCase):
         ):
             m.create_backup(self.home, "live")
         self.assertEqual(len(m.list_backups(self.home, "live")), 2)
-        p.forget(self.home)
-        self.assertFalse(p.info(self.home)["folder"])
+        backup_media.forget(self.home)
+        self.assertFalse(backup_media.info(self.home)["folder"])
         self.assertTrue((self.root / saved["lastFile"]).exists())
 
     def test_encrypted_child_pipe_without_external_requests(self):

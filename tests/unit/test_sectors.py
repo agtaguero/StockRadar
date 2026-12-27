@@ -9,8 +9,8 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from radar import demo, sectors
-from radar.core import SECTORS
 from radar.feeds import FeedError
+from radar.quote_fields import SECTORS
 
 DAY = "2025-12-17"
 

@@ -71,7 +71,7 @@ SCRIPT = r"""
 if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
-        patch.dict("radar.core.DEFAULTS", auto=False),
+        patch.dict("radar.preferences.DEFAULTS", auto=False),
         patch(
             "radar.news29.lookup",
             return_value=dict(

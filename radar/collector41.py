@@ -23,7 +23,6 @@ from . import (
 from . import channels34 as ch
 from . import sql41 as sqlite3
 from .collection_settings import CONFIG, DEFAULT, HEART, LIMIT, LOCK, validate
-from .collection_settings import configured as configured
 from .preferences import DEFAULTS
 from .quote_cache import QuoteCache
 from .store import Store, advances

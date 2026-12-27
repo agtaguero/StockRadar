@@ -14,9 +14,7 @@ from . import bars32, demo, journal15, rights33, rights42, timing, trading
 from . import execution16 as market
 from . import sql41 as sqlite3
 from .forward_records import ORIGINS
-from .forward_records import freeze as freeze
 from .forward_records import payload as _payload
-from .forward_records import setup as setup
 
 HORIZONS = (1, 3, 5, 10, 20)
 INDEX = "sh000300"

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import channels34, quality44
+from radar import channels34, monitor_state, quality44
 from radar import sentinel34 as monitor
 from radar.core import Core
 from tests.unit.test_focus34 import quote
@@ -17,7 +17,7 @@ def run(home):
     anchor = datetime(2026, 10, 20, 17)
     days = quality44.window(anchor)[::-1]
     assert len(days) == 20 and days[days.index("2026-09-30") + 1] == "2026-10-08"
-    cfg = dict(monitor.DEFAULT, codes=codes, enabled=True, background=True)
+    cfg = dict(monitor_state.DEFAULT, codes=codes, enabled=True, background=True)
     channels34.write(home / monitor.CONFIG, cfg)
     channels34.set_channel(
         home, dict(type="phone", consent=True, kind="wechat", token="offline-load-test"), 0

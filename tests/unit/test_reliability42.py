@@ -11,6 +11,7 @@ from radar import (
     collector41,
     core,
     forward36,
+    forward_records,
     rights33,
     rights42,
     risk19,
@@ -147,7 +148,7 @@ class Cases(unittest.TestCase):
         picks = [dict(code=C, score=88, style="短线", strategy="突破")]
         quotes = {c: tick(D[0], 10, "15:00:00", code=c) for c in (C, PEER)}
         with self.db:
-            self.assertTrue(forward36.freeze(self.db, D[0], "daily", picks, quotes, {}, "live", T))
+            self.assertTrue(forward_records.freeze(self.db, D[0], "daily", picks, quotes, {}, "live", T))
         for code in quotes:
             self.action(code)
             with patch.object(timing, "now", return_value=datetime.fromisoformat(D[5] + " 18:00:00")):

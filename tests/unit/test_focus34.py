@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar import channels34 as ch
-from radar import errorlog, focus34, store
+from radar import errorlog, focus34, monitor_state, store
 from radar import sentinel34 as w
 from radar.core import Core
 from tests.support.file_permissions45 import assert_private
@@ -222,7 +222,7 @@ class Standalone(unittest.TestCase):
 
     def test_unattended_service_restart_without_targets(self):
         # No targets means an independent child can exercise its lock and exit protocol offline.
-        cfg = dict(w.DEFAULT, enabled=True, background=True, attached=0)
+        cfg = dict(monitor_state.DEFAULT, enabled=True, background=True, attached=0)
         for _ in range(2):
             ch.write(self.home / w.CONFIG, cfg)
             child = w.start(self.home)

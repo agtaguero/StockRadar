@@ -9,9 +9,9 @@ from . import (
     market50,
     paper50,
     pilot50,
-    quality30,
     score50,
     session47,
+    trading_events,
     usage50,
 )
 from .market50 import INDEX, stamp
@@ -47,7 +47,7 @@ def account_quotes(core, s, rows, t):
         if isinstance(q, dict) and (market50.stock(q.get("code")) or q.get("code") == INDEX)
     ]
     codes = [q["code"] for q in rows]
-    halted = quality30.trading_halts(db, codes, t)
+    halted = trading_events.trading_halts(db, codes, t)
     blocked = {c for (c,) in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}
     conflicts = {
         (q["code"], q["time"])

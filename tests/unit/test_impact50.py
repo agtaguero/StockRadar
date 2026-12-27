@@ -165,7 +165,7 @@ class HoldingStill(unittest.TestCase):
         )
         self.db.execute("CREATE TABLE watch (code,group_name)")
         with (
-            patch.object(cloud_policy.quality30, "trading_halts", return_value={}),
+            patch.object(cloud_policy.trading_events, "trading_halts", return_value={}),
             patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
         ):
             accepted, conflicts = cloud_policy.account_quotes(core, s, [mark], at_close)

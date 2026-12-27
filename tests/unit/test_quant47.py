@@ -19,6 +19,7 @@ from radar import (
     learning47,
     ledger47,
     quant47,
+    quote_fields,
     replay47,
     review47,
     session47,
@@ -127,8 +128,8 @@ class Learning(unittest.TestCase):
 
     def test_replay_is_reproducible_and_fully_offline(self):
         with patch.object(feeds, "get_text", side_effect=AssertionError("offline")):
-            a = replay47.play({}, list(core.SECTORS))
-            b = replay47.play({}, list(core.SECTORS))
+            a = replay47.play({}, list(quote_fields.SECTORS))
+            b = replay47.play({}, list(quote_fields.SECTORS))
         self.assertEqual(a, b)
         self.assertEqual(a["status"], "finished")
         self.assertEqual(len(a["models"]), 5)

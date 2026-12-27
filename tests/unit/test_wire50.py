@@ -239,7 +239,7 @@ class PriceIntegrity(unittest.TestCase):
                 patch.object(feeds, "providers", return_value=[0]),
                 patch.object(feeds, "get_text", return_value=body),
                 patch.object(feeds, "now", return_value=NOW),
-                patch.object(cloud_policy.quality30, "trading_halts", return_value={}),
+                patch.object(cloud_policy.trading_events, "trading_halts", return_value={}),
                 patch.object(cloud_policy.dossier50, "price_conflict", return_value=False),
             ):
                 ticks = scout50.quotes([FIRST], Event(), None)
