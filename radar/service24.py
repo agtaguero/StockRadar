@@ -2,16 +2,12 @@
 
 from pathlib import Path
 
-from . import replay23, rules21, stress24, study22
+from . import replay23, routes66, rules21, stress24, study22
 from .job_policy import BLOCKING
 
 JOB = "study22"
 SCREEN = "screen21"
 EXPORT = "exportStudy22"
-MODULES = (rules21, replay23, stress24)
-OPERATIONS = {"study22", "runStudy22", "stopStudy22", "reportStudy22"}.union(
-    *(m.OPERATIONS for m in MODULES)
-)
 
 
 class Workshop:
@@ -24,36 +20,42 @@ class Workshop:
     def request(self, op, x):
         if not isinstance(x, dict):
             raise ValueError("请检查研究参数")
+        handle = REQUESTS.get(op)
+        if handle is None:
+            raise ValueError("未知研究操作")
+        return handle(self, op, x)
+
+    def _screen(self, op, x):
         b = self.b
         core = b.core
-        if op == SCREEN:
-            if SCREEN in b.jobs:
-                raise ValueError("正在运行选股，请稍候")
-            page, task = rules21.prepare(core, x)
-            if page is not None:
-                return page
-            self.screen_task = task
-            path = core.home / f"{core.mode}.sqlite3"
-            b.hub.run(
-                SCREEN,
-                lambda token, post: rules21.compute(
-                    path, task, token, lambda text: post("progress", text)
-                ),
-            )
-            return dict(screenPending21=True)
-        for module in MODULES:
-            if op in module.OPERATIONS:
-                return module.request(core, op, x)
-        if op == JOB:
-            return dict(study22.options(core), busy=JOB in b.jobs, progress=self.progress)
-        if op == "stopStudy22":
-            if JOB in b.jobs:
-                b.jobs[JOB].set()
-            return dict(jobs=list(b.jobs))
-        if op == "reportStudy22":
-            return study22.report(core.db.connection, x.get("id"))
-        if op != "runStudy22":
-            raise ValueError("未知研究操作")
+        if SCREEN in b.jobs:
+            raise ValueError("正在运行选股，请稍候")
+        page, task = rules21.prepare(core, x)
+        if page is not None:
+            return page
+        self.screen_task = task
+        path = core.home / f"{core.mode}.sqlite3"
+        b.hub.run(
+            SCREEN,
+            lambda token, post: rules21.compute(path, task, token, lambda text: post("progress", text)),
+        )
+        return dict(screenPending21=True)
+
+    def _options(self, op, x):
+        return dict(study22.options(self.b.core), busy=JOB in self.b.jobs, progress=self.progress)
+
+    def _stop(self, op, x):
+        jobs = self.b.jobs
+        if JOB in jobs:
+            jobs[JOB].set()
+        return dict(jobs=list(jobs))
+
+    def _report(self, op, x):
+        return study22.report(self.b.core.db.connection, x.get("id"))
+
+    def _run(self, op, x):
+        b = self.b
+        core = b.core
         if (BLOCKING | {"backtest16", "detail"}).intersection(b.jobs) or b.services.scanner_active():
             raise ValueError("行情更新或研究任务正在进行，请完成后再检验")
         params = study22.prepare(core, x)
@@ -123,3 +125,17 @@ class Workshop:
             raise ValueError("请在应用数据目录以外选择 CSV 文件")
         study22.export_csv(core.db.connection, x.get("id"), path)
         return dict(message="已导出历史信号与各期涨跌明细")
+
+
+# screen21 can use a cached page or start a cancellable screen of the requested pool.
+REQUESTS = routes66.build(
+    ((SCREEN,), Workshop._screen),
+    (rules21.OPERATIONS - {SCREEN}, routes66.core_request(rules21)),
+    (replay23.OPERATIONS, routes66.core_request(replay23)),
+    (stress24.OPERATIONS, routes66.core_request(stress24)),
+    ((JOB,), Workshop._options),
+    (("stopStudy22",), Workshop._stop),
+    (("reportStudy22",), Workshop._report),
+    (("runStudy22",), Workshop._run),
+)
+OPERATIONS = frozenset(REQUESTS)

@@ -2,7 +2,6 @@
 
 from functools import partial
 from pathlib import Path
-from types import MappingProxyType
 
 from . import (
     account37,
@@ -18,6 +17,7 @@ from . import (
     native41,
     quant47,
     report50,
+    routes66,
     service24,
     service27,
     sql41,
@@ -169,22 +169,16 @@ class Actions:
         return dict(message="备份已保存")
 
 
-ROUTES = MappingProxyType(
-    {
-        "exportQuant47": Actions.simulation,
-        "exportCloud50": Actions.simulation,
-        "exportResearch29": Actions.research,
-        **dict.fromkeys(_PREVIEWS, Actions.ledger),
-        **dict.fromkeys(_REPORTS, Actions.analysis),
-        **dict.fromkeys(
-            ("importFormula26", "exportFormula26", "importStrategy54", "exportStrategy54"),
-            Actions.strategy,
-        ),
-        "export16": Actions.backtest,
-        "importAuction15": Actions.auction,
-        "import": Actions.daily,
-        "backup": Actions.backup,
-    }
+ROUTES = routes66.build(
+    (("exportQuant47", "exportCloud50"), Actions.simulation),
+    (("exportResearch29",), Actions.research),
+    (_PREVIEWS, Actions.ledger),
+    (_REPORTS, Actions.analysis),
+    (("importFormula26", "exportFormula26", "importStrategy54", "exportStrategy54"), Actions.strategy),
+    (("export16",), Actions.backtest),
+    (("importAuction15",), Actions.auction),
+    (("import",), Actions.daily),
+    (("backup",), Actions.backup),
 )
 
 

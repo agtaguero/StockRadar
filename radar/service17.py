@@ -11,6 +11,7 @@ from . import (
     crosscheck,
     errorlog,
     quality,
+    routes66,
     safety41,
     sources17,
     timing,
@@ -24,11 +25,6 @@ AUTO_CALENDAR = "calendarAuto"
 JOBS = {"history17", "compact17", "diagnose17", "calendar17", "syncAdjust17", AUTO_CALENDAR}
 CALENDAR_KEY = "calendarTried"
 CALENDAR_GAP = timedelta(hours=4)
-OPERATIONS = (
-    (JOBS - {AUTO_CALENDAR})
-    | adjust17.OPERATIONS
-    | {"center17", "toggle17", "clearCache17", "stop17", "previewCalendar66", "confirmCalendar66"}
-)
 
 
 class Hub:
@@ -115,115 +111,143 @@ class Hub:
         return dict(jobs=list(b.jobs))
 
     def request(self, op, x):
+        if op not in _DEMO_OPERATIONS and self.b.core.mode != "live":
+            raise ValueError("请先切换到联网行情")
+        handle = REQUESTS.get(op)
+        if handle is None:
+            raise ValueError("未知任务")
+        return handle(self, op, x)
+
+    def _overview(self, op, x):
         b = self.b
         core = b.core
         home, mode = core.home, core.mode
         db = core.db.connection
-        if op in adjust17.OPERATIONS:
-            return adjust17.request(core, op, x)
-        if op == "center17":
-            return dict(
-                **center17.stats(core),
-                sources=sources17.status(),
-                diagnosis=self.diagnosis,
-                progress=self.progress,
-                calendar=trading.describe(timing.now().date()),
-                manualCalendar=calendar17.editor(home) if mode == "live" else None,
-                conflicts=[
-                    dict(row)
-                    for row in db.execute("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
-                ],
-                adjusted=[
-                    dict(row)
-                    for row in db.execute("SELECT * FROM adjustments42 ORDER BY day DESC,owner LIMIT 30")
-                ],
-                jobs=list(b.jobs),
-            )
-        if op == "stop17":
-            if "history17" in b.jobs:
-                b.jobs["history17"].set()
-            return dict(jobs=list(b.jobs))
-        if op == "clearCache17":
-            core.cache.clear()
-            if mode == "live":
-                core.intra.clear()
-                core.history.clear()
-                b.market_list = []
-                b.list_time = None
-            return dict(message="已清理内存缓存，保留全部报价、日线与账户记录")
-        if op == "compact17":
-            if b.jobs or b.services.has_writer():
-                raise ValueError("请等待后台更新结束后整理数据库")
-            return self.run(op, lambda token, post: center17.compact(home, mode))
-        if mode != "live":
-            raise ValueError("请先切换到联网行情")
-        if op == "previewCalendar66":
-            result, proposal = calendar17.draft(home, x)
-            key = secrets.token_urlsafe(18)
-            self.calendar_preview = (key, db, timing.preview_window(300), proposal)
-            return dict(result, token=key)
-        if op == "confirmCalendar66":
-            pending = self.calendar_preview
-            if (
-                not pending
-                or x != {"token": pending[0]}
-                or pending[1] is not db
-                or timing.preview_expired(pending[2])
-            ):
-                raise ValueError("日历预览已失效，请重新校验日期")
-            if b.jobs or b.services.has_writer():
-                raise ValueError("请等待后台任务完成后再更新交易日历")
-            self.calendar_preview = None
-            message = calendar17.apply_draft(home, pending[3])
-            self._reload_calendar()
-            b.send(state=b.snapshot(), centerReady=True)
-            return dict(message=message)
-        if op == "toggle17":
-            key = x.get("key")
-            value = x.get("enabled")
-            if key not in ("auto17", "east17") or type(value) is not bool:
-                raise ValueError("开关参数有误")
-            center17.write(db, key, value)
-            if key == "east17":
-                sources17.set_enabled(value)
-            else:
-                self.auto = value
-            return dict(message="已保存数据源与更新偏好")
-        if op == "history17":
-            if (BLOCKING | {"calendar17", "detail"}).intersection(b.jobs) or b.services.scanner_active():
-                raise ValueError("请等待扫描或行情更新完成")
-            limit = x.get("limit", 150)
-            scope = x.get("scope", "watch")
-            if type(limit) is not int or limit not in (150, 320, 640):
-                raise ValueError("请选择日线条数")
-            codes, excluded = center17.pool(core, scope, self.defaults)
-            info = {c: row for c, row in core.db.history_info().items() if core.q.get(c, {}).get("time")}
-            clock = timing.now()
-            self.progress = "准备核验本地覆盖范围"
-            return self.run(
-                op,
-                lambda token, post: center17.download(
-                    codes, excluded, scope, limit, info, clock, token, post
-                ),
-            )
-        if op == "syncAdjust17":
-            code = x.get("code", "")
-            if code not in core.q or not STOCK.fullmatch(code):
-                raise ValueError("请先载入沪深股票")
-            if op in b.jobs:
-                raise ValueError("正在同步公司资料")
-            self.adjust_code = code
-            return self.run(op, lambda token, post: adjust17.fetch(code))
-        if op == "calendar17":
-            if b.jobs:
-                raise ValueError("请等待后台任务完成后再更新交易日历")
-            return self.run(op, lambda token, post: calendar17.update(home))
-        if op == "diagnose17":
-            return self.run(op, lambda token, post: crosscheck.diagnose())
-        raise ValueError("未知任务")
+        return dict(
+            **center17.stats(core),
+            sources=sources17.status(),
+            diagnosis=self.diagnosis,
+            progress=self.progress,
+            calendar=trading.describe(timing.now().date()),
+            manualCalendar=calendar17.editor(home) if mode == "live" else None,
+            conflicts=[
+                dict(row) for row in db.execute("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
+            ],
+            adjusted=[
+                dict(row)
+                for row in db.execute("SELECT * FROM adjustments42 ORDER BY day DESC,owner LIMIT 30")
+            ],
+            jobs=list(b.jobs),
+        )
+
+    def _stop_history(self, op, x):
+        b = self.b
+        if "history17" in b.jobs:
+            b.jobs["history17"].set()
+        return dict(jobs=list(b.jobs))
+
+    def _clear_cache(self, op, x):
+        b = self.b
+        core = b.core
+        mode = core.mode
+        core.cache.clear()
+        if mode == "live":
+            core.intra.clear()
+            core.history.clear()
+            b.market_list = []
+            b.list_time = None
+        return dict(message="已清理内存缓存，保留全部报价、日线与账户记录")
+
+    def _compact(self, op, x):
+        b = self.b
+        home, mode = b.core.home, b.core.mode
+        if b.jobs or b.services.has_writer():
+            raise ValueError("请等待后台更新结束后整理数据库")
+        return self.run(op, lambda token, post: center17.compact(home, mode))
+
+    def _preview_calendar(self, op, x):
+        home = self.b.core.home
+        db = self.b.core.db.connection
+        result, proposal = calendar17.draft(home, x)
+        key = secrets.token_urlsafe(18)
+        self.calendar_preview = (key, db, timing.preview_window(300), proposal)
+        return dict(result, token=key)
+
+    def _confirm_calendar(self, op, x):
+        b = self.b
+        home = b.core.home
+        db = b.core.db.connection
+        pending = self.calendar_preview
+        if (
+            not pending
+            or x != {"token": pending[0]}
+            or pending[1] is not db
+            or timing.preview_expired(pending[2])
+        ):
+            raise ValueError("日历预览已失效，请重新校验日期")
+        if b.jobs or b.services.has_writer():
+            raise ValueError("请等待后台任务完成后再更新交易日历")
+        self.calendar_preview = None
+        message = calendar17.apply_draft(home, pending[3])
+        self._reload_calendar()
+        b.send(state=b.snapshot(), centerReady=True)
+        return dict(message=message)
+
+    def _toggle(self, op, x):
+        db = self.b.core.db.connection
+        key = x.get("key")
+        value = x.get("enabled")
+        if key not in ("auto17", "east17") or type(value) is not bool:
+            raise ValueError("开关参数有误")
+        center17.write(db, key, value)
+        if key == "east17":
+            sources17.set_enabled(value)
+        else:
+            self.auto = value
+        return dict(message="已保存数据源与更新偏好")
+
+    def _history(self, op, x):
+        b = self.b
+        core = b.core
+        if (BLOCKING | {"calendar17", "detail"}).intersection(b.jobs) or b.services.scanner_active():
+            raise ValueError("请等待扫描或行情更新完成")
+        limit = x.get("limit", 150)
+        scope = x.get("scope", "watch")
+        if type(limit) is not int or limit not in (150, 320, 640):
+            raise ValueError("请选择日线条数")
+        codes, excluded = center17.pool(core, scope, self.defaults)
+        info = {c: row for c, row in core.db.history_info().items() if core.q.get(c, {}).get("time")}
+        clock = timing.now()
+        self.progress = "准备核验本地覆盖范围"
+        return self.run(
+            op,
+            lambda token, post: center17.download(
+                codes, excluded, scope, limit, info, clock, token, post
+            ),
+        )
+
+    def _sync_adjustments(self, op, x):
+        b = self.b
+        core = b.core
+        code = x.get("code", "")
+        if code not in core.q or not STOCK.fullmatch(code):
+            raise ValueError("请先载入沪深股票")
+        if op in b.jobs:
+            raise ValueError("正在同步公司资料")
+        self.adjust_code = code
+        return self.run(op, lambda token, post: adjust17.fetch(code))
+
+    def _update_calendar(self, op, x):
+        b = self.b
+        home = b.core.home
+        if b.jobs:
+            raise ValueError("请等待后台任务完成后再更新交易日历")
+        return self.run(op, lambda token, post: calendar17.update(home))
+
+    def _diagnose(self, op, x):
+        return self.run(op, lambda token, post: crosscheck.diagnose())
 
     def _reload_calendar(self):
-
         core = self.b.core
         previous = trading._calendar
         calendar17.load(core.home)
@@ -278,3 +302,26 @@ class Hub:
         if name in ("history17", "calendar17", AUTO_CALENDAR):
             packet["state"] = b.snapshot()
         b.send(**packet)
+
+
+# Only the listed local actions are available in the demo library. A new operation
+# requires a live library unless explicitly included here.
+_LOCAL = (
+    (adjust17.OPERATIONS, routes66.core_request(adjust17)),
+    (("center17",), Hub._overview),
+    (("stop17",), Hub._stop_history),
+    (("clearCache17",), Hub._clear_cache),
+    (("compact17",), Hub._compact),
+)
+_DEMO_OPERATIONS = frozenset(op for names, _ in _LOCAL for op in names)
+REQUESTS = routes66.build(
+    *_LOCAL,
+    (("previewCalendar66",), Hub._preview_calendar),
+    (("confirmCalendar66",), Hub._confirm_calendar),
+    (("toggle17",), Hub._toggle),
+    (("history17",), Hub._history),
+    (("syncAdjust17",), Hub._sync_adjustments),
+    (("calendar17",), Hub._update_calendar),
+    (("diagnose17",), Hub._diagnose),
+)
+OPERATIONS = frozenset(REQUESTS)

@@ -34,3 +34,12 @@ def desk(fixed_path):
         return resolve(bridge).request(op, data)
 
     return forward
+
+
+def core_request(module):
+    """Resolve a stateless service on the requesting desk's current library."""
+
+    def forward(desk, op, data):
+        return module.request(desk.b.core, op, data)
+
+    return forward
