@@ -272,8 +272,15 @@ def windows_test(folder, version, proof, *, compare=False):
     def profile(step, release):
         run(
             installed / "runtime/python.exe",
-            "-I", "-B", "-u", "-X", "utf8",
-            tree.path("upgrade", "windows_upgrade60"), step, release, home / "迁移样本",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            tree.path("upgrade", "windows_upgrade60"),
+            step,
+            release,
+            home / "迁移样本",
             cwd=installed,
             label=f"Windows profile {release} {step}",
         )
@@ -289,7 +296,9 @@ def windows_test(folder, version, proof, *, compare=False):
         if verify_upgrade:
             _, previous = fetch("6.0.0", folder, only="installer")
             run(previous, "/S")
-            check((installed / "StockRadar.install").read_text() == "StockRadar 6.0.0", "中间版本安装失败")
+            check(
+                (installed / "StockRadar.install").read_text() == "StockRadar 6.0.0", "中间版本安装失败"
+            )
             profile("seed", "6.0.0")
         # Model a live StockRadar desktop releasing its mutex after the installer starts.
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -341,23 +350,21 @@ def windows_test(folder, version, proof, *, compare=False):
             label=" ".join([test, *args]),
             timeout=360 if "_performance" in test else 180,
         )
-    if tree.has("desktop", "desktop_navigation60"):
-        # The legacy quote table at 100% ran above. Exercise both sides of
-        # the CSS resolution threshold from both entry points.
-        for scale in ("1", "1.25", "1.5"):
-            env["SR_TEST_SCALE"] = scale
-            for entry in ("profile", "market"):
-                if scale == "1" and entry == "market":
-                    continue
-                run(
-                    installed / "runtime/python.exe",
-                    "-I", "-B", "-u", "-X", "utf8",
-                    tree.path("tools", "chart_performance451"),
-                    *(["--profile"] if entry == "profile" else []),
-                    label=f"chart_performance451 · {entry} × {scale}",
-                    cwd=installed,
-                    timeout=360,
-                )
+    for script, scale, entry in tree.chart_runs():
+        run(
+            installed / "runtime/python.exe",
+            "-I",
+            "-B",
+            "-u",
+            "-X",
+            "utf8",
+            script,
+            *(["--profile"] if entry == "profile" else []),
+            label=f"chart_performance451 · {entry} × {scale}",
+            overrides={"SR_TEST_SCALE": scale},
+            cwd=installed,
+            timeout=360,
+        )
     print("Windows x64 release OK", version, flush=True)
 
 

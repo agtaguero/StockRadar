@@ -33,7 +33,16 @@ class DistributionLayout(unittest.TestCase):
 
     def test_only_reviewed_directories_and_types(self):
         common = ("radar/base/calendar.py", "ui/pages/portfolio/list.js", "ui/shared/chart.css")
-        extra = ("tests/unit/test_calendar.py", "tools/measure.py")
+        extra = (
+            "tests/__init__.py",
+            "tests/unit/test_calendar.py",
+            "tests/desktop/desktop_calendar.py",
+            "tests/integration/calendar_workers.py",
+            "tests/release/verify.py",
+            "tests/support/fixtures.py",
+            "tests/upgrade/migrate.py",
+            "tools/measure.py",
+        )
         private = (
             "ui/pages/unreviewed/module.js",
             "ui/pages/portfolio/.old.js",
@@ -43,6 +52,7 @@ class DistributionLayout(unittest.TestCase):
             "radar/app/credentials.json",
             "tests/unit/recordings/session.py",
             "tests/private/holdings.csv",
+            "tools/local/bench.py",
         )
         for name in common + extra + private:
             self.write(name)

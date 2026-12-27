@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import nullcontext
+from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -62,8 +63,10 @@ def desktop_samples(base):
 def verify_app(app):
     for name in ("radar", "main"):
         spec = find_spec(name)
-        if not spec or not Path(spec.origin).resolve().is_relative_to(app):
+        if not spec or not spec.origin or not Path(spec.origin).resolve().is_relative_to(app):
             raise RuntimeError(f"未加载指定应用中的 {name}")
+    # Keep radar.__path__ anchored before loading any checkout helper.
+    import_module("radar")
 
 
 def run():

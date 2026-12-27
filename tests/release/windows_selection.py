@@ -7,14 +7,16 @@ legacy selection and order, including its feature probes for early releases.
 import re
 
 LINUX_ONLY = {"test_release_assets", "test_signature45"}
-# These checks first shipped after the last release with numeric test names.
+# New contracts covered in installed builds alongside the historical cohorts.
 NEW_SHARED = ("test_cloud_schedule", "test_job_routes", "test_layout", "test_schema")
 
 
 class TagTests:
     def __init__(self, tests):
         self.tests = tests
-        self.grouped = any((tests / name).is_dir() for name in ("unit", "desktop", "release", "upgrade"))
+        self.grouped = (tests / "__init__.py").is_file() or any(
+            (tests / name).is_dir() for name in ("unit", "desktop", "release", "upgrade")
+        )
 
     def folder(self, group):
         if not self.grouped:
@@ -29,9 +31,10 @@ class TagTests:
     def has(self, group, name):
         """A missing legacy feature is expected on early tags only."""
         path = self.path(group, name)
-        if self.grouped and not path.is_file():
+        present = path.is_file()
+        if self.grouped and not present:
             raise ValueError(f"标签缺少测试入口 {path}")
-        return path.is_file()
+        return present
 
     def module(self, group, name):
         if not self.grouped:
@@ -63,6 +66,8 @@ class TagTests:
             names.extend(["test_replay23", "test_language29"])
         if self.grouped:
             names.extend(NEW_SHARED)
+            for name in names:
+                self.has("unit", name)
         return [self.module("unit", name) for name in names]
 
     def release_desktop(self):
@@ -78,7 +83,9 @@ class TagTests:
             *recent_suites(self.tests, "desktop"),
         ]
         if self.has("desktop", "desktop_options63"):
-            names.extend(["desktop_quality30", "desktop_schedule31", "desktop_collector41", "desktop_replay32"])
+            names.extend(
+                ["desktop_quality30", "desktop_schedule31", "desktop_collector41", "desktop_replay32"]
+            )
             if self.has("desktop", "desktop_density65"):
                 names.append("desktop_cockpit35")
         names.extend(["desktop_replay23", "desktop_language29"])
@@ -96,6 +103,15 @@ class TagTests:
             yield check, ("flow",)
             if self.has("unit", "test_updates63"):
                 yield check, ("workers",)
+
+    def chart_runs(self):
+        """The main UI sequence already measures the market chart at scale 1."""
+        if self.has("desktop", "desktop_navigation60"):
+            script = self.path("tools", "chart_performance451")
+            for scale in ("1", "1.25", "1.5"):
+                yield script, scale, "profile"
+                if scale != "1":
+                    yield script, scale, "market"
 
 
 def recent_suites(tests, kind):
@@ -117,13 +133,16 @@ from pathlib import Path
 launch.prepare()
 app = Path(sys.executable).resolve().parents[1] / "app"
 for package in ("radar", "main"):
-    if not Path(find_spec(package).origin).resolve().is_relative_to(app):
+    spec = find_spec(package)
+    if not spec or not spec.origin or not Path(spec.origin).resolve().is_relative_to(app):
         raise RuntimeError("Expected installed " + package)
 tests = Path(os.environ["SR_TESTS"]).resolve()
 name = {name!r}
 root = tests.parent if "." in name else tests
 sys.path.append(str(root))
-if Path(find_spec(name).origin).resolve() != root.joinpath(*name.split(".")).with_suffix(".py"):
+source = root.joinpath(*name.split(".")).with_suffix(".py")
+spec = find_spec(name)
+if not spec or not spec.origin or Path(spec.origin).resolve() != source:
     raise RuntimeError("Expected tag tests " + name)
 runpy.run_module(name, run_name="__main__")
 """

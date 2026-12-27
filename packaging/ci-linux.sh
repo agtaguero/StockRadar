@@ -8,6 +8,7 @@ case "${1:-test}" in
   test)
     "${RUFF:-ruff}" check --no-cache .
     for script in ui/*.js; do node --check "$script"; done
+    "$python" -B -m tests.release.check_suite
     "$python" -B -m unittest discover -s tests/unit -t . -q
     "$python" -B -m tests.integration.cloud_transport50
     "$python" -B -m tests.integration.calendar_workers66
@@ -22,12 +23,20 @@ case "${1:-test}" in
       "$python" -B -m tests.desktop.desktop_deb603
       "$python" -B -m tests.desktop.desktop_fit41
     fi
+    # Preserve the desktop* tour order, followed by the standalone smoke scripts.
+    scripts=(tests/desktop/desktop*.py)
+    for script in tests/desktop/*.py; do
+      case "${script##*/}" in
+        __init__.py|capture_guide41.py|capture_showcase60.py|desktop*.py) continue ;;
+      esac
+      scripts+=("$script")
+    done
     for resolution in "${sizes[@]}"; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
-      for script in tests/desktop/*.py; do
+      for script in "${scripts[@]}"; do
         module=${script##*/}
         case "$module" in
-          __init__.py|capture_*.py|desktop_deb603.py|desktop_fit41.py) continue ;;
+          desktop_deb603.py|desktop_fit41.py) continue ;;
         esac
         printf 'Desktop %s %s\n' "$resolution" "$script"
         "$python" -B -m "tests.desktop.${module%.py}"
