@@ -80,7 +80,7 @@
 
 ## 选择测试和检查交付内容
 
-在项目根目录按模块运行。单测可用 `python -B -m unittest tests.unit.test_schema`，桌面检查可用 `python -B -m tests.desktop.desktop_tour41`。
+在项目根目录按模块运行。改名后运行 `python -B -m tests.release.check_suite`，核对 6.6.2 的用例、Windows 选择范围和测试替换目标。补丁尽量用 `patch.object` 直接引用对象。用字符串指定的应用路径应能在本机解析。Linux 上的 Windows 专用函数按源码声明核对。单测可用 `python -B -m unittest tests.unit.test_schema`，桌面检查可用 `python -B -m tests.desktop.desktop_tour41`。
 
 | 改动 | 先运行或检查 |
 | --- | --- |
