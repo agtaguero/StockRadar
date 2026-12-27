@@ -205,10 +205,10 @@
       if(root())load();
     }
   };
-  document.addEventListener('submit',ev=>{
+  RadarUI.events.onPage('ai29', 'submit',ev=>{
     if(ev.target.id==='a29Run'){ev.preventDefault();build();}
   });
-  document.addEventListener('input',ev=>{
+  RadarUI.events.onPage('ai29', 'input',ev=>{
     const t=ev.target;
     if(t.id==='a29Code'){
       s.code=t.value;
@@ -227,7 +227,7 @@
       }
     }
   });
-  document.addEventListener('click',async ev=>{
+  RadarUI.events.onPage('ai29', 'click',async ev=>{
     const target=ev.target.closest('#ai29View [data-ai29]');if(!target)return;
     const {ai29:k,value:v}=target.dataset,mem=s;
     try{

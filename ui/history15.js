@@ -193,7 +193,7 @@
     </div>`;
   };
 
-  document.addEventListener('click', event => {
+  RadarUI.events.onPage('history15', 'click', event => {
     if (event.target.id === 'history15Evidence') {
       const box = event.target.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {

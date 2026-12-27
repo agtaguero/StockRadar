@@ -78,21 +78,21 @@
     load();
   };
   const onMessage=msg=>{if(root()&&!s.busy&&msg.state&&!root().contains(document.activeElement))load();};
-  document.addEventListener('input',ev=>{
+  RadarUI.events.onPage('alerts26', 'input',ev=>{
     if(ev.target.id==='n26Code')s.code=ev.target.value;
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('alerts26', 'change',ev=>{
     if(!ev.target.closest('#n26Form'))return;
     const {id,value}=ev.target;
     if(id==='n26Rule'){s.index=Number(value);paint();}
     if(id==='n26Side')s.side=value;
   });
-  document.addEventListener('submit',ev=>{
+  RadarUI.events.onPage('alerts26', 'submit',ev=>{
     if(ev.target.id!=='n26Form')return;
     ev.preventDefault();
     if(!s.busy)load('addAlert26',{code:ev.target.querySelector('#n26Code').value,rule:rule(),side:s.side});
   });
-  document.addEventListener('click',ev=>{
+  RadarUI.events.onPage('alerts26', 'click',ev=>{
     const el=ev.target.closest('#alerts26View [data-n26]');if(!el||s.busy)return;
     const k=el.dataset.n26,id=Number(el.dataset.id);
     if(k==='reload')return load();

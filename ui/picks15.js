@@ -301,12 +301,12 @@
     RadarUI.loadPicks(params);
   }
 
-  document.addEventListener('submit', e => {
+  RadarUI.events.onPage('multi', 'submit', e => {
     if (e.target.id !== 'p15-filters') return;
     e.preventDefault();
     apply();
   });
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('multi', 'change', e => {
     const el = e.target;
     if (el.matches('#p15-filters select')) {
       const missing = el.value === '数据不足';
@@ -317,11 +317,11 @@
       apply({page});
     }
   });
-  document.addEventListener('keydown', e => {
+  RadarUI.events.onPage('multi', 'keydown', e => {
     if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-p15-page]')) e.target.blur();
   });
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('multi', 'click', e => {
     const el = e.target.closest('[data-p15], [data-p15-row]');
     if (!el || e.target.closest('[data-a]')) return;
     const {p15, value} = el.dataset;

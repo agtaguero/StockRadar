@@ -208,7 +208,7 @@
     }
     if(msg.state&&root()&&!s.data&&!s.busy)openPage();
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('language29', 'input',e=>{
     if(e.target.id!=='l29Text'||state.busy)return;
     const s=state;
     resetDraft(s,e.target.value);
@@ -216,12 +216,12 @@
     root().querySelector('[role=alert]')?.remove();
     root().querySelectorAll('.l29-examples button').forEach((b,i)=>b.classList.toggle('on',examples[i][1]===s.text));
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('language29', 'change',e=>{
     const s=state;
     if(e.target.id==='l29Pool'){s.pool=e.target.value;s.result=null;draw(s);}
     if(e.target.id==='l29Confirm'){s.confirmed=e.target.checked;s.result=null;draw(s);}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('language29', 'click',async e=>{
     const b=e.target.closest('#language29View [data-l29]'),s=state;
     if(!b||b.disabled)return;
     const {l29:k,val:v}=b.dataset;

@@ -408,7 +408,7 @@
     const tasks=open?'':'<button type="button" class="link" data-a="nav" data-v="cockpit35" aria-controls="tasks65" title="展开今日的盘前、盘中、盘后任务与明日观察">'+desk+'待办</button>';
     update($('s51today'),`<b>${icon('activity',18)} 今日关注</b><span>${p} · ${e(text)}${unread?' '+unread+' 条提醒未读。':''}</span>${tools} ${tasks}`);
   }
-  document.addEventListener('click',async ev=>{
+  RadarUI.events.on('click',async ev=>{
     const btn=ev.target.closest('[data-w51]');if(!btn||$('shell').inert)return;
     const {w51:op,id:k}=btn.dataset;
     try{
@@ -439,7 +439,7 @@
     }catch(err){api().toast(err.message);}finally{if(op==='save')btn.disabled=false;}
   });
   const reset=()=>{epoch++;draft=dragging=null;pins=[];RadarUI.Guide51?.reset();};
-  window.addEventListener('resize',arrange);
+  RadarUI.events.onWindow('resize',arrange);
   const describeLayout=p=>{
     const w={...preset(),...p.workspace51},pages=api().destinations();
     const list=ids=>ids.map(k=>!k?'空':Object.hasOwn(pages,k)?pages[k]:k).join('、')||'无';

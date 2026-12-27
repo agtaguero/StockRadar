@@ -270,19 +270,19 @@
       }
     }
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('review20', 'input',e=>{
     if(e.target.closest('#r20Search'))state.input=e.target.value;
     if(e.target.id==='r20Note'){state.note=e.target.value;remember();}
     if(e.target.id==='r20Question')state.question=e.target.value;
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('review20', 'submit',e=>{
     if(e.target.id!=='r20Search')return;
     e.preventDefault();
     const q=e.target.elements.q.value.trim();
     if(!q&&state.tab==='stocks')return markError('请输入一只或两只股票');
     fetchData(q);
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('review20', 'click',async e=>{
     const button=e.target.closest('[data-r20]');
     if(!button||!root())return;
     const s=state,{r20:k,val:v}=button.dataset;

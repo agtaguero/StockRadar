@@ -248,12 +248,12 @@
     return `<div id="sc-page" class="stack">${content()}</div>`;
   };
 
-  document.addEventListener('mouseover', event => {
+  RadarUI.events.onPage('sector', 'mouseover', event => {
     const cell = event.target.closest('#sc-page [data-sc-point]');
     if (cell) document.querySelector('#sc-page [data-sc-readout]').textContent = cell.dataset.scPoint;
   });
 
-  document.addEventListener('change', event => {
+  RadarUI.events.onPage('sector', 'change', event => {
     if (!event.target.matches('#sc-page [data-sc-select]')) return;
     const root = document.getElementById('sc-page');
     selected = event.target.value;
@@ -262,7 +262,7 @@
     root.querySelector('.sc-chosen')?.scrollIntoView({block: 'nearest'});
   });
 
-  document.addEventListener('click', event => {
+  RadarUI.events.onPage('sector', 'click', event => {
     const el = event.target.closest('#sc-page [data-sec]');
     if (!el || event.target.closest('[data-a]')) return;
     const root = document.getElementById('sc-page');

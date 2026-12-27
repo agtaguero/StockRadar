@@ -621,12 +621,12 @@
     s.limit = 50;
     $('m18Feed').innerHTML = feed();
   }
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('minute18', 'change', e => {
     if (!active()) return;
     if (e.target.id === 'm18Switch') showStock(e.target.value);
     if (e.target.id === 'm18Kind') { s.group = e.target.value; updateFeed(); }
   });
-  document.addEventListener('click', async e => {
+  RadarUI.events.onPage('minute18', 'click', async e => {
     const el = e.target.closest('[data-m18],[data-m18-series],[data-m18-event],[data-m18-stock],[data-m18-filter],[data-m18-sort],[data-m18-period]');
     if (!el || !active() || !root().contains(el)) return;
     const d = el.dataset;

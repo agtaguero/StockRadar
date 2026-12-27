@@ -22,7 +22,7 @@
     api().modal('查找功能','<div class="stack"><input id="find35" aria-label="查找功能" placeholder="试试「股价到 18 元提醒我」或「多因子选股」，回车打开首项" autocomplete="off">'+note('星标可固定到左侧和今日待办，最多 8 项。按 Esc 返回。')+'<div id="results35"></div></div>','finder35');
     listFinder();document.getElementById('find35').focus();
   };
-  document.addEventListener('click',async ev=>{
+  RadarUI.events.on('click',async ev=>{
     const button=ev.target.closest('[data-find35],[data-pin35]');if(!button)return;
     if(button.dataset.find35){api().navigate(button.dataset.find35);return;}
     const k=button.dataset.pin35,p=pins(),items=p.includes(k)?p.filter(i=>i!==k):[...p,k];
@@ -30,11 +30,11 @@
       const saved=await save({pins:items});if(saved){listFinder();if(view.root())view.draw();}
     }catch(error){api().toast(error.message);}
   });
-  document.addEventListener('input',ev=>{
+  RadarUI.events.on('input',ev=>{
     if(ev.target.id==='find35')listFinder();
     if(ev.target.id==='tomorrow35')view.state().draft=ev.target.value;
   });
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.on('keydown',ev=>{
     if(!RadarUI?.state()||ev.isComposing||ev.defaultPrevented||document.querySelector('dialog[open]'))return;
     if(ev.target.id==='find35'&&ev.key==='Enter'){ev.preventDefault();document.querySelector('#results35 [data-find35]')?.click();return;}
     if(document.querySelector('#overlay>*')||ev.repeat)return;
@@ -83,6 +83,7 @@
       block('明日观察',form('memo','<textarea id="tomorrow35" maxlength="1500" name="body" aria-label="明日观察" placeholder="记录重点股票、触发条件和失效依据">'+e(s.draft??d.body)+'</textarea>'+line(submit('保存观察'),note('只保存在当前库')),'stack'),go('star','自选清单'))+'</div>';
   }
   const view=register('cockpit35',{
+    host:'home',
     load:async(s,p)=>{
       const d=await api().call('cockpit35');
       if(d.day!==s.data?.day)s.draft=null;

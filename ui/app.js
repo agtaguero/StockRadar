@@ -240,7 +240,7 @@
     // Brief writes normally finish before a dialog would become visible.
     const reveal=setTimeout(()=>dialog.showModal(),180);
     const hide=()=>{if(document.hidden)cancel();};
-    document.addEventListener('visibilitychange',hide);
+    const unwatch=RadarUI.events.on('visibilitychange',hide);
     try{
       const result=await done;
       if(result.cancelled||transition!==changingMode||D.mode!=='demo')
@@ -252,7 +252,7 @@
     }finally{
       clearTimeout(reveal);
       clearTimeout(expire);
-      document.removeEventListener('visibilitychange',hide);
+      unwatch();
       dialog.close();
       dialog.remove();
     }
@@ -1519,15 +1519,15 @@
   }
   // Only a plain destination can cross the library boundary. Never replay an old form,
   // selection, instrument or confirmation against the newly opened database.
-  for(const type of ['click','submit','keydown'])document.addEventListener(type,ev=>{
+  for(const type of ['click','submit','keydown'])RadarUI.events.on(type,ev=>{
     if(!changingMode)return;
     if(ev.target.closest?.('#waitDemo50')&&(ev.type==='click'||['Enter',' ','Tab','Escape'].includes(ev.key)))return;
     ev.preventDefault();
-    ev.stopImmediatePropagation();
+    RadarUI.events.stop(ev);
     const dest=type==='click'&&ev.target.closest?.('aside [data-a=nav]')?.dataset.v;
     if(dest&&Object.hasOwn(pages,dest))changingMode.next=dest;
   },true);
-  document.addEventListener('click', async e => {
+  RadarUI.events.on('click', async e => {
     const el = e.target.closest('[data-a],[data-code]');
     if (!e.target.closest('#search')) $('popup').innerHTML = '';
     if (e.target === $('overlay')) return closeModal();
@@ -1545,7 +1545,7 @@
       toast(err.message)
     }
   });
-  document.addEventListener('submit', async e => {
+  RadarUI.events.on('submit', async e => {
     e.preventDefault();
     if (!e.target.dataset.form) return;
     const f = e.target,
@@ -1589,7 +1589,7 @@
   // Don't display an old stock's cost next to a new query. Keep edits if
   // the user cancels the change and selects the original code again.
   const previousInputs = new WeakMap();
-  document.addEventListener('input', ({target:el}) => {
+  RadarUI.events.on('input', ({target:el}) => {
     const f=el.form;
     if (!f || el.name!=='code' || !el.dataset.chosen) return;
     const fields = f.dataset.form==='position' ? ['cost','qty'] :
@@ -1607,7 +1607,7 @@
       previousInputs.delete(el);
     }
   });
-  document.addEventListener('change', e => {
+  RadarUI.events.on('change', e => {
     const f = e.target.form;
     if (!f) return;
     const field = e.target.name;
@@ -1638,7 +1638,7 @@
       f.elements.value.value = ['above', 'below'].includes(f.elements.kind.value) ? Q[f.elements.code.value]?.price ?? '' : 3;
     }
   });
-  document.addEventListener('keydown', e => {
+  RadarUI.events.on('keydown', e => {
     if (!D || e.defaultPrevented) return;
     if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!e.isComposing&&e.key.toLowerCase()==='b'&&
        !e.target.closest?.('input,textarea,select,[contenteditable]')&&!$('overlay').firstChild&&!document.querySelector('dialog[open]')){
@@ -1724,7 +1724,7 @@
       activity=Date.now();
       bridge.activity41?.();
     };
-    for(const name of ['pointerdown','pointermove','keydown','wheel','touchstart'])document.addEventListener(name,touch,{capture:true,passive:true});
+    for(const name of ['pointerdown','pointermove','keydown','wheel','touchstart'])RadarUI.events.on(name,touch,{capture:true,passive:true});
     $('search').innerHTML = icon('search', 17) +
       '<input id="query" disabled autocomplete="off" placeholder="搜索名称、代码或首字母" maxlength="48" aria-label="搜索股票"><kbd>/</kbd>';
     $('query').oninput = search;

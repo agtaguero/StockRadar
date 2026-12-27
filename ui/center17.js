@@ -71,11 +71,11 @@
       <div class="line"><div>本地维护<small>清理内存不删除日线。整理数据库前会自动备份。</small></div><div class="btns">${button('clearCache17','清理缓存')}${button('compact17',busy('compact17')?'整理中…':'整理数据库','btn','database',busy('compact17'))}</div></div>
       </section></div>`;
   };
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('center17', 'change',e=>{
     if(e.target.id==='c17scope')scope=e.target.value;
     if(e.target.id==='c17limit')limit=Number(e.target.value);
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('center17', 'click',async e=>{
     const year=e.target.closest('[data-year66]')?.dataset.year66;
     if(year&&data&&at())return RadarUI.Calendar66.open(data.manualCalendar?.choices.find(r=>r.year===Number(year)));
     const target=e.target.closest('[data-c17]');

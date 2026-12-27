@@ -125,10 +125,10 @@
     body.scrollTop=0;
     if(id!=null){body.focus({preventScroll:true});reveal();}
   }
-  document.addEventListener('input',ev=>{
+  RadarUI.events.onPage('manual41', 'input',ev=>{
     if(ev.target.id==='guideSearch'&&!ev.isComposing){view.state().q=ev.target.value;refresh();}
   });
-  document.addEventListener('click',ev=>{
+  RadarUI.events.on('click',ev=>{
     if(ev.target.closest('[data-help41]'))return help();
     const b=ev.target.closest('#manual41View button,.help41 button');
     if(!b)return;
@@ -154,7 +154,7 @@
       document.querySelector('.help41 [data-a=close]')?.focus({preventScroll:true});
     }catch(error){api().toast(error.message);}
   }
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.on('keydown',ev=>{
     if(ev.defaultPrevented||ev.isComposing||!RadarUI?.state())return;
     if(ev.key==='F1'&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){
       ev.preventDefault();

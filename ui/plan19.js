@@ -454,7 +454,7 @@
       }));
   }
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('plan19', 'click', e => {
     const target = e.target.closest('#plan19View [data-p19]');
     if (!target || busy) return;
     const { p19, value } = target.dataset;
@@ -490,7 +490,7 @@
     }
   });
 
-  document.addEventListener('submit', e => {
+  RadarUI.events.onPage('plan19', 'submit', e => {
     const form = e.target;
     if (!form.closest('#plan19View')) return;
     e.preventDefault();
@@ -500,7 +500,7 @@
     if (form.id === 'p19Settings') saveSettings(form);
   });
 
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('plan19', 'change', e => {
     const el = e.target;
     if (el.id === 'p19Account') {
       const account = Number(el.value);
@@ -513,7 +513,7 @@
     }
   });
 
-  document.addEventListener('input', e => {
+  RadarUI.events.onPage('plan19', 'input', e => {
     const el = e.target;
     if (!el.closest('#plan19View')) return;
     if (el.form?.id === 'p19Plan') {

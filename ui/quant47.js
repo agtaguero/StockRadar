@@ -287,7 +287,7 @@
       s.refresh=setTimeout(refresh,80);
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('quant47', 'change',ev=>{
     const t=ev.target;
     if(!t.closest('#quant47View'))return;
     if(t.name==='pool')page.root().querySelector('.q47-manual').hidden=t.value!=='manual';

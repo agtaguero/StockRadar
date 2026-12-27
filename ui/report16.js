@@ -453,15 +453,15 @@
     return Math.round(ratio * (report.curve.length - 1));
   }
 
-  document.addEventListener('pointermove', e => {
+  RadarUI.events.onPage('report16', 'pointermove', e => {
     if (e.target.id === 'r16Chart') inspect(pointAt(e));
   });
   for (const event of ['pointerout', 'focusout']) {
-    document.addEventListener(event, e => {
+    RadarUI.events.onPage('report16', event, e => {
       if (e.target.id === 'r16Chart' && get('r16Cursor')) inspect(null);
     });
   }
-  document.addEventListener('keydown', e => {
+  RadarUI.events.onPage('report16', 'keydown', e => {
     if (e.target.matches('#report16View [data-r16-jump]') && e.key === 'Enter') {
       e.preventDefault();
       e.target.blur();
@@ -476,13 +476,13 @@
     e.preventDefault();
     inspect(Math.max(0, Math.min(last, next)));
   });
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('report16', 'change', e => {
     if (!e.target.matches('#report16View [data-r16-jump]')) return;
     state.page = Math.round(Number(e.target.value) || state.page);
     state.date = '';
     refresh('.r16-table');
   });
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('report16', 'click', e => {
     const el = e.target;
     if (!el.closest('#report16View')) return;
     if (el.id === 'r16Chart') return locate(pointAt(e));

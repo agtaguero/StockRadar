@@ -248,12 +248,12 @@
     standalone='';
     if(msg.companion51.dock)open();else sync();
   }
-  window.addEventListener('resize',()=>{
+  RadarUI.events.onWindow('resize',()=>{
     if(!float||drag)return;
     const {x,y,width,height}=root.getBoundingClientRect();
     box(x,y,width,height);
   });
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.on('keydown',ev=>{
     if(ev.isComposing||ev.keyCode===229||ev.repeat||!api()?.state())return;
     if(ev.ctrlKey&&!ev.shiftKey&&!ev.altKey&&ev.key.toLowerCase()==='i'){
       ev.preventDefault();if(float)minimize();else open();

@@ -10,24 +10,24 @@
       el.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertCompositionText'}));
     }
   }
-  document.addEventListener('compositionstart', ev => {
+  RadarUI.events.on('compositionstart', ev => {
     if (!text(ev.target)) return;
     composing.add(ev.target);
     pending.delete(ev.target);
     if (ev.target.id === 'query') document.getElementById('popup')?.replaceChildren();
     if (ev.target === active) close();
   }, true);
-  document.addEventListener('keydown', ev => {
+  RadarUI.events.on('keydown', ev => {
     // Do not preventDefault here: Enter, Space and Escape belong to the IME.
     if (ime(ev)) ev.stopPropagation();
     else commit(ev.target);
   }, true);
-  document.addEventListener('input', ev => {
+  RadarUI.events.on('input', ev => {
     if (!text(ev.target)) return;
     if (ime(ev)) ev.stopPropagation();
     else pending.delete(ev.target);
   }, true);
-  document.addEventListener('compositionend', ev => {
+  RadarUI.events.on('compositionend', ev => {
     const el = ev.target;
     if (!text(el)) return;
     composing.delete(el);
@@ -264,20 +264,20 @@
     return q;
   }
 
-  document.addEventListener('focusin', ({target:el}) => {
+  RadarUI.events.on('focusin', ({target:el}) => {
     if (!el.matches(selector) || el === ready) return;
     const q = validate(el);
     if (q) el.select();
     open(el, q ? '' : el.value);
   });
-  document.addEventListener('click', ({target:el}) => {
+  RadarUI.events.on('click', ({target:el}) => {
     if (el.matches(selector) && el !== active) open(el, selected(el) ? '' : el.value);
   });
-  document.addEventListener('focusout', ({target:el}) => {
+  RadarUI.events.on('focusout', ({target:el}) => {
     commit(el);
     if (el === active) close();
   });
-  document.addEventListener('input', ({target:el}) => {
+  RadarUI.events.on('input', ({target:el}) => {
     if (!el.matches(selector)) return;
     el.removeAttribute('aria-invalid');
     const code = normalize(el.value);
@@ -293,7 +293,7 @@
       }
     } else if (document.activeElement === el) open(el, el.value);
   });
-  document.addEventListener('invalid', ev => {
+  RadarUI.events.on('invalid', ev => {
     const el = ev.target;
     const picker = el.form?.querySelector('[data-stock-input]:invalid');
     if (picker && picker !== el && strict(picker)) {
@@ -307,15 +307,15 @@
     el.focus();
     ui().toast(personal(el)?'请选择匹配股票。无报价时请输入六位代码并选中记录项':'请先输入并选定一只已载入的股票');
   }, true);
-  document.addEventListener('submit', ev => {
+  RadarUI.events.on('submit', ev => {
     const el = ev.target.querySelector(selector);
     if (composing.has(document.activeElement) || (el && strict(el) && !validate(el))) {
       ev.preventDefault();
-      ev.stopImmediatePropagation();
+      RadarUI.events.stop(ev);
       el?.reportValidity();
     }
   }, true);
-  document.addEventListener('keydown', ev => {
+  RadarUI.events.on('keydown', ev => {
     const el = ev.target;
     if (!el.matches?.(selector) || ime(ev)) return;
     if (ev.key === 'Enter' && strict(el) && active !== el) {
@@ -332,7 +332,7 @@
     const arrow = ev.key === 'ArrowDown' || ev.key === 'ArrowUp';
     if (!arrow && !(el === active && ['Escape','Enter'].includes(ev.key))) return;
     ev.preventDefault();
-    ev.stopImmediatePropagation();
+    RadarUI.events.stop(ev);
     if (ev.key === 'Escape') return close();
     if (ev.key === 'Enter') {
       if (index < 0 && (selected(el) || !el.value.trim())) return close();
@@ -356,8 +356,8 @@
     el.setAttribute('aria-activedescendant',item.id);
     item.scrollIntoView({block:'nearest'});
   });
-  window.addEventListener('resize', close);
-  document.addEventListener('scroll', ev => {
+  RadarUI.events.onWindow('resize', close);
+  RadarUI.events.on('scroll', ev => {
     if (menu && !menu.contains(ev.target) && ev.target !== active) close();
   }, true);
   RadarUI.StockInput = {field, attrs, find, close, focus, prefix,

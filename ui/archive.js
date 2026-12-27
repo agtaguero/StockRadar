@@ -189,7 +189,7 @@
     RadarUI.loadArchive({ ...params, ...changes });
   }
 
-  document.addEventListener('click', event => {
+  RadarUI.events.onPage('archive', 'click', event => {
     const target = event.target;
     if (target.id === 'archiveEvidence') {
       const box = target.getBoundingClientRect();
@@ -211,12 +211,12 @@
     }
   });
 
-  document.addEventListener('change', event => {
+  RadarUI.events.onPage('archive', 'change', event => {
     const el = event.target;
     if (el.matches('select[data-archive-filter]')) return apply();
     if (el.matches('[data-archive-page]')) apply({ page: Math.trunc(el.valueAsNumber || 1) });
   });
-  document.addEventListener('keydown', event => {
+  RadarUI.events.onPage('archive', 'keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;
     const el = event.target;
     if (el.matches('[data-archive-filter=code]')) apply();

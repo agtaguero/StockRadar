@@ -168,7 +168,7 @@
     RadarUI.loadJournal({ ...params, ...changes });
   }
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('multiArchive', 'click', e => {
     const el = e.target.closest('[data-j15-action],[data-j15-evidence],[data-j15-code]');
     if (!el) return;
     const { j15Action, j15Evidence, j15Code } = el.dataset;
@@ -184,7 +184,7 @@
     }
   });
 
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('multiArchive', 'change', e => {
     const el = e.target;
     if (el.matches('select[data-j15-filter]')) apply();
     if (el.matches('[data-j15-page]')) {
@@ -192,7 +192,7 @@
       apply({ page });
     }
   });
-  document.addEventListener('keydown', e => {
+  RadarUI.events.onPage('multiArchive', 'keydown', e => {
     if (e.key !== 'Enter' || e.isComposing) return;
     if (e.target.matches('[data-j15-filter=code]')) apply();
     if (e.target.matches('[data-j15-page]')) e.target.blur();

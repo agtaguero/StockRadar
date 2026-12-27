@@ -188,7 +188,7 @@
     const root=desk.root();
     for(const btn of root.querySelectorAll('.s54-save [data-do=tab54],[data-do=export54]'))btn.disabled=!selected(s);
   }
-  for(const kind of ['input','change'])document.addEventListener(kind,ev=>{
+  for(const kind of ['input','change'])RadarUI.events.onPage('strategy54', kind,ev=>{
     if(ev.target.closest('#strategy54View [name]'))update(desk.state(),ev.target);
   });
   function add(s,k){

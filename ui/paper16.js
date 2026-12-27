@@ -491,7 +491,7 @@
     }
   }
 
-  document.addEventListener('submit', e => {
+  RadarUI.events.onPage('paper16', 'submit', e => {
     const form = e.target;
     if (!['paper16Order', 'paper16Open'].includes(form.id)) return;
     e.preventDefault();
@@ -512,7 +512,7 @@
     });
   });
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('paper16', 'click', e => {
     const el = e.target.closest('#paper16View button');
     if (!el) return;
     const ds = el.dataset;
@@ -548,12 +548,12 @@
     }
   });
 
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('paper16', 'change', e => {
     if (e.target.matches('[data-paper-account]')) request('paper16', { account: Number(e.target.value) });
   });
 
   const lookup = '#paper16Order [name=code]';
-  document.addEventListener('input', e => {
+  RadarUI.events.onPage('paper16', 'input', e => {
     const el = e.target;
     if(el.closest('#paper16Open .pm-costs')){
       RadarUI.Forms62.describe('paper16',RadarUI.Forms62.fees(Object.fromEntries(new FormData(el.form))));
@@ -569,16 +569,16 @@
     } else draft[el.name] = el.value;
     refreshTicket();
   });
-  document.addEventListener('focusin', e => {
+  RadarUI.events.onPage('paper16', 'focusin', e => {
     if (e.target.matches(lookup)) choices(e.target);
   });
-  document.addEventListener('focusout', e => {
+  RadarUI.events.onPage('paper16', 'focusout', e => {
     if (e.target.matches(lookup) && $('paper16Choices')) choices(e.target, false);
   });
-  document.addEventListener('mousedown', e => {
+  RadarUI.events.onPage('paper16', 'mousedown', e => {
     if (e.target.closest('[data-paper-symbol]')) e.preventDefault();
   });
-  document.addEventListener('keydown', e => {
+  RadarUI.events.onPage('paper16', 'keydown', e => {
     const input = e.target;
     if (!input.matches(lookup) || e.isComposing) return;
     const box = $('paper16Choices');
@@ -598,14 +598,14 @@
     input.setAttribute('aria-activedescendant', items[next].id);
   });
 
-  document.addEventListener('pointermove', e => {
+  RadarUI.events.onPage('paper16', 'pointermove', e => {
     const el = e.target;
     if (!el.matches('[data-paper-curve]')) return;
     const r = el.getBoundingClientRect();
     const pos = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     inspectPoint(el, Math.round(pos * (curve.length - 1)));
   });
-  document.addEventListener('pointerout', e => {
+  RadarUI.events.onPage('paper16', 'pointerout', e => {
     if (e.target.matches('[data-paper-curve]')) inspectPoint(e.target, curve.length - 1);
   });
 })();

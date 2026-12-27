@@ -340,7 +340,7 @@
     if(!state.data)openPage();
   };
 
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('rules21', 'input',e=>{
     const el=e.target;
     if(!el.closest('#rules21View')||state.pending)return;
     if(el.id==='q21Codes'){state.codes=el.value;changed(false);return;}
@@ -349,7 +349,7 @@
     state.rule.conditions[Number(row.dataset.line)][el.name]=el.value===''?'':el.valueAsNumber;
     changed();
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('rules21', 'change',e=>{
     const el=e.target,s=state;
     if(!el.closest('#rules21View')||s.pending)return;
     if(el.id==='q21Picker'){
@@ -365,12 +365,12 @@
     c[el.name]=el.value;
     if(el.name==='metric'){c.days=metric(c.metric).days;c.value=0;draw();}
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('rules21', 'submit',e=>{
     if(!e.target.closest('#rules21View #q21Dialog'))return;
     e.preventDefault();
     if(!state.pending)persist(e.target.dataset.mode,e.target);
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('rules21', 'click',e=>{
     const b=e.target.closest('#rules21View [data-r21]'),s=state;
     if(!b||s.pending||b.disabled)return;
     const {r21:k,val:v}=b.dataset;

@@ -329,7 +329,7 @@
       }else draft[key]=value==='true';
       render();
     }
-    document.addEventListener('click',e=>{
+    RadarUI.events.onPage(['lab16','compare16'], 'click',e=>{
       const el=e.target.closest('[data-l16-set],[data-l16-strategy],[data-l16-group],[data-l16-sort]');
       if(!el)return;
       const {l16Set,l16Strategy,l16Group,l16Sort,value}=el.dataset;
@@ -345,8 +345,8 @@
       draft.strategies=data.allStrategies.filter(s=>list.includes(s)?!remove:draft.strategies.includes(s));
       render();
     });
-    document.addEventListener('input',e=>{if(e.target.closest('#lab16Form'))read();});
-    document.addEventListener('change',e=>{
+    RadarUI.events.onPage(['lab16','compare16'], 'input',e=>{if(e.target.closest('#lab16Form'))read();});
+    RadarUI.events.onPage(['lab16','compare16'], 'change',e=>{
       if(e.target.matches('#lab16Form select[name=pool]')){read();render();}
       if(e.target.matches('[data-l16-run]')){
         const id=Number(e.target.dataset.l16Run);
@@ -355,7 +355,7 @@
         render();
       }
     });
-    document.addEventListener('submit',async e=>{
+    RadarUI.events.onPage(['lab16','compare16'], 'submit',async e=>{
       if(e.target.id!=='lab16Form')return;
       e.preventDefault();
       if(e.submitter&&e.submitter.id!=='run16')return;

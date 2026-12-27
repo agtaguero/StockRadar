@@ -177,7 +177,7 @@
     if(!d.error)s.search=d;
     if(s.tab==='search')draw();
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('events29', 'input',e=>{
     const t=e.target,s=state;
     if(t.id==='ev29-query'){s.query=t.value;return;}
     if(!t.closest('#events29View')||!t.dataset.field)return;
@@ -193,7 +193,7 @@
     }
     document.getElementById('ev29-count').textContent=m.body.length+' / 30000';
   });
-  document.addEventListener('submit',async e=>{
+  RadarUI.events.onPage('events29', 'submit',async e=>{
     if(e.target.id!=='ev29-search')return;
     e.preventDefault();
     const s=state;
@@ -202,7 +202,7 @@
     try{await ui().call('eventSearch29',{code:s.query.trim()});}
     catch(e){if(s===state){s.busy=false;s.searchError=e.message;draw();}}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('events29', 'click',async e=>{
     const btn=e.target.closest('#events29View [data-ev29]');if(!btn)return;
     const s=state,{ev29:key,val:v}=btn.dataset,confirm=s.confirm,r=s.result;
     s.error='';s.confirm=null;

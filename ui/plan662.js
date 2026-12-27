@@ -112,7 +112,7 @@
       s.networkError=error.message;
     }
   }
-  document.addEventListener('click',e=>{
+  RadarUI.events.on('click',e=>{
     if(e.target.closest('[data-plan-usage]')){
       e.preventDefault();
       call({action:'usage'}).catch(err=>ui().toast(err.message));

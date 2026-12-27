@@ -202,11 +202,11 @@
     </div>`;
   };
 
-  document.addEventListener('toggle', e => {
+  RadarUI.events.onPage('mood', 'toggle', e => {
     if (e.target.matches?.('.mood-method') && e.target.isConnected) methodOpen = e.target.open;
   }, true);
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('mood', 'click', e => {
     const target = e.target.closest('[data-mood],[data-mood-page],[data-mood-sort]');
     const root = target?.closest('.mood-view');
     if (!root || !current) return;

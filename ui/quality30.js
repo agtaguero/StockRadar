@@ -307,7 +307,7 @@
       if(root())load(s);
     }
   };
-  document.addEventListener('click',event=>{
+  RadarUI.events.onPage('quality30', 'click',event=>{
     const el=event.target.closest('#quality30View [data-q30]');
     if(!el||el.disabled)return;
     const {q30:key,val:v}=el.dataset,s=state;
@@ -343,12 +343,12 @@
       case 'go':return ui().navigate(v,{code:s.code});
     }
   });
-  document.addEventListener('input',event=>{
+  RadarUI.events.onPage('quality30', 'input',event=>{
     if(event.target.id!=='q30Search')return;
     Object.assign(state[state.view],{query:event.target.value,page:1,focus:''});
     drawRows();
   });
-  document.addEventListener('change',event=>{
+  RadarUI.events.onPage('quality30', 'change',event=>{
     const {id,value}=event.target,s=state;
     if(id==='q30Run'){
       s.id=Number(value);s.log=filters();

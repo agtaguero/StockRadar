@@ -1005,11 +1005,11 @@
   });
   RadarUI.Trace50.connect(cloud.state);
   RadarUI.PickLesson50.connect(cloud.state);
-  document.addEventListener('invalid',ev=>{
+  RadarUI.events.onPage('cloud50', 'invalid',ev=>{
     const section=ev.target.closest('#cloud50View details');
     if(section)section.open=true;
   },true);
-  document.addEventListener('input',ev=>{
+  RadarUI.events.onPage('cloud50', 'input',ev=>{
     const el=ev.target,s=cloud.state();
     if(!el.closest('#cloud50View'))return;
     const box=el.closest('.c50-cost');

@@ -22,14 +22,14 @@
       if(el.dataset.fold62)openKeys.add(el.dataset.fold62);
     }
   }
-  document.addEventListener('toggle',e=>{
+  RadarUI.events.on('toggle',e=>{
     const el=e.target;
     if(!el.isConnected||!el.dataset?.fold62)return;
     if(el.open)openKeys.add(el.dataset.fold62);
     else openKeys.delete(el.dataset.fold62);
   },true);
   // Native validation must be able to show the offending field even in a collapsed section.
-  document.addEventListener('invalid',e=>{
+  RadarUI.events.on('invalid',e=>{
     if(e.target.closest('main details,dialog .fold62'))reveal(e.target);
   },true);
   RadarUI.Forms62={fold,step,heading,exits,fees,describe,reveal,reset:()=>openKeys.clear()};

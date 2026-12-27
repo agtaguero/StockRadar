@@ -221,14 +221,14 @@
       load(s,msg.studyId22?{id:msg.studyId22}:{}).catch(e=>problem(s,e));
     }
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('study22', 'input',e=>{
     const s=state,t=e.target;
     if(t.id==='s22-query'){
       s.page=0;s.query=t.value;
       document.getElementById('s22-rows').innerHTML=entries(s);
     }else if(t.closest('#study22Form')&&['start','end','codes'].includes(t.name))s.draft[t.name]=t.value;
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('study22', 'change',e=>{
     const t=e.target,s=state;
     if(t.id==='s22-order'){
       s.page=0;s.order=t.value;document.getElementById('s22-rows').innerHTML=entries(s);
@@ -239,7 +239,7 @@
       if(['pool','rule'].includes(t.name))draw();
     }
   });
-  document.addEventListener('submit',async e=>{
+  RadarUI.events.onPage('study22', 'submit',async e=>{
     if(e.target.id!=='study22Form')return;
     e.preventDefault();
     const s=state;
@@ -249,7 +249,7 @@
     catch(err){s.busy=false;problem(s,err);}
     finally{s.starting=false;}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('study22', 'click',async e=>{
     const b=e.target.closest('#study22View [data-s22]');if(!b)return;
     const s=state,{s22:k,val:v}=b.dataset;
     s.error='';

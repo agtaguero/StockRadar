@@ -215,7 +215,7 @@
       if(note){note.hidden=false;note.textContent='本地行情有更新，当前为上次试算快照。';}
     }
   };
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('stress24', 'submit',e=>{
     if(e.target.id!=='s24Form')return;
     e.preventDefault();
     if(state.busy)return;
@@ -227,7 +227,7 @@
     }
     run();
   });
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('stress24', 'input',e=>{
     if(!e.target.closest('#s24Form')||state.busy)return;
     readValues();
     state.dirty=true;
@@ -235,7 +235,7 @@
     byId('s24Status').hidden=false;
     byId('s24Status').textContent='参数已变更，请重新试算。';
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('stress24', 'change',e=>{
     if(e.target.id==='s24Account')return reset(Number(e.target.value));
     if(e.target.matches('#s24Form [data-target]')) {
       readValues();
@@ -243,7 +243,7 @@
       draw();
     }
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('stress24', 'click',e=>{
     const b=e.target.closest('#stress24View [data-s24]');
     if(!b||state.busy)return;
     const s=state,{s24:op,value:v}=b.dataset;

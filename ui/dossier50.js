@@ -408,10 +408,10 @@
       s.tick=setTimeout(tick,90);
     }
   });
-  document.addEventListener('visibilitychange',()=>{
+  RadarUI.events.onPage('profile50', 'visibilitychange',()=>{
     if(!document.hidden&&profile.root())setTimeout(()=>refreshLine(profile.state()),100);
   });
-  document.addEventListener('input',ev=>{
+  RadarUI.events.onPage('profile50', 'input',ev=>{
     if(ev.target.matches('#profile50View [name=term]'))profile.state().draft=ev.target.value;
   });
 })();

@@ -64,7 +64,7 @@
       note('数据摘要 SHA-256　'+r.digest)+limitations());
     return head+tabs('section',detail,s.reportTab)+body;
   }
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('lab39', 'change',ev=>{
     if(ev.target.matches('#lab39View select[name=rule]'))document.getElementById('rule39').innerHTML=note(view.state().data.rules[ev.target.value][1]);
   });
   const view=register('lab39',{

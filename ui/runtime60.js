@@ -268,7 +268,7 @@
       if(msg.jobs&&(s.tab==='tasks'||s.preview))schedule(s,550);
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('runtime60', 'change',ev=>{
     const el=ev.target;
     if(!el.closest('#runtime60View [data-submit=export60]'))return;
     const s=page.state();

@@ -183,12 +183,12 @@
     s.version++;
     s.timer=setTimeout(()=>load(s,true),120);
   }
-  document.addEventListener('input',e=>{if(e.target.id==='a25-query'&&!e.isComposing)search(e.target);});
-  document.addEventListener('compositionend',e=>{if(e.target.id==='a25-query')search(e.target);});
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('assets25', 'input',e=>{if(e.target.id==='a25-query'&&!e.isComposing)search(e.target);});
+  RadarUI.events.onPage('assets25', 'compositionend',e=>{if(e.target.id==='a25-query')search(e.target);});
+  RadarUI.events.onPage('assets25', 'submit',e=>{
     if(e.target.id==='a25-search'){e.preventDefault();clearTimeout(state.timer);load(state,true);}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('assets25', 'click',async e=>{
     const btn=e.target.closest('#assets25View [data-as25]');if(!btn)return;
     const s=state,{as25:key,val:v}=btn.dataset;
     clearTimeout(s.timer);s.error=s.note='';

@@ -177,7 +177,7 @@
     }
     return i;
   }
-  document.addEventListener('pointermove',ev=>{
+  RadarUI.events.onPage('cloud50', 'pointermove',ev=>{
     const el=ev.target.closest?.('[data-path50]'),t=current();
     if(!el||!t||ev.pointerType==='touch')return;
     t.preview=ev.clientX;
@@ -187,12 +187,12 @@
       if(t.preview!=null&&el.isConnected)paint(t,point(t,el,t.preview,false));
     });
   },{passive:true});
-  document.addEventListener('pointerout',ev=>{
+  RadarUI.events.onPage('cloud50', 'pointerout',ev=>{
     const el=ev.target.closest?.('[data-path50]'),t=current();
     if(!el||!t||ev.relatedTarget instanceof Node&&el.contains(ev.relatedTarget))return;
     t.preview=null;paint(t,t.index);
   });
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.onPage('cloud50', 'keydown',ev=>{
     const el=ev.target.closest?.('[data-path50]'),t=current();
     if(!el||!t)return;
     const i=t.index,last=t.series.length-1;
@@ -201,7 +201,7 @@
     ev.preventDefault();t.preview=null;
     paint(t,Math.max(0,Math.min(last,next)),true);
   });
-  document.addEventListener('click',ev=>{
+  RadarUI.events.onPage('cloud50', 'click',ev=>{
     const root=ev.target.closest?.('[data-curve50]'),t=current();
     if(!root||!t)return;
     const el=ev.target.closest?.('[data-path50]'),button=ev.target.closest?.('[data-curve-act]');

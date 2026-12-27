@@ -54,7 +54,7 @@
     const reset=()=>{s={pages:{},error:'',seq:0,busy:false,params:{},...spec.initial?.()};};
     reset();
     const markup=()=>s.data?spec.view(s):empty(s.error?'请检查输入后重试':'正在读取本地资料…');
-    const page=()=>`<div id="${key}View" class="studio stack"><div class="sr-alert" role="alert"></div><div class="sr-body stack">${markup()}</div></div>`;
+    const page=()=>`<div id="${key}View" class="studio stack" data-studio="${key}"><div class="sr-alert" role="alert"></div><div class="sr-body stack">${markup()}</div></div>`;
     function update(){
       const el=root();if(!el)return;
       el.toggleAttribute('aria-busy',s.busy);
@@ -99,16 +99,8 @@
       }
       await work(owner=>spec.action(owner,act,v,el));
     };
-    document.addEventListener('click',ev=>{
-      const b=ev.target.closest('#'+key+'View [data-do]');
-      if(b&&!b.disabled)handle(b.dataset.do,b.dataset.value,b);
-    });
-    document.addEventListener('submit',ev=>{
-      if(!ev.target.closest('#'+key+'View')||!ev.target.dataset.submit)return;
-      ev.preventDefault();handle(ev.target.dataset.submit,values(ev.target),ev.target);
-    });
     return {
-      title:spec.title, inner:spec.inner,
+      title:spec.title, inner:spec.inner, host:spec.host || key, handle,
       page, enter, reset, draw, work, root, state:()=>s,
       // An incoming page can invalidate its previous selection before the first render.
       willEnter:spec.willEnter && (params=>spec.willEnter(s,params)),
@@ -116,6 +108,27 @@
       receive:spec.receive && (msg=>spec.receive(s,msg,draw,work,root))
     };
   }
+  // A single pair of delegates also handles nested pages such as today's tasks.
+  function controller(element) {
+    const root = element?.closest('[data-studio]');
+    if (!root) return;
+    const entry = RadarUI.Studio.pages[root.dataset.studio];
+    if (entry?.host === api().here() && entry.root() === root) return entry;
+  }
+  RadarUI.events.on('click', event => {
+    const button = event.target.closest('[data-do]');
+    if (!button || button.disabled) return;
+    controller(button)?.handle(button.dataset.do, button.dataset.value, button);
+  });
+  RadarUI.events.on('submit', event => {
+    const form = event.target;
+    if (!form.dataset.submit) return;
+    const entry = controller(form);
+    if (!entry) return;
+    event.preventDefault();
+    entry.handle(form.dataset.submit, values(form), form);
+  });
+
   Object.assign(RadarUI.Studio, {
     api,e,n,pct,status,money,delta,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,
     submit,form,stats,table,pageTable,chart,values,manage

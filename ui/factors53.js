@@ -95,7 +95,7 @@
       });
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('factor53', 'change',ev=>{
     if(!ev.target.closest('#factor53View [data-submit=scan53]'))return;
     const s=page.state();capture(s);
     const f=s.edit,c=s.data.catalog;

@@ -125,7 +125,7 @@
     el.setAttribute('aria-valuenow',idx+1);
     el.setAttribute('aria-valuetext',row.label+'，收盘 '+n(row.close)+' 元，成交 '+amount(row.volume));
   }
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.onPage('profile50', 'keydown',ev=>{
     const el=ev.target.closest('.w50-field[role=slider]');
     if(!el||!last||ev.ctrlKey||ev.altKey||ev.metaKey||ev.isComposing)return;
     const i=Number(el.getAttribute('aria-valuenow'))-1;
@@ -133,7 +133,7 @@
     if(!Object.hasOwn(to,ev.key))return;
     ev.preventDefault();ev.stopPropagation();move(el,to[ev.key],true);
   });
-  document.addEventListener('pointermove',ev=>{
+  RadarUI.events.onPage('profile50', 'pointermove',ev=>{
     const el=ev.target.closest('.w50-field[role=slider]');
     if(!el||!last)return;
     const box=el.getBoundingClientRect();
@@ -150,7 +150,7 @@
     const el=ev.target;
     if(last&&el.matches?.('.w50-field[role=slider]')&&document.activeElement!==el)move(el,last.points.length-1,false);
   }
-  document.addEventListener('pointerleave',reset,true);
-  document.addEventListener('focusout',reset,true);
+  RadarUI.events.onPage('profile50', 'pointerleave',reset,true);
+  RadarUI.events.onPage('profile50', 'focusout',reset,true);
   RadarUI.Timeline50={graph,intraday};
 })();

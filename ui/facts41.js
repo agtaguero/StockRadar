@@ -91,7 +91,7 @@
       document.getElementById('main').scrollTop=0;
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('facts41', 'change',ev=>{
     if(!ev.target.matches('#facts41View select[name=kind]'))return;
     const t=editor;
     t.state().draft={...values(ev.target.form),value:''};t.draw();

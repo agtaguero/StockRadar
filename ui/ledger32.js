@@ -247,24 +247,24 @@
     const sameDay=s.data?.day===day;
     return {code,day:sameDay?s[s.tab].day:day,version:sameDay&&s.tab==='pool'?s.pool.version:undefined,page:1};
   }
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('ledger32', 'input',e=>{
     if(!['l32Code','l32Day'].includes(e.target.id)||s.busy)return;
     s.dirty=true;
     $('l32Results').innerHTML='<div class="panel empty">条件已修改，请点击查询。</div>';
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('ledger32', 'submit',e=>{
     if(e.target.id!=='l32Form')return;
     e.preventDefault();
     if(!s.busy)load(fields());
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('ledger32', 'change',e=>{
     if(s.busy)return;
     const v=e.target.value;
     if(e.target.id==='l32Pool')return load({...fields(),pool:v,filter:'all',version:undefined});
     if(e.target.id==='l32Dates'&&v)return load({day:v,version:undefined,page:1});
     if(e.target.id==='l32Version')return load({day:s.data.day,version:Number(v),page:1});
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('ledger32', 'click',e=>{
     const button=e.target.closest('#ledger32View [data-l32]');
     if(!button||button.disabled||s.busy)return;
     const {l32:key,val:v}=button.dataset,d=s.data,pool=s.pool.pool;

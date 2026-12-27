@@ -216,10 +216,10 @@
       draw(true);
     }
   };
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('cycle27', 'change',e=>{
     if(e.target.id==='c27-date'&&e.target.value)load({date:e.target.value,example:state.data.example});
   });
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('cycle27', 'input',e=>{
     if(e.target.id!=='c27-search')return;
     state.query=e.target.value;state.page=0;
     $('c27-rows').innerHTML=poolRows(state.data);
@@ -227,12 +227,12 @@
   const inspect=e=>{
     if(e.target.classList?.contains('c27-hit'))$('c27-point').innerHTML=pointText(state.data.history[Number(e.target.dataset.point)]);
   };
-  document.addEventListener('mouseover',inspect);
-  document.addEventListener('focusin',inspect);
-  document.addEventListener('mouseout',e=>{
+  RadarUI.events.onPage('cycle27', 'mouseover',inspect);
+  RadarUI.events.onPage('cycle27', 'focusin',inspect);
+  RadarUI.events.onPage('cycle27', 'mouseout',e=>{
     if(e.target.classList?.contains('c27-hit')&&$('c27-point'))$('c27-point').innerHTML=pointText(state.data.today);
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('cycle27', 'click',e=>{
     const b=e.target.closest('#cycle27View [data-c27]');
     if(!b||state.busy)return;
     const {c27:k,val:v}=b.dataset,s=state;

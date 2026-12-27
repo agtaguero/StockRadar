@@ -88,6 +88,6 @@
     later(0);
   }
   const update=s=>{if(s===owner&&active(s))later(75);};
-  document.addEventListener('visibilitychange',()=>{if(owner&&!document.hidden)update(owner);});
+  RadarUI.events.onPage('ideas50', 'visibilitychange',()=>{if(owner&&!document.hidden)update(owner);});
   RadarUI.IdeaTape50={select,update,detach,content:s=>`<div id="ideaTape50">${markup(s)}</div>`};
 })();

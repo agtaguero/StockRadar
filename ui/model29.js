@@ -155,7 +155,7 @@
     Object.assign(state,{busy:false,note:r.note||'',error:r.error||''});draw();
   };
 
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('model29', 'input',e=>{
     const el=e.target,s=state;
     if(!el.closest('#m29-root')||!s.form)return;
     if(el===$('account')){s.account=el.value;return;}
@@ -177,7 +177,7 @@
     else if(el!==$('key'))return;
     dirty(s);
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('model29', 'click',async e=>{
     const suggested=e.target.closest('#m29-root [data-suggest29]');
     if(suggested&&state?.form?.provider==='openai'&&!state.busy&&!state.saving){
       const el=$('model');

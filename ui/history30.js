@@ -139,7 +139,7 @@
     if(msg.state&&!s.data&&!s.pending&&!s.error)return openPage();
     if(!s.dirty&&(msg.refreshDone30||msg.financeDone28||msg.fundsNote28))load();
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('history30', 'input',e=>{
     if(!['h30Day','h30Code'].includes(e.target.id)||s.pending)return;
     s.dirty=true;s.error='';
     s.codes[family(s.kind)]=$('h30Code').value.trim().toUpperCase();
@@ -148,14 +148,14 @@
     const out=$('h30Results');
     if(out)out.innerHTML='<div class="panel empty">条件已修改，点击查询查看对应档案。</div>';
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('history30', 'submit',e=>{
     if(e.target.id!=='h30Form'||s.pending)return;
     e.preventDefault();
     s.codes[family(s.kind)]=$('h30Code').value.trim().toUpperCase();
     s.day=$('h30Day').value;
     load();
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('history30', 'click',e=>{
     const target=e.target.closest('#history30View [data-h30]');
     if(!target||target.disabled||s.pending)return;
     const {h30:k,value:v}=target.dataset,d=s.data;

@@ -169,13 +169,13 @@
       frame.innerHTML=matrix(p);
       frame.firstElementChild.scrollTop=y;
     }
-    document.addEventListener('input',ev=>{
+    RadarUI.events.onPage('cloud50', 'input',ev=>{
       const el=ev.target;
       if(el.id!=='memoPick50')return;
       const p=active(el);
       if(p)p.memo=el.value;
     });
-    document.addEventListener('click',ev=>{
+    RadarUI.events.onPage('cloud50', 'click',ev=>{
       const el=ev.target.closest('[data-pick-tab],[data-pick-sort]');
       if(!el)return;
       const p=active(el);
@@ -196,7 +196,7 @@
         grid().querySelector(`[data-pick-sort="${k}"]`).focus({preventScroll:true});
       }
     });
-    document.addEventListener('change',ev=>{
+    RadarUI.events.onPage('cloud50', 'change',ev=>{
       const el=ev.target;
       if(el.id!=='onlyPick50'&&!el.hasAttribute('data-pick-index'))return;
       const p=active(el);

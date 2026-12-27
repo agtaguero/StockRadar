@@ -281,31 +281,31 @@
     if(day.startsWith(s.query.month))return select(day,true);
     s.date=day;query({month:day.slice(0,7)});
   }
-  document.addEventListener('pointermove',e=>{
+  RadarUI.events.onPage('calendar31', 'pointermove',e=>{
     const spark=e.target.closest('#c31Chart .c31-spark');
     if(!spark)return;
     const box=spark.getBoundingClientRect();
     cursor(Math.round((e.clientX-box.left)*(s.data.trend.length-1)/box.width));
   });
-  document.addEventListener('keydown',e=>{
+  RadarUI.events.onPage('calendar31', 'keydown',e=>{
     if(e.target.id!=='c31Chart')return;
     const moves={ArrowLeft:s.cursor-1,ArrowRight:s.cursor+1,Home:0,End:s.data.trend.length-1};
     if(Object.hasOwn(moves,e.key)){e.preventDefault();cursor(moves[e.key]);}
     if(e.key==='Enter'){e.preventDefault();locate();}
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('calendar31', 'submit',e=>{
     if(e.target.id!=='c31Form')return;
     e.preventDefault();
     return query($('c31Code')?{code:$('c31Code').value.trim()}:{});
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('calendar31', 'change',e=>{
     if(e.target.id==='c31Month')return query({month:e.target.value});
     if(e.target.id==='c31Year'){
       const month=e.target.value+s.query.month.slice(4);
       return query({month:month>s.meta.lastMonth?s.meta.lastMonth:month});
     }
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('calendar31', 'click',e=>{
     if(e.target.closest('#c31Chart .c31-spark'))return locate();
     const button=e.target.closest('#calendar31View [data-c31]');
     if(!button||button.disabled)return;

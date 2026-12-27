@@ -577,7 +577,7 @@
     if(metric==='streak')return {metric,op:'>=',value:2};
     return {metric,op:'>',value:0};
   }
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('joint30', 'input',e=>{
     const t=e.target,s=state;
     if(!t.closest('#joint30Form')||s.running||s.loading||t.tagName==='SELECT')return;
     invalidate(s);
@@ -587,7 +587,7 @@
     else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;RadarUI.Forms62.describe('exit30',RadarUI.Forms62.exits(x.strategy));}
     else x[k]=v;
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('joint30', 'change',e=>{
     const t=e.target,s=state;
     if(s.running||s.loading||t.tagName!=='SELECT')return;
     if(t.id==='j30Code')return query(s,{code:t.value});
@@ -606,18 +606,18 @@
     }
     draw(s);
   });
-  document.addEventListener('toggle',e=>{
+  RadarUI.events.onPage('joint30', 'toggle',e=>{
     if(e.target.id==='j30Fees'&&e.target.isConnected)state.feesOpen=e.target.open;
   },true);
-  document.addEventListener('invalid',e=>{
+  RadarUI.events.onPage('joint30', 'invalid',e=>{
     if(e.target.closest('#j30Fees'))$('j30Fees').open=true;
   },true);
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('joint30', 'submit',e=>{
     if(e.target.id!=='joint30Form')return;
     e.preventDefault();
     if(!state.running&&!state.loading)run(state);
   });
-  document.addEventListener('pointermove',e=>{
+  RadarUI.events.onPage('joint30', 'pointermove',e=>{
     const strip=e.target.closest('#j31Strip');
     if(strip){
       const r=strip.getBoundingClientRect();
@@ -628,7 +628,7 @@
     const rect=svg.getBoundingClientRect();
     cursor((e.clientX-rect.left)/rect.width*(state.report.run.curve.length-1));
   });
-  document.addEventListener('keydown',e=>{
+  RadarUI.events.onPage('joint30', 'keydown',e=>{
     if(e.target.id==='j31Strip'){
       const n=Number(e.target.getAttribute('aria-valuenow'));
       const keys={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:state.preview.daily.length-1};
@@ -640,7 +640,7 @@
     const key={ArrowRight:n+1,ArrowLeft:n-1,Home:0,End:state.report.run.curve.length-1};
     if(Object.hasOwn(key,e.key)){e.preventDefault();cursor(key[e.key]);}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('joint30', 'click',async e=>{
     const b=e.target.closest('#joint30View [data-j30]'),s=state;
     if(!b||b.disabled||s.loading)return;
     const {j30:k,val:v}=b.dataset;

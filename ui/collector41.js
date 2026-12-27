@@ -48,7 +48,7 @@
       if(root()&&msg.collectorTick41&&!s.busy&&s.data)work(owner=>refresh(owner,s.data.day));
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('collector41', 'change',ev=>{
     if(ev.target.matches('#collector41View select[name=target]'))editor.work(async s=>{s.pages.rows=0;await refresh(s,ev.target.value);});
   });
 })();

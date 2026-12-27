@@ -158,7 +158,7 @@
     try{await ui().call(op,args);if(mem===s)await load();}
     catch(err){if(mem===s)ui().toast(err.message);}
   }
-  document.addEventListener('click',ev=>{
+  RadarUI.events.onPage('data25', 'click',ev=>{
     const el=ev.target.closest('#data25View [data-d25]');if(!el)return;
     const {d25:k,v}=el.dataset,q=s.query;
     if(k==='view'){s.view=v;s.day='';}
@@ -175,7 +175,7 @@
     }
     load();
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('data25', 'change',ev=>{
     if(!ev.target.closest('#data25View'))return;
     const {id,value}=ev.target,q=s.query;
     if(id==='d25Pool'){q.pool=value;q.page=1;if(value==='custom')q.codes=q.codes||q.code||'600519';}
@@ -185,10 +185,10 @@
     else return;
     load();
   });
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.onPage('data25', 'keydown',ev=>{
     if(ev.target.id==='d25Codes'&&ev.key==='Enter')root().querySelector('[data-d25=apply]').click();
   });
-  document.addEventListener('submit',ev=>{
+  RadarUI.events.onPage('data25', 'submit',ev=>{
     const id=ev.target.id;
     if(!['d25Auto','d25Event'].includes(id))return;
     ev.preventDefault();

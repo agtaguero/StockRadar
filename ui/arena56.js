@@ -151,7 +151,7 @@
       }
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('arena56', 'change',ev=>{
     const t=ev.target;
     if(t.closest('#arena56View [data-submit=prepare56]')){
       const f=values(t.form);

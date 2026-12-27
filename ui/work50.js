@@ -129,13 +129,13 @@
   const unfollow=()=>api().call('watchQuotes50',{codes:[]}).catch(()=>{});
   const leave=()=>{
     clearInterval(heartbeat);
-    if(observe)document.removeEventListener('visibilitychange',observe);
+    observe?.();
     if(heartbeat&&api().live())unfollow();
     heartbeat=0;observe=null;reading=null;clearTimeout(settled);
   };
   function follow(codes,detail=false,page=detail?'profile50':'market50',timeline=false,funds=false,column=''){
     clearInterval(heartbeat);
-    if(observe)document.removeEventListener('visibilitychange',observe);
+    observe?.();
     heartbeat=0;observe=null;reading=null;clearTimeout(settled);
     if(!api().live()||api().here()!==page)return;
     if(column&&detail)reading={code:codes[0],column};
@@ -145,8 +145,7 @@
       return api().call('watchQuotes50',{codes,detail,timeline,funds,column,personal,ranking:page==='market50'}).catch(()=>{});
     };
     const enter=()=>{const task=refresh();scheduleColumn();return task;};
-    observe=()=>{if(document.hidden)unfollow();else enter();};
-    document.addEventListener('visibilitychange',observe);
+    observe=RadarUI.events.on('visibilitychange',()=>{if(document.hidden)unfollow();else enter();});
     heartbeat=setInterval(refresh,35000);
     return enter();
   }
@@ -283,15 +282,15 @@
       row.scrollIntoView({block:'nearest',inline:'nearest'});
     }
   }
-  document.addEventListener('focusin',ev=>{
+  RadarUI.events.onPage('market50', 'focusin',ev=>{
     const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
     if(row&&!market.state().active65)chooseRow(row,false);
   });
-  document.addEventListener('click',ev=>{
+  RadarUI.events.onPage('market50', 'click',ev=>{
     const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
     if(row)chooseRow(row,!ev.target.closest('input,[role=link]'));
   },true);
-  document.addEventListener('keydown',ev=>{
+  RadarUI.events.onPage('market50', 'keydown',ev=>{
     const row=ev.target.closest?.('#marketRows50 tr[data-market65]');
     if(!row||ev.isComposing||ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey)return;
     if(ev.key===' '&&ev.target.matches('input'))return;
@@ -472,7 +471,7 @@
       root.querySelector(`[data-quote-sort="${key}"]`)?.focus({preventScroll:true});
     }
   }
-  document.addEventListener('click',ev=>{
+  RadarUI.events.onPage('market50', 'click',ev=>{
     if(!market.root())return;
     const b=ev.target.closest('#market50View :is([data-market-order],[data-market-fields],[data-quote-sort])');
     if(!b)return;
@@ -485,10 +484,10 @@
     clearTimeout(s.debounce);
     s.debounce=setTimeout(()=>paintMarket(s),95);
   }
-  for(const event of ['input','compositionend'])document.addEventListener(event,ev=>{
+  for(const event of ['input','compositionend'])RadarUI.events.onPage('market50', event,ev=>{
     if(!ev.isComposing&&ev.target.matches('#market50View [name=search50]'))search(ev.target);
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('market50', 'change',ev=>{
     if(!market.root())return;
     const s=market.state(),t=ev.target;
     if(t.matches('#market50View [name=range50]')){s.scope=t.value;s.at=1;paintMarket(s);}

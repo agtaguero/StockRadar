@@ -490,7 +490,7 @@
     }
     if(root()&&msg.state&&!state.home&&!state.game&&!state.busy)request('replayHome');
   };
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('replay23', 'input',e=>{
     if(!root()?.contains(e.target))return;
     const el=e.target;
     if(el.form?.id==='rpSetup'){
@@ -542,11 +542,11 @@
       s.preparing=null;s.error=err.message;render();
     }
   }
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('replay23', 'submit',e=>{
     if(e.target.id!=='rpSetup'||!root())return;
     e.preventDefault();begin(false);
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('replay23', 'click',e=>{
     const button=e.target.closest('[data-rp23]');
     if(!button||!root()?.contains(button)||state.busy)return;
     const {rp23:key,val}=button.dataset, g=state.game;

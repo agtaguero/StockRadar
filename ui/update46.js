@@ -167,11 +167,11 @@
     }
   }
 
-  document.addEventListener('click', ev => {
+  RadarUI.events.on('click', ev => {
     const el = ev.target.closest('[data-update46]');
     if (el) act(el.dataset.update46);
   });
-  document.addEventListener('change', ev => {
+  RadarUI.events.on('change', ev => {
     if (ev.target.id === 'auto46') act('auto');
   });
   RadarUI.updates46 = {receive, sidebar, open: () => act('open')};

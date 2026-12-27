@@ -157,12 +157,12 @@
     if(m.fundsNote28){Object.assign(state,{busy:false,note:m.fundsNote28});if(root())load(state);}
   };
   const form=()=>({kind:state.kind,code:$('f28-code').value,day:$('f28-day').value});
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('funds28', 'submit',e=>{
     if(e.target.id!=='f28-form')return;e.preventDefault();
     if(!state.busy){state.note='';load(state,form());}
   });
-  document.addEventListener('input',e=>{if(e.target.id==='f28-text')state.text=e.target.value;});
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('funds28', 'input',e=>{if(e.target.id==='f28-text')state.text=e.target.value;});
+  RadarUI.events.onPage('funds28', 'click',async e=>{
     const button=e.target.closest('#funds28View [data-funds]');if(!button)return;
     const {funds:act,fv:v}=button.dataset,s=state;
     s.error='';

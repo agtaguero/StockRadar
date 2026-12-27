@@ -425,7 +425,7 @@
     return next;
   }
 
-  document.addEventListener('submit', e => {
+  RadarUI.events.onPage('diary20', 'submit', e => {
     const form = e.target;
     if (!form.closest('#diary20View')) return;
     e.preventDefault();
@@ -433,14 +433,14 @@
     if (form.id === 'd20Entry') save(form);
     if (form.id === 'd20Filters') load(data.account, currentFilters());
   });
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('diary20', 'change', e => {
     const el = e.target;
     if (!el.closest('#diary20View') || busy) return;
     if (el.id === 'd20Account') return load(Number(el.value));
     if (el.form?.id === 'd20Filters' && el.tagName === 'SELECT') load(data.account, currentFilters());
     if (el.form?.id === 'd20Entry' && el.name === 'planId') updatePlan(true);
   });
-  document.addEventListener('input', e => {
+  RadarUI.events.onPage('diary20', 'input', e => {
     const el = e.target;
     if (el.form?.id !== 'd20Entry' || busy) return;
     $('d20Error').textContent = '';
@@ -448,7 +448,7 @@
     if (el.type === 'number' || el.type === 'date') preview();
   });
 
-  document.addEventListener('click', async e => {
+  RadarUI.events.onPage('diary20', 'click', async e => {
     const el = e.target.closest('#diary20View [data-d20]');
     if (!el || busy) return;
     const {d20, key, value} = el.dataset;

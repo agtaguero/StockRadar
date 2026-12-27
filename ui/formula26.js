@@ -446,7 +446,7 @@
     if(msg.state&&!state.mode&&!state.data)openPage();
   };
 
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('formula26', 'input',e=>{
     const el=e.target,s=state;
     if(!el.closest('#formula26View .f26-body')||s.mode)return;
     if(el.id==='f26Codes'){s.codes=el.value;changed(false);return;}
@@ -455,7 +455,7 @@
     const row=el.closest('[data-path]'),node=row?at(row.dataset.path):s.rule;
     node[el.name]=el.value===''?'':el.valueAsNumber;changed();
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('formula26', 'change',e=>{
     const el=e.target,s=state;
     if(!el.closest('#formula26View .f26-body')||s.mode)return;
     if(el.id==='f26Picker'){
@@ -474,7 +474,7 @@
     }
     changed();if(el.name!=='op')draw();
   });
-  document.addEventListener('click',e=>{
+  RadarUI.events.onPage('formula26', 'click',e=>{
     const b=e.target.closest('#formula26View [data-f26]'),s=state;
     if(!b||b.disabled)return;
     const {f26:key,val:v}=b.dataset;

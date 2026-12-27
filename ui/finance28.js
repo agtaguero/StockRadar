@@ -162,14 +162,14 @@
       if(root())load(s);
     }
   };
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('finance28', 'submit',e=>{
     if(e.target.id!=='f28-query')return;
     e.preventDefault();state.note=state.error='';load(state,$('f28-code').value.trim());
   });
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('finance28', 'input',e=>{
     if(e.target.id==='f28-csv')state.draft[state.kind]=e.target.value;
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('finance28', 'click',async e=>{
     const b=e.target.closest('#finance28View [data-f28]');if(!b)return;
     const s=state,{f28:k,val:v}=b.dataset;
     s.error=s.note='';

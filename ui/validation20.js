@@ -468,7 +468,7 @@
     draw();
   }
 
-  document.addEventListener('click', e => {
+  RadarUI.events.onPage('validation20', 'click', e => {
     const el = e.target.closest('#validation20View [data-v20]');
     if (!el) return;
     const token = revision;
@@ -477,11 +477,11 @@
     });
   });
 
-  document.addEventListener('input', e => {
+  RadarUI.events.onPage('validation20', 'input', e => {
     if (e.target.matches('#validation20Form [name]')) updateField(e.target);
   });
 
-  document.addEventListener('change', e => {
+  RadarUI.events.onPage('validation20', 'change', e => {
     if (e.target.matches('#validation20Form [name]')) {
       updateField(e.target);
       if (e.target.name === 'pool') draw();
@@ -489,7 +489,7 @@
     if (e.target.id === 'v20Strategy') chooseStrategy(e.target.value);
   });
 
-  document.addEventListener('submit', async e => {
+  RadarUI.events.onPage('validation20', 'submit', async e => {
     if (e.target.id !== 'validation20Form') return;
     e.preventDefault();
     if (busy) return;
@@ -532,7 +532,7 @@
     tooltip.textContent = `${report.folds[foldIndex][key].dates[index]}\n策略　${pct(m.line[index])}\n沪深 300　${pct(m.benchmarkLine[index])}`;
   }
 
-  document.addEventListener('pointermove', e => {
+  RadarUI.events.onPage('validation20', 'pointermove', e => {
     if (!active() || view !== 'report') return;
     const plot = e.target.closest('[data-chart20]');
     if (!plot) return;
@@ -541,14 +541,14 @@
     cursor(plot, Math.round((e.clientX - rect.left) / rect.width * steps));
   });
 
-  document.addEventListener('keydown', e => {
+  RadarUI.events.onPage('validation20', 'keydown', e => {
     if (!e.target.matches('[data-chart20]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
     const i = Number(e.target.dataset.index ?? -1);
     cursor(e.target, i + (e.key === 'ArrowRight' ? 1 : -1));
   });
 
-  for (const event of ['pointerout', 'focusout']) document.addEventListener(event, e => {
+  for (const event of ['pointerout', 'focusout']) RadarUI.events.onPage('validation20', event, e => {
     if (!e.target.matches('[data-chart20]')) return;
     e.target.querySelector('i').hidden = e.target.querySelector('output').hidden = true;
   });

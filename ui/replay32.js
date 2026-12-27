@@ -394,7 +394,7 @@
     try{await ui().call('runReplay32',structuredClone(s.draft));}
     catch(e){if(s===state&&s.running){s.running=false;fail(s,e);}}
   }
-  document.addEventListener('pointermove',e=>{
+  RadarUI.events.onPage('replay32', 'pointermove',e=>{
     const svg=e.target.closest('#r32Chart');
     if(!svg)return;
     const rect=svg.getBoundingClientRect();
@@ -405,28 +405,28 @@
     const i=Number(svg.getAttribute('aria-valuenow'));
     return query(state,{filter:'all',code:'',day:state.report.run.curve[i].date});
   }
-  document.addEventListener('keydown',e=>{
+  RadarUI.events.onPage('replay32', 'keydown',e=>{
     if(e.target.id!=='r32Chart')return;
     if(e.key==='Enter'){e.preventDefault();return inspectDay(e.target);}
     const n=Number(e.target.getAttribute('aria-valuenow'));
     const keys={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:state.report.run.curve.length-1};
     if(Object.hasOwn(keys,e.key)){e.preventDefault();cursor(keys[e.key]);}
   });
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('replay32', 'input',e=>{
     if(!e.target.matches('#interval62 input'))return;
     state.draft[e.target.name]=e.target.value;
     const note=$('range62');
     note.textContent=rangeWarning(state);
     note.hidden=!note.textContent;
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('replay32', 'change',e=>{
     if(e.target.matches('#replay32View select:is([name=rights],[name=facts],[name=scale])')){
       state.draft[e.target.name]=e.target.value;draw(state);return;
     }
     const fields={r32Code:'code',r32Day:'day',r32Filter:'filter'};
     if(!state.loading&&Object.hasOwn(fields,e.target.id))return query(state,{[fields[e.target.id]]:e.target.value});
   });
-  document.addEventListener('submit',e=>{
+  RadarUI.events.onPage('replay32', 'submit',e=>{
     const key=e.target.dataset.r32Page;
     if(!key)return;
     e.preventDefault();
@@ -435,7 +435,7 @@
     if(key==='more')return query(state,{page});
     state.dayPage=page;draw(state,'detail');
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('replay32', 'click',async e=>{
     const svg=e.target.closest('#r32Chart');
     if(svg)return inspectDay(svg);
     const b=e.target.closest('#replay32View :is([data-r32],[data-j30])'),s=state;

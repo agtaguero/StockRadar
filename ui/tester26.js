@@ -286,14 +286,14 @@
       load(s,msg.testerId26?{id:msg.testerId26}:{}).catch(e=>problem(s,e));
     }
   };
-  document.addEventListener('pointermove',e=>{
+  RadarUI.events.onPage('tester26', 'pointermove',e=>{
     if(e.target.closest('svg')?.id!=='t26Chart')return;
     const box=$('t26Chart').getBoundingClientRect(),pts=state.report[state.segment].curve;
     const i=Math.max(0,Math.min(pts.length-1,Math.round((e.clientX-box.left)/box.width*(pts.length-1))));
     $('t26Cursor').setAttribute('d','M'+1000*i/(pts.length-1)+' 0V188');
     $('t26Readout').innerHTML=readout(pts[i]);
   });
-  document.addEventListener('input',e=>{
+  RadarUI.events.onPage('tester26', 'input',e=>{
     const t=e.target;
     if(!t.closest('#tester26Form')||t.tagName!=='INPUT')return;
     const x=state.draft,k=t.name,v=t.type==='number'&&t.value!==''?Number(t.value):t.value;
@@ -305,7 +305,7 @@
     else if(k==='takeProfit'||k==='stopLoss'){x.strategy[k]=v;RadarUI.Forms62.describe('exit26',RadarUI.Forms62.exits(x.strategy));}
     else x[k]=v;
   });
-  document.addEventListener('change',e=>{
+  RadarUI.events.onPage('tester26', 'change',e=>{
     const t=e.target,s=state,x=s.draft;
     if(t.id==='t26Axis'){s.axis=Number(t.value);return draw();}
     if(!t.closest('#tester26Form')||t.tagName!=='SELECT')return;
@@ -318,7 +318,7 @@
     }else x[t.name]=t.value;
     draw();
   });
-  document.addEventListener('submit',async e=>{
+  RadarUI.events.onPage('tester26', 'submit',async e=>{
     if(e.target.id!=='tester26Form')return;
     e.preventDefault();
     const s=state;
@@ -329,7 +329,7 @@
     try{await ui().call('runTester26',x);}
     catch(err){s.busy=false;problem(s,err);}
   });
-  document.addEventListener('click',async e=>{
+  RadarUI.events.onPage('tester26', 'click',async e=>{
     const b=e.target.closest('#tester26View [data-t26]');if(!b)return;
     const {t26:k,val:v}=b.dataset,s=state;
     s.error='';

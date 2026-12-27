@@ -206,7 +206,7 @@
       }
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('lab55', 'change',ev=>{
     const field=ev.target;if(!field.closest('#lab55View'))return;
     const s=page.state();
     if(field.closest('[data-submit=prepare55]')){

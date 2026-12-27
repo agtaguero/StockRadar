@@ -176,7 +176,8 @@
     if(!el.closest('#challenge59View')||!['tag','size','note','source'].includes(el.name))return;
     exercise.state()[el.name]=el.name==='source'?Number(el.value):el.value;
   }
-  document.addEventListener('input',preserve);document.addEventListener('change',preserve);
+  RadarUI.events.onPage('challenge59', 'input',preserve);
+  RadarUI.events.onPage('challenge59', 'change',preserve);
   function changes(r){
     const v=r.alternative,a=r.plan;
     return (a?block('事前计划核对',stats([
@@ -245,7 +246,7 @@
       observe(review,s,msg,work,root,'habits59',async owner=>{owner.data=await call('habits59');});
     }
   });
-  document.addEventListener('change',ev=>{
+  RadarUI.events.onPage('habits59', 'change',ev=>{
     const el=ev.target;
     if(!el.closest('#habits59View [data-submit=calc59]'))return;
     const s=review.state();

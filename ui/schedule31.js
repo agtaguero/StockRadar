@@ -263,7 +263,7 @@
   // Only read local state while this view is open, including across midnight.
   setInterval(()=>{if(root()&&ui().live()&&!state.pending)request();},60000);
 
-  document.addEventListener('change',event=>{
+  RadarUI.events.onPage('schedule31', 'change',event=>{
     const s=state,el=event.target;
     if(!el.closest('#s31Editor')||el.disabled||!s.draft||!live(s.data))return;
     s.consent=false;
@@ -282,7 +282,7 @@
     s.note='';
     syncEditor(s);
   });
-  document.addEventListener('click',event=>{
+  RadarUI.events.onPage('schedule31', 'click',event=>{
     const el=event.target.closest('#schedule31View [data-s31]');
     if(!el||el.disabled)return;
     const s=state,d=s.data,{s31:key,id}=el.dataset;

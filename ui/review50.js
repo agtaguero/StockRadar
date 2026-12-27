@@ -547,7 +547,7 @@
         s.refresh=setTimeout(refresh,95);
       }
     });
-    document.addEventListener('toggle',ev=>{
+    RadarUI.events.onPage(key, 'toggle',ev=>{
       const el=ev.target,id=el.dataset?.more65;
       if(isIdeas&&el.matches?.('.options64,.costs64')&&page.root()?.contains(el)){
         const p=page.state()?.panel64;
@@ -571,20 +571,20 @@
         });
       }
     },true);
-    if(isIdeas)document.addEventListener('input',ev=>{
+    if(isIdeas)RadarUI.events.onPage(key, 'input',ev=>{
       const el=ev.target,p=page.state()?.panel64;
       if(p&&page.root()?.contains(el)&&el.form?.dataset.submit==='start64'&&Object.hasOwn(p.draft,el.name)){
         p.draft[el.name]=el.value;
         p.openFees=el.form.querySelector('.costs64').open;
       }
     });
-    window.addEventListener('reviewPreferences50',()=>{
+    RadarUI.events.onWindow('reviewPreferences50',()=>{
       const s=page.state();
       if(!page.root()||!s.data||s.busy)return;
       s.data.badge=api().state().workBadge50;
       preserve(page.root,page.draw);
     });
-    document.addEventListener('change',ev=>{
+    RadarUI.events.onPage(key, 'change',ev=>{
       const t=ev.target;
       if(!page.root()?.contains(t)||!['day50','version50'].includes(t.name))return;
       const s=page.state();
