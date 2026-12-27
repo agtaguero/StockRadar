@@ -55,12 +55,16 @@
     const reset=()=>{s={pages:{},error:'',seq:0,busy:false,params:{},...spec.initial?.()};};
     reset();
     const markup=()=>s.data?spec.view(s):empty(s.error?'请检查输入后重试':'正在读取本地资料…');
-    const page=()=>`<div id="${key}View" class="studio stack" data-studio="${key}"><div class="sr-alert" role="alert"></div><div class="sr-body stack">${markup()}</div></div>`;
+    const alertHtml=()=>s.error?line(warn(s.error),btn(s.data?'dismiss':'retry',s.data?'关闭':'重试','btn')):'';
+    // Quote and watchlist changes can redraw the shell while a request is pending or failed.
+    const page=()=>`<div id="${key}View" class="studio stack" data-studio="${key}"${s.busy?' aria-busy="true"':''}>
+      <div class="sr-alert" role="alert">${alertHtml()}</div>
+      <div class="sr-body stack"${s.busy?' inert':''}>${markup()}</div></div>`;
     function update(){
       const el=root();if(!el)return;
-      el.toggleAttribute('aria-busy',s.busy);
+      if(s.busy)el.setAttribute('aria-busy','true');else el.removeAttribute('aria-busy');
       el.querySelector('.sr-body').toggleAttribute('inert',s.busy);
-      el.querySelector('.sr-alert').innerHTML=s.error?line(warn(s.error),btn(s.data?'dismiss':'retry',s.data?'关闭':'重试','btn')):'';
+      el.querySelector('.sr-alert').innerHTML=alertHtml();
     }
     function draw(){
       if(!root())return;
@@ -102,8 +106,8 @@
     };
     const entry = {
       title:spec.title, inner:spec.inner, page, enter, reset,
-      // An incoming page can invalidate its previous selection before the first render.
-      willEnter:spec.willEnter && (params=>spec.willEnter(s,params)),
+      // A page may invalidate a selection or return a new request owner before the first render.
+      willEnter:spec.willEnter && ((params,resume)=>{s=spec.willEnter(s,params,resume)??s;}),
       leave:spec.leave && (next=>spec.leave(s,next)),
       receive:spec.receive && (msg=>spec.receive(s,msg,draw,work,root))
     };

@@ -388,7 +388,7 @@
     if(k==='home'&&!tasks&&page==='home')RadarUI.Today65.close(false);
     page = k;
     board.resetList(k);
-    extensions[k].willEnter?.(params);
+    extensions[k].willEnter?.(params,!!back);
     render();
     $('main').scrollTop = 0;
     $('nav').querySelector('[data-a=nav].on')?.scrollIntoView({block:'nearest'});

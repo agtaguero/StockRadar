@@ -51,6 +51,8 @@ def prepare(path):
                 report["coverage"]["flowGap"] = "http502"
             assert len(report["groups"]["short"]["picks"]) == len(prices)
             close_review.record(db, report, quotes)
+            if single:
+                close_review.record(db, dict(report, online=True), quotes)
         for code in (S, P):
             c.save_bars(code, raw(code))
     finally:
@@ -85,6 +87,67 @@ with ExitStack() as stack:
     run(
         "ideas50",
         r"""
+// A new date must not show the previous publication while waiting. A late
+// response must not republish the old list or overwrite the current badge.
+const readReport=RadarUI.call;
+const dayInput=()=>q('main [name=day50]');
+for(const pageKey of ['review50','ideas50']){
+  await open(pageKey);
+  const day='2026-12-09',current=dayInput().value;
+  check(current==='2026-12-11','initial '+pageKey);
+  let release,started=false,finished=false;
+  const gate=new Promise(res=>{release=res;});
+  RadarUI.call=async(op,args)=>{
+    const result=await readReport(op,args);
+    if(op==='review50'&&args?.day===day){
+      started=true;
+      await gate;
+      result.badge={...result.badge,lateReport:true};
+      finished=true;
+    }
+    return result;
+  };
+  try{
+    RadarUI.navigate(pageKey,{day});
+    await until(()=>started,'waiting for '+pageKey);
+    check(!dayInput()&&!q('.w50-pick')&&visible().includes('正在读取'),'stale publication during load '+pageKey);
+    RadarUI.render();
+    check(q('main [aria-busy=true] .sr-body[inert]')&&!dayInput(),'lost pending after redraw '+pageKey);
+    await open(pageKey,{day:current});
+    check(dayInput().value===current,'latest '+pageKey);
+    release();await until(()=>finished,'late response '+pageKey);
+    RadarUI.render();
+    check(dayInput().value===current&&!RadarUI.state().workBadge50.lateReport,'old result took over '+pageKey);
+  }finally{release();RadarUI.call=readReport;}
+  let failed=false;
+  RadarUI.call=(op,args)=>{
+    if(op==='review50'&&!failed){failed=true;return Promise.reject(Error('暂时读不到本期'));}
+    return readReport(op,args);
+  };
+  try{
+    RadarUI.navigate(pageKey,{day});
+    await until(()=>q('main [data-do=retry]')||q('main .sr-alert')?.innerText.includes('暂时读不到本期'),'read failed');
+    check(!dayInput()&&q('main [data-do=retry]'),'wrong edition after failure '+pageKey);
+    RadarUI.render();
+    check(q('main [data-do=retry]')&&visible().includes('暂时读不到本期'),'lost retry after redraw '+pageKey);
+    await act('retry');await ready(pageKey);
+    check(dayInput().value===day,'retry changed date '+pageKey);
+    // A failed dropdown selection must keep the labels consistent with the visible report.
+    const edition=()=>q('main [name=version50]').value;
+    check(edition()==='2','two recorded editions '+pageKey);
+    for(const [name,value] of [['day50',current],['version50','1']]){
+      failed=false;
+      enter(name,value);
+      await until(()=>q('main .sr-alert')?.innerText.includes('暂时读不到本期'),'picker failed '+name);
+      check(dayInput().value===day&&edition()==='2','failed picker changed labels '+name+' '+pageKey);
+      await act('dismiss');
+    }
+    enter('version50','1');await ready(pageKey);
+    check(dayInput().value===day&&edition()==='1','change revision '+pageKey);
+    enter('day50',current);await ready(pageKey);
+    check(dayInput().value===current&&edition()==='1','change day '+pageKey);
+  }finally{RadarUI.call=readReport;}
+}
 await open('ideas50');
 const active=()=>q('.group65.on')?.closest('[data-kind]');
 const rows=()=>all('.ideas65 [data-kind=short] .w50-pick');

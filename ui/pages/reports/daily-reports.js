@@ -390,8 +390,10 @@
   }
   function route(key,isIdeas){
     let page;
+    const current=s=>s===page.state()&&page.root();
     const fetchReport=async(s,x={},preload=false)=>{
       const r=await api().call('review50',x);
+      if(!current(s))return;
       if(s.data?.report?.day!==r.report?.day||s.data?.report?.revision!==r.report?.revision)s.selected65='';
       s.data=r;
       if(!RadarUI.Evidence58.matches(s))s.audit58=null;
@@ -401,15 +403,21 @@
       if(isIdeas)await RadarUI.IdeaTape50.select(s,preload);
     };
     page=register(key,{
-      leave(){if(isIdeas)RadarUI.IdeaTape50.detach();},
+      // A normal visit can select another date. Only a return from a stock restores the old view.
+      willEnter(s,params,resume){
+        return {...s,error:'',busy:false,data:resume?s.data:null,pages:{...s.pages},readers65:{}};
+      },
+      leave(s){clearTimeout(s.refresh);if(isIdeas)RadarUI.IdeaTape50.detach();},
       initial:()=>({ideas:isIdeas,open65:{},readers65:{},selected65:'',inspect65:false,horizon:'short',mov:'liquid',confirm:false,deep:false,actionNote:''}),
       async load(s,x){
         s.inspect65=!!(x.horizon&&options[x.horizon]);
         if(s.inspect65)s.horizon=x.horizon;
         s.selected65='';s.recalc65=false;
         s.study=null;s.confirm=s.deep=s.bars=false;s.actionNote=s.supplementNote='';
-        if(isIdeas)await RadarUI.Assessment64.load(s);
-        else{
+        if(isIdeas){
+          await RadarUI.Assessment64.load(s);
+          if(!current(s))return;
+        }else{
           const remembered=api().state().preferences35?.reviewSections65;
           if(Array.isArray(remembered))s.open65=Object.fromEntries(remembered.map(k=>[k,true]));
         }
@@ -468,13 +476,14 @@
           if(s.data.report?.demo)return;
           try{
             const reply=await api().call('track50',{n});
-            if(!study.settled){study.result=reply.ready;apply(reply.badge);}
-          }catch(err){s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);throw err;}
+            if(current(s)&&!study.settled){study.result=reply.ready;apply(reply.badge);}
+          }catch(err){s.study=null;if(isIdeas&&current(s))RadarUI.IdeaTape50.select(s);throw err;}
           return;
         }
         if(a==='edition'){
           const [day,version]=v.split('|');
           await fetchReport(s,{day,revision:Number(version)});
+          if(!current(s))return;
           s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;
         }
         if(a==='today'){s.study=null;if(isIdeas)RadarUI.IdeaTape50.select(s);document.getElementById('main').scrollTop=0;return;}
@@ -500,6 +509,7 @@
           b=await api().call('refreshClose50',{online:a==='online'});
           if(isIdeas)s.recalc65=true;
         }
+        if(!current(s))return;
         apply(b);s.data.badge=b;
         if(a==='supply'||a==='collect')document.getElementById('main').scrollTop=0;
       },
@@ -542,7 +552,7 @@
             s.data=d;s.actionNote=msg.reviewNote50||s.actionNote;
             if(isIdeas)RadarUI.IdeaTape50.select(s);
             preserve(root,draw);
-          }catch(err){api().toast(err.message);}
+          }catch(err){if(current(s)&&s.seq===seq)api().toast(err.message);}
         };
         s.refresh=setTimeout(refresh,95);
       }
@@ -590,6 +600,9 @@
       const s=page.state();
       const x={day:t.name==='day50'?t.value:s.data.report.day};
       if(t.name==='version50')x.revision=Number(t.value);
+      // Keep the controls paired with the visible edition until its replacement is ready.
+      t.value=t.name==='day50'?s.data.report.day:String(s.data.report.revision);
+      if(s.busy)return;
       s.actionNote='';
       page.work(owner=>fetchReport(owner,x));
     });
