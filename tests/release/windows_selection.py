@@ -9,10 +9,12 @@ import re
 LINUX_ONLY = {"test_release_assets", "test_signature45"}
 # New contracts covered in installed builds alongside the historical cohorts.
 NEW_SHARED = (
+    "test_alert_records",
     "test_cloud_schedule",
     "test_financial_contracts",
     "test_job_routes",
     "test_layout",
+    "test_position_writes",
     "test_schema",
 )
 
@@ -95,6 +97,8 @@ class TagTests:
             if self.has("desktop", "desktop_density65"):
                 names.append("desktop_cockpit35")
         names.extend(["desktop_replay23", "desktop_language29"])
+        if self.grouped:
+            names.append("desktop_registry")
         for name in names:
             if self.has("desktop", name):
                 yield self.module("desktop", name), ()
