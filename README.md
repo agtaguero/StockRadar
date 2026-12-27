@@ -132,6 +132,7 @@
 <details>
 <summary>查看历次方案与性能实测</summary>
 
+- [以最新版为新起点的架构改造（建议，待确认）](docs/architecture-7.0.md)
 - [6.6.2 ChatGPT 订阅与自主研究计划](docs/plan-6.6.2.md)
 - [6.6.1 云端模拟的最短等待](docs/plan-6.6.md#v661) · [锁定和恢复](docs/checks-6.6.md#idle661) · [小屏与桌面缩放](docs/checks-6.6.md#scale661) · [6.6.0 双端验收](docs/checks-6.6.md#release66)
 - [6.3.1 至 6.6 迭代计划](docs/plan-6.6.md#continue) · [分阶段验收](docs/checks-6.6.md) · [2026 年扩大样本检验](docs/checks-6.6.md#coverage66) · [日常响应实测](docs/checks-6.6.md#timings66) · [原生 Windows 对照](docs/checks-6.6.md#paired66) · [逐日复算](docs/checks-6.6.md#recount66)
