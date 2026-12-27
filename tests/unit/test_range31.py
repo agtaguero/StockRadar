@@ -79,7 +79,7 @@ class Range(unittest.TestCase):
     def compare(self, **kwargs):
         params = joint.prepare(self.core, dict(self.draft, **kwargs))
         with (
-            patch("radar.backtest.joint_engine.portfolio16.run", side_effect=AssertionError("不应撮合")),
+            patch.object(joint_engine.daily_portfolio, "run", side_effect=AssertionError("不应撮合")),
             patch(
                 "radar.backtest.joint_engine.zlib.compress", side_effect=AssertionError("不应压缩证据")
             ),
