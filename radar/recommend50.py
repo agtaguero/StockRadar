@@ -5,8 +5,8 @@ from collections import Counter
 from datetime import date
 
 from . import market50, mood, quality30
-from .pilot50 import features
 from .research50 import number
+from .screen_inputs import features
 
 VERSION = 2
 ORIGINAL = {

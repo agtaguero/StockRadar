@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime
 from math import fsum
 
-from . import market50, mood, pilot50, session47, timing
+from . import market50, mood, screen_inputs, session47, timing
 from .market50 import check, dump
 from .research50 import obj
 
@@ -58,7 +58,7 @@ def _batches(db, key, end, scan):
     if not row or not (
         scan["listed"] >= market50.MIN_LIST
         and scan["listed"] * 0.8 <= scan["seen"] == scan["valid"] <= scan["listed"]
-        and 1 <= scan["index"] == scan["parts"] <= pilot50.MAX_RESEARCH
+        and 1 <= scan["index"] == scan["parts"] <= screen_inputs.MAX_RESEARCH
         and scan["observed"] <= scan["completed"]
     ):
         raise ValueError
@@ -81,11 +81,11 @@ def _batches(db, key, end, scan):
             packet["part"] != number
             or packet["parts"] != scan["parts"]
             or packet["day"] != scan["day"]
-            or packet["columns"] not in (list(pilot50.COLUMNS), list(pilot50.EXTENDED_COLUMNS))
+            or packet["columns"] not in (list(screen_inputs.COLUMNS), list(screen_inputs.EXTENDED_COLUMNS))
             or any(len(r) != len(packet["columns"]) for r in packet["rows"])
             or not scan["observed"] <= sent <= answered <= scan["completed"]
-            or not 1 <= len(packet["rows"]) <= pilot50.BOUNDS["batch"][1]
-            or not 0 <= len(picks) <= packet["limit"] <= pilot50.SHORTLIST
+            or not 1 <= len(packet["rows"]) <= screen_inputs.BATCH_SIZE[1]
+            or not 0 <= len(picks) <= packet["limit"] <= screen_inputs.SHORTLIST
             or packet["snapshot"]["observed"] != scan["observed"]
         ):
             raise ValueError
@@ -161,7 +161,7 @@ def _score(db, key, end, scan, confirmed, conflicts, token):
                 not market50.stock(c)
                 or c in seen
                 or not mood._fen(price)
-                or not 0 <= (observed - when).total_seconds() <= pilot50.STALE_SECONDS
+                or not 0 <= (observed - when).total_seconds() <= screen_inputs.STALE_SECONDS
                 or session47.window(when) != "live"
                 or not isinstance(name, str)
             ):

@@ -24,6 +24,16 @@ from . import (
 )
 from . import market50 as market
 from .market50 import dump
+from .screen_inputs import BASE as BASE
+from .screen_inputs import (
+    BATCH_SIZE,
+    COLUMNS,
+    EXTENDED_COLUMNS,
+    MAX_RESEARCH,
+    SHORTLIST,
+    STALE_SECONDS,
+    features,
+)
 
 DEFAULTS = dict(
     capital=100000,
@@ -44,7 +54,7 @@ BOUNDS = {
     "capital": (10000, 10000000),
     "slots": (1, 10),
     "maxPct": (5, 100),
-    "batch": (200, 800),
+    "batch": BATCH_SIZE,
     "requests": (4, 120),
     "scans": (1, 3),
     "tokenLimit": (0, 100_000_000),
@@ -55,12 +65,9 @@ BOUNDS = {
     "priceReview": (0, 1),
     "rebalance": (0, 1),
 }
-SHORTLIST = 5
-MAX_RESEARCH = 72
 MAX_ORDERS = 5
 MAX_LEVELS = 3
 FREQUENCY = (2, 60)
-STALE_SECONDS = 120
 BATCH_LIFE = 3600
 # These are the only validation hints that can accompany a later scheduled request.
 # A failed answer or service error must never become a subsequent model instruction.
@@ -79,7 +86,6 @@ def reminder(size, error):
     return "proof" if any(word in error for word in ("证据", "个股理由", "字段依据")) else "shape"
 
 
-BASE = ("price", "pct", "openPct", "rangePct", "location", "amountYi", "turnoverPct", "peHint", "pbHint")
 SERIES = ("pct5", "pct20", "ma20", "volRatio", "drawdown60")
 PEERS = ("pePeerCount", "pePeerMedian", "pePercentile", "pbPeerCount", "pbPeerMedian", "pbPercentile")
 EXTRA = (
@@ -150,8 +156,6 @@ UNITS = {
     "sinceLastPct": "相较前次交易判断报价变化（%）",
     "elapsedMin": "距前次判断所用报价（自然分钟）",
 }
-COLUMNS = ("code", "name", "at", *BASE)
-EXTENDED_COLUMNS = (*COLUMNS, "industry", "industryGap")
 # Keep each prompt, structured schema and evidence validator on the same vocabulary.
 # Industry gaps belong to the market-wide snapshot, never to a later, smaller shortlist.
 SCOUT_UNITS = {k: UNITS[k] for k in EXTENDED_COLUMNS if k in UNITS}
@@ -338,19 +342,6 @@ def cost_hint(config, listed):
 
 def title(v):
     return re.sub(r"[^一-龥A-Za-z0-9*]", "", unicodedata.normalize("NFKC", str(v)))[:14]
-
-
-def features(q):
-    hi, lo = q["high"], q["low"]
-    return dict(
-        price=q["price"],
-        pct=market.pct(q),
-        openPct=round((q["open"] / q["prev"] - 1) * 100, 2),
-        rangePct=round((hi - lo) / q["prev"] * 100, 2),
-        location=round((q["price"] - lo) / (hi - lo) * 100, 1) if hi != lo else None,
-        amountYi=round(q["amount"] / 1e8, 4),
-        **{k: q.get(k) for k in ("turnoverPct", "peHint", "pbHint")},
-    )
 
 
 def fact(q):
