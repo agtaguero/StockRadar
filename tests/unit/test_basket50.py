@@ -4,7 +4,7 @@ import copy
 import json
 from unittest.mock import patch
 
-from radar import practice50, replay23
+from radar import feeds, practice50, replay23
 from tests.unit.test_practice50 import DAYS, NOW, ExerciseCase, raw
 
 CODES = ["600000", "000001", "600519", "300166", "688111"]
@@ -22,7 +22,7 @@ def sell(slot, qty=100):
 class Basket(ExerciseCase):
     def setUp(self):
         super().setUp()
-        self.stub(practice50.supplement50, "DELAY", new=0)
+        self.stub(feeds, "HISTORY_DELAY", new=0)
         self.h.side_effect = lambda code, *_, **kw: self.bars[code]
         self.bars = {code: raw(code) for code in CODES}
         for i, c in enumerate(CODES):
