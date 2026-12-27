@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import bars32, demo, formula26, history30, joint30, maintenance, timing
+from radar import bar_inputs, bars32, demo, formula26, history30, joint30, maintenance, timing
 from radar.core import Core
 from radar.store import Store
 
@@ -25,6 +25,22 @@ def candle(close=10, day=DAY, **kwargs):
     return (
         dict(date=day, open=10, high=max(12, close), low=min(9, close), close=close, volume=100) | kwargs
     )
+
+
+class ReplayInputs(unittest.TestCase):
+    def test_signals_and_execution_keep_distinct_action_rules(self):
+        for changes, signal, execution in (
+            ({}, True, True),
+            (dict(exRight=True), False, True),
+            (dict(adjusted=True), False, False),
+            (dict(finalized=False), False, False),
+            (dict(volume=0), False, False),
+        ):
+            with self.subTest(changes=changes):
+                raw = json.dumps(candle(**changes))
+                row = dict(code=CODE, date=DAY, close=10, data=raw)
+                self.assertEqual(bool(bar_inputs.signal_bar(CODE, DAY, 10, raw)), signal)
+                self.assertEqual(bool(bar_inputs.paper_bar(row)), execution)
 
 
 class Versions(unittest.TestCase):

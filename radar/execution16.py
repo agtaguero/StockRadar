@@ -5,6 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
 from . import trading
+from .bar_inputs import valid_bar
 from .mood import _STOCK, _bounds, _exception, _fen
 
 DEFAULT_COSTS = dict(commissionBps=2.5, minCommission=5, stampBps=5, transferBps=0.1, slippageBps=5)
@@ -85,9 +86,6 @@ def _check_name(name):
 
 
 def _check_bar(code, bar, day, label):
-    # quality 间接依赖应用 Core，延后加载以便撮合内核可被 Core 引用。
-    from .quality import valid_bar
-
     if not isinstance(bar, dict):
         raise ValueError(f"{label}日线缺失")
     if bar.get("date") != day or bar.get("code", code) != code:

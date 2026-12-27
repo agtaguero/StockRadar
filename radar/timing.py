@@ -15,6 +15,16 @@ STALE = "已过期"
 UNDATED = "日期未知"
 
 
+def market_date(value):
+    try:
+        day = date.fromisoformat(value)
+        if str(day) == value and day.year >= 1990:
+            return value
+    except (TypeError, ValueError):
+        pass
+    raise ValueError("日期须为 YYYY-MM-DD")
+
+
 def preview_window(seconds):
     """Bound a single-use consent on both awake time and real elapsed time."""
     return (time.monotonic(), time.time(), seconds)

@@ -1,15 +1,16 @@
 """按交易日检查主库日线。在工作线程只读，通过回调提交已核实的变更。"""
 
-import json
 import threading
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date, datetime
-from functools import lru_cache
+from datetime import datetime
 from pathlib import Path
 
 from . import demo, feeds, trading
 from . import sql41 as sqlite3
+from .bar_inputs import close_day, valid_bar
+from .bar_inputs import json_object as _object
+from .bar_inputs import session as _session
 from .quote_fields import tick_bar
 from .symbols import STOCK
 from .timing import now
@@ -18,63 +19,6 @@ _INTERVAL = 0.5
 _BATCH = 8
 _LIMIT = 640  # 行情接口允许的最大根数
 _MINIMUM = 60
-
-
-@lru_cache(maxsize=2048)
-def _session(day):
-    try:
-        value = date.fromisoformat(day)
-        if value.isoformat() == day and trading.is_session(value):
-            return value
-    except ValueError:
-        pass
-    return None
-
-
-def close_day(quote, clock):
-    """收盘时间需为规范的北京时间，成交状态由调用方另验。"""
-    try:
-        raw = quote["time"]
-        stamp = datetime.fromisoformat(raw)
-        if (
-            len(raw) == 19
-            and stamp.isoformat(" ") == raw
-            and stamp.tzinfo is None
-            and stamp.hour >= 15
-            and stamp <= clock
-        ):
-            return _session(raw[:10])
-    except (KeyError, ValueError, TypeError):
-        pass
-    return None
-
-
-def valid_bar(bar, code):
-    """检验日期、证券、量价。历史源可能没有成交额，0 表示未知。"""
-    if not isinstance(bar, dict) or bar.get("code", code) != code or bar.get("suspended"):
-        return False
-    day = bar.get("date")
-    if not isinstance(day, str) or not _session(day):
-        return False
-    try:
-        op, high, low, close = bar["open"], bar["high"], bar["low"], bar["close"]
-        volume, amount = bar["volume"], bar.get("amount", 0)
-        for value in (op, high, low, close, volume, amount):
-            if type(value) not in (int, float) or not 0 <= value <= 1e16:
-                return False
-        return low > 0 and low <= op <= high and low <= close <= high and volume > 0
-    except KeyError:
-        return False
-
-
-def _object(data):
-    try:
-        obj = json.loads(data)
-        if isinstance(obj, dict):
-            return obj
-    except (TypeError, ValueError, RecursionError):
-        pass
-    return {}
 
 
 def _scope(db, codes):

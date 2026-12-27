@@ -6,6 +6,8 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from . import execution16, mood, timing, trading
+from .bar_inputs import json_object as _object
+from .bar_inputs import paper_bar as _usable
 
 _MONEY = ("price", "open", "amount", "commission", "stamp", "transfer", "fees", "slippage", "cashFlow")
 _EMPTY = dict(cash=0, market=0, realized=0, fees=0, slippage=0, positions={})
@@ -41,16 +43,6 @@ def setup(db):
 
 def _dump(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-
-
-def _object(raw):
-    try:
-        value = json.loads(raw)
-        if isinstance(value, dict):
-            return value
-    except (TypeError, ValueError, RecursionError):
-        pass
-    return {}
 
 
 def follow_codes(db):
@@ -93,23 +85,6 @@ def _timestamp(today):
     if isinstance(today, datetime):
         return today.astimezone(timing.CST).replace(tzinfo=None) if today.tzinfo else today
     return datetime.combine(today, time(15))
-
-
-def _usable(row):
-    from .quality import valid_bar
-
-    code, day = row["code"], row["date"]
-    bar = _object(row["data"])
-    if (
-        bar.get("date") == day
-        and bar.get("close") == row["close"]
-        and bar.get("finalized", True) is True
-        and not bar.get("adjusted")
-        and valid_bar(bar, code)
-        and all(mood._fen(bar[k]) for k in ("open", "high", "low", "close"))
-    ):
-        return bar
-    return None
 
 
 class _Market:

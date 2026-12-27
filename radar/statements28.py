@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 from . import feeds, timing, trading
 from .symbols import STOCK
+from .timing import market_date as _day
 
 URL = "https://datacenter-web.eastmoney.com/api/data/v1/get?"
 KINDS = dict(
@@ -65,16 +66,6 @@ def _text(val, limit):
     if not isinstance(val, str) or not 1 <= len(val.strip()) <= limit or not val.strip().isprintable():
         raise ValueError(f"文字须为 1 至 {limit} 个可打印字符")
     return val.strip()
-
-
-def _day(value):
-    try:
-        day = date.fromisoformat(value)
-        if str(day) == value and day.year >= 1990:
-            return value
-    except (TypeError, ValueError):
-        pass
-    raise ValueError("日期须为 YYYY-MM-DD")
 
 
 def disclosure(value, *, public=False):

@@ -5,7 +5,8 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from . import demo, timing
-from .symbols import INDICES
+from .bar_inputs import signal_bar
+from .symbols import INDICES, STOCK
 
 OPERATIONS = {"bars32"}
 _PAGE = 20
@@ -191,8 +192,6 @@ def _time(stamp):
 
 def versions(db, mode, code, end, *, start=""):
     """每股一次范围扫描，包含预热期和失效标记。不可用的版本必须遮住旧版。"""
-    from .signals16 import _bar
-
     if mode == "demo":
         rows = _synthetic(code, start, end)
     elif mode == "live":
@@ -213,7 +212,7 @@ def versions(db, mode, code, end, *, start=""):
         if kind in ("withdrawn", "deleted"):
             bar, reason = None, _KINDS[kind]
         else:
-            bar = _bar(code, day, close, raw)
+            bar = signal_bar(code, day, close, raw)
             reason = "" if bar else "日线无效或无法确认"
         items.append(
             dict(
@@ -257,9 +256,6 @@ def as_of(history, cutoff):
 
 def bounds(core):
     """交易日窗口包含后来删除或撤销的记录，不能以当前 bars 反推。"""
-    from .signals16 import _bar
-    from .statements28 import STOCK
-
     if core.mode == "demo":
         days = demo.history("600519")
         return days[0]["date"], days[-1]["date"]
@@ -269,7 +265,7 @@ def bounds(core):
             f"SELECT code,day,close,data FROM bars32 WHERE data IS NOT NULL ORDER BY day {order}"
         )
         for code, day, close, raw in rows:
-            if STOCK.fullmatch(code) and _bar(code, day, close, raw):
+            if STOCK.fullmatch(code) and signal_bar(code, day, close, raw):
                 return day
         return ""
 
@@ -277,8 +273,6 @@ def bounds(core):
 
 
 def request(core, op, x):
-    from .statements28 import STOCK, _day
-
     if op != "bars32" or not isinstance(x, dict):
         raise ValueError("请检查日线版本查询参数")
     db, mode = core.db.connection, core.mode
@@ -287,7 +281,7 @@ def request(core, op, x):
     if type(page) is not int or page < 1 or type(revised) is not bool:
         raise ValueError("请检查日线版本页码和筛选条件")
     if day != "":
-        _day(day)
+        timing.market_date(day)
     if version is not None and (not day or type(version) is not int or version < 1):
         raise ValueError("请指定交易日期和有效版号")
     if code == "":

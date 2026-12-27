@@ -8,6 +8,7 @@ from itertools import combinations
 from statistics import StatisticsError, correlation
 
 from . import execution16, mood, paper16, rights42, sectors, timing, trading
+from .bar_inputs import valid_bar
 
 DEFAULTS = dict(
     equity=None,
@@ -72,8 +73,6 @@ def _trade(price, qty, costs, sell):
 
 
 def _bars(db, code, day, limit):
-    from .quality import valid_bar
-
     result = {}
     for stamp, price, raw in db.execute(
         """SELECT date,close,data FROM bars WHERE code=? AND date<=? AND finalized=1

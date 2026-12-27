@@ -4,7 +4,8 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import fsum
 
-from . import archive25, metric18, mood, paper16, sectors, trading
+from . import archive25, metric18, mood, sectors, trading
+from .bar_inputs import paper_bar
 
 
 def mean(xs):
@@ -51,7 +52,7 @@ def collect(db, code, dates, quote, output, omitted):
         "SELECT code,date,close,data FROM bars WHERE code=? AND finalized=1 AND date BETWEEN ? AND ?",
         (code, dates[0], dates[-1]),
     ):
-        bar = paper16._usable(raw)
+        bar = paper_bar(raw)
         if bar and not bar.get("exRight") and raw["date"] not in omitted:
             bars[raw["date"]] = bar
     rate = 20 if code.startswith(("30", "68")) else 10

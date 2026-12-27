@@ -11,7 +11,7 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import holidays66, timing, trading
+from . import bar_inputs, holidays66, timing, trading
 
 _SITE = "https://www.sse.com.cn"
 _INDEX = "/disclosure/dealinstruc/closed/list/"
@@ -345,9 +345,7 @@ class Watcher:
         if files == self.last:
             return False
         load(self.home)
-        from . import quality
-
-        quality._session.cache_clear()
+        bar_inputs.session.cache_clear()
         self.last = files
         return True
 

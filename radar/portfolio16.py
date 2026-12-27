@@ -7,6 +7,7 @@ from math import fsum, isfinite, sqrt
 from statistics import stdev
 
 from . import execution16, mood, multi15, trading
+from .bar_inputs import valid_bar
 
 _INDEX = "sh000300"
 _YEAR = 250
@@ -52,9 +53,6 @@ def _validate(days, capital, limit, duration, loss, profit):
 
 
 def _close(series, code, day):
-    # 与撮合共用量价检查。延迟导入以避免 quality 经 Core 循环引用。
-    from .quality import valid_bar
-
     bar = series.get(day)
     if (
         isinstance(bar, dict)

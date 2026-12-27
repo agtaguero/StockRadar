@@ -5,6 +5,7 @@ from datetime import date
 from math import fsum
 
 from . import factors15, multi15, trading
+from .bar_inputs import valid_bar
 
 _WINDOW = 60
 _PERIODS = (1, 3, 5, 10, 20)
@@ -13,9 +14,6 @@ _BENCHMARK = "sh000300"
 
 
 def _series(bars, code):
-    # quality 也依赖应用的 Core。仅在运行研究时载入，避免循环导入。
-    from .quality import valid_bar
-
     slots, pending = {}, set()
     last = ""
     for bar in bars:

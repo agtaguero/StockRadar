@@ -7,10 +7,12 @@ from contextlib import contextmanager
 from datetime import date
 from itertools import groupby
 
-from . import factors15, history15, journal15, mood, multi15, timing, trading
+from . import factors15, history15, journal15, mood, multi15, trading
+from .bar_inputs import INDEX as _INDEX
+from .bar_inputs import WINDOW as _WINDOW
+from .bar_inputs import calendar as _calendar
+from .bar_inputs import signal_bar as _bar
 
-_INDEX = "sh000300"
-_WINDOW = 60
 _MAX_BARS = 400_000
 _MAX_SIGNALS = 100_000
 
@@ -26,35 +28,6 @@ def _snapshot(db):
     finally:
         if own and db.in_transaction:
             db.execute("ROLLBACK")
-
-
-def _calendar(start, end):
-    try:
-        first, last = date.fromisoformat(start), date.fromisoformat(end)
-        if first.isoformat() != start or last.isoformat() != end or first > last:
-            raise ValueError()
-    except (ValueError, TypeError) as exc:
-        raise ValueError("请按 YYYY-MM-DD 填写起止日期，开始日期不能晚于结束日期") from exc
-    days = []
-    try:
-        d = first if trading.is_session(first) else trading.next_session(first)
-        while d <= last:
-            days.append(d.isoformat())
-            if len(days) > 650:
-                raise ValueError("回测区间最多 650 个交易日，请缩短日期范围")
-            d = trading.next_session(d)
-        if not days:
-            raise ValueError("回测区间内没有交易日")
-        if days[-1] + " 15:00:00" > timing.now().isoformat(" "):
-            raise ValueError("回测区间包含尚未收盘或未来的交易日")
-        before = []
-        d = date.fromisoformat(days[0])
-        for _ in range(_WINDOW - 1):
-            d = trading.previous_session(d)
-            before.append(d.isoformat())
-        return before[::-1], days
-    except OverflowError as exc:
-        raise ValueError("回测日期超出交易日历可计算范围") from exc
 
 
 def _signal(row, day):
@@ -198,41 +171,6 @@ def _auctions(db, tables, codes, days, check):
             if isinstance(stamp, str) and len(stamp) == 19 and stamp[:10] == day:
                 out[day][code] = dict(date=day, time=stamp, price=price, volume=volume, source=source)
     return out
-
-
-def _bar(code, day, close, raw):
-    # 延迟导入，quality 也依赖 Core。
-    from .quality import valid_bar
-
-    try:
-        b = json.loads(raw)
-    except (TypeError, ValueError, RecursionError):
-        return None
-    if (
-        not valid_bar(b, code)
-        or b["date"] != day
-        or b["close"] != close
-        or b.get("finalized", True) is not True
-        or b.get("adjusted")
-        or b.get("exRight")
-        or (code != _INDEX and not all(mood._fen(b[k]) for k in ("open", "high", "low", "close")))
-    ):
-        return None
-    # 共享日期字符串和固定键，避免在大批日线中常驻重复的 JSON 字段名。
-    result = dict(
-        date=day,
-        open=b["open"],
-        high=b["high"],
-        low=b["low"],
-        close=close,
-        volume=b["volume"],
-        amount=b.get("amount", 0),
-        finalized=True,
-    )
-    for key in ("name", "prev"):
-        if key in b:
-            result[key] = b[key]
-    return result
 
 
 def _load(db, codes, first, before, days, info, check, progress):

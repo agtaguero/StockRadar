@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from . import (
+    bar_inputs,
     bars32,
     facts41,
     history30,
     market50,
     pool32,
-    signals16,
     timing,
     trading,
 )
@@ -88,7 +88,7 @@ def span(start, end, latest):
             raise ValueError("请选择完整的起止日期")
     if end > latest:
         raise ValueError("结束日晚于当前资料库最后可确认收盘日")
-    _, days = signals16._calendar(start, end)
+    _, days = bar_inputs.calendar(start, end)
     if days[0] != start or days[-1] != end:
         raise ValueError("开始和结束日期都应是交易日")
     return days
