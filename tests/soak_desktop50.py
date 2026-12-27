@@ -290,6 +290,12 @@ class Trial:
             stack.enter_context(patch.object(m, k, fn))
         stack.enter_context(patch("socket.create_connection", self.model.fail_network))
 
+    def configure_model(self):
+        self.desk.models.request(
+            "saveModel29",
+            dict(provider="openai", model="gpt-6-luna", enabled=True, cloud=True, key=SECRET),
+        )
+
     def launch(self):
         b = self.win.bridge
         self.start = time.monotonic()
@@ -299,10 +305,7 @@ class Trial:
             self.prepare_lists(b)
         self.work.request("schedule50", dict(enabled=True, network=True))
         self.work.request("visibleRate50", dict(seconds=5))
-        self.desk.models.request(
-            "saveModel29",
-            dict(provider="openai", model="gpt-6-luna", enabled=True, cloud=True, key=SECRET),
-        )
+        self.configure_model()
         ticket = self.desk.request("previewCloud50", dict(config=self.plan))
         self.desk.request("authorizeCloud50", dict(check=ticket["check"], confirm=True, costs=True))
         dates = audit50.read(self.desk.db)["dates"][: self.days]

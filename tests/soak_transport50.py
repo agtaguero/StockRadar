@@ -33,12 +33,22 @@ from radar import audit50, market50, modelprofile50, pilot50, transport29
 class Stub(Reply):
     protocol_version = "HTTP/1.1"
 
+    mime = "application/json; charset=utf-8"
+
+    def authorized(self, trial):
+        assert self.path == PATH and self.client_address[0] == HOST
+        assert self.headers.get("Authorization") == "Bearer " + SECRET
+        return True
+
+    def pack(self, answer):
+        return market50.dump(answer).encode()
+
     def do_POST(self):
         trial = self.server.trial
         self.late = False
         try:
-            assert self.path == PATH and self.client_address[0] == HOST
-            assert self.headers.get("Authorization") == "Bearer " + SECRET
+            if not self.authorized(trial):
+                return
             assert self.headers.get("Content-Type") == "application/json"
             length = int(self.headers["Content-Length"])
             assert 0 < length < 320000
@@ -56,11 +66,11 @@ class Stub(Reply):
                 self.send_header("Connection", "close")
                 self.end_headers()
                 return
-            outgoing = market50.dump(answer).encode()
+            outgoing = self.pack(answer)
             chunked = trial.model.calls % 2 == 0
             trial.responses_by_kind["chunked" if chunked else "sized"] += 1
             self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", self.mime)
             self.send_header("Connection", "close")
             if chunked:
                 self.send_header("Transfer-Encoding", "chunked")
@@ -91,6 +101,8 @@ class Stub(Reply):
 
 
 class Wired(Trial):
+    handler = Stub
+
     def __init__(self, speed, days, rebalance=False, outages=False, slow=False):
         super().__init__(speed, days)
         self.rebalance = rebalance
@@ -214,6 +226,9 @@ class Wired(Trial):
         )
         assert payload["response_format"] == dict(type="json_schema", json_schema=target)
         assert payload["reasoning_effort"] == ("none" if stage == "scout" else "low")
+        return self.decide(payload, data, stage, staged)
+
+    def decide(self, payload, data, stage, staged):
         day = str(self.now().date())
         self.counts[day] += 1
         if self.outages:
@@ -277,7 +292,7 @@ class Wired(Trial):
             # Simulated time and wall-clock HTTP deadlines must progress together.
             stack.enter_context(patch.object(transport29, "_TIMEOUT", transport29._TIMEOUT / self.speed))
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        server = stack.enter_context(HTTPServer((HOST, 0), Stub))
+        server = stack.enter_context(HTTPServer((HOST, 0), self.handler))
         server.trial = self
         lifetime = timedelta(seconds=self.period * self.days / self.speed + 180)
         context, cert = temporary_server_cert(folder, lifetime)
