@@ -169,16 +169,29 @@ def write_watch(db, code, group, note=""):
     )
 
 
-def write_position(db, code, cost, qty, *, stamp=None):
-    # Match the same position lot and reset its trailing high atomically.
-    # Local backup validation intentionally rejects databases containing triggers.
-    db.execute(
-        """DELETE FROM peaks19 WHERE code=? AND NOT EXISTS(
-            SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
-        (code, code, cost, qty),
+def append_watchlist(db, rows, group):
+    """批量追加已核对的自选。遇到已有代码报错，交由调用方回滚整批。"""
+    db.executemany(
+        "INSERT INTO watch(code,group_name,note) VALUES (?,?,?)",
+        ((r["code"], group, r["note"]) for r in rows),
     )
-    if not db.execute("SELECT 1 FROM peaks19 WHERE code=?", (code,)).fetchone():
-        db.execute("DELETE FROM peak_days42 WHERE owner=?", ("position:" + code,))
+
+
+def append_positions(db, rows: list[dict], selected: list[str], *, stamp):
+    """两份列表已核对为同一批新仓。按原表顺序入账，按勾选顺序清理峰值，由调用方提交。"""
+    db.executemany(
+        "INSERT INTO positions(code,cost,qty) VALUES(?,?,?)",
+        ((r["code"], r["cost"], r["qty"]) for r in rows),
+    )
+    rights42.clear_position_peaks(db, selected)
+    db.executemany(
+        "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,0,?,?)",
+        ((stamp, r["code"], r["qty"], r["cost"]) for r in rows),
+    )
+
+
+def write_position(db, code, cost, qty, *, stamp=None):
+    rights42.reset_position_peak(db, code, cost, qty)
     if stamp:
         old = db.execute("SELECT qty,cost FROM positions WHERE code=?", (code,)).fetchone()
         if (old and tuple(old) != (qty, cost)) or (not old and qty):
@@ -376,12 +389,7 @@ class Store:
                 if not changed.rowcount:
                     raise ValueError("监测规则不存在或股票代码不匹配")
                 if current and current[0] != kind:
-                    self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("rule:" + str(rule_id),))
-                    if peak and initial_time:
-                        self._db.execute(
-                            "INSERT OR IGNORE INTO peak_days42 VALUES(?,?)",
-                            ("rule:" + str(rule_id), initial_time[:10]),
-                        )
+                    rights42.reset_rule_day(self._db, rule_id, initial_time if peak else None)
                 return
             # Legacy saves by code and kind keep the existing peak and cursor.
             self._db.execute(
@@ -392,11 +400,7 @@ class Store:
             )
 
             if peak and initial_time:
-                self._db.execute(
-                    """INSERT OR IGNORE INTO peak_days42 SELECT 'rule:'||id,? FROM rules
-                                  WHERE code=? AND kind='drawdown' AND last_seen IS NULL""",
-                    (initial_time[:10], code),
-                )
+                rights42.seed_rule_day(self._db, code, initial_time)
 
     def toggle(self, rule_id, enabled):
         with self._db:
@@ -405,7 +409,7 @@ class Store:
     def delete_rule(self, rule_id):
         with self._db:
             self._db.execute("DELETE FROM rules WHERE id=?", (rule_id,))
-            self._db.execute("DELETE FROM peak_days42 WHERE owner=?", ("rule:" + str(rule_id),))
+            rights42.reset_rule_day(self._db, rule_id)
 
     def evaluate(self, quotes):
         """Process fresh quotes in feed order, using tick times even during replay."""

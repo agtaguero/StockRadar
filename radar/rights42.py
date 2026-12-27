@@ -4,6 +4,47 @@ from decimal import Decimal
 
 from . import mood
 
+_DELETE_DAY = "DELETE FROM peak_days42 WHERE owner=?"
+
+
+def reset_position_peak(db, code, cost, qty):
+    """在单笔持仓写入前核对旧仓。成本和数量均不变时保留已观察到的峰值及日期。"""
+    # 与持仓共用事务。备份验证会拒绝包含触发器的资料库。
+    db.execute(
+        """DELETE FROM peaks19 WHERE code=? AND NOT EXISTS(
+            SELECT 1 FROM positions WHERE code=? AND cost=? AND qty=? AND qty>0)""",
+        (code, code, cost, qty),
+    )
+    if not db.execute("SELECT 1 FROM peaks19 WHERE code=?", (code,)).fetchone():
+        db.execute(_DELETE_DAY, ("position:" + code,))
+
+
+def clear_position_peaks(db, codes: list[str]):
+    """批量新建持仓时清除这些代码残留的峰值和日期。"""
+    db.executemany("DELETE FROM peaks19 WHERE code=?", ((c,) for c in codes))
+    db.executemany(_DELETE_DAY, (("position:" + c,) for c in codes))
+
+
+def save_position_peak(db, code, price_fen):
+    db.execute("INSERT OR REPLACE INTO peaks19 VALUES(?,?)", (code, price_fen))
+
+
+def reset_rule_day(db, rule_id, initial_time=None):
+    """删除或更换规则类型时清理旧日期。新回撤规则可以从已核实的报价起算。"""
+    key = "rule:" + str(rule_id)
+    db.execute(_DELETE_DAY, (key,))
+    if initial_time:
+        db.execute("INSERT OR IGNORE INTO peak_days42 VALUES(?,?)", (key, initial_time[:10]))
+
+
+def seed_rule_day(db, code, initial_time):
+    """按代码保存回撤规则时，只为尚未观察过行情的规则补初始日期。"""
+    db.execute(
+        """INSERT OR IGNORE INTO peak_days42 SELECT 'rule:'||id,? FROM rules
+           WHERE code=? AND kind='drawdown' AND last_seen IS NULL""",
+        (initial_time[:10], code),
+    )
+
 
 def known(db, code, after, through, clock):
     """Only actions known by that opening auction. A late version cannot erase an earlier one."""

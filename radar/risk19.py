@@ -208,7 +208,7 @@ class Account:
                 peak = mood._fen(rights42.peak(self.db, "position:" + code, q, _amount(peak)))
             if price and (price > (peak or 0) or peak != peaks.get(code)):
                 peak = max(price, peak or 0)
-                self.db.execute("INSERT OR REPLACE INTO peaks19 VALUES(?,?)", (code, peak))
+                rights42.save_position_peak(self.db, code, peak)
             if price is None:
                 self.notes.append(f"{code} 缺有效同日报价，暂停合计市值及可用资金测算")
                 total = None

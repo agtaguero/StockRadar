@@ -8,7 +8,7 @@ import secrets
 import time
 from collections import Counter
 
-from . import cockpit35, timing
+from . import cockpit35, store, timing
 from .preferences import POOLS
 from .symbols import STOCK
 
@@ -210,21 +210,9 @@ def _save(db, data, selected, verified, stamp):
     if verified != [r["code"] for r in rows if r["status"] == "verify"]:
         raise ValueError("请逐只核对未识别或名称不符的代码")
     if data["kind"] == "watch":
-        db.executemany(
-            "INSERT INTO watch(code,group_name,note) VALUES (?,?,?)",
-            ((r["code"], data["group"], r["note"]) for r in rows),
-        )
+        store.append_watchlist(db, rows, data["group"])
     else:
-        db.executemany(
-            "INSERT INTO positions(code,cost,qty) VALUES(?,?,?)",
-            ((r["code"], r["cost"], r["qty"]) for r in rows),
-        )
-        db.executemany("DELETE FROM peaks19 WHERE code=?", ((c,) for c in selected))
-        db.executemany("DELETE FROM peak_days42 WHERE owner=?", (("position:" + c,) for c in selected))
-        db.executemany(
-            "INSERT INTO change35(time,code,old,qty,cost) VALUES(?,?,0,?,?)",
-            ((stamp, r["code"], r["qty"], r["cost"]) for r in rows),
-        )
+        store.append_positions(db, rows, selected, stamp=stamp)
     return wanted
 
 
