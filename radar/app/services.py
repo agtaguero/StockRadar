@@ -4,7 +4,7 @@ import sys
 import threading
 from datetime import date, timedelta
 
-from radar.app import workspace_jobs
+from radar.app import routes, workspace_jobs
 from radar.app.backtest_service import Service
 from radar.backtest.screening_service import Workbench
 from radar.base import error_log as errorlog
@@ -13,16 +13,11 @@ from radar.base.job_policy import BLOCKING
 from radar.base.symbols import INDICES
 from radar.base.timing import now
 from radar.market import bar_quality as quality
-from radar.market import feed_health as health25
-from radar.market import maintenance
+from radar.market import feed_health, maintenance
 from radar.market import overview as panorama
 from radar.market import sector_rotation as sectors
 from radar.strategy import classic_archive as archive
-from radar.workers import collector as collector41
-from radar.workers import monitor_worker as sentinel34
-
-EXTRA_JOBS = {"panorama", "flows", "crosscheck", "quality", "backupLocal"}
-OPERATIONS = EXTRA_JOBS | {"archive", "tools", "startLogin", "testNotify", "restoreBackup", "cancelTool"}
+from radar.workers import collector, monitor_worker
 
 
 class DesktopServices:
@@ -103,46 +98,145 @@ class DesktopServices:
         return writers
 
     def request(self, op, x):
+        handle = REQUESTS.get(op)
+        if handle is None:
+            raise ValueError("未知工具操作")
+        return handle(self, op, x)
+
+    def _archive(self, op, x):
+        return archive.query(self.bridge.core.db.connection, x)
+
+    def _start_login(self, op, x):
+        if type(x.get("enabled")) is not bool:
+            raise ValueError("请选择是否在登录时启动")
+        maintenance.set_autostart(x["enabled"], home=self.bridge.core.home)
+        return self.context()
+
+    def _restore_backup(self, op, x):
         b = self.bridge
         core = b.core
-        if op == "archive":
-            return archive.query(core.db.connection, x)
-        if op == "tools":
-            return self.context()
-        if op == "startLogin":
-            if type(x.get("enabled")) is not bool:
-                raise ValueError("请选择是否在登录时启动")
-            maintenance.set_autostart(x["enabled"], home=core.home)
-            return self.context()
-        if op == "testNotify":
-            return dict(message=b.window.test_notification())
-        if op == "restoreBackup":
-            if core.mode == "live" and (collector41.running(core.home) or sentinel34.running(core.home)):
-                raise ValueError("请暂停重点监测和后台积累并等待进程退出，再恢复数据库")
-            if b.jobs or self.has_writer():
-                raise ValueError("请等待后台任务结束，或先停止更新再恢复")
-            if x.get("mode") != core.mode:
-                raise ValueError("当前行情库已改变，请重新选择备份")
-            mode = core.mode
-            b.timer.stop()
-            core.db.close()
-            try:
-                maintenance.restore_backup(core.home, mode, x["name"], prepare=core.prepare_restore)
-            finally:
-                core.switch(mode)
-                b.reset_schedule()
-                b.timer.start(5000)
-            core.status = "已恢复数据库 · 安全副本可在数据管理中查看"
-            return b.snapshot()
-        if op == "cancelTool":
-            name = x.get("name")
-            if name in EXTRA_JOBS - {"backupLocal"} and name in b.jobs:
-                b.jobs[name].set()
-            return dict(jobs=list(b.jobs))
+        if core.mode == "live" and (collector.running(core.home) or monitor_worker.running(core.home)):
+            raise ValueError("请暂停重点监测和后台积累并等待进程退出，再恢复数据库")
+        if b.jobs or self.has_writer():
+            raise ValueError("请等待后台任务结束，或先停止更新再恢复")
+        if x.get("mode") != core.mode:
+            raise ValueError("当前行情库已改变，请重新选择备份")
+        mode = core.mode
+        b.timer.stop()
+        core.db.close()
+        try:
+            maintenance.restore_backup(core.home, mode, x["name"], prepare=core.prepare_restore)
+        finally:
+            core.switch(mode)
+            b.reset_schedule()
+            b.timer.start(5000)
+        core.status = "已恢复数据库 · 安全副本可在数据管理中查看"
+        return b.snapshot()
+
+    def _cancel_tool(self, op, x):
+        jobs = self.bridge.jobs
+        name = x.get("name")
+        if name in EXTRA_JOBS - {"backupLocal"} and name in jobs:
+            jobs[name].set()
+        return dict(jobs=list(jobs))
+
+    def _start_tool(self, op, x):
         self.start(op, x)
-        return dict(jobs=list(b.jobs))
+        return dict(jobs=list(self.bridge.jobs))
+
+    # Prepare database reads and snapshots on the bridge thread. Only the
+    # returned function runs on the worker, with its own cancellation token.
+    def _prepare_backup(self, path, x):
+        core = self.bridge.core
+        home, mode = core.home, core.mode
+
+        def work(token, post, commit):
+            auto = bool(x.get("daily"))
+            saved = maintenance.create_backup(home, mode, daily=auto, now=now())
+            return dict(saved=saved.name if saved else "", daily=auto)
+
+        return work, None
+
+    def _prepare_crosscheck(self, path, x):
+        core = self.bridge.core
+        data = core.db.snapshot()
+        tracked = [r["code"] for group in ("positions", "watch", "rules") for r in data[group]]
+        tracked += [s["code"] for s in core.lifecycle.subscriptions() if s["enabled"]]
+        codes = list(dict.fromkeys([*INDICES, *tracked, *core.q.keys()]))[:80]
+
+        def work(token, post, commit):
+            return feed_health.crosscheck(codes)
+
+        return work, None
+
+    def _check_analysis_idle(self):
+        if {"flows", "panorama"}.intersection(self.bridge.jobs):
+            raise ValueError("请等待当前分析完成")
+
+    def _prepare_flows(self, path, x):
+        self._check_analysis_idle()
+        day = self.last_panorama_day
+        sample = self.last_quotes
+        codes = [
+            q["code"]
+            for q in sorted(
+                sample,
+                key=lambda q: (
+                    bool(sectors.classify(q["code"], q["name"], q.get("sector"))[0]),
+                    -(q.get("amount") or 0),
+                ),
+            )
+        ]
+        if not x.get("all"):
+            codes = codes[:80]
+        if not day or date.fromisoformat(day) > now().date():
+            raise ValueError("请先生成有效的板块快照")
+
+        def work(token, post, commit):
+            if x.get("all"):
+                market = sectors.fetch_all(day, codes, token, lambda value: post("progress", value))
+            else:
+                market = sectors.fetch_flows(day, codes)
+            _, rotation = panorama.compute(path, sample, day, token, lambda s: None, market)
+            return dict(market=market, sector=rotation)
+
+        return work, None
+
+    def _prepare_panorama(self, path, x):
+        b = self.bridge
+        wide = bool(x.get("wide"))
+        if wide and (BLOCKING | {"panorama"}).intersection(b.jobs):
+            raise ValueError("请等待当前行情或扫描任务结束后再获取沪深快照")
+        mode = b.core.mode
+        quotes = list(b.core.q.values())
+        self._check_analysis_idle()
+
+        def work(token, post, commit):
+            return panorama.analyze(path, quotes, mode, token, lambda s: post("progress", s), wide=wide)
+
+        return work, "panoramaWide" if wide else None
+
+    def _prepare_quality(self, path, x):
+        if (BLOCKING | {"tick", "detail"}).intersection(self.bridge.jobs):
+            raise ValueError("请在行情更新或扫描结束后再检查数据")
+        simulate = self.bridge.core.mode == "demo"
+
+        def work(token, post, commit):
+            return quality.run(
+                path,
+                repair=bool(x.get("repair")),
+                simulate=simulate,
+                cancel=token,
+                progress=lambda s: post("progress", s),
+                commit=commit,
+            )
+
+        return work, None
 
     def start(self, name, x):
+        prepare = JOB_PREPARERS.get(name)
+        if prepare is None:
+            raise ValueError("未知工具任务")
         b = self.bridge
         core = b.core
         mode, home = core.mode, core.home
@@ -153,41 +247,11 @@ class DesktopServices:
             raise ValueError("上一任务正在退出，请稍后再试")
         if name in ("crosscheck", "flows") and mode != "live":
             raise ValueError("请切换到联网行情")
-        wide = bool(x.get("wide"))
-        if name == "quality" and (BLOCKING | {"tick", "detail"}).intersection(b.jobs):
-            raise ValueError("请在行情更新或扫描结束后再检查数据")
-        if name == "panorama" and wide and (BLOCKING | {"panorama"}).intersection(b.jobs):
-            raise ValueError("请等待当前行情或扫描任务结束后再获取沪深快照")
-        quotes = list(core.q.values()) if name == "panorama" else []
-        codes = []
-        if name == "crosscheck":
-            data = core.db.snapshot()
-            tracked = [r["code"] for group in ("positions", "watch", "rules") for r in data[group]]
-            tracked += [s["code"] for s in core.lifecycle.subscriptions() if s["enabled"]]
-            codes = list(dict.fromkeys([*INDICES, *tracked, *core.q.keys()]))[:80]
-        if name in ("flows", "panorama") and {"flows", "panorama"}.intersection(b.jobs):
-            raise ValueError("请等待当前分析完成")
-        if name == "flows":
-            day = self.last_panorama_day
-            sample = self.last_quotes
-            codes = [
-                q["code"]
-                for q in sorted(
-                    sample,
-                    key=lambda q: (
-                        bool(sectors.classify(q["code"], q["name"], q.get("sector"))[0]),
-                        -(q.get("amount") or 0),
-                    ),
-                )
-            ]
-            if not x.get("all"):
-                codes = codes[:80]
-            if not day or date.fromisoformat(day) > now().date():
-                raise ValueError("请先生成有效的板块快照")
+        work, alias = prepare(self, path, x)
         token = threading.Event()
         b.jobs[name] = token
-        if name == "panorama" and wide:
-            b.jobs["panoramaWide"] = token
+        if alias:
+            b.jobs[alias] = token
         b.send(jobs=list(b.jobs))
 
         def post(kind, data):
@@ -203,36 +267,8 @@ class DesktopServices:
             return done
 
         def run():
-            result = {}
             try:
-                if name == "backupLocal":
-                    auto = bool(x.get("daily"))
-                    saved = maintenance.create_backup(home, mode, daily=auto, now=now())
-                    result = dict(saved=saved.name if saved else "", daily=auto)
-                elif name == "crosscheck":
-                    result = health25.crosscheck(codes)
-                elif name == "flows":
-                    if x.get("all"):
-                        market = sectors.fetch_all(
-                            day, codes, token, lambda value: post("progress", value)
-                        )
-                    else:
-                        market = sectors.fetch_flows(day, codes)
-                    _, rotation = panorama.compute(path, sample, day, token, lambda s: None, market)
-                    result = dict(market=market, sector=rotation)
-                elif name == "panorama":
-                    result = panorama.analyze(
-                        path, quotes, mode, token, lambda s: post("progress", s), wide=wide
-                    )
-                elif name == "quality":
-                    result = quality.run(
-                        path,
-                        repair=bool(x.get("repair")),
-                        simulate=mode == "demo",
-                        cancel=token,
-                        progress=lambda s: post("progress", s),
-                        commit=commit,
-                    )
+                result = work(token, post, commit)
             except Exception as exc:
                 errorlog.record(exc)
                 result = dict(error=str(exc) or "任务失败，请稍后再试")
@@ -292,3 +328,24 @@ class DesktopServices:
         if name in ("backupLocal", "crosscheck") or arg.get("error"):
             output["tools"] = self.context()
         b.send(**output)
+
+
+JOB_PREPARERS = routes.build(
+    (("panorama",), DesktopServices._prepare_panorama),
+    (("flows",), DesktopServices._prepare_flows),
+    (("crosscheck",), DesktopServices._prepare_crosscheck),
+    (("quality",), DesktopServices._prepare_quality),
+    (("backupLocal",), DesktopServices._prepare_backup),
+)
+EXTRA_JOBS = frozenset(JOB_PREPARERS)
+
+REQUESTS = routes.build(
+    (("archive",), DesktopServices._archive),
+    (("tools",), lambda desk, op, x: desk.context()),
+    (("startLogin",), DesktopServices._start_login),
+    (("testNotify",), lambda desk, op, x: dict(message=desk.bridge.window.test_notification())),
+    (("restoreBackup",), DesktopServices._restore_backup),
+    (("cancelTool",), DesktopServices._cancel_tool),
+    (EXTRA_JOBS, DesktopServices._start_tool),
+)
+OPERATIONS = frozenset(REQUESTS)
