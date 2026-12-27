@@ -2,7 +2,7 @@
 
 [文档首页](README.md) · [从源码启动](../CONTRIBUTING.md#从源码启动) · [设计决定](DECISIONS.md) · [构建与测试](../packaging/README.md)
 
-本文对应开发中的 [7.0](plan-7.0.md)。从隔离的 `STOCKRADAR_HOME` 启动 `main.py`，用示例库复现问题。查当前进度和已验证范围，请看[开发清单](TODO.md)和[验收记录](checks-7.0.md)。
+本文对应 [7.0](plan-7.0.md)。从隔离的 `STOCKRADAR_HOME` 启动 `main.py`，用示例库复现问题。查当前进度和已验证范围，请看[开发清单](TODO.md)和[验收记录](checks-7.0.md)。
 
 <a id="跟踪一次桌面操作"></a>
 
