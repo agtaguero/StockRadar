@@ -64,7 +64,8 @@ class Week:
             source=listings.SOURCE,
             profiles={
                 c: dict(
-                    industry=industry_groups.CATEGORIES[i % len(industry_groups.CATEGORIES)][1], listed="2010-01-04"
+                    industry=industry_groups.CATEGORIES[i % len(industry_groups.CATEGORIES)][1],
+                    listed="2010-01-04",
                 )
                 for i, c in enumerate(SYMBOLS)
             },

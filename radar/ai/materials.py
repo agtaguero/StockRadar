@@ -142,7 +142,9 @@ class Materials:
             if not snapshots.stock(code) or not (q := _quote(raw, code, self.anchor, self.example)):
                 continue
             self.quotes[code] = q
-            self.sectors[code] = q.get("sector") or industry_groups.industry(profiles.get(code), q["time"][:10])
+            self.sectors[code] = q.get("sector") or industry_groups.industry(
+                profiles.get(code), q["time"][:10]
+            )
             if q["name"] and len(q["name"]) >= 2 and q["name"] in seed.question:
                 found.add(code)
         # A personal quote is looked up only for an explicitly mentioned or authorized ticker.
@@ -326,7 +328,9 @@ class Materials:
                 if not self._flows[c]:
                     rows = self.fetch(c, "stock")
                     if isinstance(rows, list):
-                        self._flows[c] = next((r for r in rows if flow_evidence.evidence(r, c, self.day)), {})
+                        self._flows[c] = next(
+                            (r for r in rows if flow_evidence.evidence(r, c, self.day)), {}
+                        )
         return {c: self._flows[c] for c in codes if self._flows[c]}
 
     def events(self, c):

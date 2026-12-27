@@ -42,9 +42,13 @@ def schedule(win):
 with (
     patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
     patch.object(deb_install, "supported", return_value=True),
-    patch.object(deb_install, "authorize", side_effect=deb_install.InstallationError(deb_install.MESSAGES[126])) as auth,
+    patch.object(
+        deb_install, "authorize", side_effect=deb_install.InstallationError(deb_install.MESSAGES[126])
+    ) as auth,
     patch.object(update, "stream", side_effect=stream),
-    patch.object(native_dialogs, "confirm", side_effect=[native_dialogs.Cancel, None, native_dialogs.Cancel]) as confirm,
+    patch.object(
+        native_dialogs, "confirm", side_effect=[native_dialogs.Cancel, None, native_dialogs.Cancel]
+    ) as confirm,
 ):
     run(
         "update46",

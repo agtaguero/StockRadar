@@ -428,7 +428,8 @@ def decision_message(state, quotes, t, extras, *, trigger=None, flows=None):
             positions[c].update(
                 sellable=bool(qty),
                 sellableQty=qty,
-                extraYuan=lots.capacity(state["config"], h, price_rules.price_fen(quotes[c]["price"])) // 100
+                extraYuan=lots.capacity(state["config"], h, price_rules.price_fen(quotes[c]["price"]))
+                // 100
                 if fresh
                 else 0,
             )

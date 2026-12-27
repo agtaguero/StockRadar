@@ -242,7 +242,9 @@ def _issues(kind, code, day, r, simulate):
         bound = 1e16 if kind == "stock" else 1e17 if key == "cashflow" else 1e9
         if not _number(r.get(key), 0 if key == "debt" else -bound, bound):
             missing.append(title)
-    if not _text(r.get("source")) or (not simulate and r["source"] in (capital_flows.SAMPLE, "本地合成")):
+    if not _text(r.get("source")) or (
+        not simulate and r["source"] in (capital_flows.SAMPLE, "本地合成")
+    ):
         missing.append("真实来源")
     observed = _time({"time": r.get("observed")})
     if (

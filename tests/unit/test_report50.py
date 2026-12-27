@@ -106,7 +106,10 @@ class Choice(unittest.TestCase):
         clock = at(s["today"]["day"])
         selection_review.freeze(
             s,
-            dict(now=str(clock), rows=[decision_inputs.fact(quote(clock)), decision_inputs.fact(quote(self.t, LAST))]),
+            dict(
+                now=str(clock),
+                rows=[decision_inputs.fact(quote(clock)), decision_inputs.fact(quote(self.t, LAST))],
+            ),
             decision(orders=[]),
             clock,
         )

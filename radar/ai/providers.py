@@ -164,11 +164,7 @@ def _ollama(config, messages, cancel, *, schema=None):
     if model not in ollama.models(cancel):
         raise ValueError("本机没有这一模型，请用 ollama list 核对已安装名称及标签")
     info = ollama._request("/api/show", cancel, {"model": model})
-    if (
-        not ollama._local(info)
-        or not isinstance(info.get("model_info"), dict)
-        or not info["model_info"]
-    ):
+    if not ollama._local(info) or not isinstance(info.get("model_info"), dict) or not info["model_info"]:
         raise ValueError("无法核实本地权重。请使用已安装的非云端模型")
     caps = info.get("capabilities", ["completion"])
     if not isinstance(caps, list) or "completion" not in caps:

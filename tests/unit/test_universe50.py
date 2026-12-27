@@ -30,7 +30,9 @@ class Distribution(unittest.TestCase):
             groups = decision_inputs.chunks(rows, cap)
             self.assertEqual(sorted(r[0] for g in groups for r in g), sorted(universe))
             self.assertEqual(groups, decision_inputs.chunks(list(reversed(rows)), cap))
-            self.assertEqual(codes(groups), codes(decision_inputs.chunks([dict(r, pct=7) for r in rows], cap)))
+            self.assertEqual(
+                codes(groups), codes(decision_inputs.chunks([dict(r, pct=7) for r in rows], cap))
+            )
             next_session = [dict(r, at="2026-12-15 09:30:40") for r in rows]
             self.assertNotEqual(codes(groups), codes(decision_inputs.chunks(next_session, cap)))
             stats = decision_inputs.distribution(groups)
@@ -62,7 +64,9 @@ class Distribution(unittest.TestCase):
 
     def test_revisit_is_scoped_to_an_explicit_request(self):
         base = dict(day=DAY, parts=1, index=0)
-        msg = decision_inputs.scout_message(base, decision_inputs.chunks([decision_inputs.fact(quote(at(), FIRST))], 200)[0])
+        msg = decision_inputs.scout_message(
+            base, decision_inputs.chunks([decision_inputs.fact(quote(at(), FIRST))], 200)[0]
+        )
         approved = dict(msg, emptyReview=True)
         answer = dict(view="等待更广泛的成交确认", picks=[])
         for bad in (True, None, "10", 1, -35, 61, 2.5):

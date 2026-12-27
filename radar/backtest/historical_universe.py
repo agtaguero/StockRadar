@@ -405,7 +405,9 @@ def page(db, x):
 def _worker(path, params, token, post):
 
     chunks = Chunks() if params.get("scale") == "batch" else None
-    result = historical_universe_engine.compute(path, params, token, lambda text: post("progress", text), collector=chunks)
+    result = historical_universe_engine.compute(
+        path, params, token, lambda text: post("progress", text), collector=chunks
+    )
     if token.is_set():
         raise InterruptedError("历史池回测已取消")
     post("progress", "正在整理逐日信号和版本依据")

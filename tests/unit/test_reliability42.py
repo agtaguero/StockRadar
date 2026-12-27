@@ -148,7 +148,9 @@ class Cases(unittest.TestCase):
             with patch.object(timing, "now", return_value=datetime.fromisoformat(D[5] + " 18:00:00")):
                 self.c.save_bars(code, [bar(d, 10 if d < D[2] else 5) for d in D[:6]])
         with patch.object(timing, "now", return_value=datetime.fromisoformat(D[5] + " 19:00:00")):
-            result = forward_tracking.compute(self.c.home / "live.sqlite3", forward_tracking.options({}, "live"))
+            result = forward_tracking.compute(
+                self.c.home / "live.sqlite3", forward_tracking.options({}, "live")
+            )
         h = result["rows"][0]["horizons"]["5"]
         self.assertEqual((h["peerN"], h["sector"], h["sectorAlpha"]), (1, 0, h["net"]))
         self.assertGreater(h["net"], -1)
@@ -163,7 +165,9 @@ class Cases(unittest.TestCase):
     def test_cash_dividend_and_buy_on_ex_day(self):
         series = {day: bar(day, 10 if day < D[2] else 9.8) for day in D[:4]}
         a = dict(cash=2, transfer=0, bonus=0)
-        self.assertEqual(reference_adjustments.peer_return(C, series, D, 3, {D[1]: a, D[2]: a}, set()), 0)
+        self.assertEqual(
+            reference_adjustments.peer_return(C, series, D, 3, {D[1]: a, D[2]: a}, set()), 0
+        )
 
     def test_short_numbers_and_plans(self):
         plans = [dict(code=C, locked=D[0] + " 09:00:00", ended="")]

@@ -34,7 +34,9 @@ def edition(db, ref):
         or not isinstance(picks, list)
         or not 1 <= len(picks) <= 5
         or not all(
-            isinstance(p, dict) and snapshots.stock(p.get("code")) and price_rules.price_fen(p.get("price"))
+            isinstance(p, dict)
+            and snapshots.stock(p.get("code"))
+            and price_rules.price_fen(p.get("price"))
             for p in picks
         )
         or len({p["code"] for p in picks}) != len(picks)

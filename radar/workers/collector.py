@@ -239,7 +239,9 @@ def serve(home):
                             last_refresh = time.monotonic()
                         item = c.db.read(next_item, day, cfg, scope, t)
                         if item:
-                            book.update(status="积累中 · " + KINDS[item[1]], beat=monitor_worker.stamp(t))
+                            book.update(
+                                status="积累中 · " + KINDS[item[1]], beat=monitor_worker.stamp(t)
+                            )
                             ch.write(home / HEART, book)
                             if work(c, cfg, day, item, calendar=calendar):
                                 book["version"] += 1

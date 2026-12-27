@@ -219,7 +219,9 @@ def more_samples(core):
     partial = fetch("600002", "value", "2026-12-11", None)[0]
     partial["pb"] = None
     fundamentals._save(core.db.connection, [stale, partial])
-    minute_archive.change_state(core, dict(code="600003", day="2026-12-11", kind="停牌", source="测试停牌"))
+    minute_archive.change_state(
+        core, dict(code="600003", day="2026-12-11", kind="停牌", source="测试停牌")
+    )
 
 
 if __name__ == "__main__":

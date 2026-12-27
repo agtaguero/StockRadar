@@ -63,7 +63,8 @@ class News(unittest.TestCase):
             announcements.link(self.core, FIRST, REF, "pdf")
         company_profile.save(self.core, FIRST, "news", self.news)
         self.assertEqual(
-            announcements.link(self.core, FIRST, REF, "pdf"), "https://pdf.dfcfw.com/pdf/H2_" + REF + "_1.pdf"
+            announcements.link(self.core, FIRST, REF, "pdf"),
+            "https://pdf.dfcfw.com/pdf/H2_" + REF + "_1.pdf",
         )
         self.assertEqual(
             announcements.link(self.core, FIRST, REF, "detail"),
@@ -128,7 +129,9 @@ class News(unittest.TestCase):
         self.assertEqual([k for k, v in events], ["feature", "notice"])
         self.assertNotIn(PRIVATE, dump(events[0]))
         self.assertEqual(events[1][1][1], self.news)
-        with patch.object(company_profile, "announcements", side_effect=feeds.FeedError("network")) as fn:
+        with patch.object(
+            company_profile, "announcements", side_effect=feeds.FeedError("network")
+        ) as fn:
             token = SimpleNamespace(is_set=lambda: False, wait=lambda seconds: False)
             self.assertFalse(market_inputs.notices([FIRST] * 5, token, post))
             self.assertEqual(fn.call_count, 3)
@@ -166,10 +169,14 @@ class News(unittest.TestCase):
         self.assertEqual(row["depth"], 61)
         self.assertEqual(row["notices7"], 2)
         self.assertNotIn(PRIVATE, str(row))
-        market_inputs.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=9.8, depth=60, pct20=4))
+        market_inputs.merge_features(
+            row, dict(seriesDay="2026-12-11", seriesClose=9.8, depth=60, pct20=4)
+        )
         self.assertNotIn("pct20", row)
         self.assertNotIn("seriesClose", row)
-        market_inputs.merge_features(row, dict(seriesDay="2026-12-11", seriesClose=10.0, depth=61, pct20=5))
+        market_inputs.merge_features(
+            row, dict(seriesDay="2026-12-11", seriesClose=10.0, depth=61, pct20=5)
+        )
         self.assertNotIn("pct20", row)
         market_inputs.merge_features(row, dict(seriesDay="2026-12-14", seriesClose=10.2, depth=4))
         self.assertEqual(row["seriesClose"], 10.2)

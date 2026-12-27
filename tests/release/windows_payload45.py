@@ -171,7 +171,9 @@ def main():
     check(os.name == "nt" and exe.is_file(), "use the Windows package runtime")
     check(Path(radar.__file__).resolve().is_relative_to(exe.parent / "app"), "wrong package")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=("workers", "flow", "login", "duplicate", "selfcheck", "partial"))
+    parser.add_argument(
+        "case", choices=("workers", "flow", "login", "duplicate", "selfcheck", "partial")
+    )
     parser.add_argument("--close", type=date.fromisoformat, help="联网核对指定的上次收盘日期")
     args = parser.parse_args()
     if args.close and args.case != "flow":

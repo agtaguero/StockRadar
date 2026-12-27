@@ -168,6 +168,7 @@ def process(db, book, rows, event, private, clock, *, notices=(), guard=None):
     """Share alert identifiers and cooldowns with the desktop. Reserve delivery before network I/O."""
     if rows:
         from radar.base import name_initials
+
         for q in rows:
             cached = db.execute("SELECT data FROM quotes WHERE code=?", (q["code"],)).fetchone()
             last = json.loads(cached[0]) if cached else {}

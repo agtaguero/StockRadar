@@ -144,7 +144,9 @@ class Assertions(unittest.TestCase):
             code=FIRST, direction="above", price=10.5, why="当前价10.5元", basis=["price", "pct"]
         )
         with self.assertRaisesRegex(ValueError, FIRST):
-            decision_protocol.parse(dump(decision(levels=[watch])), "decide", dict(self.data, priceReview=True))
+            decision_protocol.parse(
+                dump(decision(levels=[watch])), "decide", dict(self.data, priceReview=True)
+            )
         self.assertFalse(self.s["pending"])
         self.assertFalse(self.s["book"]["trades"])
 

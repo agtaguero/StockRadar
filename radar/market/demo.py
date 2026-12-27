@@ -80,8 +80,7 @@ _BY_CODE = {instrument.code: instrument for instrument in _UNIVERSE}
 
 def _trading_days():
     # Exchange holidays intersecting this fixed April–December 2025 window.
-    holidays = {"05-01", "05-02", "05-05", "06-02", "10-01", "10-02", "10-03",
-                "10-06", "10-07", "10-08"}
+    holidays = {"05-01", "05-02", "05-05", "06-02", "10-01", "10-02", "10-03", "10-06", "10-07", "10-08"}
     day = date.fromisoformat(AS_OF[:10])
     days = []
     while len(days) < 160:
@@ -119,7 +118,7 @@ def _session(s):
         anchors = [x * s.change for x in path]
         noise = 0.046
     else:
-        spread = {"breakout": 1.42, "pullback": .48}.get(s.pattern, .92)
+        spread = {"breakout": 1.42, "pullback": 0.48}.get(s.pattern, 0.92)
         anchors = [s.change * i / 12 + rng.uniform(-spread, spread) for i in range(12)]
         anchors.append(s.change)
         noise = 0.12
@@ -132,21 +131,31 @@ def _session(s):
         jitter = (0.9 * jitter + rng.uniform(-noise, noise)) * (1 - 1 / (21 - step))
         move = anchors[j] * (1 - t) + anchors[j + 1] * t + jitter
         prices.append(round(s.prev * (1 + move / 100), 2))
-        weights.append((1 + 4 * exp(-i / 14) + 2 * exp((i - 240) / 12)) * rng.uniform(.6, 1.4))
+        weights.append((1 + 4 * exp(-i / 14) + 2 * exp((i - 240) / 12)) * rng.uniform(0.6, 1.4))
     prices.append(round(s.prev * (1 + s.change / 100), 2))
     weights.append(7)
     if not path:  # closing call auction
         prices[238:240] = [prices[237]] * 2
         weights[238:240] = [0, 0]
 
-    ratio = {"breakout": rng.uniform(1.7, 2.6), "pullback": rng.uniform(.65, .8)}.get(
-        s.pattern, rng.uniform(.72, 1.33))
+    ratio = {"breakout": rng.uniform(1.7, 2.6), "pullback": rng.uniform(0.65, 0.8)}.get(
+        s.pattern, rng.uniform(0.72, 1.33)
+    )
     unit = ratio * _base_volume(s) / sum(weights)
-    points = [dict(time=_minute_time(i), price=p, volume=round(unit * weights[i] / 100) * 100)
-              for i, p in enumerate(prices)]
+    points = [
+        dict(time=_minute_time(i), price=p, volume=round(unit * weights[i] / 100) * 100)
+        for i, p in enumerate(prices)
+    ]
     amount = sum(m["volume"] * _INDEX_AVERAGE.get(s.code, m["price"]) for m in points)
-    bar = dict(date=_DAYS[-1], open=prices[0], high=max(prices), low=min(prices), close=prices[-1],
-               volume=sum(m["volume"] for m in points), amount=round(amount, 2))
+    bar = dict(
+        date=_DAYS[-1],
+        open=prices[0],
+        high=max(prices),
+        low=min(prices),
+        close=prices[-1],
+        volume=sum(m["volume"] for m in points),
+        amount=round(amount, 2),
+    )
     return points, bar
 
 
@@ -157,30 +166,39 @@ def _history(s):
     # Reconstruct earlier bars backwards from the specified previous close.
     close = s.prev
     phase = rng.uniform(0, 6.28)
-    scale = .38 if s.code in _INDEX_PATHS else 1
+    scale = 0.38 if s.code in _INDEX_PATHS else 1
     base = _base_volume(s)
     for ago, day in enumerate(reversed(_DAYS[:-1]), 1):
-        change = scale * (.004 * sin(phase + ago / 9) + rng.uniform(-.024, .024))
-        volume_ratio = rng.uniform(.77, 1.23)
+        change = scale * (0.004 * sin(phase + ago / 9) + rng.uniform(-0.024, 0.024))
+        volume_ratio = rng.uniform(0.77, 1.23)
         if s.pattern and 20 < ago <= 60:
-            change = rng.uniform(-.012, .018)
+            change = rng.uniform(-0.012, 0.018)
         elif s.pattern == "breakout" and ago <= 20:
-            change = rng.uniform(-.004, .009)
+            change = rng.uniform(-0.004, 0.009)
         elif s.pattern == "pullback" and ago <= 20:
-            change = rng.uniform(-.001, .007)
+            change = rng.uniform(-0.001, 0.007)
             if ago <= 4:
-                change = -.0065 + rng.uniform(-.001, .001)
-                volume_ratio = .74 + .06 * ago
-        if abs(change) > .02:
+                change = -0.0065 + rng.uniform(-0.001, 0.001)
+                volume_ratio = 0.74 + 0.06 * ago
+        if abs(change) > 0.02:
             volume_ratio *= 1.9
         prev = round(close / (1 + change), 2)
-        opening = round(prev * (1 + scale * rng.uniform(-.005, .005)), 2)
-        high = round(max(opening, close) * (1 + scale * rng.uniform(.002, .011)), 2)
-        low = round(min(opening, close) * (1 - scale * rng.uniform(.002, .011)), 2)
+        opening = round(prev * (1 + scale * rng.uniform(-0.005, 0.005)), 2)
+        high = round(max(opening, close) * (1 + scale * rng.uniform(0.002, 0.011)), 2)
+        low = round(min(opening, close) * (1 - scale * rng.uniform(0.002, 0.011)), 2)
         volume = round(volume_ratio * base / 100) * 100
         vwap = _INDEX_AVERAGE.get(s.code, (opening + high + low + close) / 4)
-        bars.append(dict(date=day, open=opening, high=high, low=low, close=close,
-                         volume=volume, amount=round(volume * vwap, 2)))
+        bars.append(
+            dict(
+                date=day,
+                open=opening,
+                high=high,
+                low=low,
+                close=close,
+                volume=volume,
+                amount=round(volume * vwap, 2),
+            )
+        )
         close = prev
     return bars[::-1]
 
@@ -189,10 +207,23 @@ def quotes() -> list[dict]:
     result = []
     for s in _UNIVERSE:
         bar = _session(s)[1]
-        result.append(dict(code=s.code, name=s.name, initials=s.initials, sector=s.sector,
-                           price=bar["close"], prev=s.prev, open=bar["open"], high=bar["high"],
-                           low=bar["low"], volume=bar["volume"], amount=bar["amount"],
-                           time=AS_OF, source=SOURCE))
+        result.append(
+            dict(
+                code=s.code,
+                name=s.name,
+                initials=s.initials,
+                sector=s.sector,
+                price=bar["close"],
+                prev=s.prev,
+                open=bar["open"],
+                high=bar["high"],
+                low=bar["low"],
+                volume=bar["volume"],
+                amount=bar["amount"],
+                time=AS_OF,
+                source=SOURCE,
+            )
+        )
     return result
 
 

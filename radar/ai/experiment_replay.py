@@ -71,7 +71,11 @@ def home(db):
         for i, k, p, t, a, b, s in db.execute(query)
     ]
     return dict(
-        sources=sources, rounds=rounds, labels=anonymous_protocol.LABELS, fields=list(SORT), reasons=REASONS
+        sources=sources,
+        rounds=rounds,
+        labels=anonymous_protocol.LABELS,
+        fields=list(SORT),
+        reasons=REASONS,
     )
 
 
@@ -146,7 +150,9 @@ def prepare(path, mode, source, token, post):
                 choices.get(c),
             ]
         frames.append(run_history.pack(frame))
-    return dict(source=source, fingerprint=r["fingerprint"], meta=run_history.pack(archive), frames=frames)
+    return dict(
+        source=source, fingerprint=r["fingerprint"], meta=run_history.pack(archive), frames=frames
+    )
 
 
 def _new(db, source, count, parent=None):

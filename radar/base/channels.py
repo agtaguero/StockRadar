@@ -54,7 +54,9 @@ def read(path, *, strict=False):
                 or not host.safe(path, st, private=True, fd=f.fileno())
             ):
                 raise ValueError
-            data = json.loads(database.private(f.read(MAX_SIZE + 1), path.name, database.key(), decrypt=True))
+            data = json.loads(
+                database.private(f.read(MAX_SIZE + 1), path.name, database.key(), decrypt=True)
+            )
         if not isinstance(data, dict):
             raise ValueError
         return data

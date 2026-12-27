@@ -92,7 +92,9 @@ class Refresh30(TestCase):
         self.clock = Mock(return_value=NOW)
         for name in ("radar.base.timing.now", "radar.app.core.now", "radar.market.quotes.now"):
             self.replace(name, self.clock)
-        self.network = self.replace("radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline")))
+        self.network = self.replace(
+            "radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline"))
+        )
         self.replace("radar.market.watchlist_refresh.INTERVAL", 0)
         self.core = Core(home)
         self.addCleanup(lambda: self.core.db.close())
@@ -155,7 +157,9 @@ class Refresh30(TestCase):
 
     def test_summary_details_and_journal_only_load_the_requested_part(self):
         self.core.db.watch(CODE, "自选")
-        with patch("radar.market.watchlist_refresh._history", side_effect=AssertionError("unneeded history")):
+        with patch(
+            "radar.market.watchlist_refresh._history", side_effect=AssertionError("unneeded history")
+        ):
             summary = self.page(part="status")
             items = self.page(part="items")
         self.assertTrue({"rows", "runs", "run"}.isdisjoint(summary))
@@ -166,7 +170,9 @@ class Refresh30(TestCase):
         self.assertEqual(complete["repairPlan"], summary["repairPlan"])
         self.collect(op="repair63", confirm=True, plan=summary["repairPlan"])
         result = self.page()
-        with patch("radar.market.watchlist_quality.snapshot", side_effect=AssertionError("unneeded scan")):
+        with patch(
+            "radar.market.watchlist_quality.snapshot", side_effect=AssertionError("unneeded scan")
+        ):
             log = self.page(part="log", id=result["run"]["id"])
         self.assertEqual(log["run"], result["run"])
         self.assertEqual(log["runs"], result["runs"])
@@ -261,7 +267,10 @@ class Refresh30(TestCase):
         self.bridge.hub.run.reset_mock()
         for field in ("target", "reportTarget"):
             changed = self.page() | {field: "2027-03-31"}
-            with patch("radar.market.watchlist_quality.snapshot", return_value=changed), self.assertRaisesRegex(ValueError, "项目已变化"):
+            with (
+                patch("radar.market.watchlist_quality.snapshot", return_value=changed),
+                self.assertRaisesRegex(ValueError, "项目已变化"),
+            ):
                 self.desk.request("repair63", request)
         for i in range(12):
             self.core.db.watch(f"6001{i:02}", "自选")

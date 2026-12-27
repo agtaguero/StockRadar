@@ -63,7 +63,9 @@ def _expansion(ratio):
 def _first_board(bars, rate, upper, peak, ratio, volume_text):
     name = "首板突破"
     before, yesterday, today = bars[-3:]
-    if yesterday["date"] != price_rules.previous_session_iso(today["date"]) or before["date"] != price_rules.previous_session_iso(yesterday["date"]):
+    if yesterday["date"] != price_rules.previous_session_iso(today["date"]) or before[
+        "date"
+    ] != price_rules.previous_session_iso(yesterday["date"]):
         return _missing(name, "缺少相邻的前两个交易日，不能排除连板")
     base, last = price_rules.price_fen(before["close"]), price_rules.price_fen(yesterday["close"])
     if (
@@ -78,7 +80,11 @@ def _first_board(bars, rate, upper, peak, ratio, volume_text):
     if prior_lower <= 0 or not price_rules.valid_range(yesterday, last, prior_upper, prior_lower):
         return _missing(name, "昨日价格超出估算范围，需核实除权或特殊交易")
 
-    first, at_limit, breakout = last < prior_upper, price_rules.price_fen(today["close"]) == upper, today["close"] > peak
+    first, at_limit, breakout = (
+        last < prior_upper,
+        price_rules.price_fen(today["close"]) == upper,
+        today["close"] > peak,
+    )
     risks = []
     if not first:
         risks.append("昨日已收在估算涨停价，今日再涨停属于连板")
@@ -222,7 +228,9 @@ def evaluate(q: dict, bars: list[dict], ctx: dict) -> list[dict]:
         upper, lower = price_rules.bounds(prev_fen, rate)
         if not price_fen or lower <= 0 or not price_rules.valid_range(today, price_fen, upper, lower):
             problem = "价格无效或超过估算涨跌停范围，需核实除权及特殊交易"
-        elif price_rules.price_fen(today["high"]) == price_rules.price_fen(today["low"]) and price_fen in (upper, lower):
+        elif price_rules.price_fen(today["high"]) == price_rules.price_fen(
+            today["low"]
+        ) and price_fen in (upper, lower):
             problem = "一字涨跌停，成交受限"
     if problem:
         return [_missing(name, problem) for name in _TRIGGERS]

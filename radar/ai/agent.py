@@ -168,7 +168,9 @@ def _ask(config, options, payload, control, usage, refs=()):
     if len(payload) > 65536:
         raise ValueError("研究资料过多，请缩小股票和周期范围")
     schema = (
-        tool_protocol.schema(options, refs) if config.provider in ("chatgpt", "openai", "ollama") else None
+        tool_protocol.schema(options, refs)
+        if config.provider in ("chatgpt", "openai", "ollama")
+        else None
     )
     return providers.generate(
         config,

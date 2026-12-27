@@ -194,7 +194,9 @@ def merge_features(row, incoming):
     conflict = incoming.get("blockedDay") == day or (
         same
         and any(
-            row[k] != incoming[k] for k in ("seriesClose", *decision_inputs.SERIES) if k in row and k in incoming
+            row[k] != incoming[k]
+            for k in ("seriesClose", *decision_inputs.SERIES)
+            if k in row and k in incoming
         )
     )
     if not conflict and same and row.get("depth", 0) > incoming.get("depth", 0):

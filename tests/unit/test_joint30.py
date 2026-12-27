@@ -324,7 +324,9 @@ class Joint(unittest.TestCase):
         for phase in ("核对收盘", "核对披露", "逐日核对", "模拟成交"):
             token = threading.Event()
             with self.assertRaises(InterruptedError):
-                joint_engine.compute(self.path, p, token, lambda msg: token.set() if phase in msg else None)
+                joint_engine.compute(
+                    self.path, p, token, lambda msg: token.set() if phase in msg else None
+                )
         b = SimpleNamespace(core=self.c, jobs={}, hub=Mock(), send=Mock(), services=Mock())
         b.services.scanner_active.return_value = False
         desk = dispatch.Desk(b)

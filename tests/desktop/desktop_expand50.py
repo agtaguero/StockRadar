@@ -54,9 +54,7 @@ with ExitStack() as stack:
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=lambda *a, **kw: series(n=100)))
     stack.enter_context(patch.object(price_downloads, "DELAY", 0))
     stack.enter_context(
-        patch.object(
-            inputs, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes}
-        )
+        patch.object(inputs, "enrich", side_effect=lambda codes, *a, **kw: {c: report(c) for c in codes})
     )
     run(
         "expand50",

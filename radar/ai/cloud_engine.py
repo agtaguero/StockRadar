@@ -144,7 +144,9 @@ def summary(s):
 
 
 def _reject(s, t, order, reason, *, result=None):
-    order_feedback.outcome(s, order, result or order_feedback.REJECTIONS.get(reason, order_feedback.OTHER))
+    order_feedback.outcome(
+        s, order, result or order_feedback.REJECTIONS.get(reason, order_feedback.OTHER)
+    )
     s["today"]["rejected"] += 1
     event(s, t, "reject", reason, order=order)
 

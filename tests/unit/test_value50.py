@@ -123,7 +123,9 @@ class Paging(unittest.TestCase):
             )
 
         with patch.object(
-            feeds, "get_text", side_effect=[response(codes, 1), response(codes[:20]), response(codes[20:])]
+            feeds,
+            "get_text",
+            side_effect=[response(codes, 1), response(codes[:20]), response(codes[20:])],
         ) as call:
             rows = inputs.enrich(codes, D, self.token, group=40)
             self.assertEqual(set(codes), set(rows))
@@ -232,9 +234,7 @@ class Local(unittest.TestCase):
         self.assertEqual(r["pbPercentile"], 33.3)
         self.assertNotIn("私人", json.dumps(p, ensure_ascii=False))
         self.assertNotIn("测试行业", json.dumps(p, ensure_ascii=False))
-        self.assertNotIn(
-            "pe", inputs.cloud_inputs(self.path, [S], t + timedelta(days=1), Event())[S]
-        )
+        self.assertNotIn("pe", inputs.cloud_inputs(self.path, [S], t + timedelta(days=1), Event())[S])
 
     def test_weekend_can_fill_friday_but_a_saturday_disclosure_does_not_leak(self):
         friday = D + timedelta(days=4)
@@ -350,7 +350,9 @@ class Local(unittest.TestCase):
             ):
 
                 def fetch():
-                    return close_review._supplement(f, f["quotes"], finance, DATE, D, Event(), lambda _: None)
+                    return close_review._supplement(
+                        f, f["quotes"], finance, DATE, D, Event(), lambda _: None
+                    )
 
                 if isinstance(failure, InterruptedError):
                     self.assertRaises(InterruptedError, fetch)
@@ -360,7 +362,9 @@ class Local(unittest.TestCase):
                     report_page.assert_not_called()
                 self.assertFalse(finance)
         with (
-            patch.object(peer_valuation, "fetch", return_value={P: value(P), S: value(S, period="2026-12-11")}),
+            patch.object(
+                peer_valuation, "fetch", return_value={P: value(P), S: value(S, period="2026-12-11")}
+            ),
             patch.object(inputs, "enrich", return_value={}) as report_page,
         ):
             self.assertEqual(fetch(), ([], False))

@@ -268,9 +268,7 @@ class Exchange(LocalDB):
     def test_utf8_file_round_trip_as_unsaved_draft(self):
         target = self.folder / "观察模板.JSON"
         original = formulas.TEMPLATES[0]
-        exported = dispatch.transfer(
-            self.c, "exportFormula26", dict(rule=dict(original, id=99)), target
-        )
+        exported = dispatch.transfer(self.c, "exportFormula26", dict(rule=dict(original, id=99)), target)
         self.assertEqual(exported["path"], str(target))
         text = target.read_text("utf-8")
         self.assertIn(original["name"], text)

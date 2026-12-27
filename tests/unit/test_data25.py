@@ -72,7 +72,9 @@ class Data25(unittest.TestCase):
         self.desk.receive(gap_repair.JOB, event, data, self.token)
 
     def state(self, when, kind):
-        return minute_archive.change_state(self.c, dict(code=CODE, day=when, kind=kind, source="交易所公告"))
+        return minute_archive.change_state(
+            self.c, dict(code=CODE, day=when, kind=kind, source="交易所公告")
+        )
 
     def test_calendar_bounds_and_preclose(self):
         self.assertEqual(minute_archive.bounds(self.c, 1), (date(2025, 3, 28), NOW.date()))
@@ -203,7 +205,9 @@ class Data25(unittest.TestCase):
     def test_minute_reopen_corrections_and_source_isolation(self):
         rows = [minute(f"09:{m}") for m in range(31, 36)]
         p = packet(*rows)
-        self.assertEqual(minute_archive.record_minutes(self.c, [p, p, packet(minute(day="2026-03-26"))]), 6)
+        self.assertEqual(
+            minute_archive.record_minutes(self.c, [p, p, packet(minute(day="2026-03-26"))]), 6
+        )
         self.assertEqual(minute_archive.record_minutes(self.c, [p]), 0)
         minute_archive.record_minutes(self.c, [packet(minute(volume=150))])
         minute_archive.record_minutes(self.c, [packet(minute(volume=5000), source="其他来源")])

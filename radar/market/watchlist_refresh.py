@@ -24,7 +24,13 @@ from radar.market.bar_inputs import close_day, valid_bar
 
 JOB = "refresh30"
 JOBS = {JOB}
-OPERATIONS = {"quality30", JOB, "repair63", "retryRefresh30", "stopRefresh30"} | refresh_schedule.OPERATIONS
+OPERATIONS = {
+    "quality30",
+    JOB,
+    "repair63",
+    "retryRefresh30",
+    "stopRefresh30",
+} | refresh_schedule.OPERATIONS
 INTERVAL = 0.65
 _WRITE_ERROR = "更新中断，记录未能完整保存，请检查磁盘空间和写入权限后重新打开行情库"
 _ORDER = ("quote", "bars", "stock", "value", "report")
@@ -419,7 +425,9 @@ class Desk:
         self._close("stopped", "退出或切库，更新已停止")
 
     def _changed(self):
-        return dict(scheduleChanged31=True, scheduleAlerts31=refresh_schedule.alert_count(self.b.core.db))
+        return dict(
+            scheduleChanged31=True, scheduleAlerts31=refresh_schedule.alert_count(self.b.core.db)
+        )
 
     def _outside_session(self, t):
         return self.automatic and (self.target != str(t.date()) or t.hour < 15)
@@ -485,7 +493,11 @@ class Desk:
             # Older callers still receive the complete result. A collapsed page
             # needs the same repair plan, but no per-stock payload or journal.
             part = x.get("part", "all")
-            if part not in ("all", "status", "items", "log") or scope not in ("all", "watch", "positions"):
+            if part not in ("all", "status", "items", "log") or scope not in (
+                "all",
+                "watch",
+                "positions",
+            ):
                 raise ValueError("请核对检查范围和查看内容")
             if part == "log":
                 result = dict(scope=scope, demo=core.mode == "demo")

@@ -148,7 +148,8 @@ def portfolio(db, qs, watch, day, detail=None):
     if detail is not None:
         detail["holdings"] = ordered + [dict(code=c, missing=True) for c in missing]
         detail["watch"] = moves + [
-            dict(code=c, group=interested[c], missing=True) for c in sorted(interested.keys() - qs.keys())
+            dict(code=c, group=interested[c], missing=True)
+            for c in sorted(interested.keys() - qs.keys())
         ]
     return dict(
         holdings=ordered[:100],
@@ -482,7 +483,13 @@ def calculate(path, frame, cfg, t, simulated, online, token, progress, on_bars=N
     return (
         r,
         got,
-        dict(reports=supplemental, contrasts=contrasts, flows=list(collected.values()), trail=trail, archive59=archive),
+        dict(
+            reports=supplemental,
+            contrasts=contrasts,
+            flows=list(collected.values()),
+            trail=trail,
+            archive59=archive,
+        ),
     )
 
 

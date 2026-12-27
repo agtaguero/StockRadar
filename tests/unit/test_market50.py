@@ -280,7 +280,9 @@ class Visible(unittest.TestCase):
 
         with (
             patch.object(statements, "_read", side_effect=payloads),
-            patch.object(company_profile.fundamentals, "_save", wraps=company_profile.fundamentals._save) as save,
+            patch.object(
+                company_profile.fundamentals, "_save", wraps=company_profile.fundamentals._save
+            ) as save,
         ):
             self.d.request("updateProfile50", dict(code=S, group="report"))
             token = self.b.jobs[DETAIL]

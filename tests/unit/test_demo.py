@@ -9,8 +9,7 @@ class DemoTests(unittest.TestCase):
     def test_snapshot(self):
         quotes = demo.quotes()
         indices, stocks = quotes[:4], quotes[4:]
-        self.assertEqual([q["code"] for q in indices],
-                         ["sh000001", "sz399001", "sz399006", "sh000300"])
+        self.assertEqual([q["code"] for q in indices], ["sh000001", "sz399001", "sz399006", "sh000300"])
         self.assertEqual([q["price"] > q["prev"] for q in indices], [True, True, False, True])
         self.assertEqual(len({q["code"] for q in stocks}), 48)
         self.assertGreaterEqual(len({q["sector"] for q in stocks}), 8)
@@ -61,19 +60,25 @@ class DemoTests(unittest.TestCase):
                 times = [m["time"] for m in ticks]
                 self.assertEqual(len(times), 241)
                 self.assertEqual(times, sorted(set(times)))
-                self.assertEqual([times[i] for i in (0, 120, 121, 240)],
-                                 ["09:30", "11:30", "13:01", "15:00"])
+                self.assertEqual(
+                    [times[i] for i in (0, 120, 121, 240)], ["09:30", "11:30", "13:01", "15:00"]
+                )
                 prices = [m["price"] for m in ticks]
-                self.assertEqual((prices[0], max(prices), min(prices), prices[-1]),
-                                 (q["open"], q["high"], q["low"], q["price"]))
+                self.assertEqual(
+                    (prices[0], max(prices), min(prices), prices[-1]),
+                    (q["open"], q["high"], q["low"], q["price"]),
+                )
                 self.assertEqual(q["volume"], sum(m["volume"] for m in ticks))
                 if q["code"].isdigit():
                     amount = sum(m["price"] * m["volume"] for m in ticks)
                     self.assertAlmostEqual(q["amount"], amount, places=2)
 
     def test_callers_cannot_mutate_the_sample(self):
-        for getter, args in [(demo.quotes, ()), (demo.history, ("000001",)),
-                             (demo.intraday, ("sh000001",))]:
+        for getter, args in [
+            (demo.quotes, ()),
+            (demo.history, ("000001",)),
+            (demo.intraday, ("sh000001",)),
+        ]:
             first = getter(*args)
             expected = first[-1].copy()
             first[-1].clear()

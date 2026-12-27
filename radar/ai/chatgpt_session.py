@@ -333,11 +333,7 @@ class Session:
             raise RuntimeError("已拦截可能包含认证信息的回答")
         if usage is not None and getattr(usage, "record_model", False):
             name = data.get("model")
-            if (
-                capabilities.valid_name(name)
-                and grant.access not in name
-                and grant.refresh not in name
-            ):
+            if capabilities.valid_name(name) and grant.access not in name and grant.refresh not in name:
                 usage["model"] = name
         return answer
 

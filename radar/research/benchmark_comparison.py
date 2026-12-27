@@ -73,7 +73,11 @@ def _order(days, code, item):
 
 def _benchmark(book, buy, due):
     index = book.benchmark
-    if due >= len(book.days) or index.state[buy] != price_tape.PRICE or index.state[due] != price_tape.PRICE:
+    if (
+        due >= len(book.days)
+        or index.state[buy] != price_tape.PRICE
+        or index.state[due] != price_tape.PRICE
+    ):
         return None
     return 100 * (index.open[due] / index.open[buy] - 1)
 

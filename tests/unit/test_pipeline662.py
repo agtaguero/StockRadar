@@ -119,7 +119,8 @@ class Paper(Wire):
                 else market.decision(orders=[], next=45)
             )
         self.assertEqual(
-            payload["text"], dict(format={"type": "json_schema", **decision_protocol.schema(MODEL, stage)})
+            payload["text"],
+            dict(format={"type": "json_schema", **decision_protocol.schema(MODEL, stage)}),
         )
         self.assertEqual(payload["instructions"], decision_protocol.prompt(stage))
         return http(stream(market.dump(answer), usage=dict(input_tokens=1000, output_tokens=200)))
@@ -138,7 +139,9 @@ class Paper(Wire):
 
     def test_quota_before_first_decision_pauses_and_never_replays(self):
         self.routes.replies.append(
-            http(event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH))))
+            http(
+                event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH)))
+            )
         )
         self.start()
         self.b.drain()

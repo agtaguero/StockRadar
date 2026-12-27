@@ -81,7 +81,9 @@ class Membership(TestCase):
         self.core.db.watch("600519", "自选")
         self.assertTrue(self.poll(CLOSE.replace(hour=18)))
         self.assertTrue(self.poll(CLOSE + timedelta(days=2)))
-        self.assertEqual(universe_versions.bounds(self.core)["positions"], dict(days=2, first=DAY, last=LAST))
+        self.assertEqual(
+            universe_versions.bounds(self.core)["positions"], dict(days=2, first=DAY, last=LAST)
+        )
         self.assertEqual(self.view()["days"], [LAST, DAY])
         self.assertEqual(self.view()["version"], 1)
         self.assertEqual(self.view(day=DAY)["version"], 2)

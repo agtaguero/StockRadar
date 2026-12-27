@@ -121,12 +121,16 @@ class Tape:
         if i and label == self.names[i - 1]:
             label = self.names[i - 1]
         self.names[i] = label if isinstance(label, str) else ""
-        self.special[i] = bool(row.get("exRight") or price_rules.name_warning(self.names[i]) == "除权除息")
+        self.special[i] = bool(
+            row.get("exRight") or price_rules.name_warning(self.names[i]) == "除权除息"
+        )
         self.open[i], self.high[i], self.low[i], self.close[i] = (
             row[k] for k in ("open", "high", "low", "close")
         )
         self.volume[i], self.amount[i] = row["volume"], row.get("amount", 0)
-        self.prev[i] = 0 if "prev" not in row else row["prev"] if price_rules.price_fen(row["prev"]) else -1
+        self.prev[i] = (
+            0 if "prev" not in row else row["prev"] if price_rules.price_fen(row["prev"]) else -1
+        )
 
     def halt(self, i):
         self.state[i] = HALTED
@@ -167,7 +171,8 @@ class Tape:
                 last = -1
                 continue
             if (self.special[i] and not event) or (
-                last >= 0 and not reference_adjustments.comparable(self.code, self.bar(i), self.bar(last), event)
+                last >= 0
+                and not reference_adjustments.comparable(self.code, self.bar(i), self.bar(last), event)
             ):
                 self.uncertain.add(i)
             if event or i in self.uncertain:

@@ -109,9 +109,7 @@ def diagnose() -> str:
         ref = opening.visible(getattr(page, "references", {}).get(symbol), clock)
         if ref:
             status = f"已撮合 {ref['matched']:.2f} 点" if "matched" in ref else "尚无开盘成交"
-            detail = (
-                f"{opening.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
-            )
+            detail = f"{opening.stage(clock)} · {status} · 昨收参考 {ref['prev']:.2f} 点 · {ref['time']}"
         elif q:
             quotes[name] = q
             detail = f"{q['price']:.2f} 点 · {q['time']} · {timing.quality(q, timing.now(), 'live')}"

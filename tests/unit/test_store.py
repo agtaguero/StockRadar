@@ -54,7 +54,8 @@ class StoreTests(unittest.TestCase):
         with self.db.connection as db:
             db.execute("UPDATE rules SET enabled=0 WHERE code='000005'")
         subscriptions = [
-            dict(code="000001", enabled=True), dict(code="000002"),
+            dict(code="000001", enabled=True),
+            dict(code="000002"),
             dict(code="000005", enabled=False),
         ]
         codes, blocked = self.db.quote_codes(subscriptions)
@@ -76,9 +77,9 @@ class StoreTests(unittest.TestCase):
                         "INSERT INTO bars(code,date,close,data,finalized) VALUES(?,?,?,?,?)",
                         (code, f"2025-04-{day:02d}", 10, "{}", int(not provisional)),
                     )
-        expected = list(dict.fromkeys(
-            r["code"] for r in self.db.snapshot()["records"] if r["returns"]["20"] is None
-        ))
+        expected = list(
+            dict.fromkeys(r["code"] for r in self.db.snapshot()["records"] if r["returns"]["20"] is None)
+        )
         self.assertEqual(expected, ["000004", "000002", "000001"])
         self.assertEqual(self.db.pending_reviews(), expected)
 

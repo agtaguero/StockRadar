@@ -150,7 +150,11 @@ def describe(day: date) -> dict:
     holiday = current.closed.get(day.toordinal())
     label = "交易日" if current.session(day) else f"{holiday or '周末'}休市"
     if day.year not in current.years:
-        label += "（据两市历史指数推算）" if day.year in historical_closures.YEARS else "（仅按周一至周五推算）"
+        label += (
+            "（据两市历史指数推算）"
+            if day.year in historical_closures.YEARS
+            else "（仅按周一至周五推算）"
+        )
     notice = ""
     if day.year in current.manual:
         label += "（" + holiday_calendar.LABEL + "）"

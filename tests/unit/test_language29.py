@@ -187,7 +187,9 @@ class Screening(unittest.TestCase):
     def test_missing_not_zero(self):
         query = "主力净流入小于10万，PE小于30"
         with (
-            patch.object(capital_flows, "batch", return_value={"000001": dict(main=1000, day="2025-12-16")}),
+            patch.object(
+                capital_flows, "batch", return_value={"000001": dict(main=1000, day="2025-12-16")}
+            ),
             patch.object(fundamentals, "metrics", return_value={}),
         ):
             result = strategy_drafts.snapshot_page(self.c, dict(text=query, filter="missing"))
@@ -209,6 +211,8 @@ class Screening(unittest.TestCase):
                 if m["industry"] == "银行" and m["pe"] < 30 and m["roe"] > 5
             },
         )
-        self.assertEqual(strategy_drafts.snapshot_page(c, dict(text=query, filter="all", page=2))["page"], 2)
+        self.assertEqual(
+            strategy_drafts.snapshot_page(c, dict(text=query, filter="all", page=2))["page"], 2
+        )
         with self.assertRaises(ValueError):
             strategy_drafts.snapshot_page(c, dict(text="银行，未知指标"))

@@ -170,7 +170,6 @@ class Review:
         if row["group"] == "positions" and hide:
             return dict(**data, hidden=True)
         if row["group"] == "strategies":
-
             data["fields"] = factors.FIELDS
             data["pools"] = dataset.POOLS
         return dict(**data, before=row["old"], after=row["value"])

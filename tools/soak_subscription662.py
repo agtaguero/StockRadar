@@ -40,7 +40,9 @@ class SubscriptionStub(Stub):
             trial.rotations += 1
             trial.access = ACCESS + str(trial.rotations)
             trial.refresh = REFRESH + str(trial.rotations)
-            body = snapshots.dump(tokens(access_token=trial.access, refresh_token=trial.refresh)).encode()
+            body = snapshots.dump(
+                tokens(access_token=trial.access, refresh_token=trial.refresh)
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

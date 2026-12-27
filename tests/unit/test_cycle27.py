@@ -221,7 +221,10 @@ class CycleTests(unittest.TestCase):
 
     def test_seven_phases_and_missing_prior(self):
         values = [(20, 40), (48, 34), (62, 60), (72, 60), (88, 75), (58, 73), (40, 55)]
-        self.assertEqual([sentiment_cycle._phase(s, p, None, 0, 0)[0] for s, p in values], list(sentiment_cycle.PHASES))
+        self.assertEqual(
+            [sentiment_cycle._phase(s, p, None, 0, 0)[0] for s, p in values],
+            list(sentiment_cycle.PHASES),
+        )
         self.assertIsNone(sentiment_cycle._phase(80, None, None, 0, 0)[0])
         self.assertEqual(sentiment_cycle._phase(60, 57, 50, 4, 0)[0], "分歧")
 

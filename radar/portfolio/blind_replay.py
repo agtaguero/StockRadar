@@ -311,7 +311,9 @@ def plan(db, x, cutoff):
     if "origin" in x:
         if not config["fixed"] or config["watch"]:
             raise ValueError("练习原有推荐时请固定首日和股票")
-        practice_origin.validate(db, x["origin"], config["codes"] or [config["code"]], x["start"], config["end"])
+        practice_origin.validate(
+            db, x["origin"], config["codes"] or [config["code"]], x["start"], config["end"]
+        )
         config["origin"] = dict(x["origin"])
     return config
 
@@ -377,7 +379,12 @@ def _create(core, snap, days, initial, stamp, prefix=()):
             )
     key = core.db.connection.execute(
         "INSERT INTO replay23_runs(mode, overview, snapshot, decisions) VALUES(?,?,?,?)",
-        (core.mode, daily_account._dump(info), daily_account._dump(snap), daily_account._dump(decisions)),
+        (
+            core.mode,
+            daily_account._dump(info),
+            daily_account._dump(snap),
+            daily_account._dump(decisions),
+        ),
     ).lastrowid
     return _view(key, info, snap, decisions)
 

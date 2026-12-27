@@ -164,4 +164,6 @@ if __name__ == "__main__":
             configure=lambda win: win.updater.timer.stop(),
             timeout=240000,
         )
-        assert not (feed.called or request.called or chat.called or plan.called), "guide must remain offline"
+        assert not (feed.called or request.called or chat.called or plan.called), (
+            "guide must remain offline"
+        )

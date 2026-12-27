@@ -171,7 +171,9 @@ class Thesis(unittest.TestCase):
             with self.subTest(path=path):
                 rows = [dict(code=FIRST, at=pos["asof"], price=10)]
                 pos["path"] = path
-                position_evidence.attach(self.s, rows, decision_protocol.DECISION_UNITS, at(hms="09:32:00"), 120)
+                position_evidence.attach(
+                    self.s, rows, decision_protocol.DECISION_UNITS, at(hms="09:32:00"), 120
+                )
                 self.assertNotIn("heldPeak", rows[0])
 
     def test_clipping_first_omits_whole_context_but_preserves_cash_and_quotes(self):

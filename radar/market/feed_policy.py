@@ -113,9 +113,7 @@ def status() -> list[dict]:
         return rows
 
 
-def _record(
-    index, kind, start, error="", pause=0, *, quote_day=None, retried=False, state="", end=None
-):
+def _record(index, kind, start, error="", pause=0, *, quote_day=None, retried=False, state="", end=None):
     with _lock:
         row = _health.setdefault(index, dict(successes=0, failures=0, retries=0))
         row["failures" if error else "successes"] += 1

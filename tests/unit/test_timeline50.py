@@ -88,12 +88,15 @@ class TimeAxis(unittest.TestCase):
             quote(t=now, prev=9.1, time="2026-12-14 09:31:00+08:00"),
         ):
             self.assertEqual(intraday_timeline.describe(data, q, now, False)["prev"], 10)
-        self.assertEqual(intraday_timeline.describe(data, {}, at("09:34"), False)["quality"], timing.STALE)
+        self.assertEqual(
+            intraday_timeline.describe(data, {}, at("09:34"), False)["quality"], timing.STALE
+        )
         with self.assertRaises(ValueError):
             intraday_timeline.describe(data, {}, at("09:30"), False)
         data = self.shape(bar(240))
         self.assertIn(
-            "收盘价", intraday_timeline.describe(data, quote(t=at("15:02")), at("15:02"), False)["notice"]
+            "收盘价",
+            intraday_timeline.describe(data, quote(t=at("15:02")), at("15:02"), False)["notice"],
         )
 
     def test_minute_update_window(self):

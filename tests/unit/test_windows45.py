@@ -55,7 +55,10 @@ class WindowsHost(unittest.TestCase):
                 else:
                     self.assertEqual(os.environ["QT_OPENGL"], "software")
                     self.assertEqual(os.environ["QT_QUICK_BACKEND"], "software")
-                    self.assertEqual(os.environ["QTWEBENGINE_CHROMIUM_FLAGS"], "--disable-gpu --disable-gpu-compositing")
+                    self.assertEqual(
+                        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"],
+                        "--disable-gpu --disable-gpu-compositing",
+                    )
 
     def test_profiles_keep_linux_and_windows_separate(self):
         with patch.dict(os.environ, {"LOCALAPPDATA": "/first", "XDG_DATA_HOME": "/second"}, clear=True):

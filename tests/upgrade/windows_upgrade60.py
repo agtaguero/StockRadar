@@ -55,7 +55,9 @@ def main():
         from radar.app import core
         from radar.app import diagnostics as safety41
         from radar.strategy import versions as strategy54
-    assert all(Path(m.__file__).resolve().is_relative_to(installed) for m in (core, safety41, strategy54))
+    assert all(
+        Path(m.__file__).resolve().is_relative_to(installed) for m in (core, safety41, strategy54)
+    )
     step, version, folder = sys.argv[1:]
     assert safety41.VERSION == version and step in ("seed", "verify")
     root = Path(folder)
@@ -76,7 +78,10 @@ def main():
             first = strategy54.save(db, spec)
             strategy54.save(db, dict(spec, name="升级验证第二版"), first["id"])
         assert db.execute("SELECT note FROM watch WHERE code='600036'").fetchone()[0] == "升级核对"
-        assert tuple(db.execute("SELECT cost,qty FROM positions WHERE code='600036'").fetchone()) == (42.51, 300)
+        assert tuple(db.execute("SELECT cost,qty FROM positions WHERE code='600036'").fetchone()) == (
+            42.51,
+            300,
+        )
         second, first = strategy54.saved(db)
         assert second["name"] == "升级验证第二版" and second["revision"] == 2
         assert second["parent"] == first["id"] and second["family"] == first["family"]

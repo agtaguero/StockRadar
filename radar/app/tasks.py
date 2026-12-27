@@ -98,7 +98,15 @@ RESEARCH = {
     "remind": ("收盘策略提醒", "strategy54"),
 }
 STOP = (
-    {"sweep", "history17", "research52", "refresh30", "audit64", workspace_jobs.DETAIL, workspace_jobs.TRACK}
+    {
+        "sweep",
+        "history17",
+        "research52",
+        "refresh30",
+        "audit64",
+        workspace_jobs.DETAIL,
+        workspace_jobs.TRACK,
+    }
     | workspace_jobs.BULK
     | historical_trials.JOBS
     | model_comparison.JOBS
@@ -281,7 +289,9 @@ class Desk:
             backup=c.config["dailyBackup"],
             lastBackup=b.services.backup_day,
             protected=database.active(),
-            independent=dict(collector=collector.running(c.home), monitor=monitor_worker.running(c.home)),
+            independent=dict(
+                collector=collector.running(c.home), monitor=monitor_worker.running(c.home)
+            ),
             inventory=store.read(exchange.inventory),
             labels=exchange.LABELS,
         )

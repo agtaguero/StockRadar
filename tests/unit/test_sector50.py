@@ -102,7 +102,9 @@ class Exchange(unittest.TestCase):
         self.assertFalse(industry_groups._profiles(d, dict(f, phase="盘中")))
         self.assertFalse(industry_groups._profiles(dict(d, complete=False), f))
         self.assertFalse(industry_groups._profiles(dict(d, source="用户标签"), f))
-        self.assertFalse(industry_groups._profiles(dict(d, day="2026-12-10"), dict(f, date="2026-12-10")))
+        self.assertFalse(
+            industry_groups._profiles(dict(d, day="2026-12-10"), dict(f, date="2026-12-10"))
+        )
 
     def test_exclusion_matches_brute_force_with_ties(self):
         rng = random.Random(500)
@@ -200,9 +202,9 @@ class Eligible(unittest.TestCase):
                     self.assertEqual(row[-2:], ["A", 3.5])
         self.assertEqual(seen, set(SYMBOLS) - {SYMBOLS[19]})
         pick = dict(code=target, why="同行差值3.5个百分点，报价相对强", basis=["industryGap", "pct"])
-        chosen = decision_protocol.parse(snapshots.dump(dict(view="仅做观察", picks=[pick])), "scout", original)[
-            "picks"
-        ][0]
+        chosen = decision_protocol.parse(
+            snapshots.dump(dict(view="仅做观察", picks=[pick])), "scout", original
+        )["picks"][0]
         self.assertEqual(chosen["origin"]["price"], 10.35)
         self.assertIn("其他", chosen["evidence"][0]["reference"])
         self.assertIn("A 农林牧渔", report._proof(chosen))

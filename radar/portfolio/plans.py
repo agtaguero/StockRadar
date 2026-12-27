@@ -249,7 +249,9 @@ def request(core, op, x):
             a.settings = risk.settings(x.get("settings"), a.settings)
             if a.key:
                 a.settings["equity"] = None
-            db.execute("INSERT OR REPLACE INTO risk19 VALUES(?,?)", (a.key, daily_account._dump(a.settings)))
+            db.execute(
+                "INSERT OR REPLACE INTO risk19 VALUES(?,?)", (a.key, daily_account._dump(a.settings))
+            )
             message = "已保存当前账户的风险设置"
         plans = _plans(a)
         accounts = [dict(id=0, name="手动持仓", day=risk._manual_day(core, a.clock))]

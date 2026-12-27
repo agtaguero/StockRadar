@@ -89,7 +89,9 @@ class Center(unittest.TestCase):
             patch("radar.market.quotes.iter_market", return_value=[[quote()]]),
             patch("radar.market.quotes.fetch_history") as call,
         ):
-            result = data_center.download([], set(), "all", 320, {}, SAT, Mock(is_set=lambda: True), Mock())
+            result = data_center.download(
+                [], set(), "all", 320, {}, SAT, Mock(is_set=lambda: True), Mock()
+            )
             self.assertIn("暂停", result)
             call.assert_not_called()
 

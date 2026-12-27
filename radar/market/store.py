@@ -402,7 +402,9 @@ class Store(LibraryAccess):
                 if not changed.rowcount:
                     raise ValueError("监测规则不存在或股票代码不匹配")
                 if current and current[0] != kind:
-                    reference_adjustments.reset_rule_day(self._db, rule_id, initial_time if peak else None)
+                    reference_adjustments.reset_rule_day(
+                        self._db, rule_id, initial_time if peak else None
+                    )
                 return
             # Legacy saves by code and kind keep the existing peak and cursor.
             self._db.execute(
@@ -453,8 +455,12 @@ class Store(LibraryAccess):
     def quote_codes(self, subscriptions):
         """Read only symbol columns, in the same priority order as a desktop snapshot."""
         held = [code for (code,) in self._db.execute("SELECT code FROM positions ORDER BY rowid")]
-        active = [s["code"] for s in subscriptions if s.get("enabled", True) and s.get("group") != "黑名单"]
-        alerts = [code for (code,) in self._db.execute("SELECT code FROM rules WHERE enabled ORDER BY id")]
+        active = [
+            s["code"] for s in subscriptions if s.get("enabled", True) and s.get("group") != "黑名单"
+        ]
+        alerts = [
+            code for (code,) in self._db.execute("SELECT code FROM rules WHERE enabled ORDER BY id")
+        ]
         watch, excluded = [], set()
         for code, group in self._db.execute("SELECT code,group_name FROM watch ORDER BY rowid"):
             if group == "黑名单":

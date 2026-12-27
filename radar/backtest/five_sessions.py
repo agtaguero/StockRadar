@@ -155,7 +155,9 @@ def _observe(state, rows, t, period, halted, conflicts):
         q = quotes.get(code)
         reason = state["frozen"].get(code) or halted.get(code) or _check(q, t, state["demo"], period)
         if reason:
-            if reason == "除权除息" and any(code in state[k]["holdings"] for k in execution_ledger.BOOKS):
+            if reason == "除权除息" and any(
+                code in state[k]["holdings"] for k in execution_ledger.BOOKS
+            ):
                 state["frozen"][code] = "持仓遇除权除息，冻结并沿用旧估值"
             missing[code] = reason
             continue

@@ -236,7 +236,9 @@ class Desk:
             }
             quotes = [q for q in quotes if (q["code"], q["time"]) not in conflicts]
         else:
-            quotes = [q for q in quotes if not company_profile.price_conflict(self.db, q["code"], q["time"])]
+            quotes = [
+                q for q in quotes if not company_profile.price_conflict(self.db, q["code"], q["time"])
+            ]
         if not quotes:
             return False
         self.b.core.accept(quotes, evaluate=False)
@@ -502,7 +504,6 @@ class Desk:
             row["noTrade"] = max(notices, key=lambda r: r["time"])
         return row
 
-
     def visible(self):
         if time.monotonic() - self.viewport > 75 or self.simulated:
             return [], ""
@@ -585,7 +586,9 @@ class Desk:
         self.run_job(
             DETAIL,
             f"{c} · {title}",
-            lambda token, post: company_profile.download(c, t, token, post, parts=parts, incremental=True),
+            lambda token, post: company_profile.download(
+                c, t, token, post, parts=parts, incremental=True
+            ),
         )
 
     def finance_batch(self, arg):
@@ -619,7 +622,9 @@ class Desk:
             try:
                 if k == "bars" and self.sections.get("quote") == "请求中":
                     self.queued_bars = data
-                self.sections[k] = company_profile.save(self.b.core, c, k, data, counts=self.section_counts)
+                self.sections[k] = company_profile.save(
+                    self.b.core, c, k, data, counts=self.section_counts
+                )
                 if k == "quote":
                     self.section_quote = data
                     if self.full == c and snapshots.current(data, timing.now()):

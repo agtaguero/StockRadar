@@ -76,7 +76,9 @@ def _basis(order, row):
     for fact in facts:
         k = fact["field"]
         _valid(k in decision_protocol.DECISION_UNITS and _number(row[k]) and row[k] == fact["value"])
-        results.append(dict(label=decision_protocol.DECISION_UNITS[k], value=row[k], asof=fact.get("asof", "")))
+        results.append(
+            dict(label=decision_protocol.DECISION_UNITS[k], value=row[k], asof=fact.get("asof", ""))
+        )
     return results
 
 
@@ -114,7 +116,10 @@ def _pair(day, records, example):
         tick = _at(r["at"], d)
         _valid(
             code not in held
-            and (time(9, 30) <= tick.time() < time(11, 30) or time(13) <= tick.time() < five_sessions.CUTOFF)
+            and (
+                time(9, 30) <= tick.time() < time(11, 30)
+                or time(13) <= tick.time() < five_sessions.CUTOFF
+            )
             and tick <= now
             and 0 <= (accepted - tick).total_seconds() <= screen_inputs.STALE_SECONDS
         )

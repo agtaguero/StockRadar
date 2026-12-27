@@ -84,7 +84,8 @@ def _batches(db, key, end, scan):
             packet["part"] != number
             or packet["parts"] != scan["parts"]
             or packet["day"] != scan["day"]
-            or packet["columns"] not in (list(screen_inputs.COLUMNS), list(screen_inputs.EXTENDED_COLUMNS))
+            or packet["columns"]
+            not in (list(screen_inputs.COLUMNS), list(screen_inputs.EXTENDED_COLUMNS))
             or any(len(r) != len(packet["columns"]) for r in packet["rows"])
             or not scan["observed"] <= sent <= answered <= scan["completed"]
             or not 1 <= len(packet["rows"]) <= screen_inputs.BATCH_SIZE[1]

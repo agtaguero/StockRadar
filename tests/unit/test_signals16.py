@@ -365,7 +365,10 @@ class BacktestSignals(unittest.TestCase):
         self.assertEqual(info["journalDays"], 0)
         self.assertIn("没有多策略档案", "".join(info["warnings"]))
         self.freeze(DAY)
-        with patch.object(strategy_signals, "_MAX_SIGNALS", 1), self.assertRaisesRegex(ValueError, "档案信号"):
+        with (
+            patch.object(strategy_signals, "_MAX_SIGNALS", 1),
+            self.assertRaisesRegex(ValueError, "档案信号"),
+        ):
             self.prepare(source="journal", codes=[])
         self.db.execute("UPDATE journal15_blocks SET evidence=X'79'")
         with self.assertRaisesRegex(ValueError, "原始依据"):

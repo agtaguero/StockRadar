@@ -194,7 +194,9 @@ def caption(s, t, throttle=0):
         if throttle:
             return caption + f" · 本机每分钟请求已满，约 {throttle} 秒后再检查"
         if elapsed(t, s["lastCall"]) < decision_inputs.gap(s["config"]):
-            ready = datetime.fromisoformat(s["lastCall"]) + timedelta(seconds=decision_inputs.gap(s["config"]))
+            ready = datetime.fromisoformat(s["lastCall"]) + timedelta(
+                seconds=decision_inputs.gap(s["config"])
+            )
             caption += " · 下一批最早 " + ceil_second(ready).strftime("%H:%M:%S")
         return caption
     if price_checks.requested(s, t):

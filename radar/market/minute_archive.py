@@ -215,7 +215,9 @@ def change_state(core, x):
 def bounds(core, years):
     if type(years) is not int or years not in (1, 3, 5, 10):
         raise ValueError("请选择 1、3、5 或 10 年")
-    end = date.fromisoformat(demo.AS_OF[:10] if core.mode == "demo" else data_center.latest(timing.now()))
+    end = date.fromisoformat(
+        demo.AS_OF[:10] if core.mode == "demo" else data_center.latest(timing.now())
+    )
     try:
         start = end.replace(year=end.year - years)
     except ValueError:

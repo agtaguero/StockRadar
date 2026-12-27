@@ -113,7 +113,9 @@ def _check_bar(code, bar, day, label):
     if bar.get("adjusted") or bar.get("exRight"):
         raise ValueError(f"{label}为复权或除权数据")
     _check_name(bar.get("name", ""))
-    if not valid_bar(bar, code) or not all(price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close")):
+    if not valid_bar(bar, code) or not all(
+        price_rules.price_fen(bar[k]) for k in ("open", "high", "low", "close")
+    ):
         raise ValueError(f"{label}日线量价无效或价格未按分报价")
 
 
@@ -261,7 +263,16 @@ def match(
         if "prev" in bar and price_rules.price_fen(bar["prev"]) not in (actual, close):
             raise ValueError("昨收与上一交易日收盘不符，疑似除权或日线异常")
         # 仅将昨收和开盘价用于盘口判断，不能根据全天是否开板、盘中价差等回填成交通知。
-        return _fill(code, side == "sell", price_rules.price_fen(bar["open"]), close, costs, qty, budget, available)
+        return _fill(
+            code,
+            side == "sell",
+            price_rules.price_fen(bar["open"]),
+            close,
+            costs,
+            qty,
+            budget,
+            available,
+        )
     except ValueError as error:
         return _reject(error)
 

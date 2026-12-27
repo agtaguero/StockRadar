@@ -38,9 +38,9 @@ class Controls(unittest.TestCase):
                 self.assertEqual("不加仓" in prompt, not enabled)
                 self.assertNotIn("{rules}", prompt)
                 self.assertNotIn("{qty}", prompt)
-                schema = decision_protocol.schema("gpt-4o-mini", "decide", levels=levels, rebalance=enabled)[
-                    "schema"
-                ]
+                schema = decision_protocol.schema(
+                    "gpt-4o-mini", "decide", levels=levels, rebalance=enabled
+                )["schema"]
                 self.assertEqual("levels" in schema["required"], levels)
                 fields = schema["properties"]["orders"]["items"]
                 self.assertEqual("sellQty" in fields["required"], enabled)

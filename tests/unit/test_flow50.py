@@ -112,7 +112,9 @@ class Market(unittest.TestCase):
         token = Event()
 
         def closing():
-            return flow_evidence.closing(groups, quotes, {ordered[1]: object()}, DATE, token, lambda m: None)
+            return flow_evidence.closing(
+                groups, quotes, {ordered[1]: object()}, DATE, token, lambda m: None
+            )
 
         with (
             patch.object(flow_evidence.timing, "now", return_value=D),
@@ -142,7 +144,10 @@ class Market(unittest.TestCase):
             token.set()
             return []
 
-        with patch.object(flow_evidence, "_batch", side_effect=stop), self.assertRaises(InterruptedError):
+        with (
+            patch.object(flow_evidence, "_batch", side_effect=stop),
+            self.assertRaises(InterruptedError),
+        ):
             closing()
         with patch.object(flow_evidence, "_batch") as get, self.assertRaises(InterruptedError):
             closing()
@@ -198,7 +203,9 @@ class Review(unittest.TestCase):
         self.enterContext(patch.object(inputs, "enrich", return_value={}))
         self.enterContext(patch.object(close_review, "_recent_bars", return_value={}))
         self.core.db.watch(S, "重点关注", "私人备注")
-        capital_flows._save(self.db, [daily.flow(P, source="本地", main=10000, super=20000, big=-10000)], True)
+        capital_flows._save(
+            self.db, [daily.flow(P, source="本地", main=10000, super=20000, big=-10000)], True
+        )
         self.d.start_review(False)
         self.finish(workspace_jobs.CLOSE)
         old = close_review.page(self.db)["report"]
@@ -302,7 +309,9 @@ class Previous(unittest.TestCase):
             self.assertEqual(events, [("fund", (S, valid))])
         events.clear()
         token = Event()
-        with patch.object(flow_evidence.flow_reports, "_series", side_effect=feeds.FeedError("HTTP 429")) as get:
+        with patch.object(
+            flow_evidence.flow_reports, "_series", side_effect=feeds.FeedError("HTTP 429")
+        ) as get:
             self.assertFalse(flow_evidence.previous([S, P], DATE, token, post))
             self.assertEqual(get.call_count, 1)
         with (
@@ -325,7 +334,9 @@ class Previous(unittest.TestCase):
         s = cloud_engine.new({}, {}, t)
 
         def sent(values):
-            return decision_inputs.decision_message(s, {FIRST: current(t)}, t, {FIRST: values})["rows"][0]
+            return decision_inputs.decision_message(s, {FIRST: current(t)}, t, {FIRST: values})["rows"][
+                0
+            ]
 
         day = "2026-12-11"
         first = dict(flowDay=day, flowWan=214.5)

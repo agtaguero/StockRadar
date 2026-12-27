@@ -128,7 +128,9 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(rows["600519"]["sector"], "本地")
         both = session_factors.contexts(sample, lambda c: [previous], market=dict(market, all=True))
         self.assertEqual(both["600519"]["sectorCount"], 2)
-        old = session_factors.contexts(sample, lambda c: [previous], market=dict(market, day="2025-12-16"))
+        old = session_factors.contexts(
+            sample, lambda c: [previous], market=dict(market, day="2025-12-16")
+        )
         self.assertEqual(old["600001"]["sector"], "")
         for missing in (
             [],

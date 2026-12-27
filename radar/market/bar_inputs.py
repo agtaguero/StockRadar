@@ -109,7 +109,10 @@ def signal_bar(code, day, close, raw):
         or b.get("finalized", True) is not True
         or b.get("adjusted")
         or b.get("exRight")
-        or (code != INDEX and not all(price_rules.price_fen(b[k]) for k in ("open", "high", "low", "close")))
+        or (
+            code != INDEX
+            and not all(price_rules.price_fen(b[k]) for k in ("open", "high", "low", "close"))
+        )
     ):
         return None
     # 共享日期字符串和固定键，避免在大批日线中常驻重复的 JSON 字段名。

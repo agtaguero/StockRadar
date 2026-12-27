@@ -151,7 +151,9 @@ class Quality(Local):
     def test_only_mature_locked_samples(self):
         with self.db:
             self.assertTrue(
-                forward_records.freeze(self.db, old.DAY, "daily", [old.PICK], old.QUOTES, {}, "live", old.T)
+                forward_records.freeze(
+                    self.db, old.DAY, "daily", [old.PICK], old.QUOTES, {}, "live", old.T
+                )
             )
         t = old.T + timedelta(days=7)
         path = self.home / "live.sqlite3"

@@ -129,7 +129,9 @@ class Trades(TestCase):
         self.assertTrue(price_tape.acceptable(historical))
         for bad in (dict(n=99), dict(median=2.01), dict(p95=5.01)):
             self.assertFalse(price_tape.acceptable(historical | bad))
-        self.assertEqual(price_tape.estimate(bar("2023-01-03", 10, high=11, low=9, amount=0)), 800_000_000)
+        self.assertEqual(
+            price_tape.estimate(bar("2023-01-03", 10, high=11, low=9, amount=0)), 800_000_000
+        )
         self.assertEqual(price_tape.calibrate([bar("2022-01-04", 10)] * 102)["p95"], 0.0)
 
 

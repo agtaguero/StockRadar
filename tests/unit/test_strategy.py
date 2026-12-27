@@ -10,20 +10,34 @@ from radar.strategy.classic import analyze, study
 def trend(n=60):
     bars = []
     for i in range(n):
-        close = round(10 + i * .02, 2)
-        bars.append(dict(
-            date=(date(2025, 1, 1) + timedelta(days=i)).isoformat(),
-            open=round(close - .02, 2), high=round(close + .04, 2), low=round(close - .04, 2),
-            close=close, volume=20_000_000,
-        ))
+        close = round(10 + i * 0.02, 2)
+        bars.append(
+            dict(
+                date=(date(2025, 1, 1) + timedelta(days=i)).isoformat(),
+                open=round(close - 0.02, 2),
+                high=round(close + 0.04, 2),
+                low=round(close - 0.04, 2),
+                close=close,
+                volume=20_000_000,
+            )
+        )
     return bars
 
 
 def quote(bars):
     b = bars[-1]
-    return dict(code="600000", name="示例", price=b["close"], prev=bars[-2]["close"],
-                open=b["open"], high=b["high"], low=b["low"], volume=b["volume"],
-                amount=b["volume"] * b["close"], time=b["date"] + " 15:00:00")
+    return dict(
+        code="600000",
+        name="示例",
+        price=b["close"],
+        prev=bars[-2]["close"],
+        open=b["open"],
+        high=b["high"],
+        low=b["low"],
+        volume=b["volume"],
+        amount=b["volume"] * b["close"],
+        time=b["date"] + " 15:00:00",
+    )
 
 
 def breakout():
@@ -46,7 +60,9 @@ class Signals(unittest.TestCase):
         self.assertEqual((short["style"], swing["style"]), ("短线", "波段"))
         self.assertEqual(short["strategy"], "放量突破")
         self.assertEqual(short["status"], "条件满足")
-        self.assertEqual(short["parts"], {"趋势": 100, "形态": 100, "量能": 90, "强度": 93, "流动性": 85})
+        self.assertEqual(
+            short["parts"], {"趋势": 100, "形态": 100, "量能": 90, "强度": 93, "流动性": 85}
+        )
         self.assertEqual(short["score"], 95)
         self.assertEqual(short["support"], 11.20)
         self.assertEqual(short["risk"], "低")
@@ -111,17 +127,22 @@ class Signals(unittest.TestCase):
 
     def test_single_price_limits(self):
         bars = trend()
-        for code, prev, limit in (("600000", 10.05, 11.06), ("000001", 10.05, 9.05),
-                                  ("300000", 10, 12), ("688000", 10, 8),
-                                  ("920001", 10, 13), ("830001", 10, 7)):
+        for code, prev, limit in (
+            ("600000", 10.05, 11.06),
+            ("000001", 10.05, 9.05),
+            ("300000", 10, 12),
+            ("688000", 10, 8),
+            ("920001", 10, 13),
+            ("830001", 10, 7),
+        ):
             with self.subTest(code=code, limit=limit):
                 q = {**quote(bars), "code": code, "prev": prev}
                 q.update(open=limit, low=limit, high=limit, price=limit)
                 self.assertEqual(analyze(q, bars), [])
                 if limit > prev:
-                    q["low"] -= .01
+                    q["low"] -= 0.01
                 else:
-                    q["high"] += .01
+                    q["high"] += 0.01
                 self.assertTrue(analyze(q, bars))
 
     def test_sync_copy_append_and_stale(self):

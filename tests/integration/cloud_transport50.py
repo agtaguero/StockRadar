@@ -139,7 +139,9 @@ class Connection(unittest.TestCase):
         for raw in issues:
             self.assertNotEqual(raw, normal)
             server.response = 200, raw.encode("utf-8")
-            auth = providers._Config("openai", "gpt-4o-mini", url, "memory", session, providers._Limits())
+            auth = providers._Config(
+                "openai", "gpt-4o-mini", url, "memory", session, providers._Limits()
+            )
             count = len(server.calls)
             r = market_inputs.generate(auth, "decide", trade, threading.Event())
             self.assertEqual(len(server.calls), count + 1)
@@ -155,7 +157,9 @@ class Connection(unittest.TestCase):
             (302, "60", 0),
             (429, SECRET, 0),
         ):
-            auth = providers._Config("openai", "gpt-4o-mini", url, "memory", session, providers._Limits())
+            auth = providers._Config(
+                "openai", "gpt-4o-mini", url, "memory", session, providers._Limits()
+            )
             server.response = status, dict(error=SECRET + PRIVATE)
             server.retry = header
             count = len(server.calls)
@@ -188,7 +192,9 @@ class Connection(unittest.TestCase):
         for r in rows:
             r.update(industry="C", industryGap=0)
         groups = decision_inputs.chunks(rows, 600)
-        scout = decision_inputs.scout_message(dict(day=str(t.date()), parts=len(groups), index=0), groups[0])
+        scout = decision_inputs.scout_message(
+            dict(day=str(t.date()), parts=len(groups), index=0), groups[0]
+        )
         trade = packet(cloud_engine.new({}, {}, t), t)
         session = providers._Session()
         session.secret = SECRET

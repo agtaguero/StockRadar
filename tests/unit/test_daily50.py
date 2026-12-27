@@ -601,7 +601,10 @@ class App(unittest.TestCase):
             self.db.execute("SELECT price FROM observations50 WHERE code=?", (codes[0],)).fetchone()[0],
             10.12,
         )
-        self.assertIn("内容没有变化", workspace_results.received_close(self.d, self.calculate(snapshot(*batch(True)))))
+        self.assertIn(
+            "内容没有变化",
+            workspace_results.received_close(self.d, self.calculate(snapshot(*batch(True)))),
+        )
         self.assertEqual(self.calculate(snapshot(*batch(False)))[0]["market"]["n"], 35)
 
     def test_crossed_closes_never_enter_new_positions_picks_and_estimates(self):

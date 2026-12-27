@@ -47,7 +47,9 @@ class Feedback(unittest.TestCase):
         self.assertEqual(missing["account"]["pnl"], missing["account"]["floating"])
         self.assertIsNone(missing["activity"][0]["netPnl"])
         self.assertEqual(missing["activity"][0]["fees"], missing["account"]["fees"])
-        self.assertNotIn("account", decision_inputs.scout_message(dict(day="2026-12-14", index=0, parts=1), []))
+        self.assertNotIn(
+            "account", decision_inputs.scout_message(dict(day="2026-12-14", index=0, parts=1), [])
+        )
         tomorrow = at(s["dates"][1])
         cloud_engine.roll(s, tomorrow)
         s = json.loads(dump(s))

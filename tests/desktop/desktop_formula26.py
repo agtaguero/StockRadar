@@ -160,10 +160,13 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as exports,
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sectors,
-        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch(
+            "radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")
+        ) as calendar,
         patch("radar.strategy.formulas.compute", side_effect=until_cancelled),
         patch(
-            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
+            return_value=(str(Path(exports) / "strategy.json"), ""),
         ),
         patch(
             "radar.app.web_bridge.QFileDialog.getOpenFileName",

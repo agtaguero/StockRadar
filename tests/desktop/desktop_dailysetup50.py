@@ -20,7 +20,9 @@ def pending(previous, local, token, progress):
 with ExitStack() as stack:
     for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
-    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("Unexpected network")))
+    stack.enter_context(
+        patch.object(feeds, "get_text", side_effect=AssertionError("Unexpected network"))
+    )
     stack.enter_context(patch.object(snapshots, "discover", side_effect=pending))
     run(
         "dailysetup50",

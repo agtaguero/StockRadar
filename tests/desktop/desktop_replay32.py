@@ -184,7 +184,9 @@ if __name__ == "__main__":
         patch("radar.market.universe_versions.snapshots_db", snapshots_with_gap),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
-        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch(
+            "radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")
+        ) as calendar,
         patch("radar.market.flow_reports.urlopen", side_effect=AssertionError("network")) as flow,
         patch("radar.market.statements._read", side_effect=AssertionError("network")) as finance,
     ):

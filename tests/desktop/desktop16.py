@@ -126,7 +126,9 @@ if __name__ == "__main__":
             return_value=(str(Path(folder) / "export.zip"), "ZIP (*.zip)"),
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector_feed,
+        patch(
+            "radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")
+        ) as sector_feed,
     ):
         os.environ["XDG_CONFIG_HOME"] = folder
         app = QApplication([])

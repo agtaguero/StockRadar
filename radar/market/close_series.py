@@ -205,7 +205,9 @@ def _changes(tape, sessions, day, price, through, late, *, index=False, final_on
                 issue = "价格冲突 " + d
             elif entry[3]:
                 issue = "除权除息 " + d
-            elif not index and (not (cents := price_rules.price_fen(prior)) or cents != price_rules.price_fen(entry[1])):
+            elif not index and (
+                not (cents := price_rules.price_fen(prior)) or cents != price_rules.price_fen(entry[1])
+            ):
                 issue = "昨收不连续 " + d
             elif index and abs(entry[1] - prior) > 0.01:
                 issue = "指数昨收不连续 " + d

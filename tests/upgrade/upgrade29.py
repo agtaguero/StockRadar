@@ -112,13 +112,21 @@ def unpack(releases, version, folder, baseline=False):
         check(
             version in BASELINES
             and subprocess.check_output(
-                ["git", "rev-parse", "v"+version+"^{commit}"], cwd=ROOT, text=True
+                ["git", "rev-parse", "v" + version + "^{commit}"], cwd=ROOT, text=True
             ).strip()
             == BASELINES[version],
             "基线标签不符",
         )
         subprocess.run(
-            ["git", "archive", "--format=tar.gz", "--prefix=StockRadar/", "--output", path, BASELINES[version]],
+            [
+                "git",
+                "archive",
+                "--format=tar.gz",
+                "--prefix=StockRadar/",
+                "--output",
+                path,
+                BASELINES[version],
+            ],
             cwd=ROOT,
             check=True,
         )
@@ -287,8 +295,14 @@ def seed(core, version):
         # creates the tables but does not attach work50. Generate the report
         # with the historical release so the original hashes cover real rows.
         report, prices, extra = daily50.calculate(
-            core.home / "demo.sqlite3", {}, core.config, datetime.fromisoformat(demo.AS_OF),
-            True, False, Event(), lambda _: None,
+            core.home / "demo.sqlite3",
+            {},
+            core.config,
+            datetime.fromisoformat(demo.AS_OF),
+            True,
+            False,
+            Event(),
+            lambda _: None,
         )
         details = dict(trail=extra["trail"], archive59=extra["archive59"]) if version >= (6, 0) else {}
         saved, _ = daily50.record(db, report, prices, **details)
@@ -533,8 +547,10 @@ def upgrade(args, release, folder, exe):
 
         # 6.6.0 and 6.6.1 predate the restart fixture. Only load the two test
         # helpers from a verified 6.6.2 tree, never its application modules.
-        fixtures = source if release == "6.6.2" else unpack(
-            args.releases, "6.6.2", folder / "fixtures", args.baseline
+        fixtures = (
+            source
+            if release == "6.6.2"
+            else unpack(args.releases, "6.6.2", folder / "fixtures", args.baseline)
         )
         check_restarts(folder, source, release, ROOT, TARGET, environment, fixtures / "tests")
     home = folder / "home"
@@ -592,7 +608,9 @@ def upgrade(args, release, folder, exe):
     extra = set(
         "price_ids43 conflicts42 peak_days42 adjustments42 holdings43 delivery43 qday44 qcode44 qsource44 pool32 rights33 focuslog34 pushed34 pref35 change35 note35 forward36 batches37 fills37 locks37 notices38 check38 reminded38 runs39 facts41 collect41 simulations47 experiments50 evidence50 scores50 closes50 market50 contrast50 observations50 followed50 paper_model50".split()
     )
-    extra.update("market52 strategy54 runs54 follows54 experiments55 contests56 runs57 shortlist58 scenarios59 frames59 drills59 day59".split())
+    extra.update(
+        "market52 strategy54 runs54 follows54 experiments55 contests56 runs57 shortlist58 scenarios59 frames59 drills59 day59".split()
+    )
     missing = (tables | extra) - after.keys()
     check(not missing, f"{release} 升级后缺表 {sorted(missing)}")
     check_archives(database, version, before, after, started, ended)
@@ -619,7 +637,9 @@ def main():
     parser.add_argument(
         "--source", type=Path, nargs="?", const=ROOT, help="改用当前源码或指定的源码目录"
     )
-    parser.add_argument("--baseline", action="store_true", help="用固定提交的已发布 Git 标签逐一核对资料升级")
+    parser.add_argument(
+        "--baseline", action="store_true", help="用固定提交的已发布 Git 标签逐一核对资料升级"
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="stockradar-upgrade-") as temp:
         root = Path(temp).resolve()

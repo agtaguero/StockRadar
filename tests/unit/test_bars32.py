@@ -284,7 +284,9 @@ class Versions(unittest.TestCase):
             self.assertEqual(bar_versions.as_of(history, day)[day], first)
             self.assertEqual(bar_versions.as_of(history, amended["seen"])[day], amended)
             for cutoff, expected in ((day, False), (None, True)):
-                rows = [v["bar"] for v in bar_versions.as_of(history, cutoff).values() if v["day"] <= day]
+                rows = [
+                    v["bar"] for v in bar_versions.as_of(history, cutoff).values() if v["day"] <= day
+                ]
                 self.assertIs(formulas.evaluate(joint._DEFAULT, rows, day)["matched"], expected)
             data = disclosures.snapshots_db(self.db, "demo", [CODE], [day])[CODE][day]
             self.assertGreater(data["stock"]["main"], 0)

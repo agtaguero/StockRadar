@@ -407,7 +407,9 @@ def _action(b, op, x):
     if op == "portable41":
         path = file_name(win, "加密迁移包", f"StockRadar-{mode}.srb", ".srb")
         password = new_password(win, "为本次迁移包设置独立密码")
-        progress(win, "正在导出" + label + "库", lambda: migration_archive.export(home, mode, path, password))
+        progress(
+            win, "正在导出" + label + "库", lambda: migration_archive.export(home, mode, path, password)
+        )
         return dict(message="已保存" + label + "库的加密迁移包")
     if op == "restore41":
         _quiescent(b)

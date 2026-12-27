@@ -209,7 +209,10 @@ def read_rights(book, q, offset, audit):
                 suspect.add(i)
                 continue
             event = dict(code=c, ex=str(d), cash=cash, bonus=0, transfer=0, listed="")
-            if abs(corporate_actions.reference(line.close[i - 1], event) - line.close[i - 1] * factor) > 0.010001:
+            if (
+                abs(corporate_actions.reference(line.close[i - 1], event) - line.close[i - 1] * factor)
+                > 0.010001
+            ):
                 suspect.add(i)
                 continue
             events[i] = event

@@ -52,11 +52,7 @@ def _weights(db):
     weights = {}
     for code, qty, cost in db.execute("SELECT code,qty,cost FROM positions WHERE qty>0"):
         if not (
-            snapshots.stock(code)
-            and inputs.number(qty)
-            and inputs.number(cost)
-            and qty > 0
-            and cost > 0
+            snapshots.stock(code) and inputs.number(qty) and inputs.number(cost) and qty > 0 and cost > 0
         ):
             raise ValueError("有持仓无法计算成本占比，请先检查持仓管理")
         weights[code] = qty * cost
@@ -355,11 +351,7 @@ class Tools:
                         }
                     )
             else:
-                stats = (
-                    analysis.risk(bars)
-                    if tool == "risk"
-                    else analysis.technical(bars, a["period"])
-                )
+                stats = analysis.risk(bars) if tool == "risk" else analysis.technical(bars, a["period"])
                 if stats:
                     rows.append({"股票": self.data.label(c), **stats})
             if len(rows) == before:

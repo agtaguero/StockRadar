@@ -57,7 +57,11 @@ def capture(db, directory, frame, body):
     ):
         return False
     at = datetime.fromisoformat(seen)
-    if universe_versions._unavailable("live", at) or at > timing.now() or not all(map(snapshots.stock, names)):
+    if (
+        universe_versions._unavailable("live", at)
+        or at > timing.now()
+        or not all(map(snapshots.stock, names))
+    ):
         return False
     listing = snapshots.dump(names)
     # Repeated identical closes need only one revision, even if the fetch stamp changed.
@@ -268,7 +272,7 @@ class Dataset:
             vintage=BASES[self.basis],
         )
         if x.get("forward"):
-            self.metadata["received"]=self.at.copy()
+            self.metadata["received"] = self.at.copy()
 
     def _limit(self, n):
         if n > LIMIT or n * len(self.days) > MAX_CELLS:

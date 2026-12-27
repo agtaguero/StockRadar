@@ -85,7 +85,6 @@ def peak(db, key, q, prior, initial=""):
         uncertain.add(day)
     adjusted = prior
     if actions:
-
         for ex in sorted(actions):
             try:
                 adjusted = reference(adjusted, actions[ex])
@@ -113,9 +112,14 @@ def comparable(code, current, previous, action):
     try:
         before = previous["close"]
         ex = reference(before, action) if action else before
-        if "prev" in current and price_rules.price_fen(current["prev"]) not in (price_rules.price_fen(before), price_rules.price_fen(ex)):
+        if "prev" in current and price_rules.price_fen(current["prev"]) not in (
+            price_rules.price_fen(before),
+            price_rules.price_fen(ex),
+        ):
             return False
-        upper, lower = price_rules.bounds(price_rules.price_fen(ex), 20 if code.startswith(("30", "68")) else 10)
+        upper, lower = price_rules.bounds(
+            price_rules.price_fen(ex), 20 if code.startswith(("30", "68")) else 10
+        )
         return all(lower <= price_rules.price_fen(current[key]) <= upper for key in ("open", "close"))
     except (TypeError, ValueError, KeyError, ArithmeticError):
         return False

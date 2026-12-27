@@ -153,7 +153,9 @@ def _ticks(desk, s, t, decision=False):
     if TICK in desk.tasks:
         return
     interval = (
-        5 if s["pending"] else (20 if five_sessions.window(t) == "close" else cloud_schedule.QUOTE_INTERVAL)
+        5
+        if s["pending"]
+        else (20 if five_sessions.window(t) == "close" else cloud_schedule.QUOTE_INTERVAL)
     )
     if (
         not decision
@@ -220,7 +222,9 @@ def _research(desk, s, t):
         return
     path = desk.b.core.home / "live.sqlite3"
     if desk.inputs is None:
-        _run(desk, INPUTS, s, t, lambda token, post: market_inputs.supplement(path, codes, t, token, post))
+        _run(
+            desk, INPUTS, s, t, lambda token, post: market_inputs.supplement(path, codes, t, token, post)
+        )
         return
     enrich_early(desk, s, t)
     _ticks(desk, s, t, decision=not limited(desk, s, t))
@@ -344,7 +348,13 @@ def advance(desk, s, t):
         else:
             directory = desk.directory
             batch = s["config"]["batch"]
-            _run(desk, MARKET, s, t, lambda token, post: market_inputs.sweep(directory, batch, token, post))
+            _run(
+                desk,
+                MARKET,
+                s,
+                t,
+                lambda token, post: market_inputs.sweep(directory, batch, token, post),
+            )
             _ticks(desk, s, t)
             return
     _research(desk, s, t)

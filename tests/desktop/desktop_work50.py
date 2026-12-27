@@ -106,7 +106,9 @@ with ExitStack() as stack:
     browser.openUrl.return_value = True
     for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
-    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(
+        patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network"))
+    )
     stack.enter_context(patch.object(flow_evidence, "_batch", return_value=[]))
     stack.enter_context(
         patch.object(

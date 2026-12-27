@@ -384,7 +384,8 @@ def _review(db, c, token):
             industry = (
                 prior["value"]
                 if prior
-                else sector_rotation.classify(code, "", c.q.get(code, {}).get("sector", ""))[0] + "（当前）"
+                else sector_rotation.classify(code, "", c.q.get(code, {}).get("sector", ""))[0]
+                + "（当前）"
             )
             items.append(analyze(rows, stock, index, industry, end))
     items.sort(key=lambda r: cash_ledger.sort_key(r["actions"][-1]))

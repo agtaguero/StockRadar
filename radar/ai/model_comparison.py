@@ -435,7 +435,8 @@ def run(worlds, participants, body, token, post, paused):
                 settings["calls"] = max(
                     1,
                     sum(
-                        anonymous_protocol.upper(len(world.bins[d]), settings["selection"]) for d in world.days[:-1]
+                        anonymous_protocol.upper(len(world.bins[d]), settings["selection"])
+                        for d in world.days[:-1]
                     ),
                 )
             view = private_view(world, settings)
@@ -491,7 +492,11 @@ class Desk:
             slots=lab.SLOTS,
             states=lab.STATES,
             profiles={k: r.meta for k, r in self.profiles.items() if r.current()},
-            fixed={k: v for k, v in store.read(historical_engine.available).items() if not k.startswith("rule-")},
+            fixed={
+                k: v
+                for k, v in store.read(historical_engine.available).items()
+                if not k.startswith("rule-")
+            },
             items=store.read(recent),
             active=self.active,
             issue=self.issue,

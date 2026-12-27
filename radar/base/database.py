@@ -174,6 +174,4 @@ def child_unlock(home):
 
 
 def parent_alive():
-    return _parent is None or (
-        os.getppid() == _parent and (not host.WINDOWS or host.alive(_parent))
-    )
+    return _parent is None or (os.getppid() == _parent and (not host.WINDOWS or host.alive(_parent)))

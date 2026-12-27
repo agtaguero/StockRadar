@@ -197,7 +197,11 @@ def outcomes(pick, cohort, bars, days, asof, actions=None, *, schedules=None, un
         ref = None
         if i > 1 and (
             day in uncertain.get(code, ())
-            or (b and previous and not reference_adjustments.comparable(code, b, previous, actions.get(day)))
+            or (
+                b
+                and previous
+                and not reference_adjustments.comparable(code, b, previous, actions.get(day))
+            )
         ):
             for h in HORIZONS:
                 if h >= i and days[h] <= asof:

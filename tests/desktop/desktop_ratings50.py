@@ -98,7 +98,9 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK[0]))
     stack.enter_context(patch.object(rating_warmup, "INTERVAL_MS", 30000))
     stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
-    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(
+        patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network"))
+    )
     run(
         "ratings50",
         r"""

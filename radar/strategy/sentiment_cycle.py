@@ -185,7 +185,12 @@ def _bounds(db, end, blocked):
     starts = {}
     last = ""
     for code, first, latest in rows:
-        if not isinstance(code, str) or not symbols.STOCK.fullmatch(code) or not first or code in blocked:
+        if (
+            not isinstance(code, str)
+            or not symbols.STOCK.fullmatch(code)
+            or not first
+            or code in blocked
+        ):
             continue
         if not rules._session(first) or not rules._session(latest):
             valid = [
@@ -333,7 +338,9 @@ def _example(db):
 
 
 def _compute(path, p, cancel=None, progress=lambda msg: None):
-    with closing(database.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=8)) as db:
+    with closing(
+        database.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=8)
+    ) as db:
         db.row_factory = database.Row
         db.execute("BEGIN")
         blocked = {r[0] for r in db.execute("SELECT code FROM watch WHERE group_name='黑名单'")}

@@ -51,7 +51,10 @@ class Profile(unittest.TestCase):
     def test_output_limit_is_integer_and_explicit(self):
         self.assertEqual(decision_inputs.configuration({})["outputLimit"], 2048)
         self.assertEqual(
-            decision_inputs.cost_hint(decision_inputs.configuration({"outputLimit": 8192}), 5200)["outputTokens"], 8192
+            decision_inputs.cost_hint(decision_inputs.configuration({"outputLimit": 8192}), 5200)[
+                "outputTokens"
+            ],
+            8192,
         )
         for v in (True, 8193, 2047, 0, -1, "8192", 3000.0):
             with self.assertRaises(ValueError):
@@ -76,7 +79,9 @@ class Profile(unittest.TestCase):
                 providers._Limits(),
             )
             with patch.object(transport, "chat", return_value=response(decision(orders=[]))) as f:
-                reply = market_inputs.generate(cfg, "decide", format_check.sample(), threading.Event(), limit=4096)
+                reply = market_inputs.generate(
+                    cfg, "decide", format_check.sample(), threading.Event(), limit=4096
+                )
                 self.assertFalse(reply.error)
                 self.assertEqual(reply.answer["orders"], [])
                 packet = f.call_args[0][2]

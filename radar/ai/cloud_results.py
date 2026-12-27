@@ -281,7 +281,9 @@ def _answer(desk, s, t, arg, meta):
             number=number,
             usage=usage,
         )
-    late = not cloud_engine.live(s, t) or t >= decision_inputs.session_end(datetime.fromisoformat(s["lastCall"]))
+    late = not cloud_engine.live(s, t) or t >= decision_inputs.session_end(
+        datetime.fromisoformat(s["lastCall"])
+    )
     if error:
         if not late and (guide := decision_inputs.reminder(arg.size, error)):
             desk.reminder = (meta["marker"], guide)

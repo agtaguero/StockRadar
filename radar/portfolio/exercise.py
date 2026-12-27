@@ -59,7 +59,11 @@ def _stocks(db, cfg, names, t, token, post, rng, cached=None):
         if len(listed) < snapshots.MIN_LIST:
             directory = snapshots.discover({}, {}, token, lambda msg: post("progress", msg))
             listed = directory["names"]
-            if directory["day"] != today or not directory["complete"] or len(listed) < snapshots.MIN_LIST:
+            if (
+                directory["day"] != today
+                or not directory["complete"]
+                or len(listed) < snapshots.MIN_LIST
+            ):
                 raise NoWindow("沪深清单不完整，请指定股票或稍后再试")
             post("directory", dict(day=today, complete=True, names=listed))
         pool = list(listed)
@@ -146,7 +150,10 @@ def _agrees(db, c, bars):
             prior.get("adjusted")
             or prior.get("exRight")
             or prior.get("suspended")
-            or any(price_rules.price_fen(prior.get(k)) != price_rules.price_fen(chosen[day][k]) for k in ("open", "high", "low"))
+            or any(
+                price_rules.price_fen(prior.get(k)) != price_rules.price_fen(chosen[day][k])
+                for k in ("open", "high", "low")
+            )
         ):
             return False
     return not any(
@@ -190,7 +197,9 @@ def _download(db, cfg, names, t, token, post, cached):
                 except feeds.FeedError:
                     pass
                 if q and (
-                    price_rules.name_warning(q["name"]) or not q["name"].isprintable() or len(q["name"]) > 32
+                    price_rules.name_warning(q["name"])
+                    or not q["name"].isprintable()
+                    or len(q["name"]) > 32
                 ):
                     continue
                 if q.get("name"):

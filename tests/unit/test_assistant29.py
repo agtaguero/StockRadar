@@ -31,7 +31,11 @@ class Assistant(unittest.TestCase):
 
     def test_review_mode_tracks_replaced_settings(self):
         desks = self.b.plus.desks
-        for enabled, network, mode in ((False, True, "off"), (True, False, "local"), (True, True, "full")):
+        for enabled, network, mode in (
+            (False, True, "off"),
+            (True, False, "local"),
+            (True, True, "full"),
+        ):
             desks[market_desk].cfg = dict(enabled=enabled, network=network)
             self.assertEqual(desks[session_controller].runtime()["review"], mode)
 
@@ -114,7 +118,10 @@ class Assistant(unittest.TestCase):
         for resumed in (1300, 970):
             with patch("radar.base.timing.time.time", return_value=1000):
                 args = self.preview()
-            with patch("radar.base.timing.time.time", return_value=resumed), self.assertRaises(ValueError):
+            with (
+                patch("radar.base.timing.time.time", return_value=resumed),
+                self.assertRaises(ValueError),
+            ):
                 self.call("confirmAI29", args)
             self.assertFalse(self.b.jobs)
             self.assertIsNone(self.d.preview)

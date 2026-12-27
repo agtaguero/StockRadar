@@ -153,7 +153,9 @@ def _match(line, i, side, costs, **args):
 def _value(entry, end, qty, cash, *, sale=None, mark=0):
     after = round(sale["cashFlow"] * 100) if sale else price_rules.price_fen(mark) * qty
     gross = (
-        price_rules.price_fen(sale["open"] if sale else mark) * qty + cash - price_rules.price_fen(entry["open"]) * entry["qty"]
+        price_rules.price_fen(sale["open"] if sale else mark) * qty
+        + cash
+        - price_rules.price_fen(entry["open"]) * entry["qty"]
     )
     return Outcome(
         "closed" if sale else "marked",

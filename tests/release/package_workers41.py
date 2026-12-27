@@ -89,7 +89,9 @@ def run(exe, home, sample, minutes=False):
             preview, stage = account.preview(core, {}, [(1, item)], "合成期初")
             check(not preview["errors"], "合成账本预览")
             account.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
-            check(not monitor_worker.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测")
+            check(
+                not monitor_worker.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测"
+            )
             check(not collector.pool(core, collector.DEFAULT), "未授权的独立积累")
     finally:
         core.db.close()
@@ -107,7 +109,8 @@ def run(exe, home, sample, minutes=False):
     )
     channels.write(home / collector.CONFIG, settings)
     channels.write(
-        home / monitor_worker.CONFIG, dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample)
+        home / monitor_worker.CONFIG,
+        dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample),
     )
     procs = []
     try:
@@ -123,7 +126,8 @@ def run(exe, home, sample, minutes=False):
             check(channels.read(home / module.HEART)["beat"], "未写入加密心跳")
             check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
         check(
-            channels.read(home / monitor_worker.HEART).get("codes", []) == (["600036"] if sample else []),
+            channels.read(home / monitor_worker.HEART).get("codes", [])
+            == (["600036"] if sample else []),
             "独立进程监测范围不符",
         )
         if sample:

@@ -149,7 +149,9 @@ class FinancialContracts(unittest.TestCase):
             cloud.accept(s, t + timedelta(seconds=4), msg=message, data=packet)
             self.assertEqual(len(s["book"]["trades"]), count)
             final = t + timedelta(seconds=12)
-            cloud_engine.mark(s, final, [cloud.quote(final, price=price), cloud.quote(final, cloud.INDEX)])
+            cloud_engine.mark(
+                s, final, [cloud.quote(final, price=price), cloud.quote(final, cloud.INDEX)]
+            )
             self.assertEqual(s["book"]["trades"][-1]["time"], str(final))
 
         submit("09:35:00", 10100)

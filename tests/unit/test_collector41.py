@@ -176,7 +176,9 @@ class Collect(unittest.TestCase):
         with patch.object(monitor_worker, "start"):
             self.desk.request("saveCollector41", dict(CFG, consent=True))
         with self.assertRaisesRegex(ValueError, "后台积累"):
-            watchlist_refresh.Desk(self.b).request("saveSchedule31", dict(refresh_schedule.DEFAULT, enabled=True))
+            watchlist_refresh.Desk(self.b).request(
+                "saveSchedule31", dict(refresh_schedule.DEFAULT, enabled=True)
+            )
         self.desk.detach(switch=True)
         self.assertFalse(w.current(self.home))
         with patch.object(monitor_worker, "start"):

@@ -109,7 +109,8 @@ class Comparison(unittest.TestCase):
         self.add(simulate(config={"rebalance": 1}, early=True))
         cfg = s["config"]
         self.assertNotEqual(
-            s["terms"], session_comparison.signature(MODEL, dict(cfg, costs=dict(cfg["costs"], slippageBps=77)))
+            s["terms"],
+            session_comparison.signature(MODEL, dict(cfg, costs=dict(cfg["costs"], slippageBps=77))),
         )
         self.assertEqual(s["terms"], session_comparison.signature(dict(MODEL, key="sample"), cfg))
         with patch.object(session_comparison, "RULES", 900):

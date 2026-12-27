@@ -266,7 +266,9 @@ class Research(DeskCase):
         self.assertIn('"screen"', json.dumps(second["text"]["format"]))
 
     def test_ollama_only_receives_current_step_format_after_local_weight_check(self):
-        config = providers._Config("ollama", "local:1b", "", "none", providers._Session(), providers._Limits())
+        config = providers._Config(
+            "ollama", "local:1b", "", "none", providers._Session(), providers._Limits()
+        )
         control = agent.Control(threading.Event(), threading.Event(), threading.Event(), config)
         entry = dict(name=config.model, details=dict(format="gguf"))
         reply = raw("quote", dict(codes=SYMBOLS))
@@ -343,7 +345,9 @@ class Research(DeskCase):
         self.begin()
         self.queue(raw("quote", dict(codes=SYMBOLS)))
         self.routes.replies.append(
-            http(event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH))))
+            http(
+                event("response.failed", dict(error=dict(code=chatgpt_responses.LIMIT, message=REFRESH)))
+            )
         )
         with patch.object(transport, "chat", side_effect=AssertionError) as fallback:
             result = self.perform()

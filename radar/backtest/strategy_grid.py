@@ -229,7 +229,9 @@ class Desk:
         self.params, self.progress = params, "正在读取已确认日线"
         return b.hub.run(
             JOB,
-            lambda cancel, post: strategy_engine.compute(path, params, cancel, lambda msg: post("progress", msg)),
+            lambda cancel, post: strategy_engine.compute(
+                path, params, cancel, lambda msg: post("progress", msg)
+            ),
         )
 
     def receive(self, name, event, data, token):

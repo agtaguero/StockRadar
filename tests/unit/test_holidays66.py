@@ -214,7 +214,9 @@ class Manual(unittest.TestCase):
             with (
                 self.subTest(code=code),
                 patch.object(calendar_updates, "_fetch", side_effect=[INDEX, ARTICLE]) as fetch,
-                patch.object(calendar_updates.os, "replace", side_effect=self._windows_error(code)) as replace,
+                patch.object(
+                    calendar_updates.os, "replace", side_effect=self._windows_error(code)
+                ) as replace,
                 patch("time.sleep") as pause,
             ):
                 text = calendar_updates.update(self.home)
@@ -232,7 +234,9 @@ class Manual(unittest.TestCase):
         for withdraw in (False, True):
             draft = self.preview(withdraw=withdraw)
             with (
-                patch.object(calendar_updates.os, "replace", side_effect=self._windows_error(5)) as replace,
+                patch.object(
+                    calendar_updates.os, "replace", side_effect=self._windows_error(5)
+                ) as replace,
                 patch("time.sleep") as pause,
                 self.assertRaisesRegex(ValueError, "无法保存"),
             ):
@@ -351,7 +355,9 @@ class Manual(unittest.TestCase):
         cfg = dict(collector.DEFAULT, enabled=True)
 
         def changed(*args):
-            proposal = calendar_updates.draft(self.home, dict(year=2026, periods=self.periods, workers=False))[1]
+            proposal = calendar_updates.draft(
+                self.home, dict(year=2026, periods=self.periods, workers=False)
+            )[1]
             calendar_updates.apply_draft(self.home, proposal)
             return []
 
@@ -414,6 +420,9 @@ class Manual(unittest.TestCase):
             self.assertFalse(trading.verified(date(2026, 1, 5)))
         self.path.write_text(json.dumps(state))
         draft = self.preview()
-        with patch.object(calendar_updates.os, "replace", side_effect=OSError), self.assertRaises(ValueError):
+        with (
+            patch.object(calendar_updates.os, "replace", side_effect=OSError),
+            self.assertRaises(ValueError),
+        ):
             self.confirm(draft)
         self.assertEqual(json.loads(self.path.read_bytes()), state)

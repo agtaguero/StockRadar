@@ -21,9 +21,9 @@ class QuoteMeans(unittest.TestCase):
 
     def order(self, why, basis=("vwap", "vwapGapPct")):
         order = dict(decision()["orders"][0], basis=list(basis), why=why)
-        return decision_protocol.parse(snapshots.dump(decision(orders=[order])), "decide", self.packet())["orders"][
-            0
-        ]
+        return decision_protocol.parse(
+            snapshots.dump(decision(orders=[order])), "decide", self.packet()
+        )["orders"][0]
 
     def test_input_model_and_dated_evidence_agree(self):
         fields = volume_units.average(self.q)

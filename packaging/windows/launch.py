@@ -20,7 +20,11 @@ def configure_graphics(software=False):
     # Preserve the tested software path there, on remote desktops, and on request.
     for key in ("QT_OPENGL", "QT_QUICK_BACKEND", "QTWEBENGINE_CHROMIUM_FLAGS"):
         os.environ.pop(key, None)
-    if software or hasattr(ctypes.windll.ntdll, "wine_get_version") or ctypes.windll.user32.GetSystemMetrics(0x1000):
+    if (
+        software
+        or hasattr(ctypes.windll.ntdll, "wine_get_version")
+        or ctypes.windll.user32.GetSystemMetrics(0x1000)
+    ):
         os.environ.update(
             QT_OPENGL="software",
             QT_QUICK_BACKEND="software",

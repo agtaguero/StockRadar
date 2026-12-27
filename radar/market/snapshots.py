@@ -112,7 +112,8 @@ def valid(q):
     if not isinstance(q.get("name"), str) or not 0 < len(q["name"].strip()) <= 32:
         return False
     if not all(
-        price_rules.positive(q.get(k)) for k in ("open", "high", "low", "price", "prev", "volume", "amount")
+        price_rules.positive(q.get(k))
+        for k in ("open", "high", "low", "price", "prev", "volume", "amount")
     ):
         return False
     return q["low"] <= min(q["price"], q["open"]) <= max(q["price"], q["open"]) <= q[
@@ -181,9 +182,7 @@ def discover(previous, local, token, progress, *, force=False, for_close=False):
     progress("正在核对上交所与深交所上市名录")
     try:
         result = (
-            listings.public(today, token, for_close=True)
-            if for_close
-            else listings.public(today, token)
+            listings.public(today, token, for_close=True) if for_close else listings.public(today, token)
         )
         check(token)
         if len(result["names"]) >= MIN_LIST:

@@ -247,7 +247,10 @@ class Study(unittest.TestCase):
         self.assertEqual(float(row["1日涨跌幅（%）"]), 10)
         self.assertEqual(row["入选依据"], saved["rows"][0]["reason"])
         old = path.read_bytes()
-        with patch("radar.backtest.event_study.os.replace", side_effect=OSError), self.assertRaises(OSError):
+        with (
+            patch("radar.backtest.event_study.os.replace", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
             event_study.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):

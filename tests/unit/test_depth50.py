@@ -137,7 +137,9 @@ class Levels(unittest.TestCase):
         self.assertEqual({k: r[k] for k in order_book.UNITS}, EXPECTED)
         self.assertFalse({"bids", "asks", "depth"} & r.keys())
         self.assertFalse(set(order_book.UNITS) & decision_inputs.fact(quote(t, depth=b)).keys())
-        stale = decision_inputs.decision_message(s, {FIRST: quote(t - timedelta(seconds=31), depth=b)}, t, {})
+        stale = decision_inputs.decision_message(
+            s, {FIRST: quote(t - timedelta(seconds=31), depth=b)}, t, {}
+        )
         self.assertTrue(set(order_book.UNITS).isdisjoint(stale["rows"][0]))
 
         def read(keys, why, data=p):

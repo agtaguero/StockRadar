@@ -28,7 +28,9 @@ def exclusions(db, codes, t):
     events = watchlist_quality._events(db, codes)
     out = {}
     for code in codes:
-        facts = security_status.active(security_status.records(db, "live", code, stamp, execution=True), day, stamp)
+        facts = security_status.active(
+            security_status.records(db, "live", code, stamp, execution=True), day, stamp
+        )
         listing = facts.get("listed", {}).get("value")
         if listing in ("未上市", "退市"):
             out[code] = listing

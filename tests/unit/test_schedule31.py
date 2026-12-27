@@ -38,7 +38,9 @@ class Schedule31(TestCase):
         self.clock = Mock(return_value=CLOSE)
         for name in ("radar.base.timing.now", "radar.app.core.now", "radar.market.quotes.now"):
             self.replace(name, self.clock)
-        self.network = self.replace("radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline")))
+        self.network = self.replace(
+            "radar.market.quotes.urlopen", Mock(side_effect=AssertionError("offline"))
+        )
         self.replace("radar.market.watchlist_refresh.INTERVAL", 0)
         self.core = Core(home)
         self.addCleanup(lambda: self.core.db.close())

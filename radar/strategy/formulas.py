@@ -650,7 +650,9 @@ def request(core, op, x):
         return dict(_options(core), saved=key, message="策略已保存")
     if op == "deleteFormula26":
         with db:
-            if not db.execute("DELETE FROM formulas26 WHERE id=?", (screen_rules._id(x.get("id")),)).rowcount:
+            if not db.execute(
+                "DELETE FROM formulas26 WHERE id=?", (screen_rules._id(x.get("id")),)
+            ).rowcount:
                 raise ValueError("要删除的策略已不存在")
         return dict(_options(core), message="策略已删除")
     if op == "screen26":

@@ -157,7 +157,9 @@ class Reasons(unittest.TestCase):
         self.data = self.packet()
 
     def packet(self, t=TIME):
-        return decision_inputs.decision_message(self.s, {FIRST: self.q}, t, self.inputs, flows=self.cache)
+        return decision_inputs.decision_message(
+            self.s, {FIRST: self.q}, t, self.inputs, flows=self.cache
+        )
 
     def parse(self, text, field="liveMainWan"):
         action = decision(FIRST)

@@ -27,7 +27,9 @@ def close_quote(q, day, t, simulated):
     tick = q["time"]
     if tick[:10] != day or tick[11:] < "15:00:00":
         return False
-    return q["source"] == demo.SOURCE if simulated else q.get("source") in (*feed_policy.NAMES, "本地 CSV")
+    return (
+        q["source"] == demo.SOURCE if simulated else q.get("source") in (*feed_policy.NAMES, "本地 CSV")
+    )
 
 
 def closing_quotes(db, frame, t, day, simulated):
@@ -156,7 +158,10 @@ def chart_data(rows, day):
         if (
             usable
             and usable[-1].get("prev") is not None
-            and (not (cents := price_rules.price_fen(usable[-1]["prev"])) or cents != price_rules.price_fen(b["close"]))
+            and (
+                not (cents := price_rules.price_fen(usable[-1]["prev"]))
+                or cents != price_rules.price_fen(b["close"])
+            )
         ):
             break
         usable.append(b)

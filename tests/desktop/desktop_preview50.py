@@ -37,7 +37,9 @@ def pages(codes, token, spacing):
 with ExitStack() as stack:
     for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
-    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(
+        patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network"))
+    )
     ask = stack.enter_context(patch.object(snapshots, "discover", side_effect=listing))
     fetch = stack.enter_context(patch.object(snapshots, "_pages", side_effect=pages))
     run(

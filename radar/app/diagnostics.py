@@ -374,7 +374,9 @@ def local(path):
     if signed_sums or os.path.lexists(sums):
         raw_sums = release_signature.read_small(sums)
         if signed_sums:
-            release_signature.verify_bytes(raw_sums, release_signature.read_small(str(sums) + ".sig", 64))
+            release_signature.verify_bytes(
+                raw_sums, release_signature.read_small(str(sums) + ".sig", 64)
+            )
         entries = [
             line[:64].lower()
             for line in raw_sums.decode("utf-8").splitlines()

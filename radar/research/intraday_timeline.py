@@ -104,7 +104,11 @@ def describe(data, q, t, simulated):
             prev = None
         else:
             prev = q["prev"]
-        if row[0] == 240 and q["time"] >= latest and price_rules.price_fen(row[5]) != price_rules.price_fen(q["price"]):
+        if (
+            row[0] == 240
+            and q["time"] >= latest
+            and price_rules.price_fen(row[5]) != price_rules.price_fen(q["price"])
+        ):
             note = "末分钟与盘口收盘价有差异，请核对来源"
     return dict(data, quality=quality, prev=prev, notice=note)
 
@@ -153,7 +157,10 @@ class Timeline:
             return
         data = self.cache.get(c)
         if data and not manual and data["time"][:10] == str(t.date()):
-            if data["time"][11:16] in ("15:00", "11:30") and data["time"][:13] == snapshots.stamp(t)[:13]:
+            if (
+                data["time"][11:16] in ("15:00", "11:30")
+                and data["time"][:13] == snapshots.stamp(t)[:13]
+            ):
                 return
         self.started[c] = t
         self.issue.pop(c, None)

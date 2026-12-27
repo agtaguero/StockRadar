@@ -149,9 +149,7 @@ class Observations(unittest.TestCase):
         )
         self.assertEqual(len(inputs.history(self.db, S, str(d), 300)), 251)
         self.assertEqual(len(inputs.history(self.db, P, str(d), 300)), close_series.KEEP)
-        self.assertEqual(
-            inputs.chart_data(inputs.history(self.db, S, str(d)), str(d))["depth"], 61
-        )
+        self.assertEqual(inputs.chart_data(inputs.history(self.db, S, str(d)), str(d))["depth"], 61)
 
     def test_market_batch_and_stock_by_stock_are_identical_across_discontinuities(self):
         codes = [str(600000 + i) for i in range(503)]

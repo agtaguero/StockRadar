@@ -94,7 +94,10 @@ def reminder(desk, ref, code, t):
         _contested(desk.db, [pick], day, day)
         or q.get("adjusted")
         or q.get("priceConflict")
-        or (tick[:10] == day and price_rules.price_fen(q["price"]) != price_rules.price_fen(pick["price"]))
+        or (
+            tick[:10] == day
+            and price_rules.price_fen(q["price"]) != price_rules.price_fen(pick["price"])
+        )
     ):
         return invalid
     level = pick.get("threshold")

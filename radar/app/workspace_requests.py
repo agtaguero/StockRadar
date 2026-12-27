@@ -169,7 +169,9 @@ def _follow(desk, x):
         raise ValueError("只可跟踪当前行情页或单只股票")
     codes = list(dict.fromkeys(codes))
     if personal:
-        codes = foreground_refresh.personal_codes(desk.b.core, personal, codes) if desk.rate.seconds else []
+        codes = (
+            foreground_refresh.personal_codes(desk.b.core, personal, codes) if desk.rate.seconds else []
+        )
     full = codes[0] if x.get("detail") is True else ""
     if set(desk.focussed) != set(codes) or full != desk.full or personal != desk.personal_page:
         desk.cancel(VIEW)

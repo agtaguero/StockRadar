@@ -189,7 +189,9 @@ class Schedule(unittest.TestCase):
             patch.object(inputs, "enrich", side_effect=enrich),
             patch.object(token, "wait", return_value=False),
         ):
-            result = close_downloads.financials(self.path, codes, D, token, lambda *a: None, automatic=True)
+            result = close_downloads.financials(
+                self.path, codes, D, token, lambda *a: None, automatic=True
+            )
         self.assertEqual(len(set(seen)), 200)
         self.assertEqual(result["needed"]["report"], 200)
         self.assertEqual(seen, sorted(codes, key=lambda c: price_downloads.rotation(DATE, c))[:200])

@@ -24,8 +24,19 @@ def sina(symbol):
 
 
 def market(code):
-    return dict(symbol="sh" + code, code=code, name="样本", trade="10", settlement="9.80",
-                open="9.90", high="11", low="9", amount=180.3, volume=18, ticktime="15:01:02")
+    return dict(
+        symbol="sh" + code,
+        code=code,
+        name="样本",
+        trade="10",
+        settlement="9.80",
+        open="9.90",
+        high="11",
+        low="9",
+        amount=180.3,
+        volume=18,
+        ticktime="15:01:02",
+    )
 
 
 class FeedTests(unittest.TestCase):
@@ -40,18 +51,34 @@ class FeedTests(unittest.TestCase):
         opening.return_value = io.BytesIO(text.encode("gb18030"))
         rows = feeds.fetch_quotes(["000001", "600519", "920000", "600519"])
         self.assertEqual([q["code"] for q in rows], ["000001", "600519", "920000"])
-        self.assertEqual(rows[1], dict(code="600519", name="样本", price=10, prev=9.8,
-                                       open=9.9, high=11, low=9, volume=1800, amount=18012,
-                                       time="2026-03-27 15:01:02", source="腾讯证券"))
+        self.assertEqual(
+            rows[1],
+            dict(
+                code="600519",
+                name="样本",
+                price=10,
+                prev=9.8,
+                open=9.9,
+                high=11,
+                low=9,
+                volume=1800,
+                amount=18012,
+                time="2026-03-27 15:01:02",
+                source="腾讯证券",
+            ),
+        )
         self.assertEqual(rows[2]["amount"], 18000)
         self.assertGreater(opening.call_args.kwargs["timeout"], 0)
-        self.assertEqual(opening.call_args.args[0].full_url,
-                         "https://qt.gtimg.cn/q=sz000001,sh600519,bj920000")
+        self.assertEqual(
+            opening.call_args.args[0].full_url, "https://qt.gtimg.cn/q=sz000001,sh600519,bj920000"
+        )
 
     @patch("radar.market.quotes.get_text")
     def test_fallback_only_for_missing_and_invalid(self, get):
-        get.side_effect = [tencent("sz000001") + tencent("sh000001", price="NaN"),
-                           sina("sh000001") + sina("sz399006") + sina("sh600519")]
+        get.side_effect = [
+            tencent("sz000001") + tencent("sh000001", price="NaN"),
+            sina("sh000001") + sina("sz399006") + sina("sh600519"),
+        ]
         rows = feeds.fetch_quotes(["sh000001", "000001", "sz399006"])
         self.assertEqual(get.call_args.args[0], "https://hq.sinajs.cn/list=sh000001,sz399006")
         self.assertEqual([q["code"] for q in rows], ["sh000001", "000001", "sz399006"])
@@ -78,7 +105,10 @@ class FeedTests(unittest.TestCase):
 
     @patch("radar.market.quotes.get_text")
     def test_unusable_records_are_not_synthesized(self, get):
-        get.side_effect = [tencent().replace("20260327", "20260230"), sina("sh600519").replace("180.3", "1e200")]
+        get.side_effect = [
+            tencent().replace("20260327", "20260230"),
+            sina("sh600519").replace("180.3", "1e200"),
+        ]
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_quotes(["600519"])
         with self.assertRaises(ValueError):
@@ -87,16 +117,19 @@ class FeedTests(unittest.TestCase):
 
     @patch("radar.market.quotes.get_text")
     def test_raw_daily_bars_in_order(self, get):
-        rows = [["2026-03-27", "9.9", "10", "11", "9", "18.000"],
-                ["2026-03-26", "9", "9.8", "10", "8", "21"]]
+        rows = [
+            ["2026-03-27", "9.9", "10", "11", "9", "18.000"],
+            ["2026-03-26", "9", "9.8", "10", "8", "21"],
+        ]
         get.return_value = json.dumps({"data": {"sh600519": {"day": rows}}})
         bars = feeds.fetch_history("600519", 2)
         self.assertTrue(get.call_args.args[0].endswith("sh600519,day,,,2,"))
         tagged = feeds.fetch_history("600519", 2, include_source=True)
         self.assertEqual(tagged, [dict(bar, source="腾讯证券") for bar in bars])
         self.assertEqual(bars[0]["date"], "2026-03-26")
-        self.assertEqual(bars[1], dict(date="2026-03-27", open=9.9, close=10,
-                                       high=11, low=9, volume=1800))
+        self.assertEqual(
+            bars[1], dict(date="2026-03-27", open=9.9, close=10, high=11, low=9, volume=1800)
+        )
 
     @patch("radar.market.quotes.get_text")
     def test_no_adjusted_substitution(self, get):
@@ -114,8 +147,10 @@ class FeedTests(unittest.TestCase):
     def test_intraday_cumulative_volume(self, get):
         ticks = ["0930 9.9 2 1980", "0931 10 6 5980", "0931 10.1 7 7000"]
         get.return_value = json.dumps({"data": {"sh600519": {"data": {"data": ticks}}}})
-        self.assertEqual(feeds.fetch_intraday("600519"), [
-            dict(time="09:30", price=9.9, volume=200), dict(time="09:31", price=10.1, volume=500)])
+        self.assertEqual(
+            feeds.fetch_intraday("600519"),
+            [dict(time="09:30", price=9.9, volume=200), dict(time="09:31", price=10.1, volume=500)],
+        )
         get.return_value = '{"data":{}}'
         self.assertEqual(feeds.fetch_intraday("600519"), [])
         get.return_value = "<html>error</html>"
@@ -130,8 +165,11 @@ class FeedTests(unittest.TestCase):
     @patch("radar.market.quotes.time.sleep")
     @patch("radar.market.quotes.get_text")
     def test_market_stream_keeps_dates_unknown(self, get, sleep):
-        get.side_effect = [json.dumps([market("600001"), market("600002")]),
-                           json.dumps([market("600002"), market("600003")]), "[]"]
+        get.side_effect = [
+            json.dumps([market("600001"), market("600002")]),
+            json.dumps([market("600002"), market("600003")]),
+            "[]",
+        ]
         pages = feeds.iter_market()
         first = next(pages)
         self.assertEqual(get.call_count, 1)

@@ -389,7 +389,11 @@ def stock(core, code):
     ):
         out["quality"] = timing.STALE
         return unavailable("行情已过期或时点异常，请刷新后再诊断")
-    if not _valid(q, clock) or not price_rules.price_fen(q.get("price")) or not price_rules.price_fen(q.get("prev")):
+    if (
+        not _valid(q, clock)
+        or not price_rules.price_fen(q.get("price"))
+        or not price_rules.price_fen(q.get("prev"))
+    ):
         return unavailable("报价时点、现价或昨收无效，请先核对行情")
     _, sample = _sample(core, clock)
     if not sample or sample[0]["time"][:10] != day:

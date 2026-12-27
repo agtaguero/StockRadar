@@ -37,7 +37,9 @@ def selection(core, x):
     else:
         raise ValueError("请选择有效范围")
     all_codes = [
-        c for c in dict.fromkeys(codes) if minute_archive.STOCK.fullmatch(c) and watches.get(c) != "黑名单"
+        c
+        for c in dict.fromkeys(codes)
+        if minute_archive.STOCK.fullmatch(c) and watches.get(c) != "黑名单"
     ]
     page = x.get("page", 1)
     if type(page) is not int or not 0 < page < 10**6:

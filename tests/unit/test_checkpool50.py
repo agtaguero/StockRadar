@@ -146,9 +146,7 @@ class Catalog(unittest.TestCase):
         self.token = Event()
         self.t = EARLY
         self.enterContext(patch.object(timing, "now", side_effect=lambda: self.t))
-        self.get = self.enterContext(
-            patch.object(listings, "public", side_effect=listings.Unavailable)
-        )
+        self.get = self.enterContext(patch.object(listings, "public", side_effect=listings.Unavailable))
         self.paging = self.enterContext(patch.object(feeds, "iter_market", return_value=[]))
 
     def read(self, directory):

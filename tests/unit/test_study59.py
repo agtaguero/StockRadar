@@ -154,7 +154,9 @@ class Exercise(unittest.TestCase):
         k = experiment(self.c)
         with self.assertRaisesRegex(ValueError, "当时"):
             d.prepare(self.path, "live", k, self.token, noop)
-        with patch.object(historical_engine, "prepare", return_value=SimpleNamespace(fingerprint="other")):
+        with patch.object(
+            historical_engine, "prepare", return_value=SimpleNamespace(fingerprint="other")
+        ):
             with self.assertRaisesRegex(ValueError, "不一致"):
                 d.prepare(self.path, "demo", k, self.token, noop)
         self.token.set()

@@ -70,6 +70,7 @@ window.answer='OK';
 
 def start_when_ready(page, script, poll):
     """A cold WebEngine may still be on about:blank when a fixed delay expires."""
+
     def check():
         page.runJavaScript(
             "document.readyState==='complete' && !!window.RadarUI?.state?.()",

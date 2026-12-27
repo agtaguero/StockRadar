@@ -145,7 +145,9 @@ class Audit(TestCase):
             self.assertTrue(book.stocks)
             with patch.object(study_inputs, "load", return_value=book):
                 if interrupted:
-                    with patch.object(assessment.study_results, "evaluate", side_effect=InterruptedError):
+                    with patch.object(
+                        assessment.study_results, "evaluate", side_effect=InterruptedError
+                    ):
                         self.token.set()
                         self.assertIsNone(self.result())
                     self.d.receive("done", None, self.token)

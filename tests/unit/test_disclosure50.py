@@ -100,7 +100,9 @@ class Original(unittest.TestCase):
         t = cloud.at()
         rows = {CODE: {}}
         inputs.merge_finance(rows, {CODE: dict(report=parse())}, t)
-        p = decision_inputs.decision_message(cloud_engine.new({}, {}, t), {CODE: cloud.quote(t)}, t, rows)
+        p = decision_inputs.decision_message(
+            cloud_engine.new({}, {}, t), {CODE: cloud.quote(t)}, t, rows
+        )
         r = p["rows"][0]
         self.assertEqual(r["reportPublished"], WHEN)
         self.assertEqual(r["revenueYi"], 505.0123456789)
@@ -137,7 +139,9 @@ class Original(unittest.TestCase):
             why="营收增长7.5%，归母净利润增长20.1%，扣非归母净利润下滑131.09%",
         )
         self.assertTrue(decision_protocol.parse(dump(idea), "decide", p)["orders"])
-        self.assertNotIn("coreProfitYi", decision_inputs._fit(dict(rows=p["rows"], held=" " * 65537))["rows"][0])
+        self.assertNotIn(
+            "coreProfitYi", decision_inputs._fit(dict(rows=p["rows"], held=" " * 65537))["rows"][0]
+        )
 
 
 class Availability(unittest.TestCase):

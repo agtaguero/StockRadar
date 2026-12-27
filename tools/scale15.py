@@ -112,7 +112,9 @@ def run(path):
         unavailable = book.page({"picked": "", "strategy": "竞价异动", "status": "数据不足"})
         assert unavailable["total"] == len(CODES)
         paged = perf_counter()
-        first, last = check_pages(lambda p: ranking_archive.query(db, {"page": p, "pageSize": 41}), total)
+        first, last = check_pages(
+            lambda p: ranking_archive.query(db, {"page": p, "pageSize": 41}), total
+        )
         info = first["day"]
         assert first["dates"] == [DAY] and info["signals"] == total
         assert info["total"] == info["scored"] == len(CODES)

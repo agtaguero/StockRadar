@@ -421,7 +421,9 @@ def page(core, c, q, directory, *, compare=False):
         if not meta.get("full"):
             meta = listing
     finance = fundamentals._view(core, c, include_peers=not compare)
-    funds = dict(stock=capital_flows._series(core, "stock", c, day)[:1]) if compare else _funds(core, c, day)
+    funds = (
+        dict(stock=capital_flows._series(core, "stock", c, day)[:1]) if compare else _funds(core, c, day)
+    )
     rows = inputs.history(db, c, day, 61 if compare else 120)
     tech = inputs.chart_data(rows, day)
     fallback = finance["name"] or directory.get("names", {}).get(c) or c

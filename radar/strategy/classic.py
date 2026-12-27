@@ -31,8 +31,10 @@ def _day(bar: dict) -> _Day | None:
             amount = volume * close
     except (KeyError, ValueError, TypeError, OverflowError):
         return None
-    if not isinstance(date, str) or not date or not all(
-        isfinite(x) and x > 0 for x in (opening, high, low, close, volume, amount)
+    if (
+        not isinstance(date, str)
+        or not date
+        or not all(isfinite(x) and x > 0 for x in (opening, high, low, close, volume, amount))
     ):
         return None
     if not (low <= opening <= high and low <= close <= high):
@@ -105,10 +107,10 @@ def _evaluate(code: str, window: list[_Day | None], previous: float | None = Non
         return []
 
     def ma(n, end=0):
-        return round(fsum(b.close for b in days[end - n:end or None]) / n, 8)
+        return round(fsum(b.close for b in days[end - n : end or None]) / n, 8)
 
     def volume_ratio(index):
-        return days[index].volume * 5 / sum(b.volume for b in days[index - 5:index])
+        return days[index].volume * 5 / sum(b.volume for b in days[index - 5 : index])
 
     price = today.close
     ma5, ma20, ma60 = ma(5), ma(20), ma(60)
@@ -120,7 +122,7 @@ def _evaluate(code: str, window: list[_Day | None], previous: float | None = Non
     vol = volume_ratio(-1)
     amount = sum(b.amount for b in days[-6:-1]) / 5
     span = today.high - today.low
-    position = round((price - today.low) / span, 8) if span else .5
+    position = round((price - today.low) / span, 8) if span else 0.5
     atr = sum(max(b.high, a.close) - min(b.low, a.close) for a, b in zip(days[-15:-1], days[-14:])) / 14
     risk, risks = _risk(change, extension, vol, amount, round(atr / price * 100, 6))
     liquidity = _tier(amount, ((5e8, 100), (1e8, 85), (5e7, 65), (3e7, 40)), 10)
@@ -138,33 +140,51 @@ def _evaluate(code: str, window: list[_Day | None], previous: float | None = Non
         else:
             status = "持续观察"
         support, resistance, stop = _levels(days, ma5, ma20, atr, style == "短线")
-        results.append(dict(
-            style=style, strategy=name, score=score, status=status, risk=risk,
-            reasons=reasons, risks=risks.copy(), support=support, resistance=resistance,
-            stop=stop, parts=parts,
-        ))
+        results.append(
+            dict(
+                style=style,
+                strategy=name,
+                score=score,
+                status=status,
+                risk=risk,
+                reasons=reasons,
+                risks=risks.copy(),
+                support=support,
+                resistance=resistance,
+                stop=stop,
+                parts=parts,
+            )
+        )
 
     trend = 30 * (price > ma5) + 30 * (ma5 > ma20) + 20 * rising + 20 * (ma20 > ma60)
-    if gap >= .5:
+    if gap >= 0.5:
         # 突破后离前高越远，潜在回撤空间越大。
         shape = max(60, 100 - round(5 * max(0, gap - 2)))
     elif gap > 0:
         shape = 90
     else:
         shape = _tier(gap, ((-1, 80), (-3, 55), (-5, 25)), 0)
-    volume = _tier(vol, ((2, 100), (1.5, 90), (1.2, 70), (1, 50), (.8, 30)), 10)
+    volume = _tier(vol, ((2, 100), (1.5, 90), (1.2, 70), (1, 50), (0.8, 30)), 10)
     strength = round(position * 50) + _tier(change, ((2, 50), (1, 35)), 20 if change > 0 else 0)
-    add("短线", "放量突破", trend, shape, volume, strength,
-        price > high20 and vol >= 1.5 and price > ma5 > ma20 and position >= .5, [
+    add(
+        "短线",
+        "放量突破",
+        trend,
+        shape,
+        volume,
+        strength,
+        price > high20 and vol >= 1.5 and price > ma5 > ma20 and position >= 0.5,
+        [
             f"较前 20 日高点 {high20:.2f} 元 {gap:+.2f}%",
             f"成交量为前 5 日均量的 {vol:.2f} 倍，{'达到' if vol >= 1.5 else '未达'} 1.50 倍门槛",
             f"MA5 {ma5:.2f} 元，MA20 {ma20:.2f} 元",
             f"当日 {change:+.2f}%，现价位于日内区间的 {position:.0%}",
-        ])
+        ],
+    )
 
     # 三根日线各用截至当日的均线，取偏离率最低的一天衡量回踩深度。
     depth, pivot = min((round((days[i].low / ma(20, i + 1) - 1) * 100, 6), i) for i in (-3, -2, -1))
-    high_before = max(b.high for b in days[pivot - 5:pivot])
+    high_before = max(b.high for b in days[pivot - 5 : pivot])
     retracement = round((1 - days[pivot].low / high_before) * 100, 6)
     pull_vol = volume_ratio(pivot)
     trend = 40 * (ma20 > ma60) + 40 * rising + 20 * (price >= ma20)
@@ -173,16 +193,29 @@ def _evaluate(code: str, window: list[_Day | None], previous: float | None = Non
     in_range = retracement >= 1 and 0 <= extension <= 4
     if not in_range:
         shape //= 2
-    volume = _tier(-pull_vol, ((-.8, 100), (-1, 85), (-1.2, 65), (-1.5, 40)), 10)
+    volume = _tier(-pull_vol, ((-0.8, 100), (-1, 85), (-1.2, 65), (-1.5, 40)), 10)
     strength = round(position * 50) + 50 * (change > 0)
-    add("波段", "MA20 回踩", trend, shape, volume, strength,
-        rising and ma20 > ma60 and distance <= 2 and in_range
-        and pull_vol <= 1 and change > 0 and position >= .5, [
+    add(
+        "波段",
+        "MA20 回踩",
+        trend,
+        shape,
+        volume,
+        strength,
+        rising
+        and ma20 > ma60
+        and distance <= 2
+        and in_range
+        and pull_vol <= 1
+        and change > 0
+        and position >= 0.5,
+        [
             f"MA20 {ma20:.2f} 元，较 5 日前{'上行' if rising else '未上行'}，MA60 {ma60:.2f} 元",
             f"{days[pivot].date} 低点较前 5 日高点 {-retracement:+.2f}%，距当日 MA20 {depth:+.2f}%",
             f"回踩日成交量为此前 5 日均量的 {pull_vol:.2f} 倍，{'符合' if pull_vol <= 1 else '未满足'}量能条件",
             f"现价偏离 MA20 {extension:+.2f}%，当日 {change:+.2f}%，区间位置 {position:.0%}",
-        ])
+        ],
+    )
     return results
 
 
@@ -200,7 +233,7 @@ def analyze(quote: dict, bars: list[dict]) -> list[dict]:
     if date < last_date:
         return []
     if date > last_date:
-        recent = recent[1 - _WINDOW:] + [{"date": date}]
+        recent = recent[1 - _WINDOW :] + [{"date": date}]
     current = recent[-1].copy()
     for key in ("open", "high", "low", "volume", "amount", "price"):
         if quote.get(key) is not None:
@@ -235,7 +268,7 @@ def study(quote: dict, bars: list[dict], style: str, min_score: int = 75) -> lis
         day = days[index]
         if day is None:
             continue
-        signals = _evaluate(code, days[index + 1 - _WINDOW:index + 1])
+        signals = _evaluate(code, days[index + 1 - _WINDOW : index + 1])
         if not signals:
             continue
         signal = signals[selected]
@@ -249,10 +282,18 @@ def study(quote: dict, bars: list[dict], style: str, min_score: int = 75) -> lis
             if offset in pending_days:
                 pending.append(str(horizon))
             returns[str(horizon)] = round((target.close / day.close - 1) * 100, 2) if target else None
-        rows.append(dict(
-            date=day.date, price=day.close, strategy=signal["strategy"], score=signal["score"],
-            status=signal["status"], risk=signal["risk"], returns=returns, pending=pending,
-        ))
+        rows.append(
+            dict(
+                date=day.date,
+                price=day.close,
+                strategy=signal["strategy"],
+                score=signal["score"],
+                status=signal["status"],
+                risk=signal["risk"],
+                returns=returns,
+                pending=pending,
+            )
+        )
     return rows
 
 

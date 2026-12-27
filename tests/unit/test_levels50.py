@@ -47,7 +47,9 @@ class Levels(unittest.TestCase):
         self.assertTrue(self.p["priceReview"])
         self.assertEqual(decision_protocol.prompt("decide"), decision_protocol.DECIDE)
         self.assertEqual(decision_protocol.prompt("scout", levels=True), decision_protocol.SCOUT)
-        self.assertNotIn("levels", decision_protocol.schema("gpt-4o-mini", "decide")["schema"]["required"])
+        self.assertNotIn(
+            "levels", decision_protocol.schema("gpt-4o-mini", "decide")["schema"]["required"]
+        )
         m = decision_protocol.schema("gpt-4o-mini", "decide", levels=True)["schema"]
         self.assertIn("levels", m["required"])
         self.assertEqual(

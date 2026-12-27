@@ -70,7 +70,8 @@ def collect(db, code, dates, quote, output, omitted):
             or (
                 local.get("time", "")[:10] == day
                 and (
-                    local.get("suspended") or (local.get("name") and price_rules.name_warning(str(local["name"])))
+                    local.get("suspended")
+                    or (local.get("name") and price_rules.name_warning(str(local["name"])))
                 )
             )
         ):

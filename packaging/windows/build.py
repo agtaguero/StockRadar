@@ -96,7 +96,10 @@ def sources():
     """Explicit whitelist shared with the independent release checker."""
     result = {
         "app/main.py": ROOT / "main.py",
-        **{f"app/{name}.md": ROOT / f"{name}.md" for name in ("README", "CHANGELOG", "CONTRIBUTING", "SECURITY", "PRIVACY")},
+        **{
+            f"app/{name}.md": ROOT / f"{name}.md"
+            for name in ("README", "CHANGELOG", "CONTRIBUTING", "SECURITY", "PRIVACY")
+        },
         "app/launch.py": HERE / "launch.py",
         "app/wincheck.py": HERE / "wincheck.py",
         "app/packaging/README.md": ROOT / "packaging/README.md",
@@ -219,4 +222,6 @@ if __name__ == "__main__":
     mode.add_argument("--stage-for-guide", action="store_true", help="先生成仅供截图的测试目录")
     parser.add_argument("--download", action="store_true", help="仅下载 lock.json 内缺少的文件")
     args = parser.parse_args()
-    build(args.output.resolve(), args.cache.resolve(), args.guide and args.guide.resolve(), args.download)
+    build(
+        args.output.resolve(), args.cache.resolve(), args.guide and args.guide.resolve(), args.download
+    )

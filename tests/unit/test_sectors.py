@@ -184,7 +184,9 @@ class FlowTests(unittest.TestCase):
             flow("BK0422", "nan"),
             flow("BK0427", True),
         )
-        result = sector_rotation.fetch_flows(DAY, ["600519", "000001", "600519", "000001&key=x", "sh000001"])
+        result = sector_rotation.fetch_flows(
+            DAY, ["600519", "000001", "600519", "000001&key=x", "sh000001"]
+        )
         self.assertEqual(result["requested"], 2)
         self.assertEqual([s["net"] for s in result["rows"]], [16000, 0, -40000])
         self.assertEqual([s["ratio"] for s in result["rows"]], [None, 0, -2.15])

@@ -47,7 +47,8 @@ class Publication(unittest.TestCase):
             for name in ("desktop_plan662", "desktop_agent662", "test_subscription662", "test_tools662"):
                 (tests / (name + ".py")).touch()
             self.assertEqual(
-                recent_suites(tests, "desktop"), ["desktop_agent662", "desktop_ideas50", "desktop_plan662"]
+                recent_suites(tests, "desktop"),
+                ["desktop_agent662", "desktop_ideas50", "desktop_plan662"],
             )
             self.assertEqual(
                 recent_suites(tests, "test"), ["test_market66", "test_subscription662", "test_tools662"]

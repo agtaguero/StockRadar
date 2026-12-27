@@ -65,7 +65,9 @@ class Range(unittest.TestCase):
     def flow(self, i, code=A, amount=10, seen=None):
         day = DAYS[i]
         row = flow_reports.record("stock", code, "示例", day, [amount, 0, 0], "测试")
-        with patch("radar.base.timing.now", return_value=datetime.fromisoformat((seen or day) + " 17:00")):
+        with patch(
+            "radar.base.timing.now", return_value=datetime.fromisoformat((seen or day) + " 17:00")
+        ):
             self.assertEqual(capital_flows._save(self.db, [row], False), 1)
 
     def finance(self, seen, kind="report", period="2025-03-31", notice=None, **fields):
@@ -78,7 +80,9 @@ class Range(unittest.TestCase):
         params = joint.prepare(self.core, dict(self.draft, **kwargs))
         with (
             patch("radar.backtest.joint_engine.portfolio16.run", side_effect=AssertionError("不应撮合")),
-            patch("radar.backtest.joint_engine.zlib.compress", side_effect=AssertionError("不应压缩证据")),
+            patch(
+                "radar.backtest.joint_engine.zlib.compress", side_effect=AssertionError("不应压缩证据")
+            ),
         ):
             result = joint_engine.compute(self.path, params, check_range=True)
         actual = joint_engine.compute(self.path, params)

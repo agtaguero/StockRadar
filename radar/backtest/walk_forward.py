@@ -240,9 +240,7 @@ def fold(days, first, stop, vectors, baseline, labels, params, token=None):
 
 def select(style, base, vectors, beta, env, info):
     """Two transparent layers. First determine usable ML ranks, then the portfolio."""
-    model = (
-        factors.ranks({c: ridge._predict(beta, x) for c, x in vectors.items()}) if beta else {}
-    )
+    model = factors.ranks({c: ridge._predict(beta, x) for c, x in vectors.items()}) if beta else {}
     reliable = bool(model) and len(model) >= MIN_PEERS and env["label"] != "资料不足"
     # A model covering too few tradable names cannot control the portfolio.
     if len(model) * 2 < len(base):
@@ -281,7 +279,9 @@ def orders(book, day, scores, limit, reason, rebalance):
         for i, code in enumerate(selected):
             if code not in book.lots:
                 pending.append(
-                    portfolio_book.order(code, "buy", f"{reason} · 第 {i + 1} · 相对分 {scores[code]:.2f}")
+                    portfolio_book.order(
+                        code, "buy", f"{reason} · 第 {i + 1} · 相对分 {scores[code]:.2f}"
+                    )
                 )
     book.place(
         pending,
@@ -295,9 +295,7 @@ def orders(book, day, scores, limit, reason, rebalance):
 def _position_scores(day, row, keys, selected, vectors, base, env, betas, style, at):
     ordered = sorted(selected["rank"], key=lambda c: (-round(selected["rank"][c], 8), c))
     indices = {k: i + 1 for i, k in enumerate(ordered)}
-    trial = (
-        factors.ranks({c: ridge._predict(betas, v) for c, v in vectors.items()}) if betas else {}
-    )
+    trial = factors.ranks({c: ridge._predict(betas, v) for c, v in vectors.items()}) if betas else {}
     output = []
     for c, s in row.items():
         if not s.member:

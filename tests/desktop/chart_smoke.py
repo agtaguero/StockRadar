@@ -1,4 +1,5 @@
 """Run with python -m tests.desktop.chart_smoke in the desktop environment, or with QT_QPA_PLATFORM=offscreen."""
+
 import sys
 from pathlib import Path
 
@@ -72,25 +73,29 @@ def main():
     app = QApplication(sys.argv)
     view = QWebEngineView()
     view.resize(760, 440)
-    chart = (Path(__file__).resolve().parents[2] / 'ui' / 'pages/stocks/price-chart.js').read_text(encoding='utf-8')
-    view.setHtml('<!DOCTYPE html><body style="margin:0"><div id="chart" style="height:440px"></div>'
-                 f'<script>window.RadarUI={{}};{chart}\n{CHECKS}</script>')
+    chart = (Path(__file__).resolve().parents[2] / "ui" / "pages/stocks/price-chart.js").read_text(
+        encoding="utf-8"
+    )
+    view.setHtml(
+        '<!DOCTYPE html><body style="margin:0"><div id="chart" style="height:440px"></div>'
+        f"<script>window.RadarUI={{}};{chart}\n{CHECKS}</script>"
+    )
     view.show()
 
     def result(status):
         if status:
             print(status)
-            app.exit(0 if status == 'ok' else 1)
+            app.exit(0 if status == "ok" else 1)
         else:
             QTimer.singleShot(100, check)
 
     def check():
-        view.page().runJavaScript('window.testResult', result)
+        view.page().runJavaScript("window.testResult", result)
 
     QTimer.singleShot(100, check)
     QTimer.singleShot(10000, lambda: app.exit(2))
     return app.exec()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

@@ -89,11 +89,14 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as exported,
         patch("radar.ai.providers.generate", side_effect=generator) as model,
         patch(
-            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exported) / "report.md"), "MD")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
+            return_value=(str(Path(exported) / "report.md"), "MD"),
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector,
-        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch(
+            "radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")
+        ) as calendar,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             os.environ[key] = folder

@@ -215,7 +215,9 @@ class Login(DeskCase):
         with (
             patch.object(chatgpt_proxy, "getproxies", return_value={"https": leaked + ":8080"}),
             patch.object(chatgpt_proxy, "proxy_bypass", return_value=False),
-            patch.object(chatgpt_proxy.HTTPSConnection, "connect", side_effect=OSError(leaked)) as connect,
+            patch.object(
+                chatgpt_proxy.HTTPSConnection, "connect", side_effect=OSError(leaked)
+            ) as connect,
         ):
             self.action("check", systemProxy=True, confirm=True)
             self.finish(chatgpt_account.CHECK)
@@ -622,7 +624,9 @@ class Inference(DeskCase):
                 self.call("saveModel29", self.options(**options))
         for options in (dict(auth="env"), dict(key="bad"), dict(model="hidden"), dict(consent=False)):
             with self.assertRaises(ValueError):
-                historical_trials.Credential(self.options(**options), self.desk._limits, self.desk.access)
+                historical_trials.Credential(
+                    self.options(**options), self.desk._limits, self.desk.access
+                )
         self.assertTrue(self.desk.snapshot()["ready"])
         config = self.desk.prepare()
         with self.assertRaises(ValueError):

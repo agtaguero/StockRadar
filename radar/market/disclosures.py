@@ -29,7 +29,9 @@ def _demo(code, kinds):
             if not quote:
                 continue
             rows = (
-                flow_reports.record(kind, code, quote["name"], b["date"], [b["amount"]], capital_flows.SAMPLE)
+                flow_reports.record(
+                    kind, code, quote["name"], b["date"], [b["amount"]], capital_flows.SAMPLE
+                )
                 for b in demo.history(code)
             )
         else:

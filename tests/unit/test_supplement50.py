@@ -186,5 +186,8 @@ class Supply(unittest.TestCase):
         self.assertFalse(public.called)
         self.d.detach()
         self.assertFalse(self.b.jobs)
-        with patch.object(market_desk.Desk, "simulated", True), self.assertRaisesRegex(ValueError, "确认"):
+        with (
+            patch.object(market_desk.Desk, "simulated", True),
+            self.assertRaisesRegex(ValueError, "确认"),
+        ):
             self.start()

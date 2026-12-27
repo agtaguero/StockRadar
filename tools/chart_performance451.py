@@ -186,7 +186,9 @@ def main():
     # and still report the actual WebEngine devicePixelRatio in the results.
     if scale := os.getenv("SR_TEST_SCALE"):
         os.environ["QT_SCALE_FACTOR"] = scale
-    script = PRELUDE + REPLAY.replace("SAMPLES", str(samples)).replace("VERIFY", json.dumps("--baseline" not in sys.argv))
+    script = PRELUDE + REPLAY.replace("SAMPLES", str(samples)).replace(
+        "VERIFY", json.dumps("--baseline" not in sys.argv)
+    )
     script = script.replace("PROFILE", json.dumps("--profile" in sys.argv))
     with tempfile.TemporaryDirectory() as folder:
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
@@ -210,7 +212,9 @@ def main():
             if raw:
                 data = json.loads(raw)
                 data["display"] = dict(
-                    requested=scale, qt=window.devicePixelRatioF(), zoom=window.view.zoomFactor(),
+                    requested=scale,
+                    qt=window.devicePixelRatioF(),
+                    zoom=window.view.zoomFactor(),
                     viewport=[window.width(), window.height()],
                 )
                 results.append(data)

@@ -254,7 +254,9 @@ def _history(data, before, sectors, auctions, weights, minimum, info, check, pro
                 code=_INDEX, time=day + " 15:00:00", price=point["close"], volume=point["volume"]
             )
             windows[_INDEX] = [bars[_INDEX][d] for d in dates if d in bars[_INDEX]]
-        contexts = session_factors.contexts(quotes, windows.get, benchmark=index, auctions=auctions.get(day))
+        contexts = session_factors.contexts(
+            quotes, windows.get, benchmark=index, auctions=auctions.get(day)
+        )
         for q in eligible:
             check()
             code = q["code"]

@@ -147,7 +147,9 @@ def run():
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.flow_reports.urlopen", side_effect=AssertionError("network")) as flow,
         patch("radar.market.statements._read", side_effect=AssertionError("network")) as finance,
-        patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
+        patch(
+            "radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")
+        ) as calendar,
     ):
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
             os.environ[key] = folder

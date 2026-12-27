@@ -201,7 +201,8 @@ if __name__ == "__main__":
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sectors,
         patch(
-            "radar.app.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "trades.csv"), "CSV")
+            "radar.app.web_bridge.QFileDialog.getSaveFileName",
+            return_value=(str(Path(exports) / "trades.csv"), "CSV"),
         ),
     ):
         os.environ.update(XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder, STOCKRADAR_HOME=folder)

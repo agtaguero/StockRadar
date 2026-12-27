@@ -202,7 +202,9 @@ class Cycle:
         try:
             self.save()
             previous = self.d.directory
-            self.d.run_job(JOB, "核对沪深排行", lambda token, post: collect(previous, index, token, post))
+            self.d.run_job(
+                JOB, "核对沪深排行", lambda token, post: collect(previous, index, token, post)
+            )
         except Exception:
             self.d.cancel(JOB)
             self.failures = 3

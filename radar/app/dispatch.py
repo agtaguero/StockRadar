@@ -79,7 +79,16 @@ SCREEN = "screen26"
 # Desk factories and stateless modules share a single checked namespace.
 # Store modules instead of bound methods so switching libraries cannot retain an old desk.
 STATELESS = (
-    versions, universe_versions, workspace, execution_review, manual, corporate_actions, bar_versions, disclosures, strategy_alerts, formulas,
+    versions,
+    universe_versions,
+    workspace,
+    execution_review,
+    manual,
+    corporate_actions,
+    bar_versions,
+    disclosures,
+    strategy_alerts,
+    formulas,
 )
 REQUESTS = routes.owners(
     *((module.OPERATIONS, module) for module in (*DESKS, *STATELESS)),

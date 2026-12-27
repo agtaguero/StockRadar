@@ -59,7 +59,8 @@ class ReleaseResources(unittest.TestCase):
         self.assertIn(f"v{version}</span>", code)
         self.assertIn(f"StockRadar {version}", code)
         self.assertIn(
-            f'VERSION = "{version}"', (ROOT / "tests/release/verify_release.py").read_text(encoding="utf-8")
+            f'VERSION = "{version}"',
+            (ROOT / "tests/release/verify_release.py").read_text(encoding="utf-8"),
         )
 
     def test_current_plan_is_indexed_and_packaged(self):
@@ -86,7 +87,9 @@ class ReleaseResources(unittest.TestCase):
         paths.add("packaging/dependencies.txt")
         installed = paths | {"LINUX.md", "THIRD-PARTY.md", "dependencies.txt"}
         cases = [(doc, doc.parent, paths) for doc in docs]
-        cases.extend((ROOT / "packaging" / name, ROOT, installed) for name in ("LINUX.md", "THIRD-PARTY.md"))
+        cases.extend(
+            (ROOT / "packaging" / name, ROOT, installed) for name in ("LINUX.md", "THIRD-PARTY.md")
+        )
         for doc, base, targets in cases:
             for link in re.findall(r"\[[^\n\]]*\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
                 if ":" in link or link.startswith("#"):

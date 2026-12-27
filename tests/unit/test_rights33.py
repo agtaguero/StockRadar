@@ -146,7 +146,9 @@ class Versions(unittest.TestCase):
         self.save(DAYS[2] + " 09:25:01", version=2, cash=14)
 
         def chosen(policy, when=DAYS[-1]):
-            return corporate_actions.schedule(self.db, "live", [CODE], DAYS[0], DAYS[-1], when, policy)[0]
+            return corporate_actions.schedule(self.db, "live", [CODE], DAYS[0], DAYS[-1], when, policy)[
+                0
+            ]
 
         self.assertEqual(chosen("known")[CODE][DAYS[2]]["cash"], 12)
         self.assertEqual(chosen("published")[CODE][DAYS[2]]["cash"], 14)
@@ -159,7 +161,9 @@ class Versions(unittest.TestCase):
 
     def test_demo_and_saved_replay(self):
         self.c.switch("demo")
-        p = historical_universe.prepare(self.c, dict(historical_universe.options(self.c, {})["defaults"], rights="known"))
+        p = historical_universe.prepare(
+            self.c, dict(historical_universe.options(self.c, {})["defaults"], rights="known")
+        )
         data = historical_universe_engine.compute(self.c.home / "demo.sqlite3", p)
         z = data["run"]["rights"]
         self.assertEqual(z["added"], 15)

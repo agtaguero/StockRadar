@@ -257,7 +257,9 @@ class Checklist(unittest.TestCase):
         self.flows(["2026-12-08", FRIDAY])
         for kind in ("bars", "stock"):
             self.assertEqual(self.items()[kind]["status"], "ok")
-        minute_archive.change_state(self.c, dict(code=CODE, day=FRIDAY, kind="停牌", source="临时公告样本"))
+        minute_archive.change_state(
+            self.c, dict(code=CODE, day=FRIDAY, kind="停牌", source="临时公告样本")
+        )
         stopped = self.items()
         for kind in ("quote", "bars", "stock", "value"):
             self.assertEqual(stopped[kind]["status"], "suspended")

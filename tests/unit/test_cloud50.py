@@ -448,7 +448,9 @@ class Execution(unittest.TestCase):
         ):
             s = deepcopy(self.s)
             accept(s, self.t)
-            cloud_engine.mark(s, self.later, [quote(self.later, **opts), quote(self.later, INDEX)], **kwargs)
+            cloud_engine.mark(
+                s, self.later, [quote(self.later, **opts), quote(self.later, INDEX)], **kwargs
+            )
             self.assertFalse(s["book"]["trades"])
             self.assertIn(reason, s["message"])
         for opts in (

@@ -244,7 +244,9 @@ def main():
             QT_QPA_PLATFORM=os.getenv("QT_QPA_PLATFORM", "offscreen"),
         ),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("unexpected network")) as feeds,
-        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("unexpected network")) as sectors,
+        patch(
+            "radar.market.sector_rotation.urlopen", side_effect=AssertionError("unexpected network")
+        ) as sectors,
         patch.object(Window, "notify") as notifications,
     ):
         shots = Path(os.environ["SR_SHOTS"]) if os.getenv("SR_SHOTS") else None

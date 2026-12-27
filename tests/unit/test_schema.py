@@ -376,7 +376,9 @@ class LibraryVersions(unittest.TestCase):
         app = core.Core(self.home)
         app.db.watch("600519", "自选", "导入前")
         app.db.close()
-        safety = migration_archive.restore(self.home, "live", bundle, password, prepare=app.prepare_restore)
+        safety = migration_archive.restore(
+            self.home, "live", bundle, password, prepare=app.prepare_restore
+        )
         self.assertEqual(bundle.read_bytes(), original)
         self.assertFalse(self.path.read_bytes().startswith(b"SQLite format 3"))
         with closing(database.connect(self.path)) as db:

@@ -56,4 +56,10 @@ await shot('expired');
         prepare=prepare,
     )
     network.assert_not_called()
-    assert [item.args[1] for item in provider.call_args_list] == ["quote", "bars", "stock", "value", "report"]
+    assert [item.args[1] for item in provider.call_args_list] == [
+        "quote",
+        "bars",
+        "stock",
+        "value",
+        "report",
+    ]

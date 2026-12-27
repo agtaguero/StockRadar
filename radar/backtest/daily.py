@@ -180,7 +180,11 @@ def parameters(core, x):
     ):
         raise ValueError("区间内没有多策略档案，可改用历史重算或先完成盘后扫描")
     names = p.get("strategies")
-    if not isinstance(names, list) or not names or any(s not in multi_strategy.STRATEGIES for s in names):
+    if (
+        not isinstance(names, list)
+        or not names
+        or any(s not in multi_strategy.STRATEGIES for s in names)
+    ):
         raise ValueError("请至少选择一项有效策略")
     pool = p.get("pool", "archive" if journal else "local")
     if pool == "custom":

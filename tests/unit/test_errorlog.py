@@ -62,7 +62,9 @@ class Trail(unittest.TestCase):
             quote_fields.symbol("invalid")
         except ValueError as exc:
             error_log.record(exc, fatal=True)
-        self.assertRegex(error_log.recent(self.home)[0]["at"][-1], r"^radar/base/quote_fields\.py:\d+ symbol$")
+        self.assertRegex(
+            error_log.recent(self.home)[0]["at"][-1], r"^radar/base/quote_fields\.py:\d+ symbol$"
+        )
 
     def test_known_layers_and_legacy_frames_only(self):
         for filename in ("radar/feeds.py", "radar/market/quotes.py", "radar/base/quote_fields.py"):

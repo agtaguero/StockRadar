@@ -244,7 +244,10 @@ class Validation(unittest.TestCase):
         closed = datetime(2025, 8, 20, 15, 0, 0)
         with patch("radar.backtest.daily.now", return_value=before), self.assertRaises(ValueError):
             self.params(**values)
-        with patch("radar.backtest.daily.now", return_value=closed), patch("radar.base.timing.now", return_value=closed):
+        with (
+            patch("radar.backtest.daily.now", return_value=closed),
+            patch("radar.base.timing.now", return_value=closed),
+        ):
             p = self.params(**values)
             self.assertEqual(self.compute(p)["folds"][-1]["test"]["end"], DAYS[-1])
         with (
@@ -315,7 +318,10 @@ class Validation(unittest.TestCase):
         self.assertEqual([row["训练入选"] for row in rows[:3]], ["是", "是", "否"])
         self.assertEqual(float(rows[1]["收益率（%）"]), -5)
         old = path.read_bytes()
-        with patch("radar.backtest.validation.os.replace", side_effect=OSError), self.assertRaises(OSError):
+        with (
+            patch("radar.backtest.validation.os.replace", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
             validation.export_csv(self.db, key, path)
         self.assertEqual(path.read_bytes(), old)
         with self.assertRaises(ValueError):

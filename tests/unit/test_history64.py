@@ -102,7 +102,9 @@ class Data(TestCase):
         stop = Event()
         stop.set()
         with self.assertRaises(InterruptedError):
-            study_inputs.load(self.c.home / "live.sqlite3", "live", self.c.config, {}, stop, lambda v: None)
+            study_inputs.load(
+                self.c.home / "live.sqlite3", "live", self.c.config, {}, stop, lambda v: None
+            )
 
     def test_historical_exchange_series_and_demo_are_isolated(self):
         self.assertEqual(self.load(end="2023-06-01").days[-1], "2023-06-01")
@@ -111,7 +113,9 @@ class Data(TestCase):
         self.assertGreater(len(example.stocks), 10)
         self.assertEqual(example.benchmark.state[-1], price_tape.PRICE)
         with self.assertRaisesRegex(ValueError, "示例库"):
-            study_inputs.load(None, "demo", self.c.config, dict(basis="published"), Event(), lambda v: None)
+            study_inputs.load(
+                None, "demo", self.c.config, dict(basis="published"), Event(), lambda v: None
+            )
 
 
 class Actual(TestCase):

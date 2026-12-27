@@ -31,7 +31,9 @@ class Trajectory(unittest.TestCase):
         t = self.t
         data = decision_inputs.decision_message(s, {c: quote(t, c) for c in codes}, t, {})
         answer = decision(orders=[decision(c)["orders"][0] for c in codes])
-        cloud_engine.accept(s, decision_protocol.parse(dump(answer), "decide", data), data, t + timedelta(seconds=2))
+        cloud_engine.accept(
+            s, decision_protocol.parse(dump(answer), "decide", data), data, t + timedelta(seconds=2)
+        )
         self.mark(7, [quote(t + timedelta(seconds=5), c) for c in codes])
         self.assertEqual(len(s["book"]["trades"]), len(codes))
 

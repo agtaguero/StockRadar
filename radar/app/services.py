@@ -192,7 +192,9 @@ class DesktopServices:
 
         def work(token, post, commit):
             if x.get("all"):
-                market = sector_rotation.fetch_all(day, codes, token, lambda value: post("progress", value))
+                market = sector_rotation.fetch_all(
+                    day, codes, token, lambda value: post("progress", value)
+                )
             else:
                 market = sector_rotation.fetch_flows(day, codes)
             _, rotation = overview.compute(path, sample, day, token, lambda s: None, market)

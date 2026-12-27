@@ -133,7 +133,12 @@ def view(desk, t):
             issue = timing.STALE
         if c in positions:
             cost, qty = positions[c]
-            if not price_rules.positive(cost) or not price_rules.positive(qty) or cost > 1e9 or qty > 1e9:
+            if (
+                not price_rules.positive(cost)
+                or not price_rules.positive(qty)
+                or cost > 1e9
+                or qty > 1e9
+            ):
                 issue = "成本或股数待核对"
             if issue:
                 output["positions"][c] = {"status": issue}

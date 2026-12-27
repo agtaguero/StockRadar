@@ -63,7 +63,9 @@ def _inputs(db, p, before, days, cancel, progress, check):
     stream = p.get("scale") == "batch"
     if stream:
         max_codes, max_rows = 12_000, 240_000
-    snapshots = universe_versions.snapshots_db(db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes)
+    snapshots = universe_versions.snapshots_db(
+        db, mode, pool, days, cancel, as_of=clock, max_codes=max_codes
+    )
     check()
     codes = sorted(current.union(*(s["codes"] for s in snapshots.values())))
     if stream:

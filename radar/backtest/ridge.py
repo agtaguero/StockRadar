@@ -43,7 +43,9 @@ def history(code, rows, cutoff):
                 price_rules.price_fen(row["close"]), 20 if code.startswith(("30", "68")) else 10
             )
             following = segment[-1]
-            if not price_rules.valid_range(following, price_rules.price_fen(following["close"]), upper, lower):
+            if not price_rules.valid_range(
+                following, price_rules.price_fen(following["close"]), upper, lower
+            ):
                 break
         segment.append(row)
         day = trading.previous_session(day)

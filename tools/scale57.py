@@ -70,7 +70,9 @@ def main():
         try:
             x = dict(pool="market", style="adaptive", start=days[0], end=days[-1])
             t = time.perf_counter()
-            r = research_desk.compute(c.home / "live.sqlite3", "live", "learn", x, Event(), lambda *_: None)
+            r = research_desk.compute(
+                c.home / "live.sqlite3", "live", "learn", x, Event(), lambda *_: None
+            )
             study = time.perf_counter() - t
             assert r["coverage"][-1]["complete"] >= 5000 and r["final"]["training"] > 0
             t = time.perf_counter()

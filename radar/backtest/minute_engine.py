@@ -98,7 +98,14 @@ def match(p, side, m, previous, cash, available):
         if qty <= 0 or (qty < minimum and not (sell and qty == available)):
             raise ValueError("分钟量能上限不足最小申报股数")
         result = market._fill(
-            code, sell, op, price_rules.price_fen(previous), p["costs"], qty, None if sell else cash / 100, available
+            code,
+            sell,
+            op,
+            price_rules.price_fen(previous),
+            p["costs"],
+            qty,
+            None if sell else cash / 100,
+            available,
         )
         return dict(result, wanted=wanted, capacity=cap, partial=qty < wanted)
     except ValueError as err:
@@ -162,7 +169,8 @@ class Engine:
         if sell and not self.available:
             return
         if not sell and (
-            pending["created"][:10] != m["time"][:10] or minute_bars.slot(pending["created"]) + 1 != slot(m)
+            pending["created"][:10] != m["time"][:10]
+            or minute_bars.slot(pending["created"]) + 1 != slot(m)
         ):
             self.record(m, dict(market._reject("下一分钟缺失，当次信号失效"), partial=False))
             self.pending = None

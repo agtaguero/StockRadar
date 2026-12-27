@@ -62,13 +62,17 @@ class Simulation(unittest.TestCase):
             volume=10000,
             **kwargs,
         )
-        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:00:00")):
+        with patch(
+            "radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:00:00")
+        ):
             self.store.save_bars(code, [bar], source="临时行情")
 
     def flow(self, i, code=A, value=100, seen=None):
         day = DAYS[i]
         row = flow_reports.record("stock", code, "示例", day, [value, 0, 0], "临时资金")
-        with patch("radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:30:00")):
+        with patch(
+            "radar.base.timing.now", return_value=datetime.fromisoformat(seen or day + " 16:30:00")
+        ):
             capital_flows._save(self.db, [row], False)
 
     def save_pool(self, i, stamp="17:00:00"):
@@ -333,7 +337,9 @@ class Simulation(unittest.TestCase):
         bars = demo.history(A)
         days = [b["date"] for b in bars[-6:]]
         for b in bars:
-            with patch("radar.base.timing.now", return_value=datetime.fromisoformat(b["date"] + " 16:00:00")):
+            with patch(
+                "radar.base.timing.now", return_value=datetime.fromisoformat(b["date"] + " 16:00:00")
+            ):
                 self.store.save_bars(A, [b])
         for day in days:
             universe_versions.capture(self.c, datetime.fromisoformat(day + " 17:00:00"))
@@ -380,10 +386,18 @@ class Simulation(unittest.TestCase):
         for stage in ("核对股票池", "读取日线", "核对资金", "重放历史", "模拟成交"):
             token = threading.Event()
             with self.assertRaises(InterruptedError):
-                historical_universe_engine.compute(self.path, p, token, lambda msg: token.set() if stage in msg else None)
-        with patch.object(historical_universe_engine, "_MAX_ROWS", 2), self.assertRaisesRegex(ValueError, "3 万"):
+                historical_universe_engine.compute(
+                    self.path, p, token, lambda msg: token.set() if stage in msg else None
+                )
+        with (
+            patch.object(historical_universe_engine, "_MAX_ROWS", 2),
+            self.assertRaisesRegex(ValueError, "3 万"),
+        ):
             self.compute()
-        with patch.object(historical_universe_engine, "_MAX_VERSIONS", 2), self.assertRaisesRegex(ValueError, "40 万"):
+        with (
+            patch.object(historical_universe_engine, "_MAX_VERSIONS", 2),
+            self.assertRaisesRegex(ValueError, "40 万"),
+        ):
             self.compute()
         with self.db:
             self.db.executemany(
