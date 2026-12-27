@@ -201,6 +201,13 @@ def ratio(action):
     return (D(str(action["bonus"])) + D(str(action["transfer"]))) / 10
 
 
+def entitlement(qty, action):
+    """按登记股数和每 10 股方案计算新增整股及应收股息（分）。上市和到账日期由账本处理。"""
+    shares = int(D(qty) * ratio(action))
+    cash = int((D(qty) * D(str(action["cash"])) * 10).to_integral_value(rounding=ROUND_HALF_UP))
+    return shares, cash
+
+
 def reference(price, action, *, cost=False):
     """Theoretical ex-price. Preserve full precision until converting to exchange cents."""
     adjusted = (D(str(price)) - D(str(action["cash"])) / 10) / (1 + ratio(action))
@@ -268,8 +275,7 @@ class Settlement:
             if not action:
                 continue
             qty = lot.quantity
-            added = int(D(qty) * ratio(action))
-            cash = int((D(qty) * D(str(action["cash"])) * 10).to_integral_value(rounding=ROUND_HALF_UP))
+            added, cash = entitlement(qty, action)
             old = lot.price
             lot.price = reference(old, action)
             lot.basis = reference(lot.basis or lot.entry["price"], action, cost=True)

@@ -1,7 +1,6 @@
 """Single-stock minute replay. Decisions see closed candles only. IOC entries, persistent risk exits."""
 
 from collections import Counter, defaultdict
-from decimal import ROUND_HALF_UP, Decimal
 
 from . import execution16 as market
 from . import metric18, mood, rights33
@@ -204,12 +203,7 @@ class Engine:
         if action and prior:
             prior = rights33.reference(prior, action)
             if self.qty:
-                extra = int(self.qty * rights33.ratio(action))
-                dividend = int(
-                    (Decimal(self.qty) * Decimal(str(action["cash"])) * 10).to_integral_value(
-                        rounding=ROUND_HALF_UP
-                    )
-                )
+                extra, dividend = rights33.entitlement(self.qty, action)
                 self.ref = rights33.reference(self.ref, action, cost=True)
                 self.peak = rights33.reference(self.peak, action, cost=True)
                 if self.last:
