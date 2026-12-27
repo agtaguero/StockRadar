@@ -47,7 +47,7 @@ FILES = {
     "packaging/licenses": "Chromium.txt ICU-73.2.txt SQLCipher.txt",
     "packaging/windows": """
         NOTICE.txt README.txt StockRadar.manifest StockRadar.rc build.py distribute.py launch.py
-        launcher.c lock.json runtime.py setup.nsi system.txt wincheck.py
+        launcher.c legacy.txt lock.json ownership.py runtime.py setup.nsi system.txt wincheck.py
     """,
     "ui": "index.html icon.svg",
 }

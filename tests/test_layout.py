@@ -84,3 +84,41 @@ class DistributionLayout(unittest.TestCase):
             path.unlink()
             with self.assertRaisesRegex(RuntimeError, "清单差异"):
                 verify_source(archive, self.tree)
+
+
+class WindowsOwnership(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "windows_ownership", ROOT / "packaging/windows/ownership.py"
+        )
+        cls.policy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.policy)
+
+    def test_upgrade_cleanup_is_limited_to_verified_flat_files(self):
+        before = self.policy.retired_files([])
+        self.assertEqual(len(before), 498)
+        names = ["app/ui/shared/chart.js", "app/docs/USER-GUIDE.md", "app/radar/__init__.py"]
+        self.assertEqual(self.policy.retired_files(names), before - set(names))
+        script = self.policy.script(names)
+        previous, current = script.split("!macro cleanPayload base")
+        self.assertIn(r"app\radar\core.py", previous)
+        self.assertNotIn(r"app\radar\core.py", current)
+        self.assertNotIn(r"app\docs\USER-GUIDE.md", previous)
+        self.assertIn(r"app\docs\USER-GUIDE.md", current)
+        self.assertIn(r"app\ui\shared\chart.js", current)
+        self.assertNotIn("RMDir /r", script)
+        self.assertNotIn("*", script)
+        self.assertIn("GetFileAttributesW", previous)
+        self.assertIn("0x400", current)
+        setup = (ROOT / "packaging/windows/setup.nsi").read_text(encoding="utf-8")
+        self.assertEqual(setup.count("!insertmacro cleanPrevious"), 1)
+        self.assertIn('!insertmacro cleanPrevious "$OldDir"', setup)
+
+    def test_old_file_listing_cannot_select_arbitrary_content(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "paths.txt"
+            for name in ("../file.py", "ui/*.js", "app/a.py", "docs/x/../y.md", "radar/key.pem"):
+                path.write_text(name, encoding="ascii")
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    self.policy.retired_files([], listing=path)

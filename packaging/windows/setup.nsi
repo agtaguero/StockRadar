@@ -166,6 +166,17 @@ Section
     Goto fail
   ${EndIf}
   ${If} $OldDir != ""
+    StrCpy $2 ""
+    FileOpen $0 "$OldDir\StockRadar.install" r
+    ${IfNot} ${Errors}
+      FileRead $0 $2 13
+      FileClose $0
+    ${EndIf}
+    ${If} $2 == "StockRadar 4."
+    ${OrIf} $2 == "StockRadar 5."
+    ${OrIf} $2 == "StockRadar 6."
+      !insertmacro cleanPrevious "$OldDir"
+    ${EndIf}
     !insertmacro cleanPayload "$OldDir"
   ${EndIf}
   SetOutPath "$INSTDIR"

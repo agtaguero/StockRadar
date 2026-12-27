@@ -6,9 +6,10 @@ import shutil
 import subprocess
 import sys
 import zipfile
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import ownership
 import runtime
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -154,19 +155,7 @@ def inventory(root):
 
 
 def installer(root, tmp, target, paths):
-    # Generate exact file removals and remove *empty* directories from the
-    # leaves upward. Never recursively remove the install location or profile.
-    body = ["!macro cleanPayload base"]
-    for name in [*paths, "Uninstall.exe", "StockRadar.install"]:
-        body.append('  Delete "$' + "{base}\\" + str(PureWindowsPath(name)) + '"')
-    dirs = {p.relative_to(root) for p in root.rglob("*") if p.is_dir()}
-    # WebEngine may create this directory at first run. RMDir only removes
-    # an empty folder, preserving any user-managed language packs.
-    dirs.add(Path("runtime/site-packages/PySide6/resources/locales"))
-    for path in sorted(dirs, reverse=True):
-        body.append('  RMDir "$' + "{base}\\" + str(PureWindowsPath(path)) + '"')
-    body.extend(['  RMDir "$' + '{base}"', "!macroend"])
-    (tmp / "owned.nsh").write_text("\n".join(body) + "\n", encoding="utf-8")
+    (tmp / "owned.nsh").write_text(ownership.script(paths), encoding="utf-8")
     shutil.copyfile(HERE / "setup.nsi", tmp / "setup.nsi")
     size = sum((root / name).stat().st_size for name in paths)
     execute(
