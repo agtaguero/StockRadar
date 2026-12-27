@@ -17,17 +17,17 @@ def seed(path):
     c.db.close()
 
 
-attempts = []
+failures = ["live.sqlite3", "demo.sqlite3"]
 
 
-def fail_first(path, **kwargs):
-    if path.endswith("live.sqlite3") and not attempts:
-        attempts.append(path)
+def fail_target(path, **kwargs):
+    if failures and path.endswith(failures[0]):
+        failures.pop(0)
         raise OSError("failure")
     return Store(path, **kwargs)
 
 
-with patch("radar.app.core.Store", side_effect=fail_first):
+with patch("radar.app.core.Store", side_effect=fail_target):
     run(
         "switch41",
         r"""
@@ -54,6 +54,20 @@ const change=async(mode,first,last)=>{
 };
 await change('live','today','review');
 await open('profile40');check(visible().includes('尚无买入'),'live remains empty');
+// Refusing the target library after authorization has been revoked must reset the old editor.
+RadarUI.navigate('model29',{from:'cloud50'});
+const provider=id=>'#m29-root [data-m29=provider][data-id='+id+']';
+await click(provider('openai'));
+await until(()=>q('#m29-key'),'trading draft');
+const password=q('#m29-key');
+field('#m29-key','revoked-local-test');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>!q('#shell').inert&&q('#toast').innerText.includes('已保留原行情库'),'failed switch');
+check(RadarUI.live()&&!password.isConnected&&!password.value,'stale private draft after reset');
+await click(provider('qwen'));
+await until(()=>q(provider('qwen'))?.getAttribute('aria-pressed')==='true','replacement usable');
+check(q('#m29-root').dataset.purpose==='cloud50'&&!q('#m29-key').value&&!q('#m29-enabled').checked,
+      'restored editor lost purpose or retained a credential');
 await change('demo','pick','holdings');
 await open('profile40');check(visible().includes('尚无买入'),'demo remains empty');
 await shot('isolated');

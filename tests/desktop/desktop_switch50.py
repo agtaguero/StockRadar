@@ -105,8 +105,17 @@ await delay(260);
 check(here('demo')&&q('#home471'),'no switch after expiry');
 await RadarUI.call('backupLocal');
 await until(busy,'manual backup');
+// A writer guard rejects the request before the model session is reset.
+RadarUI.navigate('model29');
+await click('#m29-root [data-m29=provider][data-id=openai]');
+await until(()=>q('#m29-key'),'model draft before backup');
+const privateInput=q('#m29-key');
+field('#m29-key','unchanged-test-draft');
 await change('live');
 await until(()=>notice('请等待备份')&&here('demo'),'manual stays protected');
+check(q('#m29-key')===privateInput&&privateInput.value==='unchanged-test-draft','early refusal cleared draft');
+RadarUI.navigate('home');
+check(!privateInput.value,'left private draft behind');
 check(!dialog(),'no wait for manual backup');
 await release(1);
 check(here('demo'),'manual write never restarts switch');

@@ -155,8 +155,14 @@
   }
   const onMessage=msg=>{
     if(msg.modelReset50){
-      if($('root'))openPage({from:state.fromCloud?'cloud50':''});
-      else resetPage();
+      const origin=state.reopen||{from:state.fromLab||(state.fromCloud?'cloud50':'')};
+      if($('root'))openPage(origin);
+      else{
+        // The editor is detached during a library switch. If it returns after a
+        // session reset, reload its purpose and clear the revoked form first.
+        resetPage();
+        if(ui().here()==='model29')state.reopen=origin;
+      }
       return;
     }
     if(msg.planWelcome662)RadarUI.Plan662.welcome();
@@ -250,6 +256,7 @@
   });
 
   RadarUI.Studio.register('model29', {
-    paint, enter: openPage, leave: resetPage, receive: onMessage, reset: resetPage
+    paint, enter: openPage, leave: resetPage, receive: onMessage, reset: resetPage,
+    switchFailed(){if(state.reopen)openPage(state.reopen);}
   });
 })();

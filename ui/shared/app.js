@@ -458,16 +458,18 @@
       board.resetList();
       $('query').value='';
       setData(state);
-      // Only a successful switch retires the old form. A failed switch restores it intact.
+      // Retire any detached password fields after the switch succeeds.
       for(const input of previous.querySelectorAll('input[type="password"]'))input.value='';
     }catch(error){
       main.replaceChildren(previous);
+      transition.restored=true;
       throw error;
     }finally{
       clearTimeout(hint);
       changingMode=null;
       shell.inert=false;
       shell.removeAttribute('aria-busy');
+      if(transition.restored)extensions[page].switchFailed?.();
     }
     navigate(transition.next||(D.preferences35?.home==='cockpit35'?'cockpit35':'home'));
   }
