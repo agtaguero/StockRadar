@@ -225,6 +225,8 @@ RadarUI.makeMarketBoard = ({model, controls, modal, editor, toast, call, update}
         ${choice('dismissGuide41','先看示例','用虚构的股票数据熟悉功能，不联网。随时可在右上角切换。','replay23')}</div>
         <small>两种数据分开保存，自选和持仓互不影响。</small>${btn('startGuide41','查看快速上手','link','manual41')}`,'welcome41'):'';
       $('homeIntro471').innerHTML=opening+intro+calendarHint+closeNotice();
+      // Onboarding hides every card. The chosen library renders them after the choice is saved.
+      if(first)return RadarUI.Workspace51.arrange();
       $('s51indices').innerHTML=homeIndices(wide)+breadth(wide);
       const daily=recommendation?.n&&(model.tabs.homeIdeas?model.tabs.homeIdeas==='daily':live());
       $('homePicks471').innerHTML=daily?homeIdeas(recommendation):

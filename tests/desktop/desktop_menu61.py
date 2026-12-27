@@ -19,9 +19,11 @@ const fits=what=>{for(const el of all('#subnav,#nav,#local,#shell>header,main'))
 await until(()=>q('.welcome41'));
 check(all('.m61-choice').length===2&&buttons()===3,'only one question');
 check(!shown(q('[data-slot=mine]')),'other cards wait');
+check(!q('#s51indices button.card,#homeHeat471 tr,#homePicks471 tr'),'pre-rendered hidden cards');
 fits('welcome');await shot('welcome');
 await click('[data-a=dismissGuide41]');await until(()=>!q('.welcome41'));
 check(RadarUI.state().preferences35.guide41===true&&shown(q('[data-slot=mine]')),'example home');
+check(all('#s51indices button.card[data-code]').length===4&&q('#homeHeat471 tr'),'missing cards after choice');
 check(buttons()<=25,'home buttons '+buttons());
 check(!shown(q('[data-slot=cloud]'))&&!shown(q('[data-slot=links]')),'quiet default');
 await shot('home');
