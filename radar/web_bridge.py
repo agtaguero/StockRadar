@@ -414,7 +414,9 @@ class Bridge(QObject):
         try:
             op, x = json.loads(raw)
             _guard_request(self, op)
-            handler = REQUESTS.get(op, Bridge._mutate)
+            handler = REQUESTS.get(op)
+            if handler is None:
+                raise ValueError("未知操作")
             return encode(handler(self, op, x))
         except filepicker66.Cancelled as exc:
             return encode(exc.response)
@@ -427,7 +429,7 @@ class Bridge(QObject):
 
     def _restore_frame(self, op, x):
         if not self.ready:
-            return Bridge._mutate(self, op, x)
+            raise ValueError("未知操作")
         self.frames.reset()
         self.send(state=self.snapshot())
         return {}

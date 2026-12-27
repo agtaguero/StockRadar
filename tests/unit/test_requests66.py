@@ -265,10 +265,11 @@ class Requests(unittest.TestCase):
             dict(error="切换失败，已保留原行情库。请检查目标库的权限、磁盘空间和完整性。"),
         )
         b.plus.attach.assert_called_once()
-        b.core.mutate.side_effect = ValueError("未知操作")
+        b.core.mutate.reset_mock()
         self.assertEqual(self.call("does-not-exist"), {"error": "未知操作"})
         b.ready = False
         self.assertEqual(self.call("restoreFrame50"), {"error": "未知操作"})
+        b.core.mutate.assert_not_called()
         self.assertEqual(
             self.call("refresh"), dict(message="示例数据固定在模拟收盘日，切换到联网行情可获取新数据")
         )
