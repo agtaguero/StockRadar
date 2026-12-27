@@ -330,15 +330,7 @@ def _save(core, code, kind, rows, target):
                 result["reason"] + "，保留原缓存",
             )
         previous = core.q.get(code)
-        try:
-            core.accept([q], evaluate=False)
-        except Exception:
-            # Core.accept updates memory before Store.save_quotes commits.
-            if previous is None:
-                core.q.pop(code, None)
-            else:
-                core.q[code] = previous
-            raise
+        core.accept([q], evaluate=False)
         if core.q.get(code) is previous:
             local = quality30.check_quote(core, code, previous, clock=clock)
             if local["status"] != "ok":

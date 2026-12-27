@@ -46,6 +46,42 @@ class Collect(unittest.TestCase):
     def work(self, k, reader, **kwargs):
         return w.work(self.x, CFG, D, k, clock=lambda: T, reader=reader, **kwargs)
 
+    def test_cache_advances_only_after_a_successful_worker_write(self):
+        from tests.test_refresh30 import bar, quote
+
+        self.prepare()
+        worker = self.x
+        q = quote(C, time=D + " 15:00:00")
+        worker.cache[C] = "cached"
+        with (
+            patch("radar.timing.now", return_value=T),
+            patch.object(worker.db, "evaluate", side_effect=AssertionError),
+        ):
+            with patch.object(worker.db, "save_quotes", side_effect=OSError), self.assertRaises(OSError):
+                worker.accept([q], evaluate=False)
+            self.assertEqual(worker.cache[C], "cached")
+            self.assertNotIn(C, worker.q)
+            self.assertEqual(worker.revision15, 0)
+            self.assertEqual(worker.accept([q], evaluate=False), [])
+            self.assertEqual(worker.q[C]["sector"], "银行")
+            self.assertNotIn(C, worker.cache)
+            worker.accept(
+                [
+                    dict(q, price=11),
+                    dict(q, time=D + " 14:59:59"),
+                    dict(q, time=D + " 17:00:01"),
+                ]
+            )
+            self.assertEqual(worker.revision15, 1)
+            self.assertEqual(worker.q[C]["price"], 10)
+            with self.assertRaises(ValueError):
+                worker.accept([q], evaluate=True)
+            worker.history[C] = []
+            worker.save_bars(C, [bar(D)])
+            self.assertEqual(worker.revision15, 2)
+            self.assertIn(C, worker.bars_available)
+            self.assertEqual(worker.bars(C)[0]["date"], D)
+
     def test_no_invalid_opt_in(self):
         self.assertFalse(w.current(self.home))
         for details in (dict(consent=False), dict(minutes=1), dict(scope="other"), dict(time="09:59")):

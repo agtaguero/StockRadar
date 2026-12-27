@@ -23,8 +23,8 @@ from . import (
 )
 from . import channels34 as ch
 from . import sql41 as sqlite3
-from .core import Core
 from .preferences import DEFAULTS
+from .quote_cache import QuoteCache
 from .store import Store, advances
 
 OPERATIONS = {"collector41", "saveCollector41", "pauseCollector41", "retryCollector41"}
@@ -103,13 +103,10 @@ def target(cfg, t):
     return ""
 
 
-class Context:
+class Context(QuoteCache):
     """Do not run the GUI initializers or reset interrupted GUI jobs on a second connection."""
 
     mode = "live"
-    accept = Core.accept
-    save_bars = Core.save_bars
-    bars = Core.bars
 
     def __init__(self, home):
         self.home = home
@@ -121,6 +118,12 @@ class Context:
         self.history, self.cache, self.bars_available = {}, {}, set()
         self.revision15 = 0
         setup(self.db.connection)
+
+    def accept(self, quotes, *, evaluate=False):
+        if evaluate:
+            raise ValueError("后台采集不执行提醒")
+        self.merge_quotes(quotes, timing.now())
+        return []
 
 
 def pool(c, cfg):

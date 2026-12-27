@@ -7,11 +7,13 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import archive, demo, factors15, initials50, journal15, multi15, strategy, trading, watch18
+from . import archive, demo, multi15, strategy, trading, watch18
 from .lifecycle import Lifecycle
 from .preferences import DEFAULTS, POOLS, numeric
-from .quote_fields import SECTORS, tick_bar
-from .store import Store, advances
+from .quote_cache import QuoteCache
+from .quote_fields import SECTORS as SECTORS
+from .quote_fields import tick_bar
+from .store import Store
 from .symbols import INDICES, STOCK
 from .timing import CST as CST
 from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
@@ -89,7 +91,7 @@ def candidates(signals, config):
     return sorted(result, key=lambda s: -s["score"])
 
 
-class Core:
+class Core(QuoteCache):
     def __init__(self, home):
         from . import sql41
 
@@ -167,114 +169,9 @@ class Core:
         # its later writes. Its constructor only creates its two tables.
         self.lifecycle = Lifecycle(connection)
         db = store.connection
-        archive.setup(db)
-        factors15.setup(db)
-        journal15.setup(db)
-        from . import (
-            account37,
-            adjust17,
-            alerts26,
-            archive25,
-            assets25,
-            assistant29,
-            audit50,
-            calendar38,
-            center17,
-            cockpit35,
-            collector41,
-            contest56,
-            daily50,
-            diary20,
-            drill59,
-            events29,
-            experiment55,
-            facts41,
-            finance28,
-            focus34,
-            formula26,
-            forward36,
-            funds28,
-            history30,
-            joint30,
-            lab16,
-            lab39,
-            language29,
-            learning57,
-            log54,
-            market50,
-            model29,
-            paper16,
-            plan19,
-            point52,
-            pool32,
-            quant47,
-            refresh30,
-            replay23,
-            replay32,
-            review20,
-            rights33,
-            rules21,
-            service18,
-            strategy54,
-            study22,
-            tester26,
-            validation20,
-        )
+        from . import library_setup
 
-        lab16.setup(db)
-        paper16.setup(db)
-        center17.setup(db)
-        adjust17.setup(db)
-        service18.setup(db)
-        plan19.setup(db)
-        review20.setup(db)
-        diary20.setup(db)
-        validation20.setup(db)
-        rules21.setup(db)
-        study22.setup(db)
-        replay23.setup(db)
-        for module in (
-            assistant29,
-            audit50,
-            contest56,
-            daily50,
-            drill59,
-            events29,
-            experiment55,
-            finance28,
-            funds28,
-            language29,
-            learning57,
-            log54,
-            market50,
-            model29,
-            archive25,
-            assets25,
-            formula26,
-            alerts26,
-            tester26,
-            refresh30,
-            joint30,
-            history30,
-            point52,
-            strategy54,
-            pool32,
-            replay32,
-            rights33,
-            collector41,
-            facts41,
-            lab39,
-            calendar38,
-            account37,
-            forward36,
-            quant47,
-            cockpit35,
-            focus34,
-        ):
-            module.setup(db)
-        if fresh:
-            # Lack of a saved preference in an upgraded library still means "all".
-            cockpit35.start_layout(db)
+        library_setup.setup(db, fresh=fresh)
         if self.mode == "demo" and not db.execute("SELECT 1 FROM quotes LIMIT 1").fetchone():
             self._seed(store)
 
@@ -328,50 +225,16 @@ class Core:
                 [{**q, "time": q["time"][:11] + p["time"][:5] + ":00", "price": p["price"]}]
             )
 
-    def save_bars(self, code, bars, *, source=None):
-        if bars:
-            self.db.save_bars(code, bars, source=source)
-            self.revision15 += 1
-            self.history.pop(code, None)
-            self.cache.pop(code, None)
-            self.bars_available.add(code)
-
-    def bars(self, code):
-        if code in self.history:
-            return self.history[code]
-        return self.db.bars(code)
-
     def accept(self, quotes, *, evaluate=True):
-        selected = []
-        candidates = []
         alerts = []
         t = now()
-        for q in quotes:
+
+        def observe(q):
             code = q["code"]
-            if q.get("time") and q["time"] > t.isoformat(" ", timespec="seconds"):
-                continue
-            seen = self.q.get(code, {})
-            if seen.get("time") and q["time"] < seen["time"]:
-                continue
-            if not q.get("sector"):
-                q["sector"] = seen.get("sector") or SECTORS.get(code, "")
-            if not q.get("initials"):
-                if q["name"] == seen.get("name") and seen.get("initials"):
-                    q["initials"] = seen["initials"]
-                else:
-                    q["initials"] = initials50.letters(q["name"])
-            candidates.append(q)
-        for q in self.db.save_quotes(candidates) if candidates else []:
-            code = q["code"]
-            if not advances(q, self.q.get(code)):
-                continue
-            self.q[code] = q
-            self.cache.pop(code, None)
-            selected.append(q)
-            if evaluate and code in self._subscribed and not confirmed(q, t):
+            if code in self._subscribed and not confirmed(q, t):
                 alerts.extend(self.observe(code))
-        if selected:
-            self.revision15 += 1
+
+        selected = self.merge_quotes(quotes, t, observe=observe if evaluate else None)
         if evaluate:
             alerts.extend(self.db.evaluate([q for q in selected if fresh(q, t)]))
         return alerts
