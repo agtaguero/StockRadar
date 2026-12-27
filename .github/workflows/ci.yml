@@ -87,8 +87,8 @@ jobs:
   publish-701:
     if: >-
       github.event_name == 'push' && github.repository == 'agtaguero/StockRadar' &&
-      github.ref == 'refs/heads/main' && github.event.before == '0f5825cb485486d74d619639f2ffc244cfec9ce3' &&
-      startsWith(github.event.head_commit.message, 'release: publish verified StockRadar 7.0.1 draft 499879752') &&
+      github.ref == 'refs/heads/main' && github.event.before == '23fef4cc1f81924589d8d7699d2c63d73d0ec154' &&
+      startsWith(github.event.head_commit.message, 'ci: fix Windows verification command for release 7.0.1 draft 499879752') &&
       github.run_attempt == 1
     concurrency: stockradar-attach
     permissions:
@@ -139,8 +139,10 @@ jobs:
 
           sha = os.environ["GITHUB_SHA"]
           head = api("commits/main")
-          require(head["sha"] == sha and [x["sha"] for x in head["parents"]] == [source], "main moved")
-          require(head["commit"]["message"].strip() == "release: publish verified StockRadar 7.0.1 draft 499879752", "wrong approval")
+          previous = "23fef4cc1f81924589d8d7699d2c63d73d0ec154"
+          require(head["sha"] == sha and [x["sha"] for x in head["parents"]] == [previous], "main moved")
+          require([x["sha"] for x in api("commits/" + previous)["parents"]] == [source], "unexpected source")
+          require(head["commit"]["message"].strip() == "ci: fix Windows verification command for release 7.0.1 draft 499879752", "wrong approval")
           for run in [52150187840, 52153939520, 52153939513]:
               r = api(f"actions/runs/{run}")
               require(r["head_sha"] == old_head and r["conclusion"] == "success", "failed preflight")
@@ -203,7 +205,8 @@ jobs:
           python -m pip install --disable-pip-version-check -r packaging/requirements-build.txt ruff==0.17.7
       - name: Install Windows signature verification dependency
         if: runner.os == 'Windows'
-        run: python -m pip install --only-binary=:all: cryptography==51.0.1 cffi==2.1.1 pycparser==3.12
+        run: |
+          python -m pip install --only-binary=:all: cryptography==51.0.1 cffi==2.1.1 pycparser==3.12
       - name: Check public release links and four application versions
         env:
           PYTHONUTF8: '1'
