@@ -27,7 +27,10 @@ SCRIPT = r"""
   };
   const main=()=>el('main').innerText;
   try{
+    await until('[data-a=dismissGuide41]');
+    await action('dismissGuide41');
     await until('.srMarketBar');
+    check(!el('.welcome41')&&RadarUI.state().mode==='demo','visible example market');
     await shot('overview');
     await nav('mood');await until('.mood-results');
     check(main().includes('48 / 48'),'demo count');

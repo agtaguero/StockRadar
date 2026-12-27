@@ -26,7 +26,10 @@ SCRIPT = r"""
   };
   const main=()=>el('main').innerText;
   try{
+    await until('[data-a=dismissGuide41]');
+    await action('dismissGuide41');
     await until('.srMarketBar');
+    check(!el('.welcome41')&&RadarUI.state().mode==='demo','visible example market');
     await nav('multi');await until('[data-p15-row]');
     check(el('#title').textContent==='多策略选股','title');
     const count=q=>document.querySelectorAll(q).length;

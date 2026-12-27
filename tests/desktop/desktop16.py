@@ -29,7 +29,10 @@ SCRIPT = r"""
   const main=()=>el('main').innerText;
   try{
     const count=q=>document.querySelectorAll(q).length;
+    await until('[data-a=dismissGuide41]');
+    await action('dismissGuide41');
     await until('.srMarketBar');
+    check(!el('.welcome41')&&RadarUI.state().mode==='demo','visible example market');
     await nav('lab16');await until('#lab16Form');
     check(count('[data-l16-strategy][aria-pressed=true]')===12,'strategies');
     await shot('lab');
