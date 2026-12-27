@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from . import access662, local20, modelprofile50, responses662, timing, transport29
+from . import access662, local20, modelprofile50, responses662, timing, transport29, usage50
 
 JOB = "modelTest29"
 PAPER_JOB = "paperModelTest50"
@@ -215,8 +215,6 @@ def _compatible(
         )
     data = transport29.chat(config.endpoint, config.session.secret, payload, cancel)
     if usage is not None and isinstance(data, dict):
-        from . import usage50
-
         usage.update(usage50.measured(data.get("usage")))
         # Only the closed historical experiment requests the returned model ID.
         # Discard arbitrary metadata and never reflect a credential.

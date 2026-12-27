@@ -10,7 +10,7 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import local20, signals16, timing
+from . import events29, language29, local20, model29, reports29, signals16, timing
 from . import sql41 as sqlite3
 
 OPERATIONS = {
@@ -64,7 +64,6 @@ def _text(value, limit, required=True):
 
 
 def _read(path, mode, quotes, params, token):
-    from . import reports29
 
     if token.is_set():
         raise InterruptedError("已取消")
@@ -118,12 +117,8 @@ def _prompt(report, x):
         )
         return INSTRUCTIONS, json.dumps(data, ensure_ascii=False, indent=2), facts
     if purpose == "event":
-        from . import events29
-
         return events29.instructions(), _text(x.get("text"), 6000), {}
     if purpose == "strategy":
-        from . import language29
-
         return language29.instructions(), _text(x.get("text"), 1600), {}
     raise ValueError("请先生成本地报告或选择有效任务")
 
@@ -154,7 +149,9 @@ def _guide(core, x):
         )
     question = _text(x.get("question"), 320)
     return _prompt(
-        dict(mode=core.mode, title="问答，请解释概念并说明限制", facts=facts, day=facts[-1].get("day", "")),
+        dict(
+            mode=core.mode, title="问答，请解释概念并说明限制", facts=facts, day=facts[-1].get("day", "")
+        ),
         dict(purpose="report", question=question),
     )
 
@@ -281,7 +278,6 @@ class Desk:
         self.current_id = None
 
     def models(self):
-        from . import model29
 
         return self.b.plus.desks[model29]
 
@@ -344,8 +340,6 @@ class Desk:
             )
             return dict(ticket=ticket, system=system, user=user, settings=info)
         if op == "confirmAI29":
-            from . import model29
-
             value, self.preview = self.preview, None
             if (
                 not value

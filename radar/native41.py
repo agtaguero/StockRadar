@@ -1,5 +1,6 @@
 """Native dialogs keep passwords out of WebEngine and bridge messages."""
 
+# Keep the system-specific installer and Windows registry out of other platforms.
 import shlex
 import subprocess
 import threading
@@ -16,7 +17,21 @@ from PySide6.QtWidgets import (
     QProgressDialog,
 )
 
-from . import collector41, host45, portable41, safety41, sentinel34, sql41, update46, vault41
+from . import (
+    cockpit35,
+    collector41,
+    companion51,
+    exchange60,
+    host45,
+    merge60,
+    portable41,
+    safety41,
+    sentinel34,
+    sql41,
+    timing,
+    update46,
+    vault41,
+)
 
 OPS = {
     "vault41",
@@ -518,7 +533,6 @@ class Guard(QObject):
         if self.locked or not sql41.active() or getattr(b, "sensitive", False):
             return
         self.locked = True
-        from . import companion51
 
         companion51.clear(win)
         if getattr(b, "console60", None) and b.console60.preview is not None:
@@ -540,7 +554,6 @@ class Guard(QObject):
 
 
 def _sync(b, op, x, label):
-    from . import cockpit35, exchange60, merge60, timing
 
     c, win, desk = b.core, b.window, b.console60
     mode, home = c.mode, c.home

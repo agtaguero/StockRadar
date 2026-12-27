@@ -6,12 +6,14 @@ from datetime import date, timedelta
 
 from . import (
     archive,
+    collector41,
     errorlog,
     health25,
     maintenance,
     panorama,
     quality,
     sectors,
+    sentinel34,
     trading,
     workspace_jobs,
 )
@@ -117,8 +119,6 @@ class DesktopServices:
         if op == "testNotify":
             return dict(message=b.window.test_notification())
         if op == "restoreBackup":
-            from . import collector41, sentinel34
-
             if core.mode == "live" and (collector41.running(core.home) or sentinel34.running(core.home)):
                 raise ValueError("请暂停重点监测和后台积累并等待进程退出，再恢复数据库")
             if b.jobs or self.has_writer():

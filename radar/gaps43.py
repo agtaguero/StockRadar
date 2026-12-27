@@ -3,7 +3,7 @@
 import json
 from datetime import datetime
 
-from . import trading
+from . import facts41, quality30, trading
 
 LIMIT = 60
 
@@ -20,7 +20,6 @@ def session(t):
 
 def exclusions(db, codes, t):
     """Known non-trading names are not connection failures. Do not infer a halt from zero volume."""
-    from . import facts41, quality30
 
     if not codes:
         return {}

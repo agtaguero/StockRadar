@@ -1,5 +1,6 @@
 """Login entry and per-mode SQLite snapshots. No startup side effects."""
 
+# Login entries load Windows registry support on Windows only.
 import hashlib
 import os
 import re

@@ -1,5 +1,6 @@
 """Per-window update state. Network and hashing work never run on the WebChannel thread."""
 
+# Only the Linux DEB installer path needs the package manager module.
 import os
 import queue
 import threading

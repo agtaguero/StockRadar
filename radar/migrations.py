@@ -4,7 +4,7 @@ import json
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from . import bars32, host45, schema, volume50
+from . import bars32, host45, maintenance, schema, volume50
 
 _FINALIZED = "finalized INTEGER NOT NULL DEFAULT 1 CHECK (finalized IN (0, 1))"
 _SCHEMA = (
@@ -105,8 +105,6 @@ def opening(db, path, *, demo, worker, restoring, quote_time, trade_price):
         old = schema.active_version(db)
         fresh = not db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone()
         if old != schema.VERSION and not fresh and not restoring:
-            from . import maintenance
-
             library = Path(path)
             locks.enter_context(host45.pause_writers(library.parent, mode))
             maintenance.safety_copy(library.parent, mode, filename=library.name)

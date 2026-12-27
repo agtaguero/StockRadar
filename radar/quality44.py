@@ -5,7 +5,7 @@ import math
 from collections import Counter, defaultdict
 from datetime import timedelta
 
-from . import gaps43, store, timing, trading
+from . import forward36, gaps43, store, timing, trading
 
 SIZE = 20
 BUCKETS = (100, 250, 500, 1000, 2000, 5000, 10000)
@@ -341,7 +341,6 @@ def _snapshot(core, x, t):
 
 def maturities(path, t, cancel):
     """Use the original first-publication evaluator, never a present-day rescreen or legacy history."""
-    from . import forward36
 
     if not trading.verified(t.date()):
         raise ValueError("请核验当前年份交易日历")

@@ -1,5 +1,6 @@
 """Standalone, explicitly enabled monitor. The Qt main loop is never needed for a price rule."""
 
+# Delay the initials dictionary until a monitored quote actually needs a lookup.
 import copy
 import json
 import os

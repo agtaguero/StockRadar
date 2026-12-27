@@ -6,7 +6,7 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date
 
-from . import joint30, lab16, sql41, timing, trading
+from . import bars32, facts41, joint30, lab16, pool32, rights33, sim32, sql41, timing, trading
 from .bar_inputs import calendar
 from .job_policy import BLOCKING
 from .statements28 import STOCK
@@ -35,7 +35,6 @@ def setup(db):
 
 
 def _bounds(core):
-    from . import bars32
 
     first, last = bars32.bounds(core)
     if not last:
@@ -44,7 +43,6 @@ def _bounds(core):
 
 
 def options(core, x):
-    from . import pool32
 
     pool = x.get("pool", "watch")
     if pool not in POOLS:
@@ -86,7 +84,6 @@ def prepare(core, x):
     if not isinstance(x, dict) or x.get("pool") not in POOLS:
         raise ValueError("请选择有每日成员记录的自选、手动持仓或本地股票池")
     params = joint30.parameters(core, x, *_bounds(core))
-    from . import facts41, rights33
 
     if x.get("rights", "off") not in rights33.MODES:
         raise ValueError("请选择公司行动口径")
@@ -403,7 +400,6 @@ def page(db, x):
 
 
 def _worker(path, params, token, post):
-    from . import sim32
 
     chunks = Chunks() if params.get("scale") == "batch" else None
     result = sim32.compute(path, params, token, lambda text: post("progress", text), collector=chunks)

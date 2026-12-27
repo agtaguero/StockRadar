@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from . import mood, proof50
+from .liveflow50 import SKEW
 from .market50 import asof, stamp, stock
 
 UNITS = {
@@ -76,8 +77,6 @@ def _matches_clock(k, when, trade):
     if key == "scanAt":
         return when <= sample
     if key == "liveFlowAt":
-        from .liveflow50 import SKEW
-
         distance = datetime.fromisoformat(when) - datetime.fromisoformat(sample)
         return abs(distance.total_seconds()) <= SKEW
     return key == "noticeAt"

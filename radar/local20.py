@@ -8,6 +8,8 @@ import time
 import unicodedata
 from http.client import HTTPConnection, HTTPException
 
+from .transport29 import SendBlocked
+
 _INFO_TIMEOUT = 4.0
 _CHAT_TIMEOUT = 90.0
 _MAX_BYTES = 1024 * 1024
@@ -59,8 +61,6 @@ def _request(path, cancel, payload=None):
             _check(cancel, deadline)
             can_send = getattr(cancel, "can_send", None)
             if path == "/api/chat" and can_send and not can_send():
-                from .transport29 import SendBlocked
-
                 raise SendBlocked("请求已暂停，未发送问题")
             if payload is None:
                 conn.request("GET", path)

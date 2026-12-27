@@ -7,6 +7,7 @@ from hashlib import sha256
 
 from . import (
     assistant29,
+    demo,
     feeds,
     learning47,
     quality30,
@@ -105,8 +106,6 @@ def prepare(core, x, t):
     simulated = core.mode == "demo"
     cfg = session47.configuration(params, codes)
     if simulated:
-        from . import demo
-
         if any(not demo.history(c) for c in codes):
             raise ValueError("演示仅支持内置合成行情中的股票")
     plan = dict(

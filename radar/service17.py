@@ -4,7 +4,18 @@ import secrets
 import threading
 from datetime import datetime, timedelta
 
-from . import adjust17, calendar17, center17, crosscheck, errorlog, quality, sources17, timing, trading
+from . import (
+    adjust17,
+    calendar17,
+    center17,
+    crosscheck,
+    errorlog,
+    quality,
+    safety41,
+    sources17,
+    timing,
+    trading,
+)
 from .job_policy import BLOCKING
 from .symbols import STOCK
 
@@ -212,7 +223,6 @@ class Hub:
         raise ValueError("未知任务")
 
     def _reload_calendar(self):
-        from . import safety41
 
         core = self.b.core
         previous = trading._calendar

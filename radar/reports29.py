@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from statistics import mean, median, stdev
 
-from . import demo, mood, risk19, timing, trading
+from . import demo, finance28, funds28, mood, paper16, risk19, timing, trading
 from .symbols import INDICES
 
 _TITLES = {
@@ -285,7 +285,6 @@ _GROUPS = (
 
 
 def _supplement(r, code):
-    from . import finance28, funds28
 
     funds = funds28.evidence(r.core, code)
     finance = finance28.evidence(r.core, code)
@@ -571,7 +570,6 @@ _ADVICE = {
 
 def _closed(r):
     """Project only numbers, dates and preset deviation values inside SQLite."""
-    from . import paper16
 
     manual, paper = [], []
     skipped = 0

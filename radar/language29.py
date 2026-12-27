@@ -4,7 +4,7 @@ import json
 import math
 import re
 
-from . import formula26, rules21, signals16
+from . import finance28, formula26, funds28, rules21, signals16
 from .parse29 import EXTRA, FUNDS, parse
 
 OPERATIONS = {"language29", "parseLanguage29", "modelLanguage29", "pageLanguage29"}
@@ -156,12 +156,8 @@ def snapshot_page(core, x):
         codes = [r["code"] for r in rows]
         values = flows = {}
         if any(c["metric"] not in FUNDS for c in extra):
-            from . import finance28
-
             values = finance28.metrics(core, codes)
         if any(c["metric"] in FUNDS for c in extra):
-            from . import funds28
-
             flows = funds28.batch(core, codes)
         combined = []
         for row in rows:

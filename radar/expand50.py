@@ -12,6 +12,7 @@ from . import (
     value50,
 )
 from .market50 import check
+from .quality30 import report_target
 from .supplement50 import rotation
 
 JOB = "expand50"
@@ -21,7 +22,6 @@ MAX_REPORTS = 200
 
 def financials(path, codes, t, token, post, scope="reports", *, automatic=False, preferred=()):
     """Only the UI thread publishes verified batches. Neither step needs a personal portfolio."""
-    from .quality30 import report_target
 
     day = market50.asof(t)
     with research50.read(path) as db:

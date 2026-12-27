@@ -1,5 +1,6 @@
 """Offline package checks. Never operate on the desktop profile or contact a provider."""
 
+# Each standalone check loads only the components it exercises.
 import secrets
 from contextlib import closing
 from pathlib import Path
