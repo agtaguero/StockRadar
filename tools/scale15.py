@@ -11,24 +11,27 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
+from radar.app import library_setup
 from radar.base import preferences
 from radar.market import demo
 from radar.market import quotes as feeds
 from radar.market.store import Store
-from radar.strategy import multi_strategy, ranking, ranking_archive, session_factors
+from radar.strategy import multi_strategy, ranking, ranking_archive
 from tests.integration.full_replay import CLOCK, CODES, DAY, Replay
 
 
 def seed(path):
+    def initialize(store, _connection, fresh):
+        # The independent ranking writer requires a fully initialized library.
+        library_setup.setup(store.connection, fresh=fresh)
+
     replay = Replay()
     quotes = replay.fetch_quotes(CODES)
     for q in quotes:
         q["sector"] = replay.templates[q["code"]]["sector"]
     quotes.append(next(q for q in demo.quotes() if q["code"] == "sh000300"))
-    with closing(Store(path)) as store:
+    with closing(Store(path, initialize=initialize)) as store:
         db = store.connection
-        session_factors.setup(db)
-        ranking_archive.setup(db)
         store.save_quotes(quotes)
         # Serialize each 60-day template once. Each symbol still has its own indexed rows in SQLite.
         templates = {}
