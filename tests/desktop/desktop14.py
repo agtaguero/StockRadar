@@ -47,14 +47,19 @@ SCRIPT = r"""
     await until(()=>main().includes('修复完成'));
     check(main().includes('修复 1 根') && main().includes('0 只待核对'),'repair readback');
     await click('[data-v=backups]');
+    // Both backup labels also appear in the static help above the table.
+    const backup=type=>[...document.querySelectorAll('main [data-a=askRestore]')]
+      .find(button=>button.closest('tr').innerText.includes(type));
     await action('localBackup');
-    await until(()=>main().includes('手动备份'));
+    await until(()=>backup('手动备份')&&!RadarUI.state().jobs.includes('backupLocal'));
     await nav('settings');
     el('[name=minScore]').value=82;
     await click('[data-form=settings] .primary');
-    await nav('tools'); await until('[data-a=askRestore]');
-    await action('askRestore');await action('restoreBackup');
-    await until(()=>main().includes('恢复前副本'));
+    await until(()=>RadarUI.state().config.minScore===82);
+    await nav('tools');await until(()=>backup('手动备份'));
+    backup('手动备份').click();await until('[data-a=restoreBackup]');
+    await action('restoreBackup');
+    await until(()=>backup('恢复前副本')&&RadarUI.state().config.minScore===75);
     await nav('settings');
     check(el('[name=minScore]').value==='75','restore did not revert config');
     await nav('archive');await until('#archiveView');
@@ -99,7 +104,9 @@ if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
-        patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sector_feed,
+        patch(
+            "radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")
+        ) as sector_feed,
     ):
         os.environ["XDG_CONFIG_HOME"] = folder
         app = QApplication([])
