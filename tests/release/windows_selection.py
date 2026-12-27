@@ -8,7 +8,13 @@ import re
 
 LINUX_ONLY = {"test_release_assets", "test_signature45"}
 # New contracts covered in installed builds alongside the historical cohorts.
-NEW_SHARED = ("test_cloud_schedule", "test_job_routes", "test_layout", "test_schema")
+NEW_SHARED = (
+    "test_cloud_schedule",
+    "test_financial_contracts",
+    "test_job_routes",
+    "test_layout",
+    "test_schema",
+)
 
 
 class TagTests:
