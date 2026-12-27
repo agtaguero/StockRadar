@@ -1,7 +1,8 @@
 /* Daily CNY flows and disclosures. Data access is explicit and limited to the current tab. */
 (() => {
   'use strict';
-  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('funds28View');
+  const ui=()=>RadarUI, root=()=>document.getElementById('funds28View');
+  const $=id=>root()?.querySelector('#'+id);
   const esc=x=>ui().esc(x), fmt=(v,n=2)=>ui().fmt(v,n);
   const tabs={stock:'个股资金',amount:'成交额异动',sector:'板块迁移',dragon:'龙虎榜',margin:'融资融券',etf:'ETF 交易',shares:'ETF 申赎'};
   const flow=['main','big','super','streak','net5'];
@@ -153,7 +154,11 @@
     load(s);
   };
   const onMessage=m=>{
-    if(m.fundsProgress28){state.note=m.fundsProgress28;if($('f28-status'))$('f28-status').textContent=state.note;}
+    if(m.fundsProgress28){
+      state.note=m.fundsProgress28;
+      const status=$('f28-status');
+      if(status)status.textContent=state.note;
+    }
     if(m.fundsNote28){Object.assign(state,{busy:false,note:m.fundsNote28});if(root())load(state);}
   };
   const form=()=>({kind:state.kind,code:$('f28-code').value,day:$('f28-day').value});

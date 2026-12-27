@@ -169,7 +169,6 @@
   #plan19View .p19-start > .line > h2 { font-size: 16px }
 }
 @container (max-width: 770px) {
-  #plan19View .p19-bar { flex-wrap: wrap }
   .p19-split { grid-template-columns: minmax(0, 1fr) }
   .p19-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px }
 }

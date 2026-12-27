@@ -81,7 +81,6 @@
 #review20View .notice .link{margin-left:8px}
 #review20View .panelTop{gap:9px;padding-inline:var(--rvpad)}
 #review20View .panelTop h2{white-space:nowrap}
-.pm-bar,.l16-bar{flex-wrap:wrap}
 @media(max-width:1220px){
   #review20View{--rvpad:13px}
   .rv-board{grid-template-columns:minmax(82px,1fr) 1fr 54px 64px;gap:5px;font-size:12px}

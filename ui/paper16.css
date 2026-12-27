@@ -39,6 +39,7 @@
 }
 .pm-bar {
   flex: none;
+  flex-wrap: wrap;
   padding: 13px var(--pm-pad);
   color: #afc2dd;
   font-size: 13px;
@@ -200,7 +201,7 @@
   .pm-table .pm-strategy, .pm-table .stockname { max-width: 6.5em }
 }
 @container (max-width: 790px) {
-  .pm-bar, .pm-tabs { flex-wrap: wrap }
+  .pm-tabs { flex-wrap: wrap }
   .pm-tabs > small { display: none }
   .pm-work { grid-template-columns: 1fr }
   .pm-welcome { grid-template-columns: 1fr }

@@ -1,7 +1,8 @@
 /* Disclosed fundamentals. Navigation and code changes read cache only. */
 (() => {
   'use strict';
-  const ui=()=>RadarUI, $=id=>document.getElementById(id), root=()=>$('finance28View');
+  const ui=()=>RadarUI, root=()=>document.getElementById('finance28View');
+  const $=id=>root()?.querySelector('#'+id);
   const esc=v=>ui().esc(v), fmt=(v,n=2)=>ui().fmt(v,n);
   const show=(v,u='',n=2)=>v==null?'—':fmt(v,n)+u;
   const change=(v,u='%')=>v==null?'—':(v>0?'+':'')+show(v,u);
@@ -155,7 +156,8 @@
     const s=state;
     if(msg.financeProgress28){
       s.progress=msg.financeProgress28;
-      if($('f28-status'))$('f28-status').textContent=s.progress;
+      const status=$('f28-status');
+      if(status)status.textContent=s.progress;
     }
     if(msg.financeDone28){
       Object.assign(s,{busy:false,stopping:false,note:msg.financeNote28||'',error:msg.financeError28||''});

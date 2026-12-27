@@ -11,7 +11,8 @@
 #f28-query label {display:flex; align-items:center; gap:9px; padding:7px 10px; border:1px solid var(--line); background:var(--in); border-radius:7px; color:var(--muted)}
 #f28-query input {color:var(--txt); background:none; border:0; padding:0; outline:none; width:106px; font-variant-numeric:tabular-nums}
 #f28-query label:focus-within, #f28-csv:focus {border-color:var(--blue)}
-#f28-status:empty {display:none}
+:where(#finance28View) #f28-status {font-size:13px;overflow-wrap:anywhere}
+:where(#finance28View) #f28-status:empty {display:none}
 .f28-editor {display:grid; gap:10px; grid-template-columns:minmax(0,1fr)}
 #f28-csv {width:100%; resize:vertical; background:var(--in); border:1px solid var(--line); border-radius:6px; padding:10px; font-size:13px}
 .f28-empty {display:grid; align-content:center; justify-items:center; min-height:280px; gap:12px; text-align:center}

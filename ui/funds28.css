@@ -5,8 +5,8 @@
 #funds28View .seg button{font-size:13px;padding:6px 14px}
 #f28-form label{display:flex;align-items:center;gap:9px;color:#a6bad6;font-size:13px}
 #f28-form input{color:var(--txt);padding-block:8px}
-#f28-code{width:108px}
-#f28-status{font-size:13px;overflow-wrap:anywhere}
+:where(#funds28View) #f28-code{width:108px}
+:where(#funds28View) #f28-status{font-size:13px;overflow-wrap:anywhere}
 .f28-hero,.f28-import,.f28-pad{padding:14px var(--f28-pad)}
 .f28-hero{background:linear-gradient(165deg,#182942,var(--panel) 46%)}
 .f28-hero h2{font-size:18px}
