@@ -285,10 +285,10 @@ class StartupBackup(unittest.TestCase):
         return b
 
     def test_demo_waits_for_completion_or_error_then_backs_up_only_once(self):
-        from main import Bridge
+        from radar.web_bridge import Bridge
 
         for result in ("done", "error"):
-            with self.subTest(result=result), patch("main.now", return_value=D):
+            with self.subTest(result=result), patch("radar.web_bridge.now", return_value=D):
                 b = self.setup_bridge()
                 token = b.jobs[work50.CLOSE]
                 b.services.daily(D)

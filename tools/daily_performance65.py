@@ -12,9 +12,7 @@ import os
 from statistics import median
 from unittest.mock import patch
 
-from main import LocalPage
-from radar.safety41 import VERSION
-from tests.support.desktop_kit import offline_libraries, run
+from tests.support.desktop_kit import VERSION, LocalPage, offline_libraries, run
 
 SCRIPT = r"""
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));

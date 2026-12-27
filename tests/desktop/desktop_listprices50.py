@@ -5,8 +5,7 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, timing, work50
+from radar import center17, core, feeds, timing, web_bridge, work50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import D, quote
 
@@ -63,7 +62,7 @@ def configure(win):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: clock[0]))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=fetch))

@@ -10,7 +10,7 @@ import json
 from statistics import median
 from unittest.mock import patch
 
-from main import LocalPage
+from radar.desktop_window import LocalPage
 from tests.support.desktop_kit import run
 
 SCRIPT = r"""

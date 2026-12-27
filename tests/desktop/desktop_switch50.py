@@ -5,15 +5,14 @@ import threading
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import center17, feeds, maintenance, transport29
+from radar import center17, desktop_window, feeds, maintenance, transport29
 from tests.support.desktop_kit import Core, run
 
 gates = [threading.Event() for _ in range(4)]
 starts = []
 saved = maintenance.create_backup
-console = main.LocalPage.javaScriptConsoleMessage
-close_window = main.Window.closeEvent
+console = desktop_window.LocalPage.javaScriptConsoleMessage
+close_window = desktop_window.Window.closeEvent
 late = []
 
 
@@ -55,8 +54,8 @@ def release(page, level, text, *args):
 
 
 with ExitStack() as stack:
-    stack.enter_context(patch.object(main.Window, "closeEvent", close_and_request))
-    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", release))
+    stack.enter_context(patch.object(desktop_window.Window, "closeEvent", close_and_request))
+    stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", release))
     stack.enter_context(patch.object(maintenance, "create_backup", backup))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     model = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("model")))

@@ -20,8 +20,9 @@ def check(width, height, home):
     os.environ["QT_QPA_PLATFORM"] = "offscreen:configfile=" + str(config)
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
 
-    from main import QApplication, Window
+    from radar.desktop_window import Window
 
     app = QApplication([])
     win = Window(home)

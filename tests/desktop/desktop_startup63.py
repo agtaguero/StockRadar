@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from PySide6.QtWebEngineCore import QWebEngineScript
 
-import main
+from radar import desktop_window
 from tests.support.desktop_kit import run
 
 EARLY = r"""
@@ -32,7 +32,7 @@ EARLY = r"""
 """
 
 
-class EarlyPage(main.LocalPage):
+class EarlyPage(desktop_window.LocalPage):
     def __init__(self, view):
         super().__init__(view)
         script = QWebEngineScript()
@@ -42,7 +42,7 @@ class EarlyPage(main.LocalPage):
         self.scripts().insert(script)
 
 
-with patch.object(main, "LocalPage", EarlyPage):
+with patch.object(desktop_window, "LocalPage", EarlyPage):
     run(
         "startup63",
         r"""

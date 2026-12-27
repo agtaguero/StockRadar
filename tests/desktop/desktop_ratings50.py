@@ -7,8 +7,7 @@ from datetime import timedelta
 from time import perf_counter
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, ratings50, timing
+from radar import center17, core, desktop_window, feeds, ratings50, timing, web_bridge
 from radar.market50 import dump
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SYMBOLS
@@ -63,7 +62,7 @@ def configure(window):
     window.bridge.changed.connect(size)
 
 
-original = main.LocalPage.javaScriptConsoleMessage
+original = desktop_window.LocalPage.javaScriptConsoleMessage
 
 
 def event(page, level, message, *args):
@@ -91,10 +90,10 @@ def event(page, level, message, *args):
 
 
 with ExitStack() as stack:
-    for module in (core, timing, feeds, main):
+    for module in (core, timing, feeds, web_bridge):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK[0]))
     stack.enter_context(patch.object(ratings50, "INTERVAL_MS", 30000))
-    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
+    stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
     run(
         "ratings50",

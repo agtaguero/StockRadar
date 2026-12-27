@@ -158,7 +158,7 @@ if __name__ == "__main__":
         patch.object(refresh30, "_fetch", side_effect=fetch) as provider,
         patch.object(refresh30, "INTERVAL", 0),
         patch.object(timing, "now", return_value=datetime(2026, 12, 11, 16, 29)) as clock,
-        patch("main.now", clock),
+        patch("radar.web_bridge.now", clock),
         patch("radar.core.now", clock),
         patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as network,
     ):

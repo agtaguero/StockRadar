@@ -4,15 +4,14 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-import main
-from radar import center17, cloud50, core, feeds, timing, transport29
+from radar import center17, cloud50, core, desktop_window, feeds, timing, transport29, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SECRET, at
 
 CLOCK = at(hms="09:29:58")
 BRIDGE = []
 CANCELLED = []
-original = main.LocalPage.javaScriptConsoleMessage
+original = desktop_window.LocalPage.javaScriptConsoleMessage
 
 
 def prepare(path):
@@ -45,9 +44,9 @@ def advance(page, level, message, *args):
 
 
 with ExitStack() as stack:
-    for module in (main, core, timing, feeds):
+    for module in (web_bridge, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
-    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", advance))
+    stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", advance))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
     chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("cloud")))
     run(

@@ -8,7 +8,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import main
 from radar import (
     audit50,
     cloud50,
@@ -21,6 +20,7 @@ from radar import (
     scout50,
     timing,
     transport29,
+    web_bridge,
     work50,
 )
 from tests.support.desktop_kit import QTimer, offline_libraries, run
@@ -193,9 +193,9 @@ with ExitStack() as stack:
     root = Path(stack.enter_context(TemporaryDirectory()))
     dest = root / "模拟复盘"
     save = stack.enter_context(
-        patch.object(main.QFileDialog, "getSaveFileName", return_value=(str(dest), ""))
+        patch.object(web_bridge.QFileDialog, "getSaveFileName", return_value=(str(dest), ""))
     )
-    for m in (main, core, feeds, timing):
+    for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", side_effect=lambda: clock))
     for m, name, fn in [
         (feeds, "get_text", AssertionError("unexpected network")),

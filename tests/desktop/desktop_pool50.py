@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, market50, timing, transport29
+from radar import center17, core, feeds, market50, timing, transport29, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SYMBOLS, at, directory, frame
 
@@ -39,7 +38,7 @@ def fetch(catalog, token, progress):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=T))
     net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
     chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("no model")))

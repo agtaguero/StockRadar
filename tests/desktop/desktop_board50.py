@@ -4,8 +4,7 @@ from contextlib import ExitStack
 from datetime import timedelta
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, market50, timing, work50
+from radar import center17, core, desktop_window, feeds, market50, timing, web_bridge, work50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import at, directory, frame, quote
 
@@ -29,7 +28,7 @@ def configure(win):
     BRIDGE.append(win.bridge)
 
 
-original = main.LocalPage.javaScriptConsoleMessage
+original = desktop_window.LocalPage.javaScriptConsoleMessage
 
 
 def event(page, level, message, *args):
@@ -54,7 +53,7 @@ def fetch(catalog, token, progress):
 
 
 with ExitStack() as stack:
-    for mod in (main, core, feeds, timing):
+    for mod in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(mod, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline test")))
     stack.enter_context(
@@ -64,7 +63,7 @@ with ExitStack() as stack:
     )
     stack.enter_context(patch.object(market50, "discover", side_effect=lambda *_: directory(CLOCK)))
     stack.enter_context(patch.object(market50, "fetch", side_effect=fetch))
-    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
+    stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
     run(
         "board50",
         r"""

@@ -142,7 +142,7 @@ def run():
     with (
         tempfile.TemporaryDirectory() as folder,
         patch.object(timing, "now", return_value=closed),
-        patch("main.now", return_value=closed),
+        patch("radar.web_bridge.now", return_value=closed),
         patch("radar.core.now", return_value=closed),
         patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.flowfeeds28.urlopen", side_effect=AssertionError("network")) as flow,

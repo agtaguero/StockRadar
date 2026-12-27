@@ -6,11 +6,25 @@ import sys
 import tempfile
 from pathlib import Path
 
-from main import Core, QApplication, QTimer, Window
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
+import radar
+
+# The comparison harness also runs on the installed 6.3.0 baseline.
+if (Path(radar.__file__).parent / "desktop_window.py").is_file():
+    from radar.core import Core
+    from radar.desktop_window import LocalPage as LocalPage
+    from radar.desktop_window import Window
+    from radar.safety41 import VERSION as VERSION
+else:
+    from main import Core, Window
+    from main import LocalPage as LocalPage
+    from radar.safety41 import VERSION as VERSION
 
 if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():
     root = Path(sys.executable).resolve().parents[1] / "app"
-    for module in ("radar", "main"):
+    for module in ("radar", Core.__module__, Window.__module__):
         assert Path(sys.modules[module].__file__).resolve().is_relative_to(root)
 
 PRELUDE = r"""

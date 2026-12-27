@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import main as app
 from radar import (
     account37,
     assistant29,
@@ -20,9 +19,12 @@ from radar import (
     lab16,
     lab39,
     maintenance,
+    native41,
     quant47,
     report50,
     service27,
+    sql41,
+    web_bridge,
 )
 
 OPEN = {
@@ -57,7 +59,7 @@ INPUT = dict(id=7, ids=[7])
 
 
 def request(b, op):
-    return json.loads(app.Bridge.request(b, json.dumps([op, INPUT])))
+    return json.loads(web_bridge.Bridge.request(b, json.dumps([op, INPUT])))
 
 
 class Dialogs(unittest.TestCase):
@@ -69,11 +71,11 @@ class Dialogs(unittest.TestCase):
         def replace(obj, name, result):
             return self.stack.enter_context(patch.object(obj, name, return_value=result))
 
-        replace(app, "now", datetime(2026, 12, 12, 10, 20, 30))
-        self.active = replace(app.sql41, "active", False)
-        self.native = replace(app.native41, "request", {"native": True})
-        self.open = replace(app.QFileDialog, "getOpenFileName", ("", ""))
-        self.save = replace(app.QFileDialog, "getSaveFileName", ("", ""))
+        replace(web_bridge, "now", datetime(2026, 12, 12, 10, 20, 30))
+        self.active = replace(sql41, "active", False)
+        self.native = replace(native41, "request", {"native": True})
+        self.open = replace(web_bridge.QFileDialog, "getOpenFileName", ("", ""))
+        self.save = replace(web_bridge.QFileDialog, "getSaveFileName", ("", ""))
         self.core = core = Mock(mode="live", home=self.folder / "profile", revision15=4)
         self.b = b = Mock(
             core=core,

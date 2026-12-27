@@ -9,12 +9,13 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
 
-import main
 from radar import (
     audit50,
     cloud50,
     core,
+    desktop_window,
     feeds,
     native41,
     paper50,
@@ -23,6 +24,7 @@ from radar import (
     transport29,
     tray50,
     vault41,
+    web_bridge,
 )
 from tests.unit.test_cloud50 import SECRET, at
 
@@ -71,7 +73,7 @@ def process_for(milliseconds):
 
 
 def new(home):
-    win = main.Window(home)
+    win = desktop_window.Window(home)
     win.updater.timer.stop()
     win.show()
     for _ in range(500):
@@ -120,7 +122,7 @@ def choose(win, title):
 def run(home):
     for key in ("HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "STOCKRADAR_HOME"):
         os.environ[key] = str(home)
-    app = main.QApplication([])
+    app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
     (home / "mode").write_text("live")
     session = core.Core(home)
@@ -130,9 +132,9 @@ def run(home):
     vault41.transition(home, secret, enable=True)
     vault41.unlock(home, secret)
     with (
-        patch.object(main, "QSystemTrayIcon", Tray),
+        patch.object(desktop_window, "QSystemTrayIcon", Tray),
         patch.object(tray50, "QSystemTrayIcon", Tray),
-        patch.object(main, "now", return_value=CLOCK),
+        patch.object(web_bridge, "now", return_value=CLOCK),
         patch.object(timing, "now", return_value=CLOCK),
         patch.object(core, "now", return_value=CLOCK),
         patch.object(feeds, "get_text", side_effect=AssertionError("external connection")) as online,

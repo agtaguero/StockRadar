@@ -67,7 +67,10 @@ def locks(home):
 
 
 def render(home):
-    from main import QApplication, QTimer, Window
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from radar.desktop_window import Window
 
     app = QApplication(sys.argv[:1])
     app.setApplicationName("StockRadarCheck")

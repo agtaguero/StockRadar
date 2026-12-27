@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, market50, timing
+from radar import center17, core, feeds, market50, timing, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import DATE, D, P, S, quote, snapshot
 
@@ -120,7 +119,7 @@ check(!errors.length,errors.join(' / '));
 """
 
 with ExitStack() as stack:
-    for m in (main, core, feeds, timing):
+    for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     requests = stack.enter_context(
         patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network"))

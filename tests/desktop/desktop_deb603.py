@@ -13,16 +13,17 @@ if __name__ == "__main__":  # Called by the Linux DEB worker with -I.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from PySide6.QtWidgets import QApplication
 
 import main
-from radar import deb603, native41, work50
+from radar import deb603, desktop_window, native41, work50
 from radar import signature45 as sig
 from radar import update46 as update
 from tests.support.desktop_kit import PRELUDE, QTimer
 from tests.unit.test_deb603 import VERSION, isolated_host, package, pipe_args
 from tests.unit.test_update46 import fixture
 
-SHOW = main.Window.show
+SHOW = desktop_window.Window.show
 LAUNCH = subprocess.Popen
 
 
@@ -44,7 +45,7 @@ def reopen():
         QTimer.singleShot(100, loaded)
         QTimer.singleShot(15000, win.quit)
 
-    with patch.object(main.Window, "show", check):
+    with patch.object(desktop_window.Window, "show", check):
         assert main.run() == 0
     assert seen == ["demo"]
 
@@ -98,7 +99,7 @@ def external():
     process.wait.side_effect = wait
     with (
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
-        patch.object(main.Window, "show", show),
+        patch.object(desktop_window.Window, "show", show),
         patch.object(native41, "confirm"),
         patch.object(deb603, "open_installer", side_effect=launch) as installer,
         patch.object(deb603, "restart") as restart,
@@ -137,7 +138,7 @@ def exercise(base):
 
     def consent(*args):
         def choose():
-            dialog = main.QApplication.activeModalWidget()
+            dialog = QApplication.activeModalWidget()
             buttons = {b.text(): b for b in dialog.buttons()}
             if not (
                 dialog.defaultButton().text() == "取消"
@@ -238,7 +239,7 @@ await click('[data-update46=install]');
     with (
         patch.object(sig, "PUBLIC_KEY", key.public_key().public_bytes_raw()),
         patch.object(work50, "_calculate", hold_review),
-        patch.object(main.Window, "show", show),
+        patch.object(desktop_window.Window, "show", show),
         patch.object(native41, "confirm", side_effect=consent),
         patch.object(native41.QMessageBox, "warning", side_effect=warning),
         patch.object(deb603, "supported", return_value=True),

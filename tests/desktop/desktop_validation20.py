@@ -161,7 +161,7 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory() as folder,
         patch("radar.feeds.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.sectors.urlopen", side_effect=AssertionError("network")) as sectors,
-        patch("main.QFileDialog.getSaveFileName", return_value=(str(Path(folder) / "report.csv"), "")),
+        patch("radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(folder) / "report.csv"), "")),
     ):
         home = Path(folder) / "profile"
         os.environ.update(XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder, STOCKRADAR_HOME=str(home))

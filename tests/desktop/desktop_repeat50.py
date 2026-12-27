@@ -4,8 +4,7 @@ from contextlib import ExitStack
 from datetime import datetime
 from unittest.mock import patch
 
-import main
-from radar import audit50, center17, core, feeds, timing, transport29
+from radar import audit50, center17, core, feeds, timing, transport29, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_repeat50 import simulate
 
@@ -33,7 +32,7 @@ def prepare(path):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=NOW))
     network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     answer = stack.enter_context(

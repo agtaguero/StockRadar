@@ -4,8 +4,7 @@ from contextlib import ExitStack
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, flow50, minute18, timing, work50
+from radar import center17, core, desktop_window, feeds, flow50, minute18, timing, web_bridge, work50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import DATE, quote, series
 from tests.unit.test_flow50 import wire
@@ -61,7 +60,7 @@ def configure(win):
     BRIDGE.append(win.bridge)
 
 
-original = main.LocalPage.javaScriptConsoleMessage
+original = desktop_window.LocalPage.javaScriptConsoleMessage
 
 
 def event(page, level, message, *args):
@@ -81,7 +80,7 @@ def event(page, level, message, *args):
 
 
 with ExitStack() as stack:
-    for module in (main, core, timing, feeds):
+    for module in (web_bridge, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline test")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
@@ -93,7 +92,7 @@ with ExitStack() as stack:
             side_effect=lambda codes: [wire(c, CLOCK, f2=10 + TICK / 100, f14=NAMES[c]) for c in codes],
         )
     )
-    stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
+    stack.enter_context(patch.object(desktop_window.LocalPage, "javaScriptConsoleMessage", event))
     run(
         "ticks50",
         r"""

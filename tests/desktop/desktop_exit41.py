@@ -9,10 +9,11 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from PySide6.QtWidgets import QProgressDialog
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QProgressDialog
 
-from main import QApplication, QTimer, Window
 from radar import maintenance
+from radar.desktop_window import Window
 
 
 def check(home):

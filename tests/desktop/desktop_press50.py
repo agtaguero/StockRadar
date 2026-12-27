@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, press50, timing
+from radar import center17, core, feeds, press50, timing, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import D, S, quote
 from tests.unit.test_press50 import DOC, fixture
@@ -24,7 +23,7 @@ def prepare(folder):
 with ExitStack() as stack:
     browser = stack.enter_context(patch("PySide6.QtGui.QDesktopServices"))
     browser.openUrl.return_value = True
-    for module in (main, core, timing, feeds):
+    for module in (web_bridge, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", return_value=D))
     get = stack.enter_context(patch.object(feeds, "get_text", return_value=fixture()))
     model = stack.enter_context(

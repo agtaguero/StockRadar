@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import core, feeds, timing
+from radar import core, feeds, timing, web_bridge
 from tests.support.desktop_kit import Core, QTimer, run
 from tests.support.opening_samples461 import at, bar, wire
 
@@ -58,7 +57,7 @@ def setup(win):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: clock))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=load))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=daily))

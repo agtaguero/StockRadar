@@ -6,8 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import main
-from radar import core, demo, feeds, replay47, timing
+from radar import core, demo, feeds, replay47, timing, web_bridge
 from tests.support.desktop_kit import QTimer, offline_libraries, run
 
 clock = datetime(2025, 12, 11, 9, 31)
@@ -44,12 +43,12 @@ def configure(win):
 
 with TemporaryDirectory() as tmp, ExitStack() as stack:
     out = Path(tmp) / "quant47.md"
-    for mod in (main, core, timing, feeds):
+    for mod in (web_bridge, core, timing, feeds):
         stack.enter_context(patch.object(mod, "now", side_effect=lambda: clock))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=history))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=quotes))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
-    stack.enter_context(patch.object(main.QFileDialog, "getSaveFileName", return_value=(str(out), "")))
+    stack.enter_context(patch.object(web_bridge.QFileDialog, "getSaveFileName", return_value=(str(out), "")))
     run(
         "quant47",
         r"""

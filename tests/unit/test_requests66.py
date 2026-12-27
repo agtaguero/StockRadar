@@ -9,8 +9,7 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtGui import QDesktopServices
 
-import main
-from radar import notice50, press50
+from radar import notice50, press50, web_bridge
 
 # Freeze the names and target families independently of future registry edits.
 GROUPS = {
@@ -134,18 +133,18 @@ class Requests(unittest.TestCase):
         b.window.updater.request.side_effect = lambda payload: echo("window.updater")(
             "updates46", payload
         )
-        stack.enter_context(patch.object(main.companion51, "clear"))
+        stack.enter_context(patch.object(web_bridge.companion51, "clear"))
         stack.enter_context(
             patch.object(
-                main.companion51,
+                web_bridge.companion51,
                 "request",
                 side_effect=lambda win, x: echo("companion")("companion51", x),
             )
         )
         for module, name in (
-            (main.native41, "native"),
-            (main.plan19, "plan"),
-            (main.fileops66, "files"),
+            (web_bridge.native41, "native"),
+            (web_bridge.plan19, "plan"),
+            (web_bridge.fileops66, "files"),
         ):
             stack.enter_context(
                 patch.object(
@@ -168,11 +167,11 @@ class Requests(unittest.TestCase):
             patch.object(notice50, "link", return_value="https://example.invalid/notice")
         )
         stack.enter_context(
-            patch.object(main.calendar38, "link", return_value="https://example.invalid/event")
+            patch.object(web_bridge.calendar38, "link", return_value="https://example.invalid/event")
         )
 
     def call(self, op, data=PAYLOAD):
-        return json.loads(main.Bridge.request(self.b, json.dumps([op, data])))
+        return json.loads(web_bridge.Bridge.request(self.b, json.dumps([op, data])))
 
     def test_all_receivers_and_payloads(self):
         self.assertEqual(len(NAMES), 398)
@@ -291,7 +290,7 @@ class Requests(unittest.TestCase):
         b.capture_pool.assert_called_once()
         self.call("stepPaper16")
         b.send.assert_called_once_with(state={"snapshot": True})
-        main.plan19.request.side_effect = [{"account": "paper"}, {"notices": ["ok"]}]
+        web_bridge.plan19.request.side_effect = [{"account": "paper"}, {"notices": ["ok"]}]
         self.assertEqual(self.call("savePlan19"), dict(account="paper", notices=["ok"]))
         self.assertEqual(b.send.call_count, 2)
 
@@ -317,6 +316,6 @@ class Requests(unittest.TestCase):
         with self.assertRaises(ValueError):
             routes66.build((("a", "b"), echo("A")), (("b",), echo("B")))
         with self.assertRaises(TypeError):
-            main.REQUESTS["new"] = object()
-        self.assertEqual(set(main.REQUESTS), NAMES)
-        self.assertTrue(all(callable(fn) for fn in main.REQUESTS.values()))
+            web_bridge.REQUESTS["new"] = object()
+        self.assertEqual(set(web_bridge.REQUESTS), NAMES)
+        self.assertTrue(all(callable(fn) for fn in web_bridge.REQUESTS.values()))

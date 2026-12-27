@@ -4,8 +4,18 @@ from contextlib import ExitStack
 from time import sleep
 from unittest.mock import patch
 
-import main
-from radar import core, dossier50, feeds, flow50, listings50, market50, research50, timing, value50
+from radar import (
+    core,
+    dossier50,
+    feeds,
+    flow50,
+    listings50,
+    market50,
+    research50,
+    timing,
+    value50,
+    web_bridge,
+)
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import DATE, D, P, S, flow, quote, report, series, snapshot
@@ -101,7 +111,7 @@ def part(k, c, *_):
 with ExitStack() as stack:
     browser = stack.enter_context(patch("PySide6.QtGui.QDesktopServices"))
     browser.openUrl.return_value = True
-    for m in (main, core, feeds, timing):
+    for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
     stack.enter_context(patch.object(flow50, "_batch", return_value=[]))

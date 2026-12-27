@@ -7,10 +7,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMessageBox
 
-from main import Core, QApplication, QTimer, Window, native41, sql41
-from radar import vault41
+from radar import native41, sql41, vault41
+from radar.core import Core
+from radar.desktop_window import Window
 
 
 def run(home):

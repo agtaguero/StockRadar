@@ -3,7 +3,6 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
 from radar import (
     center17,
     closeplan50,
@@ -15,6 +14,7 @@ from radar import (
     supplement50,
     timing,
     value50,
+    web_bridge,
     work50,
 )
 from tests.support.desktop_kit import Core, QTimer, run
@@ -53,7 +53,7 @@ def values(day, codes, token, post):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network disabled")))
     stack.enter_context(patch.object(flow50, "_batch", return_value=[]))

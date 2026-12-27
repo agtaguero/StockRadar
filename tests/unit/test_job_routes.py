@@ -5,8 +5,7 @@ from operator import attrgetter
 from threading import Event
 from unittest.mock import Mock, patch
 
-import main
-from radar import job_results, model29, routes66, service27
+from radar import job_results, model29, routes66, service27, web_bridge
 
 # Targets were captured from the signed 6.6.2 build. Exercise a real delivery for
 # every name, not merely the presence of a key in the new dispatch table.
@@ -48,7 +47,7 @@ class Routing(unittest.TestCase):
                     token = Event()
                     bridge = Mock(jobs={name: token})
                     bridge.core.mode = "live"
-                    main.Bridge.receive(bridge, (name, token, "progress", "data"))
+                    web_bridge.Bridge.receive(bridge, (name, token, "progress", "data"))
                     if path == "Bridge.receive":
                         bridge.send.assert_called_once_with(progress="data")
                     elif path == "services.multi.receive":
@@ -66,15 +65,15 @@ class Routing(unittest.TestCase):
         for name in ("cloudCall50", "history17", "audit64", "sweep", "refresh"):
             dropped = Event()
             bridge.jobs[name] = Event()
-            main.Bridge.receive(bridge, (name, dropped, "done", 1))
+            web_bridge.Bridge.receive(bridge, (name, dropped, "done", 1))
             self.assertFalse(bridge.mock_calls)
         bridge.jobs.clear()
-        main.Bridge.receive(bridge, ("audit64", None, "done", None))
+        web_bridge.Bridge.receive(bridge, ("audit64", None, "done", None))
         self.assertFalse(bridge.mock_calls)
         token = bridge.jobs["cloudCall50"] = Event()
         previous = bridge.plus
         bridge.plus = Mock()
-        main.Bridge.receive(bridge, ("cloudCall50", token, "done", 2))
+        web_bridge.Bridge.receive(bridge, ("cloudCall50", token, "done", 2))
         previous.receive.assert_not_called()
         bridge.plus.receive.assert_called_once_with("cloudCall50", "done", 2, token)
 
@@ -83,7 +82,7 @@ class Routing(unittest.TestCase):
         b = Mock(jobs={"panorama": t, "panoramaWide": t})
         b.services.receive.side_effect = ValueError("synthetic")
         with patch.object(job_results.traceback, "print_exc"):
-            main.Bridge.receive(b, ("panorama", t, "done", 1))
+            web_bridge.Bridge.receive(b, ("panorama", t, "done", 1))
         self.assertEqual(b.jobs, {})
         self.assertTrue(t.is_set())
         b.services.record_error.assert_called_once()

@@ -7,8 +7,16 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QTimer
 
-import main
-from radar import cloud50, core, feeds, market50, pilot50, timing, transport29
+from radar import (
+    cloud50,
+    core,
+    feeds,
+    market50,
+    pilot50,
+    timing,
+    transport29,
+    web_bridge,
+)
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, directory, frame, quote
 
@@ -56,7 +64,7 @@ def configure(win):
 
 
 with ExitStack() as stack:
-    for m in (main, core, feeds, timing):
+    for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", side_effect=lambda: now))
     for module, field, replacement in [
         (feeds, "get_text", AssertionError("unexpected network")),

@@ -27,7 +27,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import main
 from radar import (
     audit50,
     cloud50,
@@ -46,6 +45,7 @@ from radar import (
     trading,
     transport29,
     vault41,
+    web_bridge,
     work50,
 )
 from tests.support.desktop_kit import Core, QApplication, QTimer, Window
@@ -269,7 +269,7 @@ class Trial:
                 return original(codes, **kw)
             return self.prices(codes, self.now())
 
-        for m in (main, core, feeds, timing):
+        for m in (web_bridge, core, feeds, timing):
             stack.enter_context(patch.object(m, "now", self.now))
         for m, k, fn in (
             (model29, "time", SimpleNamespace(monotonic=self.elapsed)),
@@ -535,7 +535,7 @@ class Trial:
                 self.last_activity = time.monotonic()
                 print("encrypted temporary profile", flush=True)
             app = QApplication([])
-            poll = main.Bridge.poll
+            poll = web_bridge.Bridge.poll
 
             def timed(b):
                 before = time.perf_counter()
@@ -549,7 +549,7 @@ class Trial:
                     self.win.quit()
 
             stack.enter_context(patch.object(sys, "excepthook", problem))
-            stack.enter_context(patch.object(main.Bridge, "poll", timed))
+            stack.enter_context(patch.object(web_bridge.Bridge, "poll", timed))
             self.win = Window(home)
             self.win.bridge.timer.stop()
             self.win.updater.timer.stop()

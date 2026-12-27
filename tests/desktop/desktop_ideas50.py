@@ -5,8 +5,7 @@ from datetime import datetime
 from threading import Event
 from unittest.mock import patch
 
-import main
-from radar import center17, core, daily50, feeds, timing, work50
+from radar import center17, core, daily50, feeds, timing, web_bridge, work50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import P, S, quote, snapshot
 from tests.unit.test_practice50 import DAYS, raw
@@ -76,7 +75,7 @@ def configure(win):
 
 
 with ExitStack() as stack:
-    for m in (main, core, feeds, timing):
+    for m in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=NOW))
     network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
     run(

@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import center17, core, feeds, timing
+from radar import center17, core, feeds, timing, web_bridge
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_daily50 import D, quote
 
@@ -27,7 +26,7 @@ def prepare(path):
 
 
 with ExitStack() as stack:
-    for module in (main, core, timing, feeds):
+    for module in (web_bridge, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", return_value=D))
     network = stack.enter_context(
         patch.object(feeds, "get_text", side_effect=AssertionError("offline test"))

@@ -163,10 +163,10 @@ if __name__ == "__main__":
         patch("radar.calendar17.build_opener", side_effect=AssertionError("network")) as calendar,
         patch("radar.formula26.compute", side_effect=until_cancelled),
         patch(
-            "main.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
+            "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
         ),
         patch(
-            "main.QFileDialog.getOpenFileName",
+            "radar.web_bridge.QFileDialog.getOpenFileName",
             side_effect=[("", ""), (str(Path(exports) / "strategy.json"), "")],
         ),
     ):

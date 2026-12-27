@@ -10,8 +10,8 @@ import threading
 from statistics import median
 from unittest.mock import patch
 
-from main import LocalPage
 from radar import agent662
+from radar.desktop_window import LocalPage
 from tests.support.desktop_kit import offline_libraries, run
 from tools.input_performance471 import configure
 

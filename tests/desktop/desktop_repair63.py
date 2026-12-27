@@ -29,7 +29,7 @@ with (
     patch.object(timing, "now", return_value=NOW),
     patch("radar.core.now", return_value=NOW),
     patch("radar.feeds.now", return_value=NOW),
-    patch("main.now", return_value=NOW),
+    patch("radar.web_bridge.now", return_value=NOW),
     patch.object(refresh30, "INTERVAL", 0),
     patch.object(refresh30, "_fetch", side_effect=provide) as provider,
     patch.object(feeds, "urlopen", side_effect=AssertionError("unexpected network")) as network,

@@ -3,8 +3,7 @@
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import main
-from radar import core, feeds, market50, timing
+from radar import core, feeds, market50, timing, web_bridge
 from tests.support.desktop_kit import offline_libraries, run
 from tests.unit.test_daily50 import D
 
@@ -16,7 +15,7 @@ def pending(previous, local, token, progress):
 
 
 with ExitStack() as stack:
-    for module in (main, core, feeds, timing):
+    for module in (web_bridge, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
     stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("Unexpected network")))
     stack.enter_context(patch.object(market50, "discover", side_effect=pending))

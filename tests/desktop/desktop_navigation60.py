@@ -21,7 +21,7 @@ if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file(
     launch.prepare()
     sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-from main import LocalPage
+from radar.desktop_window import LocalPage
 from tests.support.desktop_kit import offline_libraries, run
 from tools.input_performance471 import configure
 

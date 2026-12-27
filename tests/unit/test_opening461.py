@@ -10,10 +10,10 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from main import Bridge
 from radar import crosscheck, factors15, feeds, health25, sources17, timing
 from radar import opening461 as opening
 from radar.core import DEFAULTS, Core
+from radar.web_bridge import Bridge
 from tests.support.opening_samples461 import at, bar, wire
 
 
@@ -449,14 +449,14 @@ class MorningSchedule(unittest.TestCase):
         b.services.woke.return_value = False
         b.close_schedule = timing.CloseSchedule()
         b.bell = opening.Schedule(at("09:18"))
-        with patch("main.now", return_value=at("09:25:10")):
+        with patch("radar.web_bridge.now", return_value=at("09:25:10")):
             b.jobs = {"refresh": Event()}
             Bridge.poll(b)
             b.jobs = {}
             b.core.config["auto"] = False
             Bridge.poll(b)
             b.core.config["auto"] = True
-            with patch("main.trading.automatic", return_value=False):
+            with patch("radar.web_bridge.trading.automatic", return_value=False):
                 Bridge.poll(b)
             b.launch.assert_not_called()
             Bridge.poll(b)

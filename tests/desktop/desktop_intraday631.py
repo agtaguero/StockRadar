@@ -33,7 +33,7 @@ def inspect(*args, **kwargs):
 with (
     patch.object(timing, "now", clock),
     patch("radar.core.now", clock),
-    patch("main.now", clock),
+    patch("radar.web_bridge.now", clock),
     patch.object(quality30, "snapshot", side_effect=inspect),
     patch.object(refresh30, "INTERVAL", 0),
     patch.object(refresh30, "_fetch", return_value=[]) as provider,

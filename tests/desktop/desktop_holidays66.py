@@ -10,7 +10,7 @@ from tests.unit.test_calendar17 import ARTICLE, INDEX
 frozen = datetime(2026, 12, 12, 10)
 with (
     patch.object(timing, "now", return_value=frozen),
-    patch("main.now", return_value=frozen),
+    patch("radar.web_bridge.now", return_value=frozen),
     patch.object(trading, "BUILTIN_END", 2025),
     patch.object(trading, "_RANGES", {y: trading._RANGES[y] for y in (2024, 2025)}),
     patch.object(trading, "_calendar", trading._calendar),

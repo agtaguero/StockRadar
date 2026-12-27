@@ -26,7 +26,7 @@ from . import (
     work50,
     workbench15,
 )
-from .core import tick_bar
+from .quote_fields import tick_bar
 from .timing import confirmed, finalize_series
 
 
