@@ -6,9 +6,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import calendar38 as cal
 from radar import core
 from radar.market import cninfo as news29
+from radar.portfolio import event_calendar as cal
 
 T = datetime(2026, 12, 9, 10, 30)
 C = "600036"

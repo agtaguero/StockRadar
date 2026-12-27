@@ -208,7 +208,7 @@ class Personal(unittest.TestCase):
         self.assertNotIn("dayPnl", self.d.personal()["positions"][P])
 
     def test_balance_visibility_is_library_local(self):
-        from radar import cockpit35
+        from radar.portfolio import workspace as cockpit35
 
         for bad in (1, 0, "on", None):
             with self.assertRaises(ValueError):

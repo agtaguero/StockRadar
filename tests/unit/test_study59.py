@@ -7,11 +7,13 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import account37, core, day59, study59, trial55, workspace_results
 from radar import behavior59 as b
+from radar import core, study59, trial55, workspace_results
 from radar import drill59 as d
 from radar import experiment55 as ep
 from radar.market import dataset as point52
+from radar.portfolio import account as account37
+from radar.portfolio import personal_evidence as day59
 from tests.unit import test_daily50 as daily
 from tests.unit import test_diary20 as diary
 from tests.unit import test_strategy54 as strategy

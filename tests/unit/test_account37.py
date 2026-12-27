@@ -8,10 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import account37 as a
-from radar import broker37 as f
-from radar import core, plan19
-from radar import ledger37 as l
+from radar import core
+from radar.portfolio import account as a
+from radar.portfolio import broker_statements as f
+from radar.portfolio import cash_ledger as l
+from radar.portfolio import plans as plan19
 
 C = "600036"
 T = datetime(2026, 12, 11, 16)

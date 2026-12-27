@@ -4,10 +4,12 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, plan19, risk19
+from radar import core
 from radar.backtest import daily_account as paper16
 from radar.market import demo
 from radar.market import execution as execution16
+from radar.portfolio import plans as plan19
+from radar.portfolio import risk as risk19
 from radar.strategy import ranking as screen15
 
 A, B = "000001", "600036"

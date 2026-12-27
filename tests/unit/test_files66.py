@@ -9,22 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import (
-    account37,
-    assistant29,
-    calendar38,
-    cloud50,
-    native41,
-    quant47,
-    report50,
-    service27,
-    web_bridge,
-)
+from radar import assistant29, cloud50, native41, quant47, report50, service27, web_bridge
 from radar.backtest import daily as lab16
 from radar.backtest import minute as lab39
 from radar.base import database as sql41
 from radar.market import maintenance
 from radar.market import security_status as facts41
+from radar.portfolio import account as account37
+from radar.portfolio import event_calendar as calendar38
 from radar.strategy import session_factors as factors15
 
 OPEN = {

@@ -6,13 +6,13 @@ from collections import deque
 
 from radar.base import database as sql41
 from radar.base import timing
+from radar.portfolio import workspace as cockpit35
 
 from . import (
     agent662,
     closeplan50,
     cloud50,
     cloud_jobs,
-    cockpit35,
     collector41,
     contest56,
     exchange60,

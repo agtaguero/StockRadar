@@ -2,9 +2,9 @@ import tempfile
 import unittest
 from copy import deepcopy
 
-from radar import account37 as a
 from radar import core
-from radar import profile40 as p
+from radar.portfolio import account as a
+from radar.portfolio import execution_review as p
 
 C = "600036"
 D = "2026-11-30"

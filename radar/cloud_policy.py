@@ -7,8 +7,9 @@ from radar.base import usage as usage50
 from radar.market import snapshots as market50
 from radar.market import trading_events
 from radar.market.snapshots import INDEX, stamp
+from radar.portfolio import trade_impact as impact50
 
-from . import dossier50, impact50, levels50, paper50, pilot50, score50
+from . import dossier50, levels50, paper50, pilot50, score50
 
 
 def elapsed(t, stamp):

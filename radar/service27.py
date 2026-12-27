@@ -21,6 +21,11 @@ from radar.market import refresh_schedule as schedule31
 from radar.market import security_status as facts41
 from radar.market import universe_versions as pool32
 from radar.market import watchlist_refresh as refresh30
+from radar.portfolio import account as account37
+from radar.portfolio import event_calendar as calendar38
+from radar.portfolio import execution_review as profile40
+from radar.portfolio import exercise as practice50
+from radar.portfolio import workspace as cockpit35
 from radar.strategy import coverage_calendar as calendar31
 from radar.strategy import formulas as formula26
 from radar.strategy import sentiment_cycle as cycle27
@@ -29,12 +34,9 @@ from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
 
 from . import (
-    account37,
     agent662,
     assistant29,
-    calendar38,
     cloud50,
-    cockpit35,
     collector41,
     contest56,
     experiment55,
@@ -42,8 +44,6 @@ from . import (
     forward36,
     manual41,
     model29,
-    practice50,
-    profile40,
     quant47,
     research52,
     routes66,

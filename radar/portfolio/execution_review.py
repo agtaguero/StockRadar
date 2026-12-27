@@ -11,8 +11,8 @@ from radar.market import execution as execution16
 from radar.market import sector_rotation as sectors
 from radar.market import security_status as facts41
 from radar.market.bar_inputs import signal_bar
-
-from . import account37, ledger37
+from radar.portfolio import account as account37
+from radar.portfolio import cash_ledger as ledger37
 
 OPERATIONS = {"profile40"}
 LABELS = {

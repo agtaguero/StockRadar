@@ -10,8 +10,10 @@ from radar.base import sessions as trading
 from radar.base.transactions import atomic
 from radar.market import demo
 from radar.market import execution as execution16
-
-from . import basket50, lessons50, practice_origin, risk19
+from radar.portfolio import basket as basket50
+from radar.portfolio import practice_origin
+from radar.portfolio import risk as risk19
+from radar.portfolio import settlement_review as lessons50
 
 _WARMUP = 60
 _PAGE = 30

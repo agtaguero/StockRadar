@@ -25,8 +25,10 @@ from radar.market.inputs import close_quote as _close
 from radar.market.inputs import closing_quotes as _eod
 from radar.market.inputs import score_order as _score_order
 from radar.market.snapshots import BENCHMARKS, check, dump, pct, stamp, stock
+from radar.portfolio import personal_evidence as day59
+from radar.portfolio import valuation as personal50
 
-from . import contrast50, day59, evidence58, personal50, recap50, recommend50, shortlist58, supplement50
+from . import contrast50, evidence58, recap50, recommend50, shortlist58, supplement50
 
 CLOSE = time(15, 5)
 COLD_BARS = 18

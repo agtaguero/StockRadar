@@ -7,11 +7,12 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core, diary20, reports29
+from radar import core, reports29
 from radar.backtest import daily_account as paper16
 from radar.base import timing
 from radar.market import capital_flows as funds28
 from radar.market import fundamentals as finance28
+from radar.portfolio import journal as diary20
 
 CODES = ["600519", "000001"]
 DAYS = ("2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18")

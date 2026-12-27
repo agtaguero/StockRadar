@@ -7,10 +7,10 @@ from datetime import date
 from pathlib import Path
 from resource import RUSAGE_SELF, getrusage
 
-from radar import account37 as a
-from radar import profile40 as prof
 from radar.base import sessions as trading
 from radar.core import Core
+from radar.portfolio import account as a
+from radar.portfolio import execution_review as prof
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:

@@ -9,11 +9,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import cockpit35, core, vault41
+from radar import core, vault41
 from radar import exchange60 as x
 from radar import merge60 as m
 from radar.base import database as sql41
 from radar.market import maintenance
+from radar.portfolio import workspace as cockpit35
 from radar.strategy import versions as strategy54
 
 STAMP = "2026-12-14 15:05:00"

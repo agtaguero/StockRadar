@@ -3,8 +3,8 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import cockpit35 as cp
 from radar.core import Core
+from radar.portfolio import workspace as cp
 
 
 class DayDesk(unittest.TestCase):
@@ -70,7 +70,7 @@ class DayDesk(unittest.TestCase):
         self.assertEqual(
             cp.market([dict(code="600036", prev=1, price=2, volume=100, quality="已过期")])["total"], 0
         )
-        with patch("radar.cockpit35.monitor_state.read", side_effect=ValueError):
+        with patch("radar.portfolio.workspace.monitor_state.read", side_effect=ValueError):
             self.assertTrue(self.page()["picks"])
 
     def test_change_only_once(self):

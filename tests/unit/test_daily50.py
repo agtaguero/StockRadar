@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 
 from radar import (
-    broker37,
     core,
     daily50,
     dossier50,
@@ -30,6 +29,7 @@ from radar.market import listings as listings50
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.snapshots import INDEX, dump, stamp
+from radar.portfolio import broker_statements as broker37
 
 DATE = "2026-12-14"
 D = datetime.fromisoformat(DATE + " 15:05:00")

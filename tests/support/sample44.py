@@ -2,8 +2,9 @@
 
 from datetime import datetime, timedelta
 
-from radar import account37, quality44
+from radar import quality44
 from radar.core import Core
+from radar.portfolio import account as account37
 from tests.unit.test_focus34 import C, T, quote
 
 END = T.replace(hour=18)

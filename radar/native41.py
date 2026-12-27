@@ -21,9 +21,9 @@ from radar.base import database as sql41
 from radar.base import host as host45
 from radar.base import timing
 from radar.market import backup_media
+from radar.portfolio import workspace as cockpit35
 
 from . import (
-    cockpit35,
     collector41,
     companion51,
     exchange60,

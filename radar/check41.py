@@ -31,8 +31,10 @@ def security():
     from xlrd import open_workbook
 
     from radar.base import database as sql41
+    from radar.portfolio import account as account37
+    from radar.portfolio import broker_statements as broker37
 
-    from . import account37, broker37, portable41, vault41
+    from . import portable41, vault41
     from .core import Core
 
     if sql41.active() or not callable(open_workbook):

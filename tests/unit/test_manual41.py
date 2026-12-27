@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import cockpit35, manual41
+from radar import manual41
 from radar.core import Core
+from radar.portfolio import workspace as cockpit35
 
 ROOT = Path(__file__).resolve().parents[2]
 

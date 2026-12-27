@@ -5,10 +5,11 @@ from radar.base.symbols import INDICES, STOCK
 from radar.base.timing import fresh
 from radar.base.transactions import atomic
 from radar.market.store import write_watch
+from radar.portfolio import workspace as cockpit35
 from radar.strategy import classic as strategy
 from radar.strategy import strategy_alerts as alerts26
 
-from . import cockpit35, routes66
+from . import routes66
 
 
 def _validate(core, op, data):

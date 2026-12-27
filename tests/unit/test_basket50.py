@@ -4,8 +4,9 @@ import copy
 import json
 from unittest.mock import patch
 
-from radar import practice50, replay23
 from radar.market import quotes as feeds
+from radar.portfolio import blind_replay as replay23
+from radar.portfolio import exercise as practice50
 from tests.unit.test_practice50 import DAYS, NOW, ExerciseCase, raw
 
 CODES = ["600000", "000001", "600519", "300166", "688111"]
@@ -278,7 +279,7 @@ class Basket(ExerciseCase):
     def test_different_futures_have_same_decision_inputs(self):
         changed = copy.deepcopy(self.bars)
         changed[CODES[0]][64]["close"] = 10.11
-        with patch("radar.replay23.SystemRandom.shuffle", lambda _, pool: None):
+        with patch("radar.portfolio.blind_replay.SystemRandom.shuffle", lambda _, pool: None):
             first = self.local()
             self.bars = changed
             other = self.local()

@@ -10,11 +10,10 @@ from radar.market import breadth as mood
 from radar.market import market_scan as scanner
 from radar.market import overview as panorama
 from radar.market import sector_rotation as sectors
+from radar.portfolio import plans as plan19
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import ranking as screen15
 from radar.strategy import session_factors as factors15
-
-from . import plan19
 
 _MARKET = (
     "up",

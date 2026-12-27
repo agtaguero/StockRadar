@@ -6,8 +6,10 @@ from secrets import token_hex
 from radar.backtest import daily as lab16
 from radar.backtest import validation as validation20
 from radar.base import timing
+from radar.portfolio import journal as diary20
+from radar.portfolio import plans as plan19
 
-from . import brief20, diary20, local20, plan19, review20, routes66
+from . import brief20, local20, review20, routes66
 
 CHECK = "validation20"
 MODEL = "local20"

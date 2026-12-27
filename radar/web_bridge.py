@@ -11,7 +11,6 @@ from PySide6.QtWidgets import QFileDialog
 
 from radar import (
     assessment64,
-    calendar38,
     cloud50,
     companion51,
     fileops66,
@@ -20,7 +19,6 @@ from radar import (
     job_results,
     library_actions,
     native41,
-    plan19,
     quant47,
     quote_jobs,
     routes66,
@@ -51,6 +49,8 @@ from radar.market import opening as opening461
 from radar.market import quotes as feeds
 from radar.market import refresh_schedule as schedule31
 from radar.market import universe_versions as pool32
+from radar.portfolio import event_calendar as calendar38
+from radar.portfolio import plans as plan19
 from radar.services import OPERATIONS, DesktopServices
 from radar.strategy import rating_warmup as ratings50
 from radar.strategy import subscriptions as watch18

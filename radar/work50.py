@@ -16,14 +16,14 @@ from radar.market import quotes as feeds
 from radar.market import rankings as board50
 from radar.market import snapshots as market50
 from radar.market.snapshots import stock
+from radar.portfolio import manual_entries as entries50
+from radar.portfolio import valuation as personal50
 
 from . import (
     closeplan50,
     daily50,
     dossier50,
-    entries50,
     expand50,
-    personal50,
     timeline50,
     workspace_jobs,
     workspace_requests,

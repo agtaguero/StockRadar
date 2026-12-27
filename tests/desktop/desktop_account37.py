@@ -1,4 +1,4 @@
-from radar import plan19
+from radar.portfolio import plans as plan19
 from tests.support.desktop_kit import run
 
 

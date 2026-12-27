@@ -12,18 +12,9 @@ from radar.base import usage as usage50
 from radar.market import execution as execution16
 from radar.market.execution import amount_fen
 from radar.market.snapshots import INDEX, stamp, stock
+from radar.portfolio import trade_impact as impact50
 
-from . import (
-    evaluate50,
-    feedback50,
-    impact50,
-    levels50,
-    pilot50,
-    repeat50,
-    score50,
-    screen_inputs,
-    trace50,
-)
+from . import evaluate50, feedback50, levels50, pilot50, repeat50, score50, screen_inputs, trace50
 
 ACTIVE = ("running", "paused")
 

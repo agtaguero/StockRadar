@@ -5,10 +5,11 @@ from datetime import datetime
 from statistics import correlation
 from unittest.mock import patch
 
-from radar import core, stress24
+from radar import core
 from radar.backtest import daily_account as paper16
 from radar.base import timing
 from radar.market import demo
+from radar.portfolio import stress as stress24
 
 A, B, C = "000001", "600036", "002463"
 START, DAY, MISSING = "2025-12-11", "2025-12-12", "2025-12-15"

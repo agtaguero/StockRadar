@@ -12,9 +12,9 @@ from radar.base import sessions as trading
 from radar.base import timing
 from radar.base.transactions import atomic
 from radar.market import execution as execution16
+from radar.portfolio import attribution as attribution20
+from radar.portfolio import risk as risk19
 from radar.strategy import multi_strategy as multi15
-
-from . import attribution20, risk19
 
 _FIELDS = {"diary20": set(), "saveDiary20": {"entry"}, "deleteDiary20": {"id"}}
 OPERATIONS = set(_FIELDS)

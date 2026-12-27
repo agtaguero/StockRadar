@@ -13,8 +13,10 @@ from radar.base import database as sql41
 from radar.base import sessions as trading
 from radar.market import dataset as point52
 from radar.market import inputs as research50
+from radar.portfolio import attribution as attribution20
+from radar.portfolio import execution_review as profile40
 
-from . import attribution20, audit50, experiment55, profile40, quant47
+from . import audit50, experiment55, quant47
 
 SOURCES = {
     "personal": "已确认交割单",

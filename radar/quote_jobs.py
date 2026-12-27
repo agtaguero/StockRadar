@@ -4,7 +4,6 @@ import threading
 import time
 from datetime import datetime
 
-from radar import plan19
 from radar.backtest import daily_account as paper16
 from radar.base import error_log as errorlog
 from radar.base import sessions as trading
@@ -14,6 +13,7 @@ from radar.base.timing import CLOSED, phase
 from radar.market import opening as opening461
 from radar.market import quotes as feeds
 from radar.market import trading_events
+from radar.portfolio import plans as plan19
 from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import subscriptions as watch18
 

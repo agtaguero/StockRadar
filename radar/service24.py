@@ -4,9 +4,11 @@ from pathlib import Path
 
 from radar.backtest import event_study as study22
 from radar.base.job_policy import BLOCKING
+from radar.portfolio import blind_replay as replay23
+from radar.portfolio import stress as stress24
 from radar.strategy import rules as rules21
 
-from . import replay23, routes66, stress24
+from . import routes66
 
 JOB = "study22"
 SCREEN = "screen21"

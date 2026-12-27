@@ -4,8 +4,10 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from radar import daily50, ideas50, practice50, replay23
+from radar import daily50, ideas50
 from radar.base import timing
+from radar.portfolio import blind_replay as replay23
+from radar.portfolio import exercise as practice50
 from tests.unit import test_daily50 as fixtures
 from tests.unit.test_daily50 import P, S, quote
 from tests.unit.test_practice50 import DAYS, raw

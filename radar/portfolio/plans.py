@@ -7,11 +7,10 @@ from radar.base.transactions import atomic as _atomic
 from radar.market import alert_records
 from radar.market import execution as execution16
 from radar.market import overview as panorama
+from radar.portfolio import risk as risk19
 from radar.strategy import multi_strategy as multi15
 from radar.strategy import ranking as screen15
 from radar.strategy import session_factors as factors15
-
-from . import risk19
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
 _STATES = ("观察中", "已确认", "持有中", "已结束")

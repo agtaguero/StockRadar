@@ -9,11 +9,13 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import core, practice50, replay23
+from radar import core
 from radar.base import timing
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50
-from radar.practice50 import JOB
+from radar.portfolio import blind_replay as replay23
+from radar.portfolio import exercise as practice50
+from radar.portfolio.exercise import JOB
 from tests.unit.test_cloud50 import directory
 from tests.unit.test_daily50 import quote
 from tests.unit.test_replay23 import CODE, DAYS, series

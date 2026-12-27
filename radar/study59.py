@@ -1,8 +1,9 @@
 """UI gateway for local, independent training and account review."""
 
 from radar.base.job_policy import BLOCKING
+from radar.portfolio import personal_evidence as day59
 
-from . import behavior59, day59, drill59
+from . import behavior59, drill59
 
 JOBS = {"preparing59", "habits59"}
 OPERATIONS = {

@@ -16,9 +16,9 @@ from radar.market import quotes as feeds
 from radar.market import snapshots as market50
 from radar.market.bar_inputs import valid_bar
 from radar.market.snapshots import check, stamp, stock
-
-from . import basket50, replay23
-from .replay23 import NoWindow
+from radar.portfolio import basket as basket50
+from radar.portfolio import blind_replay as replay23
+from radar.portfolio.blind_replay import NoWindow
 
 JOB = "practice50"
 JOBS = {JOB}

@@ -7,17 +7,9 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import (
-    assistant29,
-    audit50,
-    cloud_policy,
-    decision_protocol,
-    impact50,
-    paper50,
-    report50,
-    score50,
-)
+from radar import assistant29, audit50, cloud_policy, decision_protocol, paper50, report50, score50
 from radar.market.snapshots import INDEX, dump
+from radar.portfolio import trade_impact as impact50
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote
 
 

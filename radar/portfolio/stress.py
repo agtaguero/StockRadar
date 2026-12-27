@@ -8,9 +8,8 @@ from radar.backtest import daily_account as paper16
 from radar.base import price_rules
 from radar.base import sessions as trading
 from radar.market import sector_rotation as sectors
-
-from . import risk19
-from .risk19 import _amount, _pct
+from radar.portfolio import risk as risk19
+from radar.portfolio.risk import _amount, _pct
 
 OPERATIONS = {"stress24"}
 _WINDOWS = (20, 60, 120)
