@@ -1,5 +1,7 @@
 # V6.6.2 · 订阅、自主研究与虚拟操盘验证
 
+> 本页保留当时的命令、目录和实测范围。复现请使用[对应版本](ROADMAP.md)的源码。当前版本请按[构建与验证](../packaging/README.md)运行。
+
 [功能约定](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md) · [上手步骤](USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [返回版本索引](ROADMAP.md)
 
 ## 2026-12-27 · 授权、推理与证据

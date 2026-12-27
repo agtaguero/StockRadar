@@ -1,5 +1,7 @@
 # 观潮 V6.3.1 至 V6.6.1 验收记录
 
+> 本页保留当时的命令、目录和实测范围。复现请使用[对应版本](ROADMAP.md)的源码。当前版本请按[构建与验证](../packaging/README.md)运行。
+
 [6.6.1 正式交付](#release661) · [等待时间修正](#qa661) · [6.6.0 正式交付](#release66) · [接续决定](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.md#continue) · [版本索引](ROADMAP.md) · [上一轮验收](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md)
 
 <a id="release661"></a>

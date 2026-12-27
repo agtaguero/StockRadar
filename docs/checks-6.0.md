@@ -1,5 +1,7 @@
 # 观潮 V5.1 至 V6.0 验收记录
 
+> 本页保留当时的命令、目录和实测范围。复现请使用[对应版本](ROADMAP.md)的源码。当前版本请按[构建与验证](../packaging/README.md)运行。
+
 [6.0.5 安装、升级与下载验证](#release605) · [逐版提交](ROADMAP.md) · [开发计划](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md) · [进度](TODO.md)
 
 ## 2026-12-17 · 基线
