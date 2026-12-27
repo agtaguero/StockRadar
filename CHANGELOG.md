@@ -2,9 +2,9 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
-## 开发中 · 6.6.2
+## 6.6.2 · 2026-12-27
 
-[接入说明](docs/plan-6.6.2.md) · [使用步骤](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md) · [升级说明](docs/UPGRADING.md)
+[下载 6.6.2](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [接入说明](docs/plan-6.6.2.md) · [使用步骤](docs/USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [验证范围](docs/checks-6.6.2.md) · [升级说明](docs/UPGRADING.md)
 
 - 新增「ChatGPT 订阅」预览。在系统浏览器授权后选择账号可用的模型。可用于问答、投研、自然语言策略、五日虚拟操盘、历史实验和同场对照。套餐权限与使用场景分别确认，遇到授权或额度问题不会改用付费 API。
 - 悬浮助手新增「自主研究」和「自主操盘」。研究前预览轮数与范围，模型可以分步筛选、核对行情、检查风险、拟定技术策略和运行本机回测。可随时暂停或停止，点击结论旁的编号核对证据。附加自选、持仓或虚拟账户需单独勾选。

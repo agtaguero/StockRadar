@@ -1,4 +1,4 @@
-# 观潮 StockRadar 6.6.2 开发版 · 当前正式版 6.6.1
+# 观潮 StockRadar 6.6.2
 
 在 Windows 或 Linux 上看沪深 A 股、管理自选和持仓、收盘复盘，也可以用历史行情练习交易。可选的云端实验让大模型管理 10 万元虚拟资金，留下五个交易日的选择、成交依据和盈亏。软件不连接券商。
 
@@ -14,17 +14,17 @@
 
 | 系统 | 日常使用 | 免安装 | 图文手册 |
 | --- | --- | --- | --- |
-| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/stockradar_6.6.1_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-Guide.pdf) |
-| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-windows-x64-Guide.pdf) |
+| Ubuntu 22.04+ / Debian 12+ amd64 | [下载 DEB](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/stockradar_6.6.2_amd64.deb) | [下载 tar.gz](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-linux-x86_64.tar.gz) | [Linux PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-Guide.pdf) |
+| Windows 10 / 11 x64 | [下载安装程序 EXE](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-windows-x64-setup.exe) | [下载 ZIP](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-windows-x64.zip) | [Windows PDF](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-windows-x64-Guide.pdf) |
 
 - **Linux**　右键 DEB，选择「打开方式 → 软件安装」并按系统提示授权。如果看到压缩包内容，请改用软件安装器。免安装版完整解压后执行 `./StockRadar/StockRadar`。[环境要求与排错](packaging/LINUX.md)
 - **Windows**　双击 EXE，按向导安装到当前用户。使用 ZIP 时请选择「全部解压」，再双击 `StockRadar.exe`。安装程序附有项目 Ed25519 签名，未提供 Authenticode 签名。若系统提示未知发布者，请先核实来源。[安装、验签与换机](docs/WINDOWS.md)
 
-[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
+[下载签名和校验包](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-checks.zip)　·　[如何核对文件](SECURITY.md)　·　[所有版本](https://github.com/agtaguero/StockRadar/releases)
 
 ### 已经装过旧版
 
-**可以直接升到 6.6.1。** 建议先[备份资料](docs/UPGRADING.md)。升级保留原有自选、持仓、策略、模拟记录和工作台布局。云端模拟运行中建议先等收盘结算，退出后再次操作需要恢复授权。6.0.5 及更早版本的内置交易日历只到 2026 年，跨年五日模拟前请先更新。
+**可以直接升到 6.6.2。** 建议先[备份资料](docs/UPGRADING.md)。升级保留原有自选、持仓、策略、模拟记录和工作台布局。云端模拟运行中建议先等收盘结算，退出后再次操作需要恢复授权。6.0.5 及更早版本的内置交易日历只到 2026 年，跨年五日模拟前请先更新。
 
 - **Linux 系统安装版从 6.0.5 起**，点左下角版本号，选择「检查更新 → 下载更新 → 安装并重启」，按系统提示授权。只会重新打开观潮，无需终端或重启电脑。[图形安装说明](packaging/LINUX.md#update)
 - **其他版本**　4.6.0 起也可以点左下角版本号检查、下载并核验更新，按提示安装。4.5.1 及更早版本请手动下载。手动安装前请退出旧程序。免安装版请完整解压到新目录。
@@ -78,7 +78,7 @@
 
 ## 用 ChatGPT 订阅做一次自主研究
 
-**6.6.2 开发版**　按 Ctrl + I 打开悬浮助手，选择「自主研究 → 离线演练」。先看它如何筛选合成报价、比较趋势、回测突破规则和列出证据。演练按固定步骤运行，不调用模型。
+**先试离线演练**　按 Ctrl + I 打开悬浮助手，选择「自主研究 → 离线演练」。先看它如何筛选合成报价、比较趋势、回测突破规则和列出证据。演练按固定步骤运行，不调用模型。
 
 1. 打开「模型设置」，选择「ChatGPT 订阅」，点击「Continue with ChatGPT」。在系统浏览器确认账号和套餐授权。选择可用模型，勾选启用并保存。各台电脑独立登录，无需安装 Codex 或填写 API 密钥。
 2. 进入「自主研究」，例如输入「比较 600519 和 002463 的趋势和风险，设计一条带止损的均线规则，用历史行情检验」。核对使用哪个模型、准备用哪些资料、最多问几轮，再确认。模型可以逐步选择工具，筛选、计算和回测都在本机执行。
@@ -125,7 +125,7 @@
 
 ## 项目与反馈
 
-[完整功能速查](docs/FEATURES.md) · [6.6.1 双端验收](docs/checks-6.6.md#release661) · [云端模拟实测](docs/checks-6.6.md#cloud66) · [中文输入](docs/checks-6.6.md#ime66) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
+[完整功能速查](docs/FEATURES.md) · [6.6.2 双端验收](docs/checks-6.6.2.md) · [云端模拟实测](docs/checks-6.6.md#cloud66) · [中文输入](docs/checks-6.6.md#ime66) · [逐版提交与验收](docs/ROADMAP.md) · [开发清单](docs/TODO.md)
 
 <details>
 <summary>查看历次方案与性能实测</summary>
@@ -139,6 +139,6 @@
 
 </details>
 
-[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.6.1/StockRadar-6.6.1-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
+[本版源码包](https://github.com/agtaguero/StockRadar/releases/download/v6.6.2/StockRadar-6.6.2-source.tar.gz) · [参与开发](CONTRIBUTING.md) · [构建与测试](packaging/README.md) · [发布流程](docs/RELEASING.md) · [安全说明](SECURITY.md)
 
 提交问题时请附版本、系统和可以复现的步骤。请遮盖账号、股票列表和账本金额。项目源码公开可读，尚未指定项目开源许可证。第三方组件保留各自的[许可与声明](packaging/THIRD-PARTY.md)。
