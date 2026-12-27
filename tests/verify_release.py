@@ -152,6 +152,7 @@ def check_files(folder, temp):
         "docs/plan-6.0.md",
         "docs/plan-6.3.md",
         "docs/plan-6.6.md",
+        "docs/architecture-7.0.md",
         "docs/plan-6.6.2.md",
         "docs/checks-6.6.2.md",
         "radar/signin662.py",
