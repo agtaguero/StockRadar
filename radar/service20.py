@@ -8,7 +8,6 @@ from . import brief20, diary20, lab16, local20, plan19, review20, timing, valida
 CHECK = "validation20"
 MODEL = "local20"
 JOBS = {CHECK, MODEL}
-EXPORTS = {"exportValidation20", "exportDiary20", "exportReview20"}
 OPERATIONS = diary20.OPERATIONS | {
     "validation20",
     "validate20",

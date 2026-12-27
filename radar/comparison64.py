@@ -7,13 +7,6 @@ from . import execution16, replay64, tape64
 
 # Integer fen converted to a percentage of the same notional, including cash.
 _SCALE = 1 / replay64.BUDGET
-LABELS = dict(
-    ok="可比较",
-    pending="未到期或仍在顺延",
-    picks="候选交易资料未齐",
-    peers="合格组资料未齐",
-    benchmark="缺沪深 300 同期开盘",
-)
 
 
 @dataclass(slots=True)
