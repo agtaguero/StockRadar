@@ -65,7 +65,7 @@ body:has(#s51launch.r662-live:not([hidden])) #footer{padding-right:137px}
 .r662-evidence summary span{font-size:12px;color:#9bbff5}
 .r662-evidence summary b{flex:1}
 .r662-evidence summary i{font-size:11px;color:#9fb8d8;font-style:normal}
-.r662-evidence summary::after{content:"›";font-size:17px;line-height:1}
+.r662-evidence summary::after{content:"›";flex:0 0 18px;font-size:17px;line-height:1;text-align:center}
 .r662-evidence[open] summary::after{transform:rotate(90deg)}
 .r662-facts{display:grid;gap:8px;padding:0 11px 11px}
 .r662-values{margin:0;padding:8px 11px;background:#0e1a2a;border-radius:7px;display:grid;gap:5px;font-size:12.5px}

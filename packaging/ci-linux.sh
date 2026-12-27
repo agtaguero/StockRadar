@@ -27,6 +27,8 @@ case "${1:-test}" in
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
     done
+    # Smallest desktop with a scaled display and a manually narrowed assistant.
+    QT_SCALE_FACTOR=1.5 SR_TEST_WIDTH=760 SR_TEST_HEIGHT=500 "$python" -B tests/desktop_agent662.py
     SR_TEST_WIDTH=1440 SR_TEST_HEIGHT=960 "$python" -B tests/capture_showcase60.py --check
     SR_TEST_WIDTH=1366 SR_TEST_HEIGHT=768 "$python" -B tests/desktop_density65.py
     SR_TEST_WIDTH=1366 SR_TEST_HEIGHT=768 SR_DAILY_ROUNDS=20 "$python" -B tests/daily_performance65.py
