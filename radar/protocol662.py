@@ -86,27 +86,39 @@ def _enum(labels):
     return dict(type="string", enum=list(labels))
 
 
-def _list(item):
-    return dict(type="array", items=item)
+def _list(item, minimum, maximum):
+    return dict(type="array", items=item, minItems=minimum, maxItems=maximum)
 
 
 _TEXT = dict(type="string")
 _NUM = dict(type="number")
 _INT = dict(type="integer")
-_CODES = _list(_TEXT)
+# Names and exchange prefixes belong in the evidence, never in code arguments.
+# Keep this pattern portable across Responses and local grammar decoders.
+# Parsing separately checks the exact market prefix and the authorized universe.
+_CODE = dict(type="string", pattern=r"^[0-9]{6}$")
+_CODES = _list(_CODE, 1, 6)
 _TEST = dict(op=_enum(rules21._COMPARE), value=_NUM)
-_CONDITION = _list(_obj(metric=_enum(METRICS), days=_INT, period=_enum(PERIODS), **_TEST))
-_LINE = _obj(text=_TEXT, evidence=_list(_TEXT))
+_CONDITION = _list(_obj(metric=_enum(METRICS), days=_INT, period=_enum(PERIODS), **_TEST), 1, 5)
+
+
+def _report(refs=()):
+    # Keep each claim traceable, even on decoders prone to producing empty arrays.
+    citations = _list(_enum(refs) if refs else _TEXT, 1, min(len(refs), 4) if refs else 4)
+    lines = _list(_obj(text=_TEXT, evidence=citations), 1, 4)
+    return _obj(findings=lines, risks=lines)
+
+
 _ARGS = {
     "screen": _obj(
         by=_enum(SCREEN),
         ascending=dict(type="boolean"),
         sector=_TEXT,
-        filters=_list(_obj(field=_enum(SCREEN), **_TEST)),
+        filters=_list(_obj(field=_enum(SCREEN), **_TEST), 0, 5),
         take=_INT,
     ),
     "quote": _obj(codes=_CODES),
-    "candles": _obj(code=_TEXT, period=_enum(PERIODS), count=_INT),
+    "candles": _obj(code=_CODE, period=_enum(PERIODS), count=_INT),
     "technical": _obj(codes=_CODES, period=_enum(PERIODS)),
     "fundamentals": _obj(codes=_CODES),
     "flow": _obj(codes=_CODES),
@@ -117,7 +129,7 @@ _ARGS = {
     "backtest": _obj(codes=_CODES, sessions=_INT, rule=_enum([*RULES, "draft"])),
     "paper": _obj(),
     "holdings": _obj(),
-    "finish": _obj(findings=_list(_LINE), risks=_list(_LINE)),
+    "finish": _report(),
 }
 
 
@@ -125,8 +137,7 @@ def schema(options, refs=()):
     arguments = _ARGS
     if "finish" in options and refs:
         # The decoder may select only evidence produced by this task so far.
-        line = _obj(text=_TEXT, evidence=_list(_enum(refs)))
-        arguments = {**_ARGS, "finish": _obj(findings=_list(line), risks=_list(line))}
+        arguments = {**_ARGS, "finish": _report(refs)}
     choices = [
         _obj(
             tool=_enum([name]),
@@ -311,7 +322,7 @@ def system(allowed, *, structured=False):
             "可用工具为"
             + available
             + "。每步选一个，勿重复。有题中股票代码时先按原代码核对个股，不得改用其他代码替代。",
-            "quote 核对最新报价。codes 传一至六个六位代码。period 的 D/W/M 分别表示日周月。candles 的 count 为 1 至 16。",
+            "quote 核对最新报价。code 和 codes 只用六位数字，不附名称，codes 传一至六个。period 的 D/W/M 分别表示日周月。candles 的 count 为 1 至 16。",
             "缺失不等于零，标明样本和日期，不能用历史收益推断未来。",
         ]
         if "screen" in allowed:

@@ -2,6 +2,7 @@
 
 import json
 import pickle
+import re
 import tempfile
 import unittest
 from datetime import timedelta
@@ -65,6 +66,39 @@ def step(tools, name, args, index=1):
 
 
 class Protocol(unittest.TestCase):
+    def test_constrain_model_codes_before_local_stock_validation(self):
+        # A real small model repeated the name from a prior quote in the code field.
+        multi = ("quote", "technical", "fundamentals", "flow", "events", "risk", "backtest")
+        for tool in (*multi, "candles"):
+            with self.subTest(tool=tool):
+                step = protocol662.schema((tool,))["schema"]["properties"]["step"]
+                args = step["properties"]["args"]["properties"]
+                if tool == "candles":
+                    code = args["code"]
+                else:
+                    codes = args["codes"]
+                    self.assertEqual((codes["minItems"], codes["maxItems"]), (1, 6))
+                    code = codes["items"]
+                pattern = re.compile(code["pattern"])
+                for valid in ("600519", "002463", "688001"):
+                    self.assertIsNotNone(pattern.search(valid))
+                for invalid in (
+                    "600519 贵州茅台",
+                    "SH600519",
+                    " 600519",
+                    "００２４６３",
+                    "60051",
+                    "0000001",
+                ):
+                    self.assertIsNone(pattern.search(invalid))
+        for tool, params in (
+            ("quote", dict(codes=["600519 贵州茅台"])),
+            ("candles", dict(code="600519 贵州茅台", period="D", count=3)),
+            ("quote", dict(codes=["600519", "123456"])),
+        ):
+            with self.assertRaisesRegex(ValueError, protocol662.INVALID):
+                protocol662.parse(raw(tool, params), (tool,))
+
     def test_exact_schema_zero_ambient_authority(self):
         for tool, args in (
             ("quote", dict(codes=["600519"], sql="SELECT 1")),
@@ -153,8 +187,14 @@ class Protocol(unittest.TestCase):
     def test_decoder_can_only_reference_actual_evidence_in_this_request(self):
         def valid_refs(ids):
             obj = protocol662.schema(("finish",), ids)["schema"]["properties"]["step"]
-            line = obj["properties"]["args"]["properties"]["findings"]["items"]
-            return line["properties"]["evidence"]["items"].get("enum")
+            fields = obj["properties"]["args"]["properties"]
+            for section in ("findings", "risks"):
+                lines = fields[section]
+                self.assertEqual((lines["minItems"], lines["maxItems"]), (1, 4))
+                evidence = lines["items"]["properties"]["evidence"]
+                self.assertEqual(evidence["minItems"], 1)
+                self.assertEqual(evidence["maxItems"], min(4, len(ids)) if ids else 4)
+            return fields["findings"]["items"]["properties"]["evidence"]["items"].get("enum")
 
         self.assertEqual(valid_refs(("E1", "E2")), ["E1", "E2"])
         self.assertEqual(valid_refs(("E1",)), ["E1"])
