@@ -31,4 +31,11 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: cryptography==51.0.1 cffi==2.1.1 pycparser==3.12
       - name: Verify signed files, then run both Windows packages
-        run: python -I -B -X utf8 tests/windows_release46.py
+        shell: pwsh
+        run: |
+          $suite = if (Test-Path -LiteralPath tests/release -PathType Container) {
+            "tests/release/windows_release46.py"
+          } else {
+            "tests/windows_release46.py"
+          }
+          python -I -B -X utf8 $suite

@@ -19,7 +19,7 @@ for file in "${outputs[@]}"; do
         exit 1
     fi
 done
-for file in main.py ui/index.html ui/icon.svg ui/app.js README.md tests/verify_release.py; do
+for file in main.py ui/index.html ui/icon.svg ui/app.js README.md tests/release/verify_release.py; do
     [[ -s "$file" ]] || { echo "缺少 $file" >&2; exit 1; }
 done
 [[ $(uname -sm) == "Linux x86_64" ]] || { echo '请使用 x86-64 Linux 构建。' >&2; exit 1; }

@@ -75,4 +75,11 @@ jobs:
       - name: Run shared offline tests from this commit
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -B -X utf8 tests/windows_suite45.py --source
+        shell: pwsh
+        run: |
+          $suite = if (Test-Path -LiteralPath tests/release -PathType Container) {
+            "tests/release/windows_suite45.py"
+          } else {
+            "tests/windows_suite45.py"
+          }
+          python -B -X utf8 $suite --source

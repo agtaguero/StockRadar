@@ -59,7 +59,16 @@ CODE = {
     "ui/shared": ("js", "css"),
     **{f"ui/pages/{page}": ("js", "css") for page in PAGES},
 }
-TESTS = ("tests", "tests/unit", "tests/desktop", "tests/release", "tests/support", "tools")
+TESTS = (
+    "tests",
+    "tests/unit",
+    "tests/desktop",
+    "tests/integration",
+    "tests/release",
+    "tests/support",
+    "tests/upgrade",
+    "tools",
+)
 
 
 def _collect(root, folders):
