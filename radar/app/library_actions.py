@@ -4,7 +4,6 @@ from radar.app import routes as routes66
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import INDICES, STOCK
 from radar.base.timing import fresh
-from radar.base.transactions import atomic
 from radar.market.store import write_watch
 from radar.portfolio import workspace as cockpit35
 from radar.strategy import classic as strategy
@@ -34,7 +33,7 @@ def _validate(core, op, data):
         )
         if removing:
             table = "watch" if op == "watch" else "positions"
-            if not core.db.connection.execute(f"SELECT 1 FROM {table} WHERE code=?", (code,)).fetchone():
+            if not core.db.one(f"SELECT 1 FROM {table} WHERE code=?", (code,)):
                 raise ValueError("请先选择或加载股票")
         elif not manual:
             raise ValueError("请先选择或加载股票")
@@ -46,8 +45,7 @@ def _watch(core, op, data, clock):
     if data["group"] not in (*POOLS, ""):
         raise ValueError("无效分组")
     core.revision15 += 1
-    connection = core.db.connection
-    with atomic(connection):
+    with core.db.savepoint() as connection:
         write_watch(connection, data["code"], data["group"], str(data.get("note", ""))[:300])
         if data["group"] == "黑名单":
             alerts26.reset_blocked(connection, data["code"])

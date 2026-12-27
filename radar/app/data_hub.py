@@ -34,16 +34,16 @@ class Hub:
         self.auto_day = ""
         self.calendar_preview = None
         core = bridge.core
-        self.auto = center17.read(core.db.connection, "auto17", False) is True
+        self.auto = core.db.read(center17.read, "auto17", False) is True
         sources17.set_enabled(
-            core.mode == "live" and center17.read(core.db.connection, "east17", False) is True
+            core.mode == "live" and core.db.read(center17.read, "east17", False) is True
         )
 
     def _calendar_due(self, t):
         if not calendar17.wanted(t):
             return False
         try:
-            tried = datetime.fromisoformat(center17.read(self.b.core.db.connection, CALENDAR_KEY, ""))
+            tried = datetime.fromisoformat(self.b.core.db.read(center17.read, CALENDAR_KEY, ""))
         except (TypeError, ValueError):
             return True
         # A corrected clock must not postpone the next attempt indefinitely.
@@ -64,7 +64,7 @@ class Hub:
         ):
             # The worker only writes a validated file. Pages stay usable and the
             # active calendar changes later on this thread, in receive().
-            center17.write(b.core.db.connection, CALENDAR_KEY, str(t)[:19])
+            b.core.db.run(center17.write, CALENDAR_KEY, str(t)[:19])
             home = b.core.home
             self.run(AUTO_CALENDAR, lambda token, post: calendar17.update(home))
             return
@@ -78,9 +78,9 @@ class Hub:
             and self.auto_day != str(t.date())
         ):
             self.auto_day = str(t.date())
-            if center17.read(b.core.db.connection, "day17") != self.auto_day:
+            if b.core.db.read(center17.read, "day17") != self.auto_day:
                 self.request("history17", {"scope": "all", "limit": 150})
-                center17.write(b.core.db.connection, "day17", self.auto_day)
+                b.core.db.run(center17.write, "day17", self.auto_day)
 
     def run(self, name, work):
         b = self.b
@@ -120,7 +120,7 @@ class Hub:
         b = self.b
         core = b.core
         home, mode = core.home, core.mode
-        db = core.db.connection
+        store = core.db
         return dict(
             **center17.stats(core),
             sources=sources17.status(),
@@ -129,11 +129,11 @@ class Hub:
             calendar=trading.describe(timing.now().date()),
             manualCalendar=calendar17.editor(home) if mode == "live" else None,
             conflicts=[
-                dict(row) for row in db.execute("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
+                dict(row) for row in store.rows("SELECT * FROM conflicts42 ORDER BY id DESC LIMIT 30")
             ],
             adjusted=[
                 dict(row)
-                for row in db.execute("SELECT * FROM adjustments42 ORDER BY day DESC,owner LIMIT 30")
+                for row in store.rows("SELECT * FROM adjustments42 ORDER BY day DESC,owner LIMIT 30")
             ],
             jobs=list(b.jobs),
         )
@@ -165,21 +165,21 @@ class Hub:
 
     def _preview_calendar(self, op, x):
         home = self.b.core.home
-        db = self.b.core.db.connection
+        store = self.b.core.db
         result, proposal = calendar17.draft(home, x)
         key = secrets.token_urlsafe(18)
-        self.calendar_preview = (key, db, timing.preview_window(300), proposal)
+        self.calendar_preview = (key, store, timing.preview_window(300), proposal)
         return dict(result, token=key)
 
     def _confirm_calendar(self, op, x):
         b = self.b
         home = b.core.home
-        db = b.core.db.connection
+        store = b.core.db
         pending = self.calendar_preview
         if (
             not pending
             or x != {"token": pending[0]}
-            or pending[1] is not db
+            or pending[1] is not store
             or timing.preview_expired(pending[2])
         ):
             raise ValueError("日历预览已失效，请重新校验日期")
@@ -192,12 +192,12 @@ class Hub:
         return dict(message=message)
 
     def _toggle(self, op, x):
-        db = self.b.core.db.connection
+        store = self.b.core.db
         key = x.get("key")
         value = x.get("enabled")
         if key not in ("auto17", "east17") or type(value) is not bool:
             raise ValueError("开关参数有误")
-        center17.write(db, key, value)
+        store.run(center17.write, key, value)
         if key == "east17":
             sources17.set_enabled(value)
         else:
@@ -270,7 +270,7 @@ class Hub:
             if event == "error":
                 raise ValueError(arg)
             if name == "syncAdjust17":
-                message = adjust17.save_online(core.db.connection, arg)
+                message = core.db.run(adjust17.save_online, arg)
             elif name == "diagnose17":
                 self.diagnosis = arg
                 message = "行情源检查完成"
@@ -281,7 +281,7 @@ class Hub:
                     self._reload_calendar()
                     found = calendar17.next_year() > before
                 elif name == "history17":
-                    center17.write(core.db.connection, "report17", message)
+                    core.db.run(center17.write, "report17", message)
                     b.check_risk()
         except Exception as exc:
             token.set()

@@ -145,8 +145,8 @@ def _manual_day(core, clock):
 class Account:
     """一个账户的一次只读估值。手动持仓仅记下实际观察到的最高价。"""
 
-    def __init__(self, core, key):
-        self.core, self.db = core, core.db.connection
+    def __init__(self, core, key, db):
+        self.core, self.db = core, db
         self.key, self.clock = key, timing.now()
         if type(key) is not int or not 0 <= key < 2**63:
             raise ValueError("请选择有效账户")
@@ -210,7 +210,9 @@ class Account:
             price = price_rules.price_fen(q.get("price"))
             peak = peaks.get(code)
             if price and self.core.mode == "live":
-                peak = price_rules.price_fen(rights42.peak(self.db, "position:" + code, q, _amount(peak)))
+                peak = price_rules.price_fen(
+                    rights42.peak(self.db, "position:" + code, q, _amount(peak))
+                )
             if price and (price > (peak or 0) or peak != peaks.get(code)):
                 peak = max(price, peak or 0)
                 rights42.save_position_peak(self.db, code, peak)

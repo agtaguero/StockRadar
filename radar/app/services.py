@@ -104,7 +104,7 @@ class DesktopServices:
         return handle(self, op, x)
 
     def _archive(self, op, x):
-        return archive.query(self.bridge.core.db.connection, x)
+        return self.bridge.core.db.read(archive.query, x)
 
     def _start_login(self, op, x):
         if type(x.get("enabled")) is not bool:

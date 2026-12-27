@@ -138,7 +138,7 @@ class Cases(unittest.TestCase):
                 self.db,
                 patch.object(timing, "now", return_value=datetime.fromisoformat(day + " 10:00:00")),
             ):
-                account = risk19.Account(self.c, 0)
+                account = risk19.Account(self.c, 0, self.db)
                 account._manual()
                 self.assertEqual(account.positions[C]["peak"], expected)
 

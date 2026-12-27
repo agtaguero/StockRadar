@@ -240,7 +240,11 @@ def request(core, op, x):
     window = x.get("window", 60)
     if type(window) is not int or window not in _WINDOWS:
         raise ValueError("相关性窗口须选择 20、60 或 120 个交易日")
-    a = risk19.Account(core, x.get("account", 0))
+    return core.db.read(_evaluate, core, x, window)
+
+
+def _evaluate(db, core, x, window):
+    a = risk19.Account(core, x.get("account", 0), db)
     notes = []
     accounts = [dict(id=0, name="手动持仓")]
     accounts.extend(

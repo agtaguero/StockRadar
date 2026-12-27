@@ -36,10 +36,11 @@ class ServiceRoutes(unittest.TestCase):
         self.bridge.core.home = Path("library")
         self.tools = services.DesktopServices(self.bridge)
         with (
-            patch.object(data_center, "read", return_value=False),
+            patch.object(self.bridge.core.db, "read", return_value=False) as read,
             patch.object(feed_policy, "set_enabled"),
         ):
             self.center = data_hub.Hub(self.bridge, [])
+            read.assert_called_once_with(data_center.read, "auto17", False)
         self.reviews = review_service.Desk(self.bridge)
         self.workshop = strategy_workshop.Workshop(self.bridge)
 

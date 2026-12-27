@@ -170,7 +170,7 @@ class Brief(unittest.TestCase):
 
     def test_diagnostic_matches_plan_and_has_no_side_effects(self):
         c = self.c
-        account = risk19.Account(c, 0)
+        account = risk19.Account(c, 0, c.db.connection)
         before = c.db.connection.total_changes
         for code in [CODE, "002230", "600519", "688981"]:
             with self.subTest(code=code):

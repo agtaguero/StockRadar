@@ -4,7 +4,6 @@ import json
 
 from radar.base import timing
 from radar.base.symbols import STOCK
-from radar.base.transactions import atomic
 from radar.market import alert_records
 from radar.strategy import formulas as formula26
 from radar.strategy import subscriptions as watch18
@@ -31,45 +30,48 @@ def reset_blocked(db, code):
 
 
 def codes(core):
-    db = core.db.connection
-    blocked = watch18._blocked(db)
-    return [
-        r[0]
-        for r in db.execute("SELECT DISTINCT code FROM alert_rules26 WHERE enabled=1")
-        if r[0] not in blocked
-    ]
+    with core.db.reading() as db:
+        blocked = watch18._blocked(db)
+        return [
+            r[0]
+            for r in db.execute("SELECT DISTINCT code FROM alert_rules26 WHERE enabled=1")
+            if r[0] not in blocked
+        ]
 
 
 def panel(core):
-    db = core.db.connection
-    blocked = watch18._blocked(db)
-    rows = []
-    for r in db.execute("SELECT * FROM alert_rules26 ORDER BY id DESC"):
-        item = dict(r)
-        code = r["code"]
-        item.update(
-            rule=json.loads(r["rule"]),
-            blocked=code in blocked,
-            name=core.q.get(code, {}).get("name", code),
+    with core.db.reading() as db:
+        blocked = watch18._blocked(db)
+        rows = []
+        for r in db.execute("SELECT * FROM alert_rules26 ORDER BY id DESC"):
+            item = dict(r)
+            code = r["code"]
+            item.update(
+                rule=json.loads(r["rule"]),
+                blocked=code in blocked,
+                name=core.q.get(code, {}).get("name", code),
+            )
+            rows.append(item)
+        events = [
+            dict(dict(r), rule=json.loads(r["rule"]), detail=json.loads(r["detail"]))
+            for r in db.execute("SELECT * FROM alert_events26 ORDER BY id DESC LIMIT 80")
+        ]
+        return dict(
+            rows=rows,
+            events=events,
+            rules=formula26.saved(db),
+            templates=formula26.TEMPLATES,
+            limit=LIMIT,
         )
-        rows.append(item)
-    events = [
-        dict(dict(r), rule=json.loads(r["rule"]), detail=json.loads(r["detail"]))
-        for r in db.execute("SELECT * FROM alert_events26 ORDER BY id DESC LIMIT 80")
-    ]
-    return dict(
-        rows=rows, events=events, rules=formula26.saved(db), templates=formula26.TEMPLATES, limit=LIMIT
-    )
 
 
 def observe(core, wanted, baseline=None):
-    db = core.db.connection
     clock = timing.now()
-    blocked = watch18._blocked(db)
+    blocked = core.db.read(watch18._blocked)
     output = []
     if not wanted:
         return []
-    with atomic(db):
+    with core.db.savepoint() as db:
         for row in db.execute("SELECT * FROM alert_rules26 WHERE enabled=1").fetchall():
             c = row["code"]
             if c not in wanted or c in blocked or (baseline is not None and row["id"] != baseline):
@@ -121,10 +123,9 @@ def observe(core, wanted, baseline=None):
 
 
 def request(core, op, x):
-    db = core.db.connection
     if op == "alerts26":
         return panel(core)
-    with atomic(db):
+    with core.db.savepoint() as db:
         if op == "addAlert26":
             c = x.get("code")
             side = x.get("side")

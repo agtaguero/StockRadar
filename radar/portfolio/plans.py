@@ -3,7 +3,6 @@
 import json
 
 from radar.backtest import daily_account as paper16
-from radar.base.transactions import atomic as _atomic
 from radar.market import alert_records
 from radar.market import execution as execution16
 from radar.market import overview as panorama
@@ -229,9 +228,8 @@ def _save(account, plan):
 def request(core, op, x):
     if op not in OPERATIONS or not isinstance(x, dict):
         raise ValueError("未知的交易计划操作或参数无效")
-    db = core.db.connection
-    with _atomic(db):
-        a = risk19.Account(core, x.get("account", 0))
+    with core.db.savepoint() as db:
+        a = risk19.Account(core, x.get("account", 0), db)
         message, saved_id = "", None
         if op == "draft19":
             plan = _draft(a, x.get("code"), x.get("strategy", ""))
@@ -286,17 +284,17 @@ def request(core, op, x):
 
 
 def follow_codes(core):
-    a = risk19.Account(core, 0)
-    if not a.settings["enabled"]:
-        return []
-    return sorted({p["code"] for p in _plans(a) if p["status"] != "已结束"})
+    with core.db.reading() as db:
+        a = risk19.Account(core, 0, db)
+        if not a.settings["enabled"]:
+            return []
+        return sorted({p["code"] for p in _plans(a) if p["status"] != "已结束"})
 
 
 def alerts(core):
     """同一账户、估值日、规则只通知一次。仅关联已加载个股的提醒进入旧版触发记录。"""
-    db = core.db.connection
     out = []
-    with _atomic(db):
+    with core.db.savepoint() as db:
         for key, raw in db.execute(
             """SELECT r.account,r.data FROM risk19 r LEFT JOIN paper16_accounts a
             ON a.id=r.account WHERE r.account=0 OR a.mode=?""",
@@ -304,7 +302,7 @@ def alerts(core):
         ):
             if not json.loads(raw).get("enabled"):
                 continue
-            a = risk19.Account(core, key)
+            a = risk19.Account(core, key, db)
             a.evaluate(_plans(a))
             label = "模拟账户 " + a.paper["name"] if key else "手动持仓"
             for event, text, code in a.events:

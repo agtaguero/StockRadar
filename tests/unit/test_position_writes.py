@@ -47,7 +47,7 @@ class PositionWrites(unittest.TestCase):
     def observe(self):
         self.core.q[A] = dict(code=A, price=12, prev=11, time=STAMP, volume=100)
         with self.db:
-            result = risk19.Account(self.core, 0).evaluate([], detailed=False)
+            result = risk19.Account(self.core, 0, self.db).evaluate([], detailed=False)
         self.assertEqual(result["positions"][0]["peak"], 12)
 
     def insert(self, data, selected):

@@ -10,7 +10,6 @@ from pathlib import Path
 from radar.backtest import daily_account as paper16
 from radar.base import sessions as trading
 from radar.base import timing
-from radar.base.transactions import atomic
 from radar.market import execution as execution16
 from radar.portfolio import attribution as attribution20
 from radar.portfolio import risk as risk19
@@ -54,23 +53,22 @@ def setup(db):
         PRIMARY KEY (mode,account,trade))""")
 
 
-def _account(core, key):
-    if core.mode not in ("live", "demo") or type(key) is not int or not 0 <= key < 2**63:
+def _account(db, mode, key):
+    if mode not in ("live", "demo") or type(key) is not int or not 0 <= key < 2**63:
         raise ValueError("请选择有效的日志账户")
-    return paper16._account(core.db.connection, core.mode, key) if key else None
+    return paper16._account(db, mode, key) if key else None
 
 
-def _rows(core, account):
-    db = core.db.connection
+def _rows(db, mode, account):
     if account:
-        return attribution20.paper(db, core.mode, account)
-    return attribution20.manual(db, core.mode)
+        return attribution20.paper(db, mode, account)
+    return attribution20.manual(db, mode)
 
 
 def summary(core, account=0):
     """首页概览。只读当前账户，所有比率均基于已卖出交易。"""
-    with atomic(core.db.connection):
-        rows = _rows(core, _account(core, account))
+    with core.db.savepoint() as db:
+        rows = _rows(db, core.mode, _account(db, core.mode, account))
         return attribution20.analyze(rows, details=False)[0]
 
 
@@ -147,10 +145,10 @@ def _manual(entry, clock):
     )
 
 
-def _save(core, account, entry, plans, clock):
+def _save(db, mode, account, entry, plans, clock):
     if not isinstance(entry, dict) or entry.keys() - (_NOTES if account else _NOTES | _TRADE):
         raise ValueError("日志字段无效，模拟记录仅可编辑复盘标注和计划关联")
-    db, mode, key = core.db.connection, core.mode, entry.get("id")
+    key = entry.get("id")
     if account:
         owner = account["id"]
         trade = db.execute(
@@ -232,11 +230,11 @@ def request(core, op, x):
         raise ValueError("交易日志请求字段无效")
     if x.get("mode", core.mode) != core.mode:
         raise ValueError("行情模式已切换，请重新打开交易日志")
-    db, clock = core.db.connection, timing.now()
+    clock = timing.now()
     filters = _filters(x.get("filters", {}))
     key = x.get("account", 0)
-    with atomic(db):
-        account = _account(core, key)
+    with core.db.savepoint() as db:
+        account = _account(db, core.mode, key)
         plans = [
             dict(json.loads(raw), id=i)
             for i, raw in db.execute(
@@ -245,7 +243,7 @@ def request(core, op, x):
         ]
         message, saved = "", None
         if op == "saveDiary20":
-            saved = _save(core, account, x.get("entry"), plans, clock)
+            saved = _save(db, core.mode, account, x.get("entry"), plans, clock)
             message = "已保存模拟成交标注" if account else "已保存手工交易"
         elif op == "deleteDiary20":
             if account:
@@ -266,7 +264,7 @@ def request(core, op, x):
                 "SELECT id,name,day FROM paper16_accounts WHERE mode=? ORDER BY id DESC", (core.mode,)
             )
         )
-        rows = _rows(core, account)
+        rows = _rows(db, core.mode, account)
         selected = [r for r in rows if _matches(r, filters)]
         stats, groups = attribution20.analyze(selected)
         strategies = sorted({r["strategy"] or "未分类" for r in rows})
