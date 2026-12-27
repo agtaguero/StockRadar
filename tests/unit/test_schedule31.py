@@ -33,8 +33,8 @@ class Schedule31(TestCase):
         home = Path(folder.name)
         (home / "mode").write_text("live")
         self.clock = Mock(return_value=CLOSE)
-        for name in ("timing.now", "core.now", "feeds.now"):
-            self.replace("radar." + name, self.clock)
+        for name in ("radar.timing.now", "radar.core.now", "radar.feeds.now"):
+            self.replace(name, self.clock)
         self.network = self.replace("radar.feeds.urlopen", Mock(side_effect=AssertionError("offline")))
         self.replace("radar.refresh30.INTERVAL", 0)
         self.core = Core(home)

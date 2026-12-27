@@ -23,7 +23,7 @@ $env:SR_SHOTS = [IO.Path]::GetFullPath((Join-Path $PWD "..\windows-shots"))
 $env:SR_TEST_WIDTH = "1024"
 $env:SR_TEST_HEIGHT = "720"
 $env:SR_TESTS = (Resolve-Path .\tests).Path
-& $python -I -B -X utf8 -c "import os,sys,runpy,launch; launch.prepare(); sys.path.insert(0,os.environ['SR_TESTS']); runpy.run_module('capture_guide41',run_name='__main__')"
+& $python -I -B -X utf8 -c "import os,sys,runpy,launch; launch.prepare(); sys.path.append(os.path.dirname(os.environ['SR_TESTS'])); runpy.run_module('tests.desktop.capture_guide41',run_name='__main__')"
 ```
 
 将插图交回 Linux 构建机。检查慢速渲染页面，逐章核对图文和索引。验证器还会检查页数、字体、重复截图、书签与内部链接。
