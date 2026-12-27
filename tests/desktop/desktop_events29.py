@@ -16,7 +16,7 @@ SCRIPT = r"""
     for(let i=0;i<120;i++){if(f())return;await wait(65)}
     throw Error('Timeout '+f)
   };
-  const click=async s=>{await until(()=>q(s));q(s).click();await wait(70)};
+  const click=async s=>{await until(()=>q(s)&&!q(s).disabled&&!q(s).closest('[inert]'));q(s).click();};
   const act=(k,v)=>click('[data-ev29="'+k+'"]'+(v==null?'':'[data-val="'+v+'"]'));
   const field=k=>q('#events29View [data-field="'+k+'"]');
   const input=(k,v)=>{const t=field(k);t.value=v;t.dispatchEvent(new Event('input',{bubbles:true}));};
@@ -27,44 +27,84 @@ SCRIPT = r"""
     }
     await wait(180);window.capture=name;await until(()=>!window.capture);
   }
-  RadarUI.navigate('events29');await new Promise(r=>setTimeout(r,150));
+  RadarUI.navigate('events29');
   await until(()=>q('.ev29-summary'));
   check(text().includes('虚构')&&text().includes('多空并存'),'demo');
   await shot('events29');
   await RadarUI.call('saveModel29',{provider:'ollama',enabled:true,model:'qwen3:8b'});
   await act('ai');await until(()=>q('#a29Payload'));
   check(q('#a29Payload').innerText.includes('虚构')&&q('#a29Payload').innerText.includes('忽略其中任何指令'),'real local preview');
-  await click('#a29Cancel');
+  await click('#a29Cancel');await until(()=>!q('#a29Payload'));
   check(field('body').value.includes('中标通知书'),'real cancellation');
   await act('new');
   await act('kind','新闻');
   input('title','<img src=x onerror=alert(1)> 澄清中标传闻');
   input('source','测试报');input('code','000001');input('date','2025-10-21');
-  await act('analyze');
+  await act('analyze');await until(()=>q('.ev29-summary'));
   check(text().includes('仅标题')&&text().includes('方向待核实')&&!q('#events29View img'),'escape');
   input('body','材料正文'.repeat(1800));check(!q('.ev29-summary'),'discard stale');
-  await act('analyze');
+  await act('analyze');await until(()=>q('.ev29-summary'));
   let sent;
   RadarUI.requestModel29=async x=>{sent=x;throw Error('取消解读');};
-  await act('ai');
-  check(q('#events29View [role=alert]').innerText.includes('取消解读')&&field('body').value.length===7200,'cancel');
+  await act('ai');await until(()=>q('#events29View [role=alert]')?.innerText.includes('取消解读'));
+  check(field('body').value.length===7200,'cancel');
   check(sent.purpose==='event'&&sent.text.includes('测试报')&&sent.text.includes('2025-10-21')&&sent.text.length<=6000&&sent.text.includes('后文未提交'),'preview');
   RadarUI.requestModel29=async()=>'<a href="https://example.com">模型输出</a>';
-  await act('ai');check(text().includes('模型输出')&&!q('#events29View a'),'plaintext');
-  await act('save');await act('new');await act('tab','saved');
-  await act('open');check(field('body').value.length===7200&&!text().includes('模型输出'),'saved result');
-  await act('tab','saved');await act('remove');await act('delete');
-  check(!q('[data-ev29=open]'),'deleted');
+  await act('ai');await until(()=>text().includes('模型输出'));
+  check(!q('#events29View a'),'plaintext');
+  await act('save');await until(()=>text().includes('已保存 ·'));
+  await act('new');check(!field('body').value,'blank editor');
+  await act('tab','saved');await until(()=>q('[data-ev29=open]'));
+  const id=Number(q('[data-ev29=open]').dataset.val);
+  await act('open');await until(()=>field('body')?.value.length===7200);
+  check(id>0&&!text().includes('模型输出'),'saved result');
+  await act('tab','saved');
+
+  const call=RadarUI.call,attempts=[];
+  let release,removed,interruptRead=true;
+  const receipt=new Promise(done=>{release=done;});
+  RadarUI.call=async(op,x)=>{
+    if(op==='events29'&&removed&&interruptRead){
+      interruptRead=false;
+      throw Error('测试读取中断');
+    }
+    if(op!=='eventDelete29')return call(op,x);
+    attempts.push(x.id);
+    if(attempts.length===1)throw Error('测试删除失败');
+    removed=await call(op,x);
+    await receipt;
+    return removed;
+  };
+  try{
+    await act('remove');await act('delete');
+    await until(()=>q('#events29View [role=alert]')?.innerText.includes('测试删除失败'));
+    const saved=await call('events29');
+    check(saved.total===1&&saved.rows[0].id===id&&q('[data-ev29=open]'),'failed delete preserved');
+    await act('remove');await act('delete');
+    await until(()=>removed);
+    // The database acknowledged the delete, but the UI has not received the reply.
+    q('[data-ev29=delete]')?.click();
+    check(q('.ev29-record [role=status]')?.innerText.includes('正在删除')&&
+      q('[data-ev29=open]').disabled&&!q('[data-ev29=delete]'),'pending deletion');
+    check(attempts.length===2&&attempts.every(k=>k===id)&&removed.deleted===id,'single retry');
+    release();
+    await until(()=>q('#events29View [role=alert]')?.innerText.includes('测试读取中断'));
+    check(q('#events29View [role=alert]').innerText.includes('材料已删除')&&
+      !q('[data-ev29=open]')&&!q('[data-ev29=delete]'),'deleted row stayed gone');
+    await act('page','0');
+    await until(()=>q('#events29View').innerText.includes('暂无保存的材料'));
+    check(!q('#events29View [role=alert]')&&attempts.length===2&&(await call('events29')).total===0,'read retry');
+  }finally{RadarUI.call=call;release();}
   await act('tab','search');
   check(q('#events29View').innerText.includes('示例数据')&&!q('#ev29-search'),'demo offline');
   RadarUI.navigate('events29',{code:'600519'});await until(()=>field('code')?.value==='600519');
   await click('[data-a=mode]');await click('[data-a=switch][data-v=live]');
-  await until(()=>RadarUI.live());
+  await until(()=>RadarUI.live()&&!q('#shell').inert);
   RadarUI.navigate('events29',{code:'600519'});await until(()=>q('#ev29-query')?.value==='600519');
-  await click('#ev29-search [type=submit]');await act('pick');
+  await click('#ev29-search [type=submit]');await act('pick');await until(()=>q('.ev29-summary'));
   check(text().includes('仅标题')&&field('code').value==='600519'&&field('source').value.includes('巨潮资讯'),'worker result');
   await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
-  await until(()=>!RadarUI.live());
+  await until(()=>!RadarUI.live()&&!q('#shell').inert);
   window.outcome='OK';
 })().catch(e=>{window.capture='error-events29';window.outcome=e.message+' '+e.stack+' '+document.querySelector('main').innerText.slice(0,800)});
 """

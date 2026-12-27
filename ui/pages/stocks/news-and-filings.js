@@ -14,7 +14,8 @@
   let state;
   const resetPage=()=>{
     state={tab:'edit',material:blank(),result:null,saved:null,analysis:'',pending:null,revision:0,initialized:false,
-      history:null,remove:null,error:'',query:'',search:null,busy:false,stopping:false,searchError:'',loading:false,confirm:null};
+      history:null,historyRequest:0,remove:null,deleting:null,error:'',query:'',search:null,
+      busy:false,stopping:false,searchError:'',loading:false,confirm:null};
   };
   resetPage();
   const tabs={edit:'录入材料',search:'查公告',saved:'已保存'};
@@ -50,17 +51,22 @@
         <div class="ev29-rows">${data.rows.map((r,i)=>button('pick',`<b>${esc(r.title)}</b><small>${esc(r.date)} · ${esc(r.source)}</small>`,'ev29-row',i,s.busy)).join('')||'<p>没有匹配公告，可直接粘贴材料。</p>'}</div>`:''}
     </div>`;
   }
+  function removal(s,id){
+    if(s.deleting===id)return '<small role="status">正在删除…</small>';
+    if(s.remove!==id)return button('remove','删除','link',id,!!s.deleting);
+    return `<div class="ev29-flex">${button('delete','确认删除','link gold',id)}${button('forget','取消','link')}</div>`;
+  }
   function history(s){
     const h=s.history;
-    if(!h)return '<div class="ev29-body">正在读取本地记录…</div>';
+    if(!h)return s.error?button('page','重新读取已保存的材料','btn',0):'<div class="ev29-body">正在读取本地记录…</div>';
     if(!h.total)return `<div class="ev29-placeholder">${icon('archive')}<b>暂无保存的材料</b><p>完成本地分析后，用「保存」留存原文和分析结果。</p></div>`;
     return `<div class="ev29-body">
       <div class="ev29-line"><small>共 ${h.total} 条 · 按保存时间排序</small>
-      ${h.pages>1?`<div class="ev29-flex">${button('page','上一页','link',h.page-1,!h.page)}
-        <small>${h.page+1} / ${h.pages}</small>${button('page','下一页','link',h.page+1,h.page+1>=h.pages)}</div>`:''}</div>
+      ${h.pages>1?`<div class="ev29-flex">${button('page','上一页','link',h.page-1,!h.page||!!s.deleting)}
+        <small>${h.page+1} / ${h.pages}</small>${button('page','下一页','link',h.page+1,h.page+1>=h.pages||!!s.deleting)}</div>`:''}</div>
       <div class="ev29-rows">${h.rows.map(r=>`<div class="ev29-record">
-        ${button('open',`<b>${esc(r.title)}</b><small>${esc(r.code||'未填代码')} · ${esc(r.saved)}</small>`,'ev29-row',r.id)}
-        ${s.remove===r.id?`<div class="ev29-flex">${button('delete','确认删除','link gold',r.id)}${button('forget','取消','link')}</div>`:button('remove','删除','link',r.id)}
+        ${button('open',`<b>${esc(r.title)}</b><small>${esc(r.code||'未填代码')} · ${esc(r.saved)}</small>`,'ev29-row',r.id,s.deleting===r.id)}
+        ${removal(s,r.id)}
       </div>`).join('')}</div>
       <small>本地记录随行情库分开保存。删除不会影响已生成的备份。</small></div>`;
   }
@@ -118,8 +124,29 @@
     Object.assign(s,{material:m,result:null,analysis:'',saved:null,error:'',loading:false,confirm:null,revision:s.revision+1});
   }
   async function loadHistory(s,page=0){
-    const h=await ui().call('events29',{page});
-    if(s===state){s.history=h;draw();}
+    const request=++s.historyRequest;
+    const current=()=>s===state&&s.historyRequest===request;
+    try{
+      const h=await ui().call('events29',{page});
+      if(current())s.history=h;
+    }catch(error){
+      if(current())throw error;
+    }
+  }
+  async function deleteRecord(s,id){
+    if(s.deleting||s.remove!==id)return;
+    // Consume the confirmation before the round trip and retire older list requests.
+    const page=s.history.page;
+    s.remove=null;s.deleting=id;s.historyRequest++;
+    draw();
+    try{
+      await ui().call('eventDelete29',{id});
+      if(s!==state)return;
+      if(s.saved?.id===id)setMaterial(s,blank());
+      s.history=null;
+      try{await loadHistory(s,page);}
+      catch(error){s.error='材料已删除，未能刷新列表 · '+error.message;}
+    }finally{s.deleting=null;}
   }
   async function analyze(s){
     const version=++s.revision;
@@ -133,8 +160,9 @@
   }
   async function replace(s,key,v){
     if(key==='open'){
+      const request=s.historyRequest;
       const record=await ui().call('eventOpen29',{id:+v});
-      if(s!==state)return;
+      if(s!==state||s.tab!=='saved'||request!==s.historyRequest)return;
       setMaterial(s,{...record.result.material});
       s.result=record.result;s.saved=record;
     }else{
@@ -212,7 +240,7 @@
         case 'settings':return ui().navigate('model29');
         case 'tab':
           s.tab=v;
-          if(v==='saved')await loadHistory(s);
+          if(v==='saved'&&!s.deleting)await loadHistory(s);
           if(v==='search'&&s.material.code&&!s.query)s.query=s.material.code;
           break;
         case 'kind':if(s.material.kind!==v)setMaterial(s,{...s.material,kind:v});break;
@@ -229,14 +257,9 @@
           if(s.history)await loadHistory(s);
           ui().toast('已保存原材料和本地分析');break;
         }
-        case 'page':return await loadHistory(s,+v);
+        case 'page':await loadHistory(s,+v);break;
         case 'remove':s.remove=+v;break;
-        case 'delete':
-          if(s.remove!==+v)return;
-          await ui().call('eventDelete29',{id:+v});
-          if(s!==state)return;
-          if(s.saved?.id===+v)setMaterial(s,blank());
-          s.remove=null;return await loadHistory(s,s.history.page);
+        case 'delete':await deleteRecord(s,+v);break;
         case 'stop':s.stopping=true;draw();await ui().call('eventStop29');break;
         case 'ai':
           if(!r||s.pending)return;
