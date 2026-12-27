@@ -12,6 +12,13 @@
     const p=s.plan;
     if(!p)return `<div class="plan662-box" role="status">${s.error?esc(s.error)+action('reload','重新读取'):'正在读取本机登记…'}</div>`;
     const list=p.accounts||[],current=active(p),u=p.usage;
+    const system=s.planProxy??!!p.systemProxy;
+    const network=`<details id="m29-network" class="plan662-switch" ${s.networkOpen?'open':''}>
+      <summary>连接选项 · <span id="m29-network-name">${system?'系统代理':'默认直连'}</span></summary>
+      <label class="m29-check"><input type="checkbox" id="m29-network-proxy" ${system?'checked':''}>本次登录使用系统 HTTPS 代理</label>
+      <small>仅选择可信网络。支持无需密码的 HTTP CONNECT 代理，保留证书验证。切换线路需重新登录。</small>
+      <div class="m29-actions">${action('check','检查登录网络','link')}<small>只读取 OpenAI 公开身份公钥，不登录，不消耗模型额度。</small></div>
+    </details>`;
     const selected=s.account??current?.id??list[0]?.id??'';
     const choose=list.length?`<label>本机登记<select id="m29-account" ${p.busy?'disabled':''}>
       ${list.map(a=>`<option value="${esc(a.id)}" ${selected===a.id?'selected':''}>${esc(a.label)}${current?.id===a.id?' · 当前':''}</option>`).join('')}
@@ -23,19 +30,20 @@
     const activity=u?`<small>本次会话已收到 ${format(u.reports)} 份用量回报${u.reports?' · 共 '+format(u.inputTokens+u.outputTokens)+' token':''}。${u.calls>u.reports?'未报告部分不计入。':''}实际额度以 ChatGPT 为准。</small>`:'';
     let body='';
     if(p.busy){
-      const text=({planLogin662:'请在浏览器完成授权，随后返回观潮。',planLogout662:'正在撤销本次登录…',planModels662:'正在核对当前账号可用的模型…'})[p.busy];
+      const text=({planCheck662:'正在检查 OpenAI 登录网络…',planLogin662:'请在浏览器完成授权，随后返回观潮。',planLogout662:'正在撤销本次登录…',planModels662:'正在核对当前账号可用的模型…'})[p.busy];
       body=`<div class="m29-actions" role="status">${text}${p.busy==='planLogout662'?'':action('cancel','取消')}</div>`;
     }else if(!current){
-      body=tip+choose+`<div class="m29-actions">${login()}<small>无需填写 API 密钥</small></div>`;
+      body=tip+choose+network+`<div class="m29-actions">${login()}<small>无需填写 API 密钥</small></div>`;
     }else{
       const controls=p.allowed?action('refresh',p.blocked?'已核对，重新检查':'刷新目录','link'):action('consent','授权使用套餐','primary');
       const change=`<details class="plan662-switch" ${s.switching?'open':''}><summary>切换或重新登录</summary>
-        ${tip}${choose}<small>切换成功会停用本应用内所有使用旧订阅的授权。请单独重新启用。</small>${login()}</details>`;
-      body=`${activity}<div class="m29-actions">${controls}${action('logout','断开连接','link')}</div>${change}`;
+        ${tip}${choose}${network}<small>切换成功会停用本应用内所有使用旧订阅的授权。请单独重新启用。</small>${login()}</details>`;
+      body=`${activity}${p.systemProxy?'<small>本次连接使用系统 HTTPS 代理。</small>':''}<div class="m29-actions">${controls}${action('logout','断开连接','link')}</div>${change}`;
     }
     const diagnostic=p.diagnostic?`<small>${esc(p.diagnostic)}</small>`:'';
     const problem=p.problem?`<div class="gold" role="alert">${esc(p.problem)}</div>`:'';
-    const notice=!p.busy&&p.note?`<small role="status">${esc(p.note)}</small>`:'';
+    const notice=s.networkError?`<small class="gold" role="alert" id="m29-network-note">${esc(s.networkError)}</small>`:
+      !p.busy&&p.note?`<small role="status" id="m29-network-note">${esc(p.note)}</small>`:'';
     const picker=p.models?.length?`<label>可用模型<select id="m29-model" ${s.busy||s.saving||p.busy?'disabled':''}>
       ${p.models.map(m=>`<option value="${esc(m.id)}" ${s.form.model===m.id?'selected':''}>${esc(m.label)}${m.label!==m.id?' · '+esc(m.id):''}</option>`).join('')}
       </select></label>`:'';
@@ -45,6 +53,7 @@
     if(!s.form||s.form.provider!=='chatgpt')return;
     if(s.plan&&s.plan.session!==p.session){
       s.form.enabled=false;s.dirty=true;s.preview=null;s.switching=false;s.account=undefined;
+      s.networkOpen=false;s.planProxy=undefined;
       if(s.data.provider==='chatgpt'){s.data.enabled=false;s.data.ready=false;s.data.reason='请重新启用模型';}
     }
     s.plan=p;
@@ -76,6 +85,7 @@
     d.querySelector('.primary').onclick=()=>d.close();
   }
   async function handle(s,k){
+    s.networkError='';
     if(k==='logout'){
       const yes=await new Promise(resolve=>{
         const d=dialog('断开 ChatGPT 连接','使用此账号的研究、历史实验和模拟操盘将停止请求。已保存的数据和本机账号登记会保留。',
@@ -88,8 +98,19 @@
     }
     const select=document.getElementById('m29-account');
     const id=k==='consent'?s.plan.active:select?.value||'';
-    const state=await call({action:k==='consent'?'login':k==='reload'?'state':k,confirm:true,session:s.plan?.session,id,consent:k==='consent'});
-    sync(s,state);
+    const systemProxy=k==='consent'?!!s.plan.systemProxy:!!document.getElementById('m29-network-proxy')?.checked;
+    if(k==='check'||k==='login'){
+      s.planProxy=systemProxy;
+      s.networkOpen=!!document.getElementById('m29-network')?.open;
+      s.switching=!!s.plan.active;
+    }
+    try{
+      const state=await call({action:k==='consent'?'login':k==='reload'?'state':k,confirm:true,session:s.plan?.session,id,consent:k==='consent',systemProxy});
+      sync(s,state);
+    }catch(error){
+      if(k!=='check'&&k!=='login'&&k!=='consent')throw error;
+      s.networkError=error.message;
+    }
   }
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-plan-usage]')){

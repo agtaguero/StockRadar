@@ -80,6 +80,7 @@ TITLES = {
     "research52": ("策略研究", "factor53"),
     agent662.JOB: ("助手 · 自主研究", ""),
     "planLogin662": ("ChatGPT 登录", "model29"),
+    "planCheck662": ("检查 ChatGPT 登录网络", "model29"),
     "planModels662": ("刷新订阅模型", "model29"),
     "planLogout662": ("断开订阅会话", "model29"),
     "rank15": ("多策略评分", "multi"),

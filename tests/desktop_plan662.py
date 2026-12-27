@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from desktop_kit import offline_libraries, run
 from planfixture662 import CATALOG, Issuer, Routes, callback, http, stream, tokens
 
-from radar import access662, responses662
+from radar import access662, responses662, route662
 
 SCRIPT = r"""
 check(RadarUI.live(),'live library');
@@ -26,6 +26,21 @@ const secure=()=>{
 await until(()=>q('[data-m29=plan-login]'));
 secure();
 await shot('signin');
+check(!q('#m29-network').open&&!q('#m29-network-proxy').checked,'proxy enabled without choice');
+await click('#m29-network summary');
+await click('#m29-network-proxy');
+check(q('#m29-network-name').innerText==='系统代理','wrong route label');
+await m('plan-check');
+await until(()=>q('#m29-network-note')?.innerText.includes('未配置'),'missing proxy');
+check(q('#m29-network-proxy').checked&&!q('#m29-model'),'proxy failure fell back');
+await click('#m29-network-proxy');
+check(!q('#m29-network-note'),'old network failure');
+await m('plan-check');
+await until(()=>q('.plan662-box').innerText.includes('直连可读取'),'public network check');
+check(!q('#m29-model')&&q('#m29-network').open,'public check granted capability');
+secure();
+await shot('network');
+await click('#m29-network summary');
 await m('plan-login');
 await until(()=>q('.plan662-dialog[open]'),'welcome');
 await shot('welcome');
@@ -95,6 +110,7 @@ if __name__ == "__main__":
     issuer = Issuer()
     routes = Routes()
     seen, callbacks = [], []
+    routes.replies.append(http(issuer.keys))
 
     def browser(url):
         if url == responses662.USAGE:
@@ -116,6 +132,7 @@ if __name__ == "__main__":
     with (
         ThreadPoolExecutor() as pool,
         routes.stub(),
+        patch.object(route662, "getproxies", return_value={}),
         patch.object(access662, "_open", side_effect=browser),
         patch("radar.feeds.urlopen", side_effect=AssertionError("network")),
         patch("radar.transport29.chat", side_effect=AssertionError("API call")) as api,
@@ -123,5 +140,6 @@ if __name__ == "__main__":
         run("plan662", SCRIPT, prepare)
         assert len(callbacks) == 1 and callbacks[0].result()
         assert seen == ["usage"]
-        assert len(routes.sent) == 5 and not routes.replies
+        assert len(routes.sent) == 6 and not routes.replies
+        assert routes.packet(0)[1][0] == "GET /.well-known/jwks.json HTTP/1.1"
         api.assert_not_called()

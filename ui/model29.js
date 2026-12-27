@@ -107,7 +107,7 @@
       <div class="m29-columns">${editor(s)}
        <div class="m29-side"><div id="m29-check">${checkPanel(s)}</div>
         <section class="panel m29-policy"><h2>${icon('tools')} 隐私与使用</h2>
-         ${s.form.provider==='chatgpt'?`<p>使用系统浏览器授权，观潮直接连接 OpenAI。无需打开 Codex 桌面版。能否使用取决于你的账号、工作区和地区。</p>
+         ${s.form.provider==='chatgpt'?`<p>在系统浏览器授权，观潮连接 OpenAI 官方服务。无需打开 Codex 桌面版。能否使用取决于你的账号、工作区和地区。</p>
          <p>${s.fromCloud?'设置仅用于虚拟账户。返回操盘页后，仍要单独核对五日授权。':s.fromLab?'登录后可直接返回历史实验，单独配置各席位。无需在此启用投研。':'AI 投研、历史实验与模拟操盘分别授权。'}同一时间只发送一个请求，每分钟合计最多 6 次。</p>
          <p>退出、锁定或切换行情库后需重新登录。断开或切换账号会停用此订阅的所有用途。</p>`:`<p>${s.fromCloud?'仅用于云端 AI 操盘。填入密钥，勾选启用并保存。返回操盘页后，可先用示例验证格式，再核对五日授权。':'用于 AI 投研、自然语言选股等手工请求。可使用本机 Ollama。每次请求或多步研究任务由你预览后确认。'}</p>
          <p>${s.fromCloud?'此处修改或关闭模型会暂停运行中的实验。不会更改投研模型。':'投研与云端操盘分开设置。这里的修改不会暂停操盘实验。'}两者共用请求限制，同一时间只能发送一次，每分钟合计最多 6 次。</p>
@@ -159,6 +159,12 @@
     const el=e.target,s=state;
     if(!el.closest('#m29-root')||!s.form)return;
     if(el===$('account')){s.account=el.value;return;}
+    if(el===$('network-proxy')){
+      s.planProxy=el.checked;s.networkOpen=true;s.switching=!!s.plan?.active;
+      s.networkError='';$('network-note')?.remove();
+      $('network-name').textContent=el.checked?'系统代理':'默认直连';
+      return;
+    }
     if(el===$('model')){
       s.form.model=el.value;
       for(const b of document.querySelectorAll('#m29-root [data-suggest29]'))b.setAttribute('aria-pressed',b.dataset.suggest29===el.value.trim());
@@ -201,6 +207,7 @@
       if(k==='provider'){
         const p=s.data.providers.find(item=>item.id===btn.dataset.id);
         s.form=preset(p);
+        s.planProxy=undefined;s.networkOpen=s.switching=false;s.networkError='';
         s.preview=null;s.dirty=true;
         if(p.id==='chatgpt'){s.saving=true;s.plan=null;draw();Plan662.sync(s,await Plan662.read());}
       }else if(k==='save'||k==='clear'){

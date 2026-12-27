@@ -1,4 +1,4 @@
-"""One bounded request. No redirects, proxies or automatic retries."""
+"""One bounded request. Direct by default, no redirects or automatic retries."""
 
 import json
 import math
@@ -147,14 +147,18 @@ def _read(conn):
         raise _Failure("模型响应格式错误，请核对 API 地址与协议") from None
 
 
-def _send(url, secret, body, stop, result, finished, reader, timeout, form, stream):
+def _send(url, secret, body, stop, result, finished, reader, timeout, form, stream, route):
     # DNS lookup can block beyond socket timeouts. After a late connection, never send.
     conn = None
     try:
         if url.scheme == "https":
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.load_default_certs()
-            conn = HTTPSConnection(url.hostname, url.port, timeout=8, context=context)
+            conn = (
+                route.https(url, context)
+                if route is not None
+                else HTTPSConnection(url.hostname, url.port, timeout=8, context=context)
+            )
         else:
             conn = HTTPConnection(url.hostname, url.port, timeout=4)
         conn.set_debuglevel(0)
@@ -198,7 +202,7 @@ def chat(address, secret, payload, cancel):
     return request(urlsplit(address), secret, body, cancel, reader=_read)
 
 
-def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stream=False):
+def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stream=False, route=None):
     """Internal adapter. The caller validates the destination and sanitizes all remote errors."""
     timeout = _TIMEOUT if timeout is None else timeout
     result, finished = {}, threading.Event()
@@ -222,7 +226,7 @@ def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stre
         raise InterruptedError("已取消模型请求")
     worker = threading.Thread(
         target=_send,
-        args=(url, secret, body, blocked, result, finished, reader, timeout, form, stream),
+        args=(url, secret, body, blocked, result, finished, reader, timeout, form, stream, route),
         daemon=True,
     )
     worker.start()

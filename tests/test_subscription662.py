@@ -33,7 +33,16 @@ from planfixture662 import (
     tokens,
 )
 
-from radar import access662, experiment55, model29, pilot50, signin662, subscription662, transport29
+from radar import (
+    access662,
+    experiment55,
+    model29,
+    pilot50,
+    route662,
+    signin662,
+    subscription662,
+    transport29,
+)
 from radar import responses662 as wire
 
 
@@ -124,6 +133,157 @@ class Login(DeskCase):
             self.finish(access662.LOGIN)
             self.assertNotIn(b"fixture-grant", response.result())
         return params
+
+    def test_network_check_is_opt_in_public_and_has_no_login_side_effects(self):
+        with (
+            patch.object(route662, "getproxies", side_effect=AssertionError),
+            patch.object(access662, "_open") as browser,
+        ):
+            with self.assertRaises(ValueError):
+                self.action("check")
+            self.routes.replies.append(http(self.issuer.keys))
+            self.action("check", confirm=True)
+            self.assertEqual(self.action("state")["busy"], access662.CHECK)
+            self.finish(access662.CHECK)
+            state = self.action("state")
+            self.assertIn("直连可读取", state["note"])
+            self.assertEqual(state["accounts"], [])
+            self.assertFalse((self.home / signin662.FILE).exists())
+            self.assertIsNone(self.desk.access.plan)
+            self.assertEqual(len(self.routes.sent), 1)
+            host, headers, body = self.routes.packet(0)
+            self.assertEqual(host, "auth.openai.com")
+            self.assertEqual(headers[0], "GET /.well-known/jwks.json HTTP/1.1")
+            self.assertFalse(any(k.lower().startswith("authorization:") for k in headers))
+            self.assertIsNone(body)
+            browser.assert_not_called()
+
+    def test_network_check_cancel_and_bad_public_replies_do_not_change_a_plan(self):
+        plan = self.connect()
+        self.action("check", confirm=True)
+        self.action("cancel")
+        self.finish(access662.CHECK)
+        self.assertIn("取消", self.action("state")["note"])
+        self.assertFalse(self.routes.sent)
+        for response in (
+            http({"keys": [{"kid": "x", "kty": "RSA", "n": None}]}),
+            http({"error": {"message": ACCESS}}, 403),
+            http(b"private diagnostic", 302),
+        ):
+            self.routes.replies.append(response)
+            self.action("check", confirm=True)
+            self.finish(access662.CHECK)
+            note = self.action("state")["note"]
+            self.assertIn("公钥", note)
+            self.assertNotIn(ACCESS, note)
+            self.assertNotIn("private", note)
+        self.assertEqual(len(self.routes.sent), 3)
+        self.assertIs(plan, self.desk.access.plan)
+        self.assertEqual(plan.status()["usage"]["calls"], 0)
+
+    def test_proxy_uses_only_local_config_and_rejects_unsupported_settings(self):
+        with patch.object(access662, "_open") as browser:
+            for x in ("http://private.invalid", 1, {}, None):
+                with self.assertRaises(ValueError):
+                    self.action("login", confirm=True, systemProxy=x)
+            for settings in (
+                {},
+                {"http": "http://private.invalid"},
+                {"https": "https://private.invalid:443"},
+                {"https": "socks5://private.invalid:8711"},
+                {"https": "http://alice:private@local.invalid:88"},
+                {"https": "host.invalid:0"},
+                {"https": "http://private.invalid:65536"},
+                {"https": "http://private.invalid/path"},
+                {"https": "host.invalid:123?private"},
+                {"https": "http://private.invalid\n:42"},
+                {"https": "private.invalid", "no": ".openai.com"},
+                {"https": "private.invalid", "no": "api.openai.com:443"},
+            ):
+                with (
+                    patch.object(route662, "getproxies", return_value=settings),
+                    self.assertRaises(ValueError) as invalid,
+                ):
+                    self.action("login", confirm=True, systemProxy=True)
+                self.assertNotIn("private", str(invalid.exception))
+            browser.assert_not_called()
+        self.assertFalse(self.routes.sent)
+        self.assertFalse(self.work)
+
+    def test_proxy_failure_does_not_send_authentication_or_retry_direct(self):
+        leaked = "confidential-fixture.invalid"
+        with (
+            patch.object(route662, "getproxies", return_value={"https": leaked + ":8080"}),
+            patch.object(route662, "proxy_bypass", return_value=False),
+            patch.object(route662.HTTPSConnection, "connect", side_effect=OSError(leaked)) as connect,
+        ):
+            self.action("check", systemProxy=True, confirm=True)
+            self.finish(access662.CHECK)
+            connect.assert_called_once()
+            state = self.action("state")
+            self.assertIn("系统代理未能", state["note"])
+            self.assertNotIn(leaked, str(state) + str(self.b.send.mock_calls))
+            self.assertFalse(self.routes.sent)
+            self.assertIsNone(self.desk.access.plan)
+
+    def test_proxy_selects_only_the_two_official_https_hosts(self):
+        import ssl
+
+        with patch.object(
+            route662, "getproxies", return_value={"https": "http://example.invalid:8182/"}
+        ) as read:
+            self.assertIsNone(route662.select())
+            read.assert_not_called()
+            route = route662.select(True)
+            self.assertNotIn("example", repr(route))
+            with self.assertRaises(TypeError):
+                pickle.dumps(route)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        for address in (
+            "http://auth.openai.com",
+            "https://other.invalid/v1",
+            "https://api.openai.com:8443",
+        ):
+            with self.assertRaises(transport29._Failure):
+                route.https(urlsplit(address), context)
+        with patch.object(route662, "proxy_bypass", return_value=False):
+            for host in ("auth.openai.com", "api.openai.com"):
+                conn = route.https(urlsplit("https://" + host), context)
+                self.assertEqual((conn.host, conn.port), ("example.invalid", 8182))
+                self.assertEqual((conn._tunnel_host, conn._tunnel_port), (host, 443))
+                self.assertEqual(conn._tunnel_headers, {"Host": host + ":443"})
+                self.assertIs(conn._context, context)
+                self.assertTrue(context.check_hostname)
+                self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+                conn.close()
+
+    def test_explicit_proxy_is_bound_to_session_across_rotation_and_logout(self):
+        settings = {"https": "office.invalid:8452"}
+        with (
+            patch.object(route662, "getproxies", return_value=settings),
+            patch.object(route662, "proxy_bypass", return_value=False),
+        ):
+            self.exchange(settings={"systemProxy": True})
+            plan = self.desk.access.plan
+            self.assertTrue(plan.status()["systemProxy"])
+            settings["https"] = "different.invalid"
+            plan._grant = replace(plan._grant, renew=0)
+            self.routes.replies.extend(
+                [http(tokens(refresh_token="rotated-example")), http(stream()), http(b"")]
+            )
+            plan.generate(MODEL, [dict(content="示例"), dict(content="连接检查")], self.cancel)
+            self.action("logout", session=plan.id, confirm=True)
+            self.finish(access662.LOGOUT)
+            self.assertIsNone(self.desk.access.plan)
+            self.assertEqual(len(self.routes.sent), 6)
+            for i, target in enumerate(("auth", "auth", "api", "auth", "api", "auth")):
+                host, headers, _ = self.routes.packet(i)
+                self.assertEqual(host, "office.invalid")
+                self.assertIn(f"Host: {target}.openai.com", headers)
+            self.assertEqual(self.routes.packet(-1)[2]["token"], "rotated-example")
+        text = str(self.b.send.mock_calls) + (self.home / signin662.FILE).read_text()
+        for value in ("office.invalid", "different.invalid", "rotated-example", ACCESS, REFRESH):
+            self.assertNotIn(value, text)
 
     def test_login_full_flow_retains_only_installation_and_account_binding(self):
         self.assertEqual(self.action("state")["accounts"], [])

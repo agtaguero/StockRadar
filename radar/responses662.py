@@ -164,7 +164,7 @@ def _read(conn, action):
         return result
 
 
-def request(action, cancel, *, token="", payload=None):
+def request(action, cancel, *, token="", payload=None, route=None):
     form = action in ("exchange", "revoke")
     stream = action == "response"
     if (
@@ -187,6 +187,7 @@ def request(action, cancel, *, token="", payload=None):
         timeout=None if stream else (8 if action == "revoke" else 20),
         form=form,
         stream=stream,
+        route=route,
     )
 
 

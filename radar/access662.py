@@ -2,13 +2,14 @@
 
 import threading
 
-from . import responses662, signin662, subscription662
+from . import responses662, route662, signin662, subscription662
 
 OP = "account662"
 LOGIN = "planLogin662"
 MODELS = "planModels662"
 LOGOUT = "planLogout662"
-JOBS = {LOGIN, MODELS, LOGOUT}
+CHECK = "planCheck662"
+JOBS = {LOGIN, MODELS, LOGOUT, CHECK}
 
 
 def _open(url):
@@ -21,14 +22,18 @@ def _open(url):
         raise ValueError("请检查系统默认浏览器能否打开网页")
 
 
-def _discard(plan):
-    if plan is None:
-        return
-    client, refresh = plan.close()
+def _revoke_in_background(client, refresh, route):
     if refresh:
         threading.Thread(
-            target=subscription662.revoke, args=(client, refresh, threading.Event()), daemon=True
+            target=subscription662.revoke,
+            args=(client, refresh, threading.Event(), route),
+            daemon=True,
         ).start()
+
+
+def _discard(plan):
+    if plan is not None:
+        _revoke_in_background(*plan.close(), plan.route)
 
 
 class Control:
@@ -75,7 +80,7 @@ class Control:
             return None
         revoked = old.close()
         self.owner.disconnect_plan()
-        return revoked
+        return (*revoked, old.route)
 
     def changed(self, *, welcome=False, force=False):
         if not self.plan and not force:
@@ -93,18 +98,27 @@ class Control:
         if action == "state":
             return self.state()
         if action == "cancel":
-            for name in (LOGIN, MODELS):
+            for name in (LOGIN, MODELS, CHECK):
                 if name in self.b.jobs:
                     self.b.jobs[name].set()
             return self.state()
         if JOBS.intersection(self.b.jobs):
             raise ValueError("ChatGPT 正在处理，请先等待或取消")
         plan = self.plan
-        if action == "login":
+        if action == "check":
+            if x.get("confirm") is not True:
+                raise ValueError("请确认检查 OpenAI 登录网络")
+            route = route662.select(x.get("systemProxy", False))
+            self.note = ""
+            self.b.hub.run(CHECK, lambda cancel, post: signin662.check_network(cancel, route))
+        elif action == "login":
             key = x.get("id", "")
             if not isinstance(key, str) or x.get("confirm") is not True:
                 raise ValueError("请先确认使用系统浏览器登录 ChatGPT")
-            attempt = signin662.Attempt(self._device(), key, consent=x.get("consent") is True)
+            route = route662.select(x.get("systemProxy", False))
+            attempt = signin662.Attempt(
+                self._device(), key, consent=x.get("consent") is True, route=route
+            )
             self.note = ""
             try:
                 _open(attempt.url)
@@ -127,9 +141,9 @@ class Control:
             if action == "refresh":
                 self.b.hub.run(MODELS, lambda cancel, post: plan.catalog(cancel))
             else:
-                client, refresh = self._change()
+                client, refresh, route = self._change()
                 self.b.hub.run(
-                    LOGOUT, lambda cancel, post: subscription662.revoke(client, refresh, cancel)
+                    LOGOUT, lambda cancel, post: subscription662.revoke(client, refresh, cancel, route)
                 )
                 self.changed(force=True)
         else:
@@ -147,7 +161,7 @@ class Control:
             self.note = "已取消本次操作"
         elif event != "done":
             self.note = str(data)[:200]
-        elif name == LOGOUT:
+        elif name in (LOGOUT, CHECK):
             self.note = data
         elif name == MODELS:
             self.note = "已刷新可用模型"
@@ -159,9 +173,7 @@ class Control:
                 self.note = str(exc)
             else:
                 revoked = self._change(data)
-                if revoked and revoked[1]:
-                    threading.Thread(
-                        target=subscription662.revoke, args=(*revoked, threading.Event()), daemon=True
-                    ).start()
+                if revoked:
+                    _revoke_in_background(*revoked)
                 self.note = ""
         self.changed(welcome=welcome, force=True)

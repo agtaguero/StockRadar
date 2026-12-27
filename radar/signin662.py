@@ -128,11 +128,45 @@ def _decode(value):
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def _public_key(key):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    if key["kty"] != "RSA" or key.get("use", "sig") != "sig" or key.get("alg", "RS256") != "RS256":
+        raise ValueError
+    if any(not isinstance(key[k], str) or not 1 <= len(key[k]) <= 1500 for k in ("e", "n")):
+        raise ValueError
+    e, n = (int.from_bytes(_decode(key[name]), "big") for name in ("e", "n"))
+    if not 2048 <= n.bit_length() <= 8192:
+        raise ValueError
+    return rsa.RSAPublicNumbers(e, n).public_key()
+
+
+def check_network(cancel, route):
+    """Check only public issuer metadata. Never submit a code, grant or prompt."""
+    if cancel.is_set():
+        raise InterruptedError
+    label = "系统代理" if route else "直连"
+    try:
+        keys = responses662.request("keys", cancel, route=route)
+    except InterruptedError:
+        raise
+    except (ValueError, RuntimeError, OSError):
+        raise ValueError(f"{label}未能读取 OpenAI 身份公钥，请核对网络、系统时间和证书") from None
+    for key in keys["keys"] if isinstance(keys.get("keys"), list) else ():
+        if isinstance(key, dict) and isinstance(key.get("kid"), str) and key["kid"]:
+            try:
+                _public_key(key)
+            except (TypeError, KeyError, ValueError, OverflowError):
+                continue
+            return f"{label}可读取 OpenAI 身份公钥。账号权限和模型可用性需登录后确认。"
+    raise ValueError("未取得可用的 OpenAI 身份公钥，请稍后重试")
+
+
 def identity(raw, keys, client, nonce):
     """Verify the ID token with the issuer's fixed JWKS. Never use a URL from the token."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    from cryptography.hazmat.primitives.asymmetric import padding
 
     try:
         if not isinstance(raw, str) or len(raw) > 65536:
@@ -148,12 +182,7 @@ def identity(raw, keys, client, nonce):
         ):
             raise ValueError
         (key,) = [k for k in keys["keys"] if k.get("kid") == h["kid"]]
-        if key["kty"] != "RSA" or key.get("use", "sig") != "sig" or key.get("alg", "RS256") != "RS256":
-            raise ValueError
-        e, n = (int.from_bytes(_decode(key[name]), "big") for name in ("e", "n"))
-        if not 2048 <= n.bit_length() <= 8192:
-            raise ValueError
-        public = rsa.RSAPublicNumbers(e, n).public_key()
+        public = _public_key(key)
         public.verify(
             _decode(signature), (head + "." + body).encode("ascii"), padding.PKCS1v15(), hashes.SHA256()
         )
@@ -219,7 +248,8 @@ def _reply(conn, success):
 
 
 class Attempt:
-    def __init__(self, device, key="", *, consent=False):
+    def __init__(self, device, key="", *, consent=False, route=None):
+        self.route = route
         self.account = device.account(key) if key else None
         host = device.load(create=True)["host"]
         self.state = secrets.token_urlsafe(32)
@@ -368,6 +398,7 @@ class Attempt:
         data = responses662.request(
             "exchange",
             cancel,
+            route=self.route,
             payload=dict(
                 grant_type="authorization_code",
                 client_id=client,
@@ -377,7 +408,7 @@ class Attempt:
                 resource=responses662.RESOURCE,
             ),
         )
-        keys = responses662.request("keys", cancel)
+        keys = responses662.request("keys", cancel, route=self.route)
         subject = identity(data.get("id_token"), keys, client, self.nonce)
         if self.account and self.account["identity"] != subject:
             raise ValueError("ChatGPT 账号不匹配，请重新选择相应账号")

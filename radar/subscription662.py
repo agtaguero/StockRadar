@@ -120,7 +120,7 @@ def _catalog(data, grant):
     return tuple(options)
 
 
-def revoke(client, refresh, cancel):
+def revoke(client, refresh, cancel, route=None):
     if not refresh:
         return "已在本机断开"
     for n in range(2):
@@ -130,6 +130,7 @@ def revoke(client, refresh, cancel):
             wire.request(
                 "revoke",
                 cancel,
+                route=route,
                 payload=dict(
                     token=refresh,
                     token_type_hint="refresh_token",
@@ -158,7 +159,8 @@ class _Guard:
 class Session:
     """A single verified account. Do not pass instances across the web channel."""
 
-    def __init__(self, client, identity, tokens):
+    def __init__(self, client, identity, tokens, *, route=None):
+        self.route = route
         self.client, self.identity = client, identity
         self.key = ""
         self.id = secrets.token_hex(12)
@@ -184,6 +186,7 @@ class Session:
         with self._lock:
             return dict(
                 active=self.key,
+                systemProxy=self.route is not None,
                 session=self.id,
                 allowed=self.granted,
                 models=list(self.models),
@@ -253,6 +256,7 @@ class Session:
             data = wire.request(
                 "exchange",
                 cancel,
+                route=self.route,
                 payload=dict(
                     grant_type="refresh_token",
                     client_id=self.client,
@@ -278,7 +282,7 @@ class Session:
         guard = _Guard(cancel, self)
         try:
             grant = self._current(guard)
-            rows = _catalog(wire.request("models", guard, token=grant.access), grant)
+            rows = _catalog(wire.request("models", guard, token=grant.access, route=self.route), grant)
         except wire.PlanError as exc:
             self._fail(exc)
             raise
@@ -304,7 +308,11 @@ class Session:
                 self.usage["calls"] += 1
                 attempted = True
             data = wire.request(
-                "response", guard, token=grant.access, payload=wire.payload(model, messages, **options)
+                "response",
+                guard,
+                token=grant.access,
+                payload=wire.payload(model, messages, **options),
+                route=self.route,
             )
         except transport29.SendBlocked:
             # A deferred refresh has no inference attempt to undo.
@@ -345,7 +353,7 @@ class Session:
 
 def authorize(attempt, cancel):
     client, identity, data = attempt.exchange(cancel)
-    session = Session(client, identity, data)
+    session = Session(client, identity, data, route=attempt.route)
     if session.granted:
         try:
             session.catalog(cancel)
