@@ -68,11 +68,14 @@ def stored(db, kind):
     return {}
 
 
+def write_payload(db, kind, observed, body):
+    """Write a pre-encoded snapshot inside the caller's transaction."""
+    db.execute("INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (kind, observed, body))
+
+
 def save(db, kind, value):
     with db:
-        db.execute(
-            "INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (kind, stamp(timing.now()), dump(value))
-        )
+        write_payload(db, kind, stamp(timing.now()), dump(value))
 
 
 def check(cancel):

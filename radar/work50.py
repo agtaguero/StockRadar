@@ -125,14 +125,12 @@ def _load(previous, local, prior, token, post, *, names_only=False):
 def _save_frame(db, frame, body, listing="", *, directory=None):
     with db:
         if listing:
-            db.execute(
-                "INSERT OR REPLACE INTO market50 VALUES('directory',?,?)", (frame["observed"], listing)
-            )
+            market50.write_payload(db, "directory", frame["observed"], listing)
         names = ["snapshot"]
         if frame["phase"] in (timing.CLOSED, timing.PREVIOUS):
             names.append("closing")
         for k in names:
-            db.execute("INSERT OR REPLACE INTO market50 VALUES(?,?,?)", (k, frame["observed"], body))
+            market50.write_payload(db, k, frame["observed"], body)
         if directory:
             from . import point52
             point52.capture(db,directory,frame,body)
@@ -1268,10 +1266,7 @@ class Desk:
             if name == WIDE and event == "listing":
                 directory, indexed, body = arg
                 with self.db:
-                    self.db.execute(
-                        "INSERT OR REPLACE INTO market50 VALUES('directory',?,?)",
-                        (market50.stamp(timing.now()), body),
-                    )
+                    market50.write_payload(self.db, "directory", market50.stamp(timing.now()), body)
                 self.directory, self.indexed = directory, indexed
                 self._send(workChanged50="listing")
                 return
