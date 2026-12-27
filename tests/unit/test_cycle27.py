@@ -8,13 +8,13 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import cycle27
 from radar.core import Core
 from radar.market import breadth as mood
 from radar.market import chart_adjustments as adjust17
 from radar.market import demo
 from radar.market import minute_archive as archive25
 from radar.market.store import Store
+from radar.strategy import sentiment_cycle as cycle27
 
 DAYS = ("2025-09-26", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10")
 END = DAYS[3]
@@ -148,7 +148,7 @@ class CycleTests(unittest.TestCase):
             [dict(code="600001", name="*ST未来", price=13.31, prev=12.1, time=DAYS[4] + " 15:00:00")]
         )
         self.assertEqual(self.report(), before)
-        with patch("radar.rules21.timing.now", return_value=datetime(2025, 10, 10, 14, 59)):
+        with patch("radar.strategy.rules.timing.now", return_value=datetime(2025, 10, 10, 14, 59)):
             self.assertEqual(cycle27.request(self.c, "cycle27", {}), dict(before, cutoff=END))
             with self.assertRaises(ValueError):
                 cycle27.request(self.c, "cycle27", {"date": DAYS[4]})

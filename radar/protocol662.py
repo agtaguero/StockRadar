@@ -6,8 +6,11 @@ import re
 import unicodedata
 
 from radar.base import symbols
+from radar.strategy import formulas as formula26
+from radar.strategy import indicators as indicators26
+from radar.strategy import rules as rules21
 
-from . import assistant29, formula26, indicators26, rules21, transport29
+from . import assistant29, transport29
 
 TOOLS = {
     "screen": "按条件筛选股票",

@@ -11,21 +11,12 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import (
-    agent662,
-    analysis662,
-    audit50,
-    core,
-    formula26,
-    material662,
-    paper50,
-    protocol662,
-    tools662,
-)
+from radar import agent662, analysis662, audit50, core, material662, paper50, protocol662, tools662
 from radar.base import timing
 from radar.market import demo
 from radar.market import listings as listings50
 from radar.market import snapshots as market50
+from radar.strategy import formulas as formula26
 from tests.unit import test_cloud50 as market
 
 SYMBOLS = ["600519", "002463"]

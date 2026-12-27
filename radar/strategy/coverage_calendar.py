@@ -14,8 +14,7 @@ from radar.market import flow_reports as flowfeeds28
 from radar.market import statements as statements28
 from radar.market import watchlist_quality as quality30
 from radar.market.bar_inputs import signal_bar
-
-from .metric_catalog import BACKTEST_METRICS
+from radar.strategy.metric_catalog import BACKTEST_METRICS
 
 JOB = "calendar31"
 JOBS = {JOB}

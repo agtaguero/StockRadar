@@ -6,7 +6,7 @@ from time import perf_counter
 
 from radar.base import sessions as trading
 from radar.market import demo
-from radar.swing15 import evaluate
+from radar.strategy.swing import evaluate
 
 STRATEGIES = ["MA20 回踩", "多头排列", "平台突破", "趋势反转", "周线趋势", "相对强度"]
 VOLUME = 10_000_000

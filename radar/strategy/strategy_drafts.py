@@ -6,9 +6,10 @@ import re
 
 from radar.market import capital_flows as funds28
 from radar.market import fundamentals as finance28
-
-from . import formula26, rules21, signals16
-from .parse29 import EXTRA, FUNDS, parse
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
+from radar.strategy import signals as signals16
+from radar.strategy.condition_parser import EXTRA, FUNDS, parse
 
 OPERATIONS = {"language29", "parseLanguage29", "modelLanguage29", "pageLanguage29"}
 JOBS = set()

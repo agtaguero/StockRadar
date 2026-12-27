@@ -14,8 +14,11 @@ from radar.market import demo
 from radar.market import disclosures as history30
 from radar.market import security_status as facts41
 from radar.market import universe_versions as pool32
+from radar.strategy import formulas as formula26
+from radar.strategy import indicators as indicators26
+from radar.strategy import signals as signals16
 
-from . import formula26, indicators26, portfolio16, signals16, sim30
+from . import portfolio16, sim30
 
 _INDEX = "sh000300"
 _MAX_ROWS = 30_000

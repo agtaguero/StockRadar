@@ -14,8 +14,9 @@ from radar.market import corporate_actions as rights33
 from radar.market import dataset as point52
 from radar.market import execution as execution16
 from radar.market.execution import amount_fen as fen
-
-from . import expr54, factors53, strategy54
+from radar.strategy import expressions as expr54
+from radar.strategy import factors as factors53
+from radar.strategy import versions as strategy54
 
 
 def percent(gain, base):

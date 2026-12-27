@@ -6,13 +6,13 @@ from pathlib import Path
 from radar.base import database as sql41
 from radar.market import maintenance
 from radar.market import security_status as facts41
+from radar.strategy import session_factors as factors15
 
 from . import (
     account37,
     assistant29,
     calendar38,
     cloud50,
-    factors15,
     filepicker66,
     lab16,
     lab39,

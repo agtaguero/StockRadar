@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import date, timedelta
 
 from radar.market import demo
-from radar.strategy import analyze, study
+from radar.strategy.classic import analyze, study
 
 
 def trend(n=60):

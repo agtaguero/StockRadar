@@ -407,7 +407,7 @@ class Strategy(unittest.TestCase):
 
     def test_custom_ledger(self):
         from radar import log54, research52
-        from radar import strategy54 as s
+        from radar.strategy import versions as s
 
         p = s.prepare(self.db, dict(id=1, start=strategy.DAYS[0], end=strategy.DAYS[4]))
         r = research52.compute(self.path, "live", "validate", p, threading.Event(), noop)

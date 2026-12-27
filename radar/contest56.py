@@ -11,10 +11,12 @@ from radar.base import usage as usage50
 from radar.base.job_policy import BLOCKING
 from radar.market import dataset as point52
 from radar.market import execution as execution16
+from radar.strategy import expressions as expr54
+from radar.strategy import factors as factors53
+from radar.strategy import versions as strategy
 
-from . import blind55, book54, expr54, factors53, trial55
+from . import blind55, book54, trial55
 from . import experiment55 as lab
-from . import strategy54 as strategy
 
 PREVIEW = "contestPreview56"
 JOB = "contestRun56"

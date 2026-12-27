@@ -5,9 +5,9 @@ from functools import lru_cache
 from math import fsum, isfinite
 
 from radar.base import sessions as trading
-
-from . import short15, swing15
-from .strategy import _day, _excluded, _risk
+from radar.strategy import short_term as short15
+from radar.strategy import swing as swing15
+from radar.strategy.classic import _day, _excluded, _risk
 
 VERSION = "sr-1.5"
 DEFAULT_WEIGHTS = {"技术形态": 28, "量价关系": 22, "趋势强度": 22, "板块强度": 17, "市场情绪": 11}

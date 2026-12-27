@@ -7,11 +7,12 @@ from datetime import timedelta
 from time import perf_counter
 from unittest.mock import patch
 
-from radar import core, desktop_window, ratings50, web_bridge
+from radar import core, desktop_window, web_bridge
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import quotes as feeds
 from radar.market.snapshots import dump
+from radar.strategy import rating_warmup as ratings50
 from tests.support.desktop_kit import Core, run
 from tests.unit.test_cloud50 import SYMBOLS
 from tests.unit.test_daily50 import D, quote, series

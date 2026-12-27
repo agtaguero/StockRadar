@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import rules21
 from radar.core import Core
+from radar.strategy import rules as rules21
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""

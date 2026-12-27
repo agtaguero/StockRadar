@@ -2,7 +2,7 @@
 
 from math import fsum, isfinite, sqrt
 
-from . import rules21
+from radar.strategy import rules as rules21
 
 _metric = rules21._metric
 METRICS = [

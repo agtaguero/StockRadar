@@ -8,9 +8,10 @@ import re
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import execution as execution16
-
-from . import expr54, formula26, parse29
-from . import factors53 as factors
+from radar.strategy import condition_parser as parse29
+from radar.strategy import expressions as expr54
+from radar.strategy import factors
+from radar.strategy import formulas as formula26
 
 VERSION = "5.4.0"
 FILE_ID = "StockRadar.strategy/1"

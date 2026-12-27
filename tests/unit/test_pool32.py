@@ -10,11 +10,12 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 
-from radar import joint30, rules21
+from radar import joint30
 from radar.base import timing
 from radar.core import Core
 from radar.market import demo
 from radar.market import universe_versions as pool32
+from radar.strategy import rules as rules21
 
 DAY = "2025-12-15"
 CLOSE = datetime.fromisoformat(DAY + " 15:00:00")

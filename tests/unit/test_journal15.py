@@ -9,7 +9,8 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import archive, journal15
+from radar.strategy import classic_archive as archive
+from radar.strategy import ranking_archive as journal15
 
 DAY = "2025-12-17"
 STRATEGIES = [
@@ -308,8 +309,8 @@ class JournalTests(unittest.TestCase):
         self.assertTrue(journal15.freeze(self.db, DAY, signals(meta), meta))
         self.assertLess(self.path.stat().st_size, 16 * 1024**2)
         with (
-            patch("radar.journal15.json.loads", wraps=json.loads) as loads,
-            patch("radar.journal15.zlib.decompress", wraps=zlib.decompress) as unpack,
+            patch("radar.strategy.ranking_archive.json.loads", wraps=json.loads) as loads,
+            patch("radar.strategy.ranking_archive.zlib.decompress", wraps=zlib.decompress) as unpack,
         ):
             last = self.query(page=100000)
         self.assertEqual(last["pages"], 2496)

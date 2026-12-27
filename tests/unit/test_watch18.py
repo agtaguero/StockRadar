@@ -7,9 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import multi15, watch18
 from radar.core import Core
 from radar.market import demo
+from radar.strategy import multi_strategy as multi15
+from radar.strategy import subscriptions as watch18
 
 CODE = "600276"
 RULE = "放量突破"
@@ -26,7 +27,7 @@ class Watch(unittest.TestCase):
         self.addCleanup(lambda: self.c.db.close())
         watch18.setup(self.c.db.connection)
         self.c.db.save_bars(CODE, demo.history(CODE)[:-1])
-        fake = patch("radar.watch18.now")
+        fake = patch("radar.strategy.subscriptions.now")
         self.clock = fake.start()
         self.addCleanup(fake.stop)
         self.tick(0, volume=Q["volume"] // 2)

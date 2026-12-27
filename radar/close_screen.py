@@ -2,7 +2,9 @@
 
 import json
 
-from . import archive, forward_records, strategy
+from radar.strategy import classic as strategy
+from radar.strategy import classic_archive as archive
+from radar.strategy import forward_records
 
 
 def publish(core, summary, codes, *, universe, blocked, clock):

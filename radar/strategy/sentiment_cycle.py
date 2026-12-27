@@ -10,9 +10,9 @@ from radar.base import price_rules, symbols
 from radar.base import sessions as trading
 from radar.market import breadth as mood
 from radar.market import demo
-
-from . import ladder27, rules21
-from .ladder27 import mean, ratio
+from radar.strategy import limit_ladder as ladder27
+from radar.strategy import rules as rules21
+from radar.strategy.limit_ladder import mean, ratio
 
 OPERATIONS = {"cycle27"}
 JOBS = {"cycle27"}

@@ -17,8 +17,9 @@ from radar.base import database as sql41
 from radar.base import timing
 from radar.base.preferences import POOLS, numeric
 from radar.base.symbols import STOCK
+from radar.strategy import versions as strategy54
 
-from . import cockpit35, strategy54, vault41
+from . import cockpit35, vault41
 
 MAGIC = b"SR60SYNC\x01"
 SUFFIX = ".srsync"

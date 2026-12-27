@@ -7,8 +7,11 @@ from radar.base import error_log as errorlog
 from radar.base.symbols import STOCK
 from radar.base.timing import LIVE, confirmed, finalize_series, now, phase
 from radar.market import quotes as feeds
-
-from . import factors15, history15, journal15, multi15, screen15
+from radar.strategy import multi_strategy as multi15
+from radar.strategy import ranking as screen15
+from radar.strategy import ranking_archive as journal15
+from radar.strategy import session_factors as factors15
+from radar.strategy import signal_history as history15
 
 OPERATIONS = {"picks15", "journal15", "tune15", "research15", "config15"}
 JOBS = {"rank15", "study15", "auction15"}

@@ -10,7 +10,6 @@ from threading import Event
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from radar import factors15
 from radar.base import timing
 from radar.base.preferences import DEFAULTS
 from radar.core import Core
@@ -18,6 +17,7 @@ from radar.market import crosscheck, opening
 from radar.market import feed_health as health25
 from radar.market import feed_policy as sources17
 from radar.market import quotes as feeds
+from radar.strategy import session_factors as factors15
 from radar.web_bridge import Bridge
 from tests.support.opening_samples461 import at, bar, wire
 

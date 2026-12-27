@@ -5,8 +5,10 @@ from datetime import timedelta
 from radar.base.job_policy import BLOCKING
 from radar.market import dataset as point52
 from radar.market import inputs as research50
+from radar.strategy import factors as factors53
+from radar.strategy import versions as strategy54
 
-from . import factors53, learning57, log54, strategy54
+from . import learning57, log54
 
 JOB = "research52"
 JOBS = {JOB}

@@ -12,8 +12,10 @@ import statistics
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import execution as execution16
+from radar.strategy import factors as factors53
+from radar.strategy import versions as strategy54
 
-from . import book54, factors53, learning47, log54, strategy54
+from . import book54, learning47, log54
 
 VERSION = "5.7.0"
 BASE = ("ret20", "volatility", "amount")

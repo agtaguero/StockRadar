@@ -4,8 +4,9 @@ import re
 from decimal import Decimal
 from unicodedata import normalize
 
-from . import formula26, indicators26
-from .metric_catalog import EXTRA, FUNDS
+from radar.strategy import formulas as formula26
+from radar.strategy import indicators as indicators26
+from radar.strategy.metric_catalog import EXTRA, FUNDS
 
 _INDUSTRIES = set(
     "银行 医药生物 医药 半导体 电力设备 房地产 食品饮料 非银金融 电子元件 软件服务 汽车整车 通信设备 有色金属 公用事业 白酒 电子 传媒 航天航空 电力 煤炭 计算机 钢铁 机械设备 保险 证券".split()

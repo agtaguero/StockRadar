@@ -369,8 +369,9 @@ def use_core(version, prepare):
 
                 study22.report(db, 1)
             if version >= (2, 7):
-                from radar import alerts26, tester26
+                from radar import tester26
                 from radar.market import minute_archive as archive25
+                from radar.strategy import strategy_alerts as alerts26
 
                 panel = alerts26.panel(core)
                 check(panel["rows"] and panel["rules"], "无法读取策略或提醒")

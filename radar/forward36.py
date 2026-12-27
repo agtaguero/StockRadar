@@ -18,10 +18,9 @@ from radar.market import corporate_actions as rights33
 from radar.market import demo
 from radar.market import execution as market
 from radar.market import reference_adjustments as rights42
-
-from . import journal15
-from .forward_records import ORIGINS
-from .forward_records import payload as _payload
+from radar.strategy import ranking_archive as journal15
+from radar.strategy.forward_records import ORIGINS
+from radar.strategy.forward_records import payload as _payload
 
 HORIZONS = (1, 3, 5, 10, 20)
 INDEX = "sh000300"

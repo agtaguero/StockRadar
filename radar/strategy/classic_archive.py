@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from datetime import date, datetime
 
-from . import strategy
+from radar.strategy import classic as strategy
 
 # Version the scoring and ranking rules independently of the desktop application.
 STRATEGY_VERSION = "sr-1.2"

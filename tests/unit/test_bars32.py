@@ -9,13 +9,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import formula26, joint30
+from radar import joint30
 from radar.base import timing
 from radar.core import Core
 from radar.market import bar_inputs, demo, maintenance
 from radar.market import bar_versions as bars32
 from radar.market import disclosures as history30
 from radar.market.store import Store
+from radar.strategy import formulas as formula26
 
 CODE = "600519"
 INDEX = "sh000300"

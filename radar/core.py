@@ -14,9 +14,12 @@ from radar.market import calendar_updates as calendar17
 from radar.market import daily_csv, demo
 from radar.market.quote_cache import QuoteCache
 from radar.market.store import Store
+from radar.strategy import classic as strategy
+from radar.strategy import classic_archive as archive
+from radar.strategy import multi_strategy as multi15
+from radar.strategy.signal_lifecycle import Lifecycle
 
-from . import archive, close_screen, dashboard, library_actions, library_setup, multi15, strategy
-from .lifecycle import Lifecycle
+from . import close_screen, dashboard, library_actions, library_setup
 
 
 class Core(QuoteCache):

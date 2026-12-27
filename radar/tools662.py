@@ -7,8 +7,10 @@ from pathlib import Path
 
 from radar.market import inputs as research50
 from radar.market import snapshots as market50
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
 
-from . import analysis662, audit50, formula26, material662, paper50, protocol662, rules21
+from . import analysis662, audit50, material662, paper50, protocol662
 
 _STEPS = (3, 5, 8)
 _FINANCE = {

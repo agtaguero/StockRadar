@@ -1,8 +1,8 @@
 import unittest
 from datetime import date
 
-from radar import strategy
 from radar.market import demo
+from radar.strategy import classic as strategy
 
 
 class DemoTests(unittest.TestCase):

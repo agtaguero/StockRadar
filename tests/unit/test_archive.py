@@ -7,10 +7,11 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from radar import archive, strategy
 from radar.core import Core
 from radar.market import demo
-from radar.strategy import candidates
+from radar.strategy import classic as strategy
+from radar.strategy import classic_archive as archive
+from radar.strategy.classic import candidates
 
 DAY = demo.AS_OF[:10]
 CFG = dict(minScore=75, growth=True, tech=True)
@@ -202,7 +203,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertGreater(expected, 0)
         self.assertEqual(self.query(code="00")["total"], expected)
         self.assertEqual(self.query(pageSize=9999)["filters"]["pageSize"], 50)
-        with patch("radar.archive.json.loads", wraps=json.loads) as loads:
+        with patch("radar.strategy.classic_archive.json.loads", wraps=json.loads) as loads:
             result = self.query(pageSize=7, page=2)
         self.assertEqual(len(result["rows"]), 7)
         self.assertEqual(loads.call_count, 8)  # one small metadata row plus this page
@@ -233,7 +234,7 @@ class ArchiveTests(unittest.TestCase):
             ],
         )
         self.assertTrue(self.freeze())
-        with patch("radar.archive.json.loads", wraps=json.loads) as loads:
+        with patch("radar.strategy.classic_archive.json.loads", wraps=json.loads) as loads:
             page = self.query(page=416)
         self.assertEqual(page["total"], 10400)
         self.assertEqual(page["pages"], 416)

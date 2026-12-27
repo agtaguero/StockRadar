@@ -11,8 +11,7 @@ from radar.base import sessions as trading
 from radar.market import execution as execution16
 from radar.market.bar_inputs import valid_bar
 from radar.market.execution import amount_fen as _fen
-
-from . import multi15
+from radar.strategy import multi_strategy as multi15
 
 _INDEX = "sh000300"
 _YEAR = 250

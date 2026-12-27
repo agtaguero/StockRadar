@@ -6,8 +6,9 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import formula26, rules21
 from radar.core import Core
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -161,7 +162,7 @@ if __name__ == "__main__":
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as feed,
         patch("radar.market.sector_rotation.urlopen", side_effect=AssertionError("network")) as sectors,
         patch("radar.market.calendar_updates.build_opener", side_effect=AssertionError("network")) as calendar,
-        patch("radar.formula26.compute", side_effect=until_cancelled),
+        patch("radar.strategy.formulas.compute", side_effect=until_cancelled),
         patch(
             "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exports) / "strategy.json"), "")
         ),

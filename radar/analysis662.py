@@ -7,8 +7,10 @@ from statistics import stdev
 from radar.base import sessions as trading
 from radar.market import execution as execution16
 from radar.market import snapshots as market50
+from radar.strategy import formulas as formula26
+from radar.strategy import indicators as indicators26
 
-from . import formula26, indicators26, protocol662, sim26
+from . import protocol662, sim26
 
 _TA = {
     "MA5": ("ma", 5),

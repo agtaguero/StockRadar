@@ -14,8 +14,9 @@ from radar.market import feed_health as health25
 from radar.market import maintenance
 from radar.market import overview as panorama
 from radar.market import sector_rotation as sectors
+from radar.strategy import classic_archive as archive
 
-from . import archive, collector41, sentinel34, workspace_jobs
+from . import collector41, sentinel34, workspace_jobs
 from .service16 import Service
 from .workbench15 import Workbench
 

@@ -11,8 +11,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core, rules21
+from radar import core
 from radar.market import demo
+from radar.strategy import rules as rules21
 
 BARS = [
     dict(date="2025-12-15", open=9, high=11, low=8, close=10, volume=100, amount=1000),

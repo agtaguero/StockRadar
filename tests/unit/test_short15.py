@@ -3,7 +3,7 @@ from copy import deepcopy
 from datetime import date
 
 from radar.base.sessions import previous_session
-from radar.short15 import evaluate
+from radar.strategy.short_term import evaluate
 
 
 def candle(day, close=10, volume=1_000_000, **changes):

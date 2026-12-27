@@ -18,9 +18,11 @@ from radar.base import sessions as trading
 from radar.base.symbols import STOCK
 from radar.base.timing import now
 from radar.market import execution as execution16
+from radar.strategy import multi_strategy as multi15
+from radar.strategy import signals as signals16
+from radar.strategy.classic import _excluded
 
-from . import multi15, portfolio16, signals16
-from .strategy import _excluded
+from . import portfolio16
 
 VERSION = "sr-1.6"
 _POOL_NAMES = {"local": "本地股票", "watch": "自选股票", "custom": "指定股票", "archive": "全部归档股票"}

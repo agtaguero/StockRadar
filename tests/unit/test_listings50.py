@@ -9,7 +9,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from radar import factors15, library_actions, workspace_jobs
+from radar import library_actions, workspace_jobs
 from radar.base import quote_fields, symbols
 from radar.market import breadth as mood
 from radar.market import capital_flows as funds28
@@ -18,6 +18,7 @@ from radar.market import quotes as feeds
 from radar.market import sector_rotation as sectors
 from radar.market import snapshots as market50
 from radar.market import statements as statements28
+from radar.strategy import session_factors as factors15
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, P, S, quote, snapshot
 

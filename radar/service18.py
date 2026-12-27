@@ -9,8 +9,7 @@ from radar.market import alert_records
 from radar.market import data_center as center17
 from radar.market import intraday as minute18
 from radar.market import minute_archive as archive25
-
-from . import watch18
+from radar.strategy import subscriptions as watch18
 
 JOB = "minutes18"
 OPERATIONS = {"minute18", "settingsMinute18", "refreshMinute18", "stopMinute18", "watch18"}

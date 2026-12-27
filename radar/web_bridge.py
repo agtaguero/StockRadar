@@ -23,7 +23,6 @@ from radar import (
     plan19,
     quant47,
     quote_jobs,
-    ratings50,
     routes66,
     runtime60,
     safety41,
@@ -33,7 +32,6 @@ from radar import (
     service20,
     service24,
     service27,
-    watch18,
     work50,
     workbench15,
 )
@@ -54,6 +52,8 @@ from radar.market import quotes as feeds
 from radar.market import refresh_schedule as schedule31
 from radar.market import universe_versions as pool32
 from radar.services import OPERATIONS, DesktopServices
+from radar.strategy import rating_warmup as ratings50
+from radar.strategy import subscriptions as watch18
 
 
 def library_error(exc, *, switching=False):

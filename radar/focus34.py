@@ -12,8 +12,9 @@ from radar.base.symbols import STOCK
 from radar.market import feed_policy as sources17
 from radar.market import quote_gaps as gaps43
 from radar.market import store
+from radar.strategy import subscriptions as watch18
 
-from . import delivery43, quality44, watch18
+from . import delivery43, quality44
 from . import sentinel34 as worker
 
 JOB = "tryChannel34"

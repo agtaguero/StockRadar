@@ -3,10 +3,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import strategy
-from radar.lifecycle import Lifecycle
 from radar.market import demo
 from radar.market.store import Store
+from radar.strategy import classic as strategy
+from radar.strategy.signal_lifecycle import Lifecycle
 
 CODE = "600276"
 SHORT = "短线"

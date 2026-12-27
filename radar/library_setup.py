@@ -16,11 +16,19 @@ from radar.market import security_status as facts41
 from radar.market import snapshots as market50
 from radar.market import universe_versions as pool32
 from radar.market import watchlist_refresh as refresh30
+from radar.strategy import classic as strategy
+from radar.strategy import classic_archive as archive
+from radar.strategy import formulas as formula26
+from radar.strategy import forward_records
+from radar.strategy import ranking_archive as journal15
+from radar.strategy import rules as rules21
+from radar.strategy import session_factors as factors15
+from radar.strategy import strategy_alerts as alerts26
+from radar.strategy import strategy_drafts as language29
+from radar.strategy import versions as strategy54
 
 from . import (
     account37,
-    alerts26,
-    archive,
     assistant29,
     audit50,
     calendar38,
@@ -31,14 +39,9 @@ from . import (
     diary20,
     drill59,
     experiment55,
-    factors15,
-    formula26,
-    forward_records,
     joint30,
-    journal15,
     lab16,
     lab39,
-    language29,
     learning57,
     log54,
     model29,
@@ -48,11 +51,8 @@ from . import (
     replay23,
     replay32,
     review20,
-    rules21,
     sentinel34,
     service18,
-    strategy,
-    strategy54,
     study22,
     tester26,
     validation20,

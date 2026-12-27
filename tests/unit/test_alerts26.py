@@ -8,10 +8,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import alerts26, formula26, service27
+from radar import service27
 from radar.base import timing
 from radar.core import Core
 from radar.market import demo
+from radar.strategy import formulas as formula26
+from radar.strategy import strategy_alerts as alerts26
 
 CODE = "600276"
 

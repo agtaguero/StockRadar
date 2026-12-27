@@ -8,7 +8,7 @@ objects, loops, recursion, I/O, mutable state or general function calls.
 import ast
 import operator
 
-from . import factors53
+from radar.strategy import factors as factors53
 
 _BINARY = {
     ast.Add: operator.add,

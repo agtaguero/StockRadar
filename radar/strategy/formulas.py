@@ -15,9 +15,9 @@ from radar.base import database as sqlite3
 from radar.base import price_rules
 from radar.base import sessions as trading
 from radar.market.bar_inputs import valid_bar
-
-from . import indicators26 as indicators
-from . import rules21, signals16
+from radar.strategy import indicators
+from radar.strategy import rules as rules21
+from radar.strategy import signals as signals16
 
 OPERATIONS = {"formula26", "saveFormula26", "deleteFormula26", "screen26"}
 METRICS = indicators.METRICS

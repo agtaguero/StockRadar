@@ -9,8 +9,9 @@ from radar.base.timing import now
 from radar.market import demo
 from radar.market import feed_policy as sources17
 from radar.market.store import _dump, _time
-
-from . import factors15, lifecycle, multi15
+from radar.strategy import multi_strategy as multi15
+from radar.strategy import session_factors as factors15
+from radar.strategy import signal_lifecycle as lifecycle
 
 _MATCH = "条件满足"
 _RISK = "风险升高"

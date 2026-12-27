@@ -6,7 +6,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import core, exchange60, native41, strategy54
+from radar import core, exchange60, native41
+from radar.strategy import versions as strategy54
 from tests.support.desktop_kit import run
 
 with tempfile.TemporaryDirectory() as root, ExitStack() as stack:

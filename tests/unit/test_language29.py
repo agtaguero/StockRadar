@@ -5,11 +5,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from radar import formula26, language29, rules21
 from radar.core import Core
 from radar.market import capital_flows as funds28
 from radar.market import fundamentals as finance28
-from radar.parse29 import parse
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
+from radar.strategy import strategy_drafts as language29
+from radar.strategy.condition_parser import parse
 
 
 class Grammar(unittest.TestCase):
@@ -34,7 +36,7 @@ class Grammar(unittest.TestCase):
         self.assertEqual(parse("帮我找出半导体行业中PE<30 PB<3 ROE>10%")["extra"][0]["value"], "半导体")
 
     def test_mixed_snapshot_and_cross(self):
-        from radar import indicators26
+        from radar.strategy import indicators as indicators26
 
         query = "涨幅大于0%，主力净流入大于0元，ROE大于0%，跌破10日均线卖出，止损6%"
         d = parse(query)

@@ -11,9 +11,12 @@ from radar.base import database as sqlite3
 from radar.base import sessions as trading
 from radar.market import demo
 from radar.market import disclosures as history30
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
+from radar.strategy import signals as signals16
+from radar.strategy.metric_catalog import BACKTEST_METRICS as METRICS
 
-from . import formula26, lab16, portfolio16, range31, rules21, signals16
-from .metric_catalog import BACKTEST_METRICS as METRICS
+from . import lab16, portfolio16, range31
 
 BLOCK_SIZE = 32
 

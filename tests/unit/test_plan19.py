@@ -4,9 +4,10 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import core, paper16, plan19, risk19, screen15
+from radar import core, paper16, plan19, risk19
 from radar.market import demo
 from radar.market import execution as execution16
+from radar.strategy import ranking as screen15
 
 A, B = "000001", "600036"
 DAYS = ("2025-12-11", "2025-12-12", "2025-12-15", "2025-12-16", "2025-12-17")
@@ -65,8 +66,8 @@ class Plans(unittest.TestCase):
         return paper16.request(self.db, self.core.mode, op, x, today=DAYS[-1])
 
     def test_recover_plan_and_watch_from_checked_backup(self):
-        from radar import watch18
         from radar.market import maintenance
+        from radar.strategy import subscriptions as watch18
 
         self.core.db.position(A, 9, 100)
         watch18.save(self.core, dict(code=A, strategy="放量突破", closeOnly=True))

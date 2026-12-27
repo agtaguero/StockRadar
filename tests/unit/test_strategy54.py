@@ -8,9 +8,11 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import patch
 
-from radar import book54, core, expr54, factors53, log54, research52, service27
-from radar import strategy54 as s
+from radar import book54, core, log54, research52, service27
 from radar.market import dataset as point52
+from radar.strategy import expressions as expr54
+from radar.strategy import factors as factors53
+from radar.strategy import versions as s
 from tests.unit.test_sim32 import DAYS, ZERO
 from tools.scale52 import seed
 

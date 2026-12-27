@@ -6,10 +6,12 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import brief20, core, multi15, plan19, risk19, screen15
+from radar import brief20, core, plan19, risk19
 from radar.base import timing
 from radar.market import breadth as mood
 from radar.market import demo
+from radar.strategy import multi_strategy as multi15
+from radar.strategy import ranking as screen15
 
 DAY = demo.AS_OF[:10]
 CLOSE = datetime.fromisoformat(demo.AS_OF).replace(hour=17)

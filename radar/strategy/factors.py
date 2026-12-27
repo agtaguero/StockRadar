@@ -14,8 +14,7 @@ from datetime import date, timedelta
 
 from radar.market import corporate_actions as rights33
 from radar.market import dataset as point52
-
-from . import indicators26
+from radar.strategy import indicators as indicators26
 
 VERSION = "5.3.0"
 # title, unit, group, minimum uninterrupted bar count, explanation

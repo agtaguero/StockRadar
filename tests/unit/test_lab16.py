@@ -9,8 +9,9 @@ import zipfile
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, lab16, paper16, screen15, service16
+from radar import core, lab16, paper16, service16
 from radar.market import demo, maintenance
+from radar.strategy import ranking as screen15
 
 
 class Lab(unittest.TestCase):
@@ -114,7 +115,7 @@ class Lab(unittest.TestCase):
     def test_frozen_close_is_used_next_day_without_recalculation(self):
         self.freeze()
         args = dict(source="journal", pool="archive", strategies=["放量突破"])
-        with patch("radar.multi15.evaluate", side_effect=AssertionError("不能重算")):
+        with patch("radar.strategy.multi_strategy.evaluate", side_effect=AssertionError("不能重算")):
             batch = self.batch(**args)
             r = lab16.report(self.db, batch["items"][0]["id"])
             self.assertEqual(r["info"]["journalDays"], 1)

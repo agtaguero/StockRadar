@@ -12,9 +12,10 @@ from typing import NamedTuple
 from radar.base import sessions as trading
 from radar.base.quote_fields import tick_bar
 from radar.base.timing import confirmed, finalize_series
+from radar.strategy import strategy_alerts as alerts26
+from radar.strategy import subscriptions as watch18
 
 from . import (
-    alerts26,
     assessment64,
     routes66,
     runtime60,
@@ -25,7 +26,6 @@ from . import (
     service24,
     service27,
     services,
-    watch18,
     workbench15,
     workspace_jobs,
 )

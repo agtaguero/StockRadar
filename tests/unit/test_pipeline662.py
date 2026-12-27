@@ -4,17 +4,9 @@ import json
 import unittest
 from unittest.mock import patch
 
-from radar import (
-    assistant29,
-    audit50,
-    decision_protocol,
-    language29,
-    model29,
-    responses662,
-    transport29,
-    trial50,
-)
-from radar.parse29 import parse
+from radar import assistant29, audit50, decision_protocol, model29, responses662, transport29, trial50
+from radar.strategy import strategy_drafts as language29
+from radar.strategy.condition_parser import parse
 from tests.support.planfixture662 import ACCESS, MODEL, REFRESH, Routes, connected, event, http, stream
 from tests.unit import test_assistant29 as report
 from tests.unit import test_cloud50 as market

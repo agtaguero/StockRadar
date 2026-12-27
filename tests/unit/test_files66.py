@@ -14,7 +14,6 @@ from radar import (
     assistant29,
     calendar38,
     cloud50,
-    factors15,
     lab16,
     lab39,
     native41,
@@ -26,6 +25,7 @@ from radar import (
 from radar.base import database as sql41
 from radar.market import maintenance
 from radar.market import security_status as facts41
+from radar.strategy import session_factors as factors15
 
 OPEN = {
     "fileFacts41": ("预览证券沿革文件", "证券沿革 (*.csv)"),

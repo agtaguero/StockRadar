@@ -12,8 +12,10 @@ from radar.base.timing import now
 from radar.market import execution as execution16
 from radar.market.bar_inputs import calendar
 from radar.market.statements import STOCK
+from radar.strategy import formulas as formula26
+from radar.strategy import rules as rules21
 
-from . import formula26, lab16, rules21, sim30
+from . import lab16, sim30
 
 JOB = "joint30"
 JOBS = {JOB}

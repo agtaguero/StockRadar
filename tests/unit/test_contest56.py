@@ -7,9 +7,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import blind55, model29, strategy54
+from radar import blind55, model29
 from radar import contest56 as ar
 from radar import experiment55 as lab
+from radar.strategy import versions as strategy54
 from tests.unit.test_experiment55 import PROFILE, SECRET, fake_response, live, no
 from tests.unit.test_sim32 import DAYS
 from tests.unit.test_strategy54 import price_spec

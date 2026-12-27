@@ -3,8 +3,9 @@
 import statistics
 import tempfile
 
-from radar import book54, core, factors53, learning47, learning57
+from radar import book54, core, learning47, learning57
 from radar.market import dataset as point52
+from radar.strategy import factors as factors53
 
 
 def stump(rows):

@@ -6,17 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import (
-    agent662,
-    cloud_jobs,
-    formula26,
-    model29,
-    protocol662,
-    responses662,
-    tools662,
-    transport29,
-)
+from radar import agent662, cloud_jobs, model29, protocol662, responses662, tools662, transport29
 from radar.base import timing
+from radar.strategy import formulas as formula26
 from tests.support.planfixture662 import ACCESS, REFRESH, event, http, stream
 from tests.unit.test_subscription662 import DeskCase
 from tests.unit.test_tools662 import SCREEN, STRATEGY, SYMBOLS, conclusion, raw

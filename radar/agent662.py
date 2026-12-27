@@ -7,8 +7,9 @@ import time
 
 from radar.base import timing
 from radar.base import usage as usage50
+from radar.strategy import formulas as formula26
 
-from . import cloud_jobs, formula26, model29, protocol662, responses662, tools662, transport29
+from . import cloud_jobs, model29, protocol662, responses662, tools662, transport29
 
 OP = "agent662"
 JOB = "researchTask662"
