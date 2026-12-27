@@ -106,6 +106,15 @@ def _minute_time(i):
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
+@lru_cache(maxsize=1)
+def _session_grid():
+    # Every instrument has the same 241 timestamps and volume shape. Keep the
+    # simulated prices and random draws private to each instrument.
+    times = tuple(_minute_time(i) for i in range(241))
+    volume = tuple(1 + 4 * exp(-i / 14) + 2 * exp((i - 240) / 12) for i in range(240))
+    return times, volume
+
+
 def _base_volume(s):
     return s.turnover * 1e8 / _INDEX_AVERAGE.get(s.code, s.prev)
 
@@ -125,13 +134,14 @@ def _session(s):
     # Bridge each pair of 20-minute anchors with short-lived fluctuations.
     prices, weights = [], []
     jitter = 0
-    for i in range(240):
+    times, volume = _session_grid()
+    for i, weight in enumerate(volume):
         j, step = divmod(i, 20)
         t = step / 20
         jitter = (0.9 * jitter + rng.uniform(-noise, noise)) * (1 - 1 / (21 - step))
         move = anchors[j] * (1 - t) + anchors[j + 1] * t + jitter
         prices.append(round(s.prev * (1 + move / 100), 2))
-        weights.append((1 + 4 * exp(-i / 14) + 2 * exp((i - 240) / 12)) * rng.uniform(0.6, 1.4))
+        weights.append(weight * rng.uniform(0.6, 1.4))
     prices.append(round(s.prev * (1 + s.change / 100), 2))
     weights.append(7)
     if not path:  # closing call auction
@@ -143,7 +153,7 @@ def _session(s):
     )
     unit = ratio * _base_volume(s) / sum(weights)
     points = [
-        dict(time=_minute_time(i), price=p, volume=round(unit * weights[i] / 100) * 100)
+        dict(time=times[i], price=p, volume=round(unit * weights[i] / 100) * 100)
         for i, p in enumerate(prices)
     ]
     amount = sum(m["volume"] * _INDEX_AVERAGE.get(s.code, m["price"]) for m in points)
