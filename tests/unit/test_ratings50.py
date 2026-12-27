@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import core, frames50, ratings50, timing
+from radar import core, dashboard, frames50, ratings50, timing
 from tests.unit.test_daily50 import D, quote, series
 
 
@@ -157,7 +157,7 @@ class Warmup(unittest.TestCase):
             for h in (9, 10, 12, 14, 15, 16):
                 now = D.replace(hour=h)
                 self.assertEqual(
-                    core._labels(quotes, now, mode),
+                    dashboard.quote_labels(quotes, now, mode),
                     {k: timing.quality(q, now, mode) for k, q in quotes.items()},
                 )
 

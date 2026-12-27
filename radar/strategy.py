@@ -254,3 +254,17 @@ def study(quote: dict, bars: list[dict], style: str, min_score: int = 75) -> lis
             status=signal["status"], risk=signal["risk"], returns=returns, pending=pending,
         ))
     return rows
+
+
+def candidates(signals, config):
+    result = []
+    for style in _STYLES:
+        ranked = [
+            s
+            for s in signals
+            if s["style"] == style
+            and s["score"] >= config["minScore"]
+            and s["status"] in ("条件满足", "等待确认")
+        ]
+        result += sorted(ranked, key=lambda s: (-s["score"], s["code"]))[:5]
+    return sorted(result, key=lambda s: -s["score"])

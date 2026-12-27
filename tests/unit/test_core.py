@@ -6,7 +6,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar.core import Core, candidates, fresh, read_csv
+from radar.core import Core
+from radar.daily_csv import read_csv
+from radar.strategy import candidates
+from radar.timing import fresh
 
 
 class Workflow(unittest.TestCase):

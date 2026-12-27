@@ -8,7 +8,8 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from radar import archive, demo, strategy
-from radar.core import Core, candidates
+from radar.core import Core
+from radar.strategy import candidates
 
 DAY = demo.AS_OF[:10]
 CFG = dict(minScore=75, growth=True, tech=True)

@@ -278,3 +278,8 @@ def query(db, filters=None):
         item.update(json.loads(item.pop("evidence")))
         result["rows"].append(item)
     return result
+
+
+def last_report(db):
+    row = db.execute("SELECT result FROM reports ORDER BY day DESC LIMIT 1").fetchone()
+    return json.loads(row[0]) if row else None

@@ -10,10 +10,11 @@ from urllib.error import HTTPError, URLError
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from radar import (
-    core,
+    daily_csv,
     factors15,
     feeds,
     funds28,
+    library_actions,
     market50,
     mood,
     quote_fields,
@@ -91,7 +92,8 @@ def szse(day=DATE, count=1, code=GROWTH):
 class Directory(unittest.TestCase):
     def test_single_symbol_definition(self):
         for exp in (
-            core.STOCK,
+            daily_csv.STOCK,
+            library_actions.STOCK,
             statements28.STOCK,
             funds28.STOCK,
             sectors._STOCK,

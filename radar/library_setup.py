@@ -15,6 +15,7 @@ from . import (
     collector41,
     contest56,
     daily50,
+    demo,
     diary20,
     drill59,
     events29,
@@ -48,11 +49,14 @@ from . import (
     rules21,
     sentinel34,
     service18,
+    strategy,
     strategy54,
     study22,
     tester26,
     validation20,
 )
+from .preferences import POOLS
+from .symbols import INDICES
 
 # Keep module references so each setup uses the implementation active at startup.
 _FEATURES = (
@@ -116,3 +120,50 @@ def setup(db, *, fresh):
     if fresh:
         # An absent preference in an upgraded library still means "all".
         cockpit35.start_layout(db)
+
+
+def seed(core, store):
+    qs = demo.quotes()
+    store.save_quotes(qs)
+    core.q = {q["code"]: q for q in qs}
+    for code in core.q:
+        bars = demo.history(code)
+        core.history[code] = bars
+        store.save_bars(code, bars)
+        if code in INDICES:
+            continue
+        for n in (24, 12, 6, 3):
+            b = bars[-n - 1]
+            old = {
+                **core.q[code],
+                **b,
+                "price": b["close"],
+                "prev": bars[-n - 2]["close"],
+                "time": b["date"] + " 15:00:00",
+            }
+            for s in strategy.analyze(old, bars[:-n]):
+                if s["score"] >= 75 and s["status"] == "条件满足":
+                    store.record(old, s)
+    for i, code in enumerate(
+        ("600519", "600036", "002463", "601899", "600276", "002475", "600580", "300308")
+    ):
+        if code in core.q:
+            store.watch(code, POOLS[i % 4])
+            if i < 3:
+                store.position(
+                    code,
+                    round(core.q[code]["price"] * (0.941, 1.027, 0.897)[i], 2),
+                    (100, 1200, 500)[i],
+                )
+    # Generate demo events from actual points in the illustrative paths.
+    for code, idx in zip(("601899", "600519", "600580", "002594", "002463"), (72, 131, 166, 214, 237)):
+        if code not in core.q:
+            continue
+        q = core.q[code]
+        p = demo.intraday(code)[idx]
+        kind = "above" if p["price"] >= q["prev"] else "below"
+        if code in ("600580", "601899"):
+            store.rule(code, "gain", 3 if code == "600580" else 2, 240)
+        else:
+            store.rule(code, kind, p["price"], 240)
+        store.evaluate([{**q, "time": q["time"][:11] + p["time"][:5] + ":00", "price": p["price"]}])

@@ -9,7 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from radar import adjust17, archive25, cycle27, demo, mood
-from radar.core import Core, Store
+from radar.core import Core
+from radar.store import Store
 
 DAYS = ("2025-09-26", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10")
 END = DAYS[3]
