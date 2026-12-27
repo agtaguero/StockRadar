@@ -10,7 +10,7 @@ from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR
 from functools import lru_cache
 from pathlib import Path
 
-from . import host45
+from . import launch_paths
 
 _kernel = ct.WinDLL("kernel32", use_last_error=True)
 _security = ct.WinDLL("advapi32", use_last_error=True)
@@ -163,10 +163,10 @@ ENTRY = "StockRadar"
 
 
 def _login(home):
-    args = host45.command()
+    args = launch_paths.command(windows=True)
     if not Path(args[0]).is_file() or not Path(home).is_absolute():
         raise ValueError("登录启动需要有效的程序和资料目录")
-    default = Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData/Local") / "StockRadar"
+    default = launch_paths.windows_default()
     # Always quote the executable, including when it contains no spaces.
     value = f'"{args[0]}" ' + subprocess.list2cmdline([*args[1:], "--login"])
     if Path(home) != default:
@@ -178,7 +178,7 @@ def _login(home):
 
 def autostart(enabled=None, home=None):
     """Read-only until explicit opt-in. Never edit a different installation's entry."""
-    value = _login(home or host45.profile())
+    value = _login(home or launch_paths.profile(windows=True))
     hive = winreg.HKEY_CURRENT_USER
     try:
         access = winreg.KEY_QUERY_VALUE | (winreg.KEY_SET_VALUE if enabled is not None else 0)

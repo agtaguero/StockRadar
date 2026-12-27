@@ -6,6 +6,9 @@ import stat
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from . import launch_paths
 
 WINDOWS = os.name == "nt"
 
@@ -66,19 +69,11 @@ def qt_input_setup():
 
 
 def profile():
-    if override := os.getenv("STOCKRADAR_HOME"):
-        return Path(override).absolute()
-    if WINDOWS:
-        return Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData/Local") / "StockRadar"
-    return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "stockradar"
+    return launch_paths.profile(windows=WINDOWS)
 
 
 def command():
-    if getattr(sys, "frozen", False) or (
-        WINDOWS and Path(sys.executable).name.lower() == "stockradar.exe"
-    ):
-        return [sys.executable]
-    return [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "main.py")]
+    return launch_paths.command(windows=WINDOWS)
 
 
 def exclusive(file):
@@ -112,6 +107,18 @@ def safe(path, info, *, private=False, fd=None):
             return False
         return win45.owned(path, private=private, fd=fd)
     return info.st_uid == os.geteuid() and not info.st_mode & (0o077 if private else 0o022)
+
+
+def owned(path, *, directory=False):
+    info = path.lstat()
+    valid = (
+        stat.S_ISDIR(info.st_mode)
+        if directory
+        else stat.S_ISREG(info.st_mode) and single_link(path, info)
+    )
+    if not valid or not safe(path, info):
+        raise ValueError(f"路径类型、所有者或权限不安全，已取消操作：{path}")
+    return info
 
 
 def reader(path):
@@ -148,3 +155,27 @@ def sync_directory(folder):
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def publish(path, target):
+    if WINDOWS:
+        from . import win45
+
+        return win45.move(path, target)
+    os.link(path, target)  # An existing file, even a dangling symlink, is never replaced.
+    path.unlink()
+    sync_directory(target.parent)
+
+
+def write_private(path, data):
+    with NamedTemporaryFile(dir=path.parent, prefix=".key-", delete=False) as f:
+        temp = Path(f.name)
+        try:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+            f.close()
+            replace(temp, path)
+            sync_directory(path.parent)
+        finally:
+            temp.unlink(missing_ok=True)

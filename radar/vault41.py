@@ -11,11 +11,11 @@ import re
 import secrets
 import shutil
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from . import host45
 from . import maintenance as m
 from . import sql41 as sql
+from .host45 import write_private as write
 
 MAGIC = b"SR41K01\0"
 BOX_SIZE = len(MAGIC) + 16 + 12 + 32 + 16
@@ -63,20 +63,6 @@ def unwrap(password, data, context=b"profile"):
 
 def sync(parent):
     host45.sync_directory(parent)
-
-
-def write(path, data):
-    with NamedTemporaryFile(dir=path.parent, prefix=".key-", delete=False) as f:
-        temp = Path(f.name)
-        try:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-            f.close()
-            host45.replace(temp, path)
-            sync(path.parent)
-        finally:
-            temp.unlink(missing_ok=True)
 
 
 def verify(home, password):

@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import stat
 import sys
 import threading
 import time
@@ -16,6 +15,8 @@ from tempfile import TemporaryDirectory
 
 from . import host45
 from . import sql41 as sqlite3
+from .host45 import owned as _owned
+from .host45 import publish as _publish
 from .timing import CST
 
 _ENTRY_MARK = b"X-StockRadar-Managed="
@@ -39,18 +40,6 @@ _COLUMNS = {
 }
 
 
-def _owned(path, *, directory=False):
-    info = path.lstat()
-    valid = (
-        stat.S_ISDIR(info.st_mode)
-        if directory
-        else stat.S_ISREG(info.st_mode) and host45.single_link(path, info)
-    )
-    if not valid or not host45.safe(path, info):
-        raise ValueError(f"路径类型、所有者或权限不安全，已取消操作：{path}")
-    return info
-
-
 def _directory(path, create):
     if create:
         path.mkdir(mode=0o700, exist_ok=True)
@@ -65,16 +54,6 @@ def _stage(folder):
         path = Path(private, "data")
         path.touch(mode=0o600, exist_ok=False)
         yield path
-
-
-def _publish(path, target):
-    if host45.WINDOWS:
-        from . import win45
-
-        return win45.move(path, target)
-    os.link(path, target)  # An existing file, even a dangling symlink, is never replaced.
-    path.unlink()
-    host45.sync_directory(target.parent)
 
 
 def _desktop_path(create=False):

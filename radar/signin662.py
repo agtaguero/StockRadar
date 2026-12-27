@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from . import host45, maintenance, responses662, transport29, vault41
+from . import host45, responses662, transport29
 
 DYNAMIC = "dynamic_agent_client"
 SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
@@ -50,9 +50,9 @@ class Device:
         if self.data is not None:
             return self.data
         try:
-            maintenance._owned(self.path.parent, directory=True)
+            host45.owned(self.path.parent, directory=True)
             try:
-                info = maintenance._owned(self.path)
+                info = host45.owned(self.path)
             except FileNotFoundError:
                 if not create:
                     return dict(accounts=[])
@@ -80,7 +80,7 @@ class Device:
 
     def _save(self, data):
         try:
-            vault41.write(self.path, json.dumps(data).encode("ascii"))
+            host45.write_private(self.path, json.dumps(data).encode("ascii"))
         except (OSError, ValueError):
             raise ValueError(_DEVICE) from None
         self.data = data
