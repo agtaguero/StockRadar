@@ -8,7 +8,7 @@
   const link=(page,title)=>api().btn('nav',title,'link','',page);
   const on=value=>value?'yes':'no';
   function body(d,confirm,saved,embedded=false){
-    const live=d.mode==='live',prefs=d.preferences35||{},cfg=d.workBadge50?.config||{},plan=d.workBadge50?.plan||{};
+    const live=d.mode==='live',cfg=d.workBadge50?.config||{},plan=d.workBadge50?.plan||{};
     const current=cfg.enabled?(cfg.network?'full':'local'):'off';
     const head=`<div class="w50-context">${status(live?'联网行情':'示例数据',live?'good':'wait')}${note('只应用于当前行情库。点选后立即保存。')}<span role="status">${e(saved)}</span></div>`;
     const basic=item('盘中自动刷新',live?'按 '+d.config.interval+' 秒间隔刷新个人行情与当前页面，可能受源站延迟影响。':'切换至联网行情后，可更新沪深股票、跟踪自选与持仓。',

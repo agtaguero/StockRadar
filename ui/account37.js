@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,empty,field,select,toggle,submit,form,stats,table,pageTable,chart,register}=RadarUI.Studio;
+  const {api,e,n,delta,status,note,warn,btn,go,tabs,line,block,field,select,toggle,submit,form,stats,table,pageTable,chart,register}=RadarUI.Studio;
   const sections={summary:'账户概览',flow:'逐笔流水',daily:'净值报表',import:'导入与登记',plans:'事前计划',batches:'导入历史'};
   const frequency={daily:'按日',month:'按月',quarter:'按季',year:'按年'};
   const position=p=>e(p.name||p.code||'资金')+note(p.code);

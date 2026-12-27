@@ -48,6 +48,7 @@
     form.querySelectorAll('[type=checkbox][name]').forEach(t=>out[t.name]=t.checked);
     return out;
   }
+  const controls = new WeakMap();
   function manage(key, spec){
     let s;
     const root=()=>document.getElementById(key+'View');
@@ -99,21 +100,22 @@
       }
       await work(owner=>spec.action(owner,act,v,el));
     };
-    return {
-      title:spec.title, inner:spec.inner, host:spec.host || key, handle,
-      page, enter, reset, draw, work, root, state:()=>s,
+    const entry = {
+      title:spec.title, inner:spec.inner, page, enter, reset,
       // An incoming page can invalidate its previous selection before the first render.
       willEnter:spec.willEnter && (params=>spec.willEnter(s,params)),
       leave:spec.leave && (next=>spec.leave(s,next)),
       receive:spec.receive && (msg=>spec.receive(s,msg,draw,work,root))
     };
+    controls.set(entry, {host: spec.host || key, root, handle});
+    return {entry, controller: {page, enter, draw, work, root, state: () => s}};
   }
   // A single pair of delegates also handles nested pages such as today's tasks.
   function controller(element) {
     const root = element?.closest('[data-studio]');
     if (!root) return;
-    const entry = RadarUI.Studio.pages[root.dataset.studio];
-    if (entry?.host === api().here() && entry.root() === root) return entry;
+    const control = controls.get(RadarUI.Studio.pages[root.dataset.studio]);
+    if (control?.host === api().here() && control.root() === root) return control;
   }
   RadarUI.events.on('click', event => {
     const button = event.target.closest('[data-do]');

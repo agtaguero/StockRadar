@@ -1,7 +1,7 @@
 /* Shared, paged market view. Never push the complete exchange list through WebChannel on a tick. */
 (() => {
   'use strict';
-  const {api,e,n,delta,note,warn,status,btn,go,tabs,line,block,empty,field,select,register}=RadarUI.Studio;
+  const {api,e,n,delta,note,warn,btn,go,tabs,line,block,empty,field,select,register}=RadarUI.Studio;
   const fmt=v=>v==null?'—':n(v,0);
   function reportValues(rows){
     const amounts=[['revenue','营业总收入 / 亿'],['parentProfit','归母净利润 / 亿'],['coreProfit','扣非归母净利润 / 亿']];

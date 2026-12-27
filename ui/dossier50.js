@@ -1,7 +1,7 @@
 /* Section failures are local. Keep the lookup field and the selected tab alive during downloads. */
 (() => {
   'use strict';
-  const {api,e,n,delta,status,note,warn,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=RadarUI.Studio;
+  const {api,e,n,delta,status,note,btn,go,line,block,empty,stats,table,tabs,form,submit,register}=RadarUI.Studio;
   const {head,direct,watch,name,jobs,apply,progress,stop,follow,leave,fmt}=RadarUI.Work50;
   const categories={trend:'走势与盘口',brief:'研究摘要',report:'财务估值',funds:'资金与两融',news:'公司与公告',press:'相关资讯'};
   const labels={quote:'行情盘口',bars:'日线',company:'概况',stock:'个股资金',finance:'财报',news:'公告',press:'资讯',margin:'两融',dragon:'龙虎榜'};

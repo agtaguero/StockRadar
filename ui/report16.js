@@ -356,7 +356,7 @@
   }
 
   function details(r) {
-    const { esc, fmt, icon, pct } = ui;
+    const { esc, fmt, icon } = ui;
     const { tab } = state;
     const order = tab === 'orders', closed = tab === 'trades', daily = tab === 'curve';
     const title = daily ? esc(r.date) : `${esc(r.name)} <small class="num">${esc(r.code)}</small>`;

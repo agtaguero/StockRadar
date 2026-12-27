@@ -41,8 +41,12 @@
       handlers.add(item);
       routes.clear();
       return () => {
-        handlers.delete(item);
+        if (!handlers.delete(item)) return;
         routes.clear();
+        if (!handlers.size) {
+          target.removeEventListener(type, dispatch, capture);
+          streams.delete(key);
+        }
       };
     }
     streams.set(key, subscribe);

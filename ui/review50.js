@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const {api,e,n,delta,note,warn,status,btn,go,line,tabs,block,empty,select,stats,table,pageTable,register}=RadarUI.Studio;
-  const {head,direct,watch,name,fmt,jobs,apply,stop,progress,preserve}=RadarUI.Work50;
+  const {head,direct,watch,name,fmt,jobs,apply,progress,preserve}=RadarUI.Work50;
   const options={short:'短线',swing:'波段',long:'长线'};
   const money=v=>api().hideBalance()?'••••':n(v);
   const pnl=v=>api().hideBalance()?'••••':delta(v,' 元');

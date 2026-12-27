@@ -8,10 +8,12 @@
   // the managed form, request state and error controls provided by Studio.
   function register(key, spec) {
     if (pages[key]) throw Error('重复登记页面 ' + key);
-    const entry = spec.view ? Studio.manage(key, spec) : spec;
+    const managed = spec.view ? Studio.manage(key, spec) : null;
+    const entry = managed ? managed.entry : spec;
     if (!entry.paint && !entry.page) throw Error('页面缺少绘制方法 ' + key);
     pages[key] = entry;
-    return entry;
+    // Keep private form data, job state and write helpers with the owning module.
+    return managed ? managed.controller : entry;
   }
 
   // Persisted destinations, dependent receivers and resets have separate orders.
