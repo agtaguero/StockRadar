@@ -23,12 +23,12 @@
     const inputKey=f.auth==='memory', env=f.auth==='env';
     const saved=s.data.hasKey&&s.data.auth==='memory'&&p.id===s.data.provider&&s.data.endpoint===f.endpoint;
     return `<div class="m29-credentials">
-      <label>密钥来源<select id="m29-auth" ${s.busy?'disabled':''}>
+      <label>密钥来源<select id="m29-auth" ${s.busy||s.saving?'disabled':''}>
         <option value="memory" ${inputKey?'selected':''}>本次会话</option>
         <option value="env" ${env?'selected':''}>环境变量</option>
         ${p.id==='compatible'&&!s.fromCloud?`<option value="none" ${f.auth==='none'?'selected':''}>免密 · 仅本机</option>`:''}
       </select></label>
-      ${inputKey?`<label>API 密钥<input type="password" id="m29-key" autocomplete="new-password" spellcheck="false" maxlength="1024" ${s.busy?'disabled':''}
+      ${inputKey?`<label>API 密钥<input type="password" id="m29-key" autocomplete="new-password" spellcheck="false" maxlength="1024" ${s.busy||s.saving?'disabled':''}
            placeholder="${saved?'已设置 · 留空保持，修改地址须重新输入':'仅留在内存中，关闭软件即失效'}"></label>`:
         env?`<div>启动软件前设置变量<code>${esc(p.env)}</code></div>`:
         '<small>仅适用于受信任的本机服务。请核对服务是否会将消息转发到外部。</small>'}
@@ -214,14 +214,15 @@
         sync(s,d);
         s.note=f.provider==='chatgpt'?(k==='clear'?'已停用本用途，账号仍保持登录。':'设置已保存，未请求模型。'):k==='clear'?'授权已关闭，会话密钥已清除。':'设置已保存，尚未连接服务。';
       }else if(k==='preview'){
+        s.saving=true;s.note='正在准备测试预览…';draw();
         const preview=await request(s,'previewModelTest29');
-        if(!s.dirty&&s===state)s.preview=preview;
+        if(!s.dirty&&s===state){s.preview=preview;s.note='';}
       }else if(k==='confirm'&&s.preview&&!s.busy){
         const ticket=s.preview.ticket;
         s.preview=null;s.busy=true;s.note='正在连接，首次加载本机模型可能需要一些时间。';draw();
         await request(s,'testModel29',{ticket,confirm:true});
       }else if(k==='cancel'||k==='stop'){
-        s.preview=null;s.note=s.busy?'正在停止…':'已取消，未发送。';
+        s.saving=true;s.preview=null;s.note=s.busy?'正在停止…':'已取消，未发送。';draw();
         await request(s,'stopModelTest29');
       }
     }catch(e){s.error=e.message;if(k==='confirm')s.busy=false;}
