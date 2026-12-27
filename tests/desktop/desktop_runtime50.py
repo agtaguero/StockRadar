@@ -11,16 +11,23 @@ from unittest.mock import Mock, patch
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
 
+import radar
 from radar.ai import audit, cloud_engine, cloud_jobs, session_controller, transport
 from radar.app import core, desktop_window, native_dialogs, tray, vault, web_bridge
 from radar.base import database, timing
 from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import SECRET, at
 
+
+def verify_installed_modules(root):
+    """The encrypted desktop imports its window and library directly, without running main."""
+    for module in (radar, desktop_window, core, web_bridge, database, vault):
+        if not Path(module.__file__).resolve().is_relative_to(root):
+            raise RuntimeError(f"Expected installed {module.__name__}")
+
+
 if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file():
-    root = Path(sys.executable).resolve().parents[1] / "app"
-    for module in ("radar", "main"):
-        assert Path(sys.modules[module].__file__).resolve().is_relative_to(root)
+    verify_installed_modules(Path(sys.executable).resolve().parents[1] / "app")
 
 CLOCK = at(hms="08:30:00")
 

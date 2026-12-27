@@ -17,7 +17,7 @@ if os.name == "nt" and (Path(sys.executable).parent / "python313._pth").is_file(
     launch.prepare()
     sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from tests.support.desktop_kit import PRELUDE, QApplication, QTimer, Window
+from tests.support.desktop_kit import PRELUDE, QApplication, QTimer, Window, start_when_ready
 
 REPLAY = r"""
 const record = {scale:devicePixelRatio, samples:SAMPLES, timings:{}, fullPaints:{}};
@@ -225,8 +225,7 @@ def main():
         def poll():
             page.runJavaScript("window.answer||''", result)
 
-        QTimer.singleShot(800, lambda: page.runJavaScript(script))
-        QTimer.singleShot(1000, poll)
+        start_when_ready(page, script, poll)
         QTimer.singleShot(480000, window.quit)
         app.exec()
         assert results, "chart replay timed out"

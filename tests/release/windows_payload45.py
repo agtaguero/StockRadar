@@ -21,6 +21,7 @@ def flow(home, close):
 
     from radar.app.desktop_window import Window
     from tests.release import package_flow41 as steps
+    from tests.support.desktop_kit import start_when_ready
 
     home.mkdir(mode=0o700)
     (home / "mode").write_text("live" if close else "demo")
@@ -51,8 +52,7 @@ def flow(home, close):
     def poll():
         page.runJavaScript("window.observed || ''", record)
 
-    QTimer.singleShot(500, lambda: page.runJavaScript(script))
-    QTimer.singleShot(1100, poll)
+    start_when_ready(page, script, poll)
     QTimer.singleShot(130000, win.quit)
     app.exec()
     check(results == ["OK"], results)

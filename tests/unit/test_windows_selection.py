@@ -268,6 +268,31 @@ class WindowsSelection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "缺少窗口耗时"):
             windows_release46._check_daily_times(data)
 
+    def test_encrypted_desktop_verifies_loaded_modules_without_main(self):
+        from radar.base.launch_paths import APP_ROOT
+        from tests.desktop import desktop_runtime50 as runtime
+
+        checkout = self.root / "checkout.py"
+        checkout.touch()
+        with patch.dict(sys.modules):
+            sys.modules.pop("main", None)
+            runtime.verify_installed_modules(APP_ROOT)
+            self.assertNotIn("main", sys.modules)
+            for module in (
+                runtime.radar,
+                runtime.desktop_window,
+                runtime.core,
+                runtime.web_bridge,
+                runtime.database,
+                runtime.vault,
+            ):
+                with (
+                    self.subTest(module=module.__name__),
+                    patch.object(module, "__file__", str(checkout)),
+                    self.assertRaisesRegex(RuntimeError, module.__name__),
+                ):
+                    runtime.verify_installed_modules(APP_ROOT)
+
     def test_packaged_process_loads_tag_fixtures_and_installed_application(self):
         def write(path, code=""):
             path.parent.mkdir(parents=True, exist_ok=True)
