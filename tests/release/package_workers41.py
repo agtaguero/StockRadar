@@ -10,7 +10,7 @@ import secrets
 import subprocess
 import tempfile
 import time
-from contextlib import closing
+from contextlib import ExitStack, closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -18,18 +18,37 @@ from unittest.mock import patch
 from radar.app import schedule_settings, vault
 from radar.app.core import Core
 from radar.base import channels, database, host, monitor_state, timing
-from radar.market import collection_settings, data_center, refresh_schedule
+from radar.market import collection_settings, data_center, refresh_schedule, worker_scope
 from radar.portfolio import account
 from radar.workers import collector, monitor_worker
 from tests.release.verify_release import DEBIAN, DEFAULT, check
 
+# The worker implements the process. Its settings belong to the shared state module.
+WORKERS = (
+    ("--monitor", monitor_state, monitor_worker.running),
+    ("--archive", collection_settings, collector.running),
+)
 
-def child(exe, home, flag):
+
+def wait_for_exit(proc):
+    try:
+        proc.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+
+
+def child(children, exe, home, flag):
     proc = subprocess.Popen(
         [exe, flag],
         env=dict(os.environ, HOME=str(home), STOCKRADAR_HOME=str(home), XDG_DATA_HOME=str(home)),
         stdin=subprocess.PIPE,
     )
+    children.callback(wait_for_exit, proc)
     with proc.stdin as pipe:
         pipe.write(database.key())
     return proc
@@ -53,14 +72,14 @@ def switch_worker(exe, home):
         check(collection_settings.configured(home) == background, "独立任务配置不符")
 
     try:
-        check(not collector.pool(core, collector.DEFAULT), "应当使用空范围离线检查")
+        check(not worker_scope.pool(core, collection_settings.DEFAULT), "应当使用空范围离线检查")
         with patch.object(host, "command", return_value=[str(exe)]):
             apply(True, True)
         proc = desk.proc
         check(proc is not None, "收盘更新未启动独立进程")
         until = time.monotonic() + 20
         while proc.poll() is None and time.monotonic() < until:
-            state = channels.read(home / collector.HEART)
+            state = channels.read(home / collection_settings.HEART)
             if state.get("beat") and state["status"] != "已停止" and collector.running(home):
                 break
             time.sleep(0.1)
@@ -69,7 +88,7 @@ def switch_worker(exe, home):
         apply(False, False)
         check(proc.wait(timeout=15) == 0 and not collector.running(home), "切回窗口后未停止")
         check(refresh_schedule.settings(core.db)["time"] == "18:42", "切换后丢失时间")
-        check(channels.read(home / collector.HEART)["status"] == "已停止", "暂停未写入")
+        check(channels.read(home / collection_settings.HEART)["status"] == "已停止", "暂停未写入")
         print("统一更新设置 · 已验证加密库授权、进程启动、切回窗口和独立任务停止")
     finally:
         if desk.proc and desk.proc.poll() is None:
@@ -90,16 +109,26 @@ def run(exe, home, sample, minutes=False):
             check(not preview["errors"], "合成账本预览")
             account.commit(core, stage, dict(token=stage["token"], confirm=True, acceptUnknown=True))
             check(
-                not monitor_worker.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测"
+                not worker_scope.resolve(core.db.connection, monitor_state.DEFAULT), "未授权的重点监测"
             )
-            check(not collector.pool(core, collector.DEFAULT), "未授权的独立积累")
+            check(not worker_scope.pool(core, collection_settings.DEFAULT), "未授权的独立积累")
     finally:
         core.db.close()
-    vault.transition(home, secrets.token_urlsafe(24), enable=True)
+    try:
+        vault.transition(home, secrets.token_urlsafe(24), enable=True)
+        check_workers(exe, home, sample, minutes)
+        if not sample:
+            switch_worker(exe, home)
+    finally:
+        database.activate(None)
+    print("Windows" if os.name == "nt" else "DEB", "· 加密库独立监测、积累、心跳、防重入和暂停通过")
+
+
+def check_workers(exe, home, sample, minutes):
     now = timing.now()
     target = data_center.latest(now)
     settings = dict(
-        collector.DEFAULT,
+        collection_settings.DEFAULT,
         enabled=True,
         ledger=sample,
         minutes=minutes,
@@ -107,27 +136,29 @@ def run(exe, home, sample, minutes=False):
         manual=target,
         requested=str(now.date()),
     )
-    channels.write(home / collector.CONFIG, settings)
+    channels.write(home / collection_settings.CONFIG, settings)
     channels.write(
-        home / monitor_worker.CONFIG,
+        home / monitor_state.CONFIG,
         dict(monitor_state.DEFAULT, enabled=True, background=True, ledger=sample),
     )
     procs = []
-    try:
-        for module, flag in ((monitor_worker, "--monitor"), (collector, "--archive")):
-            proc = child(exe, home, flag)
-            procs.append((proc, module))
+    # Request both stops before waiting for either process. Even a failed test or
+    # config write must reap every process before its temporary profile disappears.
+    with ExitStack() as children, ExitStack() as pause:
+        for flag, state, running in WORKERS:
+            proc = child(children, exe, home, flag)
+            pause.callback(channels.write, home / state.CONFIG, state.DEFAULT)
+            procs.append((proc, state, running))
             until = time.monotonic() + 20
             while proc.poll() is None and time.monotonic() < until:
-                if channels.read(home / module.HEART).get("beat"):
+                if channels.read(home / state.HEART).get("beat"):
                     break
                 time.sleep(0.1)
-            check(module.running(home), "服务未能启动 " + flag)
-            check(channels.read(home / module.HEART)["beat"], "未写入加密心跳")
-            check(child(exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
+            check(running(home), "服务未能启动 " + flag)
+            check(channels.read(home / state.HEART)["beat"], "未写入加密心跳")
+            check(child(children, exe, home, flag).wait(timeout=15) == 2, "重复运行未阻止")
         check(
-            channels.read(home / monitor_worker.HEART).get("codes", [])
-            == (["600036"] if sample else []),
+            channels.read(home / monitor_state.HEART).get("codes", []) == (["600036"] if sample else []),
             "独立进程监测范围不符",
         )
         if sample:
@@ -141,7 +172,7 @@ def run(exe, home, sample, minutes=False):
                     ).fetchall()
                     if len(rows) == total and all(r[2] for r in rows):
                         break
-                    check(all(p.poll() is None for p, _ in procs), "服务提前退出")
+                    check(all(p.poll() is None for p, _, _ in procs), "服务提前退出")
                     time.sleep(0.5)
                 print(target, rows, flush=True)
                 check(
@@ -165,25 +196,10 @@ def run(exe, home, sample, minutes=False):
                     if len(stamps) == 238:
                         check(stamps[-2] == "14:57", "集合竞价之外的缺口")
                 check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "完整性")
-    finally:
-        for proc, module in procs:
-            channels.write(home / module.CONFIG, module.DEFAULT)
-        for proc, _ in procs:
-            try:
-                proc.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
-                proc.wait(timeout=10)
-        for proc, module in procs:
-            check(proc.returncode == 0 and not module.running(home), "服务未停止")
-            check(channels.read(home / module.HEART)["status"] == "已停止", "停止状态未记录")
-            check(b"600036" not in (home / module.HEART).read_bytes(), "心跳披露代码")
-        try:
-            if not sample:
-                switch_worker(exe, home)
-        finally:
-            database.activate(None)
-    print("Windows" if os.name == "nt" else "DEB", "· 加密库独立监测、积累、心跳、防重入和暂停通过")
+    for proc, state, running in procs:
+        check(proc.returncode == 0 and not running(home), "服务未停止")
+        check(channels.read(home / state.HEART)["status"] == "已停止", "停止状态未记录")
+        check(b"600036" not in (home / state.HEART).read_bytes(), "心跳披露代码")
 
 
 if __name__ == "__main__":
