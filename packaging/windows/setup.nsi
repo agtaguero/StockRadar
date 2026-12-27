@@ -40,6 +40,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 Var NewDir
 Var OldDir
+Var OwnerMarker
 
 !macro ensureIdle
   System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\StockRadar.Windows.Desktop") p.r0'
@@ -63,17 +64,47 @@ Var OldDir
   ${EndIf}
 !macroend
 
-!macro checkOwner
-  ; A foreign file with the same name must not authorize replacement.
-  StrCpy $1 ""
-  ClearErrors
-  FileOpen $0 "$INSTDIR\StockRadar.install" r
-  ${IfNot} ${Errors}
-    FileRead $0 $1 11
-    FileClose $0
+!macro readOwner base
+  ; All released markers are one unpadded ASCII string, with no newline.
+  ; Reject short reads, embedded NULs, extra lines and links before cleanup.
+  StrCpy $OwnerMarker ""
+  System::Call 'kernel32::GetFileAttributesW(w "${base}") i.r1'
+  IntOp $1 $1 & 0x410
+  ${If} $1 = 0x10
+    System::Call 'kernel32::GetFileAttributesW(w "${base}\StockRadar.install") i.r1'
+    IntOp $1 $1 & 0x410
+    ${If} $1 = 0
+      ClearErrors
+      FileOpen $0 "${base}\StockRadar.install" r
+      ${IfNot} ${Errors}
+        FileSeek $0 0 END $2
+        FileSeek $0 0 SET
+        FileRead $0 $OwnerMarker
+        FileClose $0
+        StrLen $1 $OwnerMarker
+        ${If} ${Errors}
+        ${OrIf} $1 <> $2
+          StrCpy $OwnerMarker ""
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
   ${EndIf}
-  ${If} $1 != "StockRadar "
+!macroend
+
+!macro checkOwner
+  !insertmacro readOwner "$INSTDIR"
+  StrCpy $1 $OwnerMarker 11
+  ${If} $1 S!= "StockRadar "
     MessageBox MB_OK|MB_ICONSTOP "目标文件夹不属于本程序或安装标记已损坏，已保留原文件。" /SD IDOK
+    SetErrorLevel 4
+    Abort
+  ${EndIf}
+!macroend
+
+!macro checkUninstallOwner
+  !insertmacro checkOwner
+  ${If} $OwnerMarker S!= "StockRadar ${VERSION}"
+    MessageBox MB_OK|MB_ICONSTOP "卸载程序与已安装版本不匹配，已保留原文件。" /SD IDOK
     SetErrorLevel 4
     Abort
   ${EndIf}
@@ -114,7 +145,7 @@ Function un.onInit
     Abort
   ${EndIf}
   !insertmacro checkTarget
-  !insertmacro checkOwner
+  !insertmacro checkUninstallOwner
   !insertmacro ensureIdle
 FunctionEnd
 
@@ -166,18 +197,12 @@ Section
     Goto fail
   ${EndIf}
   ${If} $OldDir != ""
-    StrCpy $2 ""
-    FileOpen $0 "$OldDir\StockRadar.install" r
-    ${IfNot} ${Errors}
-      FileRead $0 $2 13
-      FileClose $0
+    !insertmacro readOwner "$OldDir"
+    ${If} $OwnerMarker S== "StockRadar ${VERSION}"
+      !insertmacro cleanPayload "$OldDir"
+    ${Else}
+      !insertmacro cleanPrevious "$OldDir" "$OwnerMarker"
     ${EndIf}
-    ${If} $2 == "StockRadar 4."
-    ${OrIf} $2 == "StockRadar 5."
-    ${OrIf} $2 == "StockRadar 6."
-      !insertmacro cleanPrevious "$OldDir"
-    ${EndIf}
-    !insertmacro cleanPayload "$OldDir"
   ${EndIf}
   SetOutPath "$INSTDIR"
   CreateDirectory "${MENU}"
@@ -209,7 +234,7 @@ SectionEnd
 
 Section "Uninstall"
   !insertmacro checkTarget
-  !insertmacro checkOwner
+  !insertmacro checkUninstallOwner
   !insertmacro ensureIdle
   SetOutPath "$TEMP"
   ReadRegStr $0 HKCU "${LOGIN}" "StockRadar"

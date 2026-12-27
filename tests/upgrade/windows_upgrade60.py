@@ -1,7 +1,46 @@
 """Run with the installed runtime on a throwaway upgrade profile."""
 
+import os
+import stat
 import sys
 from pathlib import Path
+
+
+def _directory_id(path):
+    info = path.stat(follow_symlinks=False)
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or not info.st_ino
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        return None
+    return f"{info.st_dev}/{info.st_ino}"
+
+
+def check_cleanup(step, program, profile):
+    """The installer moves the old directory to a generated sibling name."""
+    marker = profile / "old-directory.txt"
+    foreign = ("app/docs/plan-6.6.2.md", "app/ui/shared/app.js")
+    owned = ("app/radar/core.py", "app/ui/app.js", "runtime/python.exe", "StockRadar.install")
+    if step == "seed":
+        identity = _directory_id(program)
+        assert identity and all((program / path).is_file() for path in owned)
+        assert (program / "StockRadar.install").read_text() == "StockRadar 6.0.0"
+        marker.write_text(identity, encoding="ascii")
+        # One name belongs to a later 6.x build, the other only to 7.x.
+        for path in foreign:
+            probe = program / path
+            probe.parent.mkdir(exist_ok=True)
+            with probe.open("x", encoding="ascii") as stream:
+                stream.write(identity)
+        return
+    identity = marker.read_text(encoding="ascii")
+    assert identity != _directory_id(program)
+    (old,) = [entry for entry in program.parent.iterdir() if _directory_id(entry) == identity]
+    for path in foreign:
+        assert (old / path).read_text(encoding="ascii") == identity, path
+    for path in owned:
+        assert not (old / path).exists(), path
 
 
 def main():
@@ -46,6 +85,17 @@ def main():
         print("Windows profile", version, step, "OK", flush=True)
     finally:
         app.db.close()
+    # Never add probes to a locally installed application. The release job
+    # creates a disposable 6.0.0 installation after checking the path is free.
+    if (
+        os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+        and os.environ.get("GITHUB_REPOSITORY") == "agtaguero/StockRadar"
+    ):
+        assert root.parent.resolve() == Path(os.environ["STOCKRADAR_HOME"]).resolve()
+        assert installed.parent == Path(os.environ["LOCALAPPDATA"]).resolve() / "Programs/StockRadar"
+        check_cleanup(step, installed.parent, root)
+        print("Windows upgrade cleanup", step, "OK")
 
 
 if __name__ == "__main__":

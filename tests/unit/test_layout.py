@@ -1,13 +1,16 @@
 """Release file selection has to work without Git and across both platforms."""
 
+import hashlib
 import importlib.util
 import os
+import re
 import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tests.release.verify_release import verify_source
+from tests.upgrade.windows_upgrade60 import check_cleanup
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("distribution_layout", ROOT / "packaging/layout.py")
@@ -111,29 +114,112 @@ class WindowsOwnership(unittest.TestCase):
         spec.loader.exec_module(cls.policy)
 
     def test_upgrade_cleanup_is_limited_to_verified_flat_files(self):
-        before = self.policy.retired_files([])
-        self.assertEqual(len(before), 498)
         names = ["app/ui/shared/chart.js", "app/docs/USER-GUIDE.md", "app/radar/__init__.py"]
-        self.assertEqual(self.policy.retired_files(names), before - set(names))
         script = self.policy.script(names)
-        previous, current = script.split("!macro cleanPayload base")
+        current, previous = script.split("!macro cleanPrevious base marker")
         self.assertIn(r"app\radar\core.py", previous)
         self.assertNotIn(r"app\radar\core.py", current)
-        self.assertNotIn(r"app\docs\USER-GUIDE.md", previous)
+        self.assertIn(r"app\docs\USER-GUIDE.md", previous)
         self.assertIn(r"app\docs\USER-GUIDE.md", current)
         self.assertIn(r"app\ui\shared\chart.js", current)
+        self.assertNotIn(r"app\ui\shared\chart.js", previous)
         self.assertNotIn("RMDir /r", script)
         self.assertNotIn("*", script)
-        self.assertIn("GetFileAttributesW", previous)
-        self.assertIn("0x400", current)
+        for macro in current, previous:
+            for folder in re.findall(r'RMDir "([^"]+)"', macro):
+                self.assertIn(f'GetFileAttributesW(w "{folder}")', macro)
+            self.assertIn("IntOp $8 $8 & 0x410", macro)
+            self.assertIn("${If} $8 = 0x10", macro)
         setup = (ROOT / "packaging/windows/setup.nsi").read_text(encoding="utf-8")
         self.assertEqual(setup.count("!insertmacro cleanPrevious"), 1)
-        self.assertIn('!insertmacro cleanPrevious "$OldDir"', setup)
+        self.assertIn('!insertmacro readOwner "$OldDir"', setup)
+        self.assertIn("FileSeek $0 0 END $2", setup)
+        self.assertIn("StrLen $1 $OwnerMarker", setup)
+        self.assertIn("${OrIf} $1 <> $2", setup)
+        self.assertEqual(setup.count('!insertmacro cleanPayload "$OldDir"'), 1)
+        self.assertIn(
+            '${If} $OwnerMarker S== "StockRadar ${VERSION}"\n'
+            '      !insertmacro cleanPayload "$OldDir"\n'
+            "    ${Else}\n"
+            '      !insertmacro cleanPrevious "$OldDir" "$OwnerMarker"\n'
+            "    ${EndIf}",
+            setup,
+        )
+        self.assertIn('${If} $OwnerMarker S!= "StockRadar ${VERSION}"', setup)
+
+    def test_generated_removals_match_each_released_inventory(self):
+        # Read the generated NSIS instructions, not just the input file. The
+        # first Windows ZIP had four more files than the 4.5.0 source tag.
+        previous = self.policy.script(["app/ui/shared/app.js"]).split("!macro cleanPrevious")[1]
+        markers = re.findall(
+            r'\$\{If\} \$\{marker\} S== "StockRadar ([0-9.]+)"\s+StrCpy \$9 (\d+)', previous
+        )
+        self.assertIn("StrCpy $9 0", previous)
+        self.assertEqual(len(markers), 23)
+        introduced = {}
+        threshold = 0
+        for line in previous.splitlines():
+            if match := re.fullmatch(r"\s*\$\{If\} \$9 >= (\d+)", line):
+                threshold = int(match[1])
+            if 'Delete "' in line:
+                self.assertGreater(threshold, 0)
+                path = (
+                    line.strip().removeprefix('Delete "${base}\\').removesuffix('"').replace("\\", "/")
+                )
+                self.assertNotIn(path, introduced)
+                introduced[path] = threshold
+
+        # SHA-256 of each complete version followed by its sorted ZIP paths,
+        # one LF after every field. This includes all runtime and license files.
+        digest = hashlib.sha256()
+        for version, index in markers:
+            paths = {p for p, first in introduced.items() if first <= int(index)}
+            paths.remove("Uninstall.exe")
+            paths.remove("StockRadar.install")
+            if version == "6.6.1":
+                self.assertNotIn("app/radar/tools662.py", paths)
+            if version == "6.6.2":
+                self.assertIn("app/radar/tools662.py", paths)
+                self.assertEqual(len(paths), 1067)
+                flat = r"app/(?:radar/[^/]+\.py|ui/[^/]+\.(?:css|js)|docs/[^/]+\.md)"
+                self.assertEqual(sum(bool(re.fullmatch(flat, p)) for p in paths), 498)
+            digest.update(("\n".join([version, *sorted(paths)]) + "\n").encode("ascii"))
+        self.assertEqual(
+            digest.hexdigest(), "249ea313a6bffdc4da79df5f0ca56547ab741140bf67cc5094f3a8b5394924f5"
+        )
 
     def test_old_file_listing_cannot_select_arbitrary_content(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "paths.txt"
             for name in ("../file.py", "ui/*.js", "app/a.py", "docs/x/../y.md", "radar/key.pem"):
-                path.write_text(name, encoding="ascii")
+                path.write_text("[4.5.0]\n" + name + "\n", encoding="ascii")
                 with self.subTest(name=name), self.assertRaises(ValueError):
-                    self.policy.retired_files([], listing=path)
+                    self.policy.releases(path)
+            accepted = self.policy.PREVIOUS.read_text(encoding="ascii")
+            path.write_text(accepted.replace("[6.6.2]", "[6.6.9]"), encoding="ascii")
+            with self.assertRaises(ValueError):
+                self.policy.releases(path)
+
+    def test_upgrade_probes_follow_only_the_renamed_directory(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / "Programs/StockRadar"
+            old = current.with_name("old.tmp")
+            unrelated = current.with_name("other")
+            names = ("app/radar/core.py", "app/ui/app.js", "runtime/python.exe", "StockRadar.install")
+            for name in names:
+                path = current / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("StockRadar 6.0.0", encoding="ascii")
+            unrelated.mkdir()
+            check_cleanup("seed", current, root)
+            current.rename(old)
+            current.mkdir()
+            with self.assertRaises(AssertionError):
+                check_cleanup("verify", current, root)
+            for name in names:
+                (old / name).unlink()
+            check_cleanup("verify", current, root)
+            (old / "app/ui/shared/app.js").write_text("changed", encoding="ascii")
+            with self.assertRaises(AssertionError):
+                check_cleanup("verify", current, root)

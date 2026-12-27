@@ -1,23 +1,34 @@
 """Generate NSIS removals from reviewed install paths, never from the user's disk."""
 
+import hashlib
 import re
 from collections import defaultdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-# Union of flat application code and Markdown shipped by v4.5.0 through v6.6.2.
-# v6.6.2 (688bd3a) contains the entire set. Never expand it with globs at install time.
 PREVIOUS = Path(__file__).with_name("legacy.txt")
-OLD_FILE = re.compile(r"(?:radar/[\w-]+\.py|ui/[\w-]+\.(?:css|js)|docs/[\w.-]+\.md)", re.ASCII)
+# Canonical LF, one path per line. Each [version] adds only the paths first
+# shipped in that Windows ZIP. An empty section is a real, supported version.
+# All 23 inventories are cumulative, including the Windows-only files of 4.5.0.
+INVENTORY = "de4f965704a567dfa27a9ce4901522fb93d052e9b6d395bd912d9b5a4220231a"
+INSTALLER = ("Uninstall.exe", "StockRadar.install")
+EMPTY_DIRS = ("runtime/site-packages/PySide6/resources/locales",)
 
 
-def retired_files(current, listing=PREVIOUS):
-    paths = listing.read_text(encoding="ascii").splitlines()
-    if paths != sorted(set(paths)) or not all(OLD_FILE.fullmatch(p) for p in paths):
+def releases(listing=PREVIOUS):
+    """Require review of the exact version boundaries as well as the filenames."""
+    text = listing.read_text(encoding="ascii")
+    if hashlib.sha256(text.encode("ascii")).hexdigest() != INVENTORY:
         raise ValueError("旧版程序路径清单异常")
-    return {"app/" + name for name in paths}.difference(current)
+    entries = {}
+    for row in text.splitlines():
+        if match := re.fullmatch(r"\[([0-9]+\.[0-9]+\.[0-9]+)\]", row):
+            entries[match[1]] = group = []
+        else:
+            group.append(row)
+    return entries
 
 
-def _macro(name, files, extra_dirs=()):
+def _removals(files, *, extra_dirs=()):
     directories = defaultdict(set)
     children = defaultdict(set)
     for path in files:
@@ -28,36 +39,52 @@ def _macro(name, files, extra_dirs=()):
             children[folder.parent].add(folder)
             folder = folder.parent
 
-    lines = [f"!macro {name} base"]
-
     def visit(folder, indent):
-        # Do not traverse a junction or a user-supplied symlink inside a program folder.
+        # Enter only a normal directory, including at the root. Missing paths
+        # and reparse points cannot authorize removal of anything below them.
+        name = "${base}" + ("\\" + str(PureWindowsPath(folder)) if folder.parts else "")
+        yield indent + f"""System::Call 'kernel32::GetFileAttributesW(w "{name}") i.r8'"""
+        yield indent + "IntOp $8 $8 & 0x410"
+        yield indent + "${If} $8 = 0x10"
         for child in sorted(children[folder]):
-            directory = "${base}\\" + str(PureWindowsPath(child))
-            lines.append(
-                indent + f"""System::Call 'kernel32::GetFileAttributesW(w "{directory}") i.r8'"""
-            )
-            lines.append(indent + "IntOp $8 $8 & 0x400")
-            lines.append(indent + "${If} $8 == 0")
-            visit(child, indent + "  ")
-            lines.append(indent + f'  RMDir "{directory}"')
-            lines.append(indent + "${EndIf}")
+            yield from visit(child, indent + "  ")
         for entry in sorted(directories[folder]):
-            lines.append(indent + 'Delete "${base}\\' + str(PureWindowsPath(folder / entry)) + '"')
+            yield indent + f'  Delete "{name}\\{entry}"'
+        yield indent + f'  RMDir "{name}"'
+        yield indent + "${EndIf}"
 
-    visit(PurePosixPath("."), "  ")
-    lines.extend(['  RMDir "${base}"', "!macroend"])
-    return "\n".join(lines)
+    yield from visit(PurePosixPath("."), "  ")
 
 
 def script(paths):
-    # The legacy set is only used on the renamed, previously installed version.
-    # Neither the failed staging area nor the uninstaller owns any of those names.
-    payload = [*paths, "Uninstall.exe", "StockRadar.install"]
-    return "\n".join(
-        [
-            _macro("cleanPrevious", retired_files(paths)),
-            _macro("cleanPayload", payload, ["runtime/site-packages/PySide6/resources/locales"]),
-            "",
-        ]
-    )
+    # Only a failed stage, the matching uninstaller or a same-version upgrade
+    # can use the current inventory. Never apply it to an older directory.
+    lines = [
+        "!macro cleanPayload base",
+        *_removals([*paths, *INSTALLER], extra_dirs=EMPTY_DIRS),
+        "!macroend",
+        "!macro cleanPrevious base marker",
+        "  StrCpy $9 0",
+    ]
+    editions = releases()
+    for index, version in enumerate(editions, 1):
+        lines.extend(
+            [
+                f'  ${{If}} ${{marker}} S== "StockRadar {version}"',
+                f"    StrCpy $9 {index}",
+                "  ${EndIf}",
+            ]
+        )
+    # Remove later additions first so the original directories are empty by
+    # the last pass. Unknown versions leave $9 at zero and retain every file.
+    for index, files in reversed(list(enumerate(editions.values(), 1))):
+        if not files:
+            continue
+        lines.append(f"  ${{If}} $9 >= {index}")
+        if index == 1:
+            lines.extend(_removals([*files, *INSTALLER], extra_dirs=EMPTY_DIRS))
+        else:
+            lines.extend(_removals(files))
+        lines.append("  ${EndIf}")
+    lines.extend(["!macroend", ""])
+    return "\n".join(lines)
