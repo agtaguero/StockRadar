@@ -1,8 +1,14 @@
-"""Windows Server runner only. Check a release with no credentials or publisher key."""
+"""Windows Server runner only. Check a release with no credentials or publisher key.
+
+The opt-in stockradar-check-windows payload uses compare_daily=true and a
+published version. For 7.x, omit daily_baseline to compare both old ZIPs in
+one session or select "6.3.0" or "6.6.2" for a shorter, four-process run.
+"""
 
 import ctypes
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -29,6 +35,7 @@ with patch.object(sys, "path", [str(ROOT / "packaging"), *sys.path, str(ROOT)]):
 RELEASES = "https://github.com/" + REPO + "/releases/download/v"
 BASELINE = "4.5.1"
 DAILY_BASELINE = "6.3.0"
+DAILY_RECENT = "6.6.2"
 # Larger first windows can be silently clamped by the hosted desktop.
 DAILY_VIEWPORT = (1024, 720)
 
@@ -148,22 +155,48 @@ def run_units(tests, installed, run):
     print(f"Passed {len(modules)} shared test modules in {len(groups)} groups", flush=True)
 
 
-def compare_daily(folder, tests, portable, version, run):
-    """Opt-in, read-only replay of two signed Windows ZIPs on the same hosted desktop."""
+def _daily_baselines(version, selected):
+    choices = (DAILY_BASELINE, DAILY_RECENT) if version.startswith("7.") else (DAILY_BASELINE,)
+    if selected is None:
+        return choices
+    check(selected in choices, "日常对照基线不受支持")
+    return (selected,)
+
+
+def _check_daily_times(report):
+    """Check report completeness and ordering without imposing speed thresholds."""
+    for action in ("ideas50", "review50", "market50", "value", "tape"):
+        for phase in ("layout", "next"):
+            try:
+                values = [report[action][phase][field] for field in ("median", "p95", "max")]
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"缺少窗口耗时 {action} {phase}") from exc
+            check(
+                all(type(t) in (float, int) and math.isfinite(t) for t in values)
+                and 0 <= values[0] <= values[1] <= values[2],
+                f"窗口耗时无效 {action} {phase}",
+            )
+
+
+def compare_daily(folder, tests, portable, version, run, *, baseline=None):
+    """Use the target's measurement code with each signed ZIP's own runtime."""
     tree = TagTests(tests)
     check(
         version != DAILY_BASELINE and tree.has("tools", "daily_performance65"),
         "目标版本需包含日常页面对照脚本",
     )
-    earlier = folder / "earlier"
-    earlier.mkdir()
-    archive, _ = fetch(DAILY_BASELINE, earlier, only="zip")
-    with zipfile.ZipFile(archive) as z:
-        z.extractall(earlier)
-    old = DAILY_BASELINE, earlier / "StockRadar"
-    new = version, portable
+    order = []
+    for release in _daily_baselines(version, baseline):
+        earlier = folder / f"earlier-{release}"
+        earlier.mkdir()
+        archive, _ = fetch(release, earlier, only="zip")
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(earlier)
+        order.append((release, earlier / "StockRadar"))
+    order.append((version, portable))
     code = installed_script(tree.module("tools", "daily_performance65"))
-    for trial, (target, app) in enumerate((old, new, new, old), 1):
+    # Both baselines get an old/new/new/old comparison with the same two target runs.
+    for trial, (target, app) in enumerate((*order, *reversed(order)), 1):
         home = folder / f"daily-{trial}"
         home.mkdir()
         log = run(
@@ -199,10 +232,12 @@ def compare_daily(folder, tests, portable, version, run):
             and item["scale"] == 1,
             "窗口版本、视口或采样数不符",
         )
+        if version.startswith("7."):
+            _check_daily_times(item)
 
 
 def comparison_requested(event):
-    """Only the explicit portable benchmark can request the two-ZIP path."""
+    """Only the explicit portable benchmark may bypass installation checks."""
     data = event.get("client_payload") or {}
     return (
         event.get("action") == "stockradar-check-windows"
@@ -212,9 +247,9 @@ def comparison_requested(event):
     )
 
 
-def windows_test(folder, version, proof, *, compare=False):
+def windows_test(folder, version, proof, *, compare=False, daily_baseline=None):
     if compare:
-        check(proof is None, "对照仅使用正式公开的两份 ZIP")
+        check(proof is None, "对照仅使用正式公开的 ZIP")
         print("Windows ZIP comparison only · separate from release verification", flush=True)
     archive, installer = fetch(version, folder, proof, only="zip" if compare else None)
     tests = folder / "source" / "tests"
@@ -265,7 +300,7 @@ def windows_test(folder, version, proof, *, compare=False):
         return tail
 
     if compare:
-        compare_daily(folder, tests, portable, version, run)
+        compare_daily(folder, tests, portable, version, run, baseline=daily_baseline)
         print("Windows ZIP comparison OK", version, flush=True)
         return
 
@@ -390,7 +425,13 @@ def main():
         version = (event.get("client_payload") or event["inputs"])["version"]
     sig.filenames(version)
     with runner_file_owner(), TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
-        windows_test(Path(tmp), version, proof, compare=comparison_requested(event))
+        windows_test(
+            Path(tmp),
+            version,
+            proof,
+            compare=comparison_requested(event),
+            daily_baseline=payload.get("daily_baseline"),
+        )
 
 
 if __name__ == "__main__":

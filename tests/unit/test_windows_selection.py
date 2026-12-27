@@ -100,23 +100,85 @@ class WindowsSelection(unittest.TestCase):
                 )
 
     def test_grouped_daily_comparison_keeps_the_old_zip_in_the_same_run(self):
-        archive = self.root / "old.zip"
-        with zipfile.ZipFile(archive, "w") as z:
-            z.writestr("StockRadar/runtime/python.exe", b"fixture")
-        versions = []
+        versions, homes = [], set()
+
+        def fetch(version, folder, *, only):
+            self.assertEqual(only, "zip")
+            archive = folder / "old.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("StockRadar/runtime/python.exe", version)
+            return archive, None
 
         def run(program, *command, overrides, **kwargs):
             self.assertEqual(command[-1], installed_script("tools.daily_performance65"))
             self.assertEqual(overrides["SR_TESTS"], str(TESTS))
-            version = "7.0.0" if program.is_relative_to(self.root / "new") else "6.3.0"
+            self.assertEqual(overrides["SR_DAILY_ROUNDS"], "60")
+            self.assertEqual(kwargs["cwd"], program.parents[1])
+            home = Path(overrides["STOCKRADAR_HOME"])
+            self.assertTrue(home.is_dir() and home not in homes)
+            homes.add(home)
+            version = "7.0.0" if program.is_relative_to(self.root / "new") else program.read_text()
             versions.append(version)
-            return json.dumps(
-                dict(platform="Windows", version=version, rounds=60, viewport=[1024, 720], scale=1)
-            )
+            report = dict(platform="Windows", version=version, rounds=60, viewport=[1024, 720], scale=1)
+            return json.dumps(report | self.timings())
 
-        with patch.object(windows_release46, "fetch", return_value=(archive, None)):
-            windows_release46.compare_daily(self.root, TESTS, self.root / "new", "7.0.0", run)
-        self.assertEqual(versions, ["6.3.0", "7.0.0", "7.0.0", "6.3.0"])
+        with patch.object(windows_release46, "fetch", side_effect=fetch) as downloads:
+            for baseline in (None, "6.3.0", "6.6.2"):
+                with self.subTest(baseline=baseline):
+                    earlier = [baseline] if baseline else ["6.3.0", "6.6.2"]
+                    target = self.root / str(baseline)
+                    target.mkdir()
+                    versions.clear()
+                    downloads.reset_mock()
+                    windows_release46.compare_daily(
+                        target, TESTS, self.root / "new", "7.0.0", run, baseline=baseline
+                    )
+                    self.assertEqual([call.args[0] for call in downloads.call_args_list], earlier)
+                    self.assertEqual(versions, [*earlier, "7.0.0", "7.0.0", *reversed(earlier)])
+                    for old in earlier:
+                        self.assertEqual(
+                            [v for v in versions if v in (old, "7.0.0")], [old, "7.0.0", "7.0.0", old]
+                        )
+
+    def test_manual_baseline_selection_cannot_request_arbitrary_versions(self):
+        cases = [("6.6.2", "6.6.2"), ("7.0.0", "6.0.0"), ("7.0.0", True), ("7.0.0", "")]
+        with patch.object(windows_release46, "fetch") as fetch:
+            for version, baseline in cases:
+                with (
+                    self.subTest(version=version, baseline=baseline),
+                    self.assertRaisesRegex(ValueError, "基线"),
+                ):
+                    windows_release46.compare_daily(
+                        self.root, TESTS, self.root / "new", version, Mock(), baseline=baseline
+                    )
+            fetch.assert_not_called()
+
+    @staticmethod
+    def timings():
+        return {
+            action: {phase: dict(median=1, p95=2, max=3) for phase in ("layout", "next")}
+            for action in ("ideas50", "review50", "market50", "value", "tape")
+        }
+
+    def test_daily_measurements_include_the_slowest_frame_without_a_speed_limit(self):
+        from tools.daily_performance65 import summarize
+
+        rows = [{"ideas50": {"layout": i, "next": i * 2, "nodes": 25 - i}} for i in range(1, 21)]
+        rows[-1]["ideas50"]["next"] = 5000.125
+        report = summarize(dict(results=rows))
+        self.assertEqual(report["rounds"], 20)
+        self.assertEqual(report["ideas50"]["layout"], dict(median=10.5, p95=19, max=20))
+        self.assertEqual(report["ideas50"]["next"], dict(median=21, p95=38, max=5000.12))
+        self.assertEqual(report["ideas50"]["nodes"], [5, 24])
+        for value in (True, None, "3", 1, float("nan"), float("inf")):
+            data = self.timings()
+            data["value"]["next"]["max"] = value
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "窗口耗时无效"):
+                windows_release46._check_daily_times(data)
+        data = self.timings()
+        del data["tape"]["layout"]["max"]
+        with self.assertRaisesRegex(ValueError, "缺少窗口耗时"):
+            windows_release46._check_daily_times(data)
 
     def test_packaged_process_loads_tag_fixtures_and_installed_application(self):
         def write(path, code=""):

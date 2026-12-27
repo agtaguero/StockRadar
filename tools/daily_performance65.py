@@ -1,9 +1,10 @@
 """Optional local timing of three everyday pages on a fresh example library.
 
-Run with desktop_kit.py from the version being measured. The timer finishes
-at layout and at the next frame callback, not at physical screen presentation.
-There are no elapsed-time assertions. SR_DAILY_ROUNDS defaults to 60 after
-three unreported warm-ups. No quote requests, model calls, or personal data.
+Run python -B -m tools.daily_performance65 from the checkout. For comparisons,
+run the same script on each target desktop. Each action reports the median,
+95th percentile and maximum milliseconds to layout and the next frame callback.
+These are observations, with no timing gates. SR_DAILY_ROUNDS defaults to 60
+after three unreported warm-ups. No quote requests, model calls or personal data.
 """
 
 import json
@@ -101,6 +102,7 @@ def summarize(report):
                 report[key][field] = dict(
                     median=round(median(values), 2),
                     p95=round(values[math.ceil(len(rows) * 0.95) - 1], 2),
+                    max=round(values[-1], 2),
                 )
             else:
                 report[key][field] = [values[0], values[-1]]
