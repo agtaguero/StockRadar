@@ -4,26 +4,18 @@ import secrets
 import time
 from collections import deque
 
+from radar.ai import agent as agent662
+from radar.ai import cloud_jobs
+from radar.ai import historical_trials as experiment55
+from radar.ai import model_comparison as contest56
+from radar.ai import session_controller as cloud50
+from radar.ai import training_desk as study59
 from radar.base import database as sql41
 from radar.base import timing
 from radar.portfolio import workspace as cockpit35
 from radar.research import close_schedule as closeplan50
 
-from . import (
-    agent662,
-    cloud50,
-    cloud_jobs,
-    collector41,
-    contest56,
-    exchange60,
-    experiment55,
-    merge60,
-    research52,
-    sentinel34,
-    study59,
-    work50,
-    workspace_jobs,
-)
+from . import collector41, exchange60, merge60, research52, sentinel34, work50, workspace_jobs
 
 OPERATIONS = {
     "runtime60",

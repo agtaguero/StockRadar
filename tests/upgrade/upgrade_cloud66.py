@@ -86,7 +86,9 @@ def worker():
         sys.path.insert(1, str(fixtures))
         import test_cloud50
     else:
-        from radar import audit50, cloud50, core, safety41
+        from radar import core, safety41
+        from radar.ai import audit as audit50
+        from radar.ai import session_controller as cloud50
         from tests.unit import test_cloud50
 
         fixtures = source / "tests/unit"

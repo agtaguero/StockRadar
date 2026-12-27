@@ -6,7 +6,9 @@ from threading import Event
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import decision_protocol, paper50, pilot50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
 from radar.market import fundamentals as finance28
 from radar.market import inputs as research50
 from radar.market import quarter_comparison as annual50

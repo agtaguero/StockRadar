@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMessageBox, QSystemTrayIcon
 
-from . import cloud50
+from radar.ai import session_controller as cloud50
 
 TITLE = "观潮 · 云端模拟"
 _NOTICES = {

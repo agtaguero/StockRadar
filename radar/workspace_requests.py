@@ -2,6 +2,8 @@
 
 import time
 
+from radar.ai import decision_inputs as pilot50
+from radar.ai import market_inputs as scout50
 from radar.base import timing
 from radar.market import data_center as center17
 from radar.market import foreground_refresh as viewport50
@@ -20,7 +22,6 @@ from radar.research import price_downloads as supplement50
 from radar.research import published_ideas as ideas50
 from radar.research import selection_history as shortlist58
 
-from . import pilot50, scout50
 from .workspace_jobs import BARS, BULK, CACHE, CLOSE, DEEP, DETAIL, EXTRA, POOL, TRACK, VIEW, WIDE
 
 

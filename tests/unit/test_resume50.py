@@ -3,7 +3,8 @@
 import unittest
 from datetime import timedelta
 
-from radar import audit50, cloud_jobs
+from radar.ai import audit as audit50
+from radar.ai import cloud_jobs
 from radar.backtest import five_sessions as session47
 from radar.market.snapshots import INDEX
 from tests.unit import test_cloud50 as fixture

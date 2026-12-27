@@ -8,20 +8,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import (
-    cloud50,
-    contest56,
-    core,
-    exchange60,
-    experiment55,
-    merge60,
-    native41,
-    research52,
-    runtime60,
-    study59,
-    work50,
-    workspace_jobs,
-)
+from radar import core, exchange60, merge60, native41, research52, runtime60, work50, workspace_jobs
+from radar.ai import historical_trials as experiment55
+from radar.ai import model_comparison as contest56
+from radar.ai import session_controller as cloud50
+from radar.ai import training_desk as study59
 from radar.base import timing
 
 

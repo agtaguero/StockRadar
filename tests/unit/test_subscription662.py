@@ -17,17 +17,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import (
-    access662,
-    decision_protocol,
-    experiment55,
-    model29,
-    route662,
-    signin662,
-    subscription662,
-    transport29,
-)
-from radar import responses662 as wire
+from radar.ai import chatgpt_account as access662
+from radar.ai import chatgpt_proxy as route662
+from radar.ai import chatgpt_responses as wire
+from radar.ai import chatgpt_session as subscription662
+from radar.ai import chatgpt_signin as signin662
+from radar.ai import decision_protocol
+from radar.ai import historical_trials as experiment55
+from radar.ai import providers as model29
+from radar.ai import transport as transport29
 from tests.support.planfixture662 import (
     ACCESS,
     CATALOG,
@@ -673,7 +671,7 @@ class Inference(DeskCase):
                 plan = subscription662.Session(CLIENT, "f" * 64, tokens(earliest_refresh_at=field))
                 clock = SimpleNamespace(monotonic=time.monotonic, time=lambda: start + 3650)
                 with (
-                    patch("radar.subscription662.time", clock),
+                    patch("radar.ai.chatgpt_session.time", clock),
                     self.assertRaisesRegex(ValueError, "到期"),
                 ):
                     plan.catalog(self.cancel)
@@ -686,7 +684,7 @@ class Inference(DeskCase):
         )
         # CLOCK_MONOTONIC can stand still while the laptop is asleep.
         resumed = SimpleNamespace(monotonic=time.monotonic, time=lambda: time.time() + 7200)
-        with patch("radar.subscription662.time", resumed):
+        with patch("radar.ai.chatgpt_session.time", resumed):
             plan.catalog(self.cancel)
         self.assertEqual(len(self.routes.sent), 2)
         self.assertEqual(self.routes.packet(0)[2]["refresh_token"], REFRESH)

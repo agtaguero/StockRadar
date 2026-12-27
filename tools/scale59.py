@@ -5,9 +5,9 @@ import tempfile
 import time
 from threading import Event
 
-from radar import drill59 as d
-from radar import experiment55 as ep
-from radar import trial55
+from radar.ai import experiment_replay as d
+from radar.ai import historical_engine as trial55
+from radar.ai import historical_trials as ep
 from tests.unit.test_experiment55 import PARAMS, live
 
 

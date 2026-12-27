@@ -3,7 +3,8 @@
 from threading import Event
 from unittest.mock import patch
 
-from radar import agent662, model29
+from radar.ai import agent as agent662
+from radar.ai import providers as model29
 from tests.support.desktop_kit import offline_libraries, run
 from tests.support.planfixture662 import MODEL, Routes, connected, http, stream
 from tests.unit.test_tools662 import STRATEGY, SYMBOLS, conclusion, raw
@@ -176,7 +177,7 @@ if __name__ == "__main__":
     with (
         routes.stub(),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("public network")),
-        patch("radar.transport29.chat", side_effect=AssertionError("API fallback")) as fallback,
+        patch("radar.ai.transport.chat", side_effect=AssertionError("API fallback")) as fallback,
     ):
         run("agent662", SCRIPT, offline_libraries, configure)
         fallback.assert_not_called()

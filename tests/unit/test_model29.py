@@ -14,7 +14,9 @@ from http.client import HTTPConnection, HTTPSConnection
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import model29, scout50, transport29
+from radar.ai import market_inputs as scout50
+from radar.ai import providers as model29
+from radar.ai import transport as transport29
 from radar.base import timing
 
 SECRET = "mock-only-credential"
@@ -189,9 +191,9 @@ class Models(unittest.TestCase):
         self.save(model="changed")
         with self.assertRaises(ValueError):
             self.call("testModel29", dict(ticket=preview["ticket"], confirm=True))
-        with patch("radar.model29.time.monotonic", return_value=0):
+        with patch("radar.ai.providers.time.monotonic", return_value=0):
             preview = self.call("previewModelTest29", {})
-        with patch("radar.model29.time.monotonic", return_value=121), self.assertRaises(ValueError):
+        with patch("radar.ai.providers.time.monotonic", return_value=121), self.assertRaises(ValueError):
             self.call("testModel29", dict(ticket=preview["ticket"], confirm=True))
         preview = self.call("previewModelTest29", {})
         self.assertNotIn(SECRET, json.dumps(preview))

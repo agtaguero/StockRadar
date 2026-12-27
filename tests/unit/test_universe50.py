@@ -5,7 +5,9 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from radar import audit50, cloud_policy, decision_protocol, pilot50
+from radar.ai import audit as audit50
+from radar.ai import cloud_policy, decision_protocol
+from radar.ai import decision_inputs as pilot50
 from radar.market import snapshots as market50
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as fixture

@@ -7,7 +7,11 @@ import unittest
 from copy import deepcopy
 from datetime import timedelta
 
-from radar import audit50, decision_protocol, paper50, pilot50, trial50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import format_check as trial50
 from radar.backtest import holding_review as holding50
 from radar.backtest import lots as lots50
 from radar.market.snapshots import INDEX, dump

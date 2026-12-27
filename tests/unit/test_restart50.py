@@ -14,7 +14,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import audit50, core
+from radar import core
+from radar.ai import audit as audit50
 from radar.base import database as sql41
 from radar.base import usage as usage50
 from radar.market import snapshots as market50
@@ -79,7 +80,7 @@ def child(temp, proof, boundary, encrypted):
         b = Controlled(app)
         if boundary == "network":
             # As if the remote side received a request, but no answer reached the ledger.
-            from radar import transport29
+            from radar.ai import transport as transport29
 
             def interrupt(address, secret, payload, cancel):
                 if not json.loads(payload["messages"][1]["content"]).get("columns"):

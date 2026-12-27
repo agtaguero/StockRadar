@@ -5,7 +5,8 @@ import threading
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from radar import desktop_window, transport29
+from radar import desktop_window
+from radar.ai import transport as transport29
 from radar.market import data_center as center17
 from radar.market import maintenance
 from radar.market import quotes as feeds

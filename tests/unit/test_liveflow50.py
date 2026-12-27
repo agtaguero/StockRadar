@@ -5,7 +5,10 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import audit50, cloud_jobs, decision_protocol, paper50, pilot50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import cloud_jobs, decision_protocol
+from radar.ai import decision_inputs as pilot50
 from radar.backtest import intraday_flows as liveflow50
 from radar.base import timing
 from radar.market import flow_evidence as flow50

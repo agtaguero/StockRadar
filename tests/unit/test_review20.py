@@ -126,7 +126,7 @@ class Review(unittest.TestCase):
         self.b.hub.run.assert_not_called()
         self.desk.receive(service20.MODEL, "ready", dict(models20=["local"]), Event())
         self.ask("explain20", params)
-        with patch("radar.local20.explain", return_value="回答") as explain:
+        with patch("radar.ai.ollama.explain", return_value="回答") as explain:
             work = self.b.hub.run.call_args.args[1]
             self.assertEqual(work(Event(), None)["ticket20"], params["ticket"])
             self.assertNotIn("不应发送", explain.call_args.args[2])

@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import core, replay47, web_bridge
+from radar import core, web_bridge
+from radar.ai import demo_replay as replay47
 from radar.base import timing
 from radar.market import demo
 from radar.market import quotes as feeds

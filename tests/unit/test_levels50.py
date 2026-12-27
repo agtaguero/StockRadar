@@ -4,16 +4,12 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
-from radar import (
-    audit50,
-    cloud_jobs,
-    cloud_policy,
-    decision_protocol,
-    levels50,
-    paper50,
-    pilot50,
-    report50,
-)
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import cloud_jobs, cloud_policy, decision_protocol
+from radar.ai import decision_inputs as pilot50
+from radar.ai import price_checks as levels50
+from radar.ai import report as report50
 from radar.market.snapshots import dump, stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, packet, quote

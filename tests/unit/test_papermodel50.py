@@ -8,7 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import model29
+from radar.ai import providers as model29
 
 RESEARCH = "fixture-test-research-only"
 PAPER = "fixture-test-trading-only"

@@ -4,7 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import access662, responses662, route662
+from radar.ai import chatgpt_account as access662
+from radar.ai import chatgpt_proxy as route662
+from radar.ai import chatgpt_responses as responses662
 from tests.support.desktop_kit import offline_libraries, run
 from tests.support.planfixture662 import CATALOG, Issuer, Routes, callback, http, stream, tokens
 
@@ -135,7 +137,7 @@ if __name__ == "__main__":
         patch.object(route662, "getproxies", return_value={}),
         patch.object(access662, "_open", side_effect=browser),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")),
-        patch("radar.transport29.chat", side_effect=AssertionError("API call")) as api,
+        patch("radar.ai.transport.chat", side_effect=AssertionError("API call")) as api,
     ):
         run("plan662", SCRIPT, prepare)
         assert len(callbacks) == 1 and callbacks[0].result()

@@ -16,7 +16,7 @@ import time
 from contextlib import ExitStack, closing
 from unittest.mock import patch
 
-from radar import transport29
+from radar.ai import transport as transport29
 from radar.desktop_window import LocalPage
 from radar.market import data_center as center17
 from radar.market import quotes as feeds

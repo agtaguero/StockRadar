@@ -3,7 +3,7 @@
 import unittest
 from datetime import timedelta
 
-from radar import paper50
+from radar.ai import cloud_engine as paper50
 from radar.backtest import daily_account as paper16
 from radar.backtest import five_sessions as session47
 from radar.backtest import lots as lots50

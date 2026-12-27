@@ -6,7 +6,12 @@ import unittest
 from datetime import timedelta
 from pathlib import Path
 
-from radar import assistant29, audit50, paper50, pilot50, report50, score50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import report as report50
+from radar.ai import research_chat as assistant29
+from radar.ai import selection_review as score50
 from radar.market.snapshots import INDEX
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, SECRET, accept, at, decision, quote
 

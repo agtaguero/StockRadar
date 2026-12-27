@@ -9,7 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import assistant29, cloud50, native41, quant47, report50, service27, web_bridge
+from radar import native41, service27, web_bridge
+from radar.ai import quant_controller as quant47
+from radar.ai import report as report50
+from radar.ai import research_chat as assistant29
+from radar.ai import session_controller as cloud50
 from radar.backtest import daily as lab16
 from radar.backtest import minute as lab39
 from radar.base import database as sql41

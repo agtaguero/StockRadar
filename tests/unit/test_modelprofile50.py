@@ -5,16 +5,14 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from radar import (
-    audit50,
-    decision_protocol,
-    model29,
-    modelprofile50,
-    pilot50,
-    scout50,
-    transport29,
-    trial50,
-)
+from radar.ai import audit as audit50
+from radar.ai import capabilities as modelprofile50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import format_check as trial50
+from radar.ai import market_inputs as scout50
+from radar.ai import providers as model29
+from radar.ai import transport as transport29
 from radar.market.snapshots import dump
 from tests.unit import test_cloud50 as fixtures
 from tests.unit.test_cloud50 import PRIVATE, SECRET, decision

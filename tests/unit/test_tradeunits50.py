@@ -5,7 +5,8 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-from radar import paper50, pilot50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
 from radar.market import quote_decoders
 from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import accept, at, decision

@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from radar import quant47
+from radar.ai import quant_controller as quant47
 from radar.backtest import execution_ledger as ledger47
 from radar.backtest import five_sessions as session47
 from radar.backtest import review as review47

@@ -87,7 +87,7 @@ if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
         tempfile.TemporaryDirectory() as exported,
-        patch("radar.model29.generate", side_effect=generator) as model,
+        patch("radar.ai.providers.generate", side_effect=generator) as model,
         patch(
             "radar.web_bridge.QFileDialog.getSaveFileName", return_value=(str(Path(exported) / "report.md"), "MD")
         ),

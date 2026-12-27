@@ -3,6 +3,10 @@
 from functools import partial
 from pathlib import Path
 
+from radar.ai import quant_controller as quant47
+from radar.ai import report as report50
+from radar.ai import research_chat as assistant29
+from radar.ai import session_controller as cloud50
 from radar.backtest import daily as lab16
 from radar.backtest import minute as lab39
 from radar.base import database as sql41
@@ -12,17 +16,7 @@ from radar.portfolio import account as account37
 from radar.portfolio import event_calendar as calendar38
 from radar.strategy import session_factors as factors15
 
-from . import (
-    assistant29,
-    cloud50,
-    filepicker66,
-    native41,
-    quant47,
-    report50,
-    routes66,
-    service24,
-    service27,
-)
+from . import filepicker66, native41, routes66, service24, service27
 
 _PREVIEWS = {
     "fileFacts41": (facts41, "预览证券沿革文件", "证券沿革 (*.csv)"),

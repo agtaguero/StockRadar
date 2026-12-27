@@ -4,7 +4,13 @@ import sqlite3
 import unittest
 from datetime import timedelta
 
-from radar import assistant29, audit50, decision_protocol, paper50, pilot50, report50, trace50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import equity_curve as trace50
+from radar.ai import report as report50
+from radar.ai import research_chat as assistant29
 from radar.market.snapshots import INDEX, dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 

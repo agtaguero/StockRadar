@@ -7,7 +7,10 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QTimer
 
-from radar import cloud50, core, pilot50, transport29, web_bridge
+from radar import core, web_bridge
+from radar.ai import decision_inputs as pilot50
+from radar.ai import session_controller as cloud50
+from radar.ai import transport as transport29
 from radar.base import timing
 from radar.market import quotes as feeds
 from radar.market import snapshots as market50

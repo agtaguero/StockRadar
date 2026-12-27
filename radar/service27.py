@@ -4,6 +4,14 @@ import os
 import tempfile
 from pathlib import Path
 
+from radar.ai import agent as agent662
+from radar.ai import historical_trials as experiment55
+from radar.ai import model_comparison as contest56
+from radar.ai import providers as model29
+from radar.ai import quant_controller as quant47
+from radar.ai import research_chat as assistant29
+from radar.ai import session_controller as cloud50
+from radar.ai import training_desk as study59
 from radar.backtest import historical_universe as replay32
 from radar.backtest import joint as joint30
 from radar.backtest import minute as lab39
@@ -34,23 +42,7 @@ from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
 
-from . import (
-    agent662,
-    assistant29,
-    cloud50,
-    collector41,
-    contest56,
-    experiment55,
-    focus34,
-    manual41,
-    model29,
-    quant47,
-    research52,
-    routes66,
-    study59,
-    updates63,
-    work50,
-)
+from . import collector41, focus34, manual41, research52, routes66, updates63, work50
 
 DESKS = (
     agent662,

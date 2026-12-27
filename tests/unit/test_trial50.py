@@ -4,7 +4,10 @@ import json
 import unittest
 from datetime import timedelta
 
-from radar import audit50, decision_protocol, model29, trial50
+from radar.ai import audit as audit50
+from radar.ai import decision_protocol
+from radar.ai import format_check as trial50
+from radar.ai import providers as model29
 from radar.market.snapshots import dump
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import PRIVATE, SECRET, decision

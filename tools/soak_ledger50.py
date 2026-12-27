@@ -13,7 +13,11 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from radar import audit50, decision_protocol, paper50, picklesson50, pilot50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import selection_exercise as picklesson50
 from radar.market.snapshots import INDEX, dump
 from tests.unit.test_cloud50 import decision, quote
 

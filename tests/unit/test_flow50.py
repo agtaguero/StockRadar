@@ -319,7 +319,9 @@ class Previous(unittest.TestCase):
         self.assertFalse(events)
 
     def test_merge_and_revalidate_prior_close(self):
-        from radar import paper50, pilot50, scout50
+        from radar.ai import cloud_engine as paper50
+        from radar.ai import decision_inputs as pilot50
+        from radar.ai import market_inputs as scout50
         from tests.unit.test_cloud50 import FIRST, at
         from tests.unit.test_cloud50 import quote as current
 

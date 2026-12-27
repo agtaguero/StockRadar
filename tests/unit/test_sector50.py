@@ -155,7 +155,11 @@ class Eligible(unittest.TestCase):
         from threading import Event
         from unittest.mock import patch
 
-        from radar import decision_protocol, paper50, pilot50, report50, scout50
+        from radar.ai import cloud_engine as paper50
+        from radar.ai import decision_inputs as pilot50
+        from radar.ai import decision_protocol
+        from radar.ai import market_inputs as scout50
+        from radar.ai import report as report50
         from radar.base import timing
         from tests.unit.test_cloud50 import SYMBOLS, at, decision, directory, frame
         from tests.unit.test_cloud50 import quote as tick

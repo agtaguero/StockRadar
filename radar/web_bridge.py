@@ -10,7 +10,6 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
 
 from radar import (
-    cloud50,
     companion51,
     fileops66,
     filepicker66,
@@ -18,7 +17,6 @@ from radar import (
     job_results,
     library_actions,
     native41,
-    quant47,
     quote_jobs,
     routes66,
     runtime60,
@@ -31,6 +29,8 @@ from radar import (
     service27,
     work50,
 )
+from radar.ai import quant_controller as quant47
+from radar.ai import session_controller as cloud50
 from radar.backtest import screening_service as workbench15
 from radar.base import clock_check as clockcheck
 from radar.base import error_log as errorlog

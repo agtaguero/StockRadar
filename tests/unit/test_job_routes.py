@@ -5,7 +5,8 @@ from operator import attrgetter
 from threading import Event
 from unittest.mock import Mock, patch
 
-from radar import job_results, model29, routes66, runtime60, service27, web_bridge
+from radar import job_results, routes66, runtime60, service27, web_bridge
+from radar.ai import providers as model29
 
 # Targets were captured from the signed 6.6.2 build. Exercise a real delivery for
 # every name, not merely the presence of a key in the new dispatch table.

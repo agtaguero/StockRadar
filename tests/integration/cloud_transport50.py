@@ -20,7 +20,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from radar import decision_protocol, model29, paper50, pilot50, scout50, transport29
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import market_inputs as scout50
+from radar.ai import providers as model29
+from radar.ai import transport as transport29
 from radar.market.snapshots import dump
 from tests.unit.test_cloud50 import PRIVATE, SECRET, at, decision, frame, packet
 

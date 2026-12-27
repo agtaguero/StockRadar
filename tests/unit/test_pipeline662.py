@@ -4,7 +4,13 @@ import json
 import unittest
 from unittest.mock import patch
 
-from radar import assistant29, audit50, decision_protocol, model29, responses662, transport29, trial50
+from radar.ai import audit as audit50
+from radar.ai import chatgpt_responses as responses662
+from radar.ai import decision_protocol
+from radar.ai import format_check as trial50
+from radar.ai import providers as model29
+from radar.ai import research_chat as assistant29
+from radar.ai import transport as transport29
 from radar.strategy import strategy_drafts as language29
 from radar.strategy.condition_parser import parse
 from tests.support.planfixture662 import ACCESS, MODEL, REFRESH, Routes, connected, event, http, stream

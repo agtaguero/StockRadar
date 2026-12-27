@@ -8,7 +8,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from radar import audit50, cloud_schedule, paper50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import cloud_schedule
 from radar.market.snapshots import stamp
 from tests.unit import test_cloud50 as fixture
 from tests.unit.test_cloud50 import at

@@ -5,7 +5,11 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from radar import audit50, cloud50, example50, paper50, transport29
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import example as example50
+from radar.ai import session_controller as cloud50
+from radar.ai import transport as transport29
 from radar.market import demo
 from radar.market import quotes as feeds
 

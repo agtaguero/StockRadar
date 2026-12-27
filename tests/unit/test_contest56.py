@@ -7,9 +7,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import blind55, model29
-from radar import contest56 as ar
-from radar import experiment55 as lab
+from radar.ai import anonymous_protocol as blind55
+from radar.ai import historical_trials as lab
+from radar.ai import model_comparison as ar
+from radar.ai import providers as model29
 from radar.strategy import versions as strategy54
 from tests.unit.test_experiment55 import PROFILE, SECRET, fake_response, live, no
 from tests.unit.test_sim32 import DAYS
@@ -73,7 +74,7 @@ class Match(unittest.TestCase):
         def post(kind, value):
             d.receive(ar.JOB, kind, value, token)
 
-        with patch("radar.transport29.chat", side_effect=service):
+        with patch("radar.ai.transport.chat", side_effect=service):
             ar.run(self.worlds, participants, body, token, post, Event())
         post("done", None)
         return ar.report(self.db, key)

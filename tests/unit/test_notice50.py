@@ -7,7 +7,9 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import paper50, pilot50, scout50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import market_inputs as scout50
 from radar.base import timing
 from radar.market import announcements as notice50
 from radar.market import quotes as feeds

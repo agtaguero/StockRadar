@@ -3,7 +3,10 @@
 import json
 import unittest
 
-from radar import audit50, batchtrial50, decision_protocol, trial50
+from radar.ai import audit as audit50
+from radar.ai import decision_protocol
+from radar.ai import format_check as trial50
+from radar.ai import sample_scan as batchtrial50
 from radar.market import snapshots as market50
 from radar.market.snapshots import dump
 from radar.research import screen_inputs

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from unittest.mock import Mock, patch
 
-from radar import local20
+from radar.ai import ollama as local20
 
 NAME = "qwen2.5:7b"
 ENTRY = dict(name=NAME, model=NAME, details={"format": "gguf"})

@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from radar import transport29
+from radar.ai import transport as transport29
 from radar.market import quotes as feeds
 from radar.research import price_tape as tape64
 from radar.research import study_inputs as history64

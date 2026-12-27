@@ -8,9 +8,11 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import blind55 as blind
-from radar import core, model29, trial55
-from radar import experiment55 as lab
+from radar import core
+from radar.ai import anonymous_protocol as blind
+from radar.ai import historical_engine as trial55
+from radar.ai import historical_trials as lab
+from radar.ai import providers as model29
 from radar.base import timing
 from radar.market import dataset as point52
 from radar.market import snapshots as market50
@@ -134,7 +136,7 @@ class Cases(unittest.TestCase):
             return fake_response(address, secret, payload, token)
 
         preview = trial55.preview(self.world, self.p)
-        with patch("radar.transport29.chat", side_effect=chat):
+        with patch("radar.ai.transport.chat", side_effect=chat):
             report, blob = lab.run(
                 self.world, self.p, Event(), no, Event(), lab.Credential(PROFILE, model29._Limits())
             )
@@ -177,7 +179,7 @@ class Cases(unittest.TestCase):
         self.assertIsNone(preview["limit"])
         routes = Routes()
         routes.hook = historical
-        with routes.stub(), patch("radar.transport29.chat", side_effect=AssertionError("fallback")):
+        with routes.stub(), patch("radar.ai.transport.chat", side_effect=AssertionError("fallback")):
             report, blob = lab.run(self.world, params, Event(), no, Event(), profile)
         self.assertEqual(report["state"], "done")
         self.assertEqual(report["usage"]["versions"], [MODEL])
@@ -214,14 +216,14 @@ class Cases(unittest.TestCase):
             raise RuntimeError("不得保存 " + SECRET)
 
         profile = lab.Credential(PROFILE, model29._Limits())
-        with patch("radar.transport29.chat", side_effect=service):
+        with patch("radar.ai.transport.chat", side_effect=service):
             r, blob = lab.run(self.world, self.p, Event(), no, Event(), profile)
         self.assertEqual(count, 1)
         self.assertEqual(r["state"], "budget")
         self.assertNotIn(SECRET, str(r))
         self.assertNotIn(SECRET, str(lab.log54.unpack(blob)))
         p = dict(self.p, tokens=1000)
-        with patch("radar.transport29.chat", side_effect=fake_response):
+        with patch("radar.ai.transport.chat", side_effect=fake_response):
             r, _ = lab.run(self.world, p, Event(), no, Event(), profile)
             self.assertEqual(r["state"], "budget")
             self.assertEqual(r["usage"]["attempted"], 2)
@@ -237,7 +239,7 @@ class Cases(unittest.TestCase):
         stop.set()
         with self.assertRaises(InterruptedError):
             ctrl.checkpoint()
-        with patch("radar.transport29.chat", side_effect=AssertionError("network")) as call:
+        with patch("radar.ai.transport.chat", side_effect=AssertionError("network")) as call:
             p, _ = lab.run(self.world, self.p, stop, no, paused, profile)
             self.assertEqual(p["state"], "stopped")
             self.assertNotIn("metrics", p)
@@ -278,7 +280,7 @@ class Cases(unittest.TestCase):
         v.update(factors=[dict(key="price", weight=100, required=True, direction="high")], minScore=0)
         key = strategy54.save(self.db, v)["id"]
         rule = formula26._save(self.db, dict(_rule(), name="已确认的本地草稿"))
-        with patch("radar.model29.generate", side_effect=AssertionError("cloud")) as send:
+        with patch("radar.ai.providers.generate", side_effect=AssertionError("cloud")) as send:
             for fixed in [f"saved-{key}", f"rule-{rule}"]:
                 p = trial55.parameters(
                     self.db, dict(PARAMS, kind="fixed", fixed=fixed, useSaved=fixed.startswith("saved"))
@@ -311,7 +313,7 @@ class Cases(unittest.TestCase):
         )
         d = lab.Desk(b)
         d.configure("profile55", PROFILE)
-        with patch("radar.transport29.chat", side_effect=fake_response) as chat:
+        with patch("radar.ai.transport.chat", side_effect=fake_response) as chat:
             d.prepare(PARAMS)
             b.hub.complete()
             first = d.home()["preview"]

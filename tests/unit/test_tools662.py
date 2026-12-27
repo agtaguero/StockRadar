@@ -11,7 +11,14 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import agent662, analysis662, audit50, core, material662, paper50, protocol662, tools662
+from radar import core
+from radar.ai import agent as agent662
+from radar.ai import analysis as analysis662
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import materials as material662
+from radar.ai import tool_protocol as protocol662
+from radar.ai import tools as tools662
 from radar.base import timing
 from radar.market import demo
 from radar.market import listings as listings50
@@ -295,8 +302,8 @@ class Example(unittest.TestCase):
         seed = tools662.capture(self.app, dict(exercise=True))
         with (
             patch("radar.market.inputs.read", side_effect=AssertionError),
-            patch("radar.model29.generate", side_effect=AssertionError),
-            patch("radar.material662.supplement", side_effect=AssertionError),
+            patch("radar.ai.providers.generate", side_effect=AssertionError),
+            patch("radar.ai.materials.supplement", side_effect=AssertionError),
         ):
             items = []
             outcome = agent662.run(seed, None, control(), lambda e, r: items.append(r))
@@ -412,7 +419,7 @@ class LocalDatabase(unittest.TestCase):
 
     def test_empty_live_library_never_uses_demo_or_unapproved_personal_quotes(self):
         self.app.q["600519"] = market.quote(self.t, "600519", note=market.PRIVATE)
-        with patch("radar.material662.supplement", side_effect=AssertionError):
+        with patch("radar.ai.materials.supplement", side_effect=AssertionError):
             t = self.tools()
             self.assertFalse(t.data.pool)
             self.assertNotIn("600519", t.data.allowed)

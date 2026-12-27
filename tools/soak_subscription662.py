@@ -14,7 +14,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from radar import audit50, decision_protocol, responses662, subscription662
+from radar.ai import audit as audit50
+from radar.ai import chatgpt_responses as responses662
+from radar.ai import chatgpt_session as subscription662
+from radar.ai import decision_protocol
 from radar.market import snapshots as market50
 from tests.support.planfixture662 import ACCESS, CLIENT, MODEL, REFRESH, connected, stream, tokens
 from tools.soak_transport50 import HOST, Stub, Wired

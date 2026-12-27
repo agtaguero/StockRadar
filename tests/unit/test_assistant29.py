@@ -8,8 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import assistant29 as ai
-from radar import cloud50, core, experiment55, model29, service27, work50
+from radar import core, service27, work50
+from radar.ai import historical_trials as experiment55
+from radar.ai import providers as model29
+from radar.ai import research_chat as ai
+from radar.ai import session_controller as cloud50
 
 
 class Assistant(unittest.TestCase):

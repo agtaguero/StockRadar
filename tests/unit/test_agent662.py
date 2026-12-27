@@ -6,7 +6,13 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from radar import agent662, cloud_jobs, model29, protocol662, responses662, tools662, transport29
+from radar.ai import agent as agent662
+from radar.ai import chatgpt_responses as responses662
+from radar.ai import cloud_jobs
+from radar.ai import providers as model29
+from radar.ai import tool_protocol as protocol662
+from radar.ai import tools as tools662
+from radar.ai import transport as transport29
 from radar.base import timing
 from radar.strategy import formulas as formula26
 from tests.support.planfixture662 import ACCESS, REFRESH, event, http, stream
@@ -271,7 +277,7 @@ class Research(DeskCase):
         entry = dict(name=config.model, details=dict(format="gguf"))
         reply = raw("quote", dict(codes=SYMBOLS))
         with patch(
-            "radar.local20._request",
+            "radar.ai.ollama._request",
             side_effect=[
                 dict(models=[entry]),
                 dict(entry, model_info=dict(architecture="qwen")),

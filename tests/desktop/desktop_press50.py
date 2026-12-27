@@ -31,7 +31,7 @@ with ExitStack() as stack:
         stack.enter_context(patch.object(module, "now", return_value=D))
     get = stack.enter_context(patch.object(feeds, "get_text", return_value=fixture()))
     model = stack.enter_context(
-        patch("radar.transport29.chat", side_effect=AssertionError("offline test"))
+        patch("radar.ai.transport.chat", side_effect=AssertionError("offline test"))
     )
     run(
         "press50",

@@ -10,7 +10,7 @@ import threading
 from statistics import median
 from unittest.mock import patch
 
-from radar import agent662
+from radar.ai import agent as agent662
 from radar.desktop_window import LocalPage
 from tests.support.desktop_kit import offline_libraries, run
 from tools.input_performance471 import configure
@@ -104,9 +104,9 @@ def main():
 
     with (
         patch.object(LocalPage, "javaScriptConsoleMessage", receive),
-        patch("radar.agent662.run", side_effect=delayed),
+        patch("radar.ai.agent.run", side_effect=delayed),
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("public network")) as public,
-        patch("radar.transport29.request", side_effect=AssertionError("model network")) as model,
+        patch("radar.ai.transport.request", side_effect=AssertionError("model network")) as model,
     ):
         run("assistant-performance", SCRIPT, offline_libraries, configure, timeout=120000)
         public.assert_not_called()

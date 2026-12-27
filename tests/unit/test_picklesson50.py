@@ -6,7 +6,11 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import audit50, example50, model29, picklesson50, transport29
+from radar.ai import audit as audit50
+from radar.ai import example as example50
+from radar.ai import providers as model29
+from radar.ai import selection_exercise as picklesson50
+from radar.ai import transport as transport29
 from radar.market import quotes as feeds
 from tests.unit.test_cloud50 import PRIVATE, Controlled
 

@@ -7,7 +7,12 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import assistant29, audit50, cloud_policy, decision_protocol, paper50, report50, score50
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import cloud_policy, decision_protocol
+from radar.ai import report as report50
+from radar.ai import research_chat as assistant29
+from radar.ai import selection_review as score50
 from radar.market.snapshots import INDEX, dump
 from radar.portfolio import trade_impact as impact50
 from tests.unit.test_cloud50 import FIRST, at, decision, packet, quote

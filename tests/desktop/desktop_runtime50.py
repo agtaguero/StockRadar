@@ -11,19 +11,12 @@ from unittest.mock import Mock, patch
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
 
-from radar import (
-    audit50,
-    cloud50,
-    cloud_jobs,
-    core,
-    desktop_window,
-    native41,
-    paper50,
-    transport29,
-    tray50,
-    vault41,
-    web_bridge,
-)
+from radar import core, desktop_window, native41, tray50, vault41, web_bridge
+from radar.ai import audit as audit50
+from radar.ai import cloud_engine as paper50
+from radar.ai import cloud_jobs
+from radar.ai import session_controller as cloud50
+from radar.ai import transport as transport29
 from radar.base import database as sql41
 from radar.base import timing
 from radar.market import quotes as feeds

@@ -10,7 +10,10 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import assistant29, core, quant47, replay47
+from radar import core
+from radar.ai import demo_replay as replay47
+from radar.ai import quant_controller as quant47
+from radar.ai import research_chat as assistant29
 from radar.backtest import execution_ledger as ledger47
 from radar.backtest import five_sessions as session47
 from radar.backtest import review as review47

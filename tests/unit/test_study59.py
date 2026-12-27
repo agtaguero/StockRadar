@@ -7,10 +7,12 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import behavior59 as b
-from radar import core, study59, trial55, workspace_results
-from radar import drill59 as d
-from radar import experiment55 as ep
+from radar import core, workspace_results
+from radar.ai import behavior as b
+from radar.ai import experiment_replay as d
+from radar.ai import historical_engine as trial55
+from radar.ai import historical_trials as ep
+from radar.ai import training_desk as study59
 from radar.market import dataset as point52
 from radar.portfolio import account as account37
 from radar.portfolio import personal_evidence as day59
@@ -197,7 +199,9 @@ class Exercise(unittest.TestCase):
     def test_realtime_ledgers_local_and_cloud(self):
         from datetime import timedelta
 
-        from radar import audit50, paper50, quant47
+        from radar.ai import audit as audit50
+        from radar.ai import cloud_engine as paper50
+        from radar.ai import quant_controller as quant47
         from radar.backtest import execution_ledger as ledger47
         from tests.unit import test_cloud50 as cloud
         from tests.unit import test_quant47 as q

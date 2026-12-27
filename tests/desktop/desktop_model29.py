@@ -8,7 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from radar import model29
+from radar.ai import providers as model29
 from tests.support.desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
@@ -71,9 +71,9 @@ if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as folder,
         patch("radar.market.quotes.urlopen", side_effect=AssertionError("network")) as quotes,
-        patch("radar.local20._request", side_effect=AssertionError("ollama")) as local,
+        patch("radar.ai.ollama._request", side_effect=AssertionError("ollama")) as local,
         patch(
-            "radar.transport29.chat",
+            "radar.ai.transport.chat",
             return_value=dict(
                 choices=[dict(message=dict(role="assistant", content="连接正常"), finish_reason="stop")]
             ),

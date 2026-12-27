@@ -6,7 +6,12 @@ from copy import deepcopy
 from threading import Event
 from unittest.mock import patch
 
-from radar import decision_protocol, model29, paper50, pilot50, report50, scout50
+from radar.ai import cloud_engine as paper50
+from radar.ai import decision_inputs as pilot50
+from radar.ai import decision_protocol
+from radar.ai import market_inputs as scout50
+from radar.ai import providers as model29
+from radar.ai import report as report50
 from radar.market.snapshots import dump, stamp
 from tests.unit.test_cloud50 import FIRST, LAST, at, decision, quote
 

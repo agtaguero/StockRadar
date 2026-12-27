@@ -1,5 +1,12 @@
 """Ordered feature setup on the caller's existing initialization transaction."""
 
+from radar.ai import audit as audit50
+from radar.ai import experiment_replay as drill59
+from radar.ai import historical_trials as experiment55
+from radar.ai import model_comparison as contest56
+from radar.ai import providers as model29
+from radar.ai import quant_controller as quant47
+from radar.ai import research_chat as assistant29
 from radar.backtest import daily as lab16
 from radar.backtest import daily_account as paper16
 from radar.backtest import event_study as study22
@@ -45,18 +52,7 @@ from radar.strategy import strategy_alerts as alerts26
 from radar.strategy import strategy_drafts as language29
 from radar.strategy import versions as strategy54
 
-from . import (
-    assistant29,
-    audit50,
-    collector41,
-    contest56,
-    drill59,
-    experiment55,
-    model29,
-    quant47,
-    sentinel34,
-    service18,
-)
+from . import collector41, sentinel34, service18
 
 # Keep module references so each setup uses the implementation active at startup.
 _FEATURES = (

@@ -11,9 +11,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from radar import responses662 as wire
-from radar import signin662
-from radar import subscription662 as sub
+from radar.ai import chatgpt_responses as wire
+from radar.ai import chatgpt_session as sub
+from radar.ai import chatgpt_signin as signin662
 
 MODEL = "gpt-6.2-sol"
 CLIENT = "client_test_662"
@@ -175,7 +175,7 @@ class Routes:
 
 
 def historical(host, raw):
-    from radar import blind55
+    from radar.ai import anonymous_protocol as blind55
 
     assert host == "api.openai.com"
     body = json.loads(raw.split(b"\r\n\r\n", 1)[1])
