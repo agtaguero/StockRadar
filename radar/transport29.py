@@ -65,6 +65,10 @@ class _Failure(Exception):
     """Only internally authored messages may cross the transport boundary."""
 
 
+class SendBlocked(RuntimeError):
+    """The final permission check stopped a request before any HTTP bytes were sent."""
+
+
 class ServiceError(RuntimeError):
     """Safe status and bounded delay. No remote text, cookies or credentials."""
 
@@ -210,7 +214,7 @@ def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stre
             return True
         can_send = getattr(cancel, "can_send", None)
         if can_send is not None and not can_send():
-            result["error"] = "交易时段已变化，未发送请求"
+            result["blocked"] = True
             return True
         return False
 
@@ -235,6 +239,8 @@ def request(url, secret, body, cancel, *, reader, timeout=None, form=False, stre
         raise InterruptedError("已取消模型请求")
     if time.monotonic() >= deadline:
         raise RuntimeError(_TIMEOUT_MESSAGE)
+    if "blocked" in result:
+        raise SendBlocked("交易时段已变化，未发送请求")
     if "service" in result:
         raise result["service"] from None
     if "error" in result:

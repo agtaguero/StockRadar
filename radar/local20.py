@@ -57,6 +57,11 @@ def _request(path, cancel, payload=None):
         watcher.start()
         try:
             _check(cancel, deadline)
+            can_send = getattr(cancel, "can_send", None)
+            if path == "/api/chat" and can_send and not can_send():
+                from .transport29 import SendBlocked
+
+                raise SendBlocked("请求已暂停，未发送问题")
             if payload is None:
                 conn.request("GET", path)
             else:

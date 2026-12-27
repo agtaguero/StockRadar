@@ -6,9 +6,10 @@ import threading
 import time
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 
 from . import responses662 as wire
-from . import usage50
+from . import transport29, usage50
 
 _PERMISSION = {"chatgpt.tokens.use.direct", "resource.invoke"}
 _TOKEN = re.compile(r"[!-~]{1,65536}")
@@ -34,9 +35,29 @@ class _Grant:
     scopes: frozenset
     renew: float
     expires: float
+    epoch: float
 
     def __reduce_ex__(self, protocol):
         raise TypeError("订阅令牌不可序列化")
+
+
+def _earliest(value):
+    """Treat the optional service hint as an absolute time, including across suspend."""
+    if value is None:
+        return 0
+    if isinstance(value, str):
+        if value.isascii() and value.isdigit() and len(value) <= 13:
+            value = int(value)
+        else:
+            try:
+                stamp = datetime.fromisoformat(value)
+                if stamp.tzinfo is not None:
+                    value = stamp.timestamp()
+            except (ValueError, OSError, OverflowError):
+                pass
+    if type(value) in (int, float) and 0 <= value < 10**13:
+        return value / 1000 if value >= 10**12 else value
+    raise ValueError("ChatGPT 刷新时间无效，请重新登录")
 
 
 def _grant(data, old=None):
@@ -54,11 +75,11 @@ def _grant(data, old=None):
         or not 1 <= seconds <= 86400
     ):
         raise ValueError("未获得完整的 ChatGPT 套餐授权，请重新登录并确认权限")
-    now = time.monotonic()
-    earliest = data.get("earliest_refresh_at")
-    wait = max(0, earliest - time.time()) if type(earliest) in (int, float) else 0
+    now, wall = time.monotonic(), time.time()
+    earliest = _earliest(data.get("earliest_refresh_at"))
+    wait = max(0, earliest - wall)
     renew = max(seconds - min(120, seconds / 4), wait)
-    return _Grant(access, refresh, scopes, now + renew, now + seconds)
+    return _Grant(access, refresh, scopes, now + renew, now + seconds, wall - now)
 
 
 def _catalog(data, grant):
@@ -223,7 +244,8 @@ class Session:
             before = self._grant
             if cancel.is_set() or not before:
                 raise InterruptedError("ChatGPT 会话已停止")
-            now = time.monotonic()
+            # Linux monotonic time may omit the interval spent suspended.
+            now = max(time.monotonic(), time.time() - before.epoch)
             if now < before.renew:
                 if now >= before.expires:
                     raise ValueError("ChatGPT 登录已到期，请稍后刷新或重新登录")
@@ -271,6 +293,7 @@ class Session:
         if problem := self.reason(model):
             raise ValueError(problem)
         guard = _Guard(cancel, self)
+        attempted = False
         try:
             grant = self._current(guard)
             if problem := self.reason(model):
@@ -279,9 +302,16 @@ class Session:
                 raise ValueError("消息可能包含凭据，已停止发送")
             with self._lock:
                 self.usage["calls"] += 1
+                attempted = True
             data = wire.request(
                 "response", guard, token=grant.access, payload=wire.payload(model, messages, **options)
             )
+        except transport29.SendBlocked:
+            # A deferred refresh has no inference attempt to undo.
+            if attempted:
+                with self._lock:
+                    self.usage["calls"] -= 1
+            raise
         except wire.PlanError as exc:
             self._fail(exc)
             raise

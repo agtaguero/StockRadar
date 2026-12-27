@@ -11,6 +11,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -32,7 +33,7 @@ from planfixture662 import (
     tokens,
 )
 
-from radar import access662, experiment55, model29, pilot50, signin662, transport29
+from radar import access662, experiment55, model29, pilot50, signin662, subscription662, transport29
 from radar import responses662 as wire
 
 
@@ -500,6 +501,38 @@ class Inference(DeskCase):
         for n in (1, 2):
             self.assertIn("Authorization: Bearer changed-access", self.routes.packet(n)[1])
         self.assertEqual(session.close(), (CLIENT, "next-refresh"))
+
+    def test_service_earliest_refresh_is_respected_before_and_after_expiry(self):
+        start = int(time.time())
+        earliest = start + 3700
+        for field in (
+            earliest,
+            str(earliest * 1000),
+            datetime.fromtimestamp(earliest, timezone.utc).isoformat(),
+        ):
+            with self.subTest(field=field):
+                plan = subscription662.Session(CLIENT, "f" * 64, tokens(earliest_refresh_at=field))
+                clock = SimpleNamespace(monotonic=time.monotonic, time=lambda: start + 3650)
+                with (
+                    patch("radar.subscription662.time", clock),
+                    self.assertRaisesRegex(ValueError, "到期"),
+                ):
+                    plan.catalog(self.cancel)
+                self.assertFalse(self.routes.sent)
+
+    def test_linux_suspend_refreshes_before_using_an_expired_access_token(self):
+        plan = self.connect()
+        self.routes.replies.extend(
+            [http(tokens(access_token="resumed-access", refresh_token="resumed-refresh")), http(CATALOG)]
+        )
+        # CLOCK_MONOTONIC can stand still while the laptop is asleep.
+        resumed = SimpleNamespace(monotonic=time.monotonic, time=lambda: time.time() + 7200)
+        with patch("radar.subscription662.time", resumed):
+            plan.catalog(self.cancel)
+        self.assertEqual(len(self.routes.sent), 2)
+        self.assertEqual(self.routes.packet(0)[2]["refresh_token"], REFRESH)
+        self.assertIn("Authorization: Bearer resumed-access", self.routes.packet(1)[1])
+        self.assertEqual(plan.close(), (CLIENT, "resumed-refresh"))
 
     def test_temporary_renewal_error_preserves_session_terminal_error_clears_it(self):
         plan = self.connect()

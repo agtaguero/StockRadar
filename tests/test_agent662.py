@@ -325,6 +325,43 @@ class Research(DeskCase):
             self.assertEqual(pending.result(3)["status"], "stopped")
         self.assertFalse(self.routes.sent)
 
+    def test_pause_during_connect_defers_the_same_turn_without_sending_twice(self):
+        plan = self.connect()
+        key = self.begin()
+        ready, go, blocked = (threading.Event() for _ in range(3))
+        self.queue(raw("quote", dict(codes=SYMBOLS)), raw("finish", conclusion()))
+        connect = transport29.HTTPSConnection.connect
+
+        def delayed(conn):
+            connect(conn)
+            if not ready.is_set():
+                conn.sock.close.side_effect = blocked.set
+                ready.set()
+                go.wait(3)
+
+        with (
+            patch.object(transport29.HTTPSConnection, "connect", delayed),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            pending = pool.submit(self.perform)
+            try:
+                self.assertTrue(ready.wait(3))
+                self.op("pause", id=key)
+                go.set()
+                self.assertTrue(blocked.wait(3))
+                self.assertFalse(pending.done())
+                self.assertEqual(len(self.routes.sent), 1)
+                self.assertEqual(self.routes.sent[0][1], b"")
+                self.op("resume", id=key)
+                task = pending.result(5)
+                self.assertEqual(task["status"], "done", task)
+                self.assertEqual(len(self.routes.sent), 3)
+                self.assertEqual(len(task["items"]), 1)
+                self.assertEqual(plan.status()["usage"]["calls"], 2)
+            finally:
+                self.b.jobs.get(agent662.JOB, threading.Event()).set()
+                go.set()
+
     def test_pause_during_stream_holds_local_step_until_resume(self):
         self.connect()
         key = self.begin()

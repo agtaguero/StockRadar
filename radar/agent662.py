@@ -217,20 +217,27 @@ def _outcome(seed, config, control, post):
             post("progress", dict(turn=number, stage="本机演练"))
             raw = json.dumps(dict(step=_exercise(items)), ensure_ascii=False)
         else:
-            control.turn(config.limits, progress)
             payload = _input(seed, intro, items, number, correction)
-            post(
-                "progress",
-                dict(
-                    turn=number, stage="等待模型汇总" if options == ("finish",) else "模型正在选择下一步"
-                ),
-            )
-            usage = {}
-            try:
-                raw = _ask(config, options, payload, control, usage)
-            finally:
-                usage50.record(counts, usage)
-                post("progress", dict(usage=dict(counts)))
+            while True:
+                control.turn(config.limits, progress)
+                post(
+                    "progress",
+                    dict(
+                        turn=number,
+                        stage="等待模型汇总" if options == ("finish",) else "模型正在选择下一步",
+                    ),
+                )
+                usage = {}
+                try:
+                    raw = _ask(config, options, payload, control, usage)
+                    break
+                except transport29.SendBlocked:
+                    # Paused while connecting. Only this condition proves the
+                    # question was never sent. Never retry a submitted request.
+                    control.checkpoint()
+                finally:
+                    usage50.record(counts, usage)
+                    post("progress", dict(usage=dict(counts)))
         control.checkpoint()
         step = protocol662.parse(raw, options)
         if step["tool"] == "finish":
