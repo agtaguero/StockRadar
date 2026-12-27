@@ -47,8 +47,15 @@ SCRIPT = r"""
   const available = () => chart() && one('[data-m18=refresh]') && one('[data-m18-stock]');
   const choosePeriod = async n => {
     const selector = '[data-m18-period="' + n + '"]';
+    // The same period can already be pressed. Wait for the reply's new canvas
+    // and the first animation frame painting its opaque background.
+    const previous = chart();
     await click(selector);
-    await until(() => one(selector)?.getAttribute('aria-pressed') === 'true');
+    await until(() => {
+      const canvas = chart();
+      return canvas && canvas !== previous && one(selector)?.getAttribute('aria-pressed') === 'true' &&
+        canvas.width > 1 && canvas.height > 1 && canvas.getContext('2d').getImageData(1,1,1,1).data[3] > 0;
+    });
     check(one('.m18-source').innerText.includes((240/n) + ' 根'), 'Candle count at ' + n + ' minutes');
     check(chart().width > 350 && chart().height > 180, 'Candle canvas too small');
   };
