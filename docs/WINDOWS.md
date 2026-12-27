@@ -78,4 +78,4 @@
 - 升级前分别备份两个资料库，暂停后台进程，确认托盘已经退出。免安装版请解压到新目录。曾开启登录启动时，移动文件夹前先关闭，移动后重新开启。
 - 安装版可在「设置 → 应用」中卸载，仅删除程序、关联快捷方式和对应的登录启动项。资料与备份保留在本机，重装时会重新使用。免安装版停用自启并退出后即可移走程序文件夹。
 
-进一步操作见[离线用户手册](USER-GUIDE.md)。图表改进见[4.5.1 版本记录](plan-4.5.1.md)。初始适配与验证范围见[Windows 版本记录](plan-windows-4.5.md)。
+进一步操作见[离线用户手册](USER-GUIDE.md)。图表改进见[4.5.1 版本记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.1.md)。初始适配与验证范围见[Windows 版本记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-windows-4.5.md)。

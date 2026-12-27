@@ -1,6 +1,6 @@
 # 用 10 万元虚拟资金试一个云端模型
 
-[下载观潮](https://github.com/agtaguero/StockRadar/releases/latest) · [完整手册](USER-GUIDE.md) · [5,022 只股票的分批实测](plan-5.0.md#exposure503)
+[下载观潮](https://github.com/agtaguero/StockRadar/releases/latest) · [完整手册](USER-GUIDE.md) · [5,022 只股票的分批实测](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md#exposure503)
 
 打开工作台的 **云端 AI 操盘**。点「看示例周报」。这里有一周虚构行情和预设操作，全程离线，无需密钥。想和示例比一比，可以点「自己选一次 · 示例」。
 

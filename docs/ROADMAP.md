@@ -1,118 +1,31 @@
 # 观潮版本规划索引
 
-从这里查找已经定稿的功能、验收标准、进度和后续建议。版本号相同的历史方案在原文后追加变更记录。
+[文档首页](README.md) · [更新记录](../CHANGELOG.md) · [开发清单](TODO.md) · [长期决定](DECISIONS.md)
 
-[V6.3.1 至 V6.6 接续范围](plan-6.6.md#continue) · [分阶段验证](checks-6.6.md) · [扩展范围与样本外推限制](plan-6.6.md#span66) · [日常响应复核](plan-6.6.md#latency66) · [检验期间的停顿测量](plan-6.6.md#lag66) · [两端持续检查](plan-6.6.md#ci66) · [原生 Windows 对照](checks-6.6.md#paired66) · [逐日复算](checks-6.6.md#recount66)
+## 当前版本
 
-[2026-12-26 接续开发与交付顺序](plan-6.3.md#relay) · [分阶段验证](checks-6.3.md)
-
-| 定稿日期 | 版本 | 方案 | 当前状态 |
+| 定稿日期 | 版本 | 方案 | 进度与验收 |
 | --- | --- | --- | --- |
-| 2026-12-27 | V7.0 | [工程整理和资料库升级](plan-7.0.md) | [实施中](TODO.md) · [验收](checks-7.0.md) |
-| 2026-12-27 | V6.6.2 | [ChatGPT 订阅与自主研究](plan-6.6.2.md) | [正式发布](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [验收](checks-6.6.2.md) · [清单](TODO.md) |
-| 2026-12-26 | V6.6.1 | [云端模拟的最短等待](plan-6.6.md#v661) | [双端验收](checks-6.6.md#release661) · [五日复测](checks-6.6.md#cloud66) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.1) |
-| 2026-12-26 | V6.6 | [写库等待、日历补录与入口整理](plan-6.6.md#v66) | [双端验收](checks-6.6.md#release66) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.0) |
-| 2026-12-26 | V6.5 | [精简每天看的页面](plan-6.6.md#v65) | [桌面实测](checks-6.6.md#qa65) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.5.0-rc.1) · 随 6.6.0 交付 |
-| 2026-12-26 | V6.4 | [检验每日推荐](plan-6.6.md#v64) | [公开样本与实测](checks-6.6.md#qa64) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.4.0-rc.1) · 随 6.6.0 交付 |
-| 2026-12-26 | V6.3.1 | [盘中修复与页面名称](plan-6.6.md#v631) | [盘中修复验证](checks-6.6.md#qa631) · [候选](https://github.com/agtaguero/StockRadar/tree/v6.3.1-rc.1) · 随 6.6.0 交付 |
-| 2026-12-24 | V6.3 | [合并数据与设置](plan-6.3.md#v63) | [修复、授权与旧版兼容](checks-6.3.md#qa63) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.3.0) |
-| 2026-12-24 | V6.2 | [合并选股、回测和模拟](plan-6.3.md#v62) | [任务入口与逐笔对照](checks-6.3.md#qa62) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.2.0) |
-| 2026-12-24 | V6.1 | [导航和首次使用](plan-6.3.md#v61) | [导航、布局与升级验收](checks-6.3.md#qa61) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.1.0) |
-| 2026-12-24 | V6.0.6 | [交易日历、时钟提示与错误记录](plan-6.3.md#v606) | [交易日历与双端验证](checks-6.3.md#release606) · [正式版](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.6) |
-| 2026-12-17 | V6.0.5 | [Linux 更新的系统授权与退出时机](plan-6.0.md#v605) | [6.0.5 正式发行](checks-6.0.md#release605) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.5) |
-| 2026-12-17 | V6.0.4 | [Linux 应用内更新与备用安装器兼容](plan-6.0.md#v604) | [草稿停止发布](checks-6.0.md#release604) · 改进随 6.0.5 交付 |
-| 2026-12-17 | V6.0.3 | [Linux 图形安装更新](plan-6.0.md#v603) | [草稿停止发布](checks-6.0.md#release603) · 改进随 6.0.5 交付 |
-| 2026-12-17 | V6.0.2 | [分时图与显示缩放验收](plan-6.0.md#v602) | [6.0.2 正式发行](checks-6.0.md#release602) · [下载](https://github.com/agtaguero/StockRadar/releases/tag/v6.0.2) |
-| 2026-12-17 | V6.0.1 | [切换页面与高分屏图表](plan-6.0.md#v601) | [草稿停止发布](checks-6.0.md#release601) · [流畅性对照](performance-6.0.md#perf601) · 改进随 6.0.2 交付 |
-| 2026-12-17 | V6.0 | [后台运行、换机、性能及发布](plan-6.0.md#v60) | [单版验收](checks-6.0.md#qa60) · [6.0.0 正式发行](checks-6.0.md#release60) · [性能实测](performance-6.0.md) · [阶段提交 a6375a7](https://github.com/agtaguero/StockRadar/commit/a6375a777b812956fb536996d3e43c97ca73a8e0) |
-| 2026-12-17 | V5.9 | [复盘、行为分析与训练](plan-6.0.md#v59) | [单版验收](checks-6.0.md#qa59) · [阶段提交 9063454](https://github.com/agtaguero/StockRadar/commit/9063454ba63feba1d19a24b6842c4e493b73a751) |
-| 2026-12-17 | V5.8 | [个股深度研究与每日推荐](plan-6.0.md#v58) | [单版验收](checks-6.0.md#qa58) · [阶段提交 df3c4d5](https://github.com/agtaguero/StockRadar/commit/df3c4d5a0f62e1da89655444575cb11b9015a38e) |
-| 2026-12-17 | V5.7 | [机器学习、市场环境与组合](plan-6.0.md#v57) | [验证口径](validation-57.md) · [单版验收](checks-6.0.md#qa57) · [阶段提交 4c43618](https://github.com/agtaguero/StockRadar/commit/4c43618870879f805eb7dfd87e29d08cbf49ad42) |
-| 2026-12-17 | V5.6 | [多模型与固定策略同场对照](plan-6.0.md#v56) | [单版验收](checks-6.0.md#qa56) · [阶段提交 0c70b2b](https://github.com/agtaguero/StockRadar/commit/0c70b2b57c79272f4e4df0214801b9467a70d233) |
-| 2026-12-17 | V5.5 | [云端历史模拟与隐私隔离](plan-6.0.md#v55) | [单版验收](checks-6.0.md#qa55) · [阶段提交 7daa636](https://github.com/agtaguero/StockRadar/commit/7daa6369aad4d4055334958286f9e6404fe7f31f) |
-| 2026-12-17 | V5.4 | [专业策略编辑、版本与定制因子](plan-6.0.md#v54) | [单版验收](checks-6.0.md#qa54) · [阶段提交 ac961c1](https://github.com/agtaguero/StockRadar/commit/ac961c10cb6fbcf3a00b740793fd98b644d9a149) |
-| 2026-12-17 | V5.3 | [多因子策略库与统一评分](plan-6.0.md#v53) | [单版验收](checks-6.0.md#qa53) · [阶段提交 d10a8a8](https://github.com/agtaguero/StockRadar/commit/d10a8a8bed500afb6204030388cd3c6c7c0b6e4b) |
-| 2026-12-17 | V5.2 | [数据中心、扩展历史池与时点隔离](plan-6.0.md#v52) | [单版验收](checks-6.0.md#qa52) · [阶段提交 64ab5a2](https://github.com/agtaguero/StockRadar/commit/64ab5a22c780664bc7282648c1138474bb66d033) |
-| 2026-12-17 | V5.1 | [工作台、找工具与悬浮助手](plan-6.0.md#v51) | [单版验收](checks-6.0.md#qa51) · [阶段提交 f4b0397](https://github.com/agtaguero/StockRadar/commit/f4b0397a0f45b8d447df86ae4f7860bc5babdb2b) |
-| 2026-12-16 | V5.0.3 | [全市场复盘读取与安全退出](plan-5.0.md#close503) | [5.0.3 正式发布](plan-5.0.md#results503) |
-| 2026-12-16 | V5.0.2 | [首次进入联网与自动备份](plan-5.0.md#switch502) | 已实现，保留候选标签，合入 5.0.3 |
-| 2026-12-16 | V5.0.1 | [首次启动、建库与发布验收](plan-5.0.md#startup501) | 已实现，保留候选标签，合入 5.0.2 |
-| 2026-12-15 | V5.0 | [个人投资工作台与云端 AI 模拟操盘](plan-5.0.md) | 已合入 [5.0.3 正式版](plan-5.0.md#results503) · [五日试用指南](FIVE-DAYS.md) |
-| 2026-12-14 | V4.7.1 | [中文输入与股票选择](plan-4.7.1.md) | [4.7.1 正式发布](plan-4.7.1.md#results471) |
-| 2026-12-14 | V4.7 | [AI 自动量化模拟交易](plan-4.7.md) | [4.7.0 正式发布](plan-4.7.md#results470) |
-| 2026-12-14 | V4.6.1 | [盘前行情与开盘补齐](plan-4.6.1.md) | [4.6.1 正式发布](plan-4.6.1.md#results461) |
-| 2026-12-13 | V4.6 | [公开发行与桌面更新](plan-4.6.md) | [4.6.0 正式发布](plan-4.6.md#results460) |
-| 2026-12-13 | V4.5.1 | [Windows 与 Linux 图表交互性能](plan-4.5.1.md) | [已交付并验签](plan-4.5.1.md#results451)，Linux 与 Windows x64（Wine）实测 |
-| 2026-12-13 | V4.5.0 Windows | [跨电脑试用、桌面及安装适配](plan-windows-4.5.md) · [安装与换机](WINDOWS.md) | 已实现，x64 试用版，Wine 验证 |
-| 2026-12-13 | V4.5 | [自动化测试、签名与升级](plan-4.5.md) | 已实现，合入 4.5.0 |
-| 2026-12-13 | V4.4 | [20 个交易日质量与来源评估](plan-4.5.md) | 已实现，合入 4.5.0 |
-| 2026-12-13 | V4.3 | [实际持仓、断报与推送可靠性](plan-4.5.md) | 已实现，合入 4.5.0 |
-| 2026-12-13 | V4.2 | [行情、日历、权益及交割时间修正](plan-4.5.md) | 已实现，合入 4.5.0 |
-| 2026-12-13 | V4.1 | [证券沿革、独立积累、数据安全与使用体验](plan-4.1.md) · [TODO](TODO.md) · [用户手册](USER-GUIDE.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V4.0 | [个人交易画像与计划对照](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.9 | [分钟回测与成交约束](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.8 | [风险日历与公告跟踪](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.7 | [交割单账本与净值](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.6 | [推荐跟踪与策略验证](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.5 | [个人交易驾驶舱](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.4 | [重点监测与独立预警](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.3 | [分红、送转与复权回测](plan-4.1.md) | 已实现，合入 4.1.0 |
-| 2026-12-13 | V3.2 | [历史股票池与行情版本追溯系统](plan-3.2.md) | 已实现，合入 3.2.0 |
-| 2026-12-13 | V3.1 | [自动数据维护与历史积累系统](plan-3.1.md) | 已实现，合入 3.1.0 |
-| 2026-12-13 | V3.0 | [数据质量与历史验证系统](plan-3.0.md) | 已实现，合入 3.0.0 |
-| 2026-12-13 | V2.8 | [资金流向与基本面分析](plan-2.8-2.9.md#fundamentals) | 已实现，合入 2.9.0 |
-| 2026-12-13 | V2.9 | [AI 智能投研助手](plan-2.8-2.9.md#research) | 已实现，合入 2.9.0 |
+| 2026-12-27 | V7.0 | [工程整理和资料库升级](plan-7.0.md) | [实施中](TODO.md) · [验收记录](checks-7.0.md) |
+| 2026-12-27 | V6.6.2 | [ChatGPT 订阅与自主研究](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md) | [正式发布](https://github.com/agtaguero/StockRadar/releases/tag/v6.6.2) · [验收](checks-6.6.2.md) · [交付清单](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/TODO.md) |
 
-## 之前的版本
+7.0 以签名标签 [v6.6.2](https://github.com/agtaguero/StockRadar/tree/v6.6.2) 为起点。[架构改造建议原文](https://github.com/agtaguero/StockRadar/blob/a0111db5431c6a4a5f4664e67caafbaaa4970e40/docs/architecture-7.0.md)记录了讨论时的选项。实施范围以定稿为准，后续变更在方案中追加日期和理由。发布后补充的[连续演练、双端升级和公开下载核对](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/checks-6.6.2.md#五个交易日的连续演练)保留在交付确认提交。
 
-V2.7.0 及之前的已交付内容见 [使用说明](../README.md)。旧版对话里没有留存的规划不反向推定为已确认范围。
+## 早期版本
 
-## 归档方式
+下表按实际交付分组。查单版定稿日期、合并范围或未发布候选时，请看[原版本索引](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/ROADMAP.md)和[原验收清单](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/TODO.md)。旧文件中的菜单和下载说明只反映当时情况，安装请用[最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)。
 
-方案定稿后即写入此索引，并把对应的版本文档存到本目录。计划与验收分别记录，未实测内容保留明确标记。详情见项目根目录的开发约定。
-
-## 建议与确认记录
-
-2026-12-13 提议 V3.0 优先完善数据质量和历史验证。先为自选和持仓提供统一的缺项、过期、来源及刷新结果清单，再按首次可见时间积累资金与财务快照。验证历史筛选不会读到未来公告或后续修订后，再将这些条件开放给历史回测。此项仅为建议，未定稿、未开工。
-
-2026-12-13 用户确认按上述建议开工，四项范围已归档到 [V3.0 方案](plan-3.0.md)。
-
-2026-12-13 V3.0 四项已实现。各项验证与局限见 [V3.0 实施与验收记录](plan-3.0.md)。
-
-## V3.1 建议与确认记录
-
-建议 V3.1 优先解决历史样本需要每天手动积累的问题。可在现有行情维护之外增加一个默认关闭的收盘后归档任务，用户选择范围和时间，应用运行时更新自选与持仓的五类资料。用覆盖日历显示哪些交易日可回测，失败时提示重试。错过的归档日继续按真实采集时间记账。此项尚未定稿、未开工。
-
-2026-12-13 用户已确认以上建议及交付回复中的六项范围，见 [V3.1 方案](plan-3.1.md)。
-
-2026-12-13 V3.1 六项已实现。详见 [V3.1 实施与验收记录](plan-3.1.md)。
-
-## V3.2 建议与确认记录
-
-建议 V3.2 优先保存每日股票池成员与日线修订版本。在联合回测中提供按当日成员及当时可见日线重放的选项，逐笔说明与当前数据重算的差别。缺少历史版本时标注证据不足，避免误用今天的成员与更正后的价格。此项尚未定稿、未开工。
-
-2026-12-13 已确认上述建议和上版交付回复中的五项目标，见 [V3.2 方案](plan-3.2.md)。
-
-2026-12-13 V3.2 五项已实现。见 [V3.2 实施与验收记录](plan-3.2.md)、[股票池与日线](ledger-ui32.md)和[历史池回测](replay32.md)。
-
-## V3.3 原建议（已纳入下方确认记录）
-
-2026-12-13 建议下一版优先处理分红、送转与除权除息对回测的影响。可沿用[公司行动](adjust17.md)中的资料来源，将公告、登记、除权、到账或股份可用日期分别留档。在历史池回测中根据当时已知的权益变动处理技术指标、止损参考价、现金和持股数量，保留真实不复权成交价。对照原口径逐笔核对资产变化，资料不足时标明缺项。此项尚未定稿、未开工。
-
-## V3.3 至 V4.1 确认记录
-
-2026-12-13 用户确认按顺序完成公司行动、重点监测、驾驶舱、推荐跟踪、交割单、事件日历、分钟回测、交易画像、历史与安全九版，最后加入内置用户手册。逐版目标见[合并方案](plan-4.1.md)，进度见[TODO](TODO.md)。
-
-2026-12-13 九版合并到 4.1.0。各项验收与使用边界见[交付记录](plan-4.1.md)。首次启动推荐按[内置手册](USER-GUIDE.md)的演示流程熟悉账本、画像与回测，再用少量自选核对收盘数据。升级与备份请先读随包的 LINUX.md。
-
-## 后续建议（待确认，未开工）
-
-2026-12-13 建议先根据至少 20 个实际交易日的个人观察，复查行情延迟、缺报、推荐到期与提醒送达情况，再决定是否新增数据供应商。券商格式兼容以用户自愿提供的脱敏列名和合成示例为准，避免提交私人交割单。此建议不属于本轮已确认清单。
-
-## 2026-12-13 · V4.2 至 V4.5 确认记录
-
-用户确认按上述四阶段开工。详见[定稿与验收](plan-4.5.md)及[TODO](TODO.md#v45)。真实 20 个交易日需持续观察，不从历史 K 线补造当时的延迟或提醒。
-
-2026-12-13 四版合并为 4.5.0，沿用用户数据目录。见[合并验证](plan-4.5.md)、[本轮清单](TODO.md#v45)、[用户手册](USER-GUIDE.md)与[安装验签说明](../packaging/LINUX.md)。GitHub Actions 需要可用额度，本地结果与云端状态分别记录。
-
-2026-12-13 在当时的私有仓库发布 [4.5.0](https://github.com/agtaguero/StockRadar/releases/tag/v4.5.0)。提交 `e2d9d1d` 对应版本标签和签名清单。原下载分支已撤下。[验收原文和四份文件摘要](checks-4.5.md)已随文档归档，另见[归档复核](plan-4.5.md#archive450)。
+| 版本 | 当时解决的问题 | 依据与限制 |
+| --- | --- | --- |
+| 6.6.1 | [云端模拟的最短等待](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.md#v661) | [限流、恢复与桌面验收](checks-6.6.md#qa661) · [正式版](checks-6.6.md#release661) |
+| 6.3.1 至 6.6.0 | [盘中修复、推荐检验、日常页面和写入等待](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.md#continue) | 随 6.6.0 交付。[样本范围](checks-6.6.md#coverage66) · [桌面对照](checks-6.6.md#paired66) · [逐日复算](checks-6.6.md#recount66) |
+| 6.0.6 至 6.3.0 | [交易日历、导航、选股与设置](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.3.md) | [日历](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#release606) · [导航](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa61) · [逐笔对照](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa62) · [授权与兼容](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-6.3.md#qa63) |
+| 6.0.1 至 6.0.5 | [图表](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md#v601)与 [Linux 安装](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md#v605) | 6.0.1、6.0.3、6.0.4 停止发布。改进分别随 [6.0.2](checks-6.0.md#release602) 和 [6.0.5](checks-6.0.md#release605) 交付。 |
+| 5.1 至 6.0.0 | [工作台、策略、模拟、推荐和换机](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.0.md) | [逐版验收与提交](checks-6.0.md) · [Linux、原生 Windows 和 Wine 性能记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/performance-6.0.md)，各自的硬件和显示比例不同 |
+| 5.0 至 5.0.3 | [收盘复盘与五日云端模拟](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md) | [5,022 只样本的用量估算](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md#exposure503) · [合并交付](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-5.0.md#results503) |
+| 4.6 至 4.7.1 | [签名更新](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.6.md)、[盘前快照](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.6.1.md)、[本机模拟](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.7.md) | [中文输入与股票选择](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.7.1.md#results471) |
+| 4.2 至 4.5.1 | [监测与推送](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.md)、[Windows 适配](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-windows-4.5.md)、[图表交互](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.1.md) | [4.5.0 交付与附件摘要](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/checks-4.5.md) · [原下载分支已撤下](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.5.md#archive450)。当时的 20 日合成样本只验证统计逻辑。 |
+| 3.3 至 4.1 | [分红复权、交割单、观察记录与资料安全](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-4.1.md) | 九版合并到 4.1.0。[确认记录](https://github.com/agtaguero/StockRadar/blob/e8514711575025a0c7b31c5fc72de70a5fb2f77f/docs/ROADMAP.md#v33-至-v41-确认记录) |
+| 3.0 至 3.2 | [历史可见时间](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.0.md)、[收盘积累](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.1.md)、[股票池与日线版本](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-3.2.md) | [数据状态](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/quality-ui30.md) · [定时更新](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/schedule-ui31.md) · [覆盖日历](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/calendar-ui31.md) · [版本追溯](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/ledger-ui32.md) · [联合回测](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/joint-ui30.md) · [历史池回测](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/replay-ui32.md) |
+| 2.8 和 2.9 | [资金与基本面](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-2.8-2.9.md#fundamentals)和[投研助手](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-2.8-2.9.md#research) | 合并到 2.9.0 |
+| 2.7 及以前 | [旧版使用说明](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/FEATURES.md) · [升级记录](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/UPGRADING.md) | 仅记录有原文的范围，未留存的建议无法确认。 |

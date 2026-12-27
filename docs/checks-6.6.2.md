@@ -1,6 +1,6 @@
 # V6.6.2 · 订阅、自主研究与虚拟操盘验证
 
-[功能约定](plan-6.6.2.md) · [上手步骤](USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [返回版本索引](ROADMAP.md)
+[功能约定](https://github.com/agtaguero/StockRadar/blob/v6.6.2/docs/plan-6.6.2.md) · [上手步骤](USER-GUIDE.md#投研助手--连接-chatgpt-订阅) · [返回版本索引](ROADMAP.md)
 
 ## 2026-12-27 · 授权、推理与证据
 
