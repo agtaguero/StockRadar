@@ -128,9 +128,12 @@ export PYTHONPATH=.:tests QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1
 python -m unittest test_subscription662 test_tools662 test_agent662 test_pipeline662
 python tests/desktop_plan662.py
 python tests/desktop_agent662.py
+python tests/assistant_performance662.py
 python tests/soak_subscription662.py --speed 24 --days 5 --encrypted --lists
 python tests/soak_subscription662.py --speed 30 --days 2 --outages
 ```
+
+`assistant_performance662.py` 在约 5,900 条行情中让演练任务持续推送进度，切换到问答并模拟中文组合输入。检查焦点、选区、草稿、任务结果及无关状态栏写入，耗时仅供比较。Linux 和 Windows 的源码持续集成都执行此项。
 
 最后两次为独立长测。使用临时 TLS 证书与环回地址，保持桌面事件循环，检查五个交易日、授权续期、回执统计、限流和无效证据。合成时钟会加速交易时段。另见[验证记录和本人首次连接](../docs/checks-6.6.2.md)。
 

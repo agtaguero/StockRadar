@@ -74,7 +74,7 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
     p.disabled=pending;
     p.textContent=ready?'预览研究范围':settings?'配置研究模型':'预览研究范围';
     $('fresh').parentElement.hidden=!ui.live();
-    $('scope').textContent=ui.live()?'默认使用已存公开资料。轮数包含最后一次汇总。':'演示库只用合成行情。使用云端模型仍会发送问题和结果。';
+    $('scope').textContent=ui.live()?'默认用已存资料，首次使用可勾选联网更新。轮数含汇总。':'演示库只用合成行情。使用云端模型仍会发送问题和结果。';
     const q=context().quote;
     const prefill=root.querySelector('[data-r662=prefill]');
     prefill.hidden=!q?.code;
@@ -137,16 +137,24 @@ window.Research662=(root,launcher,{minimize,isolated,context})=>{
       ${plainFields(item.rows[0])}<label>新策略名称<input id="r662name" type="text" maxlength="32" value="研究草案 ${e(t.started.slice(5,16))}"></label>
       <small>只新增本地策略，不会开启信号提醒或操盘。</small>${btn('save','确认存为新策略','btn')}</details>`;
   }
+  function updateText(name,value){
+    const node=$(name);
+    if(node.textContent===value)return;
+    if(node.firstChild?.nodeType===Node.TEXT_NODE)node.firstChild.data=value;
+    else node.textContent=value;
+  }
   function status(t){
     const n=t.usage||{},hold=t.status==='paused';
     const top=hold?'已暂停。正在等待的回复可能仍会消耗额度。':t.stage;
     const bar=$('bar');
-    bar.max=t.steps;bar.value=t.status==='done'?t.steps:t.turn;
-    $('stage').textContent=t.status==='done'?(t.exercise?'离线演练 · 合成行情':'逐项核对引用后再使用结果') :top;
+    const value=t.status==='done'?t.steps:t.turn;
+    if(bar.max!==t.steps)bar.max=t.steps;
+    if(!bar.hasAttribute('value')||bar.value!==value)bar.value=value;
+    updateText('stage',t.status==='done'?(t.exercise?'离线演练 · 合成行情':'逐项核对引用后再使用结果') :top);
     $('stage').classList.toggle('r662-caution',['error','paused'].includes(t.status));
-    $('turn').textContent=t.status==='done'?`已完成 · 共 ${t.turn} 轮`:`${phases[t.status]} · ${t.turn}/${t.steps} 轮`;
-    $('usage').textContent=t.exercise?'合成演练 · 未请求模型':
-      n.reports?`${n.reports} 轮已报告 · 输入 ${n.inputTokens} / 输出 ${n.outputTokens} token`:'用量尚未报告';
+    updateText('turn',t.status==='done'?`已完成 · 共 ${t.turn} 轮`:`${phases[t.status]} · ${t.turn}/${t.steps} 轮`);
+    updateText('usage',t.exercise?'合成演练 · 未请求模型':
+      n.reports?`${n.reports} 轮已报告 · 输入 ${n.inputTokens} / 输出 ${n.outputTokens} token`:'用量尚未报告');
   }
   function taskView(t,full=false){
     const view=$('task'),key=t.id+'-'+t.status+'-'+(t.saved||0)+'-'+ui.hideBalance();

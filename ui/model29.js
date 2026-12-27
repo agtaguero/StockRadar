@@ -46,7 +46,7 @@
       <div class="m29-head"><h2>${icon('settings')} ${s.fromCloud?'操盘专用模型':'投研模型'}</h2>${tag(local?'仅本机':s.fromCloud?'实验另行授权':'按任务确认',local?'good':'wait')}</div>
       <div class="m29-choices" role="group" aria-label="模型服务">
         ${providers.map(item=>`<button type="button" data-m29="provider" data-id="${item.id}"
-          aria-pressed="${p.id===item.id}" ${disabled?'disabled':''}>${esc(item.name)}</button>`).join('')}
+          aria-pressed="${p.id===item.id}" ${disabled?'disabled':''}>${esc(item.id==='openai'?'OpenAI API':item.name)}</button>`).join('')}
       </div>
       ${plan?Plan662.panel(s):`<label>模型名称<input id="m29-model" maxlength="128" autocomplete="off" spellcheck="false" ${disabled?'disabled':''}
         value="${esc(f.model)}" placeholder="请填服务提供的模型 ID"></label>

@@ -44,6 +44,7 @@ def desktop_samples(base):
     for script, flags in (
         ("desktop_plan662.py", ()),
         ("desktop_agent662.py", ()),
+        ("assistant_performance662.py", ()),
         ("daily_performance65.py", ()),
         ("window_scale64.py", ("--quick", "--trace")),
     ):

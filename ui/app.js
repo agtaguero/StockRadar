@@ -1738,6 +1738,8 @@
     api.changed.connect(raw => {
       const msg = JSON.parse(raw);
       window.Guide51.receive(msg);
+      // A standalone research delta has no page, footer or market state to refresh.
+      if(msg.agentProgress662&&Object.keys(msg).length===1)return;
       if(msg.tool?.name==='backupLocal'&&msg.tool.mode==='demo')
         changingMode?.onBackup?.(msg.tool.data||{});
       if(!unpack50(msg)){

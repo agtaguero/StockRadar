@@ -32,6 +32,7 @@ case "${1:-test}" in
     SR_TEST_WIDTH=1366 SR_TEST_HEIGHT=768 SR_DAILY_ROUNDS=20 "$python" -B tests/daily_performance65.py
     SR_TEST_WIDTH=1366 SR_TEST_HEIGHT=768 "$python" -B tests/window_scale64.py --quick --trace
     SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 "$python" -B tests/input_performance471.py
+    SR_TEST_WIDTH=1024 SR_TEST_HEIGHT=720 "$python" -B tests/assistant_performance662.py
     SR_TEST_SCALE=1 "$python" -B tests/chart_performance451.py
     SR_TEST_SCALE=1.5 "$python" -B tests/chart_performance451.py --profile
     ;;
