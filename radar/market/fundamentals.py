@@ -17,7 +17,6 @@ OPERATIONS = {"finance28", "financeImport28", "financeRefresh28", "financeStop28
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS finance28(
             code TEXT, kind TEXT, period TEXT, notice TEXT, observed TEXT, data TEXT NOT NULL,
@@ -25,12 +24,7 @@ def setup(db):
         db.execute("CREATE INDEX IF NOT EXISTS finance28_by_day ON finance28(kind,period)")
 
 
-def _save(db, rows):
-    count = 0
-    with history_versions.write(db) as seen:
-        for r in rows:
-            saved = db.execute(
-                """INSERT INTO finance28 VALUES(?,?,?,?,?,?)
+_UPSERT = """INSERT INTO finance28 VALUES(?,?,?,?,?,?)
                 ON CONFLICT(code,kind,period) DO UPDATE SET notice=excluded.notice,
                     observed=excluded.observed,data=excluded.data
                 WHERE COALESCE(json_extract(excluded.data,'$.noticeAt'),excluded.notice,'')
@@ -39,20 +33,23 @@ def _save(db, rows):
                     AND excluded.observed>=finance28.observed
                     AND (json_extract(excluded.data,'$.source') LIKE 'CSV · %'
                          OR COALESCE(CASE WHEN json_valid(finance28.data)
-                               THEN json_extract(finance28.data,'$.source') END,'') NOT LIKE 'CSV · %')""",
-                (
-                    r["code"],
-                    r["kind"],
-                    r["period"],
-                    r["notice"],
-                    r["observed"],
-                    json.dumps(r, ensure_ascii=False, allow_nan=False),
-                ),
-            )
-            if saved.rowcount:
-                history_versions.append(db, r, seen, r["source"].startswith("CSV · "))
-                count += 1
-    return count
+                               THEN json_extract(finance28.data,'$.source') END,'') NOT LIKE 'CSV · %')"""
+
+
+def _save(db, rows):
+    def values(r, _stamp):
+        return (
+            r["code"],
+            r["kind"],
+            r["period"],
+            r["notice"],
+            r["observed"],
+            json.dumps(r, ensure_ascii=False, allow_nan=False),
+        )
+
+    return history_versions.save_batch(
+        db, rows, _UPSERT, values, is_imported=lambda r: r["source"].startswith("CSV · ")
+    )
 
 
 @lru_cache(maxsize=1)
@@ -123,7 +120,10 @@ def _load(core, codes):
     codes = set(codes)
     if core.mode == "demo":
         return [r for r in _samples() if r["code"] in codes]
-    db = core.db.connection
+    return core.db.read(_published, codes)
+
+
+def _published(db, codes):
     rows = []
     now = timing.now().isoformat(" ", timespec="seconds")
     keys = sorted(codes)
@@ -195,19 +195,19 @@ def metrics(core, codes):
 
 
 def _peers(core, value):
-    rows = ()
-    if value and value.get("industry"):
-        if core.mode == "demo":
-            rows = (r for r in _samples() if r["kind"] == "value")
-        else:
-            rows = value50.industry_rows(
-                core.db.connection,
-                value["period"],
-                timing.now().isoformat(" ", timespec="seconds"),
-                value["source"],
-                value["industry"],
-            )
-    return value50.comparison(value, rows)
+    if not value or not value.get("industry"):
+        return value50.comparison(value, ())
+    if core.mode == "demo":
+        return value50.comparison(value, (r for r in _samples() if r["kind"] == "value"))
+    with core.db.reading() as db:
+        rows = value50.industry_rows(
+            db,
+            value["period"],
+            timing.now().isoformat(" ", timespec="seconds"),
+            value["source"],
+            value["industry"],
+        )
+        return value50.comparison(value, rows)
 
 
 def _alerts(m):
@@ -319,7 +319,7 @@ def request(core, op, x):
         return d
     if op == "financeImport28" and core.mode == "live":
         rows = source.parse_csv(x.get("kind"), x.get("csv"))
-        count = _save(core.db.connection, rows)
+        count = _save(core.db, rows)
         return dict(code=rows[0]["code"], message=f"已写入 {count}/{len(rows)} 条 · 跳过较旧公告")
     raise ValueError("请在联网库选择有效的财务操作")
 
@@ -373,7 +373,7 @@ class Desk:
             error = str(data)
         else:
             try:
-                n = _save(b.core.db.connection, data["rows"])
+                n = _save(b.core.db, data["rows"])
                 note = f"财务及同行缓存已写入 {n} 条" + "".join(" · " + s for s in data["partial"])
             except Exception as exc:
                 error = f"财务缓存未保存 · {exc}"

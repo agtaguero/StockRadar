@@ -34,7 +34,6 @@ LABELS = dict(
 
 
 def setup(db):
-    db = getattr(db, "connection", db)
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS funds28(
           kind TEXT NOT NULL,code TEXT NOT NULL,day TEXT NOT NULL,reason TEXT NOT NULL,
@@ -133,28 +132,24 @@ def _parse(kind, text):
     return list(rows.values())
 
 
-def _save(db, rows, imported):
-    count = 0
-    with history_versions.write(db) as stamp:
-        for r in rows:
-            saved = db.execute(
-                """INSERT INTO funds28 VALUES (?,?,?,?,?,?,?)
+_UPSERT = """INSERT INTO funds28 VALUES (?,?,?,?,?,?,?)
                 ON CONFLICT(kind,code,day,reason) DO UPDATE SET imported=excluded.imported,
-                  data=excluded.data,stamp=excluded.stamp WHERE excluded.imported>=funds28.imported""",
-                (
-                    r["kind"],
-                    r["code"],
-                    r["day"],
-                    r["reason"],
-                    int(imported),
-                    json.dumps(r, ensure_ascii=False, allow_nan=False),
-                    stamp,
-                ),
-            )
-            if saved.rowcount:
-                history_versions.append(db, r, stamp, imported)
-                count += 1
-    return count
+                  data=excluded.data,stamp=excluded.stamp WHERE excluded.imported>=funds28.imported"""
+
+
+def _save(db, rows, imported):
+    def values(r, stamp):
+        return (
+            r["kind"],
+            r["code"],
+            r["day"],
+            r["reason"],
+            int(imported),
+            json.dumps(r, ensure_ascii=False, allow_nan=False),
+            stamp,
+        )
+
+    return history_versions.save_batch(db, rows, _UPSERT, values, is_imported=lambda _: imported)
 
 
 @lru_cache(maxsize=200)
@@ -204,17 +199,18 @@ def _amounts(core, code, day):
         rows = demo.history(code)
     else:
         rows = []
-        for (raw,) in core.db.connection.execute(
-            """SELECT data FROM bars
+        with core.db.reading() as db:
+            for (raw,) in db.execute(
+                """SELECT data FROM bars
            WHERE code=? AND finalized=1 AND date<=? ORDER BY date DESC LIMIT 150""",
-            (code, day),
-        ):
-            try:
-                r = json.loads(raw)
-            except (TypeError, ValueError):
-                continue
-            if isinstance(r, dict):
-                rows.append(r)
+                (code, day),
+            ):
+                try:
+                    r = json.loads(raw)
+                except (TypeError, ValueError):
+                    continue
+                if isinstance(r, dict):
+                    rows.append(r)
     name = core.q.get(code, {}).get("name") or code
     results = {}
     for r in rows:
@@ -248,14 +244,15 @@ def _raw(core, kind, code, day):
         if kind == "amount":
             return sorted(amounts.values(), key=lambda r: r["day"], reverse=True)
         return [r.copy() for r in _sample(kind, code) if r["day"] <= day]
-    rows = [
-        dict(json.loads(raw), stamp=stamp)
-        for raw, stamp in core.db.connection.execute(
-            """SELECT data,stamp FROM funds28 WHERE kind=? AND code=? AND day<=?
+    with core.db.reading() as db:
+        rows = [
+            dict(json.loads(raw), stamp=stamp)
+            for raw, stamp in db.execute(
+                """SELECT data,stamp FROM funds28 WHERE kind=? AND code=? AND day<=?
       ORDER BY day DESC,reason DESC LIMIT 256""",
-            (kind, code, day),
-        )
-    ]
+                (kind, code, day),
+            )
+        ]
     if amounts:
         amounts.update({r["day"]: r for r in rows})
         return sorted(amounts.values(), key=lambda r: r["day"], reverse=True)
@@ -312,12 +309,11 @@ def _boards(core, day):
     if core.mode == "demo":
         codes = feed.BOARDS
     else:
-        codes = [
-            c
-            for (c,) in core.db.connection.execute(
-                "SELECT code FROM funds28 WHERE kind='sector' AND day=?", (day,)
-            )
-        ]
+        with core.db.reading() as db:
+            codes = [
+                c
+                for (c,) in db.execute("SELECT code FROM funds28 WHERE kind='sector' AND day=?", (day,))
+            ]
     rows = []
     for code in codes:
         series = _series(core, "sector", code, day)
@@ -335,12 +331,13 @@ def batch(core, codes):
     if core.mode == "demo":
         wanted.intersection_update(q["code"] for q in demo.quotes())
     else:
-        wanted.intersection_update(
-            c
-            for (c,) in core.db.connection.execute(
-                "SELECT DISTINCT code FROM funds28 WHERE kind='stock' AND day<=?", (end,)
+        with core.db.reading() as db:
+            wanted.intersection_update(
+                c
+                for (c,) in db.execute(
+                    "SELECT DISTINCT code FROM funds28 WHERE kind='stock' AND day<=?", (end,)
+                )
             )
-        )
     result = {}
     for code in wanted:
         rows = _series(core, "stock", code, end)
@@ -392,7 +389,7 @@ def request(core, op, x):
         if core.mode != "live":
             raise ValueError("示例数据只显示合成示例，请在联网行情库导入")
         rows = _parse(kind, x.get("text"))
-        n = _save(core.db.connection, rows, True)
+        n = _save(core.db, rows, True)
         return dict(message=f"已保存 {n} 条资金数据", code=rows[0]["code"])
     if op != "funds28":
         raise ValueError("未知资金操作")
@@ -456,7 +453,7 @@ class Desk:
         else:
             try:
                 rows, issues = data
-                n = _save(b.core.db.connection, rows, False)
+                n = _save(b.core.db, rows, False)
                 note = f"已更新 {n} 条" + (f" · 保留 CSV {len(rows) - n} 条" if n < len(rows) else "")
                 if issues:
                     note += " · " + issues + " · 缺失项保留缓存，可导入 CSV"

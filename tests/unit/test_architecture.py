@@ -72,11 +72,10 @@ class ProductionLayout(unittest.TestCase):
             ai.quant_controller ai.session_controller
             app.backtest_service app.close_screen app.core app.file_actions
             app.market_desk app.review_service backtest.screening_service
-            market.capital_flows market.corporate_actions market.fundamentals
-            market.history_versions market.security_status market.universe_versions
+            market.corporate_actions market.history_versions market.universe_versions
             market.watchlist_quality market.watchlist_refresh
             portfolio.account portfolio.blind_replay portfolio.exercise portfolio.workspace
-            research.assessment research.close_downloads research.company_profile research.reports
+            research.assessment research.close_downloads research.company_profile
             strategy.formulas strategy.rules strategy.strategy_drafts workers.reliability
         """.split()
         )

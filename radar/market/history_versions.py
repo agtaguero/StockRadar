@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from radar.base import timing
 from radar.market import flow_reports as flowfeeds28
 from radar.market import statements as statements28
+from radar.market.store import Store
 
 KINDS = {**flowfeeds28.NAMES, **statements28.KINDS}
 _SCHEMA = """CREATE TABLE history30(
@@ -128,6 +129,19 @@ def write(db):
         raise
 
 
+def save_batch(db, rows, upsert, values, *, is_imported):
+    """Save each accepted cache row and its matching version under the same savepoint."""
+    if isinstance(db, Store):
+        db = db.connection
+    count = 0
+    with write(db) as stamp:
+        for row in rows:
+            if db.execute(upsert, values(row, stamp)).rowcount:
+                append(db, row, stamp, is_imported(row))
+                count += 1
+    return count
+
+
 def setup(db):
-    with write(getattr(db, "connection", db)):
+    with write(db):
         pass

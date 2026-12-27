@@ -14,6 +14,7 @@ from radar.ai import ollama as local20
 from radar.ai import providers as model29
 from radar.base import database as sqlite3
 from radar.base import timing
+from radar.base.data_access import ReadAccess
 from radar.market import event_review as events29
 from radar.research import reports as reports29
 from radar.strategy import signals as signals16
@@ -77,7 +78,7 @@ def _read(path, mode, quotes, params, token):
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
         db.set_progress_handler(lambda: int(token.is_set()), 5000)
-        proxy = SimpleNamespace(mode=mode, home=path.parent, q=quotes, db=SimpleNamespace(connection=db))
+        proxy = SimpleNamespace(mode=mode, home=path.parent, q=quotes, db=ReadAccess(db))
         try:
             with signals16._snapshot(db):
                 report = reports29.build(proxy, params)

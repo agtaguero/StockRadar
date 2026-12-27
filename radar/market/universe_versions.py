@@ -14,7 +14,6 @@ _PAGE = 20
 
 def setup(db):
     """升级只建空表，旧自选和持仓无法证明过去的成员。"""
-    db = getattr(db, "connection", db)
     db.execute("""CREATE TABLE IF NOT EXISTS pool32 (
         day TEXT NOT NULL, version INTEGER NOT NULL CHECK(version > 0),
         seen TEXT NOT NULL, source TEXT NOT NULL,
@@ -68,7 +67,11 @@ def _watch(db):
     return set(watch), {c for c, group in watch.items() if group == "黑名单"}
 
 
-def _members(db, pool, watch):
+def unfiltered_members(db, pool, watch=None):
+    """筛选前的成员。核查证券沿革时保留黑名单和未开启板块的代码。"""
+    _pool(pool)
+    if watch is None:
+        watch, _ = _watch(db)
     if pool == "watch":
         return watch
     if pool == "positions":
@@ -76,12 +79,14 @@ def _members(db, pool, watch):
     else:
         # 与联合回测一致，报价和本地日线取并集。沿主键跳到下一代码，
         # 避免每次设置变动都遍历全库的日线。
-        rows = db.execute("""WITH RECURSIVE codes(code) AS (
-            SELECT min(code) FROM bars
-            UNION ALL
-            SELECT (SELECT min(code) FROM bars WHERE code>codes.code)
-            FROM codes WHERE code IS NOT NULL
-        ) SELECT code FROM codes UNION ALL SELECT code FROM quotes""")
+        rows = db.execute("""SELECT code FROM (
+            WITH RECURSIVE codes(code) AS (
+                SELECT min(code) FROM bars
+                UNION ALL
+                SELECT (SELECT min(code) FROM bars WHERE code>codes.code)
+                FROM codes WHERE code IS NOT NULL
+            ) SELECT code FROM codes
+        ) UNION ALL SELECT code FROM quotes""")
     return {c for (c,) in rows if _stock(c)}
 
 
@@ -102,7 +107,7 @@ def _state(members, blocked, growth, tech, **meta):
 
 def _current(db, pool, growth, tech):
     watch, blocked = _watch(db)
-    return _state(_members(db, _pool(pool), watch), blocked, growth, tech)
+    return _state(unfiltered_members(db, pool, watch), blocked, growth, tech)
 
 
 def current_db(db, pool, growth, tech):
@@ -111,7 +116,7 @@ def current_db(db, pool, growth, tech):
 
 
 def current(core, pool):
-    return current_db(core.db.connection, pool, core.config["growth"], core.config["tech"])
+    return core.db.read(current_db, pool, core.config["growth"], core.config["tech"])
 
 
 def capture(core, t, *, manual=False):
@@ -146,7 +151,7 @@ def capture(core, t, *, manual=False):
         if latest and seen < latest[2]:
             raise ValueError("系统时间早于已有股票池档案，请核对时钟")
         watch, blocked = _watch(db)
-        groups = [_members(db, pool, watch) for pool in _POOLS]
+        groups = [unfiltered_members(db, pool, watch) for pool in _POOLS]
         data = (growth, tech, *(",".join(sorted(codes)) for codes in (*groups, blocked)))
         same_day = latest and latest[0] == day
         changed = not same_day or latest[3:] != data
@@ -226,7 +231,7 @@ def _days(db, mode, clock):
 
 
 def bounds(core):
-    days = _days(core.db.connection, core.mode, str(_time(core.mode)))
+    days = core.db.read(_days, core.mode, str(_time(core.mode)))
     return {
         pool: dict(days=len(days), first=days[-1] if days else "", last=days[0] if days else "")
         for pool in _POOLS
@@ -301,9 +306,7 @@ def snapshots_db(db, mode, pool, days, cancel=None, *, as_of=None, max_codes=Non
 
 
 def snapshots(core, pool, days, cancel=None, *, as_of=None, max_codes=None):
-    return snapshots_db(
-        core.db.connection, core.mode, pool, days, cancel, as_of=as_of, max_codes=max_codes
-    )
+    return core.db.read(snapshots_db, core.mode, pool, days, cancel, as_of=as_of, max_codes=max_codes)
 
 
 def _page(core, old, new, code, show, page):

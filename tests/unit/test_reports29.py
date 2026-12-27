@@ -10,6 +10,7 @@ from unittest.mock import patch
 from radar.app import core
 from radar.backtest import daily_account as paper16
 from radar.base import timing
+from radar.base.data_access import ReadAccess
 from radar.market import capital_flows as funds28
 from radar.market import fundamentals as finance28
 from radar.portfolio import journal as diary20
@@ -57,7 +58,7 @@ class Reports(unittest.TestCase):
         dbpath = (self.core.home / "demo.sqlite3").as_uri() + "?mode=ro"
         with closing(sqlite3.connect(dbpath, uri=True)) as db:
             db.row_factory = sqlite3.Row
-            worker = SimpleNamespace(mode="demo", db=SimpleNamespace(connection=db), q=self.core.q)
+            worker = SimpleNamespace(mode="demo", db=ReadAccess(db), q=self.core.q)
             for kind in ("before", "after", "risk", "stock", "diary", "compare"):
                 report = reports29.build(worker, dict(kind=kind, code=CODES[0], codes=CODES))
                 self.assertIn("演示", report["subtitle"])

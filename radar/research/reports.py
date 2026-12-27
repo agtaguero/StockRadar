@@ -56,9 +56,9 @@ def _series(db, code, cutoff, limit=21):
 
 
 class _Report:
-    def __init__(self, core, kind):
+    def __init__(self, db, core, kind):
         self.core = core
-        self.db = core.db.connection
+        self.db = db
         self.kind = kind
         self.title = _TITLES[kind]
         self.demo = core.mode == "demo"
@@ -136,11 +136,13 @@ class _Report:
 def _market(r):
     # Walk the first key per security using the composite index, not years of OHLCV.
     symbols = r.db.execute(
-        """WITH RECURSIVE codes(c) AS (
-       SELECT MIN(code) FROM bars UNION ALL
-       SELECT (SELECT MIN(code) FROM bars WHERE code>c) FROM codes WHERE c IS NOT NULL)
-       SELECT c FROM codes WHERE c IS NOT NULL AND EXISTS
-       (SELECT 1 FROM bars WHERE code=c AND date<=? AND finalized=1)""",
+        """SELECT c FROM (
+           WITH RECURSIVE codes(c) AS (
+               SELECT MIN(code) FROM bars UNION ALL
+               SELECT (SELECT MIN(code) FROM bars WHERE code>c) FROM codes WHERE c IS NOT NULL)
+           SELECT c FROM codes WHERE c IS NOT NULL AND EXISTS
+               (SELECT 1 FROM bars WHERE code=c AND date<=? AND finalized=1)
+        )""",
         (r.cutoff,),
     )
     raw = {c: _series(r.db, c, r.cutoff, 2) for (c,) in symbols if _code(c)}
@@ -725,7 +727,11 @@ def build(core, x):
     kind = x.get("kind") if isinstance(x, dict) else None
     if not isinstance(kind, str) or kind not in _TITLES:
         raise ValueError("请选择有效的报告类型")
-    report = _Report(core, kind)
+    return core.db.read(_build, core, kind, x)
+
+
+def _build(db, core, kind, x):
+    report = _Report(db, core, kind)
     if kind in ("before", "after"):
         return _market(report)
     if kind == "risk":

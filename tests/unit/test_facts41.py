@@ -164,6 +164,16 @@ class Facts(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.desk.stage([(1, item()), (2, item())])
 
+    def test_local_scope_keeps_blocked_and_disabled_boards_without_duplicates(self):
+        store = self.c.db
+        store.watch(A, "黑名单")
+        store.save_quotes([dict(code=k, name="样例", time="") for k in (A, "688981", "sh000300")])
+        for code in (A, previous.B):
+            store.save_bars(code, [dict(date=D, close=10)])
+        self.db.execute("PRAGMA query_only=ON")
+        page = f.page(self.c, dict(scope="local"))
+        self.assertEqual([row["code"] for row in page["rows"]], [A, previous.B, "688981"])
+
     def test_no_mixing(self):
         put(self.db, item("name", "当前记录"))
         self.c.switch("demo")

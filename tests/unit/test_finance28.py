@@ -1,7 +1,6 @@
 """Financial records, comparison universes, stale/cancelled replies and missing data."""
 
 import json
-import sqlite3
 from datetime import datetime
 from threading import Event
 from types import SimpleNamespace
@@ -11,15 +10,15 @@ from unittest.mock import Mock, patch
 from radar.market import fundamentals as f
 from radar.market import quotes as feeds
 from radar.market import statements as src
+from radar.market.store import Store
 
 
 class Finance28(TestCase):
     def setUp(self):
-        db = sqlite3.connect(":memory:")
-        self.addCleanup(db.close)
-        self.core = SimpleNamespace(mode="live", db=SimpleNamespace(connection=db), q={})
-        f.setup(db)
-        f.setup(self.core.db)
+        self.core = SimpleNamespace(mode="live", db=Store(":memory:"), q={})
+        self.addCleanup(self.core.db.close)
+        for _ in range(2):
+            f.setup(self.core.db.connection)
         fixed = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 16, 0))
         fixed.start()
         self.addCleanup(fixed.stop)

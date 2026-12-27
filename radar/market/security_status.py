@@ -299,8 +299,11 @@ def coverage(rows, code, day, at, method, *, detail=False):
 
 
 def page(c, x):
-    db = c.db.connection
-    clock = history30._clock(c.mode)[0]
+    return c.db.read(_page, c.mode, x)
+
+
+def _page(db, mode, x):
+    clock = history30._clock(mode)[0]
     day = fmt._day(x.get("day") or clock[:10])
     if day > clock[:10]:
         raise ValueError("查询日期晚于当前库时间")
@@ -322,17 +325,17 @@ def page(c, x):
                     "SELECT DISTINCT code FROM facts41 UNION SELECT code FROM history30 WHERE kind='report'"
                 )
             }
-            | ({s.code for s in demo._UNIVERSE} if c.mode == "demo" else set())
+            | ({s.code for s in demo._UNIVERSE} if mode == "demo" else set())
         )
     else:
-        values = pool32._members(db, scope, pool32._watch(db)[0])
-        if c.mode == "demo" and scope == "local":
+        values = pool32.unfiltered_members(db, scope)
+        if mode == "demo" and scope == "local":
             values.update(s.code for s in demo._UNIVERSE)
         codes = sorted(values)
     if len(codes) > 8000:
         raise ValueError("范围超过 8000 只，请指定代码或使用自选")
     result = [
-        coverage(records(db, c.mode, k, clock), k, day, at, method, detail=bool(code)) for k in codes
+        coverage(records(db, mode, k, clock), k, day, at, method, detail=bool(code)) for k in codes
     ]
     return dict(
         rows=result,
@@ -344,7 +347,7 @@ def page(c, x):
         choices=CHOICES,
         header=HEADER,
         today=clock[:10],
-        demo=c.mode == "demo",
+        demo=mode == "demo",
         scope=scope,
         code=code,
         day=day,
@@ -396,8 +399,9 @@ class Desk:
     def stage(self, rows):
         self.pending = None
         c = self.b.core
-        db = c.db.connection
-        clock = history30._clock(c.mode)[0]
+        return c.db.read(self._stage, rows, history30._clock(c.mode)[0])
+
+    def _stage(self, db, rows, clock):
         pending = []
         used = set()
         skipped = 0
@@ -422,14 +426,14 @@ class Desk:
 
     def request(self, op, x):
         c = self.b.core
-        db = c.db.connection
+        store = c.db
         if op == "facts41":
             return page(c, x)
         if op == "stageFacts41":
             return self.stage([(1, x)])
         if op == "legacyFacts41":
             code = fmt.code_of(x.get("code"))
-            rows = archive25.states(db, code)[0]
+            rows = store.read(archive25.states, code)[0]
             # Old state files do not prove when the information became known.
             day = history30._clock(c.mode)[0][:10]
             return self.stage(
@@ -454,7 +458,7 @@ class Desk:
         if op == "writeFacts41":
             if not self.pending or self.pending[0] != x.get("token"):
                 raise ValueError("预览已失效，请重新核对")
-            with db:
+            with store.writing() as db:
                 for row in self.pending[1]:
                     _put(db, row, clock)
             n = len(self.pending[1])
@@ -464,7 +468,7 @@ class Desk:
             key = x.get("id")
             if type(key) is not int or not 0 < key < 2**53:
                 raise ValueError("请选择有效版本")
-            with db:
+            with store.writing() as db:
                 row = db.execute("SELECT * FROM facts41 WHERE id=?", (key,)).fetchone()
                 if not row or row["void"]:
                     raise ValueError("该版本无法撤销")

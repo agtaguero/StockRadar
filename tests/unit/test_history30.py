@@ -9,13 +9,13 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from radar.base import timing
-from radar.base.data_access import ReadAccess
 from radar.market import capital_flows as funds28
 from radar.market import demo, history_versions
 from radar.market import disclosures as history30
 from radar.market import flow_reports as flowfeeds28
 from radar.market import fundamentals as finance28
 from radar.market import statements as statements28
+from radar.market.store import Store
 
 CODE = "600519"
 OTHER = "000001"
@@ -41,11 +41,9 @@ def report(notice="2025-04-23", roe=4, *, period="2025-03-31", code=CODE):
 
 class Archive(unittest.TestCase):
     def setUp(self):
-        self.db = sqlite3.connect(":memory:")
-        self.addCleanup(self.db.close)
-        self.core = SimpleNamespace(
-            mode="live", db=SimpleNamespace(connection=self.db, read=ReadAccess(self.db).read), q={}
-        )
+        self.core = SimpleNamespace(mode="live", db=Store(":memory:"), q={})
+        self.addCleanup(self.core.db.close)
+        self.db = self.core.db.connection
         finance28.setup(self.db)
         funds28.setup(self.db)
         clock = patch("radar.base.timing.now", return_value=datetime(2025, 12, 17, 18))
@@ -81,7 +79,7 @@ class Archive(unittest.TestCase):
                 ("stock", CODE, "2025-04-23", "", 0, json.dumps(flow("2025-04-23", 1)), f["observed"]),
             )
         self.at("2025-08-05 16:00:00")
-        history_versions.setup(self.core.db)
+        history_versions.setup(self.db)
         self.at("2025-08-06 18:00:00")
         history_versions.setup(self.db)
         self.assertEqual(
@@ -340,7 +338,10 @@ class Archive(unittest.TestCase):
             self.assertEqual(self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
         self.db.execute("BEGIN")
         funds28._save(self.db, [flow1], False)
-        # The archive must see this connection's pending version without committing it.
+        # A failed Store import must not undo an earlier change in the caller's transaction.
+        with self.assertRaises(ValueError):
+            finance28._save(self.core.db, [report(), dict(report(code=OTHER), roe=float("nan"))])
+        self.assertEqual(self.view()["total"], 0)
         self.assertEqual(self.view("stock")["total"], 1)
         self.assertTrue(self.db.in_transaction)
         self.db.rollback()
