@@ -14,7 +14,13 @@ const errors=[];
 window.addEventListener('error',ev=>errors.push(ev.message));
 window.addEventListener('unhandledrejection',ev=>errors.push(String(ev.reason)));
 const pane=()=>q('#s51guide').innerText;
-const action=k=>click('[data-r662="'+k+'"]');
+const action=async k=>{
+  await click('[data-r662="'+k+'"]');
+  // A cached result can appear before the bridge releases the editor.
+  await until(()=>!q('#r662body[aria-busy=true]'),'ready after '+k);
+  if(k==='clear')await until(()=>q('#r662question')?.offsetHeight&&!q('#r662question').disabled,'new question');
+  if(k==='preview'||k==='exercise')await until(()=>q('#r662preview [data-r662=start]')?.offsetHeight,'review '+k);
+};
 const status=()=>RadarUI.call('agent662');
 const sec=()=>{
   check(!/fixture-|client_test_662|urn:uuid:|invalid.test|undefined|NaN|\[object Object\]/.test(pane()),'private or invalid output');
