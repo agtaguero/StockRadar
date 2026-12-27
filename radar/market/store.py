@@ -8,6 +8,7 @@ from pathlib import Path
 
 from radar.base import database as sqlite3
 from radar.base import write_metrics as waits66
+from radar.base.data_access import LibraryAccess
 from radar.market import alert_records, migrations
 from radar.market import reference_adjustments as rights42
 
@@ -236,7 +237,7 @@ class StagedWrites:
         return False
 
 
-class Store:
+class Store(LibraryAccess):
     def __init__(self, path, *, demo=False, initialize=None, worker=False, restoring=False):
         Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, factory=waits66.factory(sqlite3.Connection))
@@ -266,6 +267,17 @@ class Store:
     def connection(self) -> sqlite3.Connection:
         """Shared GUI-thread connection for the strategy and scan tables."""
         return self._db
+
+    @property
+    def total_changes(self):
+        return self._db.total_changes
+
+    def write_stats(self):
+        return waits66.snapshot(self._db)
+
+    def page_bytes(self):
+        pages = self._db.execute("PRAGMA page_count").fetchone()[0]
+        return pages * self._db.execute("PRAGMA page_size").fetchone()[0]
 
     def close(self):
         self._db.close()

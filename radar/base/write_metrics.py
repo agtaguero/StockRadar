@@ -11,6 +11,7 @@ from functools import lru_cache
 from threading import Lock
 from time import perf_counter_ns as _now
 
+from radar.base.data_access import WRITE_FRAMES
 from radar.base.launch_paths import APP_ROOT, LAYERS, PACKAGE
 
 _SITES = 12
@@ -23,7 +24,9 @@ def _site():
     except (AttributeError, RuntimeError, ValueError):
         return "other:0"
     # Frozen files carry relative code locations even when __file__ is absolute.
-    while frame and frame.f_code.co_filename == _site.__code__.co_filename:
+    while frame and (
+        frame.f_code.co_filename == _site.__code__.co_filename or frame.f_code in WRITE_FRAMES
+    ):
         frame = frame.f_back
     if frame:
         source = APP_ROOT / frame.f_code.co_filename

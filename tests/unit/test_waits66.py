@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from collections import namedtuple
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,10 +16,10 @@ from radar.market.store import Store
 
 class ConnectionMetrics(unittest.TestCase):
     def test_frozen_and_source_calls_preserve_only_known_locations(self):
+        Code = namedtuple("Code", "co_filename")
+
         def frame(location, parent=None):
-            return SimpleNamespace(
-                f_code=SimpleNamespace(co_filename=location), f_lineno=41, f_back=parent
-            )
+            return SimpleNamespace(f_code=Code(location), f_lineno=41, f_back=parent)
 
         for caller, expected in (
             ("main.py", "main.py:41"),
