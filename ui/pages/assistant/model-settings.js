@@ -138,8 +138,21 @@
     if(s===state)draw();
   }
 
-  const pageHtml=()=>`<div id="m29-root">${markup()}</div>`;
-  const openPage=(x={})=>{resetPage();state.fromCloud=x.from==='cloud50';state.preferPlan=x.provider==='chatgpt';state.fromLab=['arena56','lab55'].includes(x.from)?x.from:'';draw();load(state);};
+  function paint(){
+    // Quotes and watchlist changes can redraw the shell while the user types.
+    // Keep the editor itself mounted. Never copy its password field into state.
+    if($('root'))return;
+    document.getElementById('main').innerHTML='<div class="stack"><div id="m29-root"></div></div>';
+    draw();
+  }
+  function openPage(x={}){
+    resetPage();
+    state.fromCloud=x.from==='cloud50';
+    state.preferPlan=x.provider==='chatgpt';
+    state.fromLab=['arena56','lab55'].includes(x.from)?x.from:'';
+    draw();
+    load(state);
+  }
   const onMessage=msg=>{
     if(msg.modelReset50){
       if($('root'))openPage({from:state.fromCloud?'cloud50':''});
@@ -237,6 +250,6 @@
   });
 
   RadarUI.Studio.register('model29', {
-    page: pageHtml, enter: openPage, receive: onMessage, reset: resetPage
+    paint, enter: openPage, leave: resetPage, receive: onMessage, reset: resetPage
   });
 })();

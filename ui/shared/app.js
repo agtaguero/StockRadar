@@ -458,6 +458,8 @@
       board.resetList();
       $('query').value='';
       setData(state);
+      // Only a successful switch retires the old form. A failed switch restores it intact.
+      for(const input of previous.querySelectorAll('input[type="password"]'))input.value='';
     }catch(error){
       main.replaceChildren(previous);
       throw error;

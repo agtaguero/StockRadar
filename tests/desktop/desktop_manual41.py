@@ -103,6 +103,15 @@ async function providerHelp(scope){
     const plan=id==='chatgpt', input=q(plan?'#m29-network':'#m29-model');
     if(plan)input.open=true;
     else field('#m29-model','draft-'+id);
+    const before=purposes.length,editor=q('#m29-key')||input;
+    if(id==='openai')field('#m29-key','temporary-editor-text');
+    if(!plan)editor.focus();
+    RadarUI.render();
+    check(input.isConnected&&editor.isConnected&&purposes.length===before,'shell replaced '+id);
+    check(q('#m29-root').dataset.purpose===scope,'lost settings context '+scope);
+    if(!plan)check(editor===document.activeElement,'lost input focus '+id);
+    if(id==='openai')check(editor.value==='temporary-editor-text'&&!q('#m29-root').innerHTML.includes(editor.value),
+                           'private draft not confined to editor');
     await modelHelp(plan?subscription:scope==='cloud50'?trading:'本地与云端模型',input);
     check(plan?input.open:input.value==='draft-'+id,'help overwrote unsaved model settings '+id);
   }
@@ -119,7 +128,12 @@ await click('.help41 '+modelLink);
 await checkSettings('cloud50');
 check(!q('#m29-enabled').checked,'help enabled a trading model');
 await providerHelp('cloud50');
+await click(providers+'[data-id="openai"]');
+await until(()=>q('#m29-key'));
+const departing=q('#m29-key');
+field('#m29-key','discard-on-leave');
 await click('[data-m29=back]');await ready('cloud50');
+check(!departing.isConnected&&!departing.value,'left private draft in detached editor');
 check(q('main [name=capital]').value==='115000','trading shortcut lost plan draft');
 await open('manual41',{topic:subscription});
 await click('#guideBody '+modelLink);
@@ -133,6 +147,23 @@ for(const from of ['lab55','arena56']){
 }
 RadarUI.call=request;
 check(!unexpected.length,'non-read operations from help '+unexpected);
+
+// A successful library switch retires the detached form, even if no new editor is mounted.
+await click(providers+'[data-id="openai"]');
+await until(()=>q('#m29-key'));
+const switching=q('#m29-key');
+field('#m29-key','discard-on-switch');
+await click('[data-a=mode]');await click('[data-a=switch][data-v=demo]');
+await until(()=>!RadarUI.live()&&!q('#shell[aria-busy]'),'returned to demo');
+check(!switching.isConnected&&!switching.value,'retired library kept a private draft');
+RadarUI.call=observeHelp;
+RadarUI.navigate('model29');
+await checkSettings('ai29');
+RadarUI.call=request;
+check(!unexpected.length,'unexpected operation returning to demo '+unexpected);
+await click(providers+'[data-id="openai"]');
+await until(()=>q('#m29-key'));
+check(!q('#m29-key').value&&!q('#m29-enabled').checked,'draft or opt-in crossed libraries');
 """,
     welcome=True,
     prepare=offline_libraries,

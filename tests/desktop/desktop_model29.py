@@ -48,7 +48,16 @@ SCRIPT = r"""
   check(q('main').innerText.includes('DASHSCOPE_API_KEY'),'dedicated environment variable');
   await click('[data-id=deepseek]');
   check(!q('#m29-enabled').checked&&q('#m29-key').type==='password','opt-in required');
-  field('key','offline-test-credential');await click('#m29-enabled');await act('save');
+  field('key','offline-test-credential');
+  const draft=q('#m29-key');
+  draft.focus();
+  // Only the progress signal is simulated. The stop command returns a real local snapshot.
+  RadarUI.state().jobs=['refresh'];RadarUI.shell();
+  await click('[data-a=stop]');
+  await until(()=>q('#toast').innerText.includes('已停止更新')&&!q('[data-a=stop]'));
+  check(q('#m29-key')===draft&&draft.value==='offline-test-credential','lost draft on stop');
+  check(!q('#m29-root').innerHTML.includes(draft.value),'draft copied into markup');
+  await click('#m29-enabled');await act('save');
   await until(()=>q('[data-m29=preview]')&&!q('[data-m29=preview]').disabled);
   check(!q('#m29-key').value&&!q('#m29-root').innerHTML.includes('offline-test-credential'),'key echo');
   await act('preview');
