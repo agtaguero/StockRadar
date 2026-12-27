@@ -4,6 +4,8 @@
 
 [下载最新正式版](https://github.com/agtaguero/StockRadar/releases/latest)　·　[安全说明](../SECURITY.md)　·　[数据与隐私](../PRIVACY.md)
 
+**已有资料时**，请先暂停独立监测和后台积累，完全退出旧版和托盘。按[升级与回退说明](UPGRADING.md)保存包含隐藏文件的整个资料目录。7.0 首次打开旧库会升级资料格式。回退时需要升级前的副本。
+
 ## 任选一种方式
 
 | 文件 | 适合场景 | 如何启动 |
