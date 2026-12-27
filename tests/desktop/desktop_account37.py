@@ -32,8 +32,22 @@ await shot('summary');
 await act('tab','flow');await act('detail',0);await shot('detail');
 await act('tab','daily');await act('period','quarter');check(visible().includes('2025 Q4'),'quarter');
 await act('period','daily');await shot('daily');
-await act('tab','plans');await click('[data-do=ask]');await shot('plans');
-await click('[data-do=seal]');check(visible().includes('有效'),'sealed');
+await act('tab','plans');await act('ask');await shot('plans');
+// A delayed lock response must not be treated as an unlocked or a failed plan.
+const original=RadarUI.call;
+let locks=0;
+RadarUI.call=async (...args)=>{
+  const result=await original(...args);
+  if(args[0]==='lock37'){locks++;await delay(200);}
+  return result;
+};
+try{await act('seal');}finally{RadarUI.call=original;}
+check(locks===1&&!q('main [data-do=seal]')&&visible().includes('有效'),'sealed');
+const saved=()=>all('main [data-do=release]');
+check(saved().length===1,'one active lock');
+const version=saved()[0].dataset.value;
+await act('refresh');
+check(version&&saved().length===1&&saved()[0].dataset.value===version&&visible().includes('有效'),'saved lock');
 await act('tab','import');await act('sample');
 check(visible().includes('没有可写入')&&!q('form[data-submit=confirm]'),'duplicate');
 await act('cancel');enter('amount','2000');await submit('manual');

@@ -25,7 +25,7 @@ await act('save54');check(visible().includes('请先应用'),'cannot ignore lang
 await act('apply54');check(q('[name="exits.0.key"]').value==='cross10','cross');await act('save54');
 check(visible().includes('已保存 · v2'),'new version');
 await act('tab54','run');await act('launch54','custom');await until(()=>q('[data-do=why53]'),'custom results');
-await shot('selection');await click('[data-do=why53]');check(q('#overlay').innerText.includes('额外条件'),'criteria');RadarUI.closeModal();
+await shot('selection');await act('why53');check(q('#overlay').innerText.includes('额外条件'),'criteria');RadarUI.closeModal();
 await act('launch54','validate');await until(()=>visible().includes('虚拟资产'),'portfolio');
 await shot('ledger');await act('ledgerTab','decisions');check(visible().includes('决定'),'ledger tabs');
 await act('tab54','history');await act('diff54');check(visible().includes('退出条件'),'version changes');
