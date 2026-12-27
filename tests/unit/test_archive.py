@@ -8,6 +8,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from radar.app.core import Core
+from radar.base.data_access import ReadAccess
 from radar.market import demo
 from radar.strategy import classic as strategy
 from radar.strategy import classic_archive as archive
@@ -71,7 +72,7 @@ class ArchiveTests(unittest.TestCase):
         )
 
     def query(self, **options):
-        return archive.query(self.db, options)
+        return ReadAccess(self.db).read(archive.query, options)
 
     def test_freezes_every_signal_rule_and_universe_member(self):
         self.assertFalse(self.query()["dates"])
@@ -240,6 +241,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(page["pages"], 416)
         self.assertEqual(len(page["rows"]), 25)
         self.assertEqual(loads.call_count, 26)
+        self.assertEqual(page, archive.query(self.db, {"page": 416}))
         self.assertEqual(self.query(code="600")["total"], 1300)
 
     def test_publication_survives_reopen_and_mode_switch(self):

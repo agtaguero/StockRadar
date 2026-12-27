@@ -261,12 +261,11 @@ def query(db, filters=None):
     count = db.execute(f"SELECT count(*) FROM archive_signals WHERE {predicate}", args).fetchone()[0]
     offset, size = _paginate(result, count)
     rows = db.execute(
-        f"""WITH page AS (
+        f"""SELECT code, name, price, stamp AS time, source, style, strategy, score, status, picked, evidence
+            FROM (
                 SELECT rowid AS id FROM archive_signals
                 WHERE {predicate} ORDER BY {_ORDER} LIMIT ? OFFSET ?
-            )
-            SELECT code, name, price, stamp AS time, source, style, strategy, score, status, picked, evidence
-            FROM page JOIN archive_signals AS s ON s.rowid=page.id
+            ) AS page JOIN archive_signals AS s ON s.rowid=page.id
             JOIN archive_members USING(day, code)
             ORDER BY {_ORDER}""",
         (*args, size, offset),
