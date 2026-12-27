@@ -103,6 +103,7 @@ class TagTests:
         names.extend(["desktop_replay23", "desktop_language29"])
         if self.grouped:
             names.extend(["desktop_registry", "desktop_tour41", "desktop15", "desktop_validation20"])
+            names.extend(["desktop_model29", "desktop_manual41"])
         for name in names:
             if self.has("desktop", name):
                 yield self.module("desktop", name), ()

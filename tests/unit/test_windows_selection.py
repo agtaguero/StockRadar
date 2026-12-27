@@ -80,6 +80,10 @@ class WindowsSelection(unittest.TestCase):
                 self.assertIn(prefix + "test_update46", groups)
                 self.assertIn(prefix + "test_updates63", groups)
                 self.assertEqual(len(groups), len(set(groups)))
+                if tree.grouped:
+                    scheduled = {name for name, _ in tree.release_desktop()}
+                    for entry in ("desktop_manual41", "desktop_model29"):
+                        self.assertIn(tree.module("desktop", entry), scheduled)
                 payload = tree.module("release", "windows_payload45")
                 self.assertEqual(
                     list(tree.release_desktop())[-2:],
@@ -98,6 +102,90 @@ class WindowsSelection(unittest.TestCase):
                         ("1.5", "market"),
                     ],
                 )
+
+    def test_only_an_explicit_windows_acceptance_can_change_the_upgrade_source(self):
+        source = windows_release46.upgrade_source
+        payload = dict(version="7.0.0", upgrade_from="6.6.2")
+        request = dict(action="stockradar-check-windows", client_payload=payload)
+        for event in (
+            dict(release={"tag_name": "v7.0.0"}),
+            dict(inputs={"version": "7.0.0"}),
+            request | dict(client_payload={"version": "6.6.2"}),
+            request | dict(client_payload={"version": "7.0.0"}),
+        ):
+            self.assertEqual(source(event), "6.0.0")
+        for data in (payload, payload | dict(manifests=["linux", "windows"])):
+            self.assertEqual(source(request | dict(client_payload=data)), "6.6.2")
+        for event in (
+            dict(inputs=payload),
+            dict(client_payload=payload),
+            request | dict(action="stockradar-attach"),
+            request | dict(release={"tag_name": "v7.0.0"}),
+            request | dict(upgrade_from="6.6.2"),
+        ):
+            with self.subTest(event=event), self.assertRaisesRegex(ValueError, "upgrade_from"):
+                source(event)
+        for key, values in (
+            ("compare_daily", [True, False, None]),
+            ("upgrade_from", ["6.0.0", "6.6.1", None, True, 662]),
+            ("version", ["6.6.2", "7.bad", "8.0.0", None]),
+        ):
+            for value in values:
+                with (
+                    self.subTest(key=key, value=value),
+                    self.assertRaisesRegex(ValueError, "upgrade_from"),
+                ):
+                    source(request | dict(client_payload=payload | {key: value}))
+
+    def test_upgrade_needs_both_success_records(self):
+        profile = "Windows profile 6.6.2 seed OK"
+        cleanup = "Windows upgrade cleanup seed OK"
+        good = f"log\r\n{profile}\r\n{cleanup}\r\n"
+        windows_release46.verify_profile(good, "6.6.2", "seed")
+        for output in (
+            "",
+            profile,
+            cleanup,
+            good.replace("6.6.2", "6.0.0"),
+            good.replace("seed", "verify"),
+        ):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                windows_release46.verify_profile(output, "6.6.2", "seed")
+
+    def test_disposable_uninstall_verifies_files_and_user_data(self):
+        portable = self.root / "portable"
+        portable.mkdir()
+        (portable / "StockRadar.exe").touch()
+        for case in ("preserve", "leftover", "database", "foreign"):
+            with self.subTest(case=case):
+                install = self.root / case
+                (install / "app").mkdir(parents=True)
+                db = self.root / "迁移样本" / "live.sqlite3"
+                db.parent.mkdir(exist_ok=True)
+                db.write_bytes(b"synthetic")
+                (self.root / "probe.txt").write_text("keep")
+                for filename in ("StockRadar.exe", "Uninstall.exe", "StockRadar.install"):
+                    (install / filename).touch()
+
+                def simulate(program, flag):
+                    self.assertEqual((program, flag), (install / "Uninstall.exe", "/S"))
+                    program.unlink()
+                    (install / "StockRadar.install").unlink()
+                    if case != "leftover":
+                        (install / "StockRadar.exe").unlink()
+                    if case == "database":
+                        db.write_bytes(b"changed")
+                    if case == "foreign":
+                        (install / "app" / "保留用户文件.txt").write_text("changed")
+
+                verify = windows_release46.verify_uninstall
+                with patch.object(windows_release46.time, "monotonic", side_effect=[0, 90]):
+                    if case == "preserve":
+                        with patch("builtins.print"):
+                            verify(install, portable, self.root, simulate)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "卸载"):
+                            verify(install, portable, self.root, simulate)
 
     def test_grouped_daily_comparison_keeps_the_old_zip_in_the_same_run(self):
         versions, homes = [], set()

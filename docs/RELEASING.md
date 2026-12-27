@@ -68,6 +68,21 @@ gh release view "v$version" --repo "$repo" --json url,tagName,isDraft,isPrerelea
 - 核验桌面软件的检查入口、跳过、取消、重试、安装和启动后资料保留。首页同步正式版本入口，记录验收链接、验证环境和未实测项。
 - Windows 未提供 Microsoft Authenticode 签名。若升级发生异常应停止安装并保留本机资料。需回退时使用可信的旧版与升级前备份。
 
+## 从上一正式版试装 Windows
+
+7.x 的普通 Windows 验收仍按 4.5.1、6.0.0、目标版的顺序检查。为复现从 6.6.2 直接覆盖到 7.x 的升级，另行派发一次独立检查。目标版本应已公开。需要仓库派发权限。
+
+```sh
+printf '%s\n' '{"event_type":"stockradar-check-windows","client_payload":{"version":"7.0.0","upgrade_from":"6.6.2"}}' |
+  gh api repos/agtaguero/StockRadar/dispatches --input -
+```
+
+这次检查只在 GitHub 托管的临时 Windows 桌面运行。先安装 4.5.1 和 6.6.2，在 6.6.2 写入合成自选、持仓和两个策略版本。用目标版本覆盖安装，核验文件、签名、实例退出、用户记录和完整的安装后检查。核对日志中的 `Windows profile 6.6.2 seed OK`、目标版的 `verify OK`、`Windows upgrade cleanup verify OK` 和 `Windows x64 release OK`。两次安装检查都需要通过。
+
+7.x 的两次试装都先检查各版安装标记、合成资料和旧文件的处置，再卸载刚安装的程序。核对 `Windows uninstall OK`，确认安装包中的文件已清理，临时资料库内容和两个额外文件保持原样。此步骤只在本来没有观潮的托管运行器执行。旧标签的 `Windows x64 release OK` 不能单独证明做过卸载检查。
+
+只接受指定的出发版本。请将这次试装与下方的页面计时分开发起。
+
 ## 可选的 Windows 桌面对照
 
 正式版公开后，可以通过只读的 `stockradar-check-windows` 检查，对比同一台 GitHub 托管 Windows 运行器上的页面响应。需要有仓库派发权限及可用的 Actions 额度。普通安装、发布和草稿检查仍按原流程执行。

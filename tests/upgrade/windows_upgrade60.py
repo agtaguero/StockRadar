@@ -20,21 +20,29 @@ def _directory_id(path):
 def check_cleanup(step, program, profile):
     """The installer moves the old directory to a generated sibling name."""
     marker = profile / "old-directory.txt"
-    foreign = ("app/docs/plan-6.6.2.md", "app/ui/shared/app.js")
-    owned = ("app/radar/core.py", "app/ui/app.js", "runtime/python.exe", "StockRadar.install")
     if step == "seed":
+        owner = (program / "StockRadar.install").read_text()
         identity = _directory_id(program)
+    else:
+        owner, identity = marker.read_text(encoding="ascii").splitlines()
+    plan = "app/docs/plan-6.6.2.md"
+    owned = ("app/radar/core.py", "app/ui/app.js", "runtime/python.exe", "StockRadar.install")
+    if owner == "StockRadar 6.6.2":
+        owned += (plan, "app/radar/agent662.py", "app/ui/plan662.js")
+        foreign = ("app/radar/app/core.py", "app/ui/shared/app.js")
+    else:
+        assert owner == "StockRadar 6.0.0"
+        foreign = (plan, "app/ui/shared/app.js")
+    if step == "seed":
         assert identity and all((program / path).is_file() for path in owned)
-        assert (program / "StockRadar.install").read_text() == "StockRadar 6.0.0"
-        marker.write_text(identity, encoding="ascii")
-        # One name belongs to a later 6.x build, the other only to 7.x.
+        marker.write_text(f"{owner}\n{identity}", encoding="ascii")
+        # Later versions ship these names. This installer must preserve both files.
         for path in foreign:
             probe = program / path
             probe.parent.mkdir(exist_ok=True)
             with probe.open("x", encoding="ascii") as stream:
                 stream.write(identity)
         return
-    identity = marker.read_text(encoding="ascii")
     assert identity != _directory_id(program)
     (old,) = [entry for entry in program.parent.iterdir() if _directory_id(entry) == identity]
     for path in foreign:
@@ -91,7 +99,7 @@ def main():
     finally:
         app.db.close()
     # Never add probes to a locally installed application. The release job
-    # creates a disposable 6.0.0 installation after checking the path is free.
+    # creates a disposable 6.x installation after checking the path is free.
     if (
         os.environ.get("GITHUB_ACTIONS") == "true"
         and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"

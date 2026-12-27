@@ -201,16 +201,25 @@ class WindowsOwnership(unittest.TestCase):
                 self.policy.releases(path)
 
     def test_upgrade_probes_follow_only_the_renamed_directory(self):
+        for version in ("6.0.0", "6.6.2"):
+            with self.subTest(version=version):
+                self.check_renamed_directory(version)
+
+    def check_renamed_directory(self, version):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             current = root / "Programs/StockRadar"
             old = current.with_name("old.tmp")
             unrelated = current.with_name("other")
             names = ("app/radar/core.py", "app/ui/app.js", "runtime/python.exe", "StockRadar.install")
+            plan = "app/docs/plan-6.6.2.md"
+            if version == "6.6.2":
+                names += (plan, "app/radar/agent662.py", "app/ui/plan662.js")
+            foreign = (plan if version == "6.0.0" else "app/radar/app/core.py", "app/ui/shared/app.js")
             for name in names:
                 path = current / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("StockRadar 6.0.0", encoding="ascii")
+                path.write_text("StockRadar " + version, encoding="ascii")
             unrelated.mkdir()
             check_cleanup("seed", current, root)
             current.rename(old)
@@ -218,8 +227,17 @@ class WindowsOwnership(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 check_cleanup("verify", current, root)
             for name in names:
-                (old / name).unlink()
+                if name != plan:
+                    (old / name).unlink()
+            if version == "6.6.2":
+                with self.assertRaisesRegex(AssertionError, re.escape(plan)):
+                    check_cleanup("verify", current, root)
+                (old / plan).unlink()
             check_cleanup("verify", current, root)
-            (old / "app/ui/shared/app.js").write_text("changed", encoding="ascii")
-            with self.assertRaises(AssertionError):
-                check_cleanup("verify", current, root)
+            for name in foreign:
+                probe = old / name
+                original = probe.read_bytes()
+                probe.write_text("changed", encoding="ascii")
+                with self.assertRaisesRegex(AssertionError, re.escape(name)):
+                    check_cleanup("verify", current, root)
+                probe.write_bytes(original)

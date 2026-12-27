@@ -34,6 +34,7 @@ with patch.object(sys, "path", [str(ROOT / "packaging"), *sys.path, str(ROOT)]):
 
 RELEASES = "https://github.com/" + REPO + "/releases/download/v"
 BASELINE = "4.5.1"
+UPGRADE_BASELINE = "6.0.0"
 DAILY_BASELINE = "6.3.0"
 DAILY_RECENT = "6.6.2"
 # Larger first windows can be silently clamped by the hosted desktop.
@@ -247,7 +248,61 @@ def comparison_requested(event):
     )
 
 
-def windows_test(folder, version, proof, *, compare=False, daily_baseline=None):
+def upgrade_source(event):
+    """Only a separate hosted 7.x acceptance run may change the intermediate installer."""
+    payload = event.get("client_payload") or {}
+    check(
+        "upgrade_from" not in event and "upgrade_from" not in (event.get("inputs") or {}),
+        "upgrade_from 仅限 client_payload",
+    )
+    if "upgrade_from" not in payload:
+        return UPGRADE_BASELINE
+    target = payload.get("version")
+    check(
+        event.get("action") == "stockradar-check-windows"
+        and "release" not in event
+        and "inputs" not in event
+        and "compare_daily" not in payload
+        and payload["upgrade_from"] == "6.6.2"
+        and isinstance(target, str)
+        and target.startswith("7.")
+        and sig.VERSION.fullmatch(target),
+        "upgrade_from 仅支持单独验证从 6.6.2 升级到 7.x",
+    )
+    return payload["upgrade_from"]
+
+
+def verify_profile(output, release, step):
+    lines = set(output.splitlines())
+    check(f"Windows profile {release} {step} OK" in lines, "升级资料未核验")
+    check(f"Windows upgrade cleanup {step} OK" in lines, "升级文件归属未核验")
+
+
+def verify_uninstall(installed, portable, home, run):
+    """Remove only the application just installed by this job on a clean hosted runner."""
+    marker = home / "probe.txt"
+    db = home / "迁移样本" / "live.sqlite3"
+    before = sig.digest(db)
+    probe = installed / "app" / "保留用户文件.txt"
+    with probe.open("x", encoding="ascii") as stream:
+        stream.write("keep")
+    files = [installed / p.relative_to(portable) for p in portable.rglob("*") if p.is_file()]
+    uninstaller = installed / "Uninstall.exe"
+    files += [uninstaller, installed / "StockRadar.install"]
+    run(uninstaller, "/S")
+    # NSIS may start a temporary copy of itself and return before that copy finishes.
+    end = time.monotonic() + 60
+    while any(path.exists() for path in files):
+        check(time.monotonic() < end, "卸载后仍有安装包文件")
+        time.sleep(0.25)
+    check(probe.read_text() == marker.read_text() == "keep", "卸载改变了其它文件")
+    check(sig.digest(db) == before, "卸载改变了模拟资料")
+    print("Windows uninstall OK", flush=True)
+
+
+def windows_test(
+    folder, version, proof, *, compare=False, daily_baseline=None, upgrade_from=UPGRADE_BASELINE
+):
     if compare:
         check(proof is None, "对照仅使用正式公开的 ZIP")
         print("Windows ZIP comparison only · separate from release verification", flush=True)
@@ -305,7 +360,7 @@ def windows_test(folder, version, proof, *, compare=False, daily_baseline=None):
         return
 
     def profile(step, release):
-        run(
+        output = run(
             installed / "runtime/python.exe",
             "-I",
             "-B",
@@ -319,22 +374,28 @@ def windows_test(folder, version, proof, *, compare=False, daily_baseline=None):
             cwd=installed,
             label=f"Windows profile {release} {step}",
         )
+        if version.startswith("7."):
+            verify_profile(output, release, step)
 
-    verify_upgrade = tree.has("upgrade", "windows_upgrade60") and version != "6.0.0"
+    verify_upgrade = tree.has("upgrade", "windows_upgrade60") and version != upgrade_from
+    check(verify_upgrade or upgrade_from == UPGRADE_BASELINE, "标签缺少升级验证")
     run(portable / "StockRadar.exe", "--self-test-quiet")
     marker = home / "probe.txt"
     marker.write_text("keep", encoding="ascii")
     if version != BASELINE:
         _, old = fetch(BASELINE, folder, only="installer")
         run(old, "/S")
-        check((installed / "StockRadar.install").exists(), "升级前安装失败")
+        check(
+            (installed / "StockRadar.install").read_text() == "StockRadar " + BASELINE, "升级前安装失败"
+        )
         if verify_upgrade:
-            _, previous = fetch("6.0.0", folder, only="installer")
+            _, previous = fetch(upgrade_from, folder, only="installer")
             run(previous, "/S")
             check(
-                (installed / "StockRadar.install").read_text() == "StockRadar 6.0.0", "中间版本安装失败"
+                (installed / "StockRadar.install").read_text() == "StockRadar " + upgrade_from,
+                "中间版本安装失败",
             )
-            profile("seed", "6.0.0")
+            profile("seed", upgrade_from)
         # Model a live StockRadar desktop releasing its mutex after the installer starts.
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -400,6 +461,8 @@ def windows_test(folder, version, proof, *, compare=False, daily_baseline=None):
             cwd=installed,
             timeout=360,
         )
+    if version.startswith("7."):
+        verify_uninstall(installed, portable, home, run)
     print("Windows x64 release OK", version, flush=True)
 
 
@@ -412,6 +475,7 @@ def main():
         "仅允许在官方 GitHub 托管的临时 Windows 运行器试装",
     )
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    source = upgrade_source(event)
     payload = event.get("client_payload") or {}
     proof = None
     if event.get("action") == "stockradar-attach" or (
@@ -431,6 +495,7 @@ def main():
             proof,
             compare=comparison_requested(event),
             daily_baseline=payload.get("daily_baseline"),
+            upgrade_from=source,
         )
 
 
