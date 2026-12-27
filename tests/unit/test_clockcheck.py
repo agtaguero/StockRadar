@@ -134,7 +134,7 @@ class Hold(unittest.TestCase):
         fields[30] = stamp.strftime("%Y%m%d%H%M%S")
         fields[33:36] = ["1440", "1420", "1436.25/1000/143625000"]
         body = 'v_sh600519="' + "~".join(fields) + '";'
-        with patch.object(feeds, "_get", return_value=body):
+        with patch.object(feeds, "get_text", return_value=body):
             return feeds.fetch_quotes(["600519"]), stamp
 
     def test_short_lead_is_used_only_after_the_local_clock_reaches_it(self):
@@ -175,7 +175,7 @@ class Transport(unittest.TestCase):
             reply.read.return_value = b"ok"
             reply.headers = headers
             with patch.object(feeds, "urlopen", return_value=reply):
-                self.assertEqual(feeds._get("https://qt.gtimg.cn/q="), "ok")
+                self.assertEqual(feeds.get_text("https://qt.gtimg.cn/q="), "ok")
             self.assertEqual(len(clock._hosts), int(headers is not None))
 
 

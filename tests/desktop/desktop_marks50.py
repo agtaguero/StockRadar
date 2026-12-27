@@ -94,7 +94,7 @@ with ExitStack() as stack:
     for module in (core, timing, feeds, main):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK[0]))
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", event))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network")))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     run(
         "marks50",
         r"""

@@ -20,7 +20,7 @@ from tests.support.opening_samples461 import at, bar, wire
 class Quotes(unittest.TestCase):
     def setUp(self):
         self.clock = at("09:19:30")
-        self.get = self.enterContext(patch.object(feeds, "_get"))
+        self.get = self.enterContext(patch.object(feeds, "get_text"))
         self.enterContext(patch.dict(sources17._paused, clear=True))
         self.enterContext(patch.dict(sources17._health, clear=True))
         self.enterContext(patch.dict(feeds._prefer_sina_until, clear=True))
@@ -46,7 +46,7 @@ class Quotes(unittest.TestCase):
         for i in (0, 1):
             self.get.side_effect = None
             self.get.return_value = wire(sina=i)
-            page = feeds._page(["sh600519"], i, clock=self.clock)
+            page = feeds.quote_page(["sh600519"], i, clock=self.clock)
             self.assertFalse(page)
             item = page.references["sh600519"]
             self.assertEqual((item["prev"], item["indicative"]), (10.2, 10.3))
@@ -108,15 +108,15 @@ class Quotes(unittest.TestCase):
     def test_skip_only_empty_today_bar_before_opening(self):
         prior = ["2026-12-11", 10.1, 10.2, 10.3, 10, 100]
         today = ["2026-12-14", 0, 0, 0, 0, 0]
-        bars = feeds._daily([prior, today], False)
+        bars = feeds.daily_bars([prior, today], False)
         self.assertEqual([b["date"] for b in bars], ["2026-12-11"])
         with self.assertRaises(ValueError):
-            feeds._daily([today], False)
+            feeds.daily_bars([today], False)
         with self.assertRaises(ValueError):
-            feeds._daily([prior, [*today[:5], 1]], False)
+            feeds.daily_bars([prior, [*today[:5], 1]], False)
         self.clock = at("09:31")
         with self.assertRaises(ValueError):
-            feeds._daily([prior, today], False)
+            feeds.daily_bars([prior, today], False)
 
     def test_manual_pair_reports_references_without_treating_them_as_live_or_expired(self):
         with (
@@ -247,7 +247,7 @@ class Fallback(unittest.TestCase):
                 HTTPError("https://example.org", 502, "gateway", {}, None),
                 io.BytesIO(payload),
             ]
-            rows = feeds._page(["sh000001"], 2, clock=clock)
+            rows = feeds.quote_page(["sh000001"], 2, clock=clock)
             self.assertEqual(rows["sh000001"]["price"], 10)
             self.assertEqual(list(rows), ["sh000001"])
             self.assertIn("stock/get?secid=1.000001", get.call_args_list[0].args[0].full_url)
@@ -271,7 +271,7 @@ class Fallback(unittest.TestCase):
                 patch.dict(sources17._health, clear=True),
             ):
                 with self.assertRaises(feeds.FeedError):
-                    feeds._page(["sh000001"], 2, clock=at("10:00"))
+                    feeds.quote_page(["sh000001"], 2, clock=at("10:00"))
                 self.assertEqual(get.call_count, 1)
                 self.assertEqual(sources17.status()[2]["state"], "暂停请求")
 

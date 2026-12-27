@@ -49,7 +49,7 @@ class ThirdSource(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_disabled_and_first_success_no_extra_requests(self, get):
         sources17.set_enabled(False)
         self.assertFalse(sources17.status()[2]["enabled"])
@@ -64,7 +64,7 @@ class ThirdSource(unittest.TestCase):
         with self.assertRaises(ValueError):
             sources17.set_enabled("False")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_partial_and_old_quotes_only_requery_missing(self, get):
         get.side_effect = [
             quote("sz000001") + quote().replace("20261211", "20261210"),
@@ -93,7 +93,7 @@ class ThirdSource(unittest.TestCase):
         )
         self.assertEqual(sources17.status()[1]["error"], "超时")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_batch_combines_market_and_code(self, get):
         row = dict(
             f2=10,
@@ -115,7 +115,7 @@ class ThirdSource(unittest.TestCase):
         self.assertIn("secids=1.000001,0.000001,1.600519", get.call_args.args[0])
         self.assertEqual(get.call_count, 3)
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_invalid_wrong_code_or_time_not_replaced_with_local_time(self, get):
         for changes in (
             {"f57": "600519"},
@@ -129,7 +129,7 @@ class ThirdSource(unittest.TestCase):
                 get.side_effect = ["", "", single(**changes)]
                 feeds.fetch_quotes(["sh000001"])
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_single_unadjusted_daily_series(self, get):
         data = dict(
             market=1, code="600519", klines=["2026-12-11,9.5,10,11,8,25", "2026-12-10,9.5,9,11,8,12"]
@@ -147,7 +147,7 @@ class ThirdSource(unittest.TestCase):
             with self.assertRaisesRegex(feeds.FeedError, "东方财富"):
                 feeds.fetch_history("600519", 2)
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_manual_pairs_and_minutes_stay_two_source(self, get):
         get.side_effect = ["", "", '{"data":{}}', "[]"]
         self.assertIsNone(feeds.fetch_quote_pairs(["sh000001"])[0][0]["sina"])
@@ -155,7 +155,7 @@ class ThirdSource(unittest.TestCase):
         self.assertEqual(get.call_count, 4)
         self.assertEqual(sources17.status()[2]["state"], "未检测")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_diagnostics_fixed_public_symbol_independent_sources(self, get):
         sources17.set_enabled(False)
         get.side_effect = [quote(), sina(), single(f43=9.9)]
@@ -180,11 +180,11 @@ class ThirdSource(unittest.TestCase):
             self.assertEqual(sources17.status()[2]["state"], "暂停请求")
             ticks.return_value = 219
             with self.assertRaisesRegex(feeds.FeedError, "限流"):
-                feeds._page(["sh000001"], 2)
+                feeds.quote_page(["sh000001"], 2)
             self.assertEqual(opening.call_count, 3)
             ticks.return_value = 220
             opening.side_effect = [io.BytesIO(single().encode())]
-            self.assertIn("sh000001", feeds._page(["sh000001"], 2))
+            self.assertIn("sh000001", feeds.quote_page(["sh000001"], 2))
             self.assertEqual(sources17.status()[2]["state"], "可用")
 
     def test_snapshots_do_not_alias_and_concurrent_counts_are_exact(self):

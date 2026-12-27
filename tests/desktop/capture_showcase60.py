@@ -71,7 +71,7 @@ def capture():
     if any(folder.glob("demo60-*.png")):
         raise SystemExit("请使用新的截图目录，以免覆盖以前的示例")
     with (
-        patch.object(feeds, "_get", side_effect=AssertionError("network")) as quotes,
+        patch.object(feeds, "get_text", side_effect=AssertionError("network")) as quotes,
         patch.object(transport29, "chat", side_effect=AssertionError("cloud")) as chat,
         patch.object(transport29, "request", side_effect=AssertionError("plan")) as plan,
         patch("urllib.request.urlopen", side_effect=AssertionError("network")) as network,

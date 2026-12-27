@@ -126,7 +126,7 @@ class Learning(unittest.TestCase):
             self.assertIn(c, learning47.train({c: rows}, self.date)["excluded"])
 
     def test_replay_is_reproducible_and_fully_offline(self):
-        with patch.object(feeds, "_get", side_effect=AssertionError("offline")):
+        with patch.object(feeds, "get_text", side_effect=AssertionError("offline")):
             a = replay47.play({}, list(core.SECTORS))
             b = replay47.play({}, list(core.SECTORS))
         self.assertEqual(a, b)

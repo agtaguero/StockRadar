@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime
 from urllib.parse import urlencode
 
-from . import feeds, timing, trading
+from . import feeds, quote_decoders, timing, trading
 from .symbols import STOCK
 from .timing import market_date as _day
 
@@ -221,7 +221,7 @@ def _read(kind, query, size):
         source="WEB",
         client="WEB",
     )
-    data = json.loads(feeds._get(URL + urlencode(params)))
+    data = json.loads(feeds.get_text(URL + urlencode(params)))
     if not data.get("success") or not data.get("result"):
         return []
     rows = data["result"]["data"]
@@ -344,7 +344,7 @@ def fetch(code, token, post, *, on_batch=None):
                         if row["industry"] and re.fullmatch(r"[0-9]{1,12}", str(raw.get("BOARD_CODE"))):
                             board = str(raw["BOARD_CODE"])
                         break
-                except feeds._BAD_DATA:
+                except quote_decoders.PARSE_ERRORS:
                     continue
         except feeds.FeedError as exc:
             partial.append(f"{label} · {exc}")
@@ -354,7 +354,7 @@ def fetch(code, token, post, *, on_batch=None):
                 partial.append("已停止后续请求")
                 break
             continue
-        except feeds._BAD_DATA:
+        except quote_decoders.PARSE_ERRORS:
             partial.append(f"{label}响应异常")
             continue
         if not found:

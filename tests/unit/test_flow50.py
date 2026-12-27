@@ -114,7 +114,7 @@ class Market(unittest.TestCase):
             patch.object(flow50.timing, "now", return_value=D),
             patch.object(
                 feeds,
-                "_get",
+                "get_text",
                 return_value=json.dumps(
                     dict(rc=0, data=dict(diff=[wire(ordered[0]), wire(ordered[-1])]))
                 ),
@@ -128,9 +128,9 @@ class Market(unittest.TestCase):
             self.assertEqual(url.split("secids=")[1].split("&")[0].count(","), 14)
             self.assertEqual(get.call_count, 1)
         for raw in ["not json", "[]", "{}", '{"rc":0,"data":null}', '{"rc":3,"data":{"diff":[]}}']:
-            with patch.object(feeds, "_get", return_value=raw):
+            with patch.object(feeds, "get_text", return_value=raw):
                 self.assertFalse(closing())
-        with patch.object(feeds, "_get", side_effect=feeds.FeedError("HTTP 429")) as get:
+        with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as get:
             self.assertFalse(closing())
             self.assertEqual(get.call_count, 1)
 

@@ -56,7 +56,7 @@ def fetch(catalog, token, progress):
 with ExitStack() as stack:
     for mod in (main, core, feeds, timing):
         stack.enter_context(patch.object(mod, "now", side_effect=lambda: CLOCK))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline test")))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline test")))
     stack.enter_context(
         patch.object(
             feeds, "fetch_quotes", side_effect=lambda codes, **_: [quote(CLOCK, c) for c in codes]

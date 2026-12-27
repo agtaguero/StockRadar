@@ -3,7 +3,7 @@
 from collections import defaultdict
 from datetime import datetime
 
-from . import feeds, finance28, market50, research50, statements28, timing
+from . import feeds, finance28, market50, quote_decoders, research50, statements28, timing
 
 KEYS = ("roe", "revenueGrowth", "profitGrowth", "cashflow", "margin", "debt")
 MAX_QUERIES = 2
@@ -81,7 +81,7 @@ def _public(missing, day, token, progress):
             if any(x in str(exc) for x in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
                 break
             continue
-        except (OSError, *feeds._BAD_DATA):
+        except (OSError, *quote_decoders.PARSE_ERRORS):
             continue
         market50.check(token)
         now = timing.now()

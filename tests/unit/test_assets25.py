@@ -174,7 +174,7 @@ class Assets(unittest.TestCase):
         self.clock.return_value = datetime(2026, 3, 30, 10)
         self.assertEqual(self.view()["rows"][0]["quote"]["quality"], timing.STALE)
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_raw_quote_fallback_date_and_amount(self, get):
         fields = [""] * 38
         fields[1:7] = ["行情", "510300", "4.067", "4.04", "4.060", "18"]
@@ -203,7 +203,7 @@ class Assets(unittest.TestCase):
         self.assertAlmostEqual(self.view()["rows"][0]["quote"]["pct"], 100 * (4.067 / 4.04 - 1))
         self.a_only_empty()
 
-    @patch("radar.feeds._page")
+    @patch("radar.feeds.quote_page")
     def test_failure_cancel_and_late_result(self, page):
         page.return_value = {"sh510300": quote(stamp="2026-03-27 11:30:00")}
         with self.assertRaises(feeds.FeedError):
@@ -218,7 +218,7 @@ class Assets(unittest.TestCase):
         self.assertIsNone(self.view()["rows"][0]["quote"])
         self.assertIn("停止", self.b.send.call_args.kwargs["assetNote25"])
 
-    @patch("radar.feeds._market_page")
+    @patch("radar.feeds.market_page")
     def test_catalog_ignores_undated_quotes_and_wrong_exchange(self, page):
         page.return_value = [
             dict(symbol="sz159997", code="159997", name="样本ETF", ticktime="15:00:00", trade=13),

@@ -135,7 +135,7 @@ def run(home):
         patch.object(main, "now", return_value=CLOCK),
         patch.object(timing, "now", return_value=CLOCK),
         patch.object(core, "now", return_value=CLOCK),
-        patch.object(feeds, "_get", side_effect=AssertionError("external connection")) as online,
+        patch.object(feeds, "get_text", side_effect=AssertionError("external connection")) as online,
         patch.object(transport29, "chat", side_effect=AssertionError("external model")) as model,
     ):
         w = new(home)

@@ -14,6 +14,7 @@ from . import (
     gaps43,
     host45,
     quality44,
+    quote_fields,
     schema,
     sources17,
     store,
@@ -65,7 +66,7 @@ def age_ok(q, t):
 def read_provider(i, codes, private):
     if i == 3:
         return ch.licensed(private["quote"], codes)
-    return {q["code"]: q for q in feeds._page([feeds._symbol(c) for c in codes], i).values()}
+    return {q["code"]: q for q in feeds.quote_page([quote_fields.symbol(c) for c in codes], i).values()}
 
 
 def rank(book, config, private, t):
@@ -108,7 +109,7 @@ def capture(book, codes, cfg, private, clock=timing.now, reader=read_provider):
                 for c in missing
                 if (q := rows.get(c))
                 and q["code"] == c
-                and (age_ok(q, t) if live else feeds._usable(q, t))
+                and (age_ok(q, t) if live else feeds.usable(q, t))
             ]
             err = "报价缺失或超时"
         except (feeds.FeedError, ValueError, KeyError, TypeError, OSError, OverflowError):

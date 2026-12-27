@@ -48,7 +48,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(opening.call_args.args[0].full_url,
                          "https://qt.gtimg.cn/q=sz000001,sh600519,bj920000")
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_fallback_only_for_missing_and_invalid(self, get):
         get.side_effect = [tencent("sz000001") + tencent("sh000001", price="NaN"),
                            sina("sh000001") + sina("sz399006") + sina("sh600519")]
@@ -76,7 +76,7 @@ class FeedTests(unittest.TestCase):
             feeds.fetch_quotes(["600519"])
         self.assertEqual(opening.call_count, 2)
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_unusable_records_are_not_synthesized(self, get):
         get.side_effect = [tencent().replace("20260327", "20260230"), sina("sh600519").replace("180.3", "1e200")]
         with self.assertRaises(feeds.FeedError):
@@ -85,7 +85,7 @@ class FeedTests(unittest.TestCase):
             feeds.fetch_history("600519", True)
         self.assertEqual(get.call_count, 2)
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_raw_daily_bars_in_order(self, get):
         rows = [["2026-03-27", "9.9", "10", "11", "9", "18.000"],
                 ["2026-03-26", "9", "9.8", "10", "8", "21"]]
@@ -98,7 +98,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(bars[1], dict(date="2026-03-27", open=9.9, close=10,
                                        high=11, low=9, volume=1800))
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_no_adjusted_substitution(self, get):
         rows = [["2026-03-27", "9", "9", "9", "9", "18"]]
         adjusted = json.dumps({"data": {"sh600519": {"qfqday": rows}}})
@@ -110,7 +110,7 @@ class FeedTests(unittest.TestCase):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_history("600519")
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_intraday_cumulative_volume(self, get):
         ticks = ["0930 9.9 2 1980", "0931 10 6 5980", "0931 10.1 7 7000"]
         get.return_value = json.dumps({"data": {"sh600519": {"data": {"data": ticks}}}})
@@ -126,9 +126,9 @@ class FeedTests(unittest.TestCase):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_intraday("600519")
 
-    @patch("radar.feeds._PAGE_SIZE", 2)
+    @patch("radar.feeds.PAGE_SIZE", 2)
     @patch("radar.feeds.time.sleep")
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_market_stream_keeps_dates_unknown(self, get, sleep):
         get.side_effect = [json.dumps([market("600001"), market("600002")]),
                            json.dumps([market("600002"), market("600003")]), "[]"]
@@ -142,9 +142,9 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(list(pages), [])
         sleep.assert_called()
 
-    @patch("radar.feeds._PAGE_SIZE", 1)
+    @patch("radar.feeds.PAGE_SIZE", 1)
     @patch("radar.feeds.time.sleep")
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_repeated_page_fails_instead_of_looping(self, get, sleep):
         get.return_value = json.dumps([market("600519")])
         pages = feeds.iter_market()

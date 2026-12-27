@@ -278,7 +278,7 @@ class Trial:
             (feeds, "fetch_quotes", lookup),
             (feeds, "fetch_history", self.history),
             (feeds, "fetch_intraday", lambda c: []),
-            (feeds, "_get", self.quote_wire),
+            (feeds, "get_text", self.quote_wire),
             (flow50, "_batch", lambda codes: []),
             (research50, "period_reports", lambda *args: []),
             (scout50, "supplement", self.model.extras),

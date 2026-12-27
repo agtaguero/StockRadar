@@ -347,7 +347,7 @@ def period_reports(codes, period):
         source="WEB",
         client="WEB",
     )
-    response = json.loads(feeds._get(statements28.URL + urlencode(params)))
+    response = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
     if (
         not isinstance(response, dict)
         or not response.get("success")

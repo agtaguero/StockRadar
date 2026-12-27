@@ -16,6 +16,7 @@ from radar import (
     funds28,
     market50,
     mood,
+    quote_fields,
     sectors,
     statements28,
     symbols,
@@ -104,7 +105,7 @@ class Directory(unittest.TestCase):
                 self.assertFalse(exp.fullmatch(c))
         self.assertFalse(symbols.mainland_share(CDR))
         self.assertEqual(market50.classify(GROWTH), "创业板")
-        self.assertEqual(feeds._symbol(GROWTH), "sz" + GROWTH)
+        self.assertEqual(quote_fields.symbol(GROWTH), "sz" + GROWTH)
 
     def test_sse_history_cdr_and_broken_page(self):
         data = sse(S, "600001", "688001", CDR)

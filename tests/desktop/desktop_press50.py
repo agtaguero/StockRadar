@@ -26,7 +26,7 @@ with ExitStack() as stack:
     browser.openUrl.return_value = True
     for module in (main, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", return_value=D))
-    get = stack.enter_context(patch.object(feeds, "_get", return_value=fixture()))
+    get = stack.enter_context(patch.object(feeds, "get_text", return_value=fixture()))
     model = stack.enter_context(
         patch("radar.transport29.chat", side_effect=AssertionError("offline test"))
     )

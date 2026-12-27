@@ -8,7 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import cloud50, feeds, market50, paper50, scout50, timing
+from radar import cloud50, feeds, market50, paper50, quote_decoders, quote_fields, scout50, timing
 from tests.support.opening_samples461 import at, wire
 from tests.unit.test_cloud50 import FIRST, accept
 
@@ -52,9 +52,9 @@ def east(clock, price=10.30):
 def page(records, source):
     if source == 2:
         body = json.dumps(dict(rc=0, data=dict(diff=records)))
-        with patch.object(feeds, "_get", return_value=body):
+        with patch.object(feeds, "get_text", return_value=body):
             return feeds._east_quotes([SYM], batch=True)
-    return feeds._parse_quotes("".join(records), [SYM], source)
+    return quote_decoders.parse_quotes("".join(records), [SYM], source)
 
 
 def ladder(clock, *, quantity="20", pe="13", with_depth=True):
@@ -126,7 +126,7 @@ class PriceIntegrity(unittest.TestCase):
                 got = page(pair, 0)
                 self.assertEqual(got[SYM]["time"], str(at(NEW)))
                 self.assertNotIn("peHint", got[SYM])
-                self.assertFalse(feeds._book(*got.books[SYM]))
+                self.assertFalse(quote_decoders.order_book(*got.books[SYM]))
         for records in itertools.permutations((base, base, ladder(AT, quantity="21"))):
             got = page(records, 0)
             self.assertNotIn(SYM, got.books)
@@ -135,7 +135,7 @@ class PriceIntegrity(unittest.TestCase):
             got = page(records, 0)
             self.assertNotIn("peHint", got[SYM])
             self.assertEqual(got[SYM]["turnoverPct"], 1.71)
-            self.assertEqual(feeds._book(*got.books[SYM])["asks"][0]["qty"], 2000)
+            self.assertEqual(quote_decoders.order_book(*got.books[SYM])["asks"][0]["qty"], 2000)
 
     def test_fallback_cannot_restore_the_bad_timestamp(self):
         conflict = row() + row(price="10.21")
@@ -143,8 +143,8 @@ class PriceIntegrity(unittest.TestCase):
             reports = set()
             other = row(symbol="sz002463")
             with (
-                patch.object(feeds, "_providers", return_value=[0, 1]),
-                patch.object(feeds, "_get", side_effect=[conflict + other, row(clock, sina=True)]),
+                patch.object(feeds, "providers", return_value=[0, 1]),
+                patch.object(feeds, "get_text", side_effect=[conflict + other, row(clock, sina=True)]),
                 patch.object(feeds, "now", return_value=NOW),
             ):
                 quotes = feeds.fetch_quotes([CODE, "002463"], conflicts=reports)
@@ -153,8 +153,8 @@ class PriceIntegrity(unittest.TestCase):
                 {r["code"] for r in quotes}, {"002463", CODE} if clock == NEW else {"002463"}
             )
         with (
-            patch.object(feeds, "_providers", return_value=[0]),
-            patch.object(feeds, "_get", return_value=conflict),
+            patch.object(feeds, "providers", return_value=[0]),
+            patch.object(feeds, "get_text", return_value=conflict),
             patch.object(feeds, "now", return_value=NOW),
             self.assertRaisesRegex(feeds.FeedError, "同一时刻"),
         ):
@@ -165,8 +165,8 @@ class PriceIntegrity(unittest.TestCase):
             conflict = row(sina=True) + row(price="10.25", sina=True)
             reports, empty = set(), {}
             with (
-                patch.object(feeds, "_providers", return_value=[0, 1]),
-                patch.object(feeds, "_get", side_effect=[prior, conflict]),
+                patch.object(feeds, "providers", return_value=[0, 1]),
+                patch.object(feeds, "get_text", side_effect=[prior, conflict]),
                 patch.object(feeds, "now", return_value=NOW),
             ):
                 output = feeds.fetch_quotes([CODE], conflicts=reports, no_trades=empty)
@@ -179,8 +179,8 @@ class PriceIntegrity(unittest.TestCase):
         indicative = wire(SYM) + wire(SYM, bid="10.27", ask="10.27")
         yesterday = row("15:00:00", sina=True).replace("2026-12-14", "2026-12-11")
         with (
-            patch.object(feeds, "_providers", return_value=[0, 1]),
-            patch.object(feeds, "_get", side_effect=[indicative, yesterday + wire(SYM, sina=True)]),
+            patch.object(feeds, "providers", return_value=[0, 1]),
+            patch.object(feeds, "get_text", side_effect=[indicative, yesterday + wire(SYM, sina=True)]),
             patch.object(feeds, "now", return_value=at("09:19:30")),
         ):
             got = feeds.fetch_quotes([CODE], preview=preview)
@@ -190,13 +190,13 @@ class PriceIntegrity(unittest.TestCase):
     def test_market_retry_and_preview_agree_on_conflicts(self):
         names = {CODE: "主样本", **{f"0000{i:02d}": "样本" for i in range(1, 10)}}
         listing = dict(names=names, source="样本", day="2026-12-14")
-        clean = "".join(row(symbol=feeds._symbol(c)) for c in names if c != CODE)
+        clean = "".join(row(symbol=quote_fields.symbol(c)) for c in names if c != CODE)
         conflict = row() + row(price="10.22")
         for clock in ("10:05:06", AT, NEW):
             changes = []
             with (
-                patch.object(feeds, "_providers", return_value=[0]),
-                patch.object(feeds, "_get", side_effect=[clean + conflict, row(clock)]) as get,
+                patch.object(feeds, "providers", return_value=[0]),
+                patch.object(feeds, "get_text", side_effect=[clean + conflict, row(clock)]) as get,
                 patch.object(feeds, "now", return_value=NOW),
                 patch.object(timing, "now", return_value=NOW),
             ):
@@ -211,7 +211,7 @@ class PriceIntegrity(unittest.TestCase):
             self.assertEqual(changes[-1][CODE], snapshot["quotes"].get(CODE))
 
     def test_contradiction_of_ai_input_cancels_pending_before_next_mark(self):
-        sym = feeds._symbol(FIRST)
+        sym = quote_fields.symbol(FIRST)
         t = at(AT)
         raw = row(symbol=sym, price="10.00", prev="10.00")
         disputed = raw + row(symbol=sym, price="10.03", prev="10.00")
@@ -227,8 +227,8 @@ class PriceIntegrity(unittest.TestCase):
             accept(s, t)
             self.assertEqual(len(s["pending"]), 1)
             with (
-                patch.object(feeds, "_providers", return_value=[0]),
-                patch.object(feeds, "_get", return_value=body),
+                patch.object(feeds, "providers", return_value=[0]),
+                patch.object(feeds, "get_text", return_value=body),
                 patch.object(feeds, "now", return_value=NOW),
                 patch.object(cloud50.quality30, "trading_halts", return_value={}),
                 patch.object(cloud50.dossier50, "price_conflict", return_value=False),

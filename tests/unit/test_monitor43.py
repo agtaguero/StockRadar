@@ -136,7 +136,7 @@ class Episodes(Local):
         self.core.db.rule(C, "above", 9.5, 1)
 
         def poll(sec):
-            with patch.object(w.feeds, "_page", return_value={"sz" + B: quote(sec, B)}):
+            with patch.object(w.feeds, "quote_page", return_value={"sz" + B: quote(sec, B)}):
                 w.tick(self.home, self.db, book, ch.read(self.home / w.CONFIG), lambda: at(sec))
 
         with patch.object(w, "start"), patch.object(ch, "send") as send:
@@ -206,7 +206,7 @@ class Episodes(Local):
             account37.undo(self.core, dict(id=key, confirm=True))
             return {"sh" + C: quote()}
 
-        with patch.object(w.feeds, "_page", side_effect=receive):
+        with patch.object(w.feeds, "quote_page", side_effect=receive):
             w.tick(self.home, self.db, book, cfg, lambda: T)
         self.assertFalse(book.get("quotes"))
         self.assertFalse(self.core.db.quotes())

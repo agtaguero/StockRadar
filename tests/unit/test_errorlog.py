@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import radar
-from radar import errorlog, feeds
+from radar import errorlog, feeds, quote_fields
 
 ROOT = Path(radar.__file__).resolve().parents[1]
 SECRET = "600519 /home/user/private sk-secret 12345.67"
@@ -58,7 +58,7 @@ class Trail(unittest.TestCase):
 
     def test_program_files_keep_their_relative_path(self):
         try:
-            feeds._symbol("invalid")
+            quote_fields.symbol("invalid")
         except ValueError as exc:
             errorlog.record(exc, fatal=True)
         self.assertRegex(errorlog.recent(self.home)[0]["at"][-1], r"^radar/quote_fields\.py:\d+ symbol$")

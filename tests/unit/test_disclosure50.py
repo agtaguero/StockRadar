@@ -46,7 +46,7 @@ def parse(**updates):
 class Original(unittest.TestCase):
     def test_same_batch_does_not_change_csv(self):
         result = dict(success=True, result=dict(data=[filing()]))
-        with patch.object(feeds, "_get", return_value=json.dumps(result)) as fetch:
+        with patch.object(feeds, "get_text", return_value=json.dumps(result)) as fetch:
             (stock,) = research50.period_reports([CODE], PERIOD)
         self.assertEqual(fetch.call_count, 1)
         columns = parse_qs(urlsplit(fetch.call_args.args[0]).query)["columns"][0].split(",")

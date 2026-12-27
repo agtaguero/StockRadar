@@ -21,7 +21,7 @@ class Audit(TestCase):
         )
         self.d = assessment64.Desk(self.b)
         for method in (
-            patch.object(feeds, "_get", side_effect=AssertionError("network")),
+            patch.object(feeds, "get_text", side_effect=AssertionError("network")),
             patch.object(transport29, "chat", side_effect=AssertionError("model")),
         ):
             net = method.start()

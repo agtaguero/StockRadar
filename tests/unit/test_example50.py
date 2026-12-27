@@ -12,7 +12,7 @@ class Example(unittest.TestCase):
     def test_standalone_and_no_real_identifiers(self):
         # Request with no desk, no installed provider, no core and no database.
         with (
-            patch.object(feeds, "_get", side_effect=AssertionError("network")),
+            patch.object(feeds, "get_text", side_effect=AssertionError("network")),
             patch.object(transport29, "chat", side_effect=AssertionError("cloud")),
             patch.object(audit50, "save", side_effect=AssertionError("save")),
             patch.object(audit50, "read", side_effect=AssertionError("read")),

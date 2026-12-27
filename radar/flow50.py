@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from . import feeds, flowfeeds28, market50, mood, timing, trading
+from . import feeds, flowfeeds28, market50, mood, quote_decoders, timing, trading
 
 _CHINA = timezone(timedelta(hours=8))
 FIELDS = "f12,f13,f14,f2,f6,f62,f66,f72,f124,f297"
@@ -22,7 +22,7 @@ def _consistent(row):
 def _batch(codes):
     secids = ",".join(str(int(c[0] == "6")) + "." + c for c in codes)
     data = json.loads(
-        feeds._get(feeds._EAST + "ulist.np/get?fltt=2&secids=" + secids + "&fields=" + FIELDS)
+        feeds.get_text(feeds.EAST + "ulist.np/get?fltt=2&secids=" + secids + "&fields=" + FIELDS)
     )
     if type(data.get("rc")) is not int or data["rc"] != 0 or not isinstance(data["data"]["diff"], list):
         raise ValueError("资金数据格式有误")
@@ -73,7 +73,7 @@ def _parse(raw, wanted, day, now):
             if not _consistent(r) or any(abs(r[k]) > amount * 1.001 for k in ("main", "big", "super")):
                 continue
             matched[c] = r
-        except (OSError, *feeds._BAD_DATA):
+        except (OSError, *quote_decoders.PARSE_ERRORS):
             continue
     return matched
 
@@ -121,7 +121,7 @@ def closing(groups, quotes, flows, day, token, progress):
         # Never persist error messages, request URLs or other untrusted strings.
         match = re.search(r"\bHTTP ([45]\d\d)\b", str(exc), flags=re.ASCII)
         return Closing(gap="http" + match[1] if match else "network")
-    except feeds._BAD_DATA:
+    except quote_decoders.PARSE_ERRORS:
         market50.check(token)
         return Closing(gap="format")
 
@@ -159,7 +159,7 @@ def previous(codes, day, token, post):
                 post("fund", (c, selected[0]))
                 missed = 0
                 continue
-        except (feeds.FeedError, *feeds._BAD_DATA) as exc:
+        except (feeds.FeedError, *quote_decoders.PARSE_ERRORS) as exc:
             if any(k in str(exc) for k in ("HTTP 401", "HTTP 403", "HTTP 429", "HTTP 503")):
                 return False
         missed += 1

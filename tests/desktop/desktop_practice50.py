@@ -50,7 +50,7 @@ with ExitStack() as stack:
     for mod in (main, core, feeds, timing):
         stack.enter_context(patch.object(mod, "now", return_value=NOW))
     for mod, key, f in (
-        (feeds, "_get", lambda *_: (_ for _ in ()).throw(AssertionError("offline"))),
+        (feeds, "get_text", lambda *_: (_ for _ in ()).throw(AssertionError("offline"))),
         (feeds, "fetch_history_range", candles),
         (feeds, "fetch_quotes", lambda codes, **kw: [quote(c, t=NOW, name="训练示例") for c in codes]),
         (market50, "discover", directory_data),

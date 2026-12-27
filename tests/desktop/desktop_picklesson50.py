@@ -63,7 +63,7 @@ def prepare(path):
 
 
 with ExitStack() as stack:
-    network = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network")))
+    network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("cloud")))
     run(
         "picklesson50",

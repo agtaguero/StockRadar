@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from . import feeds, statements28, timing, trading
+from . import feeds, quote_decoders, quote_fields, statements28, timing, trading
 
 BOARDS = ("BK0420", "BK0428", "BK0438", "BK0475", "BK0478", "BK0737")
 NAMES = dict(
@@ -66,7 +66,7 @@ def number(value, positive=False):
 
 
 def record(kind, code, name, day, values, source, reason="", *, notice=None):
-    d = feeds._iso_day(day)
+    d = feeds.iso_day(day)
     if d.year < 1990 or not trading.is_session(d):
         raise ValueError("非交易日")
     fields = FIELDS[kind]
@@ -96,7 +96,7 @@ def record(kind, code, name, day, values, source, reason="", *, notice=None):
 def _read(url, **params):
     address = url + "?" + urlencode(params, safe=",")
     if url not in (SSE, NAV):
-        return json.loads(feeds._get(address))
+        return json.loads(feeds.get_text(address))
     ref = "https://www.sse.com.cn/" if url == SSE else "https://fundf10.eastmoney.com/"
     request = Request(
         address, headers={"Referer": ref, "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) StockRadar/2.8"}
@@ -119,7 +119,7 @@ def _series(kind, code):
     market = 90 if kind == "sector" else int(code[0] in "56")
     amount = kind == "amount"
     payload = _read(
-        feeds._EAST_HISTORY.rstrip("?") if amount else FLOW,
+        feeds.EAST_HISTORY.rstrip("?") if amount else FLOW,
         secid=f"{market}.{code}",
         lmt=128,
         klt=101,
@@ -255,8 +255,8 @@ def fetch(kind, code, day, token, post):
                     if kind != "amount" or "HTTP 503" not in str(exc) or token.is_set():
                         raise
                     post("progress", f"腾讯证券 · {c} · 正在检查最近收盘成交额")
-                    symbol = feeds._symbol(c)
-                    tick = amount_quote(feeds._page([symbol], 0).get(symbol), c, day)
+                    symbol = quote_fields.symbol(c)
+                    tick = amount_quote(feeds.quote_page([symbol], 0).get(symbol), c, day)
                     if not tick:
                         raise
                     issues.append(f"{c} · 东方财富 HTTP 503，仅取得腾讯收盘成交额")
@@ -267,7 +267,7 @@ def fetch(kind, code, day, token, post):
             if len({(r["day"], r["reason"]) for r in accepted}) != len(accepted):
                 raise ValueError("重复记录")
             rows.extend(accepted)
-        except (feeds.FeedError, *feeds._BAD_DATA) as exc:
+        except (feeds.FeedError, *quote_decoders.PARSE_ERRORS) as exc:
             msg = str(exc) if isinstance(exc, feeds.FeedError) else "公开记录缺失或格式不符"
             issues.append(f"{c} · {msg}")
             if any(x in msg for x in ("HTTP 401", "HTTP 403", "HTTP 429")) or len(issues) >= 2:

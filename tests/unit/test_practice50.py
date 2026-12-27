@@ -35,7 +35,7 @@ class ExerciseCase(unittest.TestCase):
         self.path = self.c.home / "live.sqlite3"
         self.cfg = replay23.parameters(FIXED, str(NOW.date()))
         self.clock = self.stub(timing, "now", return_value=NOW)
-        self.stub(feeds, "_get", side_effect=AssertionError("offline only"))
+        self.stub(feeds, "get_text", side_effect=AssertionError("offline only"))
         self.q = self.stub(feeds, "fetch_quotes", return_value=[])
         self.h = self.stub(feeds, "fetch_history_range", return_value=raw())
         self.discovery = self.stub(market50, "discover", return_value=directory(NOW))

@@ -28,7 +28,7 @@ class PickLesson(unittest.TestCase):
         self.addCleanup(self.db.close)
         audit50.setup(self.db)
         self.lesson = picklesson50.Lesson()
-        for module, name in [(feeds, "_get"), (transport29, "chat")]:
+        for module, name in [(feeds, "get_text"), (transport29, "chat")]:
             p = patch.object(module, name, side_effect=AssertionError("unexpected external request"))
             self.addCleanup(p.stop)
             self.addCleanup(p.start().assert_not_called)

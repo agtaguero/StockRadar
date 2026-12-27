@@ -3,7 +3,7 @@
 import unittest
 from datetime import timedelta
 
-from radar import feeds, market50, paper50, pilot50, proof50, session47, volume50
+from radar import market50, paper50, pilot50, proof50, quote_decoders, session47, volume50
 from tests.unit.test_cloud50 import FIRST, accept, at, decision, quote
 from tests.unit.test_tradeunits50 import tencent
 
@@ -93,7 +93,7 @@ class QuoteMeans(unittest.TestCase):
         packet = self.packet(roundedAmount=True)
         self.assertFalse({"vwap", "vwapGapPct", "volumeShares"} & packet["rows"][0].keys())
         raw = tencent("sh688001", self.t).replace("10/20135/201350", "")
-        result = feeds._parse_quotes(raw, ["sh688001"], 0)["sh688001"]
+        result = quote_decoders.parse_quotes(raw, ["sh688001"], 0)["sh688001"]
         self.assertTrue(result["roundedAmount"])
         self.assertFalse(volume50.average(result))
 

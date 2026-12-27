@@ -58,7 +58,7 @@ with ExitStack() as stack:
     stack.enter_context(patch.object(main.Window, "closeEvent", close_and_request))
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", release))
     stack.enter_context(patch.object(maintenance, "create_backup", backup))
-    net = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network")))
+    net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     model = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("model")))
     try:
         run(

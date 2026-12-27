@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import dossier50, events29, feeds, market50, press50, research50, work50
+from radar import dossier50, events29, feeds, market50, press50, quote_fields, research50, work50
 from tests.unit import test_daily50 as example
 from tests.unit.test_daily50 import DATE, D, P, S
 
@@ -21,7 +21,7 @@ def row(name="云桥科技发布新产品", url=DOC, hhmm="14:23", day=DATE):
 
 
 def sample(*items, code=S):
-    symbol = feeds._symbol(code)
+    symbol = quote_fields.symbol(code)
     return (
         f'<title>云桥科技({code})个股资讯_新浪财经_新浪网</title><script>var page_symbol = "{symbol}";</script>'
         + row("其他栏不能读取")
@@ -48,14 +48,14 @@ class Validate(unittest.TestCase):
     def test_request_one_over_https_check_both_market_ids(self):
         for code in (S, P):
             with (
-                patch.object(feeds, "_get", return_value=sample(row(), code=code)) as ask,
+                patch.object(feeds, "get_text", return_value=sample(row(), code=code)) as ask,
                 patch.object(press50.timing, "now", return_value=D),
             ):
                 value = press50.fetch(code)
                 self.assertEqual(value["code"], code)
-                ask.assert_called_once_with(press50.URL.format(feeds._symbol(code)))
+                ask.assert_called_once_with(press50.URL.format(quote_fields.symbol(code)))
         for wrong in (None, "0000010", "sh600519", "920100", S + "/"):
-            with patch.object(feeds, "_get") as ask, self.assertRaises(ValueError):
+            with patch.object(feeds, "get_text") as ask, self.assertRaises(ValueError):
                 press50.fetch(wrong)
             ask.assert_not_called()
         page = fixture()
@@ -120,7 +120,7 @@ class Cache(unittest.TestCase):
     finish = example.App.finish
 
     def populate(self):
-        with patch.object(feeds, "_get", return_value=fixture()) as ask:
+        with patch.object(feeds, "get_text", return_value=fixture()) as ask:
             self.d.request("updateProfile50", dict(code=S, group="press"))
             self.finish(work50.DETAIL)
             ask.assert_called_once()
@@ -152,7 +152,7 @@ class Cache(unittest.TestCase):
             press50.save(self.db, P, press50.parse(S, fixture(), D))
         press50.save(self.db, S, press50.parse(S, sample(row("旧数据")), D - timedelta(seconds=1)))
         press50.save(self.db, S, press50.parse(S, sample(), D))
-        with patch.object(feeds, "_get", side_effect=feeds.FeedError("来源不可用")):
+        with patch.object(feeds, "get_text", side_effect=feeds.FeedError("来源不可用")):
             self.d.request("updateProfile50", dict(code=S, group="press"))
             self.finish(work50.DETAIL)
         record = self.d.request("profile50", dict(code=S))

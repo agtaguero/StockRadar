@@ -40,7 +40,7 @@ class AdjustmentTest(unittest.TestCase):
         return adj.request(self.core, op, dict(code=CODE, **kwargs))
 
     def test_online_projection_and_no_double_dividend(self):
-        with patch.object(feeds, "_get", side_effect=[FACTOR, BONUS, PROFILE]):
+        with patch.object(feeds, "get_text", side_effect=[FACTOR, BONUS, PROFILE]):
             adj.save_online(self.db, adj.fetch(CODE))
         view = self.req(mode="qfq")
         self.assertEqual(len(view["events"]), 2)
@@ -102,17 +102,17 @@ class AdjustmentTest(unittest.TestCase):
             self.assertEqual(self.req()["events"], [])
 
     def test_corrupt_feed_keeps_cache(self):
-        with patch.object(feeds, "_get", side_effect=[FACTOR, BONUS, PROFILE]):
+        with patch.object(feeds, "get_text", side_effect=[FACTOR, BONUS, PROFILE]):
             adj.save_online(self.db, adj.fetch(CODE))
         before = self.req()
-        with patch.object(feeds, "_get", side_effect=["bad", feeds.FeedError("offline"), PROFILE]):
+        with patch.object(feeds, "get_text", side_effect=["bad", feeds.FeedError("offline"), PROFILE]):
             result = adj.fetch(CODE)
         self.assertEqual(len(result["errors"]), 2)
         adj.save_online(self.db, result)
         self.assertEqual(self.req()["factors"], before["factors"])
         self.assertEqual(self.req()["events"], before["events"])
         with (
-            patch.object(feeds, "_get", side_effect=feeds.FeedError("offline")),
+            patch.object(feeds, "get_text", side_effect=feeds.FeedError("offline")),
             self.assertRaises(feeds.FeedError),
         ):
             adj.fetch(CODE)

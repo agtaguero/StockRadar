@@ -48,7 +48,7 @@ with TemporaryDirectory() as tmp, ExitStack() as stack:
         stack.enter_context(patch.object(mod, "now", side_effect=lambda: clock))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=history))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=quotes))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")))
     stack.enter_context(patch.object(main.QFileDialog, "getSaveFileName", return_value=(str(out), "")))
     run(
         "quant47",

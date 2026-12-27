@@ -198,7 +198,7 @@ with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", side_effect=lambda: clock))
     for m, name, fn in [
-        (feeds, "_get", AssertionError("unexpected network")),
+        (feeds, "get_text", AssertionError("unexpected network")),
         (transport29, "chat", chat),
         (feeds, "fetch_quotes", quotes),
         (market50, "discover", lambda *args: listed()),

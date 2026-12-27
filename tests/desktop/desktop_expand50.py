@@ -55,7 +55,7 @@ def values(day, codes, token, post):
 with ExitStack() as stack:
     for module in (main, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=D))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network disabled")))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network disabled")))
     stack.enter_context(patch.object(flow50, "_batch", return_value=[]))
     stack.enter_context(patch.object(research50, "period_reports", return_value=[]))
     stack.enter_context(patch.object(market50, "MIN_LIST", 2))

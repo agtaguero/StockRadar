@@ -123,7 +123,7 @@ with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=D))
     requests = stack.enter_context(
-        patch.object(feeds, "_get", side_effect=AssertionError("unexpected network"))
+        patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network"))
     )
     listing = stack.enter_context(
         patch.object(

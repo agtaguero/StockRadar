@@ -337,8 +337,8 @@ class Refresh30(TestCase):
         self.bridge.received = SimpleNamespace(emit=queue.put)
         self.bridge.hub = service17.Hub(self.bridge, [])
         with (
-            patch.object(feeds, "_get", side_effect=provider),
-            patch.object(feeds, "_providers", return_value=(0,)),
+            patch.object(feeds, "get_text", side_effect=provider),
+            patch.object(feeds, "providers", return_value=(0,)),
             patch.object(sources17, "_paused", {}),
             patch.object(sources17, "_health", {}),
         ):

@@ -30,7 +30,7 @@ with ExitStack() as stack:
     for module in (main, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", return_value=D))
     network = stack.enter_context(
-        patch.object(feeds, "_get", side_effect=AssertionError("offline test"))
+        patch.object(feeds, "get_text", side_effect=AssertionError("offline test"))
     )
     run(
         "return50",

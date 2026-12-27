@@ -22,7 +22,7 @@ def bar(n, price=10, volume=100):
 def packet(items, code=CODE, name="测试", sector="食品饮料", prev=10, bars=()):
     stamp = items[-1]["day"]
     q = dict(code=code, name=name, time=stamp, sector=sector, prev=prev, source="腾讯证券")
-    with patch.object(feeds, "_get", return_value=json.dumps(items)):
+    with patch.object(feeds, "get_text", return_value=json.dumps(items)):
         return minute18.fetch(code, q, bars, "live", datetime.fromisoformat(stamp))
 
 
@@ -35,7 +35,7 @@ class Minutes(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_demo_reconciles_each_timeframe_and_never_notifies(self):
-        with patch.object(feeds, "_get", side_effect=AssertionError):
+        with patch.object(feeds, "get_text", side_effect=AssertionError):
             p = minute18.fetch(CODE, {}, [], "demo")
         q = next(q for q in demo.quotes() if q["code"] == CODE)
         original = json.dumps(p)
@@ -70,7 +70,7 @@ class Minutes(unittest.TestCase):
             bar(1),
             dict(bar(1), day=DAY + " 12:00:00"),
         ]
-        with patch.object(feeds, "_get", return_value=json.dumps(raw)) as get:
+        with patch.object(feeds, "get_text", return_value=json.dumps(raw)) as get:
             p = minute18.fetch(CODE, {}, [], "live", OPEN + timedelta(minutes=2, seconds=12))
         self.assertEqual(get.call_count, 1)
         self.assertEqual([b["time"][11:16] for b in p["rows"]], ["09:31", "09:32"])
@@ -86,7 +86,7 @@ class Minutes(unittest.TestCase):
             [bar(0)],
             [],
         ):
-            with patch.object(feeds, "_get", return_value=json.dumps(rows)) as get:
+            with patch.object(feeds, "get_text", return_value=json.dumps(rows)) as get:
                 with self.assertRaises(feeds.FeedError):
                     minute18.fetch(CODE, {}, [], "live", OPEN + timedelta(minutes=2))
                 self.assertEqual(get.call_count, 1)
@@ -99,7 +99,7 @@ class Minutes(unittest.TestCase):
             market=1, code=CODE, name="测试", preClose=9, trends=[DAY + " 09:35,10,10,11,9,13,13000,10"]
         )
         with patch.object(
-            feeds, "_get", side_effect=[json.dumps([bar(1)]), json.dumps(dict(data=data))]
+            feeds, "get_text", side_effect=[json.dumps([bar(1)]), json.dumps(dict(data=data))]
         ):
             p = minute18.fetch(CODE, {}, [], "live", OPEN + timedelta(minutes=5))
         self.assertEqual((p["source"], p["prev"]), ("东方财富", 9))
@@ -108,7 +108,7 @@ class Minutes(unittest.TestCase):
         self.assertIsNone(minute18.analyze([p])["rows"][0]["vwap"])
         data["code"] = "600000"
         with patch.object(
-            feeds, "_get", side_effect=[feeds.FeedError("错"), json.dumps(dict(data=data))]
+            feeds, "get_text", side_effect=[feeds.FeedError("错"), json.dumps(dict(data=data))]
         ):
             with self.assertRaises(feeds.FeedError):
                 minute18.fetch(CODE, {}, [], "live", OPEN + timedelta(minutes=5))

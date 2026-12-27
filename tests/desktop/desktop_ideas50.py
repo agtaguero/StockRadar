@@ -78,7 +78,7 @@ def configure(win):
 with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", return_value=NOW))
-    network = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline")))
+    network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
     run(
         "ideas50",
         r"""

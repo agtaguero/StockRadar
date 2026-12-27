@@ -266,7 +266,7 @@ class _Batch(list):
 def _quotes(batch, cancel):
     result = _Batch()
     result.span = len(batch)
-    wide = len(batch) > feeds._PAGE_SIZE
+    wide = len(batch) > feeds.PAGE_SIZE
     try:
         check(cancel)
         result.extend(
@@ -288,7 +288,7 @@ def _pages(codes, cancel, spacing):
     pending = deque()
     # Start with a short page to display the indices and first codes early. The second pass
     # is always small. After a wide response falls short keep all remaining pages small.
-    width = feeds.WIDE_PAGE if len(codes) >= MIN_LIST else feeds._PAGE_SIZE
+    width = feeds.WIDE_PAGE if len(codes) >= MIN_LIST else feeds.PAGE_SIZE
     last = 0
     offset = 0
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-quotes") as pool:
@@ -298,7 +298,7 @@ def _pages(codes, cancel, spacing):
                 result = pending.popleft().result()
                 check(cancel)
                 if result.short:
-                    width = feeds._PAGE_SIZE
+                    width = feeds.PAGE_SIZE
                 yield result
                 continue
             check(cancel)
@@ -306,7 +306,7 @@ def _pages(codes, cancel, spacing):
             if delay > 0 and cancel.wait(delay):
                 raise InterruptedError("行情请求已停止")
             check(cancel)
-            size = width if offset else feeds._PAGE_SIZE
+            size = width if offset else feeds.PAGE_SIZE
             batch = codes[offset : offset + size]
             pending.append(pool.submit(_quotes, batch, cancel))
             offset += len(batch)
@@ -422,7 +422,7 @@ def fetch(directory, token, progress=lambda msg: None, preview=None, *, spacing=
                 break
             batches += 1
             capture(page, retry_codes, clock)
-            progress(f"补查缺失报价 · {min(i * feeds._PAGE_SIZE, len(retry)):,} / {len(retry):,}")
+            progress(f"补查缺失报价 · {min(i * feeds.PAGE_SIZE, len(retry)):,} / {len(retry):,}")
     check(token)
     end = timing.now()
     if phase_key(end) != phase:

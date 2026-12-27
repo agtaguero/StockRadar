@@ -7,7 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from radar import depth50, feeds, paper50, pilot50, scout50, work50
+from radar import depth50, feeds, paper50, pilot50, quote_decoders, quote_fields, scout50, work50
 from radar.market50 import dump
 from tests.unit.test_cloud50 import FIRST, LAST, PRIVATE, accept, at, decision, packet, quote
 
@@ -85,9 +85,9 @@ class Levels(unittest.TestCase):
     def test_requested_same_response_only_not_index_or_reference(self):
         t = at()
         for requested, sina in ((True, True), (True, False), (False, False)):
-            page = feeds._Page()
+            page = quote_decoders.QuotePage()
             for code in (FIRST, LAST):
-                sym = feeds._symbol(code)
+                sym = quote_fields.symbol(code)
                 page[sym] = quote(t, code, source="新浪财经" if sina else "腾讯证券")
                 if code == LAST:
                     continue
@@ -99,9 +99,9 @@ class Levels(unittest.TestCase):
                 page.books[sym] = (fields, sina)
             token = Event()
             with (
-                patch.object(feeds, "_providers", return_value=[int(sina)]),
+                patch.object(feeds, "providers", return_value=[int(sina)]),
                 patch.object(feeds, "now", return_value=t),
-                patch.object(feeds, "_page", return_value=page) as get,
+                patch.object(feeds, "quote_page", return_value=page) as get,
             ):
                 rows = scout50.quotes([FIRST, LAST], token, None, decision=requested)
             self.assertEqual(get.call_count, 1)

@@ -5,7 +5,7 @@ from datetime import timedelta
 from threading import Event
 from unittest.mock import patch
 
-from radar import dossier50, feeds, market50, work50
+from radar import dossier50, feeds, market50, quote_decoders, work50
 from tests.support.opening_samples461 import wire
 from tests.unit import test_daily50 as app
 from tests.unit.test_daily50 import DATE, D, P, S, quote
@@ -22,8 +22,8 @@ class NoTrades(unittest.TestCase):
     def test_no_trade_wire_and_unchanged_trade_keep_separate_destinations(self):
         with (
             patch.object(feeds, "now", return_value=D),
-            patch.object(feeds, "_providers", return_value=(0, 1)),
-            patch.object(feeds, "_get") as read,
+            patch.object(feeds, "providers", return_value=(0, 1)),
+            patch.object(feeds, "get_text") as read,
         ):
             read.side_effect = [wire(stamp="15:01:00", price="10.20"), wire(stamp="15:00:58", sina=True)]
             row = dossier50._part("quote", S, D, Event())
@@ -43,7 +43,7 @@ class NoTrades(unittest.TestCase):
             wire(stamp="09:18:00"),
             wire(stamp="15:00:00", symbol="sh600099", price="10.20"),
         ):
-            self.assertFalse(feeds._parse_quotes(text, ["sh" + S], False).no_trades)
+            self.assertFalse(quote_decoders.parse_quotes(text, ["sh" + S], False).no_trades)
 
     def test_session_clock_and_sanitizing(self):
         self.assertEqual(market50.no_trade(dict(SAMPLE, price=55), S, D), SAMPLE)

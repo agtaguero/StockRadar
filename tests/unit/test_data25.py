@@ -232,7 +232,7 @@ class Data25(unittest.TestCase):
         with self.assertRaises(ValueError):
             archive25.minutes(self.c, dict(code=CODE, period=True))
 
-    @patch("radar.feeds._get")
+    @patch("radar.feeds.get_text")
     def test_multiday_minutes_filter_and_fallback(self, get):
         items = [minute(), minute("12:35"), minute(day="2026-03-26"), minute(day="2026-03-28")]
         for r in items:

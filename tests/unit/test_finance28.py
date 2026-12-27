@@ -151,7 +151,7 @@ class Finance28(TestCase):
         ]
         token = Mock()
         token.wait.return_value = token.is_set.return_value = False
-        with patch("radar.feeds._get", side_effect=payloads):
+        with patch("radar.feeds.get_text", side_effect=payloads):
             result = src.fetch("600519", token, Mock())
         self.assertEqual(len(result["partial"]), 2)
         self.assertEqual(f._save(self.core.db.connection, result["rows"]), 4)
@@ -161,7 +161,7 @@ class Finance28(TestCase):
         self.assertEqual(v["metrics"]["cashflow"], 0)
         self.assertEqual(v["peers"]["count"], 1)
         with (
-            patch("radar.feeds._get", side_effect=feeds.FeedError("HTTP 429")) as get,
+            patch("radar.feeds.get_text", side_effect=feeds.FeedError("HTTP 429")) as get,
             self.assertRaises(feeds.FeedError),
         ):
             src.fetch("600519", token, Mock())

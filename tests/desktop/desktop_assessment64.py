@@ -26,7 +26,7 @@ def load(path, mode, cfg, x, token, post):
 
 with (
     patch.object(history64, "load", side_effect=load),
-    patch.object(feeds, "_get", side_effect=AssertionError("no network")) as quotes,
+    patch.object(feeds, "get_text", side_effect=AssertionError("no network")) as quotes,
     patch.object(transport29, "chat", side_effect=AssertionError("no model")) as model,
 ):
     run(

@@ -30,7 +30,7 @@ class OfflineFeeds(unittest.TestCase):
             return patcher.start()
 
         start(patch.dict(feeds._prefer_sina_until, clear=True))
-        self.get = start(patch.object(feeds, "_get"))
+        self.get = start(patch.object(feeds, "get_text"))
         self.now = start(patch.object(crosscheck, "now", return_value=datetime(2026, 12, 12, 10)))
         self.clock = start(patch.object(feeds, "now", return_value=self.now.return_value))
 
@@ -104,7 +104,7 @@ class ManualCheck(OfflineFeeds):
             self.get.side_effect = [tencent(stamp=stamp, volume=volume), sina(stamp=stamp)]
             self.assertEqual(crosscheck.check(["600519"])["rows"][0]["status"], expected)
 
-    @patch.object(feeds, "_PAGE_SIZE", 1)
+    @patch.object(feeds, "PAGE_SIZE", 1)
     @patch("radar.feeds.time.sleep")
     def test_partial_failure_keeps_rows_and_does_not_cancel_next_batch(self, sleep):
         self.get.side_effect = [feeds.FeedError("离线"), sina(), tencent("sz000001"), sina("sz000001")]
@@ -216,9 +216,9 @@ class AutomaticFailover(OfflineFeeds):
 
 
 class MarketPages(unittest.TestCase):
-    @patch.object(feeds, "_PAGE_SIZE", 1)
+    @patch.object(feeds, "PAGE_SIZE", 1)
     @patch("radar.feeds.time.sleep")
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_transient_error_resumes_on_the_same_page_once(self, get, sleep):
         def page(code):
             quote = dict(

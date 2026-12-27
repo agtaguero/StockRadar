@@ -36,7 +36,7 @@ def run(home):
 
     try:
         with (
-            patch.object(monitor.feeds, "_page", read),
+            patch.object(monitor.feeds, "quote_page", read),
             patch.object(channels34, "send") as send,
             patch("socket.socket.connect", side_effect=AssertionError("unexpected network")),
         ):

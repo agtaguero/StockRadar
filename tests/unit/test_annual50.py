@@ -63,7 +63,7 @@ class Screens(unittest.TestCase):
         self.assertNotIn("name", sample)
 
     def test_period_queries_check_limits_before_any_network(self):
-        with patch.object(feeds, "_get") as http:
+        with patch.object(feeds, "get_text") as http:
             for codes, period in (
                 ([S], "2025-09-30')"),
                 ([S], "2025-08-29"),
@@ -73,7 +73,7 @@ class Screens(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     research50.period_reports(codes, period)
             http.assert_not_called()
-        with patch.object(feeds, "_get", side_effect=feeds.FeedError("HTTP 429")) as http:
+        with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as http:
             rows = research50.enrich([S, P], D, Event(), group=1)
             self.assertTrue(rows.limited)
             self.assertEqual(http.call_count, 1)

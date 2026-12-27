@@ -32,7 +32,7 @@ def _read(day, page, only):
         source="WEB",
         client="WEB",
     )
-    obj = json.loads(feeds._get(statements28.URL + urlencode(params)))
+    obj = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
     if (
         not isinstance(obj, dict)
         or obj.get("success") is not True

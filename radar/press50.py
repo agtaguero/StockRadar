@@ -5,7 +5,7 @@ import html
 import re
 from datetime import datetime
 
-from . import feeds, market50, statements28, timing
+from . import feeds, market50, quote_fields, statements28, timing
 
 URL = "https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllNewsStock/symbol/{}.phtml"
 LIMIT = 40
@@ -59,7 +59,7 @@ def parse(code, page, t):
     c = statements28.code_of(code)
     names = TITLE.findall(page)
     marker = '<div class="datelist"><ul>'
-    if len(names) != 1 or names[0][1] != c or SYMBOL.findall(page) != [feeds._symbol(c)]:
+    if len(names) != 1 or names[0][1] != c or SYMBOL.findall(page) != [quote_fields.symbol(c)]:
         raise ValueError("资讯的证券标识不符")
     name = _text(html.unescape(names[0][0]), 32)
     if not name or page.count(marker) != 1:
@@ -89,7 +89,7 @@ def parse(code, page, t):
 
 def fetch(code):
     c = statements28.code_of(code)
-    page = feeds._get(URL.format(feeds._symbol(c)))
+    page = feeds.get_text(URL.format(quote_fields.symbol(c)))
     return parse(c, page, timing.now())
 
 

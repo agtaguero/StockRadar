@@ -5,7 +5,18 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import adjust17, center17, demo, feeds, metric18, minute18, sources17, timing, trading
+from . import (
+    adjust17,
+    center17,
+    demo,
+    feeds,
+    metric18,
+    minute18,
+    quote_fields,
+    sources17,
+    timing,
+    trading,
+)
 from .bar_inputs import valid_bar
 from .quote_fields import tick_bar
 from .symbols import STOCK
@@ -72,11 +83,11 @@ def record_minutes(core, packets):
 
 
 def fetch_minutes(code):
-    symbol = feeds._symbol(ticker(code))
-    url = f"{feeds._SINA_KLINE}?symbol={symbol}&scale=1&ma=no&datalen=1970"
+    symbol = quote_fields.symbol(ticker(code))
+    url = f"{feeds.SINA_KLINE}?symbol={symbol}&scale=1&ma=no&datalen=1970"
 
     def collect():
-        data = json.loads(feeds._get(url))
+        data = json.loads(feeds.get_text(url))
         if not isinstance(data, list) or len(data) > 3000:
             raise ValueError("分钟源格式异常")
         grouped = defaultdict(list)

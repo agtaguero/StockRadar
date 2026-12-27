@@ -94,6 +94,6 @@ await actOn('cancel');
 check(!errors.length,errors.join(','));
 """
 
-with patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")) as net:
+with patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")) as net:
     run("entries50", SCRIPT, prepare=prepare, configure=lambda win: win.updater.timer.stop())
     net.assert_not_called()

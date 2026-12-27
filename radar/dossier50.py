@@ -72,7 +72,7 @@ def company(code):
         source="WEB",
         client="WEB",
     )
-    raw = json.loads(feeds._get(statements28.URL + urlencode(params)))
+    raw = json.loads(feeds.get_text(statements28.URL + urlencode(params)))
     data = (raw.get("result") or {}).get("data", [])
     if (
         not raw.get("success")
@@ -109,7 +109,7 @@ def announcements(code):
     c = statements28.code_of(code)
     params = dict(sr=-1, page_size=10, page_index=1, ann_type="A", stock_list=c)
     data = json.loads(
-        feeds._get("https://np-anotice-stock.eastmoney.com/api/security/ann?" + urlencode(params))
+        feeds.get_text("https://np-anotice-stock.eastmoney.com/api/security/ann?" + urlencode(params))
     )
     rows = data["data"]["list"]
     if not isinstance(rows, list) or len(rows) > 10:

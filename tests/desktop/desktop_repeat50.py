@@ -35,7 +35,7 @@ def prepare(path):
 with ExitStack() as stack:
     for module in (main, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", return_value=NOW))
-    network = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("network")))
+    network = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("network")))
     answer = stack.enter_context(
         patch.object(transport29, "chat", side_effect=AssertionError("cloud call"))
     )

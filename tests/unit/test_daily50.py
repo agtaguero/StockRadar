@@ -20,6 +20,7 @@ from radar import (
     listings50,
     market50,
     observations50,
+    quote_decoders,
     recap50,
     recommend50,
     research50,
@@ -194,11 +195,11 @@ class Screens(unittest.TestCase):
         tx[19:21] = ["10.02", "3"]
         sn[10:14] = ["200", "10", "500", "9.89"]
         sn[20:22] = ["300", "10.02"]
-        self.assertEqual(feeds._book(tx, False), feeds._book(sn, True))
-        self.assertEqual(feeds._book(tx, False)["bids"][0]["qty"], 200)
+        self.assertEqual(quote_decoders.order_book(tx, False), quote_decoders.order_book(sn, True))
+        self.assertEqual(quote_decoders.order_book(tx, False)["bids"][0]["qty"], 200)
         tx[19] = "9.7"
-        self.assertIsNone(feeds._book(tx, False))
-        self.assertIsNone(feeds._book(["1"], False))
+        self.assertIsNone(quote_decoders.order_book(tx, False))
+        self.assertIsNone(quote_decoders.order_book(["1"], False))
         q = quote()
         tx[39] = "nan"
         tx[46] = "not a number"
@@ -206,7 +207,7 @@ class Screens(unittest.TestCase):
         tx[47] = "200"
         q.pop("peHint")
         q.pop("pbHint")
-        feeds._stock_fields(q, tx)
+        quote_decoders.stock_fields(q, tx)
         self.assertEqual(q["capYi"], 11)
         self.assertFalse({"pbHint", "peHint", "limitUp"}.intersection(q))
         self.assertEqual(q["price"], 10.3)
@@ -230,7 +231,7 @@ class Screens(unittest.TestCase):
         )
         with (
             patch.object(timing, "now", return_value=D),
-            patch.object(feeds, "_get", return_value=dump(data)),
+            patch.object(feeds, "get_text", return_value=dump(data)),
         ):
             news = dossier50.announcements(S)
         self.assertEqual(len(news["rows"]), 1)
@@ -243,7 +244,7 @@ class Screens(unittest.TestCase):
             LISTING_DATE="2005-08-01 00:00:00",
         )
         with patch.object(
-            feeds, "_get", return_value=dump(dict(success=True, result=dict(data=[company])))
+            feeds, "get_text", return_value=dump(dict(success=True, result=dict(data=[company])))
         ):
             self.assertEqual(dossier50.company(S)["business"], "测试")
             with self.assertRaises(ValueError):
@@ -251,7 +252,7 @@ class Screens(unittest.TestCase):
 
     def test_empty_delayed_market_and_preopen_directory(self):
         row = {"code": S, "symbol": "sh" + S, "name": "示例股票", "open": 0}
-        with patch.object(feeds, "_market_page", return_value=[row]):
+        with patch.object(feeds, "market_page", return_value=[row]):
             self.assertEqual(next(feeds.iter_market(listing_only=True)), [dict(code=S, name="示例股票")])
         on = Event()
         old = dict(complete=True, day="2026-12-11", names={f"{i:06d}": "股票" for i in range(5200)})

@@ -229,7 +229,7 @@ def main():
     with (
         ExitStack() as stack,
         patch("socket.create_connection", side_effect=AssertionError("offline")) as network,
-        patch.object(feeds, "_get", side_effect=AssertionError("no quotes")) as quotes,
+        patch.object(feeds, "get_text", side_effect=AssertionError("no quotes")) as quotes,
         patch.object(transport29, "chat", side_effect=AssertionError("no model")) as model,
     ):
         run(

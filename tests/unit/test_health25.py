@@ -129,7 +129,7 @@ class Health(Offline):
         row = health25.snapshot()["rows"][0]
         self.assertEqual((row["samples"], row["recent_rate"], row["success_rate"]), (24, 100, 50))
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_automatic_scoring_never_overrides_timestamps(self, get):
         with patch.object(feeds.time, "monotonic", return_value=1000) as ticks:
             for _ in range(4):
@@ -143,14 +143,14 @@ class Health(Offline):
             ticks.return_value += 90
             self.assertEqual(health25.snapshot()["order"][0], "腾讯证券")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_partial_fallback_intraday_codes_only(self, get):
         get.side_effect = [tencent() + tencent("sz000001", volume="0"), sina("sz000001")]
         rows = feeds.fetch_quotes(["600519", "000001", "600519"])
         self.assertEqual([q["source"] for q in rows], ["腾讯证券", "新浪财经"])
         self.assertEqual(get.call_args.args[0], "https://hq.sinajs.cn/list=sz000001")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_previous_close_cannot_hide_today_auction_and_future_never_accepted(self, get):
         self.clock.return_value = datetime(2026, 12, 11, 9, 26)
         get.side_effect = [tencent(stamp="2026-12-10 15:30:00"), sina(stamp="2026-12-11 09:25:00")]
@@ -161,7 +161,7 @@ class Health(Offline):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_quotes(["600519"])
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_dual_check_keeps_prices_but_report_holds_totals_only(self, get):
         sources17.set_enabled(True)
         get.side_effect = [tencent(), sina(price="9.8")]
@@ -178,7 +178,7 @@ class Health(Offline):
         self.assertNotIn("600519", json.dumps(health25.snapshot()))
         self.assertEqual(health25.snapshot()["order"], list(sources17.NAMES))
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_validation_before_first_page(self, get):
         with self.assertRaises(ValueError):
             health25.crosscheck(["600519", "000001&account=private"])
@@ -196,7 +196,7 @@ class Health(Offline):
 
 
 class Range(Offline):
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_multiple_raw_windows_inclusive_ascending(self, get):
         get.side_effect = [days("2025-12-31", "2024-03-11"), days("2023-05-04", "2023-01-03")]
         rows = feeds.fetch_history_range("600519", date(2023, 1, 3), "2025-12-31")
@@ -213,7 +213,7 @@ class Range(Offline):
         )
         self.sleep.assert_called_once_with(0.5)
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_failed_page_does_not_splice_providers(self, get):
         get.side_effect = [
             days("2025-12-31"),
@@ -227,7 +227,7 @@ class Range(Offline):
         )
         self.assertIn("scale=240", get.call_args.args[0])
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_range_rejects_bad_pages_and_future_dates(self, get):
         for first in (
             days("2026-12-10", key="qfqday"),
@@ -242,14 +242,14 @@ class Range(Offline):
                 feeds.fetch_history_range("600519", "2026-12-10", "2026-12-10")
         self.assertFalse(sources17.enabled())
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_inadequate_sina_depth_is_a_failure(self, get):
         with patch.object(feeds, "_SINA_RANGE_LIMIT", 2):
             get.side_effect = ["{}", backup("2026-12-10", "2026-12-11")]
             with self.assertRaises(feeds.FeedError):
                 feeds.fetch_history_range("600519", "2026-01-05", "2026-12-11")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_eastmoney_opt_in_market_check_and_raw_prices(self, get):
         sources17.set_enabled(True)
         east = dict(market=1, code="600519", klines=["2026-12-10,9,10,11,8,20"])
@@ -261,7 +261,7 @@ class Range(Offline):
         with self.assertRaises(feeds.FeedError):
             feeds.fetch_history_range("600519", "2026-12-10", "2026-12-10")
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_no_request_malformed_dates_or_pre_cancel(self, get):
         for start, end in (
             (False, "2026-01-02"),
@@ -279,7 +279,7 @@ class Range(Offline):
         self.assertFalse(feeds.fetch_history_range("600519", "2026-12-05", "2026-12-06"))
         get.assert_not_called()
 
-    @patch.object(feeds, "_get")
+    @patch.object(feeds, "get_text")
     def test_cancel_between_pages_prevents_next_download(self, get):
         token = Mock()
         token.is_set.return_value = False

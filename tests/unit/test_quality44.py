@@ -133,7 +133,7 @@ class Quality(Local):
                 quotes = {"sh" + C: tick(t)}
                 if sec == 76:
                     quotes["sz" + B] = tick(t, B)
-                with patch.object(w.feeds, "_page", return_value=quotes):
+                with patch.object(w.feeds, "quote_page", return_value=quotes):
                     w.tick(self.home, self.db, book, cfg, lambda: t)
             self.assertEqual(send.call_count, 3)
         data = self.report()

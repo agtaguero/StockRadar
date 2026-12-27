@@ -6,7 +6,7 @@ from datetime import date, datetime
 from functools import lru_cache
 from random import Random
 
-from . import demo, feeds, sources17, timing, trading
+from . import demo, feeds, quote_decoders, sources17, timing, trading
 
 JOB = "assetQuote25"
 JOBS = {JOB}
@@ -162,11 +162,11 @@ def _catalog(tab, token, post):
             return {}
         post("progress", f"正在读取新浪名录 · 第 {page} 页 · 已识别 {len(found)} 只")
         url = (
-            f"{feeds._SINA_LIST}Market_Center.getHQNodeData?page={page}&num=80"
+            f"{feeds.SINA_LIST}Market_Center.getHQNodeData?page={page}&num=80"
             f"&sort=symbol&asc=1&node={NODES[tab]}&symbol=&_s_r_a=page"
         )
         try:
-            rows = feeds._market_page(url, page)
+            rows = feeds.market_page(url, page)
         except feeds.FeedError as exc:
             raise feeds.FeedError(f"名录第 {page} 页读取失败，请稍后重试") from exc
         if not isinstance(rows, list) or len(rows) > 80:
@@ -195,12 +195,12 @@ def _catalog(tab, token, post):
 def _history(full, provider):
     def load():
         if provider == 0:
-            url = f"{feeds._TENCENT}fqkline/get?param={full},day,,,{LIMIT},"
-            raw = json.loads(feeds._get(url))["data"][full]["day"]
+            url = f"{feeds.TENCENT}fqkline/get?param={full},day,,,{LIMIT},"
+            raw = json.loads(feeds.get_text(url))["data"][full]["day"]
         else:
-            url = f"{feeds._SINA_KLINE}?symbol={full}&scale=240&ma=no&datalen={LIMIT}"
-            raw = json.loads(feeds._get(url))
-        return feeds._daily(raw, provider)[-LIMIT:]
+            url = f"{feeds.SINA_KLINE}?symbol={full}&scale=240&ma=no&datalen={LIMIT}"
+            raw = json.loads(feeds.get_text(url))
+        return feeds.daily_bars(raw, provider)[-LIMIT:]
 
     return sources17.observe(provider, "日线", load)
 
@@ -214,7 +214,7 @@ def _fetch(codes, focus, token, post):
         name = sources17.NAMES[provider]
         post("progress", f"{name} · 正在核对 {len(missing)} 只报价")
         try:
-            batch = feeds._page(missing, provider)
+            batch = feeds.quote_page(missing, provider)
             clock = timing.now()
             for full in missing:
                 q = batch.get(full)
@@ -242,7 +242,7 @@ def _fetch(codes, focus, token, post):
                 ]
                 if rows:
                     break
-            except (feeds.FeedError, *feeds._BAD_DATA):
+            except (feeds.FeedError, *quote_decoders.PARSE_ERRORS):
                 continue
     return dict(quotes=quotes, focus=focus, bars=rows, count=len(codes))
 

@@ -59,7 +59,7 @@ with ExitStack() as stack:
     for m in (main, core, feeds, timing):
         stack.enter_context(patch.object(m, "now", side_effect=lambda: now))
     for module, field, replacement in [
-        (feeds, "_get", AssertionError("unexpected network")),
+        (feeds, "get_text", AssertionError("unexpected network")),
         (feeds, "fetch_quotes", lambda codes, **kw: [quote(now, code) for code in codes]),
         (transport29, "chat", chat),
         (market50, "discover", lambda *args: directory(now)),

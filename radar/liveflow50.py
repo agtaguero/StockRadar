@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from . import feeds, flow50, market50, mood, session47, timing, viewport50
+from . import feeds, flow50, market50, mood, quote_decoders, session47, timing, viewport50
 
 MAX_BATCH = 100
 FRESH = 90
@@ -104,7 +104,7 @@ def parse(raw, codes, t):
             ):
                 continue
             data[c] = Reading(c, row["f14"], tick, cents, amount, row["f62"], row["f72"], row["f66"])
-        except (OSError, *feeds._BAD_DATA):
+        except (OSError, *quote_decoders.PARSE_ERRORS):
             continue
     return data
 
@@ -132,7 +132,7 @@ def fetch(codes, token):
         return {}, False
     try:
         raw = flow50._batch(wanted)
-    except (feeds.FeedError, *feeds._BAD_DATA) as exc:
+    except (feeds.FeedError, *quote_decoders.PARSE_ERRORS) as exc:
         market50.check(token)
         return _Unavailable(exc), any(s in str(exc) for s in ("401", "403", "429", "503", "限流"))
     market50.check(token)

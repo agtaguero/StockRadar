@@ -5,7 +5,18 @@ from collections import defaultdict
 from datetime import date, datetime
 from math import fsum
 
-from . import demo, feeds, metric18, mood, sectors, sources17, timing, trading
+from . import (
+    demo,
+    feeds,
+    metric18,
+    mood,
+    quote_decoders,
+    quote_fields,
+    sectors,
+    sources17,
+    timing,
+    trading,
+)
 
 _SINA = "新浪财经"
 _EAST = "东方财富"
@@ -15,10 +26,10 @@ PERIODS = metric18.PERIODS
 
 def _raw(code, provider):
     """只读取提供日期、开高低收及分钟成交量的接口。"""
-    symbol = feeds._symbol(code)
+    symbol = quote_fields.symbol(code)
     if provider == _SINA:
-        url = f"{feeds._SINA_KLINE}?symbol={symbol}&scale=1&ma=no&datalen=240"
-        rows = json.loads(feeds._get(url))
+        url = f"{feeds.SINA_KLINE}?symbol={symbol}&scale=1&ma=no&datalen=240"
+        rows = json.loads(feeds.get_text(url))
         if not isinstance(rows, list):
             raise ValueError("分钟格式异常")
         return rows, None, ""
@@ -27,7 +38,7 @@ def _raw(code, provider):
         f"{_TRENDS}?secid={market}.{code}&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13"
         "&fields2=f51,f52,f53,f54,f55,f56,f57,f58&iscr=0&ndays=1"
     )
-    data = json.loads(feeds._get(url))["data"]
+    data = json.loads(feeds.get_text(url))["data"]
     if data["code"] != code or data["market"] != market:
         raise ValueError("分钟代码或市场不匹配")
     rows = []
@@ -40,7 +51,7 @@ def _raw(code, provider):
                 high=high,
                 low=low,
                 close=close,
-                volume=feeds._number(lots) * 100,
+                volume=quote_fields.number(lots) * 100,
                 amount=amount,
             )
         )
@@ -64,15 +75,15 @@ def _normalize(raw, clock):
             or metric18.slot(row["day"]) is None
         ):
             continue
-        op, high, low, close = feeds._ohlc(row["open"], row["high"], row["low"], row["close"])
+        op, high, low, close = quote_fields.ohlc(row["open"], row["high"], row["low"], row["close"])
         if high > 1e9 or not all(mood._fen(price) for price in (op, high, low, close)):
             raise ValueError("分钟价格不符合股票报价单位")
-        volume = feeds._number(row["volume"])
+        volume = quote_fields.number(row["volume"])
         if not volume.is_integer() or stamp in points:
             raise ValueError("成交量或重复时间异常")
         amount = None
         if row.get("amount") not in (None, "", "-"):
-            amount = feeds._number(row["amount"])
+            amount = quote_fields.number(row["amount"])
             if bool(volume) != bool(amount) or 0 < amount < 0.01:
                 amount = None
         points[stamp] = dict(
@@ -172,7 +183,7 @@ def _live(code, clock):
                 older = candidate
         except feeds.FeedError as exc:
             errors.append(f"{provider} {exc}")
-        except feeds._BAD_DATA:
+        except quote_decoders.PARSE_ERRORS:
             errors.append(f"{provider} 分钟数据缺失或格式异常")
     if older:
         return older

@@ -6,7 +6,7 @@ from radar import feeds, transport29
 from tests.support.desktop_kit import offline_libraries, run
 
 with (
-    patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")) as quotes,
+    patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")) as quotes,
     patch.object(transport29, "chat", side_effect=AssertionError("unexpected cloud call")) as chat,
 ):
     run(

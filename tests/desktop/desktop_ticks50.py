@@ -83,7 +83,7 @@ def event(page, level, message, *args):
 with ExitStack() as stack:
     for module in (main, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline test")))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline test")))
     stack.enter_context(patch.object(feeds, "fetch_quotes", side_effect=prices))
     stack.enter_context(patch.object(minute18, "fetch", side_effect=minutes))
     money = stack.enter_context(

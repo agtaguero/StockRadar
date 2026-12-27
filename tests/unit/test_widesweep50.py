@@ -92,8 +92,8 @@ class Wide(unittest.TestCase):
             raise feeds.FeedError("cancelled")
 
         with (
-            patch.object(feeds, "_page", side_effect=fail) as fetch,
-            patch.object(feeds, "_providers", return_value=[0, 1, 2]),
+            patch.object(feeds, "quote_page", side_effect=fail) as fetch,
+            patch.object(feeds, "providers", return_value=[0, 1, 2]),
             self.assertRaises(InterruptedError),
         ):
             market50._quotes(self.codes[:200], self.stop)
@@ -105,8 +105,8 @@ class Wide(unittest.TestCase):
             raise feeds.FeedError("temporary") from URLError(ConnectionResetError())
 
         with (
-            patch.object(feeds, "_get", side_effect=lost) as get,
-            patch.object(feeds, "_providers", return_value=[0, 1]),
+            patch.object(feeds, "get_text", side_effect=lost) as get,
+            patch.object(feeds, "providers", return_value=[0, 1]),
             patch.object(sources17, "_record"),
             patch.object(sources17, "_paused", {}),
             self.assertRaises(InterruptedError),
@@ -123,8 +123,8 @@ class Wide(unittest.TestCase):
             raise feeds.FeedError("no quote")
 
         with (
-            patch.object(feeds, "_page", side_effect=send),
-            patch.object(feeds, "_providers", return_value=[0, 1, 2]),
+            patch.object(feeds, "quote_page", side_effect=send),
+            patch.object(feeds, "providers", return_value=[0, 1, 2]),
         ):
             big = market50._quotes(self.codes[:200], self.stop)
             self.assertTrue(big.short)

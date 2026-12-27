@@ -60,7 +60,7 @@ def setup(win):
 with ExitStack() as stack:
     for module in (main, core, feeds, timing):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: clock))
-    stack.enter_context(patch.object(feeds, "_get", side_effect=load))
+    stack.enter_context(patch.object(feeds, "get_text", side_effect=load))
     stack.enter_context(patch.object(feeds, "fetch_history", side_effect=daily))
     stack.enter_context(patch.object(feeds, "fetch_intraday", return_value=[]))
     stack.enter_context(patch.object(feeds, "urlopen", side_effect=AssertionError("unexpected HTTP")))

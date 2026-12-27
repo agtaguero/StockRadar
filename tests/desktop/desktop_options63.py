@@ -25,7 +25,7 @@ def prepare(folder):
 
 with (
     patch.object(sentinel34, "start", return_value=None),
-    patch.object(feeds, "_get", side_effect=AssertionError("unexpected network request")) as fetch,
+    patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network request")) as fetch,
 ):
     run(
         "options63",

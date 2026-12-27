@@ -13,6 +13,7 @@ from . import (
     flowfeeds28,
     funds28,
     quality30,
+    quote_decoders,
     schedule31,
     statements28,
     timing,
@@ -212,7 +213,7 @@ def _fetch(code, kind, target, token):
     for item in raw:
         try:
             row = statements28._public(kind, item, observed)
-        except feeds._BAD_DATA:
+        except quote_decoders.PARSE_ERRORS:
             continue
         if row["code"] != code or (kind == "value" and row["period"] > target):
             continue
@@ -589,7 +590,7 @@ class Desk:
         else:
             try:
                 record = _save(self.b.core, code, kind, rows, self.target)
-            except (sqlite3.Error, *feeds._BAD_DATA):
+            except (sqlite3.Error, *quote_decoders.PARSE_ERRORS):
                 record = "failed", "", _SOURCES[kind], "校验或写入失败，请检查本地缓存"
         with db:
             db.execute(

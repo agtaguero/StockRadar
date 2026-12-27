@@ -112,7 +112,7 @@ class Paging(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fetch([dict(count=1, pages=1, data=[valuation("600000")])], [P])
         payload = json.dumps(dict(success=True, result=dict(count=2, pages=1, data=rows)))
-        with patch.object(feeds, "_get", return_value=payload) as call:
+        with patch.object(feeds, "get_text", return_value=payload) as call:
             self.assertEqual(set(value50.fetch(DATE, [S, P], self.token, lambda *a: None)), {P})
         self.assertIn("RPT_VALUEANALYSIS_DET", call.call_args.args[0])
         self.assertIn("600519", call.call_args.args[0])
@@ -130,14 +130,14 @@ class Paging(unittest.TestCase):
             )
 
         with patch.object(
-            feeds, "_get", side_effect=[response(codes, 1), response(codes[:20]), response(codes[20:])]
+            feeds, "get_text", side_effect=[response(codes, 1), response(codes[:20]), response(codes[20:])]
         ) as call:
             rows = research50.enrich(codes, D, self.token, group=40)
             self.assertEqual(set(codes), set(rows))
             self.assertEqual(call.call_count, 3)
             for c in call.call_args_list:
                 self.assertIn("pageSize=40", c.args[0])
-        with patch.object(feeds, "_get", side_effect=feeds.FeedError("HTTP 429")) as call:
+        with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as call:
             self.assertEqual(research50.enrich(codes, D, self.token), {})
             self.assertEqual(call.call_count, 1)
         with self.assertRaises(ValueError):
@@ -187,7 +187,7 @@ class Local(unittest.TestCase):
             self.finish(work50.CLOSE)
             r = daily50.page(self.db)["report"]["coverage"]
             self.assertEqual((r["valuations"], r["reports"]), (2, 2))
-        with patch.object(feeds, "_get", side_effect=AssertionError("unexpected request")):
+        with patch.object(feeds, "get_text", side_effect=AssertionError("unexpected request")):
             self.run_scope("reports")
             self.run_scope("values")
             self.assertFalse(self.b.jobs)
@@ -206,7 +206,7 @@ class Local(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.d.request("deepen50", args)
         self.d.directory = dict(complete=True, names={P: "一", S: "二"}, day=DATE)
-        with patch.object(feeds, "_get", side_effect=feeds.FeedError("HTTP 429")) as call:
+        with patch.object(feeds, "get_text", side_effect=feeds.FeedError("HTTP 429")) as call:
             self.run_scope("all")
             self.assertEqual(call.call_count, 1)
         self.assertIn("限流", self.d.issues[work50.DEEP])
@@ -297,7 +297,7 @@ class Local(unittest.TestCase):
             ) as reports,
             patch.object(daily50.annual50, "compare", return_value=[]),
             patch.object(daily50.flow50, "closing", return_value={}),
-            patch.object(feeds, "_get", side_effect=AssertionError("unexpected network")),
+            patch.object(feeds, "get_text", side_effect=AssertionError("unexpected network")),
         ):
             local = create(False)[0]
             self.assertEqual(local["coverage"]["valuationPairs"], 0)

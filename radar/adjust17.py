@@ -8,7 +8,7 @@ import re
 from bisect import bisect_right
 from datetime import date
 
-from . import feeds, trading
+from . import feeds, quote_fields, trading
 from .timing import now
 
 OPERATIONS = {"adjust17", "importActions17", "deleteAction17"}
@@ -30,7 +30,7 @@ def setup(db):
 def _symbol(code):
     if not isinstance(code, str) or not re.fullmatch("[0-9]{6}", code):
         raise ValueError("仅支持六位 A 股代码")
-    return feeds._symbol(code)
+    return quote_fields.symbol(code)
 
 
 def _date(day):
@@ -121,7 +121,7 @@ def fetch(code):
     data, errors = {}, []
     for kind, (url, parse) in pages.items():
         try:
-            data[kind] = parse(feeds._get(url), code)
+            data[kind] = parse(feeds.get_text(url), code)
         except (feeds.FeedError, ValueError, TypeError, IndexError, KeyError, OverflowError) as exc:
             errors.append(_LABEL[kind] + "未更新（" + str(exc)[:80] + "）")
     if not data:

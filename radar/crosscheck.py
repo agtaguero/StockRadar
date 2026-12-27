@@ -96,7 +96,7 @@ def diagnose() -> str:
     for i, name in enumerate(sources17.NAMES):
         start = time.monotonic()
         try:
-            page = feeds._page([symbol], i)
+            page = feeds.quote_page([symbol], i)
             q = page.get(symbol)
         except feeds.FeedError as exc:
             lines.append(f"{name} · 检查失败 · {exc}")

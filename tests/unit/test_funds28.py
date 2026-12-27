@@ -180,7 +180,7 @@ class Sources(unittest.TestCase):
         )
         with (
             patch.object(source, "_read", side_effect=feeds.FeedError("HTTP 503")),
-            patch.object(feeds, "_page", return_value={"sh600519": q}),
+            patch.object(feeds, "quote_page", return_value={"sh600519": q}),
         ):
             rows, note = source.fetch("amount", "600519", "2025-12-12", Event(), Mock())
             self.assertEqual(rows[0]["amount"], 34500)

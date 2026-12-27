@@ -48,7 +48,7 @@ with ExitStack() as stack:
     for module in (main, core, timing, feeds):
         stack.enter_context(patch.object(module, "now", side_effect=lambda: CLOCK))
     stack.enter_context(patch.object(main.LocalPage, "javaScriptConsoleMessage", advance))
-    net = stack.enter_context(patch.object(feeds, "_get", side_effect=AssertionError("offline")))
+    net = stack.enter_context(patch.object(feeds, "get_text", side_effect=AssertionError("offline")))
     chat = stack.enter_context(patch.object(transport29, "chat", side_effect=AssertionError("cloud")))
     run(
         "planning50",
