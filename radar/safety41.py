@@ -30,7 +30,7 @@ from . import (
     waits66,
 )
 
-VERSION = "6.6.2"
+VERSION = "7.0.0"
 OPTIONS = ".safe41.json"
 TIMEOUTS = (0, 5, 10, 15, 30, 60)
 PLATFORM = "amd64"

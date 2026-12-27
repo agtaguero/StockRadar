@@ -2,7 +2,7 @@
 
 [最新安装包](https://github.com/agtaguero/StockRadar/releases/latest) · [完整版本索引](docs/ROADMAP.md) · [功能速查](docs/FEATURES.md) · [旧版升级](docs/UPGRADING.md)
 
-## 7.0.0 · 开发中
+## 开发中 · 7.0.0
 
 [工程整理和资料库升级](docs/plan-7.0.md) · [分阶段验收](docs/checks-7.0.md)
 
