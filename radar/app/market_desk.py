@@ -288,7 +288,7 @@ class Desk:
     def snapshot(self):
         return self.b.snapshot() if hasattr(self.b, "snapshot") else self.b.core.state()
 
-    def refresh_market(self, *, review=False, names_only=False):
+    def refresh_market(self, *, review=False, names_only=False, retry_profiles=False):
         if self.simulated:
             raise ValueError("示例库仅显示合成数据")
         if set(self.b.jobs) & BULK:
@@ -308,7 +308,7 @@ class Desk:
             WIDE,
             "正在获取沪深清单",
             lambda token, post: workspace_jobs.load(
-                previous, local, prior, token, post, names_only=names_only
+                previous, local, prior, token, post, names_only=names_only, retry_profiles=retry_profiles
             ),
         )
 

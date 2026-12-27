@@ -19,6 +19,8 @@ BENCHMARKS = (INDEX, "sh000001", "sz399001", "sz399006")
 MIN_LIST = 5000
 MAX_LIST = 12000
 RECHECK = 960
+BACKUP_LIST = "新浪全 A 清单"
+MISSING_INDUSTRIES = "备用清单不含行业分类，稍后可点「更新全市场」重新核对。"
 LIVE_FIELDS = (
     "code",
     "name",
@@ -135,12 +137,61 @@ def current(q, t):
         return False
 
 
-def for_quotes(previous, local, token, progress):
+def _reusable(directory, today, cutoff):
+    return (
+        directory.get("day") in (today, cutoff)
+        and directory.get("complete") is True
+        and isinstance(directory.get("names"), dict)
+        and len(directory["names"]) >= MIN_LIST
+    )
+
+
+def _restore_profiles(previous, t, token, progress):
+    """Recheck a cached backup roster on an explicit refresh. Never join unrelated lists."""
+    check(token)
+    today = str(t.date())
+    for_close = timing.phase(t) == timing.PREVIOUS
+    day = asof(t) if for_close else today
+    progress("重新核对交易所名录与行业分类")
+    try:
+        official = listings.public(today, token, for_close=for_close)
+    except listings.Unavailable:
+        official = None
+    check(token)
+    if phase_key(t) != phase_key(timing.now()):
+        raise ValueError("清单核对跨越开盘或换日，请重新获取")
+    if (
+        official
+        and official.get("day") == day
+        and official.get("complete") is True
+        and official.get("source") == listings.SOURCE
+        and isinstance(official.get("profiles"), dict)
+        and isinstance(official.get("names"), dict)
+        and official["names"].keys() == official["profiles"].keys() == previous["names"].keys()
+    ):
+        progress(f"已核实名录及行业 · {len(official['names']):,} 只")
+        return official
+    progress("行业名录暂未通过核对，继续获取报价")
+    return dict(previous, warning=MISSING_INDUSTRIES)
+
+
+def for_quotes(previous, local, token, progress, *, retry_profiles=False):
     """Only price browsing at rest may reuse the preceding trading day's listing."""
     t = timing.now()
-    if timing.phase(t) != timing.PREVIOUS:
+    close = timing.phase(t) == timing.PREVIOUS
+    today = str(t.date())
+    if (
+        retry_profiles
+        and previous.get("source") == BACKUP_LIST
+        and _reusable(previous, today, asof(t) if close else today)
+    ):
+        directory = _restore_profiles(previous, t, token, progress)
+    elif close:
+        directory = discover(previous, local, token, progress, for_close=True)
+    else:
         return discover(previous, local, token, progress)
-    directory = discover(previous, local, token, progress, for_close=True)
+    if not close:
+        return directory
     if phase_key(t) != phase_key(timing.now()):
         raise ValueError("清单核对跨越开盘或换日，请重新获取")
     # A directory acquired for the new trading day may include IPOs without a prior close.
@@ -170,12 +221,7 @@ def discover(previous, local, token, progress, *, force=False, for_close=False):
     if for_close and timing.phase(now) != timing.PREVIOUS:
         raise ValueError("已进入新的行情时段，请重新获取")
     previous_day = asof(now) if for_close else today
-    if (
-        not force
-        and previous.get("day") in (today, previous_day)
-        and previous.get("complete")
-        and len(previous.get("names", {})) >= MIN_LIST
-    ):
+    if not force and _reusable(previous, today, previous_day):
         if for_close and previous.get("day") != today:
             return dict(previous, warning="沿用上次收盘清单，盘中会重新核对当天清单")
         return previous
@@ -211,7 +257,9 @@ def discover(previous, local, token, progress, *, force=False, for_close=False):
     if str(timing.now().date()) != today:
         raise ValueError("跨日取得的名录无法核实，请重新更新全市场")
     if not failure:
-        return dict(names=names, day=today, complete=True, source="新浪全 A 清单", warning="")
+        return dict(
+            names=names, day=today, complete=True, source=BACKUP_LIST, warning=MISSING_INDUSTRIES
+        )
     if previous.get("complete") and len(previous.get("names", {})) >= MIN_LIST:
         return dict(previous, warning=f"{failure}，沿用 {previous['day']} 的清单")
     # A subset can still serve a price browser and a labelled local close report.

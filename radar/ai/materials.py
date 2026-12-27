@@ -121,13 +121,15 @@ class Materials:
                 frame = snapshots.stored(db, "snapshot")
             if self.fresh:
                 self.progress("核对公开名录与市场行情")
-                listing = snapshots.for_quotes(directory, {}, cancel, progress)
+                listing = snapshots.for_quotes(directory, {}, cancel, progress, retry_profiles=True)
                 snapshots.check(cancel)
                 updated = snapshots.fetch(listing, cancel, progress)
                 if not updated.get("quotes"):
                     raise ValueError("没有取得可核对的最新行情，未请求模型")
                 directory, frame = listing, updated
                 self.anchor = timing.now()
+        if directory.get("source") == snapshots.BACKUP_LIST:
+            self.notes.append(snapshots.MISSING_INDUSTRIES)
         self.day = snapshots.asof(self.anchor)
         self.as_of = snapshots.stamp(self.anchor)
         names = directory.get("names", {})

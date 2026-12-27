@@ -152,6 +152,79 @@ class Catalog(unittest.TestCase):
     def read(self, directory):
         return snapshots.for_quotes(directory, {}, self.token, Mock())
 
+    def refresh(self, directory):
+        return snapshots.for_quotes(directory, {}, self.token, Mock(), retry_profiles=True)
+
+    def official(self, clock):
+        names = sample.directory(clock)["names"]
+        profiles = {c: dict(industry="C 制造业", listed="2018-07-10") for c in names}
+        return dict(
+            names=names, profiles=profiles, source=listings.SOURCE, complete=True, day=str(clock.date())
+        )
+
+    def test_recover_only_the_same_verified_market_on_a_later_request(self):
+        self.t = sample.at("2026-12-12", "13:02:00")
+        self.paging.return_value = [[dict(code=c, name="示例甲") for c in sample.SYMBOLS]]
+        previous = self.refresh({})
+        self.assertEqual(previous["source"], snapshots.BACKUP_LIST)
+        self.assertIn("行业", previous["warning"])
+        self.assertEqual(self.get.call_count, 1)  # no automatic retry after rejection
+        self.get.reset_mock()
+        self.get.side_effect = None
+        self.get.return_value = self.official(PRIOR)
+        self.assertIs(self.read(previous), previous)
+        self.get.assert_not_called()
+        result = self.refresh(previous)
+        self.get.assert_called_once_with("2026-12-12", self.token, for_close=True)
+        self.assertEqual(result["closeOnly"], str(PRIOR.date()))
+        self.assertEqual(result["source"], listings.SOURCE)
+        self.assertEqual(result["names"].keys(), previous["names"].keys())
+        self.assertEqual(result["profiles"][sample.FIRST]["industry"], "C 制造业")
+        self.assertNotIn("profiles", previous)
+        self.assertEqual(self.paging.call_count, 1)
+
+    def test_mismatched_profiles_never_replace_the_market_or_start_a_second_pagination(self):
+        self.t = sample.at()
+        previous = sample.directory(self.t)
+        official = self.official(self.t)
+        other = {**official["names"], "688099": "样本乙"}
+        del other[sample.FIRST]
+        self.get.side_effect = None
+        for changed in [
+            dict(day=str(PRIOR.date())),
+            dict(names=other),
+            dict(profiles={}),
+            dict(complete=False),
+            dict(source="unverified"),
+        ]:
+            with self.subTest(keys=list(changed)):
+                self.get.return_value = dict(official, **changed)
+                result = self.refresh(previous)
+                self.assertIs(result["names"], previous["names"])
+                self.assertIn("行业", result["warning"])
+                self.assertNotIn("profiles", result)
+        self.get.side_effect = listings.Unavailable
+        self.assertIn("行业", self.refresh(previous)["warning"])
+        self.paging.assert_not_called()
+
+    def test_recovery_respects_cancellation_and_market_open(self):
+        previous = sample.directory(EARLY)
+
+        def cross_open(*args, **kwargs):
+            self.t = sample.at()
+            return self.official(PRIOR)
+
+        self.get.side_effect = cross_open
+        with self.assertRaisesRegex(ValueError, "跨越开盘"):
+            self.refresh(previous)
+        self.get.side_effect = lambda *a, **kw: self.token.set()
+        with self.assertRaises(InterruptedError):
+            self.refresh(previous)
+        with self.assertRaises(InterruptedError):
+            self.refresh(previous)
+        self.assertEqual(self.get.call_count, 2)
+        self.paging.assert_not_called()
+
     def test_cached_directory_restricted_until_open_and_not_eligible_for_scout(self):
         previous = sample.directory(PRIOR)
         directory = self.read(previous)
@@ -206,6 +279,23 @@ class Desk(unittest.TestCase):
     setUp = app.App.setUp
     launch = app.App.launch
     finish = app.App.finish
+
+    def test_manual_market_refresh_can_restore_a_cached_backup_but_background_does_not_retry(self):
+        self.now = sample.at()
+        previous = self.d.directory = sample.directory(self.now)
+        official = dict(previous, source=listings.SOURCE, profiles={c: {} for c in previous["names"]})
+        with (
+            patch.object(listings, "public", return_value=official) as read,
+            patch.object(feeds, "iter_market", side_effect=AssertionError("unexpected second listing")),
+            patch.object(snapshots, "fetch", side_effect=AssertionError("names only")),
+        ):
+            self.d.refresh_market(names_only=True)
+            self.finish(workspace_jobs.WIDE)
+            read.assert_not_called()
+            self.d.request("updateMarket50", dict(namesOnly=True))
+            self.finish(workspace_jobs.WIDE)
+            read.assert_called_once()
+        self.assertEqual(snapshots.stored(self.db, "directory"), official)
 
     def test_inspection_result_is_ephemeral_and_cancelled_result_ignored(self):
         self.now = sample.at()

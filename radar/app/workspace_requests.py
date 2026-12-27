@@ -387,12 +387,14 @@ def request(desk, op, x):
             lambda token, post: market_inputs.check_pool(previous, batch, token, post),
         )
     elif op == "updateMarket50":
-        desk.refresh_market(review=x.get("review") is True, names_only=x.get("namesOnly") is True)
+        desk.refresh_market(
+            review=x.get("review") is True, names_only=x.get("namesOnly") is True, retry_profiles=True
+        )
     elif op == "refreshClose50":
         if x.get("online") is True:
             if desk.simulated or timing.phase(timing.now()) not in (timing.CLOSED, timing.PREVIOUS):
                 raise ValueError("请在交易日收盘后或开盘前更新全市场收盘。盘中可查看已有复盘")
-            desk.refresh_market(review=True)
+            desk.refresh_market(review=True, retry_profiles=True)
         else:
             desk.start_review(False)
     elif op == "updateProfile50":

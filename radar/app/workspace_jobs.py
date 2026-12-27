@@ -47,8 +47,10 @@ def prepare(directory, frame, token):
     )
 
 
-def load(previous, local, prior, token, post, *, names_only=False):
-    directory = snapshots.for_quotes(previous, local, token, lambda msg: post("progress", msg))
+def load(previous, local, prior, token, post, *, names_only=False, retry_profiles=False):
+    directory = snapshots.for_quotes(
+        previous, local, token, lambda msg: post("progress", msg), retry_profiles=retry_profiles
+    )
     check(token)
     if directory is not previous or not prior:
         post("listing", (directory, snapshots.index(directory, prior), dump(directory)))

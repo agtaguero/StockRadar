@@ -562,6 +562,28 @@ class LocalDatabase(unittest.TestCase):
             self.assertEqual(facts["监管或诉讼相关"], 1)
             self.assertNotIn(market.PRIVATE, str(facts))
 
+    def test_fresh_rechecks_industries_without_overwriting_a_cached_fallback(self):
+        directory = market.directory(self.t)
+        snapshots.save(self.db, "directory", directory)
+        profiles = {c: dict(listed="2010-01-01", industry="C 制造业") for c in directory["names"]}
+        official = dict(directory, source=listings.SOURCE, profiles=profiles)
+        frame = dict(market.frame(self.t), source=listings.SOURCE)
+        with (
+            patch.object(listings, "public", return_value=official) as ask,
+            patch.object(snapshots, "fetch", return_value=frame) as fetch,
+        ):
+            local = self.tools()
+            self.assertIn(snapshots.MISSING_INDUSTRIES, local.data.notes)
+            ask.assert_not_called()
+            fetch.assert_not_called()
+            updated = self.tools(fresh=True)
+            ask.assert_called_once_with(market.DAY, self.cancel, for_close=False)
+            self.assertIs(fetch.call_args.args[0], official)
+        self.assertNotIn(snapshots.MISSING_INDUSTRIES, updated.data.notes)
+        self.assertEqual(updated.data.sectors[market.FIRST], "C 制造业")
+        self.assertEqual(snapshots.stored(self.db, "directory"), directory)
+        self.assertFalse(snapshots.stored(self.db, "snapshot"))
+
     def test_fresh_failure_and_cancel_never_fall_back_to_stub(self):
         with (
             patch.object(snapshots, "for_quotes", return_value={}),
