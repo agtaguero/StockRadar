@@ -553,6 +553,10 @@ def upgrade(args, release, folder, exe):
             else unpack(args.releases, "6.6.2", folder / "fixtures", args.baseline)
         )
         check_restarts(folder, source, release, ROOT, TARGET, environment, fixtures / "tests")
+        if release == "6.6.2":
+            from tests.upgrade.behavior_parity import check_behavior
+
+            check_behavior(folder, source, ROOT, environment)
     home = folder / "home"
     (home / "runtime").mkdir(mode=0o700, parents=True)
     run_core(source, home, version, True)
