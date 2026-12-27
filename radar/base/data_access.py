@@ -32,6 +32,10 @@ class _Rows:
         self._cursor.close()
         self._cursor = None
 
+    @property
+    def description(self):
+        return self._active().description
+
     def fetchone(self):
         return self._active().fetchone()
 

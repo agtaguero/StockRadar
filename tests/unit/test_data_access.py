@@ -38,6 +38,7 @@ class ScopedAccess(unittest.TestCase):
                 ):
                     self.assertFalse(hasattr(obj, attr), attr)
             self.assertFalse(hasattr(results, "execute"))
+            self.assertEqual([column[0] for column in results.description], ["item"])
             self.assertEqual(results.fetchone(), ("uncommitted",))
             for sql in (
                 "UPDATE items SET item='changed'",
@@ -53,6 +54,8 @@ class ScopedAccess(unittest.TestCase):
                 for query in (view.execute, reader.one, reader.rows):
                     with self.subTest(sql=sql), self.assertRaises(ValueError):
                         query(sql)
+        with self.assertRaises(RuntimeError):
+            _ = results.description
         self.assertTrue(self.db.in_transaction)
         self.db.rollback()
         self.assertEqual(reader.rows("SELECT item FROM items"), [])
