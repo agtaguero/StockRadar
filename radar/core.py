@@ -13,11 +13,12 @@ from .preferences import DEFAULTS, POOLS, numeric
 from .quote_cache import QuoteCache
 from .quote_fields import SECTORS as SECTORS
 from .quote_fields import tick_bar
-from .store import Store
+from .store import Store, write_watch
 from .symbols import INDICES, STOCK
 from .timing import CST as CST
 from .timing import DEMO, PREVIOUS, STALE, UNDATED, confirmed, fresh, phase, quality
 from .timing import now as now
+from .transactions import atomic
 
 
 def read_csv(path):
@@ -621,12 +622,13 @@ class Core(QuoteCache):
             if x["group"] not in (*POOLS, ""):
                 raise ValueError("无效分组")
             self.revision15 += 1
-            db.watch(code, x["group"], str(x.get("note", ""))[:300])
-            if x["group"] == "黑名单":
-                with db.connection:
-                    db.connection.execute(
-                        "UPDATE alert_rules26 SET matched=NULL,last='',note='' WHERE code=?", (code,)
-                    )
+            connection = db.connection
+            with atomic(connection):
+                write_watch(connection, code, x["group"], str(x.get("note", ""))[:300])
+                if x["group"] == "黑名单":
+                    from . import alerts26
+
+                    alerts26.reset_blocked(connection, code)
         elif op == "position":
             if manual and (
                 type(x.get("qty")) not in (float, int, str)

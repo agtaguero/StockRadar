@@ -8,7 +8,7 @@ import json
 import zlib
 from datetime import date, timedelta
 
-from . import book54, strategy54, timing, trading
+from . import alert_records, book54, strategy54, timing, trading
 
 OPERATIONS = {"runs54", "inspectRun54", "follow54", "stopFollow54"}
 LIMIT = 24 * 1024 * 1024
@@ -250,9 +250,8 @@ def complete(db, x, raw, error=""):
             for picked in raw["picks"]:
                 text = f"{x['end']} · {x['strategy']['name']} v{x['identity']['revision']} 入选 · {picked['name']} {picked['code']} · {picked['score']:.2f} 分"
                 alerts.append(dict(code=picked["code"], message=text))
-                db.execute(
-                    "INSERT INTO alerts(code,time,message) VALUES(?,?,?)",
-                    (picked["code"], timing.now().isoformat(" ", timespec="seconds"), text),
+                alert_records.append(
+                    db, picked["code"], timing.now().isoformat(" ", timespec="seconds"), text
                 )
         db.execute(
             "UPDATE follows54 SET last=?,active=?,run=?,note=?,stamps=? WHERE id=?",

@@ -3,7 +3,7 @@
 import json
 from collections import defaultdict
 
-from . import demo, factors15, mood, multi15, sources17, timing, trading
+from . import demo, factors15, lifecycle, mood, multi15, sources17, timing, trading
 from .store import _dump, _time
 from .timing import now
 
@@ -166,9 +166,6 @@ def _alert(db, q, signal, final, event, reason, stop, confirmed):
     code, stamp = q["code"], q["time"]
     name = q.get("name") or code
     message = f"{name} · {signal['strategy']} {reason}，现价 {q['price']:.2f} 元"
-    key = db.execute(
-        "INSERT INTO alerts(code,time,message) VALUES(?,?,?)", (code, stamp, message)
-    ).lastrowid
     # 旧提醒详情只接受数值分项，原始评分中的缺失维度在快照中单独标出。
     parts = signal["parts"]
     snapshot = dict(signal, parts={k: v for k, v in parts.items() if v is not None})
@@ -186,8 +183,7 @@ def _alert(db, q, signal, final, event, reason, stop, confirmed):
         reason=reason,
         confirmedAt=confirmed,
     )
-    db.execute("INSERT INTO lifecycle_evidence(alert_id,data) VALUES(?,?)", (key, _dump(evidence)))
-    return dict(id=key, code=code, time=stamp, message=message, read=False)
+    return lifecycle.record_alert(db, code, stamp, message, evidence)
 
 
 def _advance(db, row, q, signal, final, live):

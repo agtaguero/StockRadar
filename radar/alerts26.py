@@ -2,7 +2,7 @@
 
 import json
 
-from . import formula26, timing, watch18
+from . import alert_records, formula26, timing, watch18
 from .symbols import STOCK
 from .transactions import atomic
 
@@ -20,6 +20,11 @@ def setup(db):
         db.execute("""CREATE TABLE IF NOT EXISTS alert_events26(
           id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT NOT NULL,stamp TEXT NOT NULL,side TEXT NOT NULL,
           rule TEXT NOT NULL,detail TEXT NOT NULL)""")
+
+
+def reset_blocked(db, code):
+    """Invalidate the transition baseline in the same transaction as the watchlist change."""
+    db.execute("UPDATE alert_rules26 SET matched=NULL,last='',note='' WHERE code=?", (code,))
 
 
 def codes(core):
@@ -97,7 +102,7 @@ def observe(core, wanted, baseline=None):
                 continue
             stamp = q["time"]
             message = f"{q.get('name', c)} {c} · {rule['name']} · {SIDES[row['side']]}首次满足，收盘 {q['price']:.2f} 元"
-            db.execute("INSERT INTO alerts(code,time,message) VALUES(?,?,?)", (c, stamp, message))
+            alert_records.append(db, c, stamp, message)
             db.execute(
                 "INSERT INTO alert_events26(code,stamp,side,rule,detail) VALUES(?,?,?,?,?)",
                 (

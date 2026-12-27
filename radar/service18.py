@@ -3,7 +3,7 @@
 import time
 from datetime import datetime
 
-from . import archive25, center17, minute18, timing, watch18
+from . import alert_records, archive25, center17, minute18, timing, watch18
 from .symbols import STOCK
 
 JOB = "minutes18"
@@ -74,7 +74,7 @@ def notices(core, events):
                 continue
             db.execute("INSERT OR REPLACE INTO minute18_notices VALUES(?,?,?)", (c, kind, stamp))
             msg = f"{e['name']} · {e['label']} {e['price']:.2f} 元　{e['detail']}"
-            db.execute("INSERT INTO alerts(code,time,message) VALUES(?,?,?)", (c, stamp, msg))
+            alert_records.append(db, c, stamp, msg)
             result.append(dict(message=msg))
     return result
 

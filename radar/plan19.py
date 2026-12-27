@@ -2,7 +2,7 @@
 
 import json
 
-from . import execution16, factors15, multi15, paper16, risk19
+from . import alert_records, execution16, factors15, multi15, paper16, risk19
 from .transactions import atomic as _atomic
 
 OPERATIONS = {"plan19", "draft19", "savePlan19", "deletePlan19", "saveRisk19", "size19"}
@@ -310,8 +310,5 @@ def alerts(core):
                 out.append(message)
                 # 账户整体事件没有可跳转个股，只列入本账户的风险通知。
                 if code in core.q:
-                    db.execute(
-                        "INSERT INTO alerts(code,time,message) VALUES(?,?,?)",
-                        (code, a.clock.isoformat(" ", timespec="seconds"), message),
-                    )
+                    alert_records.append(db, code, a.clock.isoformat(" ", timespec="seconds"), message)
     return out

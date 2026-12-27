@@ -1,12 +1,11 @@
 """Compare user-selected groups. Preview references and decisions stay in native memory."""
 
-import json
 import secrets
 import time
 from collections import Counter, defaultdict
 from contextlib import closing
 
-from . import cockpit35, exchange60, maintenance, sql41, store, strategy54, timing
+from . import alerts26, cockpit35, exchange60, maintenance, sql41, store, strategy54, timing
 
 TTL = 600
 PAGE = 14
@@ -297,16 +296,11 @@ def _write(db, row, stamp):
             note = existing[0] if existing else ""
         store.write_watch(db, code, v["group"], note)
         if v["group"] == "黑名单":
-            db.execute("UPDATE alert_rules26 SET matched=NULL,last='',note='' WHERE code=?", (code,))
+            alerts26.reset_blocked(db, code)
     elif k == "positions":
         store.write_position(db, code, v["cost"], v["qty"], stamp=stamp)
     elif k == "layout":
-        local = cockpit35.preferences(db)
-        box = local.get("workspace51", {}).get("box")
-        out = {**local, **v, "workspace51": dict(v["workspace51"])}
-        if box:
-            out["workspace51"]["box"] = box
-        db.execute("INSERT OR REPLACE INTO pref35 VALUES(1,?)", (json.dumps(out, ensure_ascii=False),))
+        cockpit35.merge_layout(db, v)
     elif k == "strategies":
         strategy54.save(db, v)
     else:

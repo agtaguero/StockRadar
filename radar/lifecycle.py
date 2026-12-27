@@ -2,10 +2,20 @@
 
 import json
 
+from . import alert_records
 from . import sql41 as sqlite3
 from .store import _dump, _positive, _time, _trade_price
 
 _STATES = ("持续观察", "等待确认", "条件满足", "风险升高")
+
+
+def record_alert(db, code, stamp, message, evidence):
+    """Both subscription types record evidence in the transaction advancing their cursor."""
+    alert = alert_records.append(db, code, stamp, message)
+    db.execute(
+        "INSERT INTO lifecycle_evidence(alert_id, data) VALUES (?, ?)", (alert["id"], _dump(evidence))
+    )
+    return alert
 
 
 class Lifecycle:
@@ -151,10 +161,4 @@ class Lifecycle:
         message = (
             f"{quote.get('name') or code} · {evidence['style']}{detail}，现价 {evidence['price']:.2f} 元"
         )
-        key = self._db.execute(
-            "INSERT INTO alerts(code, time, message) VALUES (?, ?, ?)", (code, stamp, message)
-        ).lastrowid
-        self._db.execute(
-            "INSERT INTO lifecycle_evidence(alert_id, data) VALUES (?, ?)", (key, _dump(evidence))
-        )
-        return dict(id=key, code=code, time=stamp, message=message, read=False)
+        return record_alert(self._db, code, stamp, message, evidence)

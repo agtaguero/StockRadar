@@ -76,6 +76,21 @@ def preferences(db):
     return dict(home="home", pins=PINS, compact=False, **LAYOUT) | (json.loads(row[0]) if row else {})
 
 
+def _write_preferences(db, values, *, ensure_ascii):
+    payload = json.dumps(values, ensure_ascii=ensure_ascii)
+    db.execute("INSERT OR REPLACE INTO pref35 VALUES(1,?)", (payload,))
+
+
+def merge_layout(db, values):
+    """Apply the validated selection in the caller's import transaction. Keep local geometry."""
+    local = preferences(db)
+    box = local.get("workspace51", {}).get("box")
+    merged = {**local, **values, "workspace51": dict(values["workspace51"])}
+    if box:
+        merged["workspace51"]["box"] = box
+    _write_preferences(db, merged, ensure_ascii=False)
+
+
 def save(db, x):
     p = preferences(db)
     if "reviewSections65" in x:
@@ -139,7 +154,7 @@ def save(db, x):
             raise ValueError("快捷页面无效")
         p["quick"] = quick
     with db:
-        db.execute("INSERT OR REPLACE INTO pref35 VALUES(1,?)", (json.dumps(p),))
+        _write_preferences(db, p, ensure_ascii=True)
     return p
 
 
