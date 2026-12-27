@@ -2,13 +2,10 @@
 
 import json
 import os
-import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from main import QApplication, QTimer, Window
+from desktop_kit import QApplication, QTimer, Window, start_when_ready
 
 SCRIPT = r"""
 (async()=>{
@@ -20,11 +17,13 @@ SCRIPT = r"""
     throw Error('timeout '+q+' '+document.querySelector('main').innerText.slice(0,400))
   };
   const click=async q=>{check(el(q),q);el(q).click();await wait(160)};
-  const nav=p=>click('[data-a="nav"][data-v="'+p+'"]');
+  const nav=async p=>{RadarUI.navigate(p);await wait(160);check(RadarUI.here()===p,'page '+p)};
   const action=a=>click('[data-a="'+a+'"]');
   const shot=async name=>{window.capture=name;await wait(320)};
   try{
-    await until('.picks tr[data-code]');
+    await until('#home471');
+    if(el('[data-a=dismissGuide41]'))await action('dismissGuide41');
+    await until('tr[data-code]');
     await shot('overview');
     await nav('select');
     await click('[data-v="scope|评分列表"]');
@@ -52,7 +51,8 @@ SCRIPT = r"""
     await nav('study');
     el('[name=code]').value='300033';
     await click('[data-form=study] .primary');
-    check(el('[aria-pressed=true]').innerText.includes('条件满足'),'default group');
+    await until('#studyResult .studyFilters');
+    check(el('#studyResult [aria-pressed=true]').innerText.includes('条件满足'),'default group');
     await click('[data-a=studyStatus][data-v="等待确认"]');
     check(el('#studySamples tbody').children.length===15,'wrong waiting count');
     await shot('research');
@@ -104,9 +104,8 @@ if __name__ == "__main__":
                 capture,
             )
 
-        QTimer.singleShot(1100, lambda: page.runJavaScript(SCRIPT))
-        QTimer.singleShot(1300, poll)
-        QTimer.singleShot(36000, win.quit)
+        start_when_ready(page, SCRIPT, poll)
+        QTimer.singleShot(65000, win.quit)
         app.exec()
         print(result)
         assert result == ["OK"]

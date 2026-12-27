@@ -14,19 +14,26 @@ case "${1:-test}" in
     "$python" -B tests/scale52.py
     "$python" -B tests/upgrade29.py --source --baseline
     ;;
-  desktop)
-    "$python" -B tests/desktop_deb603.py
-    for resolution in 1024x720 1440x960; do
+  desktop|desktop-small|desktop-wide)
+    sizes=(1024x720 1440x960)
+    if [[ "$1" == desktop-small ]]; then sizes=(1024x720); fi
+    if [[ "$1" == desktop-wide ]]; then sizes=(1440x960); fi
+    if [[ "$1" != desktop-wide ]]; then
+      "$python" -B tests/desktop_deb603.py
+      "$python" -B tests/desktop_fit41.py
+    fi
+    for resolution in "${sizes[@]}"; do
       export SR_TEST_WIDTH="${resolution%x*}" SR_TEST_HEIGHT="${resolution#*x}"
-      for page in chart451 tour41 quality44 focus34 collector41 vault41 release45 update46 exit41 \
-          manual41 opening461 quant47 input471 work50 ticks50 board50 cloud50 planning50 pool50 example50 picklesson50 repeat50 dailysetup50 plan662 agent662 \
-          history50 ideas50 faults50 ratings50 dense50 practice50 basket50 press50 return50 runtime50 preview50 expand50 personal50 \
-          marks50 switch50 listprices50 entries50 replay23 language29 workspace51 research52 factors53 strategy54 lab55 arena56 learn57 evidence58 study59 runtime60 navigation60 clock606 menu61 firstlive61 \
-          rules21 formula26 tester26 joint30 replay32 lab39 tasks62 backtest62 quality30 schedule31 repair63 intraday631 options63 startup63 assessment64 density65 cockpit35 holidays66; do
-        "$python" -B "tests/desktop_${page}.py"
+      for script in tests/desktop*.py tests/{chart,upgrade}_smoke.py; do
+        case "$script" in
+          tests/desktop_kit.py|tests/desktop_deb603.py|tests/desktop_fit41.py) continue ;;
+        esac
+        printf 'Desktop %s %s\n' "$resolution" "$script"
+        "$python" -B "$script"
       done
       SR_TEST_STAGE50=1 "$python" -B tests/desktop_cloud50.py
     done
+    if [[ "$1" == desktop-small ]]; then exit 0; fi
     # Smallest desktop with a scaled display and a manually narrowed assistant.
     QT_SCALE_FACTOR=1.5 SR_TEST_WIDTH=760 SR_TEST_HEIGHT=500 "$python" -B tests/desktop_agent662.py
     SR_TEST_WIDTH=1440 SR_TEST_HEIGHT=960 "$python" -B tests/capture_showcase60.py --check
